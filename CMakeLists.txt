@@ -1,0 +1,80 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(Kantus VERSION 0.1.0 LANGUAGES CXX C)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(third_party/JUCE)
+add_subdirectory(third_party/tracktion_engine)
+
+juce_add_gui_app(Kantus
+    PRODUCT_NAME "Kantus"
+    COMPANY_NAME "Kantus"
+    BUNDLE_ID "com.kantus.daw"
+    VERSION 0.1.0
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Kantus records microphone and line audio inputs."
+    NEEDS_CURL FALSE
+    NEEDS_WEB_BROWSER FALSE
+)
+
+target_sources(Kantus
+    PRIVATE
+        src/app/Main.cpp
+        src/engine/AudioSession.h
+        src/engine/AudioSession.cpp
+        src/ui/NormaLookAndFeel.h
+        src/ui/NormaLookAndFeel.cpp
+        src/ui/MainComponent.h
+        src/ui/MainComponent.cpp
+)
+
+target_include_directories(Kantus
+    PRIVATE
+        src
+        third_party/asio/common
+)
+
+target_compile_features(Kantus PRIVATE cxx_std_20)
+
+target_compile_definitions(Kantus
+    PRIVATE
+        JUCE_DIRECT2D=1
+        JUCE_ASIO=1
+        JUCE_ASIO_USE_EXTERNAL_SDK=1
+        JUCE_WASAPI=1
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_AU=0
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_STRICT_REFCOUNTEDPOINTER=1
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_DISPLAY_SPLASH_SCREEN=0
+)
+
+if(MSVC)
+    target_compile_options(Kantus PRIVATE /W4 /bigobj /utf-8)
+endif()
+
+target_link_libraries(Kantus
+    PRIVATE
+        tracktion::tracktion_core
+        tracktion::tracktion_engine
+        tracktion::tracktion_graph
+        juce::juce_audio_devices
+        juce::juce_audio_formats
+        juce::juce_audio_processors
+        juce::juce_audio_utils
+        juce::juce_gui_basics
+        juce::juce_gui_extra
+        juce::juce_recommended_config_flags
+        $<$<PLATFORM_ID:Windows>:dwmapi>
+)

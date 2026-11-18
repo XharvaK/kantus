@@ -1,0 +1,64 @@
+param(
+    [switch]$Force
+)
+
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $PSScriptRoot
+$ThirdParty = Join-Path $Root "third_party"
+New-Item -ItemType Directory -Force -Path $ThirdParty | Out-Null
+
+$Deps = @(
+    @{
+        Name = "JUCE"
+        Url = "https://github.com/juce-framework/JUCE.git"
+        Commit = "7ff644f65d7daa1428c34b9738ebb5c449dc9172"
+    },
+    @{
+        Name = "tracktion_engine"
+        Url = "https://github.com/Tracktion/tracktion_engine.git"
+        Commit = "c6293127cdc0a8488aea2ae0907f4709ee89c228"
+    },
+    @{
+        Name = "asio"
+        Url = "https://github.com/audiosdk/asio.git"
+        Commit = "496a0765b8bb9c26f764f22f9a9712a937177db2"
+    }
+)
+
+function Invoke-Git {
+    param([string]$Dir, [string[]]$GitArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & git -C $Dir @GitArgs
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
+foreach ($dep in $Deps) {
+    $dest = Join-Path $ThirdParty $dep.Name
+    if ($Force -and (Test-Path $dest)) {
+        Remove-Item -Recurse -Force $dest
+    }
+    if (-not (Test-Path (Join-Path $dest ".git"))) {
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        Invoke-Git $dest @("init", "-q") | Out-Null
+        Invoke-Git $dest @("remote", "add", "origin", $dep.Url) | Out-Null
+    }
+    $current = (Invoke-Git $dest @("rev-parse", "--verify", "HEAD") 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $current -ne $dep.Commit) {
+        Write-Host "Fetching $($dep.Name) @ $($dep.Commit)..."
+        Invoke-Git $dest @("fetch", "--depth", "1", "origin", $dep.Commit)
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to fetch $($dep.Name) at $($dep.Commit)"
+        }
+        Invoke-Git $dest @("checkout", "--force", "FETCH_HEAD")
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to checkout $($dep.Name) at $($dep.Commit)"
+        }
+    } else {
+        Write-Host "$($dep.Name) already at $($dep.Commit)"
+    }
+}
+Write-Host "All dependencies synced."

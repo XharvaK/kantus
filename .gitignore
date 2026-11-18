@@ -1,0 +1,7 @@
+build/
+third_party/
+.vs/
+*.user
+*.pdb
+*.ilk
+.DS_Store
