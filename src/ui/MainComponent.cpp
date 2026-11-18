@@ -1192,9 +1192,10 @@ void MainComponent::paintMeterWell(juce::Graphics& g, juce::Rectangle<int> area,
 
 void MainComponent::timerCallback()
 {
-    const float rawPeak = session.consumeInputPeak();
-    smoothedInputPeak = std::max(rawPeak, smoothedInputPeak * 0.82f);
-    smoothedMasterPeak = smoothedInputPeak * 0.85f;
+    const float rawIn = session.consumeInputPeak();
+    const float rawOut = session.getOutputPeak();
+    smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
+    smoothedMasterPeak = std::max(rawOut, smoothedMasterPeak * 0.82f);
     repaint();
 }
 

@@ -55,12 +55,13 @@ AudioSession::AudioSession(bool openHardwareDevices)
     const auto loopStart = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 0, te::BeatDuration::fromBeats(0.0) });
     const auto loopEnd = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 4, te::BeatDuration::fromBeats(0.0) });
     edit->getTransport().setLoopRange({ loopStart, loopEnd });
+    edit->clickTrackEnabled = false;
 
     if (openHardwareDevices) {
         configurePreferredHardware();
         auto& juceDm = getJuceDeviceManager();
-        juceDm.addAudioCallback(this);
-        audioCallbackRegistered = true;
+        inputLevelMeter = juceDm.getInputLevelGetter();
+        outputLevelMeter = juceDm.getOutputLevelGetter();
         juceDm.addMidiInputDeviceCallback({}, this);
         midiCallbackRegistered = true;
 
@@ -100,9 +101,10 @@ AudioSession::~AudioSession()
         auto& juceDm = getJuceDeviceManager();
         if (midiCallbackRegistered)
             juceDm.removeMidiInputDeviceCallback({}, this);
-        if (audioCallbackRegistered)
-            juceDm.removeAudioCallback(this);
     }
+
+    inputLevelMeter = nullptr;
+    outputLevelMeter = nullptr;
 
     if (edit != nullptr)
         edit->getTransport().stop(false, false);
@@ -476,12 +478,14 @@ juce::String AudioSession::getTrackName(int trackIndex) const
     return {};
 }
 
-float AudioSession::consumeInputPeak()
+float AudioSession::consumeInputPeak() const noexcept
 {
-    const float current = inputPeak.load(std::memory_order_relaxed);
-    const float decayed = current * 0.85f;
-    inputPeak.store(decayed, std::memory_order_relaxed);
-    return current;
+    return inputLevelMeter != nullptr ? static_cast<float>(inputLevelMeter->getCurrentLevel()) : 0.0f;
+}
+
+float AudioSession::getOutputPeak() const noexcept
+{
+    return outputLevelMeter != nullptr ? static_cast<float>(outputLevelMeter->getCurrentLevel()) : 0.0f;
 }
 
 juce::String AudioSession::getLastMidiActivity() const
@@ -497,40 +501,6 @@ juce::String AudioSession::getLastMidiActivity() const
     return juce::MidiMessage::getMidiNoteName(note, true, true, 4)
            + juce::String::fromUTF8(" \xc2\xb7 ")
            + juce::String(lastMidiVelocity.load(std::memory_order_relaxed));
-}
-
-void AudioSession::audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
-                                                    int numInputChannels,
-                                                    float* const* /*outputChannelData*/,
-                                                    int /*numOutputChannels*/,
-                                                    int numSamples,
-                                                    const juce::AudioIODeviceCallbackContext&)
-{
-    float peak = 0.0f;
-    for (int ch = 0; ch < numInputChannels; ++ch) {
-        const float* data = inputChannelData[ch];
-        if (data == nullptr)
-            continue;
-        for (int i = 0; i < numSamples; ++i) {
-            const float absSample = std::abs(data[i]);
-            if (absSample > peak)
-                peak = absSample;
-        }
-    }
-
-    float prev = inputPeak.load(std::memory_order_relaxed);
-    while (peak > prev && !inputPeak.compare_exchange_weak(prev, peak, std::memory_order_relaxed)) {
-    }
-}
-
-void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice*)
-{
-    inputPeak.store(0.0f, std::memory_order_relaxed);
-}
-
-void AudioSession::audioDeviceStopped()
-{
-    inputPeak.store(0.0f, std::memory_order_relaxed);
 }
 
 void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)

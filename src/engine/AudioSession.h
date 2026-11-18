@@ -12,8 +12,7 @@ namespace kantus {
 namespace te = tracktion;
 
 /** Owns the Tracktion Engine, active Edit, device selection, and live telemetry. */
-class AudioSession final : private juce::AudioIODeviceCallback,
-                           private juce::MidiInputCallback {
+class AudioSession final : private juce::MidiInputCallback {
 public:
     explicit AudioSession(bool openHardwareDevices = true);
     ~AudioSession() override;
@@ -71,33 +70,28 @@ public:
     void setTrackVolumeNormalized(int trackIndex, float normalized);
     juce::String getTrackName(int trackIndex) const;
 
-    /** Reads and decays the recent live input peak (0.0 .. 1.0+). */
-    float consumeInputPeak();
+    /** Reads the live input level (0.0 .. 1.0+). */
+    float consumeInputPeak() const noexcept;
+
+    /** Reads the live hardware output level (0.0 .. 1.0+). */
+    float getOutputPeak() const noexcept;
 
     /** Returns a recent MIDI activity string (e.g. "C4 · 96") or empty if idle. */
     juce::String getLastMidiActivity() const;
 
 private:
     void configurePreferredHardware();
-    void audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
-                                          int numInputChannels,
-                                          float* const* outputChannelData,
-                                          int numOutputChannels,
-                                          int numSamples,
-                                          const juce::AudioIODeviceCallbackContext& context) override;
-    void audioDeviceAboutToStart(juce::AudioIODevice* device) override;
-    void audioDeviceStopped() override;
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
 
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
-    bool audioCallbackRegistered = false;
     bool midiCallbackRegistered = false;
+    juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
+    juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
 
     std::atomic<bool> lowLatencyEnabled { false };
-    std::atomic<float> inputPeak { 0.0f };
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };
