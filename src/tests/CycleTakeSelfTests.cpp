@@ -10,6 +10,8 @@
 #include "engine/TempoMapController.h"
 #include "ui/MainComponent.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -82,13 +84,48 @@ double loopEndBeat(const te::Edit& edit)
 bool verifyAllBarNumbersMatchGrid(const te::Edit& edit, double maxBeat)
 {
     for (double b = 0.0; b <= maxBeat + 1.0e-6; b += 0.5) {
-        const auto bb = edit.tempoSequence.toBarsAndBeats(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(b)));
+        // Nudge forward slightly before converting through seconds so exact bar boundaries
+        // under non-terminating BPMs like 140 BPM do not round 1 ulp into the previous bar.
+        const auto t = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(b + 1.0e-5));
+        const auto bb = edit.tempoSequence.toBarsAndBeats(t);
         const int engineBar = bb.bars + 1;
         const int gridBar = tempoGrid::barNumberForBeat(edit.tempoSequence, b);
         if (engineBar != gridBar)
             return false;
     }
     return true;
+}
+
+bool writeTestSineWav(const juce::File& file, float freqHz, double durationSec = 1.0)
+{
+    constexpr double kSampleRate = 48000.0;
+    const int numSamples = static_cast<int>(kSampleRate * durationSec);
+    juce::AudioBuffer<float> buf(2, numSamples);
+    const double twoPi = juce::MathConstants<double>::twoPi;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const float sample = 0.25f * static_cast<float>(std::sin(
+            twoPi * static_cast<double>(freqHz) * static_cast<double>(i) / kSampleRate));
+        buf.setSample(0, i, sample);
+        buf.setSample(1, i, sample);
+    }
+
+    file.deleteFile();
+    auto fileStream = file.createOutputStream();
+    if (fileStream == nullptr || !fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    const auto writerOptions = juce::AudioFormatWriterOptions()
+                                   .withSampleRate(kSampleRate)
+                                   .withNumChannels(2)
+                                   .withBitsPerSample(16);
+    auto writer = wav.createWriterFor(stream, writerOptions);
+    if (writer == nullptr)
+        return false;
+
+    return writer->writeFromAudioSampleBuffer(buf, 0, numSamples);
 }
 
 } // namespace
@@ -744,6 +781,151 @@ void runCycleTakeSelfTests(AudioSession& session,
         tempDir.deleteRecursively();
 
         check("Cycle_SignatureChangesAtArbitraryAndBoundaryBeats", ok);
+    }
+
+    // 17. Takes_LoopPassesBecomeOneFolderOneUndoStep
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Loop Vocal");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4bTakes1_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("T1.wav");
+        const juce::File w2 = tempDir.getChildFile("T2.wav");
+        const juce::File w3 = tempDir.getChildFile("T3.wav");
+        const juce::File w4 = tempDir.getChildFile("T4.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0)
+                            && writeTestSineWav(w2, 330.0f, 1.0)
+                            && writeTestSineWav(w3, 440.0f, 1.0)
+                            && writeTestSineWav(w4, 550.0f, 1.0);
+
+        bool ok = (track != nullptr && wavsOk);
+        if (ok) {
+            const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0));
+            auto waveClip = track->insertWaveClip(
+                "Take Source", w1, te::ClipPosition{ { startTime, endTime }, {} }, false);
+            if (waveClip != nullptr) {
+                waveClip->addTake(w1);
+                waveClip->addTake(w2);
+                waveClip->addTake(w3);
+                waveClip->addTake(w4);
+            }
+
+            edit.getUndoManager().clearUndoHistory();
+            const int undoBefore = SessionSafety::getUndoTransactionCount(edit);
+            const bool ingested = waveClip != nullptr
+                                  && pc.ingestRecordedClips(*track, { waveClip.get() }, true);
+            const int undoAfter = SessionSafety::getUndoTransactionCount(edit);
+            const juce::String undoLabel = edit.getUndoManager().getUndoDescription();
+            const bool countOk = pc.getTakeCount(*track) == 4
+                                 && undoAfter == undoBefore + 1
+                                 && undoLabel.contains("4 Takes");
+
+            edit.undo();
+            const bool undoOk = pc.getTakeCount(*track) == 0;
+            edit.redo();
+            const bool redoOk = pc.getTakeCount(*track) == 4;
+
+            ok = ingested && countOk && undoOk && redoOk;
+        }
+        tempDir.deleteRecursively();
+        check("Takes_LoopPassesBecomeOneFolderOneUndoStep", ok);
+    }
+
+    // 18. Takes_NoLeftoverMultiTakeClipAfterStop
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Loop Vocal Clean");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4bTakes2_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("T1.wav");
+        const juce::File w2 = tempDir.getChildFile("T2.wav");
+        const juce::File w3 = tempDir.getChildFile("T3.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0)
+                            && writeTestSineWav(w2, 330.0f, 1.0)
+                            && writeTestSineWav(w3, 440.0f, 1.0);
+
+        bool ok = (track != nullptr && wavsOk);
+        if (ok) {
+            const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            auto waveClip = track->insertWaveClip(
+                "MultiTake", w1, te::ClipPosition{ { startTime, endTime }, {} }, false);
+            if (waveClip != nullptr) {
+                waveClip->addTake(w1);
+                waveClip->addTake(w2);
+                waveClip->addTake(w3);
+            }
+
+            const te::EditItemID rawClipId = waveClip != nullptr ? waveClip->itemID : te::EditItemID{};
+            edit.getUndoManager().clearUndoHistory();
+            const bool ingested = waveClip != nullptr
+                                  && pc.ingestRecordedClips(*track, { waveClip.get() }, true);
+
+            bool hasRawOrMulti = false;
+            int playableCompCount = 0;
+            for (auto* clip : track->getClips()) {
+                if (clip == nullptr)
+                    continue;
+                if (clip->itemID == rawClipId)
+                    hasRawOrMulti = true;
+                if (auto* wc = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                    if (wc->getTakes().size() > 1)
+                        hasRawOrMulti = true;
+                }
+                if (static_cast<bool>(clip->state.getProperty("kantusTakeCompClip", false)))
+                    ++playableCompCount;
+            }
+
+            ok = ingested && !hasRawOrMulti && playableCompCount == 1;
+        }
+        tempDir.deleteRecursively();
+        check("Takes_NoLeftoverMultiTakeClipAfterStop", ok);
+    }
+
+    // 19. Takes_CycleWrapWithTempoAndSignatureInEngine
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        TempoMapController map(edit);
+
+        const bool mapOk = map.setSignatureAtIndex(0, 3, 4).ok
+                           && map.setSignatureAtBeat(12.0, 4, 4).ok
+                           && map.setTempoAtIndex(0, 100.0).ok
+                           && map.setTempoAtBeat(6.5, 140.0).ok;
+        const auto cycleRes = CycleController::setRange(edit, nullptr, 3.0, 15.0, true);
+        const auto loop = edit.getTransport().getLoopRange();
+        const double startSec = loop.getStart().inSeconds();
+        const double endSec = loop.getEnd().inSeconds();
+        const double lenSec = loop.getLength().inSeconds();
+
+        auto wrapTimeToBeat = [&](double candidateSec) {
+            const double offset = std::fmod(candidateSec - startSec, lenSec);
+            const double wrappedSec = startSec + (offset < 0.0 ? offset + lenSec : offset);
+            return edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(wrappedSec)).inBeats();
+        };
+
+        // Beats [3.0, 6.5) at 100 BPM = 2.1s, [6.5, 15.0) at 140 BPM = 3.642857s, totaling 5.742857s
+        const bool wrapOk = mapOk && cycleRes.ok
+                            && edit.getTransport().looping.get()
+                            && nearBeat(loopStartBeat(edit), 3.0)
+                            && nearBeat(loopEndBeat(edit), 15.0)
+                            && map.getBarNumberForBeat(3.0) == 2
+                            && map.getBarNumberForBeat(12.0) == 5
+                            && map.getBarNumberForBeat(15.0) == 5
+                            && verifyAllBarNumbersMatchGrid(edit, 24.0)
+                            && nearBeat(wrapTimeToBeat(endSec), 3.0)
+                            && nearBeat(wrapTimeToBeat(endSec + 2.1), 6.5);
+
+        check("Takes_CycleWrapWithTempoAndSignatureInEngine", wrapOk);
     }
 
     // Leave session clean at the end of the suite.

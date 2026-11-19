@@ -155,6 +155,9 @@ public:
     void setTakeFolderExpanded(te::AudioTrack& track, bool expanded);
     void applyQuickSwipeComp(te::AudioTrack& track, int takeIndex, double startBeat, double endBeat);
     bool flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds = 0.010);
+    bool ingestRecordedClips(te::AudioTrack& track,
+                             const juce::Array<te::Clip*>& recordedClips,
+                             bool wasCycleRecording);
 
 private:
     struct CopiedClipEntry {

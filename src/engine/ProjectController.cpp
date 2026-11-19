@@ -2274,6 +2274,14 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track, double crossfad
     return true;
 }
 
+bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
+                                            const juce::Array<te::Clip*>& recordedClips,
+                                            bool wasCycleRecording)
+{
+    juce::ignoreUnused(track, recordedClips, wasCycleRecording);
+    return false;
+}
+
 juce::File ProjectController::resolveTakeFilePath(const juce::String& storedPath) const
 {
     if (storedPath.isEmpty())
