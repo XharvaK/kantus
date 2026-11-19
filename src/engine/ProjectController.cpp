@@ -709,6 +709,7 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
                 dyn->setCompEnabled(false);
                 dyn->setLimiterEnabled(true);
                 dyn->setCeilingDb(-0.3f);
+                PluginHostManager::tagSafetyLimiter(*dyn);
             }
         }
     }
@@ -1527,6 +1528,7 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     // Never auto-enable live monitoring on project load.
     loaded->playInStopEnabled = false;
     migrateLegacyTakeFolders(*loaded);
+    PluginHostManager::tagLegacySafetyLimiter(*loaded);
     return loaded;
 }
 

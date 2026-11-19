@@ -349,18 +349,30 @@ juce::String PluginHostManager::getSafetyLimiterRole()
 
 bool PluginHostManager::isSafetyLimiter(const te::Plugin& plugin)
 {
-    juce::ignoreUnused(plugin);
-    return false;
+    return plugin.state.getProperty(getRoleProperty()).toString() == getSafetyLimiterRole();
 }
 
 void PluginHostManager::tagSafetyLimiter(te::Plugin& plugin, juce::UndoManager* um)
 {
-    juce::ignoreUnused(plugin, um);
+    plugin.state.setProperty(getRoleProperty(), getSafetyLimiterRole(), um);
 }
 
 int PluginHostManager::tagLegacySafetyLimiter(te::Edit& edit)
 {
-    juce::ignoreUnused(edit);
+    auto& masterList = edit.getMasterPluginList();
+    for (auto* plugin : masterList.getPlugins())
+        if (plugin != nullptr && isSafetyLimiter(*plugin))
+            return 0;
+
+    for (int i = masterList.size() - 1; i >= 0; --i) {
+        if (auto* plugin = masterList[i]) {
+            if (dynamic_cast<ChannelDynamicsPlugin*>(plugin) != nullptr) {
+                tagSafetyLimiter(*plugin, nullptr);
+                return 1;
+            }
+        }
+    }
+
     return 0;
 }
 
@@ -508,7 +520,16 @@ int PluginHostManager::resolveMasterInsertIndex(const te::Edit& edit, int reques
     if (requestedIndex >= 0)
         return std::clamp(requestedIndex, 0, count);
 
-    // Insert before the last ChannelDynamicsPlugin (brickwall safety limiter) so master FX never sit post-limiter.
+    // Explicit role first: extra Channel Dynamics plugins on the master must never
+    // move the insert point away from the real safety limiter.
+    for (int i = count - 1; i >= 0; --i) {
+        if (auto* plugin = masterList[i]) {
+            if (isSafetyLimiter(*plugin))
+                return i;
+        }
+    }
+
+    // Legacy projects: the last Channel Dynamics was the safety limiter.
     for (int i = count - 1; i >= 0; --i) {
         if (dynamic_cast<ChannelDynamicsPlugin*>(masterList[i]) != nullptr)
             return i;

@@ -464,6 +464,7 @@ void AudioSession::seedStarterProject()
                 dyn->setCompEnabled(false);
                 dyn->setLimiterEnabled(true);
                 dyn->setCeilingDb(-0.3f);
+                PluginHostManager::tagSafetyLimiter(*dyn);
             }
         }
     }
