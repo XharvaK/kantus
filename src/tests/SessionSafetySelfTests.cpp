@@ -34,11 +34,12 @@ int countChildFiles(const juce::File& dir)
     violation. Used to force a deterministic save failure in the atomic write test. */
 class ScopedExclusiveFileLock {
 public:
-    explicit ScopedExclusiveFileLock(const juce::File& file)
+    explicit ScopedExclusiveFileLock(const juce::File& targetFile)
+        : file(targetFile)
     {
         file.deleteFile();
-        file.create();
 #if JUCE_WINDOWS
+        file.create();
         handle = CreateFileW(file.getFullPathName().toWideCharPointer(),
                              GENERIC_READ | GENERIC_WRITE,
                              0,
@@ -47,6 +48,13 @@ public:
                              FILE_ATTRIBUTE_NORMAL,
                              nullptr);
         locked = (handle != INVALID_HANDLE_VALUE);
+#else
+        // POSIX has no sharing violation on open, so a directory at the temp path
+        // is the portable way to make the atomic write fail before it can touch
+        // the target. The directory is removed when the scope ends.
+        locked = file.createDirectory().wasOk();
+        if (locked)
+            locked = file.getChildFile("keep").replaceWithText("occupied");
 #endif
     }
 
@@ -55,12 +63,16 @@ public:
 #if JUCE_WINDOWS
         if (handle != INVALID_HANDLE_VALUE)
             CloseHandle(handle);
+#else
+        if (locked)
+            file.deleteRecursively();
 #endif
     }
 
     bool isLocked() const noexcept { return locked; }
 
 private:
+    juce::File file;
     bool locked = false;
 #if JUCE_WINDOWS
     HANDLE handle = INVALID_HANDLE_VALUE;
