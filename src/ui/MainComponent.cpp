@@ -730,6 +730,9 @@ void MainComponent::setupCommands()
     bind("kantus.window.mixerPopOut", [this] { popOutMixerWindow(); });
     bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
+    bind("kantus.audio.setDevice", [this] { openAudioMidiSettings(); });
+    bind("kantus.audio.setSampleRate", [this] { openAudioMidiSettings(); });
+    bind("kantus.audio.setBufferSize", [this] { openAudioMidiSettings(); });
 
     // Help
     bind("kantus.help.keyboardShortcuts", [this] { showKeyboardShortcutsWindow(); });
@@ -2772,6 +2775,16 @@ void MainComponent::commitLcdEdit(bool apply)
 }
 
 void MainComponent::timerCallback(){
+    if (!headlessDialogMode && session.consumeAudioFallbackNotice()) {
+        juce::AlertWindow::showAsync(
+            juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::WarningIcon)
+                .withTitle("Audio device")
+                .withMessage("The saved audio device was unavailable. Kantus fell back to the system default.")
+                .withButton("OK", 1),
+            nullptr);
+    }
+
     // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
     const auto nowMs = juce::Time::currentTimeMillis();
     if (nowMs - lastSafetyTickMs >= 1000) {

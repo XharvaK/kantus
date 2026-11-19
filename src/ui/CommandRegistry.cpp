@@ -405,6 +405,15 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.window.audioMidiSettings", "Audio & MIDI Settings", "Window",
                     "Open the audio device and MIDI input settings.", { ctrlKey(',') }));
 
+    // Audio device. Argument bearing commands also run headless through
+    // AudioSession::applyAudioCommand.
+    add(makeCommand("kantus.audio.setDevice", "Set Audio Device", "Audio",
+                    "Select an audio device type, input and output. Arguments: type, input, output."));
+    add(makeCommand("kantus.audio.setSampleRate", "Set Sample Rate", "Audio",
+                    "Set the audio sample rate. Arguments: sampleRate."));
+    add(makeCommand("kantus.audio.setBufferSize", "Set Buffer Size", "Audio",
+                    "Set the audio buffer size in samples. Arguments: bufferSize."));
+
     // Help
     add(makeCommand("kantus.help.keyboardShortcuts", "Keyboard Shortcuts", "Help",
                     "List every command and its shortcut.",

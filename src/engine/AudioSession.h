@@ -5,6 +5,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include "engine/LowLatencyMigration.h"
+#include "engine/AudioDeviceSettings.h"
 
 #include <atomic>
 #include <cstdint>
@@ -68,6 +69,20 @@ public:
 
     /** Enumerates all audio/MIDI devices without opening any live audio stream. */
     static juce::String probeDevicesSilently();
+
+    /** Consumes the one-time notice that the saved audio device was unavailable. */
+    bool consumeAudioFallbackNotice() noexcept
+    {
+        return audioFallbackNoticePending.exchange(false, std::memory_order_acq_rel);
+    }
+
+    /** Requested versus actual buffer and sample rate from the last device open. */
+    juce::String getAudioDeviceReport() const { return audioDeviceReport; }
+
+    /** Argument-bearing audio commands used by agents and tests. */
+    bool applyAudioCommand(const juce::String& commandId,
+                           const juce::StringPairArray& arguments,
+                           juce::String* error = nullptr);
 
     /** Concise single-line hardware status for the Control Bar pill. */
     juce::String getActiveDeviceSummary() const;
@@ -143,6 +158,8 @@ public:
 private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
+    bool applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error);
+    void persistAudioDeviceSetup();
     void seedStarterProject();
     void attachMasterLevelClient();
     void detachMasterLevelClient();
@@ -170,6 +187,7 @@ private:
 
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
+    bool deviceManagerListenerRegistered = false;
     bool wasLoopingOnRecordStart = false;
     bool ingestingRecording = false;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
@@ -183,6 +201,8 @@ private:
     std::atomic<bool> lowLatencyEnabled { false };
     LowLatencyMigration::Notice legacyLowLatencyNotice;
     juce::String lastUndoSignature;
+    juce::String audioDeviceReport;
+    std::atomic<bool> audioFallbackNoticePending { false };
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };

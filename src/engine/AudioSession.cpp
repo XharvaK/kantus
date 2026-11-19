@@ -93,6 +93,8 @@ AudioSession::AudioSession(bool openHardwareDevices)
         outputLevelMeter = juceDm.getOutputLevelGetter();
         juceDm.addMidiInputDeviceCallback({}, this);
         midiCallbackRegistered = true;
+        juceDm.addChangeListener(this);
+        deviceManagerListenerRegistered = true;
 
         bindDefaultHardwareInputs();
         attachMasterLevelClient();
@@ -113,6 +115,8 @@ AudioSession::~AudioSession()
         auto& juceDm = getJuceDeviceManager();
         if (midiCallbackRegistered)
             juceDm.removeMidiInputDeviceCallback({}, this);
+        if (deviceManagerListenerRegistered)
+            juceDm.removeChangeListener(this);
     }
 
     inputLevelMeter = nullptr;
@@ -181,8 +185,13 @@ void AudioSession::detachUndoRevisionListener()
     lastUndoSignature.clear();
 }
 
-void AudioSession::changeListenerCallback(juce::ChangeBroadcaster*)
+void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
+    if (source != nullptr && engine != nullptr && source == &getJuceDeviceManager()) {
+        persistAudioDeviceSetup();
+        return;
+    }
+
     // One bump per committed undo transaction. The undo history is the document
     // model, so undo and redo both change this signature exactly once.
     const auto signature = makeUndoSignature();
@@ -543,42 +552,45 @@ void AudioSession::applyRecordingOverlapPolicyToDevices()
 void AudioSession::configurePreferredHardware()
 {
     auto& juceDm = getJuceDeviceManager();
-    const auto& types = juceDm.getAvailableDeviceTypes();
+    const auto inventory = AudioDeviceSettings::inventoryFromManager(juceDm);
+    AudioDeviceSettings store(AudioDeviceSettings::getDefaultFile());
 
-    // Prefer ASIO when a MOTU interface is attached, falling back safely to active WASAPI/default.
-    for (auto* type : types) {
-        if (type == nullptr)
-            continue;
-        if (!type->getTypeName().containsIgnoreCase("ASIO"))
-            continue;
-
-        type->scanForDevices();
-        const auto devices = type->getDeviceNames(false);
-        for (const auto& name : devices) {
-            if (!name.containsIgnoreCase("MOTU"))
-                continue;
-
-            juceDm.setCurrentAudioDeviceType(type->getTypeName(), true);
-            auto setup = juceDm.getAudioDeviceSetup();
-            setup.inputDeviceName = name;
-            setup.outputDeviceName = name;
-            setup.useDefaultInputChannels = true;
-            setup.useDefaultOutputChannels = true;
-            setup.sampleRate = 48000.0;
-            setup.bufferSize = 64;
-
-            const auto err = juceDm.setAudioDeviceSetup(setup, true);
-            if (err.isNotEmpty()) {
-                // Retry with driver's default buffer/rate before falling back.
-                setup.sampleRate = 0.0;
-                setup.bufferSize = 0;
-                if (juceDm.setAudioDeviceSetup(setup, true).isNotEmpty()) {
-                    juceDm.setCurrentAudioDeviceType("Windows Audio", true);
-                }
-            }
-            break;
+    AudioDeviceSnapshot desired;
+    bool usedSavedSetup = false;
+    AudioDeviceSnapshot saved;
+    if (store.load(saved)) {
+        const auto reason = AudioDeviceSettings::unavailableReason(saved, inventory);
+        if (reason.isEmpty()) {
+            desired = saved;
+            usedSavedSetup = true;
+        } else {
+            audioFallbackNoticePending.store(true, std::memory_order_release);
         }
-        break;
+    } else if (AudioDeviceSettings::hasMotuDevice(inventory)) {
+        desired = AudioDeviceSettings::motuQuickPreset(inventory);
+    }
+
+    if (desired.isValid()) {
+        juce::String error;
+        if (!applyAudioDeviceSnapshot(desired, &error)) {
+            // Restore the previous system setup once, then stay on it.
+            const auto previous = juceDm.getAudioDeviceSetup();
+            const auto previousType = juceDm.getCurrentAudioDeviceType();
+            if (previousType.isNotEmpty())
+                juceDm.setCurrentAudioDeviceType(previousType, true);
+            juceDm.setAudioDeviceSetup(previous, true);
+            audioFallbackNoticePending.store(true, std::memory_order_release);
+            audioDeviceReport = error;
+        }
+    }
+
+    if (juceDm.getCurrentAudioDevice() != nullptr) {
+        const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+        if (actual.isValid())
+            store.save(actual);
+        if (!usedSavedSetup)
+            audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
+                desired.bufferSize, actual.bufferSize, desired.sampleRate, actual.sampleRate);
     }
 
     // Enable available MIDI inputs, prioritizing Launchkey/Novation.
@@ -587,9 +599,105 @@ void AudioSession::configurePreferredHardware()
         if (info.name.containsIgnoreCase("Launchkey") || info.name.containsIgnoreCase("Novation"))
             juceDm.setMidiInputDeviceEnabled(info.identifier, true);
     }
-    for (const auto& info : midiInputs) {
+    for (const auto& info : midiInputs)
         juceDm.setMidiInputDeviceEnabled(info.identifier, true);
+}
+
+bool AudioSession::applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error)
+{
+    auto& juceDm = getJuceDeviceManager();
+
+    if (snapshot.deviceType.isNotEmpty())
+        juceDm.setCurrentAudioDeviceType(snapshot.deviceType, true);
+
+    auto setup = juceDm.getAudioDeviceSetup();
+    if (snapshot.inputDevice.isNotEmpty())
+        setup.inputDeviceName = snapshot.inputDevice;
+    if (snapshot.outputDevice.isNotEmpty())
+        setup.outputDeviceName = snapshot.outputDevice;
+    setup.useDefaultInputChannels = true;
+    setup.useDefaultOutputChannels = true;
+    if (snapshot.sampleRate > 0.0)
+        setup.sampleRate = snapshot.sampleRate;
+    if (snapshot.bufferSize > 0)
+        setup.bufferSize = snapshot.bufferSize;
+
+    const auto setupError = juceDm.setAudioDeviceSetup(setup, true);
+    if (setupError.isNotEmpty() || juceDm.getCurrentAudioDevice() == nullptr) {
+        if (error != nullptr)
+            *error = setupError.isNotEmpty() ? setupError : "Audio device could not be opened";
+        return false;
     }
+
+    const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+    audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
+        setup.bufferSize, actual.bufferSize, setup.sampleRate, actual.sampleRate);
+    AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+    return true;
+}
+
+void AudioSession::persistAudioDeviceSetup()
+{
+    if (!hardwareDevicesOpened || engine == nullptr)
+        return;
+
+    auto& juceDm = getJuceDeviceManager();
+    if (juceDm.getCurrentAudioDevice() == nullptr)
+        return;
+
+    const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+    if (actual.isValid())
+        AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+}
+
+bool AudioSession::applyAudioCommand(const juce::String& commandId,
+                                     const juce::StringPairArray& arguments,
+                                     juce::String* error)
+{
+    if (!hardwareDevicesOpened || engine == nullptr) {
+        if (error != nullptr)
+            *error = "Audio hardware is not open";
+        return false;
+    }
+
+    auto& juceDm = getJuceDeviceManager();
+    auto setup = juceDm.getAudioDeviceSetup();
+
+    if (commandId == "kantus.audio.setDevice") {
+        const auto type = arguments.getValue("type", {});
+        const auto input = arguments.getValue("input", {});
+        const auto output = arguments.getValue("output", {});
+        if (type.isNotEmpty())
+            juceDm.setCurrentAudioDeviceType(type, true);
+        if (input.isNotEmpty())
+            setup.inputDeviceName = input;
+        if (output.isNotEmpty())
+            setup.outputDeviceName = output;
+    } else if (commandId == "kantus.audio.setSampleRate") {
+        const double rate = arguments.getValue("sampleRate", "0").getDoubleValue();
+        if (rate > 0.0)
+            setup.sampleRate = rate;
+    } else if (commandId == "kantus.audio.setBufferSize") {
+        const int size = arguments.getValue("bufferSize", "0").getIntValue();
+        if (size > 0)
+            setup.bufferSize = size;
+    } else {
+        if (error != nullptr)
+            *error = "Unknown audio command";
+        return false;
+    }
+
+    const auto setupError = juceDm.setAudioDeviceSetup(setup, true);
+    if (setupError.isNotEmpty()) {
+        if (error != nullptr)
+            *error = setupError;
+        audioFallbackNoticePending.store(true, std::memory_order_release);
+        return false;
+    }
+
+    persistAudioDeviceSetup();
+    notifySessionMutated();
+    return true;
 }
 
 juce::AudioDeviceManager& AudioSession::getJuceDeviceManager() noexcept
