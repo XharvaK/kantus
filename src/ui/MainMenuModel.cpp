@@ -84,7 +84,9 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.file.save"),
         command("kantus.file.saveAs"),
         separator(),
-        command("kantus.file.exportWav")
+        command("kantus.file.exportWav"),
+        separator(),
+        command("kantus.file.quit")
     } });
 
     menus.push_back({ "Edit", {

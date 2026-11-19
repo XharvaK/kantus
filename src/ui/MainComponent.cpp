@@ -434,6 +434,7 @@ void MainComponent::refreshAfterCommand()
 
     updatePaneButtonStates();
     syncFromSession();
+    updateWindowTitle();
     repaint();
 }
 
@@ -442,7 +443,7 @@ void MainComponent::setupCommands()
     for (auto spec : commands::makeCoreCommandCatalog())
         commandRegistry.add(std::move(spec));
 
-    auto bind = [this](const char* id,
+    auto bind = [this](const juce::String& id,
                        std::function<void()> execute,
                        std::function<bool()> isEnabled = {},
                        std::function<bool()> isChecked = {}) {
@@ -452,9 +453,12 @@ void MainComponent::setupCommands()
     auto selectedTrackEnabled = [this] { return getSelectedTrack() != nullptr; };
 
     // File
+    bind("kantus.file.newProject", [this] { newProject(); });
     bind("kantus.file.openProject", [this] { openProjectInteractive(); });
     bind("kantus.file.save", [this] { saveProjectInteractive(); });
+    bind("kantus.file.saveAs", [this] { saveProjectAsInteractive(); });
     bind("kantus.file.exportWav", [this] { exportWavInteractive(); });
+    bind("kantus.file.quit", [this] { requestApplicationQuit(); });
 
     // Edit
     bind("kantus.edit.undo",
@@ -610,6 +614,19 @@ void MainComponent::setupCommands()
          {},
          [this] { return session.isLowLatencyEnabled(); });
     bind("kantus.transport.panic", [this] { session.panicSilence(); syncFromSession(); });
+    bind("kantus.transport.setTempo", [this] { beginLcdEdit(LcdEditTarget::tempo); });
+    bind("kantus.transport.setTimeSignature", [this] { beginLcdEdit(LcdEditTarget::signature); });
+
+    // Tempo map commands are argument bearing. Registering them here makes them
+    // discoverable; the no argument fallback is rejected by the controller without
+    // touching the map, and agents dispatch them through applyCommand with arguments.
+    for (const auto& id : TempoMapController::getCommandIds()) {
+        bind(id, [this, id] {
+            const auto result = TempoMapController::applyCommand(session.getEdit(), id, juce::var());
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
 
     // Mix
     auto insertBuiltIn = [this](const juce::String& xmlType, const juce::String& transactionLabel) {
@@ -1189,6 +1206,45 @@ void MainComponent::saveProjectInteractive()
     saveProjectThen(nullptr);
 }
 
+void MainComponent::saveProjectAsInteractive()
+{
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    promptForSaveTarget([safeThis](const juce::File& target) {
+        if (safeThis != nullptr)
+            safeThis->performSaveToFile(target, true, nullptr);
+    });
+}
+
+void MainComponent::promptForSaveTarget(std::function<void(const juce::File&)> onChosen)
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("kantus.file.saveAs");
+        return;
+    }
+
+    const auto existing = session.getSessionSafety().getProjectFile();
+    const auto suggested = existing != juce::File{}
+                               ? existing
+                               : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                     .getChildFile("Session.kantus");
+
+    projectFileChooser = std::make_unique<juce::FileChooser>(
+        "Save Kantus Project Bundle (.kantus)", suggested, "*.kantus");
+
+    projectFileChooser->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories,
+        [onChosen = std::move(onChosen)](const juce::FileChooser& chooser) {
+            auto target = chooser.getResult();
+            if (target == juce::File{})
+                return; // cancelled: the caller must not continue
+
+            if (!target.getFileName().endsWithIgnoreCase(".kantus"))
+                target = target.withFileExtension(".kantus");
+
+            onChosen(target);
+        });
+}
+
 void MainComponent::saveProjectThen(std::function<void()> onSuccess)
 {
     const auto existing = session.getSessionSafety().getProjectFile();
@@ -1197,26 +1253,11 @@ void MainComponent::saveProjectThen(std::function<void()> onSuccess)
         return;
     }
 
-    projectFileChooser = std::make_unique<juce::FileChooser>(
-        "Save Kantus Project Bundle (.kantus)",
-        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Session.kantus"),
-        "*.kantus");
-
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    projectFileChooser->launchAsync(
-        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories,
-        [safeThis, onSuccess = std::move(onSuccess)](const juce::FileChooser& chooser) {
-            if (safeThis == nullptr)
-                return;
-            auto target = chooser.getResult();
-            if (target == juce::File{})
-                return; // cancelled: the caller must not continue
-
-            if (!target.getFileName().endsWithIgnoreCase(".kantus"))
-                target = target.withFileExtension(".kantus");
-
+    promptForSaveTarget([safeThis, onSuccess = std::move(onSuccess)](const juce::File& target) {
+        if (safeThis != nullptr)
             safeThis->performSaveToFile(target, true, onSuccess);
-        });
+    });
 }
 
 void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess)
@@ -1273,6 +1314,11 @@ void MainComponent::confirmDiscardChanges(const juce::String& actionLabel, std::
         return;
     }
 
+    if (headlessDialogMode) {
+        noteDialogRequest("kantus.prompt.unsavedChanges");
+        return;
+    }
+
     juce::Component::SafePointer<MainComponent> safeThis(this);
     const auto options = juce::MessageBoxOptions()
         .withIconType(juce::MessageBoxIconType::QuestionIcon)
@@ -1315,6 +1361,11 @@ void MainComponent::newProject()
 
 void MainComponent::chooseAndOpenProject()
 {
+    if (headlessDialogMode) {
+        noteDialogRequest("kantus.file.openProject");
+        return;
+    }
+
     projectFileChooser = std::make_unique<juce::FileChooser>(
         "Open Kantus Project Bundle (.kantus)",
         juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
@@ -1420,6 +1471,12 @@ void MainComponent::requestApplicationQuit()
 
     quitPromptActive = true;
 
+    if (headlessDialogMode) {
+        quitPromptActive = false;
+        noteDialogRequest("kantus.prompt.quit");
+        return;
+    }
+
     juce::Component::SafePointer<MainComponent> safeThis(this);
     const auto options = juce::MessageBoxOptions()
         .withIconType(juce::MessageBoxIconType::QuestionIcon)
@@ -1505,6 +1562,11 @@ void MainComponent::updateWindowTitle()
 
 void MainComponent::exportWavInteractive()
 {
+    if (headlessDialogMode) {
+        noteDialogRequest("kantus.file.exportWav");
+        return;
+    }
+
     projectFileChooser = std::make_unique<juce::FileChooser>(
         "Bounce & Export Stereo WAV",
         juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Kantus-Bounce.wav"),
@@ -1869,6 +1931,15 @@ void MainComponent::resized()
                                     std::max(px(norma::core::space::s48 * 3.75f), bar.getWidth() - gap12));
     lcdBounds = bar.withSizeKeepingCentre(lcdTargetW, ctrlMd);
 
+    // LCD hit boxes belong to layout so click to edit works before the first paint.
+    auto lcdInner = lcdBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s2));
+    lcdInner.removeFromLeft(lcdInner.getWidth() * 44 / 100);
+    lcdInner.removeFromLeft(px(norma::core::space::s8));
+    const auto lcdTempoBox = lcdInner.removeFromLeft(lcdInner.getWidth() * 52 / 100);
+    lcdTempoBounds = lcdTempoBox.withTrimmedRight(px(norma::core::space::s48));
+    lcdSignatureBounds = lcdTempoBox.withTrimmedLeft(lcdTempoBox.getWidth()
+                                                     - px(norma::core::space::s48));
+
     // Leading collapsible Library pane
     if (showLibrary) {
         const int libW = px(norma::core::space::s48 * 4.5f + norma::core::space::s4);
@@ -2215,15 +2286,13 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
     inner.removeFromLeft(px(norma::core::space::s8));
 
     // Middle: Tempo & Time Sig as two click-to-edit fields
-    auto tempoBox = inner.removeFromLeft(inner.getWidth() * 52 / 100);
     int num = 4;
     int den = 4;
     session.getTimeSignature(num, den);
 
-    auto bpmField = tempoBox.withTrimmedRight(px(norma::core::space::s48));
-    auto sigField = tempoBox.withTrimmedLeft(tempoBox.getWidth() - px(norma::core::space::s48));
-    lcdTempoBounds = bpmField;
-    lcdSignatureBounds = sigField;
+    const auto bpmField = lcdTempoBounds;
+    const auto sigField = lcdSignatureBounds;
+    inner.removeFromLeft(inner.getWidth() * 52 / 100);
 
     const bool tempoEditing = (lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo);
     const bool sigEditing = (lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature);

@@ -216,16 +216,19 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
 
     // File
     add(makeCommand("kantus.file.newProject", "New Project", "File",
-                    "Start an empty project. Not available in this build."));
+                    "Start an empty project after the unsaved changes prompt.",
+                    { ctrlKey('N') }));
     add(makeCommand("kantus.file.openProject", "Open Project...", "File",
                     "Open a .kantus project bundle.", { ctrlKey('O') }));
     add(makeCommand("kantus.file.save", "Save", "File",
                     "Save the current project bundle.", { ctrlKey('S') }));
     add(makeCommand("kantus.file.saveAs", "Save As...", "File",
-                    "Save the project under a new name. Not available in this build."));
+                    "Save the project under a new name.", { key('S', ctrlShift) }));
     add(makeCommand("kantus.file.exportWav", "Export WAV...", "File",
                     "Bounce the project or cycle range to a stereo WAV file.",
                     { key('E', ctrlShift) }));
+    add(makeCommand("kantus.file.quit", "Quit", "File",
+                    "Close Kantus after the unsaved changes prompt.", { ctrlKey('Q') }));
 
     // Edit
     add(makeCommand("kantus.edit.undo", "Undo", "Edit",
@@ -272,7 +275,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.track.rename", "Rename Track", "Track",
                     "Rename the selected track. Double-click its name in the header instead."));
     add(makeCommand("kantus.track.toggleMute", "Mute Selected Track", "Track",
-                    "Mute or unmute the selected track.", { key('M') }));
+                    "Mute or unmute the selected track."));
     add(makeCommand("kantus.track.toggleSolo", "Solo Selected Track", "Track",
                     "Solo or unsolo the selected track.", { key('S') }));
     add(makeCommand("kantus.track.toggleArm", "Record Arm Selected Track", "Track",
@@ -311,9 +314,28 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",
                     "Stop all sounding notes and clear stuck MIDI."));
     add(makeCommand("kantus.transport.setTempo", "Set Tempo...", "Record",
-                    "Edit the project tempo. Not available in this build."));
+                    "Edit the tempo at the playhead.", { key('T') }));
     add(makeCommand("kantus.transport.setTimeSignature", "Time Signature...", "Record",
-                    "Edit the project time signature. Not available in this build."));
+                    "Edit the time signature at the playhead.", { key('M') }));
+
+    // Tempo map. Argument bearing commands with no key; headless callers dispatch
+    // them through TempoMapController::applyCommand with the same stable ids.
+    add(makeCommand("kantus.tempo.add", "Add Tempo Change", "Tempo",
+                    "Add or update a tempo change at a beat. Arguments: beat, bpm, curve."));
+    add(makeCommand("kantus.tempo.setBpm", "Set Tempo BPM", "Tempo",
+                    "Set the BPM of a tempo point by index. Arguments: index, bpm, curve."));
+    add(makeCommand("kantus.tempo.move", "Move Tempo Change", "Tempo",
+                    "Move a tempo change to a beat. Arguments: index, beat."));
+    add(makeCommand("kantus.tempo.remove", "Remove Tempo Change", "Tempo",
+                    "Delete a tempo change by index. Arguments: index."));
+    add(makeCommand("kantus.timeSignature.add", "Add Time Signature", "Tempo",
+                    "Add or update a time signature at a beat. Arguments: beat, numerator, denominator."));
+    add(makeCommand("kantus.timeSignature.set", "Set Time Signature", "Tempo",
+                    "Set a time signature by index. Arguments: index, numerator, denominator."));
+    add(makeCommand("kantus.timeSignature.move", "Move Time Signature", "Tempo",
+                    "Move a time signature change to a beat. Arguments: index, beat."));
+    add(makeCommand("kantus.timeSignature.remove", "Remove Time Signature", "Tempo",
+                    "Delete a time signature change by index. Arguments: index."));
 
     // Mix
     add(makeCommand("kantus.mix.insertEq", "Insert Channel EQ", "Mix",

@@ -52,6 +52,7 @@ public:
     void openPluginEditor(te::Plugin& plugin);
 
     void saveProjectInteractive();
+    void saveProjectAsInteractive();
     void openProjectInteractive();
     void exportWavInteractive();
 
@@ -122,6 +123,7 @@ private:
     void installShortcutGuard(juce::Component& root);
 
     void chooseAndOpenProject();
+    void promptForSaveTarget(std::function<void(const juce::File&)> onChosen);
     void saveProjectThen(std::function<void()> onSuccess);
     void performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess);
     void confirmDiscardChanges(const juce::String& actionLabel, std::function<void()> onProceed);

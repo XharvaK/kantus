@@ -120,6 +120,13 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: every required command has a category, label and description", metadataCorrect);
     check("Wiring: every required command is bound to an implementation", commandsBound);
 
+    const bool editAndWindowEnabled = registry.isEnabled("kantus.edit.splitAtPlayhead")
+                                      && registry.isEnabled("kantus.file.exportWav")
+                                      && registry.isEnabled("kantus.window.mixerPopOut")
+                                      && registry.isEnabled("kantus.window.pianoRollPopOut")
+                                      && registry.isEnabled("kantus.window.audioMidiSettings");
+    check("Wiring: the Edit and Window commands from the brief are enabled", editAndWindowEnabled);
+
     const auto* redo = registry.find("kantus.edit.redo");
     check("Wiring: redo accepts both Ctrl+Shift+Z and Ctrl+Y",
           redo != nullptr && hasShortcut(*redo, key('Z', ctrlShift)) && hasShortcut(*redo, key('Y', ctrl)));
@@ -224,23 +231,24 @@ void runCommandWiringSelfTests(AudioSession& session,
 
     // 7. New Project: clean resets headlessly, dirty asks first.
     view.clearDialogRequests();
-    safety.markClean();
-    if (trackCount(edit) == 0)
-        controller.addAudioTrack("Wiring Seed");
+    controller.addAudioTrack("Wiring Reset Probe");
     safety.markClean();
 
     const int tracksBeforeNew = trackCount(edit);
     const bool newRan = registry.invoke("kantus.file.newProject");
-    const bool newEmptied = trackCount(edit) == 0;
+
+    bool probeGone = true;
+    for (auto* track : te::getAudioTracks(edit))
+        probeGone = probeGone && track->getName() != "Wiring Reset Probe";
+
+    const bool templateRebuilt = trackCount(edit) == 2;
     const bool newNoPrompt = !view.hasDialogRequest("kantus.prompt.unsavedChanges");
 
     check("Wiring: New Project resets a clean session without a prompt",
-          newRan && tracksBeforeNew > 0 && newEmptied && newNoPrompt
+          newRan && tracksBeforeNew > 2 && probeGone && templateRebuilt && newNoPrompt
               && safety.getProjectFile() == juce::File{});
 
     controller.addAudioTrack("Wiring Dirty");
-    safety.markClean();
-    controller.addAudioTrack("Wiring Dirty Again");
     const int tracksBeforePrompt = trackCount(edit);
     const bool dirtyNewRan = registry.invoke("kantus.file.newProject");
     const bool dirtyNewKeptTracks = trackCount(edit) == tracksBeforePrompt;
@@ -260,6 +268,17 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: Save As and the Ctrl+S fallback request a project target",
           saveAsRan && saveFallbackRan
               && view.hasDialogRequest("kantus.file.saveAs"));
+
+    safety.markClean();
+    view.clearDialogRequests();
+    const bool openRan = registry.invoke("kantus.file.openProject");
+    const bool openRequested = view.hasDialogRequest("kantus.file.openProject");
+    view.clearDialogRequests();
+    const bool exportRan = registry.invoke("kantus.file.exportWav");
+    const bool exportRequested = view.hasDialogRequest("kantus.file.exportWav");
+
+    check("Wiring: Open Project and Export WAV request their file dialogs",
+          openRan && openRequested && exportRan && exportRequested);
 
     // 9. Quit request path with and without unsaved changes.
     int quitRequests = 0;
