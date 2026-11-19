@@ -507,6 +507,12 @@ void ArrangeTimelineComponent::refreshFromEdit()
     repaint();
 }
 
+void ArrangeTimelineComponent::syncTrackControlsFromEdit()
+{
+    syncHeaderControlStates(true);
+    headerHost.repaint();
+}
+
 void ArrangeTimelineComponent::setTrackInputPeak(int trackIndex, float peak)
 {
     if (trackIndex < 0)
@@ -5682,9 +5688,17 @@ int ArrangeTimelineComponent::hitTestTempoPoint(juce::Point<int> pos) const
         return -1;
 
     TempoMapController map(*edit);
-    for (const auto& point : map.getTempoPoints())
-        if (std::abs(static_cast<float>(pos.x) - beatToX(point.startBeat)) <= kLaneChipMinW)
+    const auto font = laf.makeFont(norma::core::text::meta, true);
+    const auto points = map.getTempoPoints();
+    for (int i = static_cast<int>(points.size()) - 1; i >= 0; --i) {
+        const auto& point = points[static_cast<std::size_t>(i)];
+        const juce::String text(point.bpm, (std::abs(point.bpm - std::round(point.bpm)) < 0.05 ? 0 : 1));
+        const float textW = juce::GlyphArrangement::getStringWidth(font, text);
+        const float chipW = std::min(kLaneChipMaxW, std::max(kLaneChipMinW, textW + kLaneChipPad * 2.0f));
+        const float chipX = beatToX(point.startBeat);
+        if (static_cast<float>(pos.x) >= chipX - kSpace2 && static_cast<float>(pos.x) <= chipX + chipW + kSpace2)
             return point.index;
+    }
 
     return -1;
 }
@@ -5695,9 +5709,17 @@ int ArrangeTimelineComponent::hitTestSignaturePoint(juce::Point<int> pos) const
         return -1;
 
     TempoMapController map(*edit);
-    for (const auto& point : map.getSignaturePoints())
-        if (std::abs(static_cast<float>(pos.x) - beatToX(point.startBeat)) <= kLaneChipMinW)
+    const auto font = laf.makeFont(norma::core::text::meta, true);
+    const auto points = map.getSignaturePoints();
+    for (int i = static_cast<int>(points.size()) - 1; i >= 0; --i) {
+        const auto& point = points[static_cast<std::size_t>(i)];
+        const juce::String text = juce::String(point.numerator) + "/" + juce::String(point.denominator);
+        const float textW = juce::GlyphArrangement::getStringWidth(font, text);
+        const float chipW = std::min(kLaneChipMaxW, std::max(kLaneChipMinW, textW + kLaneChipPad * 2.0f));
+        const float chipX = beatToX(point.startBeat);
+        if (static_cast<float>(pos.x) >= chipX - kSpace2 && static_cast<float>(pos.x) <= chipX + chipW + kSpace2)
             return point.index;
+    }
 
     return -1;
 }
@@ -5933,16 +5955,19 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
 
     TempoMapController map(*edit);
     juce::String text;
+    double pointBeat = 0.0;
 
     if (tempo) {
         const auto points = map.getTempoPoints();
         if (index >= static_cast<int>(points.size()))
             return;
+        pointBeat = points[static_cast<std::size_t>(index)].startBeat;
         text = juce::String(points[static_cast<std::size_t>(index)].bpm, 2);
     } else {
         const auto points = map.getSignaturePoints();
         if (index >= static_cast<int>(points.size()))
             return;
+        pointBeat = points[static_cast<std::size_t>(index)].startBeat;
         text = juce::String(points[static_cast<std::size_t>(index)].numerator) + "/"
                + juce::String(points[static_cast<std::size_t>(index)].denominator);
     }
@@ -5952,7 +5977,15 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
     mapValueEditor->setJustification(juce::Justification::centredLeft);
     mapValueEditor->setText(text, false);
     mapValueEditor->selectAll();
-    mapValueEditor->setBounds(laneBounds.withHeight(laneBounds.getHeight()).reduced(0, px(kSpace2)));
+    const int editorW = px(kSpace48 + kSpace24);
+    const int editorH = px(kControlSm);
+    const int anchorX = std::clamp(px(beatToX(pointBeat)),
+                                   timelineBounds.getX(),
+                                   std::max(timelineBounds.getX(), timelineBounds.getRight() - editorW - px(kSpace4)));
+    const int anchorY = std::clamp(laneBounds.getCentreY() - editorH / 2,
+                                   0,
+                                   std::max(0, getHeight() - editorH - px(kSpace2)));
+    mapValueEditor->setBounds(anchorX, anchorY, editorW, editorH);
     mapValueEditor->setColour(juce::TextEditor::backgroundColourId,
                               NormaLookAndFeel::colour(laf.theme().surface_raised));
     mapValueEditor->setColour(juce::TextEditor::textColourId,
@@ -5973,6 +6006,10 @@ void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Re
     mapValueEditor->onEscapeKey = [safeThis] {
         if (safeThis != nullptr)
             safeThis->commitMapValueEdit(false);
+    };
+    mapValueEditor->onFocusLost = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitMapValueEdit(true);
     };
 
     addAndMakeVisible(*mapValueEditor);

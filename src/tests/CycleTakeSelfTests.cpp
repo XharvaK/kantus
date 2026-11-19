@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/CycleController.h"
 #include "engine/CycleStripModel.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
@@ -11,6 +12,8 @@
 #include "engine/TempoMapController.h"
 #include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ChannelStripComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -1589,6 +1592,94 @@ void runCycleTakeSelfTests(AudioSession& session,
                  && registryHasAll && describedOk;
         }
         check("Takes_SelectActiveTakeHeadlessCommand", ok);
+    }
+
+    // 30. Inspector_VolumeAndPanUpdateEngineAndUndo
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        PluginHostManager host(session.getEngine());
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Inspector Control Test");
+        bool ok = (track != nullptr);
+        if (ok) {
+            auto* trackVol = track->getVolumePlugin();
+            auto masterVol = edit.getMasterVolumePlugin();
+            ok = (trackVol != nullptr && masterVol != nullptr);
+            if (ok) {
+                NormaLookAndFeel laf;
+                ChannelStripComponent strip(edit, host, pc, laf, false);
+                strip.setTrack(track);
+                ChannelStripComponent masterStrip(edit, host, pc, laf, true);
+
+                const float origTrackVol = trackVol->getSliderPos();
+                const float origTrackPan = trackVol->getPan();
+                const float origMasterVol = masterVol->getSliderPos();
+                const float origMasterPan = masterVol->getPan();
+
+                edit.getUndoManager().clearUndoHistory();
+                edit.getUndoManager().beginNewTransaction("Adjust Pan");
+                pc.setTrackPan(*track, -0.65f);
+                edit.getUndoManager().beginNewTransaction("Adjust Volume");
+                pc.setTrackVolumeNormalized(*track, 0.35f);
+                edit.getUndoManager().beginNewTransaction("Adjust Pan");
+                pc.setMasterPan(0.55f);
+                edit.getUndoManager().beginNewTransaction("Adjust Volume");
+                pc.setMasterVolumeNormalized(0.45f);
+
+                // Refreshing the ChannelStripComponent must preserve the new values cleanly.
+                strip.refreshFromTrack();
+                masterStrip.refreshFromTrack();
+
+                const bool updatedOk = std::abs(trackVol->getPan() - (-0.65f)) < 1.0e-3f
+                                       && std::abs(trackVol->getSliderPos() - 0.35f) < 1.0e-3f
+                                       && std::abs(masterVol->getPan() - 0.55f) < 1.0e-3f
+                                       && std::abs(masterVol->getSliderPos() - 0.45f) < 1.0e-3f;
+
+                ok = updatedOk
+                     && pc.undo() && std::abs(masterVol->getSliderPos() - origMasterVol) < 1.0e-3f
+                     && pc.undo() && std::abs(masterVol->getPan() - origMasterPan) < 1.0e-3f
+                     && pc.undo() && std::abs(trackVol->getSliderPos() - origTrackVol) < 1.0e-3f
+                     && pc.undo() && std::abs(trackVol->getPan() - origTrackPan) < 1.0e-3f
+                     && pc.redo() && std::abs(trackVol->getPan() - (-0.65f)) < 1.0e-3f;
+            }
+        }
+        check("Inspector_VolumeAndPanUpdateEngineAndUndo", ok);
+    }
+
+    // 31. Transport_StopPausesThenSecondStopRewindsToStart
+    {
+        session.getProjectController().resetToStarterDemo(session.getPluginHostManager());
+        auto& edit = session.getEdit();
+        session.setPositionBeats(16.0);
+        edit.getTransport().play(false);
+        session.stop();
+
+        const double pausedBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+        const bool firstStopPausedInPlace = !session.isPlaying() && pausedBeat > 8.0;
+
+        session.stop();
+        const double rewoundBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+        const bool secondStopWentToStart = !session.isPlaying() && rewoundBeat <= kBeatTol;
+
+        check("Transport_StopPausesThenSecondStopRewindsToStart",
+              firstStopPausedInPlace && secondStopWentToStart);
+    }
+
+    // 32. TempoLane_AddSignatureChangeAtSpecificBarPreservesBar1
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        TempoMapController map(edit);
+        const double bar4Beat = map.getBeatForBarNumber(4);
+        const auto addRes = map.setSignatureAtBeat(bar4Beat, 5, 4);
+        const auto sigBar1 = map.getSignatureAtBeat(0.0);
+        const auto sigBar4 = map.getSignatureAtBeat(bar4Beat);
+        const bool ok = addRes.ok
+                        && sigBar1.numerator == 4 && sigBar1.denominator == 4
+                        && sigBar4.numerator == 5 && sigBar4.denominator == 4
+                        && tempoGrid::barNumberForBeat(edit.tempoSequence, bar4Beat + 1.0e-5) == 4;
+        check("TempoLane_AddSignatureChangeAtSpecificBarPreservesBar1", ok);
     }
 
     // Leave session clean at the end of the suite.

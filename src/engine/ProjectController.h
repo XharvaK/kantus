@@ -272,6 +272,7 @@ private:
                                               const juce::String& folderId);
     static juce::String generateNextTakeFolderId(const juce::ValueTree& foldersTree);
     static int computeActiveTakeIndex(const std::vector<CompSegment>& segments);
+    void syncVolumePanParametersFromState();
     void syncTakeFolderPlayableClips(te::AudioTrack& track,
                                      const juce::String& folderId = {},
                                      double crossfadeSeconds = 0.010);

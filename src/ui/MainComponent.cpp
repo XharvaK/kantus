@@ -603,6 +603,7 @@ void MainComponent::setupCommands()
          [this] { session.togglePlay(); syncFromSession(); },
          {},
          [this] { return session.isPlaying(); });
+    bind("kantus.transport.stop", [this] { session.stop(); syncFromSession(); });
     bind("kantus.transport.toggleRecord",
          [this] { session.toggleRecord(); syncFromSession(); },
          {},
@@ -622,6 +623,12 @@ void MainComponent::setupCommands()
     bind("kantus.transport.panic", [this] { session.panicSilence(); syncFromSession(); });
     bind("kantus.transport.setTempo", [this] { beginLcdEdit(LcdEditTarget::tempo); });
     bind("kantus.transport.setTimeSignature", [this] { beginLcdEdit(LcdEditTarget::signature); });
+    bind("kantus.transport.addTempoChange",
+         [this] { if (arrangeView != nullptr) arrangeView->addTempoChangeAtPlayhead(); },
+         requireArrange);
+    bind("kantus.transport.addTimeSignatureChange",
+         [this] { if (arrangeView != nullptr) arrangeView->addSignatureChangeAtPlayhead(); },
+         requireArrange);
 
     // Tempo map commands are argument bearing. Registering them here makes them
     // discoverable; the no argument fallback is rejected by the controller without
@@ -804,6 +811,7 @@ void MainComponent::setupControls()
 
     configureButton(rewindBtn, "Return to Start (Return)");
     configureButton(playBtn, "Play / Stop (Space)");
+    configureButton(stopBtn, "Stop (click again to return to project start)");
     configureButton(recordBtn, "Record (R)");
     configureButton(cycleBtn, "Cycle (C)");
     configureButton(clickBtn, "Metronome Click (K)");
@@ -823,6 +831,10 @@ void MainComponent::setupControls()
     };
     playBtn.onClick = [this] {
         session.togglePlay();
+        syncFromSession();
+    };
+    stopBtn.onClick = [this] {
+        session.stop();
         syncFromSession();
     };
     recordBtn.onClick = [this] {
@@ -983,6 +995,13 @@ void MainComponent::setupSubViews()
     inspectorTrackStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
         openPluginEditor(plugin);
     };
+    inspectorTrackStrip->onTrackValueChanged = [this] {
+        if (mixerView != nullptr)
+            mixerView->syncControlValuesFromEdit();
+        if (arrangeView != nullptr)
+            arrangeView->syncTrackControlsFromEdit();
+        updateWindowTitle();
+    };
     inspectorTrackStrip->onTrackStateChanged = [this] {
         if (arrangeView != nullptr)
             arrangeView->refreshFromEdit();
@@ -995,6 +1014,11 @@ void MainComponent::setupSubViews()
     inspectorMasterStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, true);
     inspectorMasterStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
         openPluginEditor(plugin);
+    };
+    inspectorMasterStrip->onTrackValueChanged = [this] {
+        if (mixerView != nullptr)
+            mixerView->syncControlValuesFromEdit();
+        updateWindowTitle();
     };
     inspectorMasterStrip->onTrackStateChanged = [this] {
         if (mixerView != nullptr)
@@ -1998,6 +2022,8 @@ void MainComponent::resized()
     bar.removeFromLeft(gap4);
     playBtn.setBounds(bar.removeFromLeft(ctrlMd + gap4));
     bar.removeFromLeft(gap4);
+    stopBtn.setBounds(bar.removeFromLeft(ctrlMd));
+    bar.removeFromLeft(gap4);
     recordBtn.setBounds(bar.removeFromLeft(ctrlMd));
     bar.removeFromLeft(gap4);
     cycleBtn.setBounds(bar.removeFromLeft(ctrlMd));
@@ -2141,7 +2167,7 @@ void MainComponent::resized()
     // Predictable Tab order: control bar, Inspector, arrange canvas, dock.
     int focusOrder = 1;
     for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn,
-                       &rewindBtn, &playBtn, &recordBtn, &cycleBtn, &clickBtn,
+                       &rewindBtn, &playBtn, &stopBtn, &recordBtn, &cycleBtn, &clickBtn,
                        &lowLatencyBtn })
         btn->setExplicitFocusOrder(focusOrder++);
     settingsBtn.setExplicitFocusOrder(focusOrder++);

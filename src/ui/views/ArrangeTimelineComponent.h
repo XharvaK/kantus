@@ -68,6 +68,7 @@ public:
     void zoomToSelection();
     void splitAtPlayhead();
     void refreshFromEdit();
+    void syncTrackControlsFromEdit();
     void setTrackInputPeak(int trackIndex, float peak);
     void setEdit(te::Edit& newEdit);
 

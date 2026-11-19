@@ -317,6 +317,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     // Transport and record
     add(makeCommand("kantus.transport.togglePlay", "Play / Stop", "Transport",
                     "Start or stop playback.", { key(juce::KeyPress::spaceKey) }));
+    add(makeCommand("kantus.transport.stop", "Stop", "Transport",
+                    "Stop playback or recording, or click again while stopped to return to project start."));
     add(makeCommand("kantus.transport.toggleRecord", "Record", "Record",
                     "Start or stop recording.", { key('R') }));
     add(makeCommand("kantus.transport.toggleCycle", "Cycle", "Record",
@@ -336,9 +338,13 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",
                     "Stop all sounding notes and clear stuck MIDI."));
     add(makeCommand("kantus.transport.setTempo", "Set Tempo...", "Record",
-                    "Edit the tempo at the playhead.", { key('T') }));
+                    "Edit the governing tempo at the playhead.", { key('T') }));
     add(makeCommand("kantus.transport.setTimeSignature", "Time Signature...", "Record",
-                    "Edit the time signature at the playhead.", { key('M') }));
+                    "Edit the governing time signature at the playhead.", { key('M') }));
+    add(makeCommand("kantus.transport.addTempoChange", "Add Tempo Change at Playhead", "Record",
+                    "Insert a new tempo change point at the playhead bar."));
+    add(makeCommand("kantus.transport.addTimeSignatureChange", "Add Time Signature Change at Playhead", "Record",
+                    "Insert a new time signature change point at the playhead bar."));
 
     // Tempo map. Argument bearing commands with no key; headless callers dispatch
     // them through TempoMapController::applyCommand with the same stable ids.

@@ -416,12 +416,19 @@ void ChannelStripComponent::refreshFromTrack()
 {
     updatingControls = true;
 
+    const bool draggingVol = volumeSlider.isMouseButtonDown();
+    const bool draggingPan = panSlider.isMouseButtonDown();
+
     if (auto* vol = getActiveVolumePlugin()) {
-        volumeSlider.setValue(std::clamp(vol->getSliderPos(), 0.0f, 1.0f), juce::dontSendNotification);
-        panSlider.setValue(std::clamp(vol->getPan(), -1.0f, 1.0f), juce::dontSendNotification);
+        if (!draggingVol)
+            volumeSlider.setValue(std::clamp(vol->getSliderPos(), 0.0f, 1.0f), juce::dontSendNotification);
+        if (!draggingPan)
+            panSlider.setValue(std::clamp(vol->getPan(), -1.0f, 1.0f), juce::dontSendNotification);
     } else {
-        volumeSlider.setValue(te::decibelsToVolumeFaderPosition(0.0f), juce::dontSendNotification);
-        panSlider.setValue(0.0, juce::dontSendNotification);
+        if (!draggingVol)
+            volumeSlider.setValue(te::decibelsToVolumeFaderPosition(0.0f), juce::dontSendNotification);
+        if (!draggingPan)
+            panSlider.setValue(0.0, juce::dontSendNotification);
     }
 
     if (!masterStrip) {

@@ -350,12 +350,13 @@ void runSessionSafetySelfTests(AudioSession& session,
 
             const int depthAfter = SessionSafety::getUndoTransactionCount(edit);
             const bool singleTransaction = depthAfter == depthBefore + 1;
+            const bool changedValue = std::abs(session.getTrackVolumeNormalized(0) - 0.50f) < 1.0e-4f;
 
             controller.undo();
             const bool restoredInOneStep = std::abs(session.getTrackVolumeNormalized(0) - original) < 1.0e-4f;
 
             check("Session safety: a fader gesture coalesces into one undo step",
-                  singleTransaction && restoredInOneStep);
+                  singleTransaction && changedValue && restoredInOneStep);
 
             um.clearUndoHistory();
         } else {

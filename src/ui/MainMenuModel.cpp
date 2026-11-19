@@ -137,6 +137,7 @@ std::vector<MenuDefinition> buildMainMenu()
 
     menus.push_back({ "Record", {
         command("kantus.transport.togglePlay"),
+        command("kantus.transport.stop"),
         command("kantus.transport.toggleRecord"),
         command("kantus.transport.toggleCycle"),
         command("kantus.transport.toggleMetronome"),
@@ -145,7 +146,9 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.transport.panic"),
         separator(),
         command("kantus.transport.setTempo"),
-        command("kantus.transport.setTimeSignature")
+        command("kantus.transport.setTimeSignature"),
+        command("kantus.transport.addTempoChange"),
+        command("kantus.transport.addTimeSignatureChange")
     } });
 
     menus.push_back({ "Mix", {

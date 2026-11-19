@@ -660,9 +660,56 @@ void AudioSession::togglePlay()
         transport.play(false);
 }
 
+void AudioSession::finishActiveRecording(bool stopPlayback)
+{
+    if (edit == nullptr)
+        return;
+
+    auto& transport = edit->getTransport();
+    const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
+    if (stopPlayback)
+        transport.stop(false, false);
+    else
+        transport.stopRecording(false);
+
+    if (wasLooping && projectController != nullptr) {
+        for (auto* track : te::getAudioTracks(*edit)) {
+            if (track == nullptr
+                || ProjectController::isAuxBusTrack(*track)
+                || !projectController->isTrackArmed(*track)) {
+                continue;
+            }
+
+            juce::Array<te::Clip*> remainingMultiTakes;
+            for (auto* clip : track->getClips()) {
+                if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                    if (waveClip->getTakes().size() > 1)
+                        remainingMultiTakes.add(waveClip);
+                } else if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
+                    if (midiClip->hasAnyTakes() && midiClip->getNumTakes(true) > 1)
+                        remainingMultiTakes.add(midiClip);
+                }
+            }
+            if (!remainingMultiTakes.isEmpty())
+                projectController->ingestRecordedClips(*track, remainingMultiTakes, true);
+        }
+    }
+}
+
 void AudioSession::stop()
 {
-    edit->getTransport().stop(false, false);
+    if (edit == nullptr)
+        return;
+
+    auto& transport = edit->getTransport();
+    if (transport.isRecording())
+        finishActiveRecording(true);
+    else if (transport.isPlaying())
+        transport.stop(false, false);
+    else
+        rewindToStart();
+
+    notifySessionMutated();
 }
 
 void AudioSession::rewindToStart()
@@ -677,32 +724,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
     auto& transport = edit->getTransport();
     if (transport.isRecording()) {
-        const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
-        transport.stopRecording(false);
-
-        if (wasLooping && projectController != nullptr) {
-            for (auto* track : te::getAudioTracks(*edit)) {
-                if (track == nullptr
-                    || ProjectController::isAuxBusTrack(*track)
-                    || !projectController->isTrackArmed(*track)) {
-                    continue;
-                }
-
-                juce::Array<te::Clip*> remainingMultiTakes;
-                for (auto* clip : track->getClips()) {
-                    if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
-                        if (waveClip->getTakes().size() > 1)
-                            remainingMultiTakes.add(waveClip);
-                    } else if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
-                        if (midiClip->hasAnyTakes() && midiClip->getNumTakes(true) > 1)
-                            remainingMultiTakes.add(midiClip);
-                    }
-                }
-                if (!remainingMultiTakes.isEmpty())
-                    projectController->ingestRecordedClips(*track, remainingMultiTakes, true);
-            }
-        }
-
+        finishActiveRecording(false);
         notifySessionMutated();
         return;
     }

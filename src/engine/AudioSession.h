@@ -135,6 +135,7 @@ private:
     void seedStarterProject();
     void attachMasterLevelClient();
     void detachMasterLevelClient();
+    void finishActiveRecording(bool stopPlayback);
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;

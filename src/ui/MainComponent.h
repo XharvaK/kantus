@@ -194,6 +194,7 @@ private:
     // Transport
     VectorIconButton rewindBtn { "Return to Start", KantusIcon::rewind, laf };
     VectorIconButton playBtn { "Play", KantusIcon::play, laf };
+    VectorIconButton stopBtn { "Stop", KantusIcon::stop, laf };
     VectorIconButton recordBtn { "Record", KantusIcon::record, laf };
     VectorIconButton cycleBtn { "Cycle", KantusIcon::cycle, laf };
     VectorIconButton clickBtn { "Metronome", KantusIcon::metronome, laf };

@@ -49,6 +49,19 @@ constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
 
+void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
+                              juce::CachedValue<float>& cached)
+{
+    if (param == nullptr)
+        return;
+
+    cached.forceUpdateOfCachedValue();
+    const float target = cached.get();
+    param->detachFromCurrentValue();
+    param->setParameter(target, juce::dontSendNotification);
+    param->attachToCurrentValue(cached);
+}
+
 int countMidiNotesInTree(const juce::ValueTree& seqTree)
 {
     if (!seqTree.isValid())
@@ -865,8 +878,11 @@ void ProjectController::setTrackVolumeNormalized(te::AudioTrack& track, float no
     if (edit == nullptr)
         return;
 
-    if (auto* vol = track.getVolumePlugin())
-        vol->state.setProperty(te::IDs::volume, juce::jlimit(0.0f, 1.0f, normalized), &edit->getUndoManager());
+    if (auto* vol = track.getVolumePlugin()) {
+        const float clamped = juce::jlimit(0.0f, 1.0f, normalized);
+        vol->state.setProperty(te::IDs::volume, clamped, &edit->getUndoManager());
+        syncParamFromCachedValue(vol->volParam, vol->volume);
+    }
 }
 
 void ProjectController::setTrackPan(te::AudioTrack& track, float pan)
@@ -874,8 +890,11 @@ void ProjectController::setTrackPan(te::AudioTrack& track, float pan)
     if (edit == nullptr)
         return;
 
-    if (auto* vol = track.getVolumePlugin())
-        vol->state.setProperty(te::IDs::pan, juce::jlimit(-1.0f, 1.0f, pan), &edit->getUndoManager());
+    if (auto* vol = track.getVolumePlugin()) {
+        const float clamped = juce::jlimit(-1.0f, 1.0f, pan);
+        vol->state.setProperty(te::IDs::pan, clamped, &edit->getUndoManager());
+        syncParamFromCachedValue(vol->panParam, vol->pan);
+    }
 }
 
 void ProjectController::setMasterVolumeNormalized(float normalized)
@@ -883,8 +902,11 @@ void ProjectController::setMasterVolumeNormalized(float normalized)
     if (edit == nullptr)
         return;
 
-    if (auto masterVol = edit->getMasterVolumePlugin())
-        masterVol->state.setProperty(te::IDs::volume, juce::jlimit(0.0f, 1.0f, normalized), &edit->getUndoManager());
+    if (auto masterVol = edit->getMasterVolumePlugin()) {
+        const float clamped = juce::jlimit(0.0f, 1.0f, normalized);
+        masterVol->state.setProperty(te::IDs::volume, clamped, &edit->getUndoManager());
+        syncParamFromCachedValue(masterVol->volParam, masterVol->volume);
+    }
 }
 
 void ProjectController::setMasterPan(float pan)
@@ -892,8 +914,11 @@ void ProjectController::setMasterPan(float pan)
     if (edit == nullptr)
         return;
 
-    if (auto masterVol = edit->getMasterVolumePlugin())
-        masterVol->state.setProperty(te::IDs::pan, juce::jlimit(-1.0f, 1.0f, pan), &edit->getUndoManager());
+    if (auto masterVol = edit->getMasterVolumePlugin()) {
+        const float clamped = juce::jlimit(-1.0f, 1.0f, pan);
+        masterVol->state.setProperty(te::IDs::pan, clamped, &edit->getUndoManager());
+        syncParamFromCachedValue(masterVol->panParam, masterVol->pan);
+    }
 }
 
 void ProjectController::setAuxSendGainDb(te::AuxSendPlugin& send, float db)
@@ -903,6 +928,32 @@ void ProjectController::setAuxSendGainDb(te::AuxSendPlugin& send, float db)
 
     const float position = te::decibelsToVolumeFaderPosition(juce::jlimit(-100.0f, 12.0f, db));
     send.state.setProperty(te::IDs::auxSendSliderPos, position, &edit->getUndoManager());
+    syncParamFromCachedValue(send.gain, send.gainLevel);
+}
+
+void ProjectController::syncVolumePanParametersFromState()
+{
+    if (edit == nullptr)
+        return;
+
+    auto syncVolumePlugin = [](te::VolumeAndPanPlugin* vol) {
+        if (vol == nullptr)
+            return;
+        syncParamFromCachedValue(vol->volParam, vol->volume);
+        syncParamFromCachedValue(vol->panParam, vol->pan);
+    };
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+        syncVolumePlugin(track->getVolumePlugin());
+        for (auto* plugin : track->pluginList) {
+            if (auto* send = dynamic_cast<te::AuxSendPlugin*>(plugin))
+                syncParamFromCachedValue(send->gain, send->gainLevel);
+        }
+    }
+
+    syncVolumePlugin(edit->getMasterVolumePlugin().get());
 }
 
 void ProjectController::recalculatePlayInStopEnabled()
@@ -1512,6 +1563,7 @@ bool ProjectController::undo()
         return false;
 
     edit->undo();
+    syncVolumePanParametersFromState();
     return true;
 }
 
@@ -1521,6 +1573,7 @@ bool ProjectController::redo()
         return false;
 
     edit->redo();
+    syncVolumePanParametersFromState();
     return true;
 }
 
