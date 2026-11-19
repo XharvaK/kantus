@@ -254,6 +254,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
     // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
+    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -276,6 +277,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
+    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -299,6 +301,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
+    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -325,6 +328,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
+    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};

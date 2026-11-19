@@ -1331,6 +1331,11 @@ void ProjectController::setRuntimeBypassHooks(std::function<void()> suspendBypas
     resumeRuntimeBypass = std::move(resumeBypass);
 }
 
+void ProjectController::setDurableStateChangeCallback(std::function<void()> callback)
+{
+    durableStateChangeCallback = std::move(callback);
+}
+
 bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool markSaved)
 {
     if (edit == nullptr || bundleDir == juce::File{})
@@ -3030,6 +3035,8 @@ bool ProjectController::setOverlapAudioMode(OverlapRecordingMode mode)
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
     settings.setProperty(kOverlapAudioProp, overlapModeToString(mode), nullptr);
+    if (durableStateChangeCallback)
+        durableStateChangeCallback();
     return true;
 }
 
@@ -3055,6 +3062,8 @@ bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
     settings.setProperty(kOverlapMidiProp, overlapModeToString(mode), nullptr);
+    if (durableStateChangeCallback)
+        durableStateChangeCallback();
     return true;
 }
 

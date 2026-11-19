@@ -20,7 +20,8 @@ class SessionSafety;
 
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback,
-                           private te::TransportControl::Listener {
+                           private te::TransportControl::Listener,
+                           private juce::ChangeListener {
 public:
     class Listener {
     public:
@@ -153,6 +154,11 @@ private:
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
 
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    void attachUndoRevisionListener();
+    void detachUndoRevisionListener();
+    juce::String makeUndoSignature() const;
+
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<PluginHostManager> pluginHost;
@@ -176,6 +182,7 @@ private:
 
     std::atomic<bool> lowLatencyEnabled { false };
     LowLatencyMigration::Notice legacyLowLatencyNotice;
+    juce::String lastUndoSignature;
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };

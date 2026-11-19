@@ -135,6 +135,8 @@ public:
         runtime bypass. Called by AudioSession; tests may leave them empty. */
     void setRuntimeBypassHooks(std::function<void()> suspendBypass,
                                std::function<void()> resumeBypass);
+    /** Called after a durable but non-undoable change, so the session revision moves. */
+    void setDurableStateChangeCallback(std::function<void()> callback);
     /** Writes a bundle to disk. markSaved == false is the autosave path: the edit's
         changed status and the clip references stay untouched. */
     bool writeProjectBundle(const juce::File& bundleDir, bool markSaved);
@@ -313,6 +315,7 @@ private:
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;
+    std::function<void()> durableStateChangeCallback;
 
     ExportResult lastExportResult;
 

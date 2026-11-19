@@ -79,6 +79,10 @@ AudioSession::AudioSession(bool openHardwareDevices)
             if (pluginHost != nullptr)
                 pluginHost->resumeLowLatencyBypass();
         });
+    projectController->setDurableStateChangeCallback([this] {
+        stateRevision.fetch_add(1, std::memory_order_acq_rel);
+        listeners.call([](Listener& l) { l.onSessionMutated(); });
+    });
 
     seedStarterProject();
 
@@ -98,6 +102,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     // unsaved work. It also applies the 100 action undo history limit.
     edit->getUndoManager().clearUndoHistory();
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
+    attachUndoRevisionListener();
 }
 
 AudioSession::~AudioSession()
@@ -112,6 +117,8 @@ AudioSession::~AudioSession()
 
     inputLevelMeter = nullptr;
     outputLevelMeter = nullptr;
+
+    detachUndoRevisionListener();
 
     if (edit != nullptr) {
         edit->getTransport().removeListener(this);
@@ -146,6 +153,44 @@ void AudioSession::notifySessionMutated()
     if (sessionSafety != nullptr)
         sessionSafety->noteStateChanged();
 
+    listeners.call([](Listener& l) { l.onSessionMutated(); });
+}
+
+juce::String AudioSession::makeUndoSignature() const
+{
+    if (edit == nullptr)
+        return {};
+
+    return edit->getUndoManager().getUndoDescriptions().joinIntoString("|");
+}
+
+void AudioSession::attachUndoRevisionListener()
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getUndoManager().addChangeListener(this);
+    lastUndoSignature = makeUndoSignature();
+}
+
+void AudioSession::detachUndoRevisionListener()
+{
+    if (edit != nullptr)
+        edit->getUndoManager().removeChangeListener(this);
+
+    lastUndoSignature.clear();
+}
+
+void AudioSession::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    // One bump per committed undo transaction. The undo history is the document
+    // model, so undo and redo both change this signature exactly once.
+    const auto signature = makeUndoSignature();
+    if (signature == lastUndoSignature)
+        return;
+
+    lastUndoSignature = signature;
+    stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([](Listener& l) { l.onSessionMutated(); });
 }
 
@@ -434,6 +479,8 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     if (pluginHost != nullptr && edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed))
         pluginHost->setLowLatencyMode(*edit, false);
 
+    detachUndoRevisionListener();
+
     if (edit != nullptr) {
         edit->getTransport().removeListener(this);
         edit->getTransport().stop(false, false);
@@ -454,6 +501,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
     legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
+    attachUndoRevisionListener();
 
     if (hardwareDevicesOpened) {
         auto& dm = engine->getDeviceManager();

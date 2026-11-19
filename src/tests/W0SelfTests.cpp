@@ -310,22 +310,29 @@ void runW0SelfTests(AudioSession& session,
     //==============================================================================
     // Item 10: stateRevision must follow ProjectController edits and undo/redo.
     {
+        auto& undoManager = edit.getUndoManager();
+        auto flushUndoChanges = [&undoManager] { undoManager.dispatchPendingMessages(); };
+
         const auto revStart = session.getStateRevision();
         auto* revisionTrack = controller.addAudioTrack("Revision Probe");
+        flushUndoChanges();
         const auto revAfterTrack = session.getStateRevision();
         const bool trackBumped = revAfterTrack > revStart;
 
         auto eqPlugin = (revisionTrack != nullptr)
                             ? host.insertBuiltInOnTrack(*revisionTrack, "kantusChannelEq")
                             : te::Plugin::Ptr{};
+        flushUndoChanges();
         const auto revAfterPlugin = session.getStateRevision();
         const bool pluginBumped = revAfterPlugin > revAfterTrack;
 
         controller.undo();
+        flushUndoChanges();
         const auto revAfterUndo = session.getStateRevision();
         const bool undoBumped = revAfterUndo > revAfterPlugin;
 
         controller.redo();
+        flushUndoChanges();
         const auto revAfterRedo = session.getStateRevision();
         const bool redoBumped = revAfterRedo > revAfterUndo;
 
