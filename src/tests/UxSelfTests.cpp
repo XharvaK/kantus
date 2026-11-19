@@ -1,6 +1,7 @@
 #include "tests/UxSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "ui/KantusKnob.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 
@@ -270,6 +271,26 @@ int runUxSelfTests(AudioSession& session,
         const float popupEdge = bestStripContrast(popupImage, 8, 211, 0, 1, overlay);
         report("Contrast: popup menu border reaches 3:1 against the menu surface",
                popupEdge >= 3.0f);
+    }
+
+    // 4. Rotary behaviour that cannot be clicked in a headless run.
+    {
+        const double coarse = KantusKnob::computeDragValue(50.0, 0.0, 100.0, 100, false);
+        const double fine = KantusKnob::computeDragValue(50.0, 0.0, 100.0, 100, true);
+        report("Rotary: Shift fine drag is one sixth of the coarse travel",
+               std::abs((coarse - 50.0) - 6.0 * (fine - 50.0)) < 0.001);
+
+        report("Rotary: drag clamps at the range ends",
+               std::abs(KantusKnob::computeDragValue(50.0, 0.0, 100.0, 10000, false) - 100.0) < 0.001
+               && std::abs(KantusKnob::computeDragValue(50.0, 0.0, 100.0, -10000, false)) < 0.001);
+
+        NormaLookAndFeel laf;
+        KantusKnob knob(laf);
+        knob.setModulationAmount(2.0f);
+        const bool clampHigh = std::abs(knob.getModulationAmount() - 1.0f) < 0.001f;
+        knob.setModulationAmount(-1.0f);
+        const bool clampLow = std::abs(knob.getModulationAmount()) < 0.001f;
+        report("Rotary: modulation ring amount clamps to 0..1", clampHigh && clampLow);
     }
 
     return failures;

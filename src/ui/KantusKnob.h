@@ -21,6 +21,10 @@ public:
     /** Formats the popup text; the slider's own text conversion is used when unset. */
     void setValueFormatter(std::function<juce::String(double)> formatter);
 
+    /** Pure drag mapping: 200 px for full travel, 1200 px with Shift. Exposed for headless tests. */
+    static double computeDragValue(double startValue, double minValue, double maxValue,
+                                   int deltaY, bool fine);
+
     /** Draws an outer ring from the start angle to amount (0..1). Ready for modulation routing. */
     void setModulationAmount(float amount);
     float getModulationAmount() const noexcept { return modulationAmount; }
@@ -40,7 +44,7 @@ private:
 
     NormaLookAndFeel& laf;
     std::function<juce::String(double)> formatter;
-    std::unique_ptr<juce::Label> valuePopup;
+    juce::Component::SafePointer<juce::Label> valuePopup;
     bool dragging = false;
     double dragStartValue = 0.0;
     int dragStartY = 0;

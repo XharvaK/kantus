@@ -34,6 +34,17 @@ void KantusKnob::setValueFormatter(std::function<juce::String(double)> newFormat
     formatter = std::move(newFormatter);
 }
 
+double KantusKnob::computeDragValue(double startValue, double minValue, double maxValue,
+                                    int deltaY, bool fine)
+{
+    const double range = maxValue - minValue;
+    if (range <= 0.0)
+        return startValue;
+
+    const double sensitivity = fine ? (1.0 / 1200.0) : (1.0 / 200.0);
+    return std::clamp(startValue + deltaY * range * sensitivity, minValue, maxValue);
+}
+
 void KantusKnob::setModulationAmount(float amount)
 {
     const float clamped = std::clamp(amount, 0.0f, 1.0f);
@@ -64,13 +75,10 @@ void KantusKnob::mouseDrag(const juce::MouseEvent& event)
     if (!dragging || !isEnabled())
         return;
 
-    const double range = getMaximum() - getMinimum();
-    if (range <= 0.0)
-        return;
-
     // 200 px for the full travel, 1200 px with Shift for fine adjustment.
-    const double sensitivity = event.mods.isShiftDown() ? (1.0 / 1200.0) : (1.0 / 200.0);
-    double next = dragStartValue + (dragStartY - event.getPosition().y) * range * sensitivity;
+    double next = computeDragValue(dragStartValue, getMinimum(), getMaximum(),
+                                   dragStartY - event.getPosition().y,
+                                   event.mods.isShiftDown());
 
     if (const double interval = getInterval(); interval > 0.0)
         next = std::round(next / interval) * interval;
@@ -137,30 +145,31 @@ juce::String KantusKnob::valueText()
 void KantusKnob::showValuePopup()
 {
     auto* parent = getParentComponent();
-    if (parent == nullptr || valuePopup != nullptr)
+    if (parent == nullptr || valuePopup.getComponent() != nullptr)
         return;
 
-    valuePopup = std::make_unique<juce::Label>();
-    valuePopup->setInterceptsMouseClicks(false, false);
-    valuePopup->setJustificationType(juce::Justification::centred);
-    valuePopup->setColour(juce::Label::backgroundColourId,
-                          NormaLookAndFeel::colour(laf.theme().surface_overlay));
-    valuePopup->setColour(juce::Label::textColourId,
-                          NormaLookAndFeel::colour(laf.theme().text_primary));
-    valuePopup->setColour(juce::Label::outlineColourId,
-                          NormaLookAndFeel::colour(laf.theme().line_edge));
-    valuePopup->setFont(laf.makeFont(norma::core::text::meta, true));
-    valuePopup->setBorderSize(juce::BorderSize<int>(px(norma::core::space::s2),
-                                                    px(norma::core::space::s4),
-                                                    px(norma::core::space::s2),
-                                                    px(norma::core::space::s4)));
-    parent->addAndMakeVisible(*valuePopup);
+    auto* label = new juce::Label();
+    valuePopup = label;
+    label->setInterceptsMouseClicks(false, false);
+    label->setJustificationType(juce::Justification::centred);
+    label->setColour(juce::Label::backgroundColourId,
+                     NormaLookAndFeel::colour(laf.theme().surface_overlay));
+    label->setColour(juce::Label::textColourId,
+                     NormaLookAndFeel::colour(laf.theme().text_primary));
+    label->setColour(juce::Label::outlineColourId,
+                     NormaLookAndFeel::colour(laf.theme().line_edge));
+    label->setFont(laf.makeFont(norma::core::text::meta, true));
+    label->setBorderSize(juce::BorderSize<int>(px(norma::core::space::s2),
+                                               px(norma::core::space::s4),
+                                               px(norma::core::space::s2),
+                                               px(norma::core::space::s4)));
+    parent->addAndMakeVisible(*label);
     updateValuePopup();
 }
 
 void KantusKnob::updateValuePopup()
 {
-    if (valuePopup == nullptr)
+    if (valuePopup.getComponent() == nullptr)
         return;
 
     auto* parent = getParentComponent();
@@ -190,12 +199,11 @@ void KantusKnob::updateValuePopup()
 
 void KantusKnob::hideValuePopup()
 {
-    if (valuePopup == nullptr)
+    if (valuePopup.getComponent() == nullptr)
         return;
 
-    if (auto* parent = getParentComponent())
-        parent->removeChildComponent(valuePopup.get());
-    valuePopup.reset();
+    delete valuePopup.getComponent();
+    valuePopup = nullptr;
 }
 
 } // namespace kantus
