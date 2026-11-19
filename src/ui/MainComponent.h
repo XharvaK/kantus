@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioSession.h"
+#include "engine/SessionSafety.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/PluginEditorWindowManager.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -13,6 +14,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 
 namespace kantus {
@@ -46,6 +48,15 @@ public:
     void openProjectInteractive();
     void exportWavInteractive();
 
+    /** Offers to recover an autosave left behind by a previous, unclean session. */
+    void checkForRecoveryOnStartup();
+
+    /** Quits the application after the unsaved changes prompt (Save / Do not save / Cancel). */
+    void requestApplicationQuit();
+
+    /** Creates a new empty project after the unsaved changes prompt. */
+    void newProject();
+
 private:
     enum class BottomTab { mixer, editor };
     enum class LcdEditTarget { none, tempo, signature };
@@ -59,6 +70,16 @@ private:
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
     te::AudioTrack* getTrackAt(int trackIndex) const;
+
+    void chooseAndOpenProject();
+    void saveProjectThen(std::function<void()> onSuccess);
+    void performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess);
+    void confirmDiscardChanges(const juce::String& actionLabel, std::function<void()> onProceed);
+    void promptForRecovery(const SessionSafety::RecoveryInfo& info, std::function<void()> afterChoice);
+    void refreshViewsAfterDocumentChange(bool selectFirstTrack);
+    void updateWindowTitle();
+    juce::String getProjectDisplayName() const;
+    void showSaveFailure(const juce::File& target);
 
     void paintControlBar(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area);
@@ -135,6 +156,11 @@ private:
     std::unique_ptr<juce::FileChooser> projectFileChooser;
     std::unique_ptr<juce::TextEditor> lcdEditor;
     LcdEditTarget lcdEditTarget = LcdEditTarget::none;
+
+    juce::String lastWindowTitle;
+    juce::int64 lastSafetyTickMs = 0;
+    bool quitPromptActive = false;
+    bool recoveryPromptActive = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

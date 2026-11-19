@@ -979,7 +979,7 @@ void ArrangeTimelineComponent::toggleSelectedTrackMute()
         return;
 
     if (auto* tr = audioTracks.getUnchecked(selectedTrackIndex)) {
-        tr->setMute(!tr->isMuted(false));
+        controller->setTrackMuted(*tr, !tr->isMuted(false));
         syncHeaderControlStates(true);
         notifyTrackValueChanged();
         headerHost.repaint();
@@ -997,7 +997,7 @@ void ArrangeTimelineComponent::toggleSelectedTrackSolo()
         return;
 
     if (auto* tr = audioTracks.getUnchecked(selectedTrackIndex)) {
-        tr->setSolo(!tr->isSolo(false));
+        controller->setTrackSoloed(*tr, !tr->isSolo(false));
         syncHeaderControlStates(true);
         notifyTrackValueChanged();
         headerHost.repaint();
@@ -1185,19 +1185,19 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
         setupToggle(w->soloBtn, "Solo Track (S)");
 
         w->muteBtn.onClick = [this, tid, w] {
-            if (edit == nullptr)
+            if (edit == nullptr || controller == nullptr)
                 return;
             if (auto* tr = te::findTrackForID(*edit, tid))
-                tr->setMute(w->muteBtn.getToggleState());
+                controller->setTrackMuted(*tr, w->muteBtn.getToggleState());
             syncHeaderControlStates(true);
             notifyTrackValueChanged();
         };
 
         w->soloBtn.onClick = [this, tid, w] {
-            if (edit == nullptr)
+            if (edit == nullptr || controller == nullptr)
                 return;
             if (auto* tr = te::findTrackForID(*edit, tid))
-                tr->setSolo(w->soloBtn.getToggleState());
+                controller->setTrackSoloed(*tr, w->soloBtn.getToggleState());
             syncHeaderControlStates(true);
             notifyTrackValueChanged();
         };
@@ -1802,13 +1802,13 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
                 }
             }
         } else if (result == 8) {
-            tr->setMute(!tr->isMuted(false));
+            self.controller->setTrackMuted(*tr, !tr->isMuted(false));
             self.syncHeaderControlStates(true);
             self.notifyTrackValueChanged();
             self.headerHost.repaint();
             self.repaint();
         } else if (result == 9) {
-            tr->setSolo(!tr->isSolo(false));
+            self.controller->setTrackSoloed(*tr, !tr->isSolo(false));
             self.syncHeaderControlStates(true);
             self.notifyTrackValueChanged();
             self.headerHost.repaint();

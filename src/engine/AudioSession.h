@@ -14,6 +14,7 @@ namespace te = tracktion;
 
 class PluginHostManager;
 class ProjectController;
+class SessionSafety;
 
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback {
@@ -45,6 +46,9 @@ public:
 
     ProjectController& getProjectController() noexcept { return *projectController; }
     const ProjectController& getProjectController() const noexcept { return *projectController; }
+
+    SessionSafety& getSessionSafety() noexcept { return *sessionSafety; }
+    const SessionSafety& getSessionSafety() const noexcept { return *sessionSafety; }
 
     /** Replaces the active Edit (e.g. when loading a .kantus project bundle). */
     void replaceEdit(std::unique_ptr<te::Edit> newEdit);
@@ -133,6 +137,7 @@ private:
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<PluginHostManager> pluginHost;
     std::unique_ptr<ProjectController> projectController;
+    std::unique_ptr<SessionSafety> sessionSafety;
 
     juce::ListenerList<Listener> listeners;
     std::atomic<std::uint64_t> stateRevision { 1 };

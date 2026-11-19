@@ -6,6 +6,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "tests/TempoSelfTests.h"
+#include "tests/SessionSafetySelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -334,9 +335,12 @@ int runHeadlessSelfTest()
               saved && bundleFileExists && reloadedOk && wavValid);
     }
 
+    // 6. Session safety: autosave, atomic writes, recovery, dirty state, undo depth
+    kantus::tests::runSessionSafetySelfTests(session, tempDir.getChildFile("SessionSafety"), check);
+
     tempDir.deleteRecursively();
 
-    // 6. Tempo and time signature map (new file: src/tests/TempoSelfTests.cpp)
+    // 7. Tempo and time signature map (new file: src/tests/TempoSelfTests.cpp)
     kantus::tests::runTempoSelfTests(session.getEngine(), check);
 
     writeConsoleLine("---------------------------------------------------------------");
@@ -409,6 +413,12 @@ public:
 
     void systemRequestedQuit() override
     {
+        if (mainWindow != nullptr)
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent())) {
+                content->requestApplicationQuit();
+                return;
+            }
+
         quit();
     }
 
@@ -426,10 +436,19 @@ public:
             centreWithSize(1440, 900);
             setVisible(true);
             enableDarkTitleBar(*this);
+
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent()))
+                content->checkForRecoveryOnStartup();
         }
 
         void closeButtonPressed() override
         {
+            // The workspace owns the unsaved changes prompt (Save / Do not save / Cancel).
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent())) {
+                content->requestApplicationQuit();
+                return;
+            }
+
             JUCEApplication::getInstance()->systemRequestedQuit();
         }
 

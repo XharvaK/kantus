@@ -1,0 +1,414 @@
+#include "tests/SessionSafetySelfTests.h"
+
+#include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
+#include "engine/SessionStateSerializer.h"
+
+#include <cmath>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
+
+namespace kantus::tests {
+
+namespace {
+
+juce::String readFileText(const juce::File& file)
+{
+    return file.existsAsFile() ? file.loadFileAsString() : juce::String{};
+}
+
+int countChildFiles(const juce::File& dir)
+{
+    return dir.isDirectory() ? dir.getNumberOfChildFiles(juce::File::findFiles, "*") : 0;
+}
+
+/** Holds an exclusive OS handle on a file so the next open fails with a sharing
+    violation. Used to force a deterministic save failure in the atomic write test. */
+class ScopedExclusiveFileLock {
+public:
+    explicit ScopedExclusiveFileLock(const juce::File& file)
+    {
+        file.deleteFile();
+        file.create();
+#if JUCE_WINDOWS
+        handle = CreateFileW(file.getFullPathName().toWideCharPointer(),
+                             GENERIC_READ | GENERIC_WRITE,
+                             0,
+                             nullptr,
+                             OPEN_EXISTING,
+                             FILE_ATTRIBUTE_NORMAL,
+                             nullptr);
+        locked = (handle != INVALID_HANDLE_VALUE);
+#endif
+    }
+
+    ~ScopedExclusiveFileLock()
+    {
+#if JUCE_WINDOWS
+        if (handle != INVALID_HANDLE_VALUE)
+            CloseHandle(handle);
+#endif
+    }
+
+    bool isLocked() const noexcept { return locked; }
+
+private:
+    bool locked = false;
+#if JUCE_WINDOWS
+    HANDLE handle = INVALID_HANDLE_VALUE;
+#endif
+};
+
+} // namespace
+
+void runSessionSafetySelfTests(AudioSession& session,
+                               const juce::File& testRoot,
+                               const std::function<void(const juce::String&, bool)>& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& safety = session.getSessionSafety();
+    auto& um = edit.getUndoManager();
+
+    testRoot.createDirectory();
+
+    //==============================================================================
+    // 1. No autosave while the project is clean.
+    // 2. Autosave writes a separate copy when the project is dirty.
+    // 3. The original project file is untouched by autosave.
+    {
+        const auto projectBundle = testRoot.getChildFile("Mix.kantus");
+        const bool saved = controller.saveProjectBundle(projectBundle);
+        safety.setProjectFile(projectBundle);
+        safety.markSaved();
+
+        const auto projectEditFile = projectBundle.getChildFile("project.tracktionedit");
+        const auto originalText = readFileText(projectEditFile);
+        const auto originalSize = projectEditFile.getSize();
+        const auto originalTime = projectEditFile.getLastModificationTime();
+        const int originalBundleFiles = countChildFiles(projectBundle);
+
+        const auto now = juce::Time::currentTimeMillis();
+        const auto dueWhileClean = safety.autosaveDue(now + 600000);
+        const bool wroteWhileClean = safety.runAutosave(now + 600000);
+        const auto autosaveStateFile = SessionSafety::getAutosaveStateFile(safety.getAutosaveFile());
+        const bool noCopyWhileClean = !autosaveStateFile.existsAsFile();
+        check("Session safety: no autosave while the project is clean",
+              saved && !dueWhileClean && !wroteWhileClean && noCopyWhileClean);
+
+        auto* probeTrack = controller.addAudioTrack("Autosave Probe");
+        const bool dirtyNow = safety.isDirty();
+        const bool dueWhenDirty = safety.autosaveDue(now + 61000);
+        const bool wroteWhenDirty = safety.runAutosave(now + 61000);
+        const bool copyExists = autosaveStateFile.existsAsFile();
+        const auto copyText = readFileText(autosaveStateFile);
+
+        const bool copySeparate = safety.getAutosaveFile() != projectBundle
+                                  && !safety.getAutosaveFile().isAChildOf(projectBundle);
+
+        check("Session safety: autosave writes a separate copy when dirty",
+              probeTrack != nullptr && dirtyNow && dueWhenDirty && wroteWhenDirty
+                  && copyExists && copySeparate && copyText.contains("Autosave Probe"));
+
+        // The copy must be a loadable project, not just a file on disk.
+        auto recovered = controller.loadProjectBundle(safety.getAutosaveFile());
+        const bool recoveredOk = recovered != nullptr
+                                 && te::getAudioTracks(*recovered).size() == te::getAudioTracks(edit).size();
+        recovered.reset();
+
+        check("Session safety: the autosave copy loads as a project", recoveredOk);
+
+        const bool originalTextUnchanged = readFileText(projectEditFile) == originalText;
+        const bool originalSizeUnchanged = projectEditFile.getSize() == originalSize;
+        const bool originalTimeUnchanged = projectEditFile.getLastModificationTime() == originalTime;
+        const bool bundleContentsUnchanged = countChildFiles(projectBundle) == originalBundleFiles;
+
+        check("Session safety: original project file is unchanged after autosave",
+              originalTextUnchanged && originalSizeUnchanged && originalTimeUnchanged
+                  && bundleContentsUnchanged);
+
+        // 4. Nothing changed since the last copy: the next tick must skip.
+        const bool dueWithoutChange = safety.autosaveDue(now + 600000);
+        const bool wroteWithoutChange = safety.runAutosave(now + 600000);
+        check("Session safety: autosave is skipped when nothing changed since the last copy",
+              !dueWithoutChange && !wroteWithoutChange);
+    }
+
+    //==============================================================================
+    // 4. Atomic write: a blocked temp write leaves the target intact, and a
+    //    successful write replaces it without leaving a temp file behind.
+    {
+        const auto target = testRoot.getChildFile("Atomic.txt");
+        const bool seeded = target.replaceWithText("original");
+
+        const auto tempFile = target.getSiblingFile(target.getFileName() + ".tmp");
+        tempFile.deleteFile();
+
+        juce::XmlElement xml("KANTUS_TEST");
+        xml.setAttribute("value", "new");
+
+        bool lockHeld = false;
+        bool failedWrite = false;
+        bool targetPreserved = false;
+
+        {
+            ScopedExclusiveFileLock lock(tempFile);
+            lockHeld = lock.isLocked();
+            failedWrite = SessionSafety::writeXmlAtomically(target, xml);
+            targetPreserved = readFileText(target) == "original";
+        }
+
+        tempFile.deleteFile();
+
+        const bool okWrite = SessionSafety::writeXmlAtomically(target, xml);
+        const bool targetReplaced = readFileText(target).contains("new");
+        const bool tempCleaned = !tempFile.exists();
+
+        check("Session safety: atomic write preserves the target on failure",
+              seeded && lockHeld && !failedWrite && targetPreserved
+                  && okWrite && targetReplaced && tempCleaned);
+    }
+
+    //==============================================================================
+    // 5. Recovery detection: only an autosave newer than the project counts.
+    {
+        const auto project = testRoot.getChildFile("Recovery.kantus");
+        const bool saved = controller.saveProjectBundle(project);
+        safety.setProjectFile(project);
+        safety.markClean();
+
+        const auto projectEditFile = project.getChildFile("project.tracktionedit");
+        const auto autosaveFile = safety.getAutosaveFile();
+        const auto autosaveStateFile = SessionSafety::getAutosaveStateFile(autosaveFile);
+
+        auto* probe = controller.addAudioTrack("Recovery Probe");
+        const bool wrote = safety.runAutosave(juce::Time::currentTimeMillis() + 61000);
+
+        const auto baseTime = juce::Time::getCurrentTime();
+        autosaveStateFile.setLastModificationTime(baseTime);
+        projectEditFile.setLastModificationTime(baseTime - juce::RelativeTime::minutes(5));
+
+        const auto newer = SessionSafety::findRecovery(project);
+        const bool newerDetected = newer.isValid()
+                                   && newer.autosaveFile == autosaveFile
+                                   && newer.autosaveStateFile == autosaveStateFile;
+
+        projectEditFile.setLastModificationTime(baseTime + juce::RelativeTime::minutes(5));
+        const auto older = SessionSafety::findRecovery(project);
+        const bool olderRejected = !older.isValid();
+
+        projectEditFile.setLastModificationTime(baseTime - juce::RelativeTime::minutes(5));
+        if (autosaveFile.isDirectory())
+            autosaveFile.deleteRecursively();
+        else
+            autosaveFile.deleteFile();
+
+        const auto deleted = SessionSafety::findRecovery(project);
+        const bool missingRejected = !deleted.isValid();
+
+        // A manual save removes the copy, so a stale recovery is never offered.
+        auto* probe2 = controller.addAudioTrack("Recovery Probe 2");
+        const bool wroteAgain = safety.runAutosave(juce::Time::currentTimeMillis() + 180000);
+        const bool copyBeforeSave = SessionSafety::findRecovery(project).isValid();
+        safety.markSaved();
+        const bool clearedBySave = !SessionSafety::findRecovery(project).isValid();
+
+        check("Session safety: recovery is offered only for a newer autosave",
+              saved && probe != nullptr && wrote && newerDetected && olderRejected
+                  && missingRejected && probe2 != nullptr && wroteAgain && copyBeforeSave
+                  && clearedBySave);
+    }
+
+    //==============================================================================
+    // 6. Undo history depth is a hard 100 action cap.
+    {
+        um.clearUndoHistory();
+        SessionSafety::applyUndoHistoryLimit(edit, SessionSafety::kUndoHistoryDepth);
+
+        juce::ValueTree scratch("SCRATCH");
+        for (int i = 0; i < 105; ++i) {
+            um.beginNewTransaction("Step " + juce::String(i + 1));
+            scratch.setProperty("value", i, &um);
+        }
+
+        const auto descriptions = um.getUndoDescriptions();
+        const bool cappedAtHundred = descriptions.size() == 100;
+        const bool oldestDropped = !descriptions.contains("Step 1")
+                                   && !descriptions.contains("Step 5")
+                                   && descriptions.contains("Step 105");
+
+        int undoCount = 0;
+        while (um.canUndo()) {
+            um.undo();
+            ++undoCount;
+        }
+
+        check("Session safety: undo history depth is capped at 100 actions",
+              cappedAtHundred && oldestDropped && undoCount == 100);
+
+        um.clearUndoHistory();
+        safety.markClean();
+    }
+
+    //==============================================================================
+    // 7. Redo after undo.
+    {
+        um.clearUndoHistory();
+        const int beforeAdd = te::getAudioTracks(edit).size();
+        auto* added = controller.addAudioTrack("Redo Source");
+        const int afterAdd = te::getAudioTracks(edit).size();
+
+        const bool undone = controller.canUndo() && controller.undo()
+                            && te::getAudioTracks(edit).size() == afterAdd - 1;
+        const bool canRedo = controller.canRedo();
+        const bool redone = controller.redo() && te::getAudioTracks(edit).size() == afterAdd;
+
+        check("Session safety: redo restores an undone edit",
+              added != nullptr && afterAdd == beforeAdd + 1 && undone && canRedo && redone);
+    }
+
+    //==============================================================================
+    // 8. A new edit clears the redo history.
+    {
+        um.clearUndoHistory();
+        auto* first = controller.addAudioTrack("Branch A");
+        const bool undone = controller.undo();
+        const bool hadRedo = controller.canRedo();
+
+        auto* second = controller.addAudioTrack("Branch B");
+        const bool redoCleared = !controller.canRedo();
+
+        check("Session safety: a new edit clears the redo history",
+              first != nullptr && undone && hadRedo && second != nullptr && redoCleared);
+    }
+
+    //==============================================================================
+    // 9. Dirty state, document title and undo back to the clean point.
+    {
+        safety.setProjectFile({});
+        um.clearUndoHistory();
+        safety.markClean();
+
+        const bool cleanAtStart = !safety.isDirty();
+        const auto cleanTitle = safety.getDocumentTitle();
+
+        auto* probe = controller.addAudioTrack("Dirty Probe");
+        const bool dirtyAfterEdit = safety.isDirty();
+        const auto dirtyTitle = safety.getDocumentTitle();
+
+        const bool undoOk = controller.undo();
+        const bool cleanAfterUndo = !safety.isDirty();
+
+        check("Session safety: dirty marker follows edits and undo",
+              probe != nullptr && cleanAtStart && dirtyAfterEdit && undoOk && cleanAfterUndo
+                  && cleanTitle == "Kantus - Untitled"
+                  && dirtyTitle == "Kantus - Untitled *");
+    }
+
+    //==============================================================================
+    // 10. Mute is undoable with a readable label (audit fix).
+    {
+        um.clearUndoHistory();
+        auto* track = te::getAudioTracks(edit).getFirst();
+        if (track != nullptr) {
+            const bool before = track->isMuted(false);
+            session.setTrackMuted(0, !before);
+            const bool changed = track->isMuted(false) == !before;
+            const auto label = um.getUndoDescription();
+            const bool undone = controller.undo();
+            const bool restored = track->isMuted(false) == before;
+
+            check("Session safety: mute goes through undo with a label",
+                  changed && label.isNotEmpty() && undone && restored);
+        } else {
+            check("Session safety: mute goes through undo with a label", false);
+        }
+    }
+
+    //==============================================================================
+    // 11. One fader gesture is one undo step.
+    {
+        um.clearUndoHistory();
+        auto* track = te::getAudioTracks(edit).getFirst();
+        if (track != nullptr) {
+            const float original = session.getTrackVolumeNormalized(0);
+            const int depthBefore = SessionSafety::getUndoTransactionCount(edit);
+
+            um.beginNewTransaction("Adjust Volume");
+            session.setTrackVolumeNormalized(0, 0.30f);
+            session.setTrackVolumeNormalized(0, 0.40f);
+            session.setTrackVolumeNormalized(0, 0.50f);
+            um.beginNewTransaction();
+
+            const int depthAfter = SessionSafety::getUndoTransactionCount(edit);
+            const bool singleTransaction = depthAfter == depthBefore + 1;
+
+            controller.undo();
+            const bool restoredInOneStep = std::abs(session.getTrackVolumeNormalized(0) - original) < 1.0e-4f;
+
+            check("Session safety: a fader gesture coalesces into one undo step",
+                  singleTransaction && restoredInOneStep);
+
+            um.clearUndoHistory();
+        } else {
+            check("Session safety: a fader gesture coalesces into one undo step", false);
+        }
+        safety.markClean();
+    }
+
+    //==============================================================================
+    // 12. Command catalog and JSON state (agent ready infrastructure).
+    {
+        const auto commands = SessionSafety::getCommandCatalog();
+        juce::StringArray ids;
+        bool unique = true;
+        for (const auto& command : commands) {
+            if (ids.contains(command.id))
+                unique = false;
+            ids.add(command.id);
+        }
+
+        const bool hasCoreCommands = commands.size() >= 10
+                                     && ids.contains(SessionCommandIds::saveProject)
+                                     && ids.contains(SessionCommandIds::undo)
+                                     && ids.contains(SessionCommandIds::autosaveProject);
+
+        const auto json = safety.toJson();
+        const auto* obj = json.getDynamicObject();
+        const bool jsonOk = obj != nullptr
+                            && obj->hasProperty("dirty")
+                            && obj->hasProperty("autosaveFile")
+                            && obj->hasProperty("autosaveIntervalSeconds")
+                            && obj->hasProperty("undoHistoryDepth")
+                            && obj->hasProperty("commands");
+
+        check("Session safety: command catalog and JSON state are complete",
+              unique && hasCoreCommands && jsonOk);
+    }
+
+    //==============================================================================
+    // 13. SessionStateSerializer exposes the new session state.
+    {
+        const auto stateJson = SessionStateSerializer::toJsonString(
+            SessionStateSerializer::serializeSessionState(session), false);
+
+        const bool serializerOk = stateJson.contains("\"session\"")
+                                  && stateJson.contains("\"dirty\"")
+                                  && stateJson.contains("\"autosaveIntervalSeconds\"")
+                                  && stateJson.contains("\"undoHistoryDepth\"")
+                                  && stateJson.contains("\"commands\"")
+                                  && stateJson.contains("\"redoHistorySize\"");
+
+        check("Session safety: serializer publishes the session safety state", serializerOk);
+    }
+}
+
+} // namespace kantus::tests

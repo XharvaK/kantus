@@ -81,6 +81,19 @@ public:
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
     void recalculatePlayInStopEnabled();
 
+    // Undoable mute / solo (Tracktion's setMute uses a null UndoManager, so the
+    // state property is written through the edit's manager instead).
+    void setTrackMuted(te::Track& track, bool muted);
+    void setTrackSoloed(te::Track& track, bool soloed);
+
+    // Undoable level controls. Tracktion's setSliderPos / setPan write the parameter
+    // value with a null UndoManager, so the state property is written directly.
+    void setTrackVolumeNormalized(te::AudioTrack& track, float normalized);
+    void setTrackPan(te::AudioTrack& track, float pan);
+    void setMasterVolumeNormalized(float normalized);
+    void setMasterPan(float pan);
+    void setAuxSendGainDb(te::AuxSendPlugin& send, float db);
+
     // Track classification helpers
     static bool isAuxBusTrack(const te::AudioTrack& track);
     static bool isMidiTrack(const te::AudioTrack& track);
@@ -91,6 +104,13 @@ public:
 
     // Project save/load & WAV bounce
     bool saveProjectBundle(const juce::File& bundleDir);
+    /** Writes a bundle to disk. markSaved == false is the autosave path: the edit's
+        changed status and the clip references stay untouched. */
+    bool writeProjectBundle(const juce::File& bundleDir, bool markSaved);
+    /** Writes a plain *.tracktionedit project file atomically. */
+    bool writeEditFile(const juce::File& editFile, bool markSaved);
+    /** Writes edit.state to targetFile through temp file, flush and rename. */
+    bool writeEditStateAtomically(const juce::File& targetFile);
     std::unique_ptr<te::Edit> loadProjectBundle(const juce::File& bundleDir);
     bool exportWav(const juce::File& outWav, std::optional<te::TimeRange> range = std::nullopt);
 
@@ -164,6 +184,10 @@ private:
     te::InputDeviceInstance* ensureInputDeviceAssigned(te::AudioTrack& track);
     juce::File resolveTakeFilePath(const juce::String& storedPath) const;
     juce::String encodeTakeFilePath(const juce::File& file, const juce::File& baseDir) const;
+    /** Copies the audio assets of the edit into <bundle>/Audio. With repointReferences
+        the clips are rewritten to the bundled files (manual save); without it the file
+        names are preserved so an autosave copy resolves the same relative paths. */
+    bool bundleAudioAssets(const juce::File& bundleDir, bool repointReferences);
     void writeCompSegments(juce::ValueTree& folderTree,
                            const std::vector<CompSegment>& segments,
                            juce::UndoManager* um) const;
