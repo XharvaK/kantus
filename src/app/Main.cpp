@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "ui/MainComponent.h"
 
@@ -337,6 +338,7 @@ int runHeadlessSelfTest()
     tempDir.deleteRecursively();
 
     kantus::tests::runUxSelfTests(session, check);
+    kantus::tests::runUiSelfTests(check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

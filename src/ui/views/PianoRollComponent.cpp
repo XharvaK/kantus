@@ -165,7 +165,7 @@ void PianoRollComponent::setupToolbarControls()
     // Unified bottom-dock tab controls (hidden until setDockedTabBar(true, ...))
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
-    dockMixerTabBtn.setWantsKeyboardFocus(false);
+    dockMixerTabBtn.setWantsKeyboardFocus(true);
     dockMixerTabBtn.setTooltip("Switch to Mixer Console (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     dockMixerTabBtn.onClick = [this] {
@@ -176,7 +176,7 @@ void PianoRollComponent::setupToolbarControls()
 
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
-    dockPianoRollTabBtn.setWantsKeyboardFocus(false);
+    dockPianoRollTabBtn.setWantsKeyboardFocus(true);
     dockPianoRollTabBtn.setTooltip("Piano Roll Editor (P)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addChildComponent(dockPianoRollTabBtn);
@@ -189,12 +189,12 @@ void PianoRollComponent::setupToolbarControls()
     gridCombo.addItem("1/16T", 6);
     gridCombo.setSelectedId(3, juce::dontSendNotification);
     gridCombo.setTooltip("Grid quantization division");
-    gridCombo.setWantsKeyboardFocus(false);
+    gridCombo.setWantsKeyboardFocus(true);
     gridCombo.onChange = [this] { repaint(); };
     addAndMakeVisible(gridCombo);
 
     quantizeBtn.setTooltip("Quantize selected notes to grid (Q)");
-    quantizeBtn.setWantsKeyboardFocus(false);
+    quantizeBtn.setWantsKeyboardFocus(true);
     quantizeBtn.onClick = [this] { quantizeSelection(); };
     addAndMakeVisible(quantizeBtn);
 
@@ -204,7 +204,7 @@ void PianoRollComponent::setupToolbarControls()
     swingSlider.setValue(0.0, juce::dontSendNotification);
     swingSlider.setScrollWheelEnabled(false);
     swingSlider.setTooltip("Quantize swing amount (0 to 100%)");
-    swingSlider.setWantsKeyboardFocus(false);
+    swingSlider.setWantsKeyboardFocus(true);
     swingSlider.onValueChange = [this] {
         swingPercent = swingSlider.getValue();
         updateSwingReadout();
@@ -218,7 +218,7 @@ void PianoRollComponent::setupToolbarControls()
     scaleCombo.addItem("G Major", 5);
     scaleCombo.setSelectedId(1, juce::dontSendNotification);
     scaleCombo.setTooltip("Highlight notes belonging to a musical scale");
-    scaleCombo.setWantsKeyboardFocus(false);
+    scaleCombo.setWantsKeyboardFocus(true);
     scaleCombo.onChange = [this] {
         activeScaleIndex = std::max(0, scaleCombo.getSelectedId() - 1);
         repaint();
@@ -228,7 +228,7 @@ void PianoRollComponent::setupToolbarControls()
     velocityToggleBtn.setClickingTogglesState(true);
     velocityToggleBtn.setToggleState(showVelocityLane, juce::dontSendNotification);
     velocityToggleBtn.setTooltip("Show or hide the bottom Velocity Lane");
-    velocityToggleBtn.setWantsKeyboardFocus(false);
+    velocityToggleBtn.setWantsKeyboardFocus(true);
     velocityToggleBtn.onClick = [this] {
         showVelocityLane = velocityToggleBtn.getToggleState();
         updateVelocityToggleLabel();
@@ -239,7 +239,7 @@ void PianoRollComponent::setupToolbarControls()
     addAndMakeVisible(velocityToggleBtn);
 
     popOutBtn.setTooltip("Open Piano Roll in a separate window (Ctrl+4)");
-    popOutBtn.setWantsKeyboardFocus(false);
+    popOutBtn.setWantsKeyboardFocus(true);
     popOutBtn.onClick = [this] {
         if (popOutCallback)
             popOutCallback();
@@ -1479,6 +1479,17 @@ void PianoRollComponent::paint(juce::Graphics& g)
     if (showVelocityLane && !velocityLaneBounds.isEmpty())
         playheadArea = playheadArea.getUnion(velocityLaneBounds);
     paintPlayhead(g, playheadArea);
+}
+
+void PianoRollComponent::paintOverChildren(juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    if (hasKeyboardFocus(true)) {
+        g.setColour(NormaLookAndFeel::colour(theme.line_ring));
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(px(norma::core::border::width)),
+                               norma::core::radius::sm,
+                               norma::core::focus::width);
+    }
 }
 
 void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> area)

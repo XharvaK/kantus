@@ -67,7 +67,11 @@ constexpr float kHorizontalWheelPanPx = kSpace48 * 2.0f;   // 96 px per wheel st
 constexpr float kAlphaBarTint = 0.03f;
 constexpr float kAlphaBarGrid = 0.24f;
 constexpr float kAlphaClipFill = 0.22f;
+constexpr float kAlphaClipFillTop = 0.30f;
+constexpr float kAlphaClipFillBottom = 0.16f;
 constexpr float kAlphaClipHeader = 0.45f;
+constexpr float kAlphaClipHeaderTop = 0.55f;
+constexpr float kAlphaClipHeaderBottom = 0.38f;
 constexpr float kAlphaClipBorder = 0.78f;
 constexpr float kAlphaMutedFill = 0.55f;
 constexpr float kAlphaMutedWave = 0.40f;
@@ -161,7 +165,7 @@ public:
     explicit DisclosureButton(ArrangeTimelineComponent& ownerRef)
         : juce::Button("Disclose"), owner(ownerRef)
     {
-        setWantsKeyboardFocus(false);
+        setWantsKeyboardFocus(true);
     }
 
     void setExpanded(bool shouldBeExpanded)
@@ -231,18 +235,18 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     formatManager.registerBasicFormats();
 
     addTrackBtn.setTooltip("Add Track or Region (+)");
-    addTrackBtn.setWantsKeyboardFocus(false);
+    addTrackBtn.setWantsKeyboardFocus(true);
     addTrackBtn.onClick = [this] { showAddTrackMenu(); };
     addAndMakeVisible(addTrackBtn);
 
     automationBtn.setClickingTogglesState(true);
     automationBtn.setTooltip("Toggle Timeline Automation (A)");
-    automationBtn.setWantsKeyboardFocus(false);
+    automationBtn.setWantsKeyboardFocus(true);
     automationBtn.onClick = [this] { setAutomationVisible(automationBtn.getToggleState()); };
     addAndMakeVisible(automationBtn);
 
     snapBtn.setTooltip("Snap Grid Division");
-    snapBtn.setWantsKeyboardFocus(false);
+    snapBtn.setWantsKeyboardFocus(true);
     snapBtn.onClick = [this] { showSnapMenu(); };
     addAndMakeVisible(snapBtn);
     updateSnapButtonLabel();
@@ -1161,7 +1165,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
         auto setupToggle = [this](juce::TextButton& btn, const juce::String& tip) {
             btn.setClickingTogglesState(true);
             btn.setTooltip(tip);
-            btn.setWantsKeyboardFocus(false);
+            btn.setWantsKeyboardFocus(true);
             headerHost.addAndMakeVisible(btn);
         };
 
@@ -1205,7 +1209,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->volumeSlider.setRange(0.0, 1.0, 0.005);
             w->volumeSlider.setScrollWheelEnabled(false);
             w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
-            w->volumeSlider.setWantsKeyboardFocus(false);
+            w->volumeSlider.setWantsKeyboardFocus(true);
             w->volumeSlider.setTooltip("Track Stack Volume (double-click for 0.0 dB)");
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
@@ -1267,7 +1271,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->volumeSlider.setRange(0.0, 1.0, 0.005);
             w->volumeSlider.setScrollWheelEnabled(false);
             w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
-            w->volumeSlider.setWantsKeyboardFocus(false);
+            w->volumeSlider.setWantsKeyboardFocus(true);
             w->volumeSlider.setTooltip("Track Volume (double-click for 0.0 dB)");
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
@@ -1296,7 +1300,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             };
 
             w->flattenBtn.setTooltip("Flatten Vocal Take Folder into Crossfaded Audio Clips");
-            w->flattenBtn.setWantsKeyboardFocus(false);
+            w->flattenBtn.setWantsKeyboardFocus(true);
             w->flattenBtn.onClick = [this, tid] {
                 if (edit == nullptr || controller == nullptr)
                     return;
@@ -2137,9 +2141,24 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
     const int divW = px(kBorderW);
 
     // Subtle structural dividers
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.fillRect(headerToolbarBounds.getRight() - divW, 0, divW, getHeight());
     g.fillRect(0, headerToolbarBounds.getBottom() - divW, getWidth(), divW);
+    if (!trackHeaderColumnBounds.isEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.fillRect(trackHeaderColumnBounds.getRight() - divW,
+                   headerToolbarBounds.getBottom(),
+                   divW,
+                   getHeight() - headerToolbarBounds.getBottom());
+    }
+
+    // Keyboard focus ring for the canvas itself (the dock and pop-out share this view).
+    if (hasKeyboardFocus(true)) {
+        g.setColour(NormaLookAndFeel::colour(t.line_ring));
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(px(norma::core::border::width)),
+                               norma::core::radius::sm,
+                               norma::core::focus::width);
+    }
 
     if (edit == nullptr || timelineBounds.isEmpty())
         return;
@@ -2353,8 +2372,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
         const bool isSelected = (row.kind == RowKind::audioTrack && row.audioTrackIndex == selectedTrackIndex);
         if (isSelected) {
-            g.setColour(NormaLookAndFeel::colour(t.state_selected));
+            g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
             g.fillRect(rowRect);
+            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+            g.fillRect(rowRect.getX(), rowRect.getY(), px(norma::core::focus::width), rowRect.getHeight());
         }
 
         const std::uint32_t stripeColor = trackAccentColor(*track, d);
@@ -2401,7 +2422,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             // Stereo meter well below controls line
             inner.removeFromTop(gap2 + ctrlSm + gap4);
-            const int meterH = std::min(px(kSpace8), std::max(px(kSpace6), inner.getHeight()));
+            const int meterH = std::min(px(kSpace12), std::max(px(kSpace8), inner.getHeight()));
             auto meterRect = inner.removeFromTop(meterH);
             float peakL = 0.0f;
             float peakR = 0.0f;
@@ -2422,7 +2443,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
         // Bottom row divider (suppressed around selected row, NRM-LAY-011)
         if (!isSelected && !nextIsSelected) {
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+            g.setColour(NormaLookAndFeel::colour(t.line_edge));
             g.fillRect(rowRect.getX(), rowRect.getBottom() - divW, rowRect.getWidth(), divW);
         }
     }
@@ -2463,7 +2484,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         if (!isBar && pixelsPerBeat < static_cast<double>(kSpace16))
             continue;
         g.setColour(isBar
-                        ? NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarGrid)
+                        ? NormaLookAndFeel::colour(t.line_edge)
                         : NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(x, static_cast<float>(timelineBounds.getY()), kBorderW, static_cast<float>(timelineBounds.getHeight()));
     }
@@ -2632,20 +2653,33 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
     const auto waveCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
                                : baseCol.withAlpha(kAlphaWaveform);
 
-    g.setColour(muted ? baseCol.withAlpha(kAlphaMutedFill)
-                      : baseCol.withAlpha(selected ? kAlphaClipFill * 1.45f : kAlphaClipFill));
+    const float fillTop = muted ? kAlphaMutedFill
+                                : std::min(1.0f, kAlphaClipFillTop + (selected ? 0.06f : 0.0f));
+    const float fillBottom = muted ? kAlphaMutedFill
+                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? 0.06f : 0.0f));
+    juce::ColourGradient clipFill(baseCol.withAlpha(fillTop), clipF.getX(), clipF.getY(),
+                                  baseCol.withAlpha(fillBottom), clipF.getX(), clipF.getBottom(), false);
+    g.setGradientFill(clipFill);
     g.fillRoundedRectangle(clipF, kRadiusSm);
 
     // Flat-bottom rounded-top clip header
     const auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
-    g.setColour(muted ? NormaLookAndFeel::colour(t.surface_overlay)
-                      : baseCol.withAlpha(selected ? kAlphaClipHeader * 1.35f : kAlphaClipHeader));
-    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
-    g.setColour(muted ? NormaLookAndFeel::colour(t.line_divider) : baseCol.withAlpha(0.35f));
+    if (muted) {
+        g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    } else {
+        juce::ColourGradient headerFill(baseCol.withAlpha(kAlphaClipHeaderTop),
+                                        headerF.getX(), headerF.getY(),
+                                        baseCol.withAlpha(kAlphaClipHeaderBottom),
+                                        headerF.getX(), headerF.getBottom(), false);
+        g.setGradientFill(headerFill);
+        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    }
+    g.setColour(NormaLookAndFeel::colour(muted ? t.line_divider : t.line_edge));
     g.fillRect(headerF.getX(), headerF.getBottom() - kBorderW, headerF.getWidth(), kBorderW);
 
     g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     juce::String title = clip.getName();
     if (clip.isLooping())
         title += middotSep() + "Loop";
@@ -2784,20 +2818,33 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
     const auto noteCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
                                : baseCol.withAlpha(kAlphaWaveform);
 
-    g.setColour(muted ? baseCol.withAlpha(kAlphaMutedFill)
-                      : baseCol.withAlpha(selected ? kAlphaClipFill * 1.45f : kAlphaClipFill));
+    const float fillTop = muted ? kAlphaMutedFill
+                                : std::min(1.0f, kAlphaClipFillTop + (selected ? 0.06f : 0.0f));
+    const float fillBottom = muted ? kAlphaMutedFill
+                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? 0.06f : 0.0f));
+    juce::ColourGradient clipFill(baseCol.withAlpha(fillTop), clipF.getX(), clipF.getY(),
+                                  baseCol.withAlpha(fillBottom), clipF.getX(), clipF.getBottom(), false);
+    g.setGradientFill(clipFill);
     g.fillRoundedRectangle(clipF, kRadiusSm);
 
     // Flat-bottom rounded-top clip header
     const auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
-    g.setColour(muted ? NormaLookAndFeel::colour(t.surface_overlay)
-                      : baseCol.withAlpha(selected ? kAlphaClipHeader * 1.35f : kAlphaClipHeader));
-    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
-    g.setColour(muted ? NormaLookAndFeel::colour(t.line_divider) : baseCol.withAlpha(0.35f));
+    if (muted) {
+        g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    } else {
+        juce::ColourGradient headerFill(baseCol.withAlpha(kAlphaClipHeaderTop),
+                                        headerF.getX(), headerF.getY(),
+                                        baseCol.withAlpha(kAlphaClipHeaderBottom),
+                                        headerF.getX(), headerF.getBottom(), false);
+        g.setGradientFill(headerFill);
+        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    }
+    g.setColour(NormaLookAndFeel::colour(muted ? t.line_divider : t.line_edge));
     g.fillRect(headerF.getX(), headerF.getBottom() - kBorderW, headerF.getWidth(), kBorderW);
 
     g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setFont(laf.makeFont(norma::core::text::label));
     juce::String title = clip.getName();
     if (clip.isLooping())
         title += middotSep() + "Loop";
@@ -3225,12 +3272,17 @@ void ArrangeTimelineComponent::paintMeterWell(juce::Graphics& g,
 
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(rf, kRadiusXs);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.drawRoundedRectangle(rf.reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
 
     const auto inner = rf.reduced(kBorderW);
     if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
         return;
+
+    // Unlit scale ticks make a silent meter read as a meter, not a black bar.
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    for (float tickX = inner.getX() + kSpace16; tickX < inner.getRight(); tickX += kSpace16)
+        g.fillRect(tickX, inner.getY(), kBorderW, inner.getHeight());
 
     auto drawBar = [&](juce::Rectangle<float> barRect, float level) {
         const float clamped = std::clamp(level, 0.0f, 1.0f);
@@ -3243,6 +3295,13 @@ void ArrangeTimelineComponent::paintMeterWell(juce::Graphics& g,
                                         : NormaLookAndFeel::colour(d.meterSafe));
         g.setColour(fillCol);
         g.fillRect(barRect.withWidth(barRect.getWidth() * clamped));
+
+        // Peak edge marker.
+        g.setColour(NormaLookAndFeel::colour(d.meterPeak));
+        g.fillRect(barRect.getX() + barRect.getWidth() * clamped - kBorderW,
+                   barRect.getY(),
+                   kBorderW,
+                   barRect.getHeight());
     };
 
     if (inner.getHeight() >= kSpace4) {

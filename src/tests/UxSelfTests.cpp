@@ -52,7 +52,7 @@ float bestStripContrast(const juce::Image& img,
 void countInteractiveControls(juce::Component& root, int& interactive, int& focusable)
 {
     for (auto* child : root.getChildren()) {
-        if (child == nullptr)
+        if (child == nullptr || !child->isVisible())
             continue;
 
         const bool isControl = dynamic_cast<juce::Button*>(child) != nullptr
@@ -61,7 +61,8 @@ void countInteractiveControls(juce::Component& root, int& interactive, int& focu
 
         if (isControl) {
             ++interactive;
-            if (child->getWantsKeyboardFocus())
+            // A disabled control is allowed to be unfocusable; an enabled one must be reachable.
+            if (!child->isEnabled() || child->getWantsKeyboardFocus())
                 ++focusable;
         }
 
@@ -92,6 +93,19 @@ int countMenuShortcuts(const juce::PopupMenu& menu)
     return count;
 }
 
+int countTooltips(juce::Component& root)
+{
+    int count = 0;
+    for (auto* child : root.getChildren()) {
+        if (child == nullptr)
+            continue;
+        if (auto* tip = dynamic_cast<juce::SettableTooltipClient*>(child); tip != nullptr && tip->getTooltip().isNotEmpty())
+            ++count;
+        count += countTooltips(*child);
+    }
+    return count;
+}
+
 } // namespace
 
 int runUxSelfTests(AudioSession& session,
@@ -115,15 +129,14 @@ int runUxSelfTests(AudioSession& session,
     const auto overlay = NormaLookAndFeel::colour(t.surface_overlay);
 
     // 1. TooltipWindow and menu bar live inside the main window.
-    const int desktopBefore = juce::Desktop::getInstance().getNumComponents();
     {
         MainComponent view(session);
         view.setSize(1440, 900);
         view.configureForScreenshotView("arrange");
 
-        const int desktopAfter = juce::Desktop::getInstance().getNumComponents();
         report("Discoverability: a TooltipWindow is created with the main window",
-               desktopAfter > desktopBefore);
+               view.getTooltipWindow() != nullptr && view.getTooltipWindow()->getParentComponent() == &view);
+        report("Discoverability: at least 40 controls declare tooltip text", countTooltips(view) >= 40);
 
         auto* menuBar = dynamic_cast<juce::MenuBarComponent*>(view.findChildWithID("kantus.menuBar"));
         report("Discoverability: menu bar exists inside the window", menuBar != nullptr);
@@ -149,7 +162,71 @@ int runUxSelfTests(AudioSession& session,
             report("Discoverability: every menu has at least one item", everyMenuHasItems);
             report("Discoverability: menus expose at least 30 commands", totalItems >= 30);
             report("Discoverability: menu items show their shortcuts", totalShortcuts >= 10);
+
+            // Selecting a menu item must reach the same command as the shortcut or a headless call.
+            if (auto* mainModel = dynamic_cast<menus::MainMenuModel*>(model)) {
+                int libraryItemId = 0;
+                const auto viewMenu = model->getMenuForIndex(6, "View");
+                juce::PopupMenu::MenuItemIterator it(viewMenu);
+                while (it.next()) {
+                    if (it.getItem().text == "Library")
+                        libraryItemId = it.getItem().itemID;
+                }
+                const bool libraryBefore = view.isLibraryVisible();
+                mainModel->menuItemSelected(libraryItemId, 6);
+                report("Discoverability: selecting a menu item invokes its command",
+                       libraryItemId > 0 && view.isLibraryVisible() != libraryBefore);
+                mainModel->menuItemSelected(libraryItemId, 6);
+            }
         }
+
+        // Command registry is the agent-native backbone: stable ids, labels, shortcuts.
+        const auto& registry = view.getCommandRegistry();
+        report("Commands: registry exposes at least 40 commands", registry.size() >= 40);
+
+        bool idsWellFormed = true;
+        bool idsUnique = true;
+        bool labelsPresent = true;
+        int shortcutCount = 0;
+        juce::StringArray seenIds;
+        for (const auto& spec : registry.all()) {
+            if (!spec.id.startsWith("kantus.") || spec.id.containsChar(' '))
+                idsWellFormed = false;
+            for (const auto ch : spec.id) {
+                if (!(juce::CharacterFunctions::isLetterOrDigit(ch) || ch == '.'))
+                    idsWellFormed = false;
+            }
+            const auto parts = juce::StringArray::fromTokens(spec.id, ".", "");
+            if (parts.size() < 3 || parts[0] != "kantus" || parts[1] != parts[1].toLowerCase())
+                idsWellFormed = false;
+            if (seenIds.contains(spec.id))
+                idsUnique = false;
+            seenIds.add(spec.id);
+            if (spec.label.isEmpty() || spec.description.isEmpty())
+                labelsPresent = false;
+            if (!spec.shortcuts.empty())
+                ++shortcutCount;
+        }
+        report("Commands: every id is a stable kantus.* identifier", idsWellFormed);
+        report("Commands: every id is unique", idsUnique);
+        report("Commands: every command has a label and a description", labelsPresent);
+        report("Commands: at least 20 commands declare shortcuts", shortcutCount >= 20);
+
+        bool menuIdsResolve = true;
+        for (const auto& id : menus::menuCommandIds())
+            menuIdsResolve = menuIdsResolve && registry.find(id) != nullptr;
+        report("Commands: every menu entry resolves to a registered command", menuIdsResolve);
+
+        const bool libraryBefore = view.isLibraryVisible();
+        const bool invoked = registry.invoke("kantus.view.toggleLibrary");
+        report("Commands: headless invocation toggles the Library", invoked && view.isLibraryVisible() != libraryBefore);
+        registry.invoke("kantus.view.toggleLibrary");
+
+        report("Commands: placeholder commands refuse headless invocation",
+               !registry.invoke("kantus.file.newProject"));
+
+        report("Commands: disabled commands refuse headless invocation",
+               !registry.invoke("kantus.edit.cut"));
 
         // 2. Keyboard focus and tab order.
         int interactive = 0;

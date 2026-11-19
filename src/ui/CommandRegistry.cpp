@@ -1,0 +1,356 @@
+#include "ui/CommandRegistry.h"
+
+#include <algorithm>
+
+namespace kantus::commands {
+
+namespace {
+
+juce::KeyPress key(int keyCode, juce::ModifierKeys::Flags flags = juce::ModifierKeys::noModifiers)
+{
+    return juce::KeyPress(keyCode, juce::ModifierKeys(flags), 0);
+}
+
+CommandSpec makeCommand(const juce::String& id,
+                        const juce::String& label,
+                        const juce::String& category,
+                        const juce::String& description,
+                        std::vector<juce::KeyPress> shortcuts = {})
+{
+    CommandSpec spec;
+    spec.id = id;
+    spec.label = label;
+    spec.category = category;
+    spec.description = description;
+    spec.shortcuts = std::move(shortcuts);
+    return spec;
+}
+
+} // namespace
+
+bool CommandRegistry::add(CommandSpec spec)
+{
+    if (spec.id.isEmpty() || spec.label.isEmpty())
+        return false;
+
+    const auto idTaken = std::any_of(commandList.begin(), commandList.end(),
+                                     [&spec](const CommandSpec& existing) {
+                                         return existing.id == spec.id;
+                                     });
+    if (idTaken)
+        return false;
+
+    for (const auto& candidate : spec.shortcuts) {
+        for (const auto& existing : commandList) {
+            for (const auto& shortcut : existing.shortcuts) {
+                if (shortcut == candidate)
+                    return false;
+            }
+        }
+    }
+
+    commandList.push_back(std::move(spec));
+    return true;
+}
+
+bool CommandRegistry::bind(const juce::String& id,
+                           std::function<void()> execute,
+                           std::function<bool()> isEnabled,
+                           std::function<bool()> isChecked)
+{
+    for (auto& spec : commandList) {
+        if (spec.id == id) {
+            spec.execute = std::move(execute);
+            spec.isEnabled = std::move(isEnabled);
+            spec.isChecked = std::move(isChecked);
+            return true;
+        }
+    }
+    return false;
+}
+
+const CommandSpec* CommandRegistry::find(const juce::String& id) const
+{
+    for (const auto& spec : commandList) {
+        if (spec.id == id)
+            return &spec;
+    }
+    return nullptr;
+}
+
+bool CommandRegistry::isEnabled(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    if (spec == nullptr)
+        return false;
+    if (spec->execute == nullptr)
+        return false;
+    if (spec->isEnabled != nullptr && !spec->isEnabled())
+        return false;
+    return true;
+}
+
+bool CommandRegistry::isChecked(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    return spec != nullptr && spec->isChecked != nullptr && spec->isChecked();
+}
+
+bool CommandRegistry::isPlaceholder(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    return spec != nullptr && spec->execute == nullptr;
+}
+
+bool CommandRegistry::invoke(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    if (spec == nullptr || !isEnabled(id))
+        return false;
+
+    spec->execute();
+    return true;
+}
+
+bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed, bool allowSingleKeyShortcuts) const
+{
+    if (!allowSingleKeyShortcuts && isSingleKeyShortcut(pressed))
+        return false;
+
+    for (const auto& spec : commandList) {
+        for (const auto& shortcut : spec.shortcuts) {
+            if (shortcut == pressed && isEnabled(spec.id))
+                return invoke(spec.id);
+        }
+    }
+    return false;
+}
+
+juce::String CommandRegistry::shortcutText(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    if (spec == nullptr || spec->shortcuts.empty())
+        return {};
+    return keyPressToText(spec->shortcuts.front());
+}
+
+juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
+{
+    juce::StringArray parts;
+    const auto mods = pressed.getModifiers();
+
+    if (mods.isCommandDown())
+        parts.add("Ctrl");
+    if (mods.isAltDown())
+        parts.add("Alt");
+    if (mods.isShiftDown())
+        parts.add("Shift");
+
+    const int code = pressed.getKeyCode();
+    juce::String keyName;
+
+    if (code == juce::KeyPress::spaceKey)          keyName = "Space";
+    else if (code == juce::KeyPress::returnKey)    keyName = "Return";
+    else if (code == juce::KeyPress::escapeKey)    keyName = "Esc";
+    else if (code == juce::KeyPress::deleteKey)    keyName = "Del";
+    else if (code == juce::KeyPress::backspaceKey) keyName = "Backspace";
+    else if (code == juce::KeyPress::tabKey)       keyName = "Tab";
+    else if (code == juce::KeyPress::leftKey)      keyName = "Left";
+    else if (code == juce::KeyPress::rightKey)     keyName = "Right";
+    else if (code == juce::KeyPress::upKey)        keyName = "Up";
+    else if (code == juce::KeyPress::downKey)      keyName = "Down";
+    else if (code == juce::KeyPress::F1Key)        keyName = "F1";
+    else if (code == juce::KeyPress::F2Key)        keyName = "F2";
+    else if (code == juce::KeyPress::F3Key)        keyName = "F3";
+    else if (code == juce::KeyPress::F4Key)        keyName = "F4";
+    else if (code == juce::KeyPress::F5Key)        keyName = "F5";
+    else if (code == juce::KeyPress::F6Key)        keyName = "F6";
+    else if (code == juce::KeyPress::F7Key)        keyName = "F7";
+    else if (code == juce::KeyPress::F8Key)        keyName = "F8";
+    else if (code == juce::KeyPress::F9Key)        keyName = "F9";
+    else if (code == juce::KeyPress::F10Key)       keyName = "F10";
+    else if (code == juce::KeyPress::F11Key)       keyName = "F11";
+    else if (code == juce::KeyPress::F12Key)       keyName = "F12";
+    else if (const auto ch = pressed.getTextCharacter(); ch != 0)
+        keyName = juce::String::charToString(ch).toUpperCase();
+    else
+        keyName = "Key " + juce::String(code);
+
+    parts.add(keyName);
+    return parts.joinIntoString("+");
+}
+
+bool CommandRegistry::isSingleKeyShortcut(const juce::KeyPress& pressed)
+{
+    return !pressed.getModifiers().isAnyModifierKeyDown();
+}
+
+void CommandRegistry::clear()
+{
+    commandList.clear();
+}
+
+std::vector<CommandSpec> makeCoreCommandCatalog()
+{
+    using Flags = juce::ModifierKeys::Flags;
+    constexpr auto ctrl = juce::ModifierKeys::commandModifier;
+    constexpr auto shift = juce::ModifierKeys::shiftModifier;
+    constexpr auto ctrlShift = static_cast<Flags>(juce::ModifierKeys::commandModifier
+                                                  | juce::ModifierKeys::shiftModifier);
+
+    const auto ctrlKey = [](juce::juce_wchar ch) {
+        return key(ch, juce::ModifierKeys::commandModifier);
+    };
+
+    std::vector<CommandSpec> catalog;
+
+    auto add = [&catalog](CommandSpec spec) {
+        catalog.push_back(std::move(spec));
+    };
+
+    // File
+    add(makeCommand("kantus.file.newProject", "New Project", "File",
+                    "Start an empty project. Not available in this build."));
+    add(makeCommand("kantus.file.openProject", "Open Project...", "File",
+                    "Open a .kantus project bundle.", { ctrlKey('O') }));
+    add(makeCommand("kantus.file.save", "Save", "File",
+                    "Save the current project bundle.", { ctrlKey('S') }));
+    add(makeCommand("kantus.file.saveAs", "Save As...", "File",
+                    "Save the project under a new name. Not available in this build."));
+    add(makeCommand("kantus.file.exportWav", "Export WAV...", "File",
+                    "Bounce the project or cycle range to a stereo WAV file.",
+                    { key('E', ctrlShift) }));
+
+    // Edit
+    add(makeCommand("kantus.edit.undo", "Undo", "Edit",
+                    "Undo the last project change.", { ctrlKey('Z') }));
+    add(makeCommand("kantus.edit.redo", "Redo", "Edit",
+                    "Redo the last undone project change.",
+                    { key('Z', ctrlShift), ctrlKey('Y') }));
+    add(makeCommand("kantus.edit.cut", "Cut", "Edit",
+                    "Cut the selected regions to the clipboard.", { ctrlKey('X') }));
+    add(makeCommand("kantus.edit.copy", "Copy", "Edit",
+                    "Copy the selected regions to the clipboard.", { ctrlKey('C') }));
+    add(makeCommand("kantus.edit.paste", "Paste", "Edit",
+                    "Paste regions at the playhead.", { ctrlKey('V') }));
+    add(makeCommand("kantus.edit.duplicate", "Duplicate", "Edit",
+                    "Duplicate the selected regions.", { ctrlKey('D') }));
+    add(makeCommand("kantus.edit.delete", "Delete", "Edit",
+                    "Delete the selected regions.", { key(juce::KeyPress::deleteKey) }));
+    add(makeCommand("kantus.edit.splitAtPlayhead", "Split at Playhead", "Edit",
+                    "Split the selected regions at the playhead.", { ctrlKey('T') }));
+    add(makeCommand("kantus.edit.selectAll", "Select All", "Edit",
+                    "Select every region on the tracks area.", { ctrlKey('A') }));
+    add(makeCommand("kantus.edit.joinRegions", "Join Regions", "Edit",
+                    "Join the selected MIDI regions into one region.", { ctrlKey('J') }));
+    add(makeCommand("kantus.edit.repeatRegions", "Repeat", "Edit",
+                    "Repeat the selected regions after themselves.", { ctrlKey('R') }));
+    add(makeCommand("kantus.edit.toggleMuteRegions", "Mute Regions", "Edit",
+                    "Mute or unmute the selected regions.", { ctrlKey('M') }));
+    add(makeCommand("kantus.edit.toggleLoopRegions", "Loop Regions", "Edit",
+                    "Toggle looping for the selected regions.", { key('L') }));
+    add(makeCommand("kantus.edit.cycleToSelection", "Cycle to Selection", "Edit",
+                    "Set the cycle range to the selected regions.", { ctrlKey('U') }));
+
+    // Track
+    add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
+                    "Add an audio track to the project."));
+    add(makeCommand("kantus.track.newMidi", "New MIDI Track", "Track",
+                    "Add a MIDI instrument track to the project."));
+    add(makeCommand("kantus.track.newAuxBus", "New Aux Bus Track", "Track",
+                    "Add an aux bus return track."));
+    add(makeCommand("kantus.track.delete", "Delete Selected Track", "Track",
+                    "Delete the selected track and its regions."));
+    add(makeCommand("kantus.track.rename", "Rename Track", "Track",
+                    "Rename the selected track. Double-click its name in the header instead."));
+    add(makeCommand("kantus.track.toggleMute", "Mute Selected Track", "Track",
+                    "Mute or unmute the selected track.", { key('M') }));
+    add(makeCommand("kantus.track.toggleSolo", "Solo Selected Track", "Track",
+                    "Solo or unsolo the selected track.", { key('S') }));
+    add(makeCommand("kantus.track.toggleArm", "Record Arm Selected Track", "Track",
+                    "Arm or disarm the selected track for recording."));
+    add(makeCommand("kantus.track.toggleInputMonitor", "Input Monitoring", "Track",
+                    "Enable or disable input monitoring on the selected track."));
+
+    // Navigate
+    add(makeCommand("kantus.navigate.returnToStart", "Return to Start", "Navigate",
+                    "Move the playhead to the start of the project.",
+                    { key(juce::KeyPress::returnKey) }));
+    add(makeCommand("kantus.navigate.previousBar", "Previous Bar", "Navigate",
+                    "Move the playhead one bar back.", { key(',') }));
+    add(makeCommand("kantus.navigate.nextBar", "Next Bar", "Navigate",
+                    "Move the playhead one bar forward.", { key('.') }));
+    add(makeCommand("kantus.navigate.zoomIn", "Zoom In", "Navigate",
+                    "Zoom the timeline in around the playhead.",
+                    { key(juce::KeyPress::rightKey, ctrl), ctrlKey('=') }));
+    add(makeCommand("kantus.navigate.zoomOut", "Zoom Out", "Navigate",
+                    "Zoom the timeline out around the playhead.",
+                    { key(juce::KeyPress::leftKey, ctrl), ctrlKey('-') }));
+    add(makeCommand("kantus.navigate.zoomToSelection", "Zoom to Selection", "Navigate",
+                    "Fit the selected regions into the tracks area.", { key('Z') }));
+
+    // Transport and record
+    add(makeCommand("kantus.transport.togglePlay", "Play / Stop", "Transport",
+                    "Start or stop playback.", { key(juce::KeyPress::spaceKey) }));
+    add(makeCommand("kantus.transport.toggleRecord", "Record", "Record",
+                    "Start or stop recording.", { key('R') }));
+    add(makeCommand("kantus.transport.toggleCycle", "Cycle", "Record",
+                    "Enable or disable the cycle range.", { key('C') }));
+    add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
+                    "Enable or disable the metronome click.", { key('K') }));
+    add(makeCommand("kantus.transport.toggleLowLatency", "Low Latency Mode", "Record",
+                    "Bypass latency-heavy plugins while recording live input."));
+    add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",
+                    "Stop all sounding notes and clear stuck MIDI."));
+
+    // Mix
+    add(makeCommand("kantus.mix.insertEq", "Insert Channel EQ", "Mix",
+                    "Insert the built-in Channel EQ on the selected track."));
+    add(makeCommand("kantus.mix.insertDynamics", "Insert Channel Dynamics", "Mix",
+                    "Insert the built-in Channel Dynamics on the selected track."));
+    add(makeCommand("kantus.mix.insertTuner", "Insert Utility Tuner", "Mix",
+                    "Insert the built-in Utility Tuner on the selected track."));
+    add(makeCommand("kantus.mix.scanVst3", "Scan VST3 Plugins", "Mix",
+                    "Scan installed VST3 instruments and effects in the background."));
+
+    // View
+    add(makeCommand("kantus.view.toggleLibrary", "Library", "View",
+                    "Show or hide the Library browser.", { key('Y') }));
+    add(makeCommand("kantus.view.toggleInspector", "Inspector", "View",
+                    "Show or hide the Inspector.", { key('I') }));
+    add(makeCommand("kantus.view.toggleMixer", "Mixer", "View",
+                    "Show or hide the docked Mixer.", { key('X') }));
+    add(makeCommand("kantus.view.togglePianoRoll", "Piano Roll", "View",
+                    "Show or hide the docked Piano Roll editor.", { key('E') }));
+    add(makeCommand("kantus.view.fullScreen", "Full Screen", "View",
+                    "Toggle full screen. Not available in this build."));
+    add(makeCommand("kantus.view.screensets", "Screensets", "View",
+                    "Save and recall window layouts. Not available in this build."));
+
+    // Window
+    add(makeCommand("kantus.window.mixerPopOut", "Mixer in New Window", "Window",
+                    "Detach the Mixer into its own window.", { ctrlKey('2') }));
+    add(makeCommand("kantus.window.pianoRollPopOut", "Piano Roll in New Window", "Window",
+                    "Detach the Piano Roll into its own window.", { ctrlKey('4') }));
+    add(makeCommand("kantus.window.audioMidiSettings", "Audio & MIDI Settings", "Window",
+                    "Open the audio device and MIDI input settings.", { ctrlKey(',') }));
+
+    // Help
+    add(makeCommand("kantus.help.keyboardShortcuts", "Keyboard Shortcuts", "Help",
+                    "List every command and its shortcut.",
+                    { key(juce::KeyPress::F1Key) }));
+    add(makeCommand("kantus.help.about", "About Kantus", "Help",
+                    "Show the Kantus version and build information."));
+
+    return catalog;
+}
+
+std::vector<juce::String> coreCommandIds()
+{
+    std::vector<juce::String> ids;
+    for (const auto& spec : makeCoreCommandCatalog())
+        ids.push_back(spec.id);
+    return ids;
+}
+
+} // namespace kantus::commands

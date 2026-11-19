@@ -41,6 +41,7 @@ public:
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
+    bool hasSelectedClips() const noexcept { return !selectedClipIds.empty(); }
 
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }

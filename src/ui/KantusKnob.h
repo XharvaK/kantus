@@ -1,0 +1,52 @@
+#pragma once
+
+#include "ui/NormaLookAndFeel.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <memory>
+
+namespace kantus {
+
+/**
+ * Rotary control with a value popup, Shift fine drag, double-click reset and an
+ * optional modulation ring. Drag mapping is vertical, the DAW convention on Windows.
+ */
+class KantusKnob final : public juce::Slider {
+public:
+    explicit KantusKnob(NormaLookAndFeel& lookAndFeel);
+    ~KantusKnob() override;
+
+    /** Formats the popup text; the slider's own text conversion is used when unset. */
+    void setValueFormatter(std::function<juce::String(double)> formatter);
+
+    /** Draws an outer ring from the start angle to amount (0..1). Ready for modulation routing. */
+    void setModulationAmount(float amount);
+    float getModulationAmount() const noexcept { return modulationAmount; }
+
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseDrag(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
+    void mouseDoubleClick(const juce::MouseEvent& event) override;
+    void paintOverChildren(juce::Graphics& g) override;
+    void visibilityChanged() override;
+
+private:
+    void showValuePopup();
+    void updateValuePopup();
+    void hideValuePopup();
+    juce::String valueText();
+
+    NormaLookAndFeel& laf;
+    std::function<juce::String(double)> formatter;
+    std::unique_ptr<juce::Label> valuePopup;
+    bool dragging = false;
+    double dragStartValue = 0.0;
+    int dragStartY = 0;
+    float modulationAmount = 0.0f;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusKnob)
+};
+
+} // namespace kantus

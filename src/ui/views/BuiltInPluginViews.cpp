@@ -161,7 +161,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     smoothedSpectrumDb.fill(kMinSpectrumDb);
 
     bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(false);
+    bypassButton.setWantsKeyboardFocus(true);
     bypassButton.setTooltip("Enable or bypass Channel EQ");
     bypassButton.onClick = [this] {
         auto* p = eqPlugin.get();
@@ -173,7 +173,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     };
     addAndMakeVisible(bypassButton);
 
-    resetButton.setWantsKeyboardFocus(false);
+    resetButton.setWantsKeyboardFocus(true);
     resetButton.setTooltip("Reset all 8 EQ bands to flat");
     resetButton.onClick = [this] {
         auto* p = eqPlugin.get();
@@ -189,14 +189,14 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
         auto& btn = bandButtons[static_cast<std::size_t>(i)];
         btn.setButtonText(juce::String(i + 1));
         btn.setClickingTogglesState(false);
-        btn.setWantsKeyboardFocus(false);
+        btn.setWantsKeyboardFocus(true);
         btn.setTooltip("Select EQ Band " + juce::String(i + 1));
         btn.onClick = [this, i] { selectBand(i); };
         addAndMakeVisible(btn);
     }
 
     bandEnableButton.setClickingTogglesState(true);
-    bandEnableButton.setWantsKeyboardFocus(false);
+    bandEnableButton.setWantsKeyboardFocus(true);
     bandEnableButton.setTooltip("Toggle selected band on or off");
     bandEnableButton.onClick = [this] { applyControlsToSelectedBand(); };
     addAndMakeVisible(bandEnableButton);
@@ -206,7 +206,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     bandTypeBox.addItem("High Cut", 3);
     bandTypeBox.addItem("Low Shelf", 4);
     bandTypeBox.addItem("High Shelf", 5);
-    bandTypeBox.setWantsKeyboardFocus(false);
+    bandTypeBox.setWantsKeyboardFocus(true);
     bandTypeBox.setTooltip("Filter curve type");
     bandTypeBox.onChange = [this] { applyControlsToSelectedBand(); };
     addAndMakeVisible(bandTypeBox);
@@ -224,7 +224,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
         if (skewMid > minVal && skewMid < maxVal)
             s.setSkewFactorFromMidPoint(skewMid);
         s.setDoubleClickReturnValue(true, defaultVal);
-        s.setWantsKeyboardFocus(false);
+        s.setWantsKeyboardFocus(true);
         s.setTooltip(tip);
         s.onValueChange = [this] { applyControlsToSelectedBand(); };
         addAndMakeVisible(s);
@@ -469,11 +469,16 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     g.drawText(juce::String::fromUTF8("8-Band Parametric \xc2\xb7 Scroll node for Q"),
                titleArea, juce::Justification::centredLeft);
 
+    // Header rule separates the title bar from the body.
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
+               headerBounds.getWidth(), px(norma::core::border::width));
+
     // Graph Surface
     const auto gf = graphBounds.toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(gf, norma::core::radius::md);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.drawRoundedRectangle(gf.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::md, norma::core::border::width);
 
@@ -667,7 +672,7 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     g.drawFittedText(formatFrequencyHz(band.freqHz), freqReadoutBounds, juce::Justification::centredRight, 1);
 
     g.setColour(NormaLookAndFeel::colour(isCut ? t.text_disabled : t.text_primary));
-    g.drawFittedText(isCut ? juce::String::fromUTF8("\xe2\x80\x94") : formatSignedDb(band.gainDb),
+    g.drawFittedText(isCut ? juce::String("-") : formatSignedDb(band.gainDb),
                      gainReadoutBounds, juce::Justification::centredRight, 1);
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
@@ -807,7 +812,7 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
 
     auto setupToggle = [this](juce::TextButton& btn, const juce::String& tip, std::function<void()> onClick) {
         btn.setClickingTogglesState(true);
-        btn.setWantsKeyboardFocus(false);
+        btn.setWantsKeyboardFocus(true);
         btn.setTooltip(tip);
         btn.onClick = std::move(onClick);
         addAndMakeVisible(btn);
@@ -895,7 +900,7 @@ void ChannelDynamicsEditorView::configureRow(ParamRow& row,
     row.slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     row.slider.setRange(minVal, maxVal, step);
     row.slider.setDoubleClickReturnValue(true, defaultVal);
-    row.slider.setWantsKeyboardFocus(false);
+    row.slider.setWantsKeyboardFocus(true);
     row.slider.onValueChange = [this, &row, cb = std::move(onChange)] {
         if (updatingControls)
             return;
@@ -1061,11 +1066,15 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     g.drawText(juce::String::fromUTF8("Gate \xc2\xb7 Compressor \xc2\xb7 Safety Limiter"),
                titleArea, juce::Justification::centredLeft);
 
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
+               headerBounds.getWidth(), px(norma::core::border::width));
+
     auto paintCard = [&](juce::Rectangle<int> bounds, const juce::String& heading) {
         const auto rf = bounds.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_base));
         g.fillRoundedRectangle(rf, norma::core::radius::md);
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
         g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::md, norma::core::border::width);
 
@@ -1161,7 +1170,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     setLookAndFeel(&laf);
 
     bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(false);
+    bypassButton.setWantsKeyboardFocus(true);
     bypassButton.setTooltip("Enable or bypass Utility & Vocal Tuner");
     bypassButton.onClick = [this] {
         auto* p = utilityPlugin.get();
@@ -1173,7 +1182,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     addAndMakeVisible(bypassButton);
 
     polarityButton.setClickingTogglesState(true);
-    polarityButton.setWantsKeyboardFocus(false);
+    polarityButton.setWantsKeyboardFocus(true);
     polarityButton.setTooltip("Invert signal polarity (180 degrees)");
     polarityButton.onClick = [this] {
         auto* p = utilityPlugin.get();
@@ -1185,7 +1194,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     addAndMakeVisible(polarityButton);
 
     monoButton.setClickingTogglesState(true);
-    monoButton.setWantsKeyboardFocus(false);
+    monoButton.setWantsKeyboardFocus(true);
     monoButton.setTooltip("Sum left and right channels to mono");
     monoButton.onClick = [this] {
         auto* p = utilityPlugin.get();
@@ -1200,7 +1209,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     gainSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     gainSlider.setRange(-36.0, 24.0, 0.1);
     gainSlider.setDoubleClickReturnValue(true, 0.0);
-    gainSlider.setWantsKeyboardFocus(false);
+    gainSlider.setWantsKeyboardFocus(true);
     gainSlider.setTooltip("Output trim gain (-36 to +24 dB)");
     gainSlider.onValueChange = [this] {
         if (updatingControls)
@@ -1215,7 +1224,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     widthSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     widthSlider.setRange(0.0, 2.0, 0.01);
     widthSlider.setDoubleClickReturnValue(true, 1.0);
-    widthSlider.setWantsKeyboardFocus(false);
+    widthSlider.setWantsKeyboardFocus(true);
     widthSlider.setTooltip("Stereo image width (0% mono to 200% wide)");
     widthSlider.onValueChange = [this] {
         if (updatingControls)
@@ -1338,11 +1347,15 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::heading));
     g.drawText("Utility & Vocal Tuner", titleArea, juce::Justification::centredLeft);
 
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
+               headerBounds.getWidth(), px(norma::core::border::width));
+
     // Vocal Tuner Display Panel
     const auto tunerF = tunerPanelBounds.toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(tunerF, norma::core::radius::md);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.drawRoundedRectangle(tunerF.reduced(norma::core::border::width * 0.5f),
                            norma::core::radius::md, norma::core::border::width);
 
@@ -1371,7 +1384,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::display));
     const juce::String noteStr = tunerValid
                                      ? UtilityTunerPlugin::midiNoteToName(tunerMidiNote)
-                                     : juce::String::fromUTF8("\xe2\x80\x94\xe2\x80\x94");
+                                     : juce::String("--");
     g.drawFittedText(noteStr, noteRow, juce::Justification::centred, 1);
 
     // Frequency & Cents tabular readout
@@ -1384,7 +1397,7 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
                                       : juce::String::fromUTF8("\xc2\xb1" "0.0 ct");
     const juce::String freqStr = tunerValid
                                      ? (juce::String(tunerFreqHz, 1) + " Hz")
-                                     : (juce::String::fromUTF8("\xe2\x80\x94\xe2\x80\x94\xe2\x80\x94") + " Hz");
+                                     : (juce::String("--") + " Hz");
     g.drawFittedText(freqStr + sep + centsStr, readoutRow, juce::Justification::centred, 1);
 
     inner.removeFromTop(px(norma::core::space::s8));

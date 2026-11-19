@@ -489,7 +489,7 @@ VectorIconButton::VectorIconButton(const juce::String& name,
       icon(initialIcon),
       activeIcon(initialIcon)
 {
-    setWantsKeyboardFocus(false);
+    setWantsKeyboardFocus(true);
 }
 
 void VectorIconButton::setIcon(KantusIcon newIcon)
@@ -565,23 +565,24 @@ void VectorIconButton::paintButton(juce::Graphics& g,
     const std::uint32_t bgToken = isOn
                                       ? (hasCustomActiveColors ? activeBgToken : t.accent_fill)
                                       : t.surface_raised;
-    g.setColour(NormaLookAndFeel::colour(bgToken));
+    juce::ColourGradient fill(NormaLookAndFeel::colour(bgToken).brighter(0.06f),
+                              bounds.getX(), bounds.getY(),
+                              NormaLookAndFeel::colour(bgToken).darker(0.10f),
+                              bounds.getX(), bounds.getBottom(), false);
+    g.setGradientFill(fill);
     g.fillPath(shape);
 
     if (shouldDrawButtonAsDown) {
-        g.setColour(NormaLookAndFeel::colour(t.state_selected));
+        g.setColour(NormaLookAndFeel::colour(isOn ? bgToken : t.surface_sunken));
         g.fillPath(shape);
     } else if (shouldDrawButtonAsHighlighted) {
-        g.setColour(NormaLookAndFeel::colour(t.state_hover));
+        g.setColour(NormaLookAndFeel::colour(t.state_selected));
         g.fillPath(shape);
     }
 
     // Border & inner segmented dividers
     const bool hasFocus = hasKeyboardFocus(true);
-    const juce::Colour edgeCol = hasFocus
-                                     ? NormaLookAndFeel::colour(t.line_ring)
-                                     : NormaLookAndFeel::colour(t.line_edge).withAlpha(isOn ? 0.85f : 0.45f);
-    g.setColour(edgeCol);
+    g.setColour(NormaLookAndFeel::colour(hasFocus ? t.line_ring : t.line_edge));
     g.strokePath(shape, juce::PathStrokeType(hasFocus ? norma::core::focus::width : norma::core::border::width));
 
     if (segmentPos == SegmentPos::middle || segmentPos == SegmentPos::right) {

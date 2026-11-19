@@ -1,0 +1,76 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <vector>
+
+namespace kantus::commands {
+
+/**
+ * One named, labeled, discoverable action. Commands are the single path for
+ * menus, keyboard shortcuts and future agent or MCP calls: none of them may
+ * carry UI-only logic.
+ */
+struct CommandSpec {
+    juce::String id;          // Stable id, for example "kantus.transport.togglePlay".
+    juce::String label;       // Human-readable label shown in menus and the help sheet.
+    juce::String category;    // Menu category used by the keyboard shortcuts sheet.
+    juce::String description; // Optional longer sentence for tooltips and agents.
+    std::vector<juce::KeyPress> shortcuts;
+    std::function<bool()> isEnabled; // Null means always enabled.
+    std::function<bool()> isChecked; // Null means not a checkable command.
+    std::function<void()> execute;   // Null means a named placeholder that cannot run yet.
+};
+
+/** Thin command registry with stable ids, unique shortcuts and headless invocation. */
+class CommandRegistry {
+public:
+    CommandRegistry() = default;
+
+    /** Registers a command. Returns false when the id or a shortcut is already taken. */
+    bool add(CommandSpec spec);
+
+    /** Binds callbacks to an already registered command. Returns false for an unknown id. */
+    bool bind(const juce::String& id,
+              std::function<void()> execute,
+              std::function<bool()> isEnabled = {},
+              std::function<bool()> isChecked = {});
+
+    const CommandSpec* find(const juce::String& id) const;
+    const std::vector<CommandSpec>& all() const noexcept { return commandList; }
+    int size() const noexcept { return static_cast<int>(commandList.size()); }
+
+    bool isEnabled(const juce::String& id) const;
+    bool isChecked(const juce::String& id) const;
+    bool isPlaceholder(const juce::String& id) const;
+
+    /** Runs a command headlessly. Returns false when it is unknown, disabled or a placeholder. */
+    bool invoke(const juce::String& id) const;
+
+    /**
+     * Runs the first enabled command whose shortcut matches. Single-key shortcuts
+     * are skipped unless allowSingleKeyShortcuts is true, so typing never fires them.
+     */
+    bool handleKeyPress(const juce::KeyPress& key, bool allowSingleKeyShortcuts) const;
+
+    juce::String shortcutText(const juce::String& id) const;
+
+    static juce::String keyPressToText(const juce::KeyPress& key);
+    static bool isSingleKeyShortcut(const juce::KeyPress& key);
+
+    void clear();
+
+private:
+    std::vector<CommandSpec> commandList;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CommandRegistry)
+};
+
+/** Every core command definition, without UI callbacks. MainComponent binds the implementations. */
+std::vector<CommandSpec> makeCoreCommandCatalog();
+
+/** Stable ids of makeCoreCommandCatalog(), in catalog order. */
+std::vector<juce::String> coreCommandIds();
+
+} // namespace kantus::commands

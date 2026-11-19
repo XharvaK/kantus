@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/NormaLookAndFeel.h"
+#include "ui/KantusKnob.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -208,8 +209,8 @@ private:
     std::unique_ptr<SemanticToggleButton> monitorBtn;
     std::unique_ptr<SemanticToggleButton> muteBtn;
     std::unique_ptr<SemanticToggleButton> soloBtn;
-    juce::Slider panSlider;
     juce::Slider volumeSlider;
+    KantusKnob panSlider;
 
     std::unique_ptr<juce::FileChooser> sfzFileChooser;
 

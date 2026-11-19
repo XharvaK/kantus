@@ -1,6 +1,9 @@
 #pragma once
 
 #include "engine/AudioSession.h"
+#include "ui/CommandRegistry.h"
+#include "ui/KantusIcons.h"
+#include "ui/MainMenuModel.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/PluginEditorWindowManager.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -19,6 +22,7 @@ namespace kantus {
 
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
 class MainComponent final : public juce::Component,
+                            private juce::KeyListener,
                             private juce::Timer {
 public:
     explicit MainComponent(AudioSession& session);
@@ -46,6 +50,24 @@ public:
     void openProjectInteractive();
     void exportWavInteractive();
 
+    void showKeyboardShortcutsWindow();
+    void showAboutWindow();
+
+    // Command backbone (agent-native seam). Every menu item and shortcut resolves here.
+    const commands::CommandRegistry& getCommandRegistry() const noexcept { return commandRegistry; }
+    menus::MainMenuModel* getMenuModel() const noexcept { return menuModel.get(); }
+    juce::MenuBarComponent& getMenuBar() noexcept { return menuBar; }
+    juce::TooltipWindow* getTooltipWindow() const noexcept { return tooltipWindow.get(); }
+
+    bool isLibraryVisible() const noexcept { return showLibrary; }
+    bool isInspectorVisible() const noexcept { return showInspector; }
+    bool isMixerVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::mixer; }
+    bool isPianoRollVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::editor; }
+    juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
+
+    /** KeyListener policy: Space always drives the transport while a button or slider has focus. */
+    bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
+
 private:
     enum class BottomTab { mixer, editor };
 
@@ -53,11 +75,16 @@ private:
 
     void setupControls();
     void setupSubViews();
+    void setupCommands();
     void syncFromSession();
     void updatePaneButtonStates();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
     te::AudioTrack* getTrackAt(int trackIndex) const;
+    te::AudioTrack* getSelectedTrack() const;
+    void refreshAfterCommand();
+    void scanVst3Plugins();
+    void installShortcutGuard(juce::Component& root);
 
     void paintControlBar(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area);
@@ -70,15 +97,22 @@ private:
     AudioSession& session;
     NormaLookAndFeel laf;
 
+    commands::CommandRegistry commandRegistry;
+    std::unique_ptr<menus::MainMenuModel> menuModel;
+    juce::MenuBarComponent menuBar;
+    std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+
     // Pane visibility state
     bool showLibrary = false;
     bool showInspector = true;
     bool showBottomPane = false;
+    bool debugFocusRing = false;
     BottomTab activeBottomTab = BottomTab::mixer;
     int selectedTrackIndex = 0;
     int selectedPatchIndex = 0;
 
     // Cached layout rectangles
+    juce::Rectangle<int> menuBarBounds;
     juce::Rectangle<int> controlBarBounds;
     juce::Rectangle<int> lcdBounds;
     juce::Rectangle<int> devicePillBounds;
@@ -89,18 +123,19 @@ private:
     juce::Rectangle<int> arrangeBounds;
     juce::Rectangle<int> inlineEqOverlayFrameBounds;
 
-    // Control bar widgets
-    juce::TextButton libraryBtn { "Y" };
-    juce::TextButton inspectorBtn { "I" };
-    juce::TextButton mixerBtn { "X" };
-    juce::TextButton editorBtn { "E" };
+    // Pane toggles
+    VectorIconButton libraryBtn { "Library", KantusIcon::library, laf };
+    VectorIconButton inspectorBtn { "Inspector", KantusIcon::inspector, laf };
+    VectorIconButton mixerBtn { "Mixer", KantusIcon::mixer, laf };
+    VectorIconButton editorBtn { "Piano Roll", KantusIcon::pianoRoll, laf };
 
-    juce::TextButton rewindBtn { "|<" };
-    juce::TextButton playBtn { ">" };
-    juce::TextButton recordBtn { "R" };
-    juce::TextButton cycleBtn { "C" };
-    juce::TextButton clickBtn { "K" };
-    juce::TextButton lowLatencyBtn { "LLM" };
+    // Transport
+    VectorIconButton rewindBtn { "Return to Start", KantusIcon::rewind, laf };
+    VectorIconButton playBtn { "Play", KantusIcon::play, laf };
+    VectorIconButton recordBtn { "Record", KantusIcon::record, laf };
+    VectorIconButton cycleBtn { "Cycle", KantusIcon::cycle, laf };
+    VectorIconButton clickBtn { "Metronome", KantusIcon::metronome, laf };
+    VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
     juce::TextButton settingsBtn { "Audio / MIDI" };
 
     // Library pane action button
@@ -124,6 +159,8 @@ private:
 
     std::unique_ptr<juce::DialogWindow> settingsWindow;
     std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
+    std::unique_ptr<juce::DialogWindow> shortcutsWindow;
+    std::unique_ptr<juce::DialogWindow> aboutWindow;
     PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;
     std::unique_ptr<juce::DocumentWindow> pianoRollPopOutWindow;
