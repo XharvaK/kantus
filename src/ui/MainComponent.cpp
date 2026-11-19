@@ -799,7 +799,8 @@ void MainComponent::setupControls()
                                          NormaLookAndFeel::colour(laf.theme().text_tertiary));
     librarySearch.setColour(juce::TextEditor::backgroundColourId, juce::Colour());
     librarySearch.setColour(juce::TextEditor::outlineColourId, juce::Colour());
-    librarySearch.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colour());
+    librarySearch.setColour(juce::TextEditor::focusedOutlineColourId,
+                            NormaLookAndFeel::colour(laf.theme().line_ring));
     librarySearch.setColour(juce::TextEditor::textColourId,
                             NormaLookAndFeel::colour(laf.theme().text_primary));
     librarySearch.setColour(juce::TextEditor::highlightColourId,
