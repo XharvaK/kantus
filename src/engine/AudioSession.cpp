@@ -855,6 +855,10 @@ void AudioSession::toggleCountIn()
 
 void AudioSession::toggleLowLatencyMode()
 {
+    // kantus-freeze-guard: never call te::AudioTrack::freezeTrackAsync or
+    // te::Track::setFrozen from Kantus code. Tracktion's freeze renders
+    // synchronously on the message thread and its frozen state has a null undo
+    // manager. The real freeze lands in M2 on EditRenderer with a background job.
     const bool next = !lowLatencyEnabled.load(std::memory_order_relaxed);
     lowLatencyEnabled.store(next, std::memory_order_relaxed);
     if (pluginHost != nullptr && edit != nullptr)

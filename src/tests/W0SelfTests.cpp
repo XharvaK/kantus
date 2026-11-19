@@ -496,9 +496,8 @@ void runW0SelfTests(AudioSession& session,
     //==============================================================================
     // Item 8: no synchronous Tracktion freeze path inside Kantus.
     {
-        const bool callsFreeze = sourceTreeContains("freezeTrackAsync", "tests/")
-                                 || sourceTreeContains("->setFrozen(", "tests/")
-                                 || sourceTreeContains(".setFrozen(", "tests/");
+        const bool callsFreeze = sourceTreeContains("freezeTrackAsync(", "tests/")
+                                 || sourceTreeContains("setFrozen(", "tests/");
         const bool guardPresent = sourceTreeContains("kantus-freeze-guard", "tests/");
         check("Freeze_NoSynchronousEngineFreezeCalls", !callsFreeze && guardPresent);
     }
