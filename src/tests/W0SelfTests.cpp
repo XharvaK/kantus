@@ -9,6 +9,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
+#include "engine/SessionStateSerializer.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -586,6 +587,43 @@ void runW0SelfTests(AudioSession& session,
                                 || fileContains("src/engine/ProjectController.cpp", "ProjectController::getLibraryPatches");
         const bool uiUsesCatalog = fileContains("src/ui/MainComponent.cpp", "getLibraryPatchCatalog()");
         check("Library_SinglePatchCatalog", !deadHeader && !deadSource && uiUsesCatalog);
+    }
+
+    //==============================================================================
+    // Item 4: SFZ failures are reported, kept in state and never open undo work.
+    {
+        auto* sfzTrack = controller.addAudioTrack("SFZ Failure");
+        auto starterPtr = (sfzTrack != nullptr)
+                              ? host.insertBuiltInOnTrack(*sfzTrack, StarterInstrumentPlugin::xmlTypeName)
+                              : te::Plugin::Ptr{};
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(starterPtr.get());
+        auto& um = edit.getUndoManager();
+        const auto descriptionsBefore = um.getUndoDescriptions();
+
+        const auto missingFile = testRoot.getChildFile("NoSuchInstrument.sfz");
+        missingFile.deleteFile();
+        const bool loadReturned = starter != nullptr && starter->loadSfzFile(missingFile);
+
+        const auto descriptionsAfter = um.getUndoDescriptions();
+        const bool noUndo = descriptionsAfter.size() == descriptionsBefore.size();
+        const auto status = starter != nullptr ? starter->getLastSfzLoadStatus()
+                                               : StarterInstrumentPlugin::SfzLoadStatus {};
+        const bool reported = status.error.isNotEmpty() && status.missing
+                              && status.path == missingFile.getFullPathName()
+                              && starter->getSfzPath() == missingFile.getFullPathName()
+                              && starter->isSfzMissing();
+
+        const auto serialized = SessionStateSerializer::toJsonString(
+            SessionStateSerializer::serializeSessionState(session), false);
+        const bool inState = serialized.contains("\"sfzPath\"")
+                             && serialized.contains("\"sfzMissing\"");
+
+        check("Sfz_LoadFailureReportsAndAddsNoUndo", !loadReturned && noUndo && reported);
+        check("Sfz_MissingFileKeptInStateAndFlagged", reported && inState
+                                                        && starter->state.getProperty("sfzMissing"));
+
+        if (starterPtr != nullptr)
+            starterPtr->deleteFromParent();
     }
 
     //==============================================================================

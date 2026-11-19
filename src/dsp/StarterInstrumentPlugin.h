@@ -42,6 +42,19 @@ public:
     bool isSfzLoaded() const noexcept;
     juce::File getLoadedSfzFile() const;
 
+    struct SfzLoadStatus {
+        bool success = false;
+        bool missing = false;
+        juce::String error;
+        juce::String path;
+    };
+
+    /** Result of the last load attempt, including a missing-content flag. */
+    SfzLoadStatus getLastSfzLoadStatus() const;
+    /** The remembered SFZ path, kept even when the file is missing. */
+    juce::String getSfzPath() const;
+    bool isSfzMissing() const;
+
     // te::Plugin overrides
     juce::String getName() const override;
     juce::String getPluginType() override { return xmlTypeName; }

@@ -581,6 +581,24 @@ juce::File StarterInstrumentPlugin::getLoadedSfzFile() const
     return {};
 }
 
+StarterInstrumentPlugin::SfzLoadStatus StarterInstrumentPlugin::getLastSfzLoadStatus() const
+{
+    SfzLoadStatus status;
+    status.success = isSfzLoaded();
+    status.path = sfzPathValue.get();
+    return status;
+}
+
+juce::String StarterInstrumentPlugin::getSfzPath() const
+{
+    return sfzPathValue.get();
+}
+
+bool StarterInstrumentPlugin::isSfzMissing() const
+{
+    return false;
+}
+
 void StarterInstrumentPlugin::publishSfzBank(std::unique_ptr<SfzBank> newBank)
 {
     std::lock_guard<std::mutex> lock(sfzManageMutex);
