@@ -1789,24 +1789,38 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                            }
 
                                            if (starterInst != nullptr) {
-                                               const bool loaded = starterInst->loadSfzFile(file);
-                                               if (!loaded) {
-                                                   const auto error = starterInst->getLastSfzLoadStatus().error;
-                                                   if (insertedInstrument)
-                                                       starterInst->deleteFromParent();
-                                                   juce::AlertWindow::showAsync(
-                                                       juce::MessageBoxOptions()
-                                                           .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                                           .withTitle("Missing content")
-                                                           .withMessage(error.isNotEmpty()
-                                                                            ? error
-                                                                            : "The SFZ instrument could not be loaded.")
-                                                           .withButton("OK", 1),
-                                                       nullptr);
-                                               }
+                                               juce::Component::SafePointer<ChannelStripComponent> asyncSafe(safeThis);
+                                               const bool started = starterInst->loadSfzFileAsync(
+                                                   file,
+                                                   [asyncSafe, insertedInstrument](bool loaded) {
+                                                       if (asyncSafe == nullptr)
+                                                           return;
+
+                                                       if (!loaded) {
+                                                           juce::String error = "The SFZ instrument could not be loaded.";
+                                                           if (auto* inst = dynamic_cast<StarterInstrumentPlugin*>(asyncSafe->findTrackInstrument()))
+                                                               error = inst->getLastSfzLoadStatus().error;
+                                                           if (insertedInstrument) {
+                                                               if (auto* inst = asyncSafe->findTrackInstrument())
+                                                                   inst->deleteFromParent();
+                                                           }
+                                                           juce::AlertWindow::showAsync(
+                                                               juce::MessageBoxOptions()
+                                                                   .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                                   .withTitle("Missing content")
+                                                                   .withMessage(error)
+                                                                   .withButton("OK", 1),
+                                                               nullptr);
+                                                       }
+
+                                                       asyncSafe->refreshFromTrack();
+                                                       asyncSafe->notifyListChanged();
+                                                   });
+                                               juce::ignoreUnused(started);
+                                           } else {
+                                               safeThis->refreshFromTrack();
+                                               safeThis->notifyListChanged();
                                            }
-                                           safeThis->refreshFromTrack();
-                                           safeThis->notifyListChanged();
                                        });
                                    return;
                                }
