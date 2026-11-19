@@ -1776,17 +1776,35 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                            const auto file = chooser.getResult();
                                            if (!file.existsAsFile() || cbTrack == nullptr)
                                                return;
-                                           safeThis->edit->getUndoManager().beginNewTransaction("Load SFZ Instrument");
+
                                            auto* cur = safeThis->findTrackInstrument();
                                            auto* starterInst = dynamic_cast<StarterInstrumentPlugin*>(cur);
+                                           bool insertedInstrument = false;
                                            if (starterInst == nullptr) {
                                                if (cur != nullptr)
                                                    cur->deleteFromParent();
                                                auto inserted = safeThis->pluginHost.insertBuiltInOnTrack(*cbTrack, StarterInstrumentPlugin::xmlTypeName, 0);
                                                starterInst = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
+                                               insertedInstrument = starterInst != nullptr;
                                            }
-                                           if (starterInst != nullptr)
-                                               starterInst->loadSfzFile(file);
+
+                                           if (starterInst != nullptr) {
+                                               const bool loaded = starterInst->loadSfzFile(file);
+                                               if (!loaded) {
+                                                   const auto error = starterInst->getLastSfzLoadStatus().error;
+                                                   if (insertedInstrument)
+                                                       starterInst->deleteFromParent();
+                                                   juce::AlertWindow::showAsync(
+                                                       juce::MessageBoxOptions()
+                                                           .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                           .withTitle("Missing content")
+                                                           .withMessage(error.isNotEmpty()
+                                                                            ? error
+                                                                            : "The SFZ instrument could not be loaded.")
+                                                           .withButton("OK", 1),
+                                                       nullptr);
+                                               }
+                                           }
                                            safeThis->refreshFromTrack();
                                            safeThis->notifyListChanged();
                                        });
@@ -2429,6 +2447,10 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
             if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(inst)) {
                 if (starter->isSfzLoaded())
                     return starter->getLoadedSfzFile().getFileNameWithoutExtension();
+                if (starter->isSfzMissing()) {
+                    const juce::File missing(starter->getSfzPath());
+                    return "Missing: " + missing.getFileName();
+                }
                 const auto presets = StarterInstrumentPlugin::getPresetNames();
                 const int idx = starter->getPreset();
                 if (idx >= 0 && idx < presets.size())

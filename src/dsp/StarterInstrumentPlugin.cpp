@@ -11,6 +11,7 @@ namespace {
 
 const juce::Identifier kPresetIndexProp { "presetIndex" };
 const juce::Identifier kSfzFilePathProp { "sfzFilePath" };
+const juce::Identifier kSfzMissingProp { "sfzMissing" };
 
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
@@ -363,8 +364,14 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
     const auto persistedSfz = sfzPathValue.get();
     if (persistedSfz.isNotEmpty()) {
         const juce::File sfzFile(persistedSfz);
-        if (sfzFile.existsAsFile())
+        if (sfzFile.existsAsFile()) {
             loadSfzFile(sfzFile);
+        } else {
+            lastSfzError = "Missing SFZ file: " + sfzFile.getFullPathName();
+            sfzMissing = true;
+            if (!static_cast<bool>(state.getProperty(kSfzMissingProp)))
+                state.setProperty(kSfzMissingProp, true, nullptr);
+        }
     }
 }
 
@@ -412,12 +419,26 @@ juce::StringArray StarterInstrumentPlugin::getPresetNames()
 //==============================================================================
 bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
 {
-    if (!sfzFile.existsAsFile())
+    auto recordFailure = [this, &sfzFile](const juce::String& message) {
+        {
+            std::lock_guard<std::mutex> lock(sfzManageMutex);
+            lastSfzError = message;
+            sfzMissing = true;
+        }
+
+        state.setProperty(kSfzFilePathProp, sfzFile.getFullPathName(), nullptr);
+        state.setProperty(kSfzMissingProp, true, nullptr);
+        sfzPathValue.forceUpdateOfCachedValue();
+        changed();
         return false;
+    };
+
+    if (!sfzFile.existsAsFile())
+        return recordFailure("Missing SFZ file: " + sfzFile.getFullPathName());
 
     const juce::String rawContent = sfzFile.loadFileAsString();
     if (rawContent.isEmpty())
-        return false;
+        return recordFailure("SFZ file is empty: " + sfzFile.getFullPathName());
 
     // Strip '//' comments line by line
     juce::StringArray lines;
@@ -479,7 +500,7 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
     }
 
     if (parsedRegions.empty())
-        return false;
+        return recordFailure("SFZ file has no regions: " + sfzFile.getFullPathName());
 
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
@@ -549,10 +570,16 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
     }
 
     if (newBank->regions.empty())
-        return false;
+        return recordFailure("SFZ samples could not be decoded: " + sfzFile.getFullPathName());
 
     publishSfzBank(std::move(newBank));
     sfzActive.store(true, std::memory_order_seq_cst);
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        lastSfzError.clear();
+        sfzMissing = false;
+    }
+    state.setProperty(kSfzMissingProp, false, nullptr);
     sfzPathValue = sfzFile.getFullPathName();
     changed();
     return true;
@@ -562,6 +589,12 @@ void StarterInstrumentPlugin::clearSfz()
 {
     sfzActive.store(false, std::memory_order_seq_cst);
     publishSfzBank(nullptr);
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        lastSfzError.clear();
+        sfzMissing = false;
+    }
+    state.setProperty(kSfzMissingProp, false, nullptr);
     if (sfzPathValue.get().isNotEmpty())
         sfzPathValue = juce::String {};
     changed();
@@ -583,8 +616,12 @@ juce::File StarterInstrumentPlugin::getLoadedSfzFile() const
 
 StarterInstrumentPlugin::SfzLoadStatus StarterInstrumentPlugin::getLastSfzLoadStatus() const
 {
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
     SfzLoadStatus status;
-    status.success = isSfzLoaded();
+    status.success = sfzActive.load(std::memory_order_acquire)
+                     && activeSfzBank.load(std::memory_order_acquire) != nullptr;
+    status.missing = sfzMissing;
+    status.error = lastSfzError;
     status.path = sfzPathValue.get();
     return status;
 }
@@ -596,7 +633,8 @@ juce::String StarterInstrumentPlugin::getSfzPath() const
 
 bool StarterInstrumentPlugin::isSfzMissing() const
 {
-    return false;
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    return sfzMissing;
 }
 
 void StarterInstrumentPlugin::publishSfzBank(std::unique_ptr<SfzBank> newBank)

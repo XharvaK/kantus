@@ -218,6 +218,8 @@ private:
     mutable std::mutex sfzManageMutex;
     std::unique_ptr<SfzBank> ownedCurrentBank;
     std::vector<std::unique_ptr<SfzBank>> retiredBanks;
+    juce::String lastSfzError;
+    bool sfzMissing = false;
 
     // Audio-thread synthesis state
     std::array<Voice, kMaxVoices> voices {};
