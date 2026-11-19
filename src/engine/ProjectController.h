@@ -230,7 +230,11 @@ private:
 
     static const juce::Identifier kTrackKindProp;
     static const juce::Identifier kBusNumberProp;
+    static const juce::Identifier kTakeFoldersNode;
     static const juce::Identifier kTakeFolderNode;
+    static const juce::Identifier kFolderIdProp;
+    static const juce::Identifier kFolderKindProp;
+    static const juce::Identifier kActiveTakeProp;
     static const juce::Identifier kTakesListNode;
     static const juce::Identifier kTakeItemNode;
     static const juce::Identifier kCompListNode;
@@ -238,11 +242,16 @@ private:
     static const juce::Identifier kExpandedProp;
     static const juce::Identifier kTakeNameProp;
     static const juce::Identifier kTakeFileProp;
+    static const juce::Identifier kMidiNoteCountProp;
     static const juce::Identifier kStartBeatProp;
     static const juce::Identifier kLengthBeatsProp;
     static const juce::Identifier kEndBeatProp;
     static const juce::Identifier kTakeIndexProp;
     static const juce::Identifier kTakeCompClipProp;
+    static const juce::Identifier kTakeFolderIdProp;
+    static const juce::Identifier kRecordSettingsNode;
+    static const juce::Identifier kOverlapAudioProp;
+    static const juce::Identifier kOverlapMidiProp;
 
     te::InputDeviceInstance* findPreferredInputDeviceForTrack(const te::AudioTrack& track) const;
     te::InputDeviceInstance* ensureInputDeviceAssigned(te::AudioTrack& track);
@@ -255,8 +264,17 @@ private:
     void writeCompSegments(juce::ValueTree& folderTree,
                            const std::vector<CompSegment>& segments,
                            juce::UndoManager* um) const;
-    std::vector<CompSegment> readCompSegments(const juce::ValueTree& folderTree) const;
-    void syncTakeFolderPlayableClips(te::AudioTrack& track, double crossfadeSeconds = 0.010);
+    static std::vector<CompSegment> readCompSegments(const juce::ValueTree& folderTree);
+    std::vector<TakeInfo> readTakesFromFolderTree(const juce::ValueTree& folderTree) const;
+    TakeFolderInfo buildTakeFolderInfo(const juce::ValueTree& folderTree,
+                                       const juce::String& fallbackId = {}) const;
+    static juce::ValueTree findTakeFolderTree(const te::AudioTrack& track,
+                                              const juce::String& folderId);
+    static juce::String generateNextTakeFolderId(const juce::ValueTree& foldersTree);
+    static int computeActiveTakeIndex(const std::vector<CompSegment>& segments);
+    void syncTakeFolderPlayableClips(te::AudioTrack& track,
+                                     const juce::String& folderId = {},
+                                     double crossfadeSeconds = 0.010);
 
     te::Engine* engine = nullptr;
     te::Edit* edit = nullptr;

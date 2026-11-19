@@ -16,7 +16,11 @@ namespace kantus {
 
 const juce::Identifier ProjectController::kTrackKindProp { "kantusTrackKind" };
 const juce::Identifier ProjectController::kBusNumberProp { "kantusBusNumber" };
+const juce::Identifier ProjectController::kTakeFoldersNode { "KANTUS_TAKE_FOLDERS" };
 const juce::Identifier ProjectController::kTakeFolderNode { "KANTUS_TAKE_FOLDER" };
+const juce::Identifier ProjectController::kFolderIdProp { "id" };
+const juce::Identifier ProjectController::kFolderKindProp { "kind" };
+const juce::Identifier ProjectController::kActiveTakeProp { "activeTakeIndex" };
 const juce::Identifier ProjectController::kTakesListNode { "TAKES" };
 const juce::Identifier ProjectController::kTakeItemNode { "TAKE" };
 const juce::Identifier ProjectController::kCompListNode { "COMP_SEGMENTS" };
@@ -24,11 +28,16 @@ const juce::Identifier ProjectController::kCompSegmentNode { "SEGMENT" };
 const juce::Identifier ProjectController::kExpandedProp { "expanded" };
 const juce::Identifier ProjectController::kTakeNameProp { "name" };
 const juce::Identifier ProjectController::kTakeFileProp { "file" };
+const juce::Identifier ProjectController::kMidiNoteCountProp { "midiNoteCount" };
 const juce::Identifier ProjectController::kStartBeatProp { "startBeat" };
 const juce::Identifier ProjectController::kLengthBeatsProp { "lengthBeats" };
 const juce::Identifier ProjectController::kEndBeatProp { "endBeat" };
 const juce::Identifier ProjectController::kTakeIndexProp { "takeIndex" };
 const juce::Identifier ProjectController::kTakeCompClipProp { "kantusTakeCompClip" };
+const juce::Identifier ProjectController::kTakeFolderIdProp { "kantusTakeFolderId" };
+const juce::Identifier ProjectController::kRecordSettingsNode { "KANTUS_RECORD_SETTINGS" };
+const juce::Identifier ProjectController::kOverlapAudioProp { "overlapAudio" };
+const juce::Identifier ProjectController::kOverlapMidiProp { "overlapMidi" };
 
 namespace {
 
@@ -39,6 +48,132 @@ constexpr int kDefaultFallbackBlockSize = 512;
 constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
+
+int countMidiNotesInTree(const juce::ValueTree& seqTree)
+{
+    if (!seqTree.isValid())
+        return 0;
+
+    int count = 0;
+    for (int i = 0; i < seqTree.getNumChildren(); ++i) {
+        if (seqTree.getChild(i).hasType(te::IDs::NOTE))
+            ++count;
+    }
+    return count;
+}
+
+void copyMidiSegmentIntoList(const te::MidiList& srcList,
+                             double takeStartBeat,
+                             double segStartBeat,
+                             double segEndBeat,
+                             te::MidiList& dstList,
+                             juce::UndoManager* um)
+{
+    const double segLen = segEndBeat - segStartBeat;
+    if (segLen <= kBeatEpsilon)
+        return;
+
+    const double beatOffset = takeStartBeat - segStartBeat;
+    if (std::abs(beatOffset) <= kBeatEpsilon && srcList.getNumNotes() > 0) {
+        bool allInside = true;
+        for (auto* note : srcList.getNotes()) {
+            const double start = note->getStartBeat().inBeats();
+            const double end = note->getEndBeat().inBeats();
+            if (start < -kBeatEpsilon || end > segLen + kBeatEpsilon) {
+                allInside = false;
+                break;
+            }
+        }
+        if (allInside) {
+            dstList.copyFrom(srcList, um);
+            return;
+        }
+    }
+
+    dstList.setMidiChannel(srcList.getMidiChannel());
+
+    for (auto* note : srcList.getNotes()) {
+        if (note == nullptr)
+            continue;
+        const double relStart = note->getStartBeat().inBeats() + beatOffset;
+        if (relStart < -kBeatEpsilon || relStart >= segLen - kBeatEpsilon)
+            continue;
+
+        const double clampedStart = std::max(0.0, relStart);
+        const double rawLen = note->getLengthBeats().inBeats();
+        const double clampedLen = std::max(0.01, std::min(rawLen, segLen - clampedStart));
+        if (auto* added = dstList.addNote(note->getNoteNumber(),
+                                          te::BeatPosition::fromBeats(clampedStart),
+                                          te::BeatDuration::fromBeats(clampedLen),
+                                          note->getVelocity(),
+                                          note->getColour(),
+                                          um)) {
+            if (note->isMute())
+                added->setMute(true, um);
+        }
+    }
+
+    for (auto* cc : srcList.getControllerEvents()) {
+        if (cc == nullptr)
+            continue;
+        const double relBeat = cc->getBeatPosition().inBeats() + beatOffset;
+        if (relBeat < -kBeatEpsilon || relBeat >= segLen - kBeatEpsilon)
+            continue;
+
+        dstList.addControllerEvent(te::BeatPosition::fromBeats(std::max(0.0, relBeat)),
+                                   cc->getType(),
+                                   cc->getControllerValue(),
+                                   cc->getMetadata(),
+                                   um);
+    }
+}
+
+std::vector<ProjectController::CompSegment> spliceAndCoalesceCompSegments(
+    const std::vector<ProjectController::CompSegment>& existing,
+    int takeIndex,
+    double swipeStart,
+    double swipeEnd)
+{
+    std::vector<ProjectController::CompSegment> updated;
+    updated.reserve(existing.size() + 3);
+
+    for (const auto& seg : existing) {
+        if (seg.endBeat <= swipeStart + kBeatEpsilon || seg.startBeat >= swipeEnd - kBeatEpsilon) {
+            updated.push_back(seg);
+            continue;
+        }
+        if (seg.startBeat < swipeStart - kBeatEpsilon)
+            updated.push_back({ seg.takeIndex, seg.startBeat, swipeStart });
+        if (seg.endBeat > swipeEnd + kBeatEpsilon)
+            updated.push_back({ seg.takeIndex, swipeEnd, seg.endBeat });
+    }
+
+    updated.push_back({ takeIndex, swipeStart, swipeEnd });
+
+    std::sort(updated.begin(), updated.end(), [](const ProjectController::CompSegment& a,
+                                                 const ProjectController::CompSegment& b) {
+        if (std::abs(a.startBeat - b.startBeat) > kBeatEpsilon)
+            return a.startBeat < b.startBeat;
+        return a.endBeat < b.endBeat;
+    });
+
+    std::vector<ProjectController::CompSegment> coalesced;
+    coalesced.reserve(updated.size());
+    for (const auto& seg : updated) {
+        if (seg.endBeat - seg.startBeat <= kBeatEpsilon)
+            continue;
+
+        if (!coalesced.empty()
+            && coalesced.back().takeIndex == seg.takeIndex
+            && std::abs(coalesced.back().endBeat - seg.startBeat) <= kBeatEpsilon) {
+            coalesced.back().endBeat = std::max(coalesced.back().endBeat, seg.endBeat);
+        } else {
+            coalesced.push_back(seg);
+        }
+    }
+
+    return coalesced;
+}
 
 juce::File copyAudioAssetIntoDirectory(const juce::File& sourceFile, const juce::File& audioDir)
 {
@@ -1199,26 +1334,45 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
             }
         }
 
-        auto folderTree = track->state.getChildWithName(kTakeFolderNode);
-        if (folderTree.isValid()) {
-            auto takesTree = folderTree.getChildWithName(kTakesListNode);
-            if (takesTree.isValid()) {
-                for (int i = 0; i < takesTree.getNumChildren(); ++i) {
-                    auto takeNode = takesTree.getChild(i);
-                    const juce::File src = resolveTakeFilePath(takeNode.getProperty(kTakeFileProp).toString());
-                    if (!src.existsAsFile())
-                        continue;
+        auto copyFolderAssets = [&](juce::ValueTree folderTree) -> bool {
+            if (!folderTree.isValid())
+                return true;
 
-                    if (repointReferences) {
-                        const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
-                        if (bundled.existsAsFile())
-                            takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(bundled, bundleDir), nullptr);
-                    } else if (!copyPreservingName(src, audioDir)) {
-                        return false;
-                    }
+            auto takesTree = folderTree.getChildWithName(kTakesListNode);
+            if (!takesTree.isValid())
+                return true;
+
+            for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+                auto takeNode = takesTree.getChild(i);
+                const juce::String stored = takeNode.getProperty(kTakeFileProp).toString();
+                if (stored.isEmpty())
+                    continue;
+
+                const juce::File src = resolveTakeFilePath(stored);
+                if (!src.existsAsFile())
+                    continue;
+
+                if (repointReferences) {
+                    const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
+                    if (bundled.existsAsFile())
+                        takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(bundled, bundleDir), nullptr);
+                } else if (!copyPreservingName(src, audioDir)) {
+                    return false;
                 }
             }
+            return true;
+        };
+
+        auto foldersTree = track->state.getChildWithName(kTakeFoldersNode);
+        if (foldersTree.isValid()) {
+            for (int f = 0; f < foldersTree.getNumChildren(); ++f) {
+                if (!copyFolderAssets(foldersTree.getChild(f)))
+                    return false;
+            }
         }
+
+        if (!copyFolderAssets(track->state.getChildWithName(kTakeFolderNode)))
+            return false;
     }
 
     return true;
@@ -1280,6 +1434,7 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
 
     // Never auto-enable live monitoring on project load.
     loaded->playInStopEnabled = false;
+    migrateLegacyTakeFolders(*loaded);
     return loaded;
 }
 
@@ -1913,129 +2068,117 @@ void ProjectController::addTakeToFolder(te::AudioTrack& track,
         resolvedLengthBeats = 4.0;
 
     const double clampedStart = std::max(0.0, startBeat);
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Add Vocal Take");
-
-    auto folderTree = track.state.getOrCreateChildWithName(kTakeFolderNode, &um);
-    if (!folderTree.hasProperty(kExpandedProp))
-        folderTree.setProperty(kExpandedProp, false, &um);
-
-    auto takesTree = folderTree.getOrCreateChildWithName(kTakesListNode, &um);
-    const int newTakeIndex = takesTree.getNumChildren();
-
-    const juce::String takeLabel = label.trim().isNotEmpty()
-                                       ? label.trim()
-                                       : ("Take " + juce::String(newTakeIndex + 1));
-
-    const juce::File editFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
-    const juce::File baseDir = editFile != juce::File{} ? editFile.getParentDirectory() : juce::File{};
-
-    juce::ValueTree takeNode(kTakeItemNode);
-    takeNode.setProperty(kTakeNameProp, takeLabel, nullptr);
-    takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(wavFile, baseDir), nullptr);
-    takeNode.setProperty(kStartBeatProp, clampedStart, nullptr);
-    takeNode.setProperty(kLengthBeatsProp, resolvedLengthBeats, nullptr);
-    takesTree.addChild(takeNode, -1, &um);
-
-    // Activate the newly added take over its beat span (Logic Pro default take-folder behavior).
-    applyQuickSwipeComp(track, newTakeIndex, clampedStart, clampedStart + resolvedLengthBeats);
-}
-
-int ProjectController::getTakeCount(const te::AudioTrack& track) const
-{
-    const auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return 0;
-
-    const auto takesTree = folderTree.getChildWithName(kTakesListNode);
-    return takesTree.isValid() ? takesTree.getNumChildren() : 0;
-}
-
-std::vector<ProjectController::TakeInfo> ProjectController::getTakes(const te::AudioTrack& track) const
-{
-    std::vector<TakeInfo> result;
-    const auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return result;
-
-    const auto takesTree = folderTree.getChildWithName(kTakesListNode);
-    if (!takesTree.isValid())
-        return result;
-
-    result.reserve(static_cast<std::size_t>(takesTree.getNumChildren()));
-    for (int i = 0; i < takesTree.getNumChildren(); ++i) {
-        const auto node = takesTree.getChild(i);
-        TakeInfo info;
-        info.name = node.getProperty(kTakeNameProp).toString();
-        info.audioFile = resolveTakeFilePath(node.getProperty(kTakeFileProp).toString());
-        info.startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
-        info.lengthBeats = static_cast<double>(node.getProperty(kLengthBeatsProp, 4.0));
-        result.push_back(std::move(info));
-    }
-
-    return result;
-}
-
-std::vector<ProjectController::CompSegment> ProjectController::getCompSegments(const te::AudioTrack& track) const
-{
-    const auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return {};
-
-    return readCompSegments(folderTree);
-}
-
-bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track) const
-{
-    const auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return false;
-
-    return static_cast<bool>(folderTree.getProperty(kExpandedProp, false));
-}
-
-void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, bool expanded)
-{
-    if (edit == nullptr)
-        return;
-
-    auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return;
-
-    edit->getUndoManager().beginNewTransaction(expanded ? "Expand Take Folder" : "Collapse Take Folder");
-    folderTree.setProperty(kExpandedProp, expanded, &edit->getUndoManager());
-}
-
-void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, double crossfadeSeconds)
-{
-    if (edit == nullptr)
-        return;
-
-    auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return;
-
-    const auto takes = getTakes(track);
-    const auto segments = readCompSegments(folderTree);
-
-    bool hasValidAudioFiles = false;
-    for (const auto& seg : segments) {
-        if (seg.takeIndex >= 0 && seg.takeIndex < static_cast<int>(takes.size())) {
-            if (takes[static_cast<std::size_t>(seg.takeIndex)].audioFile.existsAsFile()) {
-                hasValidAudioFiles = true;
+    juce::String targetFolderId = findOverlappingTakeFolderId(
+        track, clampedStart, clampedStart + resolvedLengthBeats, TakeFolderKind::audio);
+    if (targetFolderId.isEmpty()) {
+        const auto existing = getTakeFolders(track);
+        for (const auto& folder : existing) {
+            if (folder.kind == TakeFolderKind::audio) {
+                targetFolderId = folder.id;
                 break;
             }
         }
     }
 
-    if (!hasValidAudioFiles)
+    TakeInfo take;
+    take.name = label.trim();
+    take.audioFile = wavFile;
+    take.startBeat = clampedStart;
+    take.lengthBeats = resolvedLengthBeats;
+    addTakeToRegionFolder(track, targetFolderId, take, TakeFolderKind::audio, true, true);
+}
+
+int ProjectController::getTakeCount(const te::AudioTrack& track) const
+{
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
+        return 0;
+
+    return static_cast<int>(folders.front().takes.size());
+}
+
+std::vector<ProjectController::TakeInfo> ProjectController::getTakes(const te::AudioTrack& track) const
+{
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
+        return {};
+
+    return folders.front().takes;
+}
+
+std::vector<ProjectController::CompSegment> ProjectController::getCompSegments(const te::AudioTrack& track) const
+{
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
+        return {};
+
+    return folders.front().compSegments;
+}
+
+bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track) const
+{
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
+        return false;
+
+    return folders.front().expanded;
+}
+
+void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, bool expanded)
+{
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
         return;
 
-    // Remove previously synced comp preview clips cleanly before rebuilding.
+    setTakeFolderExpanded(track, folders.front().id, expanded);
+}
+
+void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track,
+                                                    const juce::String& folderId,
+                                                    double crossfadeSeconds)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return;
+
+    const auto folder = buildTakeFolderInfo(folderTree, folderId);
+    const auto& takes = folder.takes;
+    const auto& segments = folder.compSegments;
+    const auto folders = getTakeFolders(track);
+
+    bool hasValidContent = false;
+    if (folder.kind == TakeFolderKind::midi) {
+        for (const auto& seg : segments) {
+            if (seg.takeIndex >= 0 && seg.takeIndex < static_cast<int>(takes.size())) {
+                hasValidContent = true;
+                break;
+            }
+        }
+    } else {
+        for (const auto& seg : segments) {
+            if (seg.takeIndex >= 0 && seg.takeIndex < static_cast<int>(takes.size())) {
+                if (takes[static_cast<std::size_t>(seg.takeIndex)].audioFile.existsAsFile()) {
+                    hasValidContent = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!hasValidContent)
+        return;
+
+    // Remove previously synced comp preview clips belonging to this folder only.
     juce::Array<te::Clip::Ptr> oldPreviewClips;
     for (auto* clip : track.getClips()) {
-        if (clip != nullptr && static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+        if (clip == nullptr || !static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+            continue;
+
+        const juce::String clipFolderId = clip->state.getProperty(kTakeFolderIdProp).toString();
+        if (clipFolderId == folder.id || (clipFolderId.isEmpty() && folders.size() <= 1))
             oldPreviewClips.add(te::Clip::Ptr(clip));
     }
     for (auto& oldClip : oldPreviewClips) {
@@ -2044,6 +2187,7 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, doubl
     }
 
     const auto& ts = edit->tempoSequence;
+    auto& um = edit->getUndoManager();
     const double safeCrossfade = std::max(0.0, crossfadeSeconds);
 
     for (const auto& seg : segments) {
@@ -2051,21 +2195,35 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, doubl
             continue;
 
         const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
-        if (!take.audioFile.existsAsFile())
-            continue;
-
         const auto segStartTime = ts.toTime(te::BeatPosition::fromBeats(seg.startBeat));
         const auto segEndTime = ts.toTime(te::BeatPosition::fromBeats(seg.endBeat));
         const auto segLen = segEndTime - segStartTime;
         if (segLen <= te::Clip::minimumLength)
             continue;
 
-        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
-        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
-
         const juce::String clipName = take.name.isNotEmpty()
                                           ? (take.name + " (Comp)")
                                           : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
+
+        if (folder.kind == TakeFolderKind::midi) {
+            auto clip = track.insertMIDIClip(clipName, { segStartTime, segEndTime }, nullptr);
+            if (clip != nullptr) {
+                if (take.midiSequence.isValid()) {
+                    const te::MidiList srcList(take.midiSequence, nullptr);
+                    copyMidiSegmentIntoList(srcList, take.startBeat, seg.startBeat, seg.endBeat,
+                                            clip->getSequence(), &um);
+                }
+                clip->state.setProperty(kTakeCompClipProp, true, &um);
+                clip->state.setProperty(kTakeFolderIdProp, folder.id, &um);
+            }
+            continue;
+        }
+
+        if (!take.audioFile.existsAsFile())
+            continue;
+
+        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
+        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
 
         auto clip = track.insertWaveClip(
             clipName,
@@ -2080,7 +2238,8 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, doubl
                 clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
                 clip->setAutoCrossfade(true);
             }
-            clip->state.setProperty(kTakeCompClipProp, true, &edit->getUndoManager());
+            clip->state.setProperty(kTakeCompClipProp, true, &um);
+            clip->state.setProperty(kTakeFolderIdProp, folder.id, &um);
         }
     }
 }
@@ -2090,188 +2249,20 @@ void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
                                             double startBeat,
                                             double endBeat)
 {
-    if (edit == nullptr)
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
         return;
 
-    auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return;
-
-    const auto takes = getTakes(track);
-    if (takeIndex < 0 || takeIndex >= static_cast<int>(takes.size()))
-        return;
-
-    if (startBeat > endBeat)
-        std::swap(startBeat, endBeat);
-
-    const auto& targetTake = takes[static_cast<std::size_t>(takeIndex)];
-    const double takeStart = targetTake.startBeat;
-    const double takeEnd = targetTake.startBeat + targetTake.lengthBeats;
-
-    const double swipeStart = std::max(startBeat, takeStart);
-    const double swipeEnd = std::min(endBeat, takeEnd);
-    if (swipeEnd - swipeStart <= kBeatEpsilon)
-        return;
-
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Quick Swipe Comp");
-
-    const auto existing = readCompSegments(folderTree);
-    std::vector<CompSegment> updated;
-    updated.reserve(existing.size() + 3);
-
-    for (const auto& seg : existing) {
-        if (seg.endBeat <= swipeStart + kBeatEpsilon || seg.startBeat >= swipeEnd - kBeatEpsilon) {
-            updated.push_back(seg);
-            continue;
-        }
-        if (seg.startBeat < swipeStart - kBeatEpsilon)
-            updated.push_back({ seg.takeIndex, seg.startBeat, swipeStart });
-        if (seg.endBeat > swipeEnd + kBeatEpsilon)
-            updated.push_back({ seg.takeIndex, swipeEnd, seg.endBeat });
-    }
-
-    updated.push_back({ takeIndex, swipeStart, swipeEnd });
-
-    std::sort(updated.begin(), updated.end(), [](const CompSegment& a, const CompSegment& b) {
-        if (std::abs(a.startBeat - b.startBeat) > kBeatEpsilon)
-            return a.startBeat < b.startBeat;
-        return a.endBeat < b.endBeat;
-    });
-
-    // Coalesce contiguous segments referencing the same take.
-    std::vector<CompSegment> coalesced;
-    coalesced.reserve(updated.size());
-    for (const auto& seg : updated) {
-        if (seg.endBeat - seg.startBeat <= kBeatEpsilon)
-            continue;
-
-        if (!coalesced.empty()
-            && coalesced.back().takeIndex == seg.takeIndex
-            && std::abs(coalesced.back().endBeat - seg.startBeat) <= kBeatEpsilon) {
-            coalesced.back().endBeat = std::max(coalesced.back().endBeat, seg.endBeat);
-        } else {
-            coalesced.push_back(seg);
-        }
-    }
-
-    writeCompSegments(folderTree, coalesced, &um);
-    syncTakeFolderPlayableClips(track, 0.010);
+    applyQuickSwipeComp(track, folders.front().id, takeIndex, startBeat, endBeat, true);
 }
 
 bool ProjectController::flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds)
 {
-    if (edit == nullptr)
+    const auto folders = getTakeFolders(track);
+    if (folders.empty())
         return false;
 
-    auto folderTree = track.state.getChildWithName(kTakeFolderNode);
-    if (!folderTree.isValid())
-        return false;
-
-    const auto takes = getTakes(track);
-    const auto segments = readCompSegments(folderTree);
-    if (takes.empty() || segments.empty())
-        return false;
-
-    const auto& ts = edit->tempoSequence;
-
-    struct PlannedClip {
-        juce::String name;
-        juce::File file;
-        te::TimePosition startTime;
-        te::TimePosition endTime;
-        te::TimeDuration offset;
-    };
-
-    std::vector<PlannedClip> planned;
-    planned.reserve(segments.size());
-
-    double minBeat = std::numeric_limits<double>::max();
-    double maxBeat = 0.0;
-
-    for (const auto& seg : segments) {
-        if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(takes.size()))
-            continue;
-
-        const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
-        if (!take.audioFile.existsAsFile())
-            continue;
-
-        const auto segStartTime = ts.toTime(te::BeatPosition::fromBeats(seg.startBeat));
-        const auto segEndTime = ts.toTime(te::BeatPosition::fromBeats(seg.endBeat));
-        if (segEndTime - segStartTime <= te::Clip::minimumLength)
-            continue;
-
-        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
-        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
-        const juce::String clipName = take.name.isNotEmpty()
-                                          ? (take.name + " (Comp)")
-                                          : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
-
-        planned.push_back({ clipName, take.audioFile, segStartTime, segEndTime, offset });
-        minBeat = std::min(minBeat, seg.startBeat);
-        maxBeat = std::max(maxBeat, seg.endBeat);
-    }
-
-    // Never destroy existing clips if zero valid backing audio files exist!
-    if (planned.empty())
-        return false;
-
-    const auto totalStart = ts.toTime(te::BeatPosition::fromBeats(minBeat));
-    const auto totalEnd = ts.toTime(te::BeatPosition::fromBeats(maxBeat));
-    if (totalEnd <= totalStart)
-        return false;
-
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Flatten Take Folder");
-
-    // Snapshot pre-existing take-folder preview clips or clips contained within the comp range.
-    const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
-    juce::Array<te::Clip::Ptr> priorClips;
-    for (auto* clip : track.getClips()) {
-        if (clip == nullptr)
-            continue;
-        const bool isPreview = static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false));
-        const auto pos = clip->getPosition();
-        const bool contained = pos.getStart() >= totalStart - margin && pos.getEnd() <= totalEnd + margin;
-        if (isPreview || contained)
-            priorClips.add(te::Clip::Ptr(clip));
-    }
-
-    // Build all flattened comp clips FIRST before deleting anything.
-    const double safeCrossfade = std::max(0.0, crossfadeSeconds);
-    juce::Array<te::WaveAudioClip::Ptr> createdClips;
-
-    for (const auto& plan : planned) {
-        auto clip = track.insertWaveClip(
-            plan.name,
-            plan.file,
-            te::ClipPosition{ { plan.startTime, plan.endTime }, plan.offset },
-            false);
-
-        if (clip != nullptr) {
-            const auto segLen = plan.endTime - plan.startTime;
-            const double fadeLen = std::min(safeCrossfade, segLen.inSeconds() * 0.45);
-            if (fadeLen > 0.0) {
-                clip->setFadeIn(te::TimeDuration::fromSeconds(fadeLen));
-                clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
-                clip->setAutoCrossfade(true);
-            }
-            createdClips.add(clip);
-        }
-    }
-
-    if (createdClips.isEmpty())
-        return false;
-
-    // Now safely remove the old preview/overlapping clips and the take folder tree.
-    for (auto& oldClip : priorClips) {
-        if (oldClip != nullptr)
-            oldClip->removeFromParent();
-    }
-
-    track.state.removeChild(folderTree, &um);
-    return true;
+    return flattenTakeFolder(track, folders.front().id, crossfadeSeconds);
 }
 
 bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
@@ -2290,8 +2281,10 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
     };
 
     std::vector<juce::File> seenFiles;
-    for (const auto& existingTake : getTakes(track))
-        seenFiles.push_back(existingTake.audioFile);
+    for (const auto& folder : getTakeFolders(track)) {
+        for (const auto& existingTake : folder.takes)
+            seenFiles.push_back(existingTake.audioFile);
+    }
 
     auto hasSeenFile = [&](const juce::File& f) {
         return std::find(seenFiles.begin(), seenFiles.end(), f) != seenFiles.end();
@@ -2339,54 +2332,23 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
 
     um.beginNewTransaction("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
 
-    auto folderTree = track.state.getOrCreateChildWithName(kTakeFolderNode, &um);
-    if (!folderTree.hasProperty(kExpandedProp))
-        folderTree.setProperty(kExpandedProp, false, &um);
+    juce::String targetFolderId = findOverlappingTakeFolderId(
+        track, pending.front().startBeat, pending.front().startBeat + pending.front().lengthBeats,
+        TakeFolderKind::audio);
 
-    auto takesTree = folderTree.getOrCreateChildWithName(kTakesListNode, &um);
-    const juce::File editFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
-    const juce::File baseDir = editFile != juce::File{} ? editFile.getParentDirectory() : juce::File{};
-
-    int lastAddedIndex = -1;
-    double lastStartBeat = 0.0;
-    double lastLengthBeats = 4.0;
     for (const auto& entry : pending) {
-        const int takeIdx = takesTree.getNumChildren();
-        juce::ValueTree takeNode(kTakeItemNode);
-        takeNode.setProperty(kTakeNameProp, "Take " + juce::String(takeIdx + 1), nullptr);
-        takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(entry.file, baseDir), nullptr);
-        takeNode.setProperty(kStartBeatProp, entry.startBeat, nullptr);
-        takeNode.setProperty(kLengthBeatsProp, entry.lengthBeats, nullptr);
-        takesTree.addChild(takeNode, -1, &um);
-
-        lastAddedIndex = takeIdx;
-        lastStartBeat = entry.startBeat;
-        lastLengthBeats = entry.lengthBeats;
+        TakeInfo info;
+        info.audioFile = entry.file;
+        info.startBeat = entry.startBeat;
+        info.lengthBeats = entry.lengthBeats;
+        targetFolderId = addTakeToRegionFolder(track, targetFolderId, info, TakeFolderKind::audio, false, false);
     }
 
-    if (lastAddedIndex >= 0) {
-        const double swipeStart = lastStartBeat;
-        const double swipeEnd = lastStartBeat + lastLengthBeats;
-        const auto existing = readCompSegments(folderTree);
-        std::vector<CompSegment> updated;
-        updated.reserve(existing.size() + 3);
-        for (const auto& seg : existing) {
-            if (seg.endBeat <= swipeStart + kBeatEpsilon || seg.startBeat >= swipeEnd - kBeatEpsilon) {
-                updated.push_back(seg);
-                continue;
-            }
-            if (seg.startBeat < swipeStart - kBeatEpsilon)
-                updated.push_back({ seg.takeIndex, seg.startBeat, swipeStart });
-            if (seg.endBeat > swipeEnd + kBeatEpsilon)
-                updated.push_back({ seg.takeIndex, swipeEnd, seg.endBeat });
-        }
-        updated.push_back({ lastAddedIndex, swipeStart, swipeEnd });
-        std::sort(updated.begin(), updated.end(), [](const CompSegment& a, const CompSegment& b) {
-            if (std::abs(a.startBeat - b.startBeat) > kBeatEpsilon)
-                return a.startBeat < b.startBeat;
-            return a.endBeat < b.endBeat;
-        });
-        writeCompSegments(folderTree, updated, &um);
+    if (const auto folderInfo = getTakeFolder(track, targetFolderId); folderInfo.has_value() && !folderInfo->takes.empty()) {
+        const int lastAddedIndex = static_cast<int>(folderInfo->takes.size()) - 1;
+        const auto& lastTake = folderInfo->takes.back();
+        applyQuickSwipeComp(track, targetFolderId, lastAddedIndex,
+                            lastTake.startBeat, lastTake.startBeat + lastTake.lengthBeats, false);
     }
 
     for (auto* waveClip : multiTakeClips) {
@@ -2394,13 +2356,56 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             waveClip->removeFromParent();
     }
 
-    syncTakeFolderPlayableClips(track, 0.010);
+    syncTakeFolderPlayableClips(track, targetFolderId, 0.010);
     return true;
 }
 
 void ProjectController::migrateLegacyTakeFolders(te::Edit& targetEdit)
 {
-    juce::ignoreUnused(targetEdit);
+    for (auto* track : te::getAudioTracks(targetEdit)) {
+        if (track == nullptr)
+            continue;
+
+        auto legacy = track->state.getChildWithName(kTakeFolderNode);
+        while (legacy.isValid()) {
+            auto foldersTree = track->state.getOrCreateChildWithName(kTakeFoldersNode, nullptr);
+            const juce::String newId = generateNextTakeFolderId(foldersTree);
+
+            juce::ValueTree migrated = legacy.createCopy();
+            migrated.setProperty(kFolderIdProp, newId, nullptr);
+
+            if (!migrated.hasProperty(kFolderKindProp)) {
+                bool hasMidiSeq = false;
+                if (const auto takesTree = migrated.getChildWithName(kTakesListNode); takesTree.isValid()) {
+                    for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+                        if (takesTree.getChild(i).getChildWithName(te::IDs::SEQUENCE).isValid()) {
+                            hasMidiSeq = true;
+                            break;
+                        }
+                    }
+                }
+                migrated.setProperty(kFolderKindProp, hasMidiSeq ? "midi" : "audio", nullptr);
+            }
+
+            if (!migrated.hasProperty(kActiveTakeProp)) {
+                const auto segs = readCompSegments(migrated);
+                migrated.setProperty(kActiveTakeProp, computeActiveTakeIndex(segs), nullptr);
+            }
+
+            foldersTree.addChild(migrated, -1, nullptr);
+            track->state.removeChild(legacy, nullptr);
+
+            for (auto* clip : track->getClips()) {
+                if (clip != nullptr
+                    && static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false))
+                    && clip->state.getProperty(kTakeFolderIdProp).toString().isEmpty()) {
+                    clip->state.setProperty(kTakeFolderIdProp, newId, nullptr);
+                }
+            }
+
+            legacy = track->state.getChildWithName(kTakeFolderNode);
+        }
+    }
 }
 
 juce::String ProjectController::overlapModeToString(OverlapRecordingMode mode)
@@ -2446,16 +2451,153 @@ bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
     return false;
 }
 
+std::vector<ProjectController::TakeInfo> ProjectController::readTakesFromFolderTree(const juce::ValueTree& folderTree) const
+{
+    std::vector<TakeInfo> result;
+    const auto takesTree = folderTree.getChildWithName(kTakesListNode);
+    if (!takesTree.isValid())
+        return result;
+
+    result.reserve(static_cast<std::size_t>(takesTree.getNumChildren()));
+    for (int i = 0; i < takesTree.getNumChildren(); ++i) {
+        const auto node = takesTree.getChild(i);
+        TakeInfo info;
+        info.name = node.getProperty(kTakeNameProp).toString();
+        info.audioFile = resolveTakeFilePath(node.getProperty(kTakeFileProp).toString());
+        info.midiSequence = node.getChildWithName(te::IDs::SEQUENCE).createCopy();
+        info.midiNoteCount = info.midiSequence.isValid()
+                                 ? countMidiNotesInTree(info.midiSequence)
+                                 : static_cast<int>(node.getProperty(kMidiNoteCountProp, 0));
+        info.startBeat = static_cast<double>(node.getProperty(kStartBeatProp, 0.0));
+        info.lengthBeats = static_cast<double>(node.getProperty(kLengthBeatsProp, 4.0));
+        result.push_back(std::move(info));
+    }
+
+    return result;
+}
+
+ProjectController::TakeFolderInfo ProjectController::buildTakeFolderInfo(const juce::ValueTree& folderTree,
+                                                                           const juce::String& fallbackId) const
+{
+    TakeFolderInfo info;
+    if (!folderTree.isValid())
+        return info;
+
+    const juce::String storedId = folderTree.getProperty(kFolderIdProp).toString();
+    info.id = storedId.isNotEmpty() ? storedId : fallbackId;
+    info.expanded = static_cast<bool>(folderTree.getProperty(kExpandedProp, false));
+    info.takes = readTakesFromFolderTree(folderTree);
+    info.compSegments = readCompSegments(folderTree);
+
+    const juce::String kindStr = folderTree.getProperty(kFolderKindProp).toString();
+    if (kindStr == "midi") {
+        info.kind = TakeFolderKind::midi;
+    } else if (kindStr == "audio") {
+        info.kind = TakeFolderKind::audio;
+    } else {
+        bool hasMidi = false;
+        for (const auto& t : info.takes) {
+            if (t.midiSequence.isValid()) {
+                hasMidi = true;
+                break;
+            }
+        }
+        info.kind = hasMidi ? TakeFolderKind::midi : TakeFolderKind::audio;
+    }
+
+    if (folderTree.hasProperty(kActiveTakeProp)) {
+        info.activeTakeIndex = static_cast<int>(folderTree.getProperty(kActiveTakeProp, -1));
+    } else {
+        info.activeTakeIndex = computeActiveTakeIndex(info.compSegments);
+    }
+
+    if (!info.takes.empty()) {
+        double minStart = info.takes.front().startBeat;
+        double maxEnd = info.takes.front().startBeat + info.takes.front().lengthBeats;
+        for (const auto& t : info.takes) {
+            minStart = std::min(minStart, t.startBeat);
+            maxEnd = std::max(maxEnd, t.startBeat + t.lengthBeats);
+        }
+        info.startBeat = minStart;
+        info.endBeat = maxEnd;
+    }
+
+    return info;
+}
+
+juce::ValueTree ProjectController::findTakeFolderTree(const te::AudioTrack& track,
+                                                      const juce::String& folderId)
+{
+    if (const auto foldersTree = track.state.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
+        if (folderId.isEmpty() && foldersTree.getNumChildren() > 0)
+            return foldersTree.getChild(0);
+
+        for (int i = 0; i < foldersTree.getNumChildren(); ++i) {
+            auto child = foldersTree.getChild(i);
+            if (child.getProperty(kFolderIdProp).toString() == folderId)
+                return child;
+        }
+    }
+
+    if (const auto legacy = track.state.getChildWithName(kTakeFolderNode); legacy.isValid()) {
+        const juce::String legacyId = legacy.getProperty(kFolderIdProp).toString();
+        if (folderId.isEmpty() || folderId == "tf_legacy" || folderId == legacyId)
+            return legacy;
+    }
+
+    return {};
+}
+
+juce::String ProjectController::generateNextTakeFolderId(const juce::ValueTree& foldersTree)
+{
+    int maxNum = 0;
+    if (foldersTree.isValid()) {
+        for (int i = 0; i < foldersTree.getNumChildren(); ++i) {
+            const juce::String id = foldersTree.getChild(i).getProperty(kFolderIdProp).toString();
+            if (id.startsWith("tf_"))
+                maxNum = std::max(maxNum, id.fromFirstOccurrenceOf("tf_", false, false).getIntValue());
+        }
+    }
+    return "tf_" + juce::String(maxNum + 1);
+}
+
+int ProjectController::computeActiveTakeIndex(const std::vector<CompSegment>& segments)
+{
+    if (segments.empty())
+        return -1;
+
+    const int firstTake = segments.front().takeIndex;
+    for (const auto& seg : segments) {
+        if (seg.takeIndex != firstTake)
+            return -1;
+    }
+    return firstTake;
+}
+
 std::vector<ProjectController::TakeFolderInfo> ProjectController::getTakeFolders(const te::AudioTrack& track) const
 {
-    juce::ignoreUnused(track);
-    return {};
+    std::vector<TakeFolderInfo> result;
+
+    if (const auto foldersTree = track.state.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
+        result.reserve(static_cast<std::size_t>(foldersTree.getNumChildren()));
+        for (int i = 0; i < foldersTree.getNumChildren(); ++i)
+            result.push_back(buildTakeFolderInfo(foldersTree.getChild(i), "tf_" + juce::String(i + 1)));
+    }
+
+    if (const auto legacy = track.state.getChildWithName(kTakeFolderNode); legacy.isValid())
+        result.push_back(buildTakeFolderInfo(legacy, "tf_legacy"));
+
+    return result;
 }
 
 std::optional<ProjectController::TakeFolderInfo> ProjectController::getTakeFolder(const te::AudioTrack& track,
                                                                                   const juce::String& folderId) const
 {
-    juce::ignoreUnused(track, folderId);
+    const auto folders = getTakeFolders(track);
+    for (const auto& folder : folders) {
+        if (folder.id == folderId)
+            return folder;
+    }
     return std::nullopt;
 }
 
@@ -2464,7 +2606,15 @@ juce::String ProjectController::findOverlappingTakeFolderId(const te::AudioTrack
                                                             double endBeat,
                                                             std::optional<TakeFolderKind> kindFilter) const
 {
-    juce::ignoreUnused(track, startBeat, endBeat, kindFilter);
+    if (endBeat <= startBeat + kBeatEpsilon)
+        return {};
+
+    for (const auto& folder : getTakeFolders(track)) {
+        if (kindFilter.has_value() && folder.kind != *kindFilter)
+            continue;
+        if (folder.startBeat < endBeat - kBeatEpsilon && folder.endBeat > startBeat + kBeatEpsilon)
+            return folder.id;
+    }
     return {};
 }
 
@@ -2475,19 +2625,93 @@ juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
                                                       bool openTransaction,
                                                       bool activateAndSync)
 {
-    juce::ignoreUnused(track, folderId, take, kind, openTransaction, activateAndSync);
-    return {};
+    if (edit == nullptr)
+        return {};
+
+    auto& um = edit->getUndoManager();
+    if (openTransaction)
+        um.beginNewTransaction(kind == TakeFolderKind::midi ? "Add MIDI Take" : "Add Vocal Take");
+
+    auto foldersTree = track.state.getOrCreateChildWithName(kTakeFoldersNode, &um);
+    juce::ValueTree folderTree;
+    juce::String resolvedId = folderId.trim();
+
+    if (resolvedId.isNotEmpty()) {
+        for (int i = 0; i < foldersTree.getNumChildren(); ++i) {
+            auto candidate = foldersTree.getChild(i);
+            if (candidate.getProperty(kFolderIdProp).toString() == resolvedId) {
+                folderTree = candidate;
+                break;
+            }
+        }
+    }
+
+    if (!folderTree.isValid()) {
+        if (resolvedId.isEmpty())
+            resolvedId = generateNextTakeFolderId(foldersTree);
+
+        folderTree = juce::ValueTree(kTakeFolderNode);
+        folderTree.setProperty(kFolderIdProp, resolvedId, nullptr);
+        folderTree.setProperty(kFolderKindProp, kind == TakeFolderKind::midi ? "midi" : "audio", nullptr);
+        folderTree.setProperty(kExpandedProp, false, nullptr);
+        folderTree.setProperty(kActiveTakeProp, -1, nullptr);
+        foldersTree.addChild(folderTree, -1, &um);
+    }
+
+    auto takesTree = folderTree.getOrCreateChildWithName(kTakesListNode, &um);
+    const int newTakeIndex = takesTree.getNumChildren();
+
+    const juce::String takeLabel = take.name.trim().isNotEmpty()
+                                       ? take.name.trim()
+                                       : ("Take " + juce::String(newTakeIndex + 1));
+
+    const double clampedStart = std::max(0.0, take.startBeat);
+    const double resolvedLength = std::max(0.25, take.lengthBeats);
+
+    const juce::File editFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+    const juce::File baseDir = editFile != juce::File{} ? editFile.getParentDirectory() : juce::File{};
+
+    juce::ValueTree takeNode(kTakeItemNode);
+    takeNode.setProperty(kTakeNameProp, takeLabel, nullptr);
+    takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(take.audioFile, baseDir), nullptr);
+    takeNode.setProperty(kStartBeatProp, clampedStart, nullptr);
+    takeNode.setProperty(kLengthBeatsProp, resolvedLength, nullptr);
+
+    if (take.midiSequence.isValid()) {
+        takeNode.addChild(take.midiSequence.createCopy(), -1, nullptr);
+        takeNode.setProperty(kMidiNoteCountProp, countMidiNotesInTree(take.midiSequence), nullptr);
+    } else if (take.midiNoteCount > 0) {
+        takeNode.setProperty(kMidiNoteCountProp, take.midiNoteCount, nullptr);
+    }
+
+    takesTree.addChild(takeNode, -1, &um);
+
+    if (activateAndSync)
+        applyQuickSwipeComp(track, resolvedId, newTakeIndex, clampedStart, clampedStart + resolvedLength, false);
+
+    return resolvedId;
 }
 
 bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const
 {
-    juce::ignoreUnused(track, folderId);
-    return false;
+    const auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return false;
+
+    return static_cast<bool>(folderTree.getProperty(kExpandedProp, false));
 }
 
 void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, const juce::String& folderId, bool expanded)
 {
-    juce::ignoreUnused(track, folderId, expanded);
+    if (edit == nullptr)
+        return;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return;
+
+    edit->getUndoManager().beginNewTransaction(expanded ? "Expand Take Folder" : "Collapse Take Folder");
+    folderTree.setProperty(kExpandedProp, expanded, &edit->getUndoManager());
 }
 
 void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
@@ -2497,13 +2721,69 @@ void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
                                             double endBeat,
                                             bool openTransaction)
 {
-    juce::ignoreUnused(track, folderId, takeIndex, startBeat, endBeat, openTransaction);
+    if (edit == nullptr)
+        return;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return;
+
+    const auto takes = readTakesFromFolderTree(folderTree);
+    if (takeIndex < 0 || takeIndex >= static_cast<int>(takes.size()))
+        return;
+
+    if (startBeat > endBeat)
+        std::swap(startBeat, endBeat);
+
+    const auto& targetTake = takes[static_cast<std::size_t>(takeIndex)];
+    const double takeStart = targetTake.startBeat;
+    const double takeEnd = targetTake.startBeat + targetTake.lengthBeats;
+
+    const double swipeStart = std::max(startBeat, takeStart);
+    const double swipeEnd = std::min(endBeat, takeEnd);
+    if (swipeEnd - swipeStart <= kBeatEpsilon)
+        return;
+
+    auto& um = edit->getUndoManager();
+    if (openTransaction)
+        um.beginNewTransaction("Quick Swipe Comp");
+
+    const auto existing = readCompSegments(folderTree);
+    const auto coalesced = spliceAndCoalesceCompSegments(existing, takeIndex, swipeStart, swipeEnd);
+    writeCompSegments(folderTree, coalesced, &um);
+    folderTree.setProperty(kActiveTakeProp, computeActiveTakeIndex(coalesced), &um);
+
+    const juce::String resolvedId = folderTree.getProperty(kFolderIdProp).toString();
+    syncTakeFolderPlayableClips(track, resolvedId, 0.010);
 }
 
 bool ProjectController::selectActiveTake(te::AudioTrack& track, const juce::String& folderId, int takeIndex)
 {
-    juce::ignoreUnused(track, folderId, takeIndex);
-    return false;
+    if (edit == nullptr)
+        return false;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return false;
+
+    const auto takes = readTakesFromFolderTree(folderTree);
+    if (takeIndex < 0 || takeIndex >= static_cast<int>(takes.size()))
+        return false;
+
+    const auto& targetTake = takes[static_cast<std::size_t>(takeIndex)];
+    const std::vector<CompSegment> singleSeg = {
+        { takeIndex, targetTake.startBeat, targetTake.startBeat + targetTake.lengthBeats }
+    };
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Activate Take");
+
+    writeCompSegments(folderTree, singleSeg, &um);
+    folderTree.setProperty(kActiveTakeProp, takeIndex, &um);
+
+    const juce::String resolvedId = folderTree.getProperty(kFolderIdProp).toString();
+    syncTakeFolderPlayableClips(track, resolvedId, 0.010);
+    return true;
 }
 
 bool ProjectController::selectAdjacentTake(te::AudioTrack& track, const juce::String& folderId, int delta)
@@ -2516,8 +2796,151 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
                                           const juce::String& folderId,
                                           double crossfadeSeconds)
 {
-    juce::ignoreUnused(track, folderId, crossfadeSeconds);
-    return false;
+    if (edit == nullptr)
+        return false;
+
+    auto folderTree = findTakeFolderTree(track, folderId);
+    if (!folderTree.isValid())
+        return false;
+
+    const auto folderInfo = buildTakeFolderInfo(folderTree, folderId);
+    const auto& takes = folderInfo.takes;
+    const auto& segments = folderInfo.compSegments;
+    if (takes.empty() || segments.empty())
+        return false;
+
+    const auto& ts = edit->tempoSequence;
+
+    struct PlannedClip {
+        juce::String name;
+        juce::File file;
+        juce::ValueTree midiSequence;
+        double takeStartBeat = 0.0;
+        double segStartBeat = 0.0;
+        double segEndBeat = 0.0;
+        te::TimePosition startTime;
+        te::TimePosition endTime;
+        te::TimeDuration offset;
+    };
+
+    std::vector<PlannedClip> planned;
+    planned.reserve(segments.size());
+
+    double minBeat = std::numeric_limits<double>::max();
+    double maxBeat = 0.0;
+
+    for (const auto& seg : segments) {
+        if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(takes.size()))
+            continue;
+
+        const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
+        if (folderInfo.kind == TakeFolderKind::audio && !take.audioFile.existsAsFile())
+            continue;
+
+        const auto segStartTime = ts.toTime(te::BeatPosition::fromBeats(seg.startBeat));
+        const auto segEndTime = ts.toTime(te::BeatPosition::fromBeats(seg.endBeat));
+        if (segEndTime - segStartTime <= te::Clip::minimumLength)
+            continue;
+
+        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
+        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
+        const juce::String clipName = take.name.isNotEmpty()
+                                          ? (take.name + " (Comp)")
+                                          : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
+
+        planned.push_back({ clipName,
+                            take.audioFile,
+                            take.midiSequence,
+                            take.startBeat,
+                            seg.startBeat,
+                            seg.endBeat,
+                            segStartTime,
+                            segEndTime,
+                            offset });
+        minBeat = std::min(minBeat, seg.startBeat);
+        maxBeat = std::max(maxBeat, seg.endBeat);
+    }
+
+    if (planned.empty())
+        return false;
+
+    const auto totalStart = ts.toTime(te::BeatPosition::fromBeats(minBeat));
+    const auto totalEnd = ts.toTime(te::BeatPosition::fromBeats(maxBeat));
+    if (totalEnd <= totalStart)
+        return false;
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Flatten Take Folder");
+
+    const auto totalFolders = getTakeFolders(track).size();
+    const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
+    juce::Array<te::Clip::Ptr> priorClips;
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+
+        const bool isPreview = static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false));
+        const juce::String clipFolderId = clip->state.getProperty(kTakeFolderIdProp).toString();
+        const bool matchesThisPreview = isPreview
+                                        && (clipFolderId == folderInfo.id
+                                            || (clipFolderId.isEmpty() && totalFolders <= 1));
+        const auto pos = clip->getPosition();
+        const bool contained = !isPreview && pos.getStart() >= totalStart - margin && pos.getEnd() <= totalEnd + margin;
+        if (matchesThisPreview || contained)
+            priorClips.add(te::Clip::Ptr(clip));
+    }
+
+    const double safeCrossfade = std::max(0.0, crossfadeSeconds);
+    juce::Array<te::Clip::Ptr> createdClips;
+
+    for (const auto& plan : planned) {
+        if (folderInfo.kind == TakeFolderKind::midi) {
+            auto clip = track.insertMIDIClip(plan.name, { plan.startTime, plan.endTime }, nullptr);
+            if (clip != nullptr) {
+                if (plan.midiSequence.isValid()) {
+                    const te::MidiList srcList(plan.midiSequence, nullptr);
+                    copyMidiSegmentIntoList(srcList, plan.takeStartBeat, plan.segStartBeat, plan.segEndBeat,
+                                            clip->getSequence(), &um);
+                }
+                createdClips.add(te::Clip::Ptr(clip.get()));
+            }
+            continue;
+        }
+
+        auto clip = track.insertWaveClip(
+            plan.name,
+            plan.file,
+            te::ClipPosition{ { plan.startTime, plan.endTime }, plan.offset },
+            false);
+
+        if (clip != nullptr) {
+            const auto segLen = plan.endTime - plan.startTime;
+            const double fadeLen = std::min(safeCrossfade, segLen.inSeconds() * 0.45);
+            if (fadeLen > 0.0) {
+                clip->setFadeIn(te::TimeDuration::fromSeconds(fadeLen));
+                clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
+                clip->setAutoCrossfade(true);
+            }
+            createdClips.add(te::Clip::Ptr(clip.get()));
+        }
+    }
+
+    if (createdClips.isEmpty())
+        return false;
+
+    for (auto& oldClip : priorClips) {
+        if (oldClip != nullptr)
+            oldClip->removeFromParent();
+    }
+
+    auto parentTree = folderTree.getParent();
+    if (parentTree.isValid()) {
+        parentTree.removeChild(folderTree, &um);
+        if (parentTree.hasType(kTakeFoldersNode) && parentTree.getNumChildren() == 0)
+            track.state.removeChild(parentTree, &um);
+    }
+
+    return true;
 }
 
 juce::File ProjectController::resolveTakeFilePath(const juce::String& storedPath) const
@@ -2564,7 +2987,7 @@ void ProjectController::writeCompSegments(juce::ValueTree& folderTree,
     }
 }
 
-std::vector<ProjectController::CompSegment> ProjectController::readCompSegments(const juce::ValueTree& folderTree) const
+std::vector<ProjectController::CompSegment> ProjectController::readCompSegments(const juce::ValueTree& folderTree)
 {
     std::vector<CompSegment> result;
     const auto compTree = folderTree.getChildWithName(kCompListNode);
