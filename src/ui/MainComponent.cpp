@@ -6,6 +6,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
+#include "engine/LibraryCatalog.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TakeController.h"
@@ -37,14 +38,6 @@ int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
 }
-
-constexpr const char* kLibraryPatchNames[5] = {
-    "Bright Vocal (PodMic)",
-    "Warm Lead Vocal",
-    "Podcast Dry Chain",
-    "Classic Electric Piano",
-    "Studio Grand (SFZ)"
-};
 
 void enableDarkTitleBarOnWindow(juce::Component& window)
 {
@@ -1152,7 +1145,12 @@ void MainComponent::applyLibraryPatch(int patchIndex)
         }
         if (starter != nullptr) {
             starter->clearSfz();
-            starter->setPreset(selectedPatchIndex == 3 ? 0 : 1);
+            const auto& catalog = getLibraryPatchCatalog();
+            const int preset = (selectedPatchIndex >= 0
+                                && selectedPatchIndex < static_cast<int>(catalog.size()))
+                                   ? catalog[static_cast<std::size_t>(selectedPatchIndex)].starterPreset
+                                   : 1;
+            starter->setPreset(preset);
         }
     }
 
@@ -1166,7 +1164,7 @@ void MainComponent::updateLibraryFilter()
     visibleLibraryPatches.clear();
 
     for (int i = 0; i < kNumLibraryPatches; ++i) {
-        const juce::String name(kLibraryPatchNames[i]);
+        const juce::String name(getLibraryPatchCatalog()[static_cast<std::size_t>(i)].name);
         if (query.isEmpty() || name.toLowerCase().contains(query))
             visibleLibraryPatches.push_back(i);
     }
@@ -2550,8 +2548,6 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     g.drawText("CHANNEL & SYNTH PATCHES", section, juce::Justification::centredLeft);
     inner.removeFromTop(px(norma::core::space::s4));
 
-    static constexpr bool kPatchIsInstrument[kNumLibraryPatches] = { false, false, false, true, true };
-
     if (visibleLibraryPatches.empty()) {
         auto empty = inner.reduced(px(norma::core::space::s4), 0);
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -2590,19 +2586,20 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        g.setColour(NormaLookAndFeel::colour(kPatchIsInstrument[patchIndex] ? d.track_midi : d.track_audio));
+        const bool patchIsInstrument = getLibraryPatchCatalog()[static_cast<std::size_t>(patchIndex)].isInstrument;
+        g.setColour(NormaLookAndFeel::colour(patchIsInstrument ? d.track_midi : d.track_audio));
         g.fillEllipse(dotRect);
 
         g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText(kLibraryPatchNames[patchIndex],
+        g.drawFittedText(getLibraryPatchCatalog()[static_cast<std::size_t>(patchIndex)].name,
                          row.reduced(px(norma::core::space::s20), 0),
                          juce::Justification::centredLeft,
                          1);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(kPatchIsInstrument[patchIndex] ? "INST" : "AUDIO",
+        g.drawText(patchIsInstrument ? "INST" : "AUDIO",
                    row.reduced(px(norma::core::space::s8), 0),
                    juce::Justification::centredRight);
     }
