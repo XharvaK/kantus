@@ -43,6 +43,8 @@ target_sources(Kantus
         src/engine/CycleController.cpp
         src/engine/CycleStripModel.h
         src/engine/CycleStripModel.cpp
+        src/engine/LowLatencyMigration.h
+        src/engine/LowLatencyMigration.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
@@ -95,6 +97,8 @@ target_sources(Kantus
         src/tests/CommandWiringSelfTests.cpp
         src/tests/CycleTakeSelfTests.h
         src/tests/CycleTakeSelfTests.cpp
+        src/tests/W0SelfTests.h
+        src/tests/W0SelfTests.cpp
 )
 
 target_include_directories(Kantus

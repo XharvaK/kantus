@@ -1,0 +1,286 @@
+#include "tests/W0SelfTests.h"
+
+#include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AudioSession.h"
+#include "engine/LowLatencyMigration.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <cmath>
+#include <memory>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+constexpr double kTrimTestSampleRate = 48000.0;
+
+/** Test-only plugin with a real reported latency and an audible gain change.
+    Low Latency Mode bypasses it, which must not leak into saved projects or renders. */
+class TestGainLatencyPlugin final : public te::Plugin {
+public:
+    static const char* xmlTypeName;
+
+    static juce::ValueTree create()
+    {
+        juce::ValueTree v(te::IDs::PLUGIN);
+        v.setProperty(te::IDs::type, xmlTypeName, nullptr);
+        return v;
+    }
+
+    explicit TestGainLatencyPlugin(te::PluginCreationInfo info)
+        : te::Plugin(info)
+    {
+    }
+
+    juce::String getName() const override { return "Test Gain Latency"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "TGL"; }
+    juce::String getVendor() override { return "Kantus Tests"; }
+    juce::String getSelectableDescription() override { return "Test Gain Latency Plugin"; }
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    int getNumOutputChannelsGivenInputs(int channels) override { return juce::jlimit(1, 2, channels); }
+    double getLatencySeconds() override { return 0.020; }
+
+    void initialise(const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    void reset() override {}
+
+    void applyToBuffer(const te::PluginRenderContext& fc) override
+    {
+        if (fc.destBuffer == nullptr || !isEnabled())
+            return;
+
+        fc.destBuffer->applyGain(fc.bufferStartSample, fc.bufferNumSamples, 0.5f);
+    }
+};
+
+const char* TestGainLatencyPlugin::xmlTypeName = "kantusTestGainLatency";
+
+bool writeTestToneWav(const juce::File& file, float freqHz, double durationSec)
+{
+    const int numSamples = static_cast<int>(kTrimTestSampleRate * durationSec);
+    juce::AudioBuffer<float> buffer(2, numSamples);
+    const double twoPi = juce::MathConstants<double>::twoPi;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const float sample = 0.25f * static_cast<float>(
+            std::sin(twoPi * static_cast<double>(freqHz) * static_cast<double>(i) / kTrimTestSampleRate));
+        buffer.setSample(0, i, sample);
+        buffer.setSample(1, i, sample);
+    }
+
+    file.deleteFile();
+    auto fileStream = file.createOutputStream();
+    if (fileStream == nullptr || !fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor(stream,
+                                      juce::AudioFormatWriterOptions()
+                                          .withSampleRate(kTrimTestSampleRate)
+                                          .withNumChannels(2)
+                                          .withBitsPerSample(24));
+    if (writer == nullptr)
+        return false;
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, numSamples);
+}
+
+std::unique_ptr<juce::AudioBuffer<float>> readWav(const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return {};
+
+    auto buffer = std::make_unique<juce::AudioBuffer<float>>(
+        static_cast<int>(reader->numChannels), static_cast<int>(reader->lengthInSamples));
+    if (!reader->read(buffer.get(), 0, buffer->getNumSamples(), 0, true, true))
+        return {};
+
+    return buffer;
+}
+
+bool buffersMatch(const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+{
+    if (a.getNumChannels() != b.getNumChannels() || a.getNumSamples() != b.getNumSamples())
+        return false;
+
+    for (int ch = 0; ch < a.getNumChannels(); ++ch) {
+        for (int i = 0; i < a.getNumSamples(); ++i) {
+            if (std::abs(a.getSample(ch, i) - b.getSample(ch, i)) > 1.0e-7f)
+                return false;
+        }
+    }
+
+    return true;
+}
+
+void disablePluginWithoutUndo(te::Plugin& plugin)
+{
+    plugin.state.setProperty(te::IDs::enabled, false, nullptr);
+}
+
+bool anyPluginDisabled(const te::Edit& edit)
+{
+    for (auto* plugin : te::getAllPlugins(edit, true)) {
+        if (plugin != nullptr && !plugin->isEnabled())
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+void runW0SelfTests(AudioSession& session,
+                    const juce::File& testRoot,
+                    const std::function<void(const juce::String&, bool)>& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+    auto& safety = session.getSessionSafety();
+
+    testRoot.createDirectory();
+
+    session.getEngine().getPluginManager().createBuiltInType<TestGainLatencyPlugin>();
+
+    //==============================================================================
+    // Item 1: Low Latency Mode must stay runtime-only.
+    {
+        auto* track = controller.addAudioTrack("LLM Save State");
+        auto pluginPtr = (track != nullptr)
+                             ? host.insertBuiltInOnTrack(*track, TestGainLatencyPlugin::xmlTypeName)
+                             : te::Plugin::Ptr{};
+        auto* testPlugin = dynamic_cast<TestGainLatencyPlugin*>(pluginPtr.get());
+        if (testPlugin != nullptr)
+            testPlugin->state.setProperty(te::IDs::enabled, true, nullptr);
+
+        safety.markClean();
+        const bool cleanBefore = !safety.isDirty();
+
+        host.setLowLatencyMode(edit, true, 0.005);
+        const bool bypassed = host.isLowLatencyModeEnabled()
+                              && host.getBypassedPluginCount() >= 1
+                              && testPlugin != nullptr
+                              && !testPlugin->isEnabled();
+        const bool cleanAfterToggle = !safety.isDirty();
+
+        const juce::File bundle = testRoot.getChildFile("LLMState.kantus");
+        const bool saved = controller.saveProjectBundle(bundle);
+
+        bool enabledAfterReload = false;
+        if (auto reloaded = controller.loadProjectBundle(bundle)) {
+            for (auto* plugin : te::getAllPlugins(*reloaded, true)) {
+                if (plugin != nullptr && plugin->getPluginType() == TestGainLatencyPlugin::xmlTypeName)
+                    enabledAfterReload = plugin->isEnabled();
+            }
+        }
+
+        const bool stillBypassedAfterSave = testPlugin == nullptr || !testPlugin->isEnabled();
+        host.setLowLatencyMode(edit, false);
+        if (testPlugin != nullptr) {
+            const bool restored = testPlugin->isEnabled();
+            testPlugin->deleteFromParent();
+            juce::ignoreUnused(restored);
+        }
+
+        check("LowLatency_ToggleDoesNotChangeSavedPluginState",
+              cleanBefore && bypassed && cleanAfterToggle && saved
+                  && enabledAfterReload && stillBypassedAfterSave);
+    }
+
+    {
+        auto* track = controller.addAudioTrack("LLM Render");
+        const juce::File tone = testRoot.getChildFile("LLMRenderTone.wav");
+        const bool toneOk = writeTestToneWav(tone, 330.0f, 1.0);
+        if (toneOk && track != nullptr) {
+            track->insertWaveClip("LLM Tone",
+                                  tone,
+                                  te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                                       te::TimePosition::fromSeconds(0.5) },
+                                                     {} },
+                                  false);
+        }
+
+        host.insertBuiltInOnTrack(*track, TestGainLatencyPlugin::xmlTypeName);
+        const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                         te::TimePosition::fromSeconds(0.4));
+        const juce::File dry = testRoot.getChildFile("LLMDry.wav");
+        const juce::File wet = testRoot.getChildFile("LLMWet.wav");
+
+        host.setLowLatencyMode(edit, false);
+        const bool dryOk = controller.exportWav(dry, range);
+
+        host.setLowLatencyMode(edit, true, 0.005);
+        const bool bypassedDuringMode = host.getBypassedPluginCount() >= 1;
+        const bool wetOk = controller.exportWav(wet, range);
+        const bool restoredAfterRender = host.isLowLatencyModeEnabled()
+                                         && host.getBypassedPluginCount() >= 1;
+
+        bool sameAudio = false;
+        if (dryOk && wetOk) {
+            auto a = readWav(dry);
+            auto b = readWav(wet);
+            sameAudio = a != nullptr && b != nullptr && buffersMatch(*a, *b);
+        }
+
+        host.setLowLatencyMode(edit, false);
+        check("LowLatency_ForcedOffDuringRender",
+              toneOk && dryOk && bypassedDuringMode && wetOk && sameAudio && restoredAfterRender);
+    }
+
+    {
+        auto* track = controller.addAudioTrack("LLM Legacy");
+        auto firstPtr = (track != nullptr)
+                            ? host.insertBuiltInOnTrack(*track, TestGainLatencyPlugin::xmlTypeName)
+                            : te::Plugin::Ptr{};
+        auto secondPtr = (track != nullptr)
+                             ? host.insertBuiltInOnTrack(*track, TestGainLatencyPlugin::xmlTypeName)
+                             : te::Plugin::Ptr{};
+        if (firstPtr != nullptr)
+            disablePluginWithoutUndo(*firstPtr);
+        if (secondPtr != nullptr)
+            disablePluginWithoutUndo(*secondPtr);
+        edit.state.removeProperty(LowLatencyMigration::getVersionProperty(), nullptr);
+
+        const auto notice = LowLatencyMigration::scan(edit);
+        const bool foundBoth = notice.pluginIds.size() == 2 && notice.pluginNames.size() == 2;
+        const bool versionBefore = LowLatencyMigration::getFixVersion(edit) == 0;
+
+        const bool reEnabled = LowLatencyMigration::reEnableAll(edit, notice);
+        const bool allEnabled = !anyPluginDisabled(edit);
+        const bool oneUndoStep = edit.getUndoManager().canUndo()
+                                 && edit.getUndoManager().getUndoDescription()
+                                        .containsIgnoreCase("Re-enable");
+
+        if (edit.getUndoManager().canUndo())
+            edit.undo();
+        const bool undoRestoresDisabled = firstPtr == nullptr || !firstPtr->isEnabled();
+
+        LowLatencyMigration::markFixed(edit);
+        const bool versionAfter = LowLatencyMigration::getFixVersion(edit)
+                                  == LowLatencyMigration::currentVersion;
+        const auto secondScan = LowLatencyMigration::scan(edit);
+
+        if (firstPtr != nullptr)
+            firstPtr->deleteFromParent();
+        if (secondPtr != nullptr)
+            secondPtr->deleteFromParent();
+
+        check("LowLatency_LegacyProjectNotice",
+              foundBoth && versionBefore && reEnabled && allEnabled && oneUndoStep
+                  && undoRestoresDisabled && versionAfter && !secondScan.shouldShow());
+    }
+}
+
+} // namespace kantus::tests

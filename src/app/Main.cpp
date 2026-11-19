@@ -11,6 +11,7 @@
 #include "tests/CycleTakeSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
+#include "tests/W0SelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -341,6 +342,9 @@ int runHeadlessSelfTest()
 
     // 6. Session safety: autosave, atomic writes, recovery, dirty state, undo depth
     kantus::tests::runSessionSafetySelfTests(session, tempDir.getChildFile("SessionSafety"), check);
+
+    // 6b. W0 hotfix wave suite
+    kantus::tests::runW0SelfTests(session, tempDir.getChildFile("W0"), check);
 
     tempDir.deleteRecursively();
 
