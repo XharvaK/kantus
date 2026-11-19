@@ -1,0 +1,69 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+class AudioSession;
+class SessionSafety;
+
+/**
+    Marker model over Tracktion's MarkerManager and marker clips.
+
+    Markers live on the engine marker track, so save and load come from the edit
+    state. Each mutation is one named undo transaction. Navigation and cycle to
+    marker are transport state and add no undo step.
+*/
+class MarkerController final {
+public:
+    struct MarkerInfo {
+        int markerId = 0;
+        juce::String name;
+        double startBeat = 0.0;
+        double lengthBeats = 0.0;
+        double startSeconds = 0.0;
+    };
+
+    struct Result {
+        bool ok = false;
+        juce::String commandId;
+        juce::String errorCode;
+        juce::String message;
+        int markerId = 0;
+        double startBeat = 0.0;
+
+        static Result success(const juce::String& id, const juce::String& text, int marker = 0, double beat = 0.0);
+        static Result failure(const juce::String& id, const juce::String& code, const juce::String& text);
+    };
+
+    MarkerController() = delete;
+
+    static juce::StringArray getCommandIds();
+    static juce::var describeCommands();
+
+    static std::vector<MarkerInfo> getMarkers(const te::Edit& edit);
+    static te::MarkerClip* findMarker(const te::Edit& edit, int markerId);
+
+    static Result add(te::Edit& edit, const juce::String& name, double startBeat, double lengthBeats = 0.0);
+    static Result rename(te::Edit& edit, int markerId, const juce::String& name);
+    static Result move(te::Edit& edit, int markerId, double startBeat);
+    static Result remove(te::Edit& edit, int markerId);
+    static Result gotoNext(te::Edit& edit, double fromBeat);
+    static Result gotoPrevious(te::Edit& edit, double fromBeat);
+    static Result cycleToMarker(te::Edit& edit, SessionSafety* safety, int markerId);
+
+    static Result applyCommand(AudioSession& session, const juce::String& commandId, const juce::var& args);
+    static Result applyCommand(te::Edit& edit,
+                               SessionSafety* safety,
+                               const juce::String& commandId,
+                               const juce::var& args);
+
+    static juce::var toJson(const te::Edit& edit);
+};
+
+} // namespace kantus

@@ -101,6 +101,20 @@ public:
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
     void recalculatePlayInStopEnabled();
 
+    /** One assigned wave input channel on a track. */
+    struct InputRouteInfo {
+        juce::String deviceName;
+        int channelIndex = 0;
+    };
+
+    /** Reads the wave input channels assigned to a track, in channel order. */
+    std::vector<InputRouteInfo> getTrackInputRoutes(const te::AudioTrack& track) const;
+    /** Assigns a mono or stereo pair from one wave input device, one undo step. */
+    bool setTrackInputRouting(te::AudioTrack& track,
+                              const juce::String& deviceName,
+                              int firstChannel,
+                              bool stereo);
+
     // Undoable mute / solo (Tracktion's setMute uses a null UndoManager, so the
     // state property is written through the edit's manager instead).
     void setTrackMuted(te::Track& track, bool muted);
@@ -217,7 +231,8 @@ public:
     bool flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds = 0.010);
     bool ingestRecordedClips(te::AudioTrack& track,
                              const juce::Array<te::Clip*>& recordedClips,
-                             bool wasCycleRecording);
+                             bool wasCycleRecording,
+                             bool openTransaction = true);
 
     // Per-region Take Folders (audio + MIDI), migration, and overlap recording policy
     static void migrateLegacyTakeFolders(te::Edit& targetEdit);

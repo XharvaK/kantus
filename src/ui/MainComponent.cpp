@@ -7,8 +7,11 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
 #include "engine/LibraryCatalog.h"
+#include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
+#include "engine/RecordController.h"
 #include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
@@ -390,9 +393,17 @@ MainComponent::~MainComponent()
     setLookAndFeel(nullptr);
 }
 
-te::AudioTrack* MainComponent::getTrackAt(int trackIndex) const
+juce::Rectangle<int> MainComponent::getControlBarItemBounds(const juce::String& id) const
 {
-    const auto tracks = te::getAudioTracks(session.getEdit());
+    for (const auto& slot : controlBarSlots) {
+        if (slot.id == id && slot.visible)
+            return slot.bounds;
+    }
+    return {};
+}
+
+te::AudioTrack* MainComponent::getTrackAt(int trackIndex) const
+{    const auto tracks = te::getAudioTracks(session.getEdit());
     if (trackIndex >= 0 && trackIndex < tracks.size())
         return tracks.getUnchecked(trackIndex);
     return nullptr;
@@ -599,7 +610,7 @@ void MainComponent::setupCommands()
          [this] { return session.isPlaying(); });
     bind("kantus.transport.stop", [this] { session.stop(); syncFromSession(); });
     bind("kantus.transport.toggleRecord",
-         [this] { session.toggleRecord(); syncFromSession(); },
+         [this] { session.toggleRecord(selectedTrackIndex); syncFromSession(); },
          {},
          [this] { return session.isRecording(); });
     bind("kantus.transport.toggleCycle",
@@ -610,6 +621,14 @@ void MainComponent::setupCommands()
          [this] { session.toggleMetronome(); syncFromSession(); },
          {},
          [this] { return session.isMetronomeEnabled(); });
+    bind("kantus.transport.toggleMetronomeEmphasis",
+         [this] { session.setMetronomeEmphasiseBars(!session.isMetronomeEmphasisingBars()); syncFromSession(); },
+         {},
+         [this] { return session.isMetronomeEmphasisingBars(); });
+    bind("kantus.transport.toggleMetronomeRecordingOnly",
+         [this] { session.setMetronomeRecordingOnly(!session.isMetronomeRecordingOnly()); syncFromSession(); },
+         {},
+         [this] { return session.isMetronomeRecordingOnly(); });
     bind("kantus.transport.toggleLowLatency",
          [this] { session.toggleLowLatencyMode(); syncFromSession(); },
          {},
@@ -666,6 +685,57 @@ void MainComponent::setupCommands()
         });
     }
 
+    // Record path, punch and count-in commands. Argument-bearing commands are
+    // discoverable through the registry and dispatched through their controllers.
+    for (const auto& id : RecordController::getCommandIds()) {
+        bind(id, [this, id] {
+            juce::var args;
+            if (id == "kantus.record.setInput") {
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("trackIndex", selectedTrackIndex);
+                args = juce::var(obj.release());
+            }
+            const auto result = RecordController::applyCommand(session, id, args);
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+
+    for (const auto& id : PunchController::getCommandIds()) {
+        bind(id, [this, id] {
+            const auto result = PunchController::applyCommand(session, id, juce::var());
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+    bind("kantus.record.settings", [this] { showRecordSettings(); });
+
+    for (const auto& id : MarkerController::getCommandIds()) {
+        bind(id, [this, id] {
+            juce::var args;
+            if (id == "kantus.marker.rename" || id == "kantus.marker.move"
+                || id == "kantus.marker.remove" || id == "kantus.marker.cycleToMarker") {
+                const auto markers = MarkerController::getMarkers(session.getEdit());
+                if (markers.empty())
+                    return;
+                const double playhead = session.getEdit().tempoSequence
+                                            .toBeats(session.getEdit().getTransport().getPosition()).inBeats();
+                const auto* chosen = &markers.front();
+                for (const auto& marker : markers) {
+                    if (marker.startBeat <= playhead + 1.0e-4)
+                        chosen = &marker;
+                }
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("markerId", chosen->markerId);
+                obj->setProperty("index", static_cast<int>(chosen - markers.data()));
+                args = juce::var(obj.release());
+            }
+            const auto result = MarkerController::applyCommand(session, id, args);
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+
     // Mix
     auto insertBuiltIn = [this](const juce::String& xmlType, const juce::String& transactionLabel) {
         if (auto* track = getSelectedTrack()) {
@@ -695,6 +765,11 @@ void MainComponent::setupCommands()
              repaint();
          });
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
+    bind("kantus.mix.setMasterVolume", [this] {
+        session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
+        session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
+        refreshAfterCommand();
+    });
 
     // View
     bind("kantus.view.toggleLibrary",
@@ -713,6 +788,10 @@ void MainComponent::setupCommands()
          [this] { toggleEditorPane(); },
          {},
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
+    bind("kantus.view.toggleLists",
+         [this] { toggleRightPane(); },
+         {},
+         [this] { return isRightPaneVisible(); });
     bind("kantus.view.automation",
          [this] {
              if (arrangeView != nullptr)
@@ -824,6 +903,10 @@ void MainComponent::setupControls()
     configureButton(clickBtn, "Metronome Click (K)");
     configureButton(lowLatencyBtn, "Low Latency Monitoring Mode: bypasses latency-heavy plugins while recording");
     configureButton(settingsBtn, "Audio & MIDI Settings (Ctrl+,)");
+    configureButton(replaceBtn, "Replace recording over the overlapped part of a region");
+    configureButton(punchBtn, "Autopunch: record only inside the punch locators (independent of cycle)");
+    configureButton(countInBtn, "Count-in before recording. Click for values, Shift-K toggles.");
+    configureButton(soloBtn, "Solo the selected track");
 
     playBtn.setActiveIcon(KantusIcon::pause);
     playBtn.setActiveColors(d.meterSafe, t.solid_onFill);
@@ -845,7 +928,7 @@ void MainComponent::setupControls()
         syncFromSession();
     };
     recordBtn.onClick = [this] {
-        session.toggleRecord();
+        session.toggleRecord(selectedTrackIndex);
         syncFromSession();
     };
     cycleBtn.onClick = [this] {
@@ -857,11 +940,79 @@ void MainComponent::setupControls()
         session.toggleMetronome();
         syncFromSession();
     };
+    clickBtn.addMouseListener(this, false);
     lowLatencyBtn.onClick = [this] {
         session.toggleLowLatencyMode();
         syncFromSession();
     };
     settingsBtn.onClick = [this] { openAudioMidiSettings(); };
+
+    for (auto* btn : { &replaceBtn, &punchBtn, &countInBtn, &soloBtn }) {
+        btn->setClickingTogglesState(false);
+        btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+        btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    }
+
+    replaceBtn.onClick = [this] {
+        commandRegistry.invoke("kantus.record.toggleReplace");
+        syncFromSession();
+    };
+    punchBtn.onClick = [this] {
+        commandRegistry.invoke("kantus.punch.toggle");
+        syncFromSession();
+    };
+    countInBtn.onClick = [this] {
+        juce::PopupMenu menu;
+        const auto mode = session.getCountInMode();
+        menu.addItem(1, "Off", true, mode.isOff());
+        menu.addSeparator();
+        for (int bars = 1; bars <= RecordController::kMaxBars; ++bars) {
+            menu.addItem(100 + bars,
+                         juce::String(bars) + (bars == 1 ? " bar" : " bars"),
+                         true,
+                         mode.kind == RecordController::CountInMode::Kind::bars && mode.bars == bars);
+        }
+        menu.addSeparator();
+        menu.addItem(201, "1 beat", true,
+                     mode.kind == RecordController::CountInMode::Kind::beats && mode.beats == 1);
+        menu.addItem(202, "2 beats", true,
+                     mode.kind == RecordController::CountInMode::Kind::beats && mode.beats == 2);
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&countInBtn),
+                           [safeThis](int result) {
+                               if (safeThis == nullptr || result == 0)
+                                   return;
+                               juce::String modeText = "off";
+                               if (result >= 100 && result < 100 + RecordController::kMaxBars)
+                                   modeText = juce::String(result - 100) + " bars";
+                               else if (result == 201)
+                                   modeText = "1 beat";
+                               else if (result == 202)
+                                   modeText = "2 beats";
+
+                               auto obj = std::make_unique<juce::DynamicObject>();
+                               obj->setProperty("mode", modeText);
+                               RecordController::applyCommand(safeThis->session,
+                                                              "kantus.record.setCountIn",
+                                                              juce::var(obj.release()));
+                               safeThis->syncFromSession();
+                           });
+    };
+    soloBtn.onClick = [this] {
+        commandRegistry.invoke("kantus.track.toggleSolo");
+        syncFromSession();
+    };
+
+    masterVolumeSlider.setRange(0.0, 1.0, 0.001);
+    masterVolumeSlider.setDoubleClickReturnValue(true, 1.0);
+    masterVolumeSlider.setTooltip("Master volume");
+    masterVolumeSlider.setWantsKeyboardFocus(true);
+    masterVolumeSlider.onDragEnd = [this] {
+        commandRegistry.invoke("kantus.mix.setMasterVolume");
+        syncFromSession();
+    };
+    addAndMakeVisible(masterVolumeSlider);
 
     // Library VST3 scan action button
     scanVst3Btn.setWantsKeyboardFocus(true);
@@ -994,6 +1145,14 @@ void MainComponent::setupSubViews()
             refreshAfterCommand();
     };
     addAndMakeVisible(*arrangeView);
+
+    rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
+    rightPane->onStateChanged = [this](RightPaneHost::Pane, int) {
+        updatePaneButtonStates();
+        resized();
+        repaint();
+    };
+    addChildComponent(*rightPane);
 
     // Inspector Dual Channel Strips (Selected Track + Stereo Out)
     inspectorTrackStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, false);
@@ -1653,6 +1812,8 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
         mixerView->setEdit(newEdit);
     if (pianoRollView != nullptr)
         pianoRollView->setEdit(newEdit);
+    if (rightPane != nullptr)
+        rightPane->setEdit(newEdit);
 
     if (selectFirstTrack)
         selectTrack(0);
@@ -1772,6 +1933,24 @@ void MainComponent::syncFromSession()
     clickBtn.setToggleState(click, juce::dontSendNotification);
 
     lowLatencyBtn.setToggleState(llm, juce::dontSendNotification);
+
+    replaceBtn.setToggleState(session.isReplaceRecording(), juce::dontSendNotification);
+    punchBtn.setToggleState(session.isPunchEnabled(), juce::dontSendNotification);
+
+    const auto countIn = session.getCountInMode();
+    countInBtn.setToggleState(!countIn.isOff(), juce::dontSendNotification);
+    countInBtn.setButtonText(countIn.isOff() ? "Count-in"
+                                             : (countIn.kind == RecordController::CountInMode::Kind::bars
+                                                    ? juce::String(countIn.bars) + " bar"
+                                                    : juce::String(countIn.beats) + " beat"));
+
+    const auto* selected = getSelectedTrack();
+    soloBtn.setToggleState(selected != nullptr && selected->isSolo(false), juce::dontSendNotification);
+
+    if (auto masterVol = session.getEdit().getMasterVolumePlugin()) {
+        if (!masterVolumeSlider.isMouseButtonDown())
+            masterVolumeSlider.setValue(masterVol->getSliderPos(), juce::dontSendNotification);
+    }
 
     const auto tracks = te::getAudioTracks(session.getEdit());
     if (!tracks.isEmpty()) {
@@ -1893,6 +2072,21 @@ void MainComponent::toggleEditorPane()
     repaint();
 }
 
+void MainComponent::toggleRightPane()
+{
+    if (rightPane == nullptr)
+        return;
+
+    if (rightPane->getActivePane() == RightPaneHost::Pane::none)
+        rightPane->openPane(RightPaneHost::Pane::lists);
+    else
+        rightPane->closePane();
+
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
 void MainComponent::openAudioMidiSettings()
 {
     if (settingsWindow != nullptr) {
@@ -1918,6 +2112,124 @@ void MainComponent::openAudioMidiSettings()
     settingsWindow->setVisible(true);
     if (laf.isDark())
         enableDarkTitleBarOnWindow(*settingsWindow);
+}
+
+void MainComponent::showRecordSettings()
+{
+    auto& controller = session.getProjectController();
+    const auto& edit = session.getEdit();
+
+    const juce::StringArray audioModes { "Take Folder", "Replace", "New Track" };
+    const juce::StringArray midiModes { "Take Folder", "Merge", "Replace", "New Track" };
+    const juce::StringArray countInModes { "Off", "1 bar", "2 bars", "3 bars", "4 bars",
+                                           "5 bars", "6 bars", "1 beat", "2 beats" };
+    const juce::StringArray onOff { "Off", "On" };
+
+    auto audioIndex = [&] {
+        const auto mode = controller.getOverlapAudioMode();
+        if (mode == ProjectController::OverlapRecordingMode::replace)
+            return 1;
+        if (mode == ProjectController::OverlapRecordingMode::newTrack)
+            return 2;
+        return 0;
+    }();
+    auto midiIndex = [&] {
+        const auto mode = controller.getOverlapMidiMode();
+        if (mode == ProjectController::OverlapRecordingMode::merge)
+            return 1;
+        if (mode == ProjectController::OverlapRecordingMode::replace)
+            return 2;
+        if (mode == ProjectController::OverlapRecordingMode::newTrack)
+            return 3;
+        return 0;
+    }();
+    const auto countIn = session.getCountInMode();
+    int countInIndex = 0;
+    if (countIn.kind == RecordController::CountInMode::Kind::bars)
+        countInIndex = juce::jlimit(1, 6, countIn.bars);
+    else if (countIn.kind == RecordController::CountInMode::Kind::beats)
+        countInIndex = countIn.beats >= 2 ? 8 : 7;
+
+    auto* alert = new juce::AlertWindow("Record Settings", "Recording and count-in behaviour",
+                                        juce::MessageBoxIconType::NoIcon, this);
+    alert->addComboBox("audioOverlap", audioModes, "Audio overlap");
+    alert->addComboBox("midiOverlap", midiModes, "MIDI overlap");
+    alert->addComboBox("countIn", countInModes, "Count-in");
+    alert->addComboBox("replace", onOff, "Replace recording");
+    alert->addComboBox("autoInput", onOff, "Auto Input Monitoring");
+
+    auto setCombo = [alert](const juce::String& name, int index) {
+        if (auto* box = alert->getComboBoxComponent(name))
+            box->setSelectedItemIndex(index, juce::dontSendNotification);
+    };
+    setCombo("audioOverlap", audioIndex);
+    setCombo("midiOverlap", midiIndex);
+    setCombo("countIn", countInIndex);
+    setCombo("replace", session.isReplaceRecording() ? 1 : 0);
+    setCombo("autoInput", RecordController::isAutoInputMonitoringEnabled(edit) ? 1 : 0);
+    alert->addButton("Done", 1);
+    alert->setLookAndFeel(&laf);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
+    alert->enterModalState(true, juce::ModalCallbackFunction::create(
+        [safeThis, safeAlert](int result) {
+            if (safeThis == nullptr || safeAlert == nullptr || result != 1)
+                return;
+            auto* main = safeThis.getComponent();
+            if (main == nullptr)
+                return;
+
+            auto* audioBox = safeAlert->getComboBoxComponent("audioOverlap");
+            auto* midiBox = safeAlert->getComboBoxComponent("midiOverlap");
+            auto* countInBox = safeAlert->getComboBoxComponent("countIn");
+            auto* replaceBox = safeAlert->getComboBoxComponent("replace");
+            auto* autoInputBox = safeAlert->getComboBoxComponent("autoInput");
+            if (audioBox == nullptr || midiBox == nullptr || countInBox == nullptr)
+                return;
+
+            const char* audioValues[] = { "takeFolder", "replace", "newTrack" };
+            const char* midiValues[] = { "takeFolder", "merge", "replace", "newTrack" };
+
+            auto setOverlap = [main](const juce::String& commandId, const char* mode) {
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("mode", mode);
+                TakeController::applyCommand(main->session, commandId, juce::var(obj.release()));
+            };
+            setOverlap("kantus.record.setOverlapAudio",
+                       audioValues[juce::jlimit(0, 2, audioBox->getSelectedItemIndex())]);
+            setOverlap("kantus.record.setOverlapMidi",
+                       midiValues[juce::jlimit(0, 3, midiBox->getSelectedItemIndex())]);
+
+            juce::String countInText = "off";
+            const int countInChoice = countInBox->getSelectedItemIndex();
+            if (countInChoice >= 1 && countInChoice <= 6)
+                countInText = juce::String(countInChoice) + " bars";
+            else if (countInChoice == 7)
+                countInText = "1 beat";
+            else if (countInChoice == 8)
+                countInText = "2 beats";
+            auto countInArgs = std::make_unique<juce::DynamicObject>();
+            countInArgs->setProperty("mode", countInText);
+            RecordController::applyCommand(main->session, "kantus.record.setCountIn",
+                                           juce::var(countInArgs.release()));
+
+            if (replaceBox != nullptr) {
+                auto replaceArgs = std::make_unique<juce::DynamicObject>();
+                replaceArgs->setProperty("enabled", replaceBox->getSelectedItemIndex() == 1);
+                RecordController::applyCommand(main->session, "kantus.record.toggleReplace",
+                                               juce::var(replaceArgs.release()));
+            }
+
+            if (autoInputBox != nullptr) {
+                auto autoArgs = std::make_unique<juce::DynamicObject>();
+                autoArgs->setProperty("enabled", autoInputBox->getSelectedItemIndex() == 1);
+                RecordController::applyCommand(main->session, "kantus.record.setAutoInputMonitoring",
+                                               juce::var(autoArgs.release()));
+            }
+
+            main->syncFromSession();
+        }), true);
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
@@ -2028,6 +2340,23 @@ void MainComponent::installShortcutGuard(juce::Component& root)
 
 void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
+    if (event.eventComponent == &clickBtn && event.mods.isPopupMenu()) {
+        juce::PopupMenu menu;
+        menu.addItem(1, "Emphasise Bars", true, session.isMetronomeEmphasisingBars());
+        menu.addItem(2, "Only While Recording", true, session.isMetronomeRecordingOnly());
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&clickBtn),
+                           [safeThis](int result) {
+                               if (safeThis == nullptr || result == 0)
+                                   return;
+                               safeThis->commandRegistry.invoke(result == 1
+                                                                     ? "kantus.transport.toggleMetronomeEmphasis"
+                                                                     : "kantus.transport.toggleMetronomeRecordingOnly");
+                           });
+        return;
+    }
+
     const auto pos = event.getPosition();
 
     if (lcdEditor != nullptr)
@@ -2070,59 +2399,75 @@ void MainComponent::resized()
     menuBarBounds = area.removeFromTop(px(norma::core::size::controlMd));
     menuBar.setBounds(menuBarBounds);
 
-    // Top Control Bar (44 px)
+    // Top Control Bar (44 px). ControlBarModel owns the width budget so the
+    // required Replace, Autopunch, Count-in and Metronome controls stay inside
+    // the bar at 1024 px.
     const int controlBarH = px(norma::core::size::bar + norma::core::space::s4);
     controlBarBounds = area.removeFromTop(controlBarH);
     auto bar = controlBarBounds.reduced(gap12, gap8);
 
-    // Leading pane toggles (Y, I, X, E)
-    for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn }) {
-        btn->setBounds(bar.removeFromLeft(ctrlMd));
-        bar.removeFromLeft(gap4);
+    const auto barLayout = ControlBarModel::layout(bar.getWidth(), bar.getHeight());
+    controlBarSlots.clear();
+    controlBarSlots.reserve(barLayout.slots.size());
+    for (const auto& slot : barLayout.slots) {
+        auto translated = slot;
+        translated.bounds = slot.bounds.translated(bar.getX(), bar.getY());
+        controlBarSlots.push_back(translated);
     }
 
-    bar.removeFromLeft(gap8);
+    auto slotBounds = [this](const juce::String& id) {
+        for (const auto& slot : controlBarSlots) {
+            if (slot.id == id && slot.visible)
+                return slot.bounds;
+        }
+        return juce::Rectangle<int>{};
+    };
+    auto placeButton = [&slotBounds](juce::Button& button, const juce::String& id) {
+        const auto bounds = slotBounds(id);
+        button.setVisible(!bounds.isEmpty());
+        button.setBounds(bounds);
+    };
 
-    // Transport buttons
-    rewindBtn.setBounds(bar.removeFromLeft(ctrlMd));
-    bar.removeFromLeft(gap4);
-    playBtn.setBounds(bar.removeFromLeft(ctrlMd + gap4));
-    bar.removeFromLeft(gap4);
-    stopBtn.setBounds(bar.removeFromLeft(ctrlMd));
-    bar.removeFromLeft(gap4);
-    recordBtn.setBounds(bar.removeFromLeft(ctrlMd));
-    bar.removeFromLeft(gap4);
-    cycleBtn.setBounds(bar.removeFromLeft(ctrlMd));
+    placeButton(libraryBtn, "library");
+    placeButton(inspectorBtn, "inspector");
+    placeButton(mixerBtn, "mixer");
+    placeButton(editorBtn, "editor");
+    placeButton(rewindBtn, "rewind");
+    placeButton(playBtn, "play");
+    placeButton(stopBtn, "stop");
+    placeButton(recordBtn, "record");
+    placeButton(cycleBtn, "cycle");
+    placeButton(replaceBtn, "replace");
+    placeButton(punchBtn, "punch");
+    placeButton(countInBtn, "countIn");
+    placeButton(clickBtn, "metronome");
+    placeButton(soloBtn, "solo");
+    placeButton(lowLatencyBtn, "lowLatency");
+    placeButton(settingsBtn, "settings");
 
-    // Trailing hardware pill + Audio/MIDI settings
-    const int settingsW = px(norma::core::space::s48 * 2.0f);
-    settingsBtn.setBounds(bar.removeFromRight(settingsW));
-    bar.removeFromRight(gap8);
-    const int pillW = std::min(px(norma::core::space::s48 * 5.0f + norma::core::space::s16),
-                               std::max(px(norma::core::space::s48 * 3.0f), bar.getWidth() / 3));
-    devicePillBounds = bar.removeFromRight(pillW);
-    bar.removeFromRight(gap12);
+    const auto masterBounds = slotBounds("masterVolume");
+    masterVolumeSlider.setVisible(!masterBounds.isEmpty());
+    masterVolumeSlider.setBounds(masterBounds);
 
-    // Metronome + Low Latency Mode to the left of the hardware section
-    const int llmW = px(norma::core::size::bar + norma::core::space::s2);
-    lowLatencyBtn.setBounds(bar.removeFromRight(llmW));
-    bar.removeFromRight(gap4);
-    clickBtn.setBounds(bar.removeFromRight(ctrlMd));
-    bar.removeFromRight(gap12);
+    devicePillBounds = slotBounds("devicePill");
 
-    // Centered recessed LCD in remaining space
-    const int lcdTargetW = std::min(px(norma::core::space::s48 * 7.0f + norma::core::space::s4),
-                                    std::max(px(norma::core::space::s48 * 3.75f), bar.getWidth() - gap12));
-    lcdBounds = bar.withSizeKeepingCentre(lcdTargetW, ctrlMd);
+    lcdBounds = barLayout.lcdBounds.translated(bar.getX(), bar.getY());
+    if (lcdBounds.getWidth() < px(norma::core::space::s48 * 2.5f))
+        lcdBounds = {};
 
     // LCD hit boxes belong to layout so click to edit works before the first paint.
-    auto lcdInner = lcdBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s2));
-    lcdInner.removeFromLeft(lcdInner.getWidth() * 44 / 100);
-    lcdInner.removeFromLeft(px(norma::core::space::s8));
-    const auto lcdTempoBox = lcdInner.removeFromLeft(lcdInner.getWidth() * 52 / 100);
-    lcdTempoBounds = lcdTempoBox.withTrimmedRight(px(norma::core::space::s48));
-    lcdSignatureBounds = lcdTempoBox.withTrimmedLeft(lcdTempoBox.getWidth()
-                                                     - px(norma::core::space::s48));
+    if (!lcdBounds.isEmpty()) {
+        auto lcdInner = lcdBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s2));
+        lcdInner.removeFromLeft(lcdInner.getWidth() * 44 / 100);
+        lcdInner.removeFromLeft(px(norma::core::space::s8));
+        const auto lcdTempoBox = lcdInner.removeFromLeft(lcdInner.getWidth() * 52 / 100);
+        lcdTempoBounds = lcdTempoBox.withTrimmedRight(px(norma::core::space::s48));
+        lcdSignatureBounds = lcdTempoBox.withTrimmedLeft(lcdTempoBox.getWidth()
+                                                         - px(norma::core::space::s48));
+    } else {
+        lcdTempoBounds = {};
+        lcdSignatureBounds = {};
+    }
 
     // Leading collapsible Library pane
     if (showLibrary) {
@@ -2204,6 +2549,16 @@ void MainComponent::resized()
             pianoRollView->setBounds(dockContent);
     } else {
         bottomPaneBounds = {};
+    }
+
+    // Right pane (Lists) sits between the workspace and the bottom pane edge.
+    if (rightPane != nullptr && rightPane->isVisible()) {
+        const int paneW = juce::jlimit(RightPaneHost::State::kMinWidth,
+                                       RightPaneHost::State::kMaxWidth,
+                                       rightPane->getPaneWidth());
+        rightPane->setBounds(area.removeFromRight(paneW));
+    } else if (rightPane != nullptr) {
+        rightPane->setBounds({});
     }
 
     // Center Arrange Workspace
@@ -2871,6 +3226,37 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+    } else if (mode == "lists" || mode.startsWith("lists-")) {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        if (rightPane != nullptr) {
+            rightPane->openPane(RightPaneHost::Pane::lists);
+            if (mode == "lists-marker")
+                rightPane->showListTab(1);
+            else if (mode == "lists-tempo")
+                rightPane->showListTab(2);
+            else if (mode == "lists-signature")
+                rightPane->showListTab(3);
+        }
+    } else if (mode == "markers") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        auto& edit = session.getEdit();
+        if (MarkerController::getMarkers(edit).empty()) {
+            MarkerController::add(edit, "Intro", 0.0);
+            MarkerController::add(edit, "Verse", 16.0);
+            MarkerController::add(edit, "Chorus", 32.0);
+        }
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+        if (rightPane != nullptr)
+            rightPane->openPane(RightPaneHost::Pane::lists);
+        if (rightPane != nullptr)
+            rightPane->showListTab(1);
     } else if (mode == "library-empty") {
         showLibrary = true;
         showInspector = true;

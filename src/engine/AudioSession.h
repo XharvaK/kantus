@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/RecordController.h"
+
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -22,7 +24,8 @@ class SessionSafety;
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback,
                            private te::TransportControl::Listener,
-                           private juce::ChangeListener {
+                           private juce::ChangeListener,
+                           private juce::Timer {
 public:
     class Listener {
     public:
@@ -98,8 +101,20 @@ public:
     void toggleCycle();
     void toggleMetronome();
     void toggleCountIn();
+    void setCountInMode(const RecordController::CountInMode& mode);
+    RecordController::CountInMode getCountInMode() const;
+    void toggleReplaceRecording();
+    bool isReplaceRecording() const;
+    void setPunchEnabled(bool enabled);
+    bool isPunchEnabled() const;
     void toggleLowLatencyMode();
     void panicSilence();
+
+    /** Last reason Record did not start, empty when the last attempt was valid. */
+    juce::String getLastRecordStartError() const { return lastRecordStartError; }
+
+    /** Drives the count-in and punch gates once; tests call this with a seeded playhead. */
+    void tickRecordingGatesForTest();
 
     void setBpm(double bpm);
     void setTimeSignature(int numerator, int denominator);
@@ -112,6 +127,10 @@ public:
     bool isRecording() const;
     bool isCycleEnabled() const;
     bool isMetronomeEnabled() const;
+    void setMetronomeEmphasiseBars(bool enabled);
+    bool isMetronomeEmphasisingBars() const;
+    void setMetronomeRecordingOnly(bool enabled);
+    bool isMetronomeRecordingOnly() const;
     bool isCountInEnabled() const;
     bool isLowLatencyEnabled() const noexcept { return lowLatencyEnabled.load(std::memory_order_relaxed); }
 
@@ -164,6 +183,9 @@ private:
     void attachMasterLevelClient();
     void detachMasterLevelClient();
     void finishActiveRecording(bool stopPlayback);
+    void beginRecordAtPlayhead(bool quickPunch = false);
+    void cancelRecordGates();
+    void timerCallback() override;
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
@@ -190,6 +212,12 @@ private:
     bool deviceManagerListenerRegistered = false;
     bool wasLoopingOnRecordStart = false;
     bool ingestingRecording = false;
+    bool manualCountInActive = false;
+    bool punchGateActive = false;
+    double manualCountInTargetBeat = 0.0;
+    double manualCountInStartBeat = 0.0;
+    int recordTargetTrackIndex = -1;
+    juce::String lastRecordStartError;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
 

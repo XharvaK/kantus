@@ -51,10 +51,16 @@ target_sources(Kantus
         src/engine/LowLatencyMigration.cpp
         src/engine/LibraryCatalog.h
         src/engine/LibraryCatalog.cpp
+        src/engine/MarkerController.h
+        src/engine/MarkerController.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
         src/engine/ProjectController.cpp
+        src/engine/PunchController.h
+        src/engine/PunchController.cpp
+        src/engine/RecordController.h
+        src/engine/RecordController.cpp
         src/engine/TakeController.h
         src/engine/TakeController.cpp
         src/engine/TempoGrid.h
@@ -71,6 +77,8 @@ target_sources(Kantus
         src/tests/SessionSafetySelfTests.cpp
         src/ui/CommandRegistry.h
         src/ui/CommandRegistry.cpp
+        src/ui/ControlBarModel.h
+        src/ui/ControlBarModel.cpp
         src/ui/KantusKnob.h
         src/ui/KantusKnob.cpp
         src/ui/MainMenuModel.h
@@ -85,6 +93,8 @@ target_sources(Kantus
         src/ui/WindowChromeUtils.cpp
         src/ui/PluginEditorWindowManager.h
         src/ui/PluginEditorWindowManager.cpp
+        src/ui/RightPaneHost.h
+        src/ui/RightPaneHost.cpp
         src/ui/MainComponent.h
         src/ui/MainComponent.cpp
         src/ui/views/ArrangeTimelineComponent.h
@@ -105,6 +115,8 @@ target_sources(Kantus
         src/tests/CycleTakeSelfTests.cpp
         src/tests/W0SelfTests.h
         src/tests/W0SelfTests.cpp
+        src/tests/RecordArrangeSelfTests.h
+        src/tests/RecordArrangeSelfTests.cpp
 )
 
 target_include_directories(Kantus
@@ -153,3 +165,8 @@ target_link_libraries(Kantus
         juce::juce_recommended_config_flags
         $<$<PLATFORM_ID:Windows>:dwmapi>
 )
+
+# Linux builds of Tracktion's 16 byte atomics need libatomic; Windows does not.
+if(NOT WIN32)
+    target_link_libraries(Kantus PRIVATE atomic)
+endif()

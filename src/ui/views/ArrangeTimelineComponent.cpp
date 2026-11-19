@@ -54,6 +54,7 @@ constexpr float kMinTrackH = kSpace48 + kSpace20;
 constexpr float kMaxTrackH = kSpace48 * 4.0f;
 constexpr float kFolderTrackH = kSpace48 + kSpace8;
 constexpr float kTakeLaneH = kSpace32 + kSpace8;
+constexpr float kMarkerLaneH = kSpace32;
 constexpr float kScrollbarW = kSpace12;
 constexpr float kClipHeaderH = kIconLg;
 constexpr float kHandleZone = kSpace8;
@@ -1097,6 +1098,18 @@ void ArrangeTimelineComponent::rebuildRows()
     }
 
     int cursorY = 0;
+
+    // Logic-style global marker track above the audio tracks.
+    if (auto* markerTrack = edit->getMarkerTrack()) {
+        DisplayRow row;
+        row.kind = RowKind::markerLane;
+        row.trackId = markerTrack->itemID;
+        row.yTop = cursorY;
+        row.height = px(kMarkerLaneH);
+        displayRows.push_back(row);
+        cursorY += row.height;
+    }
+
     std::function<void(te::Track&, int)> appendTrack = [&](te::Track& track, int depth) {
         if (te::TrackList::isFixedTrack(track.state) || track.isHidden())
             return;
@@ -1171,7 +1184,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
     const double unityPos = static_cast<double>(te::decibelsToVolumeFaderPosition(0.0f));
 
     for (const auto& row : displayRows) {
-        if (row.kind == RowKind::takeLane)
+        if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane)
             continue;
 
         auto* track = te::findTrackForID(*edit, row.trackId);
@@ -1371,7 +1384,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
 
     int widgetIdx = 0;
     for (const auto& row : displayRows) {
-        if (row.kind == RowKind::takeLane)
+        if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane)
             continue;
         if (widgetIdx >= headerWidgets.size())
             break;
@@ -2801,6 +2814,12 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
 
         paintTrackLaneBackground(g, row, laneRect, isSelected || nextIsSelected);
 
+        if (row.kind == RowKind::markerLane) {
+            if (auto* markerTrack = dynamic_cast<te::MarkerTrack*>(track))
+                paintMarkerLane(g, *markerTrack, laneRect);
+            continue;
+        }
+
         if (row.kind == RowKind::takeLane) {
             if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
                 paintTakeLane(g, *audioTrack, row.takeFolderId, row.takeIndex, laneRect);
@@ -2912,6 +2931,9 @@ void ArrangeTimelineComponent::paintTrackLaneBackground(juce::Graphics& g,
 
     if (row.kind == RowKind::takeLane) {
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
+        g.fillRect(laneRect);
+    } else if (row.kind == RowKind::markerLane) {
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRect(laneRect);
     } else if (row.kind == RowKind::audioTrack && row.audioTrackIndex == selectedTrackIndex) {
         g.setColour(NormaLookAndFeel::colour(t.state_hover));
@@ -3690,6 +3712,49 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
     g.drawRoundedRectangle(takeRect.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
 }
 
+void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
+                                               te::MarkerTrack& track,
+                                               juce::Rectangle<int> laneRect)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto markerCol = NormaLookAndFeel::colour(d.cycle);
+    const int labelH = std::max(px(kSpace16), laneRect.getHeight() - px(kSpace8));
+
+    for (auto* clip : track.getClips()) {
+        auto* marker = dynamic_cast<te::MarkerClip*>(clip);
+        if (marker == nullptr)
+            continue;
+
+        const double beat = edit->tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
+        const int x = px(beatToX(beat));
+        if (x < timelineBounds.getX() - px(kSpace4) || x > timelineBounds.getRight())
+            continue;
+
+        const auto rect = juce::Rectangle<int>(x,
+                                               laneRect.getY() + px(kSpace4),
+                                               px(kSpace48 * 2.5f),
+                                               labelH);
+        g.setColour(markerCol.withAlpha(0.85f));
+        g.fillRoundedRectangle(rect.toFloat(), kRadiusXs);
+        g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawFittedText(marker->getName(),
+                         rect.reduced(px(kSpace4), 0),
+                         juce::Justification::centredLeft,
+                         1);
+
+        g.setColour(markerCol);
+        g.fillRect(x, laneRect.getY(), px(kBorderW), laneRect.getHeight());
+    }
+
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(laneRect.getX(), laneRect.getBottom() - px(kBorderW), laneRect.getWidth(), px(kBorderW));
+}
+
 void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
                                                       te::AudioTrack& track,
                                                       juce::Rectangle<int> laneRect)
@@ -4126,7 +4191,7 @@ void ArrangeTimelineComponent::handleHeaderMouseDoubleClick(const juce::MouseEve
         return;
 
     const auto* row = findRowAtHeaderY(event.getPosition().y);
-    if (row == nullptr || row->kind == RowKind::takeLane)
+    if (row == nullptr || row->kind == RowKind::takeLane || row->kind == RowKind::markerLane)
         return;
 
     auto* tr = te::findTrackForID(*edit, row->trackId);

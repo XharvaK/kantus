@@ -9,6 +9,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/RecordController.h"
 #include "ui/KantusIcons.h"
 
 #include <algorithm>
@@ -1863,29 +1864,85 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
     // Audio Input Routing menu
     menu.addSectionHeader("Audio Input");
-    juce::StringArray waveInputNames;
-    bool hasAnyAssigned = false;
 
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance == nullptr)
+    struct InputChoice {
+        int id = 0;
+        juce::String deviceName;
+        int channel = 0;
+        bool stereo = false;
+    };
+    std::vector<InputChoice> choices;
+    int choiceId = 100;
+
+    menu.addItem(1, "No Input", true, projectController.getTrackInputRoutes(*track).empty());
+
+    std::vector<RecordController::InputRoute> allRoutes;
+    const auto allTracks = te::getAudioTracks(*edit);
+    for (int trackIdx = 0; trackIdx < allTracks.size(); ++trackIdx) {
+        auto* routeTrack = allTracks.getUnchecked(trackIdx);
+        if (routeTrack == nullptr)
             continue;
-        if (instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
-            const bool assigned = te::isOnTargetTrack(*instance, *track, 0);
-            if (assigned)
-                hasAnyAssigned = true;
-            const int idx = waveInputNames.size();
-            const auto devName = instance->getInputDevice().getName();
-            waveInputNames.add(devName);
-            menu.addItem(100 + idx, devName, true, assigned);
+        const auto routes = projectController.getTrackInputRoutes(*routeTrack);
+        int firstChannel = 0;
+        int channels = 0;
+        if (!routes.empty()) {
+            firstChannel = routes.front().channelIndex;
+            channels = static_cast<int>(routes.size());
         }
+        allRoutes.push_back({ trackIdx, routes.empty() ? juce::String{} : routes.front().deviceName,
+                              firstChannel, std::max(1, channels) });
+    }
+    const auto conflicts = RecordController::findInputConflicts(allRoutes);
+    if (!conflicts.empty()) {
+        menu.addSeparator();
+        menu.addSectionHeader("Input conflict");
+        for (int conflictIndex = 0; conflictIndex < static_cast<int>(conflicts.size()); ++conflictIndex)
+            menu.addItem(9000 + conflictIndex, conflicts[static_cast<std::size_t>(conflictIndex)].message, false, false);
     }
 
-    menu.addItem(1, "No Input", true, !hasAnyAssigned);
+    menu.addSeparator();
+    const auto currentRoutes = projectController.getTrackInputRoutes(*track);
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance == nullptr
+            || instance->getInputDevice().getDeviceType() != te::InputDevice::waveDevice)
+            continue;
+
+        const auto deviceName = instance->getInputDevice().getName();
+        auto* waveDevice = dynamic_cast<te::WaveInputDevice*>(&instance->getInputDevice());
+        const int numChannels = waveDevice != nullptr
+                                    ? std::max(1, waveDevice->getChannels().getNumChannels())
+                                    : 1;
+
+        juce::PopupMenu deviceMenu;
+        for (int channel = 0; channel < numChannels; ++channel) {
+            const bool isCurrent = !currentRoutes.empty()
+                                   && currentRoutes.front().deviceName == deviceName
+                                   && currentRoutes.front().channelIndex == channel
+                                   && currentRoutes.size() == 1;
+            deviceMenu.addItem(choiceId, "Channel " + juce::String(channel + 1), true, isCurrent);
+            choices.push_back({ choiceId, deviceName, channel, false });
+            ++choiceId;
+        }
+
+        for (int channel = 0; channel + 1 < numChannels; ++channel) {
+            const bool isCurrent = currentRoutes.size() == 2
+                                   && currentRoutes.front().deviceName == deviceName
+                                   && currentRoutes.front().channelIndex == channel
+                                   && currentRoutes.back().channelIndex == channel + 1;
+            deviceMenu.addItem(choiceId,
+                               "Stereo " + juce::String(channel + 1) + "-" + juce::String(channel + 2),
+                               true, isCurrent);
+            choices.push_back({ choiceId, deviceName, channel, true });
+            ++choiceId;
+        }
+
+        menu.addSubMenu(deviceName, deviceMenu);
+    }
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     const te::Edit* expectedEdit = edit;
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                       [safeThis, expectedEdit, waveInputNames](int result) {
+                       [safeThis, expectedEdit, choices](int result) {
                            if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr
                                || safeThis->edit != expectedEdit)
                                return;
@@ -1893,26 +1950,15 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                            if (safeTrack == nullptr)
                                return;
 
-                           safeThis->edit->getUndoManager().beginNewTransaction("Change Audio Input");
-
-                           // Clear existing wave inputs on this track
-                           for (auto* inst : safeThis->edit->getAllInputDevices()) {
-                               if (inst != nullptr
-                                   && inst->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
-                                   && te::isOnTargetTrack(*inst, *safeTrack, 0)) {
-                                   [[maybe_unused]] auto r = inst->removeTarget(safeTrack->itemID, &safeThis->edit->getUndoManager());
-                               }
-                           }
-
-                           if (result >= 100 && result < 100 + waveInputNames.size()) {
-                               const auto chosenName = waveInputNames[result - 100];
-                               for (auto* inst : safeThis->edit->getAllInputDevices()) {
-                                   if (inst != nullptr
-                                       && inst->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
-                                       && inst->getInputDevice().getName() == chosenName) {
-                                       [[maybe_unused]] auto r = inst->setTarget(safeTrack->itemID, false, &safeThis->edit->getUndoManager(), 0);
-                                       break;
-                                   }
+                           if (result == 1) {
+                               safeThis->projectController.setTrackInputRouting(*safeTrack, {}, 0, false);
+                           } else {
+                               for (const auto& choice : choices) {
+                                   if (choice.id != result)
+                                       continue;
+                                   safeThis->projectController.setTrackInputRouting(
+                                       *safeTrack, choice.deviceName, choice.channel, choice.stereo);
+                                   break;
                                }
                            }
 

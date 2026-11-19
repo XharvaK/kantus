@@ -9,6 +9,7 @@
 #include "tests/SessionSafetySelfTests.h"
 #include "tests/CommandWiringSelfTests.h"
 #include "tests/CycleTakeSelfTests.h"
+#include "tests/RecordArrangeSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "tests/W0SelfTests.h"
@@ -423,6 +424,9 @@ int runHeadlessSelfTest()
 
     // 10. W4 cycle strip and take folder suite
     kantus::tests::runCycleTakeSelfTests(session, check);
+
+    // 11. M1 record and arrange suite
+    kantus::tests::runRecordArrangeSelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

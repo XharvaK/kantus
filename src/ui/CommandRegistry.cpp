@@ -277,6 +277,22 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.take.flatten", "Flatten Take Folder", "Edit",
                     "Flatten the active take folder into permanent clips."));
 
+    // Markers
+    add(makeCommand("kantus.marker.add", "Add Marker", "Navigate",
+                    "Add a marker at the playhead. Arguments: name, startBeat."));
+    add(makeCommand("kantus.marker.rename", "Rename Marker", "Navigate",
+                    "Rename a marker. Arguments: markerId or index, name."));
+    add(makeCommand("kantus.marker.move", "Move Marker", "Navigate",
+                    "Move a marker to a beat. Arguments: markerId or index, startBeat."));
+    add(makeCommand("kantus.marker.remove", "Delete Marker", "Navigate",
+                    "Delete a marker. Arguments: markerId or index."));
+    add(makeCommand("kantus.marker.gotoNext", "Go to Next Marker", "Navigate",
+                    "Move the playhead to the next marker."));
+    add(makeCommand("kantus.marker.gotoPrevious", "Go to Previous Marker", "Navigate",
+                    "Move the playhead to the previous marker."));
+    add(makeCommand("kantus.marker.cycleToMarker", "Cycle to Marker", "Navigate",
+                    "Set the cycle range from a marker to the next marker. Arguments: markerId or index."));
+
     // Track
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
                     "Add an audio track to the project."));
@@ -331,8 +347,31 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the overlapping audio recording policy. Arguments: mode."));
     add(makeCommand("kantus.record.setOverlapMidi", "Set Overlapping MIDI Recording Mode", "Record",
                     "Set the overlapping MIDI recording policy. Arguments: mode."));
+    add(makeCommand("kantus.record.setCountIn", "Count-in Mode", "Record",
+                    "Set the count-in: off, 1 to 6 bars, or one or two beats. Arguments: mode."));
+    add(makeCommand("kantus.record.toggleCountIn", "Toggle Count-in", "Record",
+                    "Turn the count-in on (one bar) or off.",
+                    { key('K', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));
+    add(makeCommand("kantus.record.toggleReplace", "Replace Recording", "Record",
+                    "Toggle replace recording over the overlapped part of a region."));
+    add(makeCommand("kantus.record.setInput", "Set Track Audio Input", "Record",
+                    "Assign an input device and channel pair to a track. Arguments: trackIndex, device, channel, stereo."));
+    add(makeCommand("kantus.record.setAutoInputMonitoring", "Auto Input Monitoring", "Record",
+                    "Enable or disable Auto Input Monitoring. Arguments: enabled."));
+    add(makeCommand("kantus.record.settings", "Record Settings...", "Record",
+                    "Open the record settings for overlap policy, replace, count-in and monitoring."));
+    add(makeCommand("kantus.punch.toggle", "Autopunch", "Record",
+                    "Enable or disable Autopunch. Punch is independent of cycle."));
+    add(makeCommand("kantus.punch.setRange", "Set Punch Range", "Record",
+                    "Set the Autopunch in and out beats. Arguments: startBeat, endBeat."));
+    add(makeCommand("kantus.punch.setEnabled", "Set Autopunch Enabled", "Record",
+                    "Enable or disable Autopunch explicitly. Arguments: enabled."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
+    add(makeCommand("kantus.transport.toggleMetronomeEmphasis", "Metronome Emphasise Bars", "Record",
+                    "Emphasise the first beat of each bar in the click."));
+    add(makeCommand("kantus.transport.toggleMetronomeRecordingOnly", "Metronome Only While Recording", "Record",
+                    "Play the click only while recording."));
     add(makeCommand("kantus.transport.toggleLowLatency", "Low Latency Mode", "Record",
                     "Bypass latency-heavy plugins while recording live input."));
     add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",
@@ -374,6 +413,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Insert the built-in lookahead Master Limiter on the master bus."));
     add(makeCommand("kantus.mix.insertTuner", "Insert Utility Tuner", "Mix",
                     "Insert the built-in Utility Tuner on the selected track."));
+    add(makeCommand("kantus.mix.setMasterVolume", "Set Master Volume", "Mix",
+                    "Set the master fader to the value of the control bar master slider."));
     add(makeCommand("kantus.mix.scanVst3", "Scan VST3 Plugins", "Mix",
                     "Scan installed VST3 instruments and effects in the background."));
 
@@ -386,6 +427,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the docked Mixer.", { key('X') }));
     add(makeCommand("kantus.view.togglePianoRoll", "Piano Roll", "View",
                     "Show or hide the docked Piano Roll editor.", { key('E') }));
+    add(makeCommand("kantus.view.toggleLists", "Lists", "View",
+                    "Show or hide the right pane with Event, Marker, Tempo and Signature lists."));
     add(makeCommand("kantus.view.automation", "Automation Lanes", "View",
                     "Show or hide the automation lane.", { key('A') }));
     add(makeCommand("kantus.view.searchLibrary", "Search Library", "View",

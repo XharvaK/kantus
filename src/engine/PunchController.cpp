@@ -1,0 +1,209 @@
+#include "engine/PunchController.h"
+
+#include "engine/AudioSession.h"
+#include "engine/SessionSafety.h"
+
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+const juce::Identifier kPunchNode { "KANTUS_PUNCH_SETTINGS" };
+const juce::Identifier kPunchEnabledProp { "enabled" };
+const juce::Identifier kPunchStartProp { "startBeat" };
+const juce::Identifier kPunchEndProp { "endBeat" };
+
+juce::ValueTree getPunchState(const te::Edit& edit)
+{
+    return edit.state.getChildWithName(kPunchNode);
+}
+
+juce::ValueTree ensurePunchState(te::Edit& edit)
+{
+    auto state = edit.state.getChildWithName(kPunchNode);
+    if (!state.isValid()) {
+        state = juce::ValueTree(kPunchNode);
+        edit.state.addChild(state, -1, nullptr);
+    }
+    return state;
+}
+
+void markDirty(SessionSafety* safety)
+{
+    if (safety != nullptr)
+        safety->markEdited();
+}
+
+} // namespace
+
+PunchController::Result PunchController::Result::success(const juce::String& id, const juce::String& text)
+{
+    Result r;
+    r.ok = true;
+    r.commandId = id;
+    r.message = text;
+    return r;
+}
+
+PunchController::Result PunchController::Result::failure(const juce::String& id,
+                                                         const juce::String& code,
+                                                         const juce::String& text)
+{
+    Result r;
+    r.ok = false;
+    r.commandId = id;
+    r.errorCode = code;
+    r.message = text;
+    return r;
+}
+
+juce::StringArray PunchController::getCommandIds()
+{
+    return {
+        "kantus.punch.toggle",
+        "kantus.punch.setRange",
+        "kantus.punch.setEnabled"
+    };
+}
+
+juce::var PunchController::describeCommands()
+{
+    juce::Array<juce::var> list;
+    auto addCmd = [&list](const juce::String& id, const juce::String& desc, const juce::StringArray& argNames) {
+        auto obj = std::make_unique<juce::DynamicObject>();
+        obj->setProperty("id", id);
+        obj->setProperty("description", desc);
+        juce::Array<juce::var> argsArr;
+        for (const auto& a : argNames)
+            argsArr.add(a);
+        obj->setProperty("args", argsArr);
+        list.add(juce::var(obj.release()));
+    };
+
+    addCmd("kantus.punch.toggle", "Enable or disable Autopunch.", {});
+    addCmd("kantus.punch.setRange", "Set the Autopunch in and out beats.", { "startBeat", "endBeat" });
+    addCmd("kantus.punch.setEnabled", "Enable or disable Autopunch explicitly.", { "enabled" });
+    return juce::var(list);
+}
+
+PunchController::Settings PunchController::getSettings(const te::Edit& edit)
+{
+    Settings settings;
+    const auto state = getPunchState(edit);
+    if (!state.isValid())
+        return settings;
+
+    settings.enabled = static_cast<bool>(state.getProperty(kPunchEnabledProp, false));
+    settings.startBeat = static_cast<double>(state.getProperty(kPunchStartProp, 0.0));
+    settings.endBeat = static_cast<double>(state.getProperty(kPunchEndProp, 4.0));
+    return settings;
+}
+
+bool PunchController::setRange(te::Edit& edit, SessionSafety* safety, double startBeat, double endBeat)
+{
+    if (!std::isfinite(startBeat) || !std::isfinite(endBeat))
+        return false;
+
+    if (endBeat < startBeat)
+        std::swap(startBeat, endBeat);
+
+    const double clampedStart = std::max(0.0, startBeat);
+    const double clampedEnd = std::max(clampedStart + kMinRangeBeats, endBeat);
+
+    auto state = ensurePunchState(edit);
+    state.setProperty(kPunchStartProp, clampedStart, nullptr);
+    state.setProperty(kPunchEndProp, clampedEnd, nullptr);
+    markDirty(safety);
+    return true;
+}
+
+bool PunchController::setEnabled(te::Edit& edit, SessionSafety* safety, bool enabled)
+{
+    ensurePunchState(edit).setProperty(kPunchEnabledProp, enabled, nullptr);
+    markDirty(safety);
+    return true;
+}
+
+bool PunchController::toggle(te::Edit& edit, SessionSafety* safety)
+{
+    return setEnabled(edit, safety, !getSettings(edit).enabled);
+}
+
+PunchController::GateAction PunchController::gate(double playheadBeat,
+                                                   const Settings& settings,
+                                                   bool currentlyRecording,
+                                                   double epsilon)
+{
+    if (!settings.enabled || !settings.isValid())
+        return GateAction::none;
+
+    if (currentlyRecording)
+        return playheadBeat >= settings.endBeat - epsilon ? GateAction::stopRecording : GateAction::none;
+
+    if (playheadBeat >= settings.startBeat - epsilon && playheadBeat < settings.endBeat - epsilon)
+        return GateAction::beginRecording;
+
+    return GateAction::none;
+}
+
+bool PunchController::shouldQuickPunch(const Settings& settings, bool transportPlaying)
+{
+    return settings.enabled && transportPlaying;
+}
+
+PunchController::Result PunchController::applyCommand(AudioSession& session,
+                                                      const juce::String& commandId,
+                                                      const juce::var& args)
+{
+    auto result = applyCommand(session.getEdit(), &session.getSessionSafety(), commandId, args);
+    if (result.ok)
+        session.notifySessionMutated();
+    return result;
+}
+
+PunchController::Result PunchController::applyCommand(te::Edit& edit,
+                                                      SessionSafety* safety,
+                                                      const juce::String& commandId,
+                                                      const juce::var& args)
+{
+    if (commandId == "kantus.punch.toggle") {
+        const bool next = !getSettings(edit).enabled;
+        setEnabled(edit, safety, next);
+        return Result::success(commandId, next ? "Autopunch on" : "Autopunch off");
+    }
+
+    if (commandId == "kantus.punch.setEnabled") {
+        if (!args.isObject() || !args.hasProperty("enabled"))
+            return Result::failure(commandId, "missingEnabled", "setEnabled requires enabled.");
+        const bool enabled = static_cast<bool>(args.getProperty("enabled", false));
+        setEnabled(edit, safety, enabled);
+        return Result::success(commandId, enabled ? "Autopunch on" : "Autopunch off");
+    }
+
+    if (commandId == "kantus.punch.setRange") {
+        if (!args.isObject() || !args.hasProperty("startBeat") || !args.hasProperty("endBeat"))
+            return Result::failure(commandId, "missingRange", "setRange requires startBeat and endBeat.");
+
+        const auto startVar = args.getProperty("startBeat", juce::var());
+        const auto endVar = args.getProperty("endBeat", juce::var());
+        if (!(startVar.isDouble() || startVar.isInt() || startVar.isInt64())
+            || !(endVar.isDouble() || endVar.isInt() || endVar.isInt64()))
+            return Result::failure(commandId, "badRange", "Punch range must be numeric.");
+
+        const double startBeat = static_cast<double>(startVar);
+        const double endBeat = static_cast<double>(endVar);
+        if (!std::isfinite(startBeat) || !std::isfinite(endBeat))
+            return Result::failure(commandId, "badRange", "Punch range must be finite.");
+
+        setRange(edit, safety, startBeat, endBeat);
+        const auto applied = getSettings(edit);
+        return Result::success(commandId,
+                               "Punch range " + juce::String(applied.startBeat, 3)
+                                   + " to " + juce::String(applied.endBeat, 3) + " beats");
+    }
+
+    return Result::failure(commandId, "unknownCommand", "Unknown punch command: " + commandId);
+}
+
+} // namespace kantus

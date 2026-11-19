@@ -110,7 +110,7 @@ public:
     void modifierKeysChanged(const juce::ModifierKeys& modifiers) override;
 
 private:
-    enum class RowKind { audioTrack, folderStack, takeLane };
+    enum class RowKind { audioTrack, folderStack, takeLane, markerLane };
 
     struct DisplayRow {
         RowKind kind = RowKind::audioTrack;
@@ -301,6 +301,9 @@ private:
                        const juce::String& folderId,
                        int takeIndex,
                        juce::Rectangle<int> laneRect);
+    void paintMarkerLane(juce::Graphics& g,
+                         te::MarkerTrack& track,
+                         juce::Rectangle<int> laneRect);
     void paintMidiSequenceBars(juce::Graphics& g,
                                const te::MidiList& list,
                                double seqOriginBeat,

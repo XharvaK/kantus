@@ -3,10 +3,12 @@
 #include "engine/AudioSession.h"
 #include "engine/SessionSafety.h"
 #include "ui/CommandRegistry.h"
+#include "ui/ControlBarModel.h"
 #include "ui/KantusIcons.h"
 #include "ui/MainMenuModel.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/PluginEditorWindowManager.h"
+#include "ui/RightPaneHost.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/BuiltInPluginViews.h"
 #include "ui/views/ChannelStripComponent.h"
@@ -47,7 +49,9 @@ public:
     void toggleInspectorPane();
     void toggleMixerPane();
     void toggleEditorPane();
+    void toggleRightPane();
     void openAudioMidiSettings();
+    void showRecordSettings();
     void popOutMixerWindow();
     void popOutPianoRollWindow();
     void openPluginEditor(te::Plugin& plugin);
@@ -89,6 +93,9 @@ public:
     bool isAutomationVisible() const noexcept {
         return arrangeView != nullptr && arrangeView->isAutomationVisible();
     }
+    bool isRightPaneVisible() const noexcept {
+        return rightPane != nullptr && rightPane->isVisible();
+    }
     bool isLcdEditing() const noexcept { return lcdEditor != nullptr; }
     bool isLcdEditingTempo() const noexcept {
         return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo;
@@ -99,6 +106,8 @@ public:
     bool isCycleButtonToggled() const noexcept { return cycleBtn.getToggleState(); }
     int getVisibleLibraryPatchCount() const noexcept { return static_cast<int>(visibleLibraryPatches.size()); }
     juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
+    juce::Rectangle<int> getControlBarBounds() const noexcept { return controlBarBounds; }
+    juce::Rectangle<int> getControlBarItemBounds(const juce::String& id) const;
 
     /** KeyListener policy: Space always drives the transport while a button or slider has focus. */
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
@@ -201,7 +210,13 @@ private:
     VectorIconButton cycleBtn { "Cycle", KantusIcon::cycle, laf };
     VectorIconButton clickBtn { "Metronome", KantusIcon::metronome, laf };
     VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
+    juce::TextButton replaceBtn { "Replace" };
+    juce::TextButton punchBtn { "Punch" };
+    juce::TextButton countInBtn { "Count-in" };
+    juce::TextButton soloBtn { "Solo" };
+    juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::TextButton settingsBtn { "Audio / MIDI" };
+    std::vector<ControlBarModel::Slot> controlBarSlots;
 
     // Library pane action button
     juce::TextButton scanVst3Btn { "Scan VST3 Plugins" };
@@ -219,6 +234,7 @@ private:
     std::unique_ptr<ChannelStripComponent> inspectorMasterStrip;
     std::unique_ptr<MixerViewComponent> mixerView;
     std::unique_ptr<PianoRollComponent> pianoRollView;
+    std::unique_ptr<RightPaneHost> rightPane;
     std::unique_ptr<ChannelEqEditorView> inlineEqOverlayView;
 
     float smoothedInputPeak = 0.0f;
