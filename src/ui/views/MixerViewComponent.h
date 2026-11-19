@@ -27,7 +27,7 @@ public:
         all,
         audio,
         midi,
-        busses
+        buses
     };
 
     MixerViewComponent(te::Edit& edit,
@@ -95,7 +95,7 @@ private:
     juce::TextButton filterAllBtn { "All" };
     juce::TextButton filterAudioBtn { "Audio" };
     juce::TextButton filterMidiBtn { "MIDI" };
-    juce::TextButton filterBussesBtn { "Busses" };
+    juce::TextButton filterBusesBtn { "Buses" };
     juce::TextButton addAuxBusBtn { "+ Aux Bus" };
     juce::TextButton popOutBtn { "Pop Out" };
 

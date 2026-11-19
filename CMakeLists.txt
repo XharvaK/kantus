@@ -55,6 +55,14 @@ target_sources(Kantus
         src/engine/SessionSafety.cpp
         src/tests/SessionSafetySelfTests.h
         src/tests/SessionSafetySelfTests.cpp
+        src/ui/CommandRegistry.h
+        src/ui/CommandRegistry.cpp
+        src/ui/KantusKnob.h
+        src/ui/KantusKnob.cpp
+        src/ui/MainMenuModel.h
+        src/ui/MainMenuModel.cpp
+        src/tests/UiSelfTests.h
+        src/tests/UiSelfTests.cpp
         src/ui/NormaLookAndFeel.h
         src/ui/NormaLookAndFeel.cpp
         src/ui/KantusIcons.h
@@ -75,6 +83,8 @@ target_sources(Kantus
         src/ui/views/ChannelStripComponent.cpp
         src/ui/views/MixerViewComponent.h
         src/ui/views/MixerViewComponent.cpp
+        src/tests/UxSelfTests.h
+        src/tests/UxSelfTests.cpp
 )
 
 target_include_directories(Kantus

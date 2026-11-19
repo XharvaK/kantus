@@ -165,7 +165,7 @@ void PianoRollComponent::setupToolbarControls()
     // Unified bottom-dock tab controls (hidden until setDockedTabBar(true, ...))
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
-    dockMixerTabBtn.setWantsKeyboardFocus(false);
+    dockMixerTabBtn.setWantsKeyboardFocus(true);
     dockMixerTabBtn.setTooltip("Switch to Mixer Console (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     dockMixerTabBtn.onClick = [this] {
@@ -176,7 +176,7 @@ void PianoRollComponent::setupToolbarControls()
 
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
-    dockPianoRollTabBtn.setWantsKeyboardFocus(false);
+    dockPianoRollTabBtn.setWantsKeyboardFocus(true);
     dockPianoRollTabBtn.setTooltip("Piano Roll Editor (P)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addChildComponent(dockPianoRollTabBtn);
@@ -189,12 +189,12 @@ void PianoRollComponent::setupToolbarControls()
     gridCombo.addItem("1/16T", 6);
     gridCombo.setSelectedId(3, juce::dontSendNotification);
     gridCombo.setTooltip("Grid quantization division");
-    gridCombo.setWantsKeyboardFocus(false);
+    gridCombo.setWantsKeyboardFocus(true);
     gridCombo.onChange = [this] { repaint(); };
     addAndMakeVisible(gridCombo);
 
     quantizeBtn.setTooltip("Quantize selected notes to grid (Q)");
-    quantizeBtn.setWantsKeyboardFocus(false);
+    quantizeBtn.setWantsKeyboardFocus(true);
     quantizeBtn.onClick = [this] { quantizeSelection(); };
     addAndMakeVisible(quantizeBtn);
 
@@ -204,7 +204,7 @@ void PianoRollComponent::setupToolbarControls()
     swingSlider.setValue(0.0, juce::dontSendNotification);
     swingSlider.setScrollWheelEnabled(false);
     swingSlider.setTooltip("Quantize swing amount (0 to 100%)");
-    swingSlider.setWantsKeyboardFocus(false);
+    swingSlider.setWantsKeyboardFocus(true);
     swingSlider.onValueChange = [this] {
         swingPercent = swingSlider.getValue();
         updateSwingReadout();
@@ -218,7 +218,7 @@ void PianoRollComponent::setupToolbarControls()
     scaleCombo.addItem("G Major", 5);
     scaleCombo.setSelectedId(1, juce::dontSendNotification);
     scaleCombo.setTooltip("Highlight notes belonging to a musical scale");
-    scaleCombo.setWantsKeyboardFocus(false);
+    scaleCombo.setWantsKeyboardFocus(true);
     scaleCombo.onChange = [this] {
         activeScaleIndex = std::max(0, scaleCombo.getSelectedId() - 1);
         repaint();
@@ -228,7 +228,7 @@ void PianoRollComponent::setupToolbarControls()
     velocityToggleBtn.setClickingTogglesState(true);
     velocityToggleBtn.setToggleState(showVelocityLane, juce::dontSendNotification);
     velocityToggleBtn.setTooltip("Show or hide the bottom Velocity Lane");
-    velocityToggleBtn.setWantsKeyboardFocus(false);
+    velocityToggleBtn.setWantsKeyboardFocus(true);
     velocityToggleBtn.onClick = [this] {
         showVelocityLane = velocityToggleBtn.getToggleState();
         updateVelocityToggleLabel();
@@ -239,7 +239,7 @@ void PianoRollComponent::setupToolbarControls()
     addAndMakeVisible(velocityToggleBtn);
 
     popOutBtn.setTooltip("Open Piano Roll in a separate window (Ctrl+4)");
-    popOutBtn.setWantsKeyboardFocus(false);
+    popOutBtn.setWantsKeyboardFocus(true);
     popOutBtn.onClick = [this] {
         if (popOutCallback)
             popOutCallback();
@@ -1430,6 +1430,24 @@ void PianoRollComponent::paint(juce::Graphics& g)
     paintPianoKeys(g, keyGutterBounds);
     paintNoteGrid(g, gridBounds);
 
+    if (targetClip.get() == nullptr && !gridBounds.isEmpty()) {
+        auto empty = gridBounds.reduced(px(norma::core::space::s32)).withSizeKeepingCentre(
+            std::min(gridBounds.getWidth() - px(norma::core::space::s32 * 2.0f),
+                     px(norma::core::space::s48 * 6.0f)),
+            px(norma::core::space::s48 + norma::core::space::s16));
+        g.setColour(NormaLookAndFeel::colour(theme.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.drawFittedText("Select a MIDI region to edit",
+                         empty.removeFromTop(px(norma::core::font::lineHeight::lg)),
+                         juce::Justification::centred, 1);
+        empty.removeFromTop(px(norma::core::space::s4));
+        g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+        g.drawFittedText("Double-click a MIDI region in the arrange area.",
+                         empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
+                         juce::Justification::centredTop, 2);
+    }
+
     if (showVelocityLane && !velocityLaneBounds.isEmpty())
         paintVelocityLane(g, velocityLaneBounds);
 
@@ -1479,6 +1497,17 @@ void PianoRollComponent::paint(juce::Graphics& g)
     if (showVelocityLane && !velocityLaneBounds.isEmpty())
         playheadArea = playheadArea.getUnion(velocityLaneBounds);
     paintPlayhead(g, playheadArea);
+}
+
+void PianoRollComponent::paintOverChildren(juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    if (hasKeyboardFocus(true)) {
+        g.setColour(NormaLookAndFeel::colour(theme.line_ring));
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
+                               norma::core::radius::sm,
+                               norma::core::focus::width);
+    }
 }
 
 void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> area)
@@ -1821,13 +1850,13 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
-    // 2. Beat lines (line_edge @ 0.16) and Bar lines (line_edge @ 0.36)
+    // 2. Beat lines (line_divider) and Bar lines (line_edge)
     const double firstBeat = std::max(0.0, std::floor(scrollXBeats));
     for (double b = firstBeat; b <= visibleEndBeat; b += 1.0) {
         const float x = beatToX(b);
         const double barMod = std::fmod(b, beatsPerBar);
         const bool isBar = (std::abs(barMod) < 1.0e-4 || std::abs(barMod - beatsPerBar) < 1.0e-4);
-        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(isBar ? 0.36f : 0.16f));
+        g.setColour(NormaLookAndFeel::colour(isBar ? theme.line_edge : theme.line_divider));
         g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
     }
 
@@ -1866,7 +1895,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     const float dashes[2] = { norma::core::space::s4, norma::core::space::s2 };
                     juce::PathStrokeType(selected ? norma::core::focus::width : norma::core::border::width)
                         .createDashedStroke(dashedPath, outlinePath, dashes, 2);
-                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.text_disabled));
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.text_tertiary));
                     g.fillPath(dashedPath);
                 } else {
                     const auto velCol = velocityToColour(note->getVelocity(), daw);
@@ -1893,8 +1922,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     g.fillRect(velBar);
 
                     // Crisp edge contrast; selected notes gain 2px focus::width line_ring border
-                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : daw.velocity_onFill)
-                                    .withAlpha(selected ? 1.0f : 0.35f));
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : daw.velocity_onFill));
                     g.drawRoundedRectangle(rect.reduced(selected ? norma::core::border::width * 0.5f : 0.0f),
                                            norma::core::radius::xs,
                                            selected ? norma::core::focus::width : norma::core::border::width);
@@ -1920,8 +1948,8 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
-    // Restrained empty-state cue when no notes exist yet
-    if (!hasAnyNotes) {
+    // Restrained empty-state cue when the region exists but has no notes yet.
+    if (targetClip.get() != nullptr && !hasAnyNotes) {
         g.setFont(laf.makeFont(norma::core::text::meta));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         const auto hintRect = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));

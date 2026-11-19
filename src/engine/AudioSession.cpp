@@ -238,7 +238,7 @@ void AudioSession::seedStarterProject()
     edit->playInStopEnabled = false;
     edit->setCountInMode(te::Edit::CountIn::none);
 
-    // Track 0: Lead Vocal Audio Track (clean & ready to record immediately — no placeholder empty takes!)
+    // Track 0: Lead Vocal Audio Track (clean and ready to record immediately, with no placeholder empty takes!)
     if (auto* vocalTrack = audioTrackAt(*edit, 0)) {
         vocalTrack->setName("Audio 1 - Vocals");
         vocalTrack->state.setProperty("kantusTrackKind", "audio", nullptr);
@@ -709,7 +709,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
         return;
     }
 
-    // Starting recording: NEVER silently roll into the void — ensure at least one track is armed.
+    // Starting recording: NEVER silently roll into the void. Ensure at least one track is armed.
     if (projectController != nullptr) {
         bool anyArmed = false;
         for (auto* track : te::getAudioTracks(*edit)) {

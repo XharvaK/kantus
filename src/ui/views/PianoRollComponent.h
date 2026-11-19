@@ -56,6 +56,7 @@ public:
     std::function<void()> onNotesChanged;
 
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
 

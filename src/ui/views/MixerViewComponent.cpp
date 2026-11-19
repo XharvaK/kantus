@@ -56,7 +56,7 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto& t = laf.theme();
-        g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+        g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
         if (getNumChildComponents() == 0 && emptyMessage.isNotEmpty()) {
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
@@ -91,14 +91,14 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     // Unified bottom-dock tab controls (hidden until setDockedTabBar(true, ...))
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(true, juce::dontSendNotification);
-    dockMixerTabBtn.setWantsKeyboardFocus(false);
+    dockMixerTabBtn.setWantsKeyboardFocus(true);
     dockMixerTabBtn.setTooltip("Mixer Console (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     addChildComponent(dockMixerTabBtn);
 
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(false, juce::dontSendNotification);
-    dockPianoRollTabBtn.setWantsKeyboardFocus(false);
+    dockPianoRollTabBtn.setWantsKeyboardFocus(true);
     dockPianoRollTabBtn.setTooltip("Switch to Piano Roll Editor (P)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     dockPianoRollTabBtn.onClick = [this] {
@@ -109,7 +109,7 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
 
     auto setupFilterBtn = [this](juce::TextButton& btn, const juce::String& tip, TrackFilter filter) {
         btn.setClickingTogglesState(true);
-        btn.setWantsKeyboardFocus(false);
+        btn.setWantsKeyboardFocus(true);
         btn.setTooltip(tip);
         btn.onClick = [this, filter] { setActiveFilter(filter); };
         addAndMakeVisible(btn);
@@ -118,14 +118,14 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     setupFilterBtn(filterAllBtn, "Show all audio, MIDI, and bus channels", TrackFilter::all);
     setupFilterBtn(filterAudioBtn, "Show audio channels only", TrackFilter::audio);
     setupFilterBtn(filterMidiBtn, "Show MIDI and instrument channels only", TrackFilter::midi);
-    setupFilterBtn(filterBussesBtn, "Show Aux and Bus channels only", TrackFilter::busses);
+    setupFilterBtn(filterBusesBtn, "Show Aux and Bus channels only", TrackFilter::buses);
 
-    addAuxBusBtn.setWantsKeyboardFocus(false);
+    addAuxBusBtn.setWantsKeyboardFocus(true);
     addAuxBusBtn.setTooltip("Create a new Aux Bus return track");
     addAuxBusBtn.onClick = [this] { addAuxBusTrack(); };
     addAndMakeVisible(addAuxBusBtn);
 
-    popOutBtn.setWantsKeyboardFocus(false);
+    popOutBtn.setWantsKeyboardFocus(true);
     popOutBtn.setTooltip("Open Mixer in its own window (Ctrl+2)");
     popOutBtn.onClick = [this] {
         if (popOutCallback)
@@ -137,7 +137,7 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     stripsViewport.setViewedComponent(stripRack.get(), false);
     stripsViewport.setScrollBarsShown(false, true);
     stripsViewport.setScrollBarThickness(px(norma::core::space::s8));
-    stripsViewport.setWantsKeyboardFocus(false);
+    stripsViewport.setWantsKeyboardFocus(true);
     addAndMakeVisible(stripsViewport);
 
     masterStrip = std::make_unique<ChannelStripComponent>(*edit, pluginHost, projectController, laf, true);
@@ -273,7 +273,7 @@ void MixerViewComponent::updateFilterButtonStates()
     styleFilter(filterAllBtn, activeFilter == TrackFilter::all);
     styleFilter(filterAudioBtn, activeFilter == TrackFilter::audio);
     styleFilter(filterMidiBtn, activeFilter == TrackFilter::midi);
-    styleFilter(filterBussesBtn, activeFilter == TrackFilter::busses);
+    styleFilter(filterBusesBtn, activeFilter == TrackFilter::buses);
 }
 
 bool MixerViewComponent::matchesFilter(const te::AudioTrack& track) const
@@ -283,7 +283,7 @@ bool MixerViewComponent::matchesFilter(const te::AudioTrack& track) const
         case TrackFilter::all:    return true;
         case TrackFilter::audio:  return kind == ChannelStripComponent::TrackKind::audio;
         case TrackFilter::midi:   return kind == ChannelStripComponent::TrackKind::midi;
-        case TrackFilter::busses: return kind == ChannelStripComponent::TrackKind::bus;
+        case TrackFilter::buses: return kind == ChannelStripComponent::TrackKind::bus;
     }
     return true;
 }
@@ -392,8 +392,8 @@ void MixerViewComponent::refreshTracks()
     }
 
     switch (activeFilter) {
-        case TrackFilter::busses:
-            stripRack->setEmptyMessage(juce::String::fromUTF8("No Aux Busses yet \xe2\x80\x94 click + Aux Bus to create one"));
+        case TrackFilter::buses:
+            stripRack->setEmptyMessage("No Aux Buses yet. Click + Aux Bus to create one");
             break;
         case TrackFilter::midi:
             stripRack->setEmptyMessage("No MIDI tracks in this project");
@@ -515,12 +515,12 @@ void MixerViewComponent::resized()
     addAuxBusBtn.setBounds(bar.removeFromRight(auxW).withSizeKeepingCentre(auxW, ctrlSm));
     bar.removeFromRight(gap8);
 
-    // Filter buttons: [All | Audio | MIDI | Busses] centered in middle when docked, else left-aligned
+    // Filter buttons: [All | Audio | MIDI | Buses] centered in middle when docked, else left-aligned
     const int allW = px(norma::core::space::s48);
     const int audioW = px(norma::core::space::s48 + norma::core::space::s8);
     const int midiW = px(norma::core::space::s48 + norma::core::space::s4);
-    const int bussesW = px(norma::core::space::s48 + norma::core::space::s16);
-    const int filterGroupW = allW + audioW + midiW + bussesW + gap4 * 3;
+    const int busesW = px(norma::core::space::s48 + norma::core::space::s16);
+    const int filterGroupW = allW + audioW + midiW + busesW + gap4 * 3;
 
     auto filterArea = (dockedTabBarVisible && bar.getWidth() > filterGroupW)
                           ? bar.withSizeKeepingCentre(filterGroupW, ctrlSm)
@@ -532,7 +532,7 @@ void MixerViewComponent::resized()
     filterArea.removeFromLeft(gap4);
     filterMidiBtn.setBounds(filterArea.removeFromLeft(midiW).withSizeKeepingCentre(midiW, ctrlSm));
     filterArea.removeFromLeft(gap4);
-    filterBussesBtn.setBounds(filterArea.removeFromLeft(bussesW).withSizeKeepingCentre(bussesW, ctrlSm));
+    filterBusesBtn.setBounds(filterArea.removeFromLeft(busesW).withSizeKeepingCentre(busesW, ctrlSm));
 
     // Main mixer body
     auto body = area.reduced(gap12, gap8);
@@ -557,12 +557,12 @@ void MixerViewComponent::paint(juce::Graphics& g)
 
     // Optional vertical divider between dock tabs and filter controls
     if (!dockTabDividerBounds.isEmpty()) {
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
         g.fillRect(dockTabDividerBounds);
     }
 
     // Header separator line
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.fillRect(headerBounds.getX(),
                headerBounds.getBottom() - px(norma::core::border::width),
                headerBounds.getWidth(),
@@ -570,7 +570,7 @@ void MixerViewComponent::paint(juce::Graphics& g)
 
     // Divider between scrollable track rack and pinned Stereo Out master strip
     if (!masterDividerBounds.isEmpty()) {
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
         g.fillRect(masterDividerBounds);
     }
 }
