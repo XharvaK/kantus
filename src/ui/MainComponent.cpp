@@ -1414,8 +1414,7 @@ void MainComponent::requestApplicationQuit()
 
     if (!safety.isDirty()) {
         safety.markSessionClean();
-        if (auto* app = juce::JUCEApplication::getInstance())
-            app->quit();
+        performApplicationQuit();
         return;
     }
 
@@ -1441,15 +1440,30 @@ void MainComponent::requestApplicationQuit()
                 if (safeThis == nullptr)
                     return;
                 safeThis->session.getSessionSafety().markSessionClean();
-                if (auto* app = juce::JUCEApplication::getInstance())
-                    app->quit();
+                safeThis->performApplicationQuit();
             });
         } else if (result == 2) {
             safeThis->session.getSessionSafety().discardUnsavedChanges();
-            if (auto* app = juce::JUCEApplication::getInstance())
-                app->quit();
+            safeThis->performApplicationQuit();
         }
     });
+}
+
+void MainComponent::performApplicationQuit()
+{
+    if (applicationQuitAction != nullptr) {
+        applicationQuitAction();
+        return;
+    }
+
+    if (auto* app = juce::JUCEApplication::getInstance())
+        app->quit();
+}
+
+void MainComponent::noteDialogRequest(const juce::String& requestId)
+{
+    if (!dialogRequests.contains(requestId))
+        dialogRequests.add(requestId);
 }
 
 void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
