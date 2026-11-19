@@ -909,6 +909,20 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onEditChanged = [this] {
         syncFromSession();
+        updateWindowTitle();
+    };
+    arrangeView->onCycleToggleRequested = [this] {
+        session.toggleCycle();
+        syncFromSession();
+    };
+    arrangeView->onCycleRangeChanged = [this](double startBeat, double endBeat, std::optional<bool> enabled) {
+        auto args = std::make_unique<juce::DynamicObject>();
+        args->setProperty("startBeat", startBeat);
+        args->setProperty("endBeat", endBeat);
+        if (enabled.has_value())
+            args->setProperty("enabled", *enabled);
+        CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(args.release()));
+        syncFromSession();
     };
     addAndMakeVisible(*arrangeView);
 

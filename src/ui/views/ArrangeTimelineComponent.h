@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/CycleStripModel.h"
 #include "engine/ProjectController.h"
 #include "ui/NormaLookAndFeel.h"
 
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -37,6 +39,8 @@ public:
     std::function<void(te::Clip*)> onClipDoubleClicked;
     std::function<void()> onEditChanged;
     std::function<void()> onTrackValueChanged;
+    std::function<void()> onCycleToggleRequested;
+    std::function<void(double startBeat, double endBeat, std::optional<bool> enabled)> onCycleRangeChanged;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
@@ -219,6 +223,10 @@ private:
     double getTotalTimelineBeats() const;
     int getTotalContentHeight() const noexcept;
     double getTimeSigBeatsPerBar() const;
+    CycleStripModel::Geometry makeCycleStripGeometry() const noexcept;
+    CycleStripModel::CycleState currentCycleState() const;
+    void applyCycleRangeBeats(double startBeat, double endBeat, std::optional<bool> enabled);
+    void requestCycleToggle();
 
     // Row, widget & meter management
     void rebuildRows();
@@ -425,7 +433,7 @@ private:
     bool dragTransactionOpened = false;
     bool dragIsAltDuplicate = false;
     bool altDuplicateCreated = false;
-    te::TimeRange initialLoopRange;
+    CycleStripModel::CycleState initialCycleState;
     te::EditItemID activeClipId;
     te::EditItemID activeTrackId;
     int activeTakeIndex = -1;

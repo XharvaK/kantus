@@ -1,5 +1,6 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
+#include "engine/CycleController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
@@ -888,11 +889,7 @@ void ArrangeTimelineComponent::setCycleToSelection()
     }
 
     if (maxBeat > minBeat + kBeatEpsilon) {
-        edit->getTransport().setLoopRange({
-            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(minBeat)),
-            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(maxBeat))
-        });
-        edit->getTransport().looping = true;
+        applyCycleRangeBeats(minBeat, std::max(minBeat + CycleStripModel::kMinRangeBeats, maxBeat), true);
         repaint();
     }
 }
@@ -1967,7 +1964,7 @@ void ArrangeTimelineComponent::showRulerContextMenu(juce::Point<int> screenPos)
         if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
             return;
         if (result == 1) {
-            safeThis->edit->getTransport().looping = !safeThis->edit->getTransport().looping.get();
+            safeThis->requestCycleToggle();
             safeThis->repaint();
         } else if (result == 2) {
             safeThis->setCycleToSelection();
@@ -3918,38 +3915,34 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
     // 1. Two-Band Ruler interactions: upper Cycle Strip vs lower Bar/Beat Scrub Strip
     if (rulerBounds.contains(pos)) {
-        const bool inCycleStrip = pos.y < rulerBounds.getY() + px(kCycleStripH);
-        if (inCycleStrip) {
-            const auto loopRange = edit->getTransport().getLoopRange();
-            if (loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
-                const double loopStartB = edit->tempoSequence.toBeats(loopRange.getStart()).inBeats();
-                const double loopEndB = edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats();
-                const float lx1 = beatToX(loopStartB);
-                const float lx2 = beatToX(loopEndB);
-                initialLoopRange = loopRange;
+        const auto cycleState = currentCycleState();
+        const auto hit = CycleStripModel::hitTest(
+            static_cast<float>(pos.x), static_cast<float>(pos.y), makeCycleStripGeometry(), cycleState);
+        const auto action = CycleStripModel::actionForPointerDown(hit);
 
-                if (std::abs(static_cast<float>(pos.x) - lx1) <= kHandleZone) {
-                    dragMode = DragMode::cycleResizeLeft;
-                    return;
-                }
-                if (std::abs(static_cast<float>(pos.x) - lx2) <= kHandleZone) {
-                    dragMode = DragMode::cycleResizeRight;
-                    return;
-                }
-                if (static_cast<float>(pos.x) > lx1 && static_cast<float>(pos.x) < lx2) {
-                    dragMode = DragMode::cycleMove;
-                    return;
-                }
-            }
-
-            // Empty upper Cycle Strip -> draw a brand-new Cycle range
-            dragStartBeat = snapBeat(dragStartBeat, ignoreSnap);
-            dragCurrentBeat = dragStartBeat;
+        if (action == CycleStripModel::Action::resizeLeft) {
+            initialCycleState = cycleState;
+            dragMode = DragMode::cycleResizeLeft;
+            return;
+        }
+        if (action == CycleStripModel::Action::resizeRight) {
+            initialCycleState = cycleState;
+            dragMode = DragMode::cycleResizeRight;
+            return;
+        }
+        if (action == CycleStripModel::Action::move) {
+            initialCycleState = cycleState;
+            dragMode = DragMode::cycleMove;
+            return;
+        }
+        if (action == CycleStripModel::Action::create) {
+            initialCycleState = cycleState;
+            dragCurrentBeat = snapBeat(dragStartBeat, ignoreSnap);
             dragMode = DragMode::cycleCreate;
             return;
         }
 
-        // Lower Bar/Beat Strip -> playhead scrub (never hijacked by Cycle strip)
+        // Lower Bar/Beat Strip: playhead scrub (never hijacked by Cycle strip)
         const double targetBeat = snapBeat(dragStartBeat, ignoreSnap);
         edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetBeat)));
         dragMode = DragMode::scrubPlayhead;
@@ -4264,14 +4257,21 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
         }
         case DragMode::cycleCreate: {
             dragCurrentBeat = snappedBeat;
-            const double cStart = std::min(dragStartBeat, dragCurrentBeat);
-            const double cEnd = std::max(dragStartBeat, dragCurrentBeat);
-            if (cEnd - cStart >= kMinClipBeats) {
-                edit->getTransport().setLoopRange({
-                    edit->tempoSequence.toTime(te::BeatPosition::fromBeats(cStart)),
-                    edit->tempoSequence.toTime(te::BeatPosition::fromBeats(cEnd))
-                });
-                edit->getTransport().looping = true;
+            const double startSnapped = snapBeat(dragStartBeat, ignoreSnap);
+            const auto update = CycleStripModel::resolveDrag(
+                CycleStripModel::Action::create,
+                static_cast<float>(dragStartPos.x),
+                static_cast<float>(pos.x),
+                startSnapped,
+                snappedBeat,
+                0.0,
+                makeCycleStripGeometry(),
+                initialCycleState);
+            if (update.shouldApplyRange) {
+                applyCycleRangeBeats(
+                    update.startBeat,
+                    update.endBeat,
+                    update.shouldEnableCycle ? std::optional<bool>(true) : std::nullopt);
             }
             repaint();
             break;
@@ -4280,34 +4280,47 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             if (!dragDidMove)
                 break;
             const double deltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
-            const auto initStartB = edit->tempoSequence.toBeats(initialLoopRange.getStart()).inBeats();
-            const auto initEndB = edit->tempoSequence.toBeats(initialLoopRange.getEnd()).inBeats();
-            const double lenB = std::max(kMinClipBeats, initEndB - initStartB);
-            const double newStartB = std::max(0.0, initStartB + deltaB);
-            edit->getTransport().setLoopRange({
-                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB)),
-                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB + lenB))
-            });
+            const auto update = CycleStripModel::resolveDrag(
+                CycleStripModel::Action::move,
+                static_cast<float>(dragStartPos.x),
+                static_cast<float>(pos.x),
+                0.0,
+                0.0,
+                deltaB,
+                makeCycleStripGeometry(),
+                initialCycleState);
+            if (update.shouldApplyRange)
+                applyCycleRangeBeats(update.startBeat, update.endBeat, std::nullopt);
             repaint();
             break;
         }
         case DragMode::cycleResizeLeft: {
-            const double endB = edit->tempoSequence.toBeats(initialLoopRange.getEnd()).inBeats();
-            const double newStartB = std::clamp(snappedBeat, 0.0, std::max(0.0, endB - kMinClipBeats));
-            edit->getTransport().setLoopRange({
-                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB)),
-                initialLoopRange.getEnd()
-            });
+            const auto update = CycleStripModel::resolveDrag(
+                CycleStripModel::Action::resizeLeft,
+                static_cast<float>(dragStartPos.x),
+                static_cast<float>(pos.x),
+                0.0,
+                snappedBeat,
+                0.0,
+                makeCycleStripGeometry(),
+                initialCycleState);
+            if (update.shouldApplyRange)
+                applyCycleRangeBeats(update.startBeat, update.endBeat, std::nullopt);
             repaint();
             break;
         }
         case DragMode::cycleResizeRight: {
-            const double startB = edit->tempoSequence.toBeats(initialLoopRange.getStart()).inBeats();
-            const double newEndB = std::max(startB + kMinClipBeats, snappedBeat);
-            edit->getTransport().setLoopRange({
-                initialLoopRange.getStart(),
-                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newEndB))
-            });
+            const auto update = CycleStripModel::resolveDrag(
+                CycleStripModel::Action::resizeRight,
+                static_cast<float>(dragStartPos.x),
+                static_cast<float>(pos.x),
+                0.0,
+                snappedBeat,
+                0.0,
+                makeCycleStripGeometry(),
+                initialCycleState);
+            if (update.shouldApplyRange)
+                applyCycleRangeBeats(update.startBeat, update.endBeat, std::nullopt);
             repaint();
             break;
         }
@@ -4662,9 +4675,13 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
         return;
     }
 
-    if (finishedMode == DragMode::cycleMove && !didMove) {
-        // Single-clicking Cycle bar without dragging toggles Cycle on/off
-        edit->getTransport().looping = !edit->getTransport().looping.get();
+    if (finishedMode == DragMode::cycleMove || finishedMode == DragMode::cycleCreate) {
+        const auto action = (finishedMode == DragMode::cycleMove)
+                                ? CycleStripModel::Action::move
+                                : CycleStripModel::Action::create;
+        const auto clickRes = CycleStripModel::resolveClick(action, didMove, currentCycleState());
+        if (clickRes.shouldToggle)
+            requestCycleToggle();
     } else if (finishedMode == DragMode::quickSwipeComp && controller != nullptr) {
         if (auto* audioTrack = te::findAudioTrackForID(*edit, activeTrackId)) {
             double swStart = std::min(dragStartBeat, dragCurrentBeat);
@@ -4769,32 +4786,31 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
     juce::MouseCursor::StandardCursorType cursor = juce::MouseCursor::NormalCursor;
 
     if (rulerBounds.contains(pos)) {
-        const bool inCycleStrip = pos.y < rulerBounds.getY() + px(kCycleStripH);
-        if (inCycleStrip) {
-            const auto loopRange = edit->getTransport().getLoopRange();
-            if (loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
-                const float lx1 = beatToX(edit->tempoSequence.toBeats(loopRange.getStart()).inBeats());
-                const float lx2 = beatToX(edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats());
-                if (std::abs(static_cast<float>(pos.x) - lx1) <= kHandleZone) {
-                    hoverTarget = HoverTarget::rulerCycleLeft;
-                    cursor = juce::MouseCursor::LeftRightResizeCursor;
-                } else if (std::abs(static_cast<float>(pos.x) - lx2) <= kHandleZone) {
-                    hoverTarget = HoverTarget::rulerCycleRight;
-                    cursor = juce::MouseCursor::LeftRightResizeCursor;
-                } else if (static_cast<float>(pos.x) > lx1 && static_cast<float>(pos.x) < lx2) {
-                    hoverTarget = HoverTarget::rulerCycleBody;
-                    cursor = juce::MouseCursor::DraggingHandCursor;
-                } else {
-                    hoverTarget = HoverTarget::rulerCycleStripEmpty;
-                    cursor = juce::MouseCursor::CrosshairCursor;
-                }
-            } else {
+        const auto hit = CycleStripModel::hitTest(
+            static_cast<float>(pos.x), static_cast<float>(pos.y), makeCycleStripGeometry(), currentCycleState());
+        switch (hit) {
+            case CycleStripModel::HitZone::pillLeftEdge:
+                hoverTarget = HoverTarget::rulerCycleLeft;
+                cursor = juce::MouseCursor::LeftRightResizeCursor;
+                break;
+            case CycleStripModel::HitZone::pillRightEdge:
+                hoverTarget = HoverTarget::rulerCycleRight;
+                cursor = juce::MouseCursor::LeftRightResizeCursor;
+                break;
+            case CycleStripModel::HitZone::pillBody:
+                hoverTarget = HoverTarget::rulerCycleBody;
+                cursor = juce::MouseCursor::DraggingHandCursor;
+                break;
+            case CycleStripModel::HitZone::emptyStrip:
                 hoverTarget = HoverTarget::rulerCycleStripEmpty;
                 cursor = juce::MouseCursor::CrosshairCursor;
-            }
-        } else {
-            hoverTarget = HoverTarget::rulerScrub;
-            cursor = juce::MouseCursor::PointingHandCursor;
+                break;
+            case CycleStripModel::HitZone::lowerScrub:
+                hoverTarget = HoverTarget::rulerScrub;
+                cursor = juce::MouseCursor::PointingHandCursor;
+                break;
+            case CycleStripModel::HitZone::none:
+                break;
         }
     } else if (timelineBounds.contains(pos)) {
         const auto* row = findRowAtTimelineY(pos.y);
@@ -5119,6 +5135,62 @@ void ArrangeTimelineComponent::timerCallback()
         repaint();
 }
 
+CycleStripModel::Geometry ArrangeTimelineComponent::makeCycleStripGeometry() const noexcept
+{
+    CycleStripModel::Geometry geom;
+    geom.rulerY = static_cast<float>(rulerBounds.getY());
+    geom.cycleStripHeight = static_cast<float>(px(kCycleStripH));
+    geom.rulerBottomY = static_cast<float>(rulerBounds.getBottom() - px(kTempoLaneH) - px(kSignatureLaneH));
+    geom.timelineOriginX = static_cast<float>(timelineBounds.getX());
+    geom.scrollBeats = scrollBeats;
+    geom.pixelsPerBeat = std::max(1.0, pixelsPerBeat);
+    geom.handleZonePx = kHandleZone;
+    geom.clickMoveThresholdPx = static_cast<float>(px(kSpace2));
+    return geom;
+}
+
+CycleStripModel::CycleState ArrangeTimelineComponent::currentCycleState() const
+{
+    CycleStripModel::CycleState state;
+    if (edit == nullptr)
+        return state;
+
+    const auto& transport = edit->getTransport();
+    const auto loopRange = transport.getLoopRange();
+    state.enabled = transport.looping.get();
+    if (loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
+        state.startBeat = edit->tempoSequence.toBeats(loopRange.getStart()).inBeats();
+        state.endBeat = edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats();
+    }
+    return state;
+}
+
+void ArrangeTimelineComponent::applyCycleRangeBeats(double startBeat,
+                                                    double endBeat,
+                                                    std::optional<bool> enabled)
+{
+    if (onCycleRangeChanged) {
+        onCycleRangeChanged(startBeat, endBeat, enabled);
+        return;
+    }
+
+    if (edit != nullptr)
+        CycleController::setRange(*edit, nullptr, startBeat, endBeat, enabled);
+}
+
+void ArrangeTimelineComponent::requestCycleToggle()
+{
+    if (onCycleToggleRequested) {
+        onCycleToggleRequested();
+        return;
+    }
+
+    if (edit != nullptr) {
+        auto& transport = edit->getTransport();
+        transport.looping = !transport.looping.get();
+    }
+}
+
 //==================================================================================================
 // Tempo and time signature lanes
 //==================================================================================================
@@ -5129,8 +5201,7 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTempoLaneBounds() const
 
     auto area = rulerBounds;
     area.removeFromBottom(px(kSignatureLaneH));
-    area.removeFromBottom(px(kTempoLaneH));
-    return area;
+    return area.removeFromBottom(px(kTempoLaneH));
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getSignatureLaneBounds() const
