@@ -1896,13 +1896,15 @@ void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area
         const float dotSize = norma::core::space::s6;
         const float dotY = pill.getCentreY() - dotSize * 0.5f;
         const float dotX = pill.getX() + norma::core::space::s8;
-        g.setColour(NormaLookAndFeel::colour(session.isUsingAsio() ? t.status_done : t.status_working));
+        const bool hasDevice = session.getJuceDeviceManager().getCurrentAudioDevice() != nullptr;
+        g.setColour(NormaLookAndFeel::colour(hasDevice ? t.status_done : t.status_failed));
         g.fillEllipse(dotX, dotY, dotSize, dotSize);
 
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::label));
         auto textArea = devicePillBounds.withTrimmedLeft(px(norma::core::space::s20)).reduced(px(norma::core::space::s4), 0);
-        g.drawFittedText(session.getActiveDeviceSummary(), textArea, juce::Justification::centredLeft, 1);
+        g.drawFittedText(hasDevice ? session.getActiveDeviceSummary() : "No audio device",
+                         textArea, juce::Justification::centredLeft, 1);
     }
 }
 
