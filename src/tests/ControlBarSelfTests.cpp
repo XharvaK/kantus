@@ -256,10 +256,12 @@ void runControlBarSelfTests(AudioSession& session,
         const auto a = Model::splitBeats("1 1 1 001");
         const auto b = Model::splitBeats("12 3 2 120");
         const auto c = Model::splitBeats("123 4 4 239");
+        const auto padded = Model::splitBeats("002 4 2 219");
         check("ControlBar_LcdFormatting",
               a.barPadding == "00" && a.bar == "1" && a.beat == "1" && a.division == "1" && a.tick == "001"
                   && b.barPadding == "0" && b.bar == "12" && b.beat == "3"
                   && c.barPadding.isEmpty() && c.bar == "123" && c.tick == "239"
+                  && padded.barPadding == "00" && padded.bar == "2" && padded.beat == "4"
                   && Model::formatTime(0.0) == "0:00:00.000"
                   && Model::formatTime(75.25) == "0:01:15.250"
                   && Model::formatTime(3725.5) == "1:02:05.500");
