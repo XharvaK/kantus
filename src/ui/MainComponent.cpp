@@ -255,7 +255,7 @@ public:
         area.removeFromTop(px(norma::core::space::s8));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText("Windows vocal and MIDI workstation\nBuilt on JUCE 8, Tracktion Engine and the Norma design system",
+        g.drawFittedText("Windows vocal and MIDI workstation\nBuilt on JUCE 9.0.5, Tracktion Engine and the Norma design system",
                          area, juce::Justification::topLeft, 3);
     }
 
