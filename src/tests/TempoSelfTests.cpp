@@ -608,6 +608,12 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
               barsBeats.bars == 16
                   && barsBeats.getWholeBeats() == 2
                   && barsBeats.numerator == 3);
+
+        check("Display: the readout string matches the bar map",
+              tempoGrid::formatBarsBeatsTicks(edit.tempoSequence, 64.0) == "017 1 1 001"
+                  && tempoGrid::formatBarsBeatsTicks(edit.tempoSequence, 66.0) == "017 3 1 001"
+                  && tempoGrid::formatBarsBeatsTicks(edit.tempoSequence, 112.0) == "033 1 1 001"
+                  && tempoGrid::formatBarsBeatsTicks(edit.tempoSequence, 66.5) == "017 3 3 001");
     }
 
     //==========================================================================

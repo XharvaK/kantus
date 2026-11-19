@@ -59,6 +59,10 @@ public:
     void setTrackInputPeak(int trackIndex, float peak);
     void setEdit(te::Edit& newEdit);
 
+    /** Tempo and signature lane support (add, move, delete change points). */
+    void addTempoChangeAtPlayhead();
+    void addSignatureChangeAtPlayhead();
+
     // Logic Pro editing & menu commands
     void copySelection();
     void cutSelection();
@@ -165,7 +169,9 @@ private:
         rubberBandSelect,
         marqueeRange,
         quickSwipeComp,
-        automationPoint
+        automationPoint,
+        tempoLaneMove,
+        signatureLaneMove
     };
 
     enum class HoverTarget {
@@ -250,8 +256,10 @@ private:
 
     // Painting helpers
     void paintTopToolbarAndRuler(juce::Graphics& g);
-    void paintTrackHeaders(juce::Graphics& g);
-    void paintTimelineCanvas(juce::Graphics& g);
+    void paintTempoAndSignatureLanes(juce::Graphics& g,
+                                     juce::Rectangle<int> tempoLane,
+                                     juce::Rectangle<int> signatureLane);
+    void paintTrackHeaders(juce::Graphics& g);    void paintTimelineCanvas(juce::Graphics& g);
     void paintTrackLaneBackground(juce::Graphics& g,
                                   const DisplayRow& row,
                                   juce::Rectangle<int> laneRect,
@@ -298,6 +306,21 @@ private:
     // Header host mouse forwarding
     void handleHeaderMouseDown(const juce::MouseEvent& event);
     void handleHeaderMouseDoubleClick(const juce::MouseEvent& event);
+
+    // Tempo / signature lanes
+    juce::Rectangle<int> getTempoLaneBounds() const;
+    juce::Rectangle<int> getSignatureLaneBounds() const;
+    int hitTestTempoPoint(juce::Point<int> pos) const;
+    int hitTestSignaturePoint(juce::Point<int> pos) const;
+    bool handleTempoLaneMouseDown(const juce::MouseEvent& event);
+    void handleTempoLaneDoubleClick(const juce::MouseEvent& event);
+    void showTempoPointMenu(int index, juce::Point<int> screenPos);
+    void showSignaturePointMenu(int index, juce::Point<int> screenPos);
+    void showMapLaneMenu(bool tempoLane, double beat, juce::Point<int> screenPos);
+    void beginMapValueEdit(bool tempo, int index, juce::Rectangle<int> anchor);
+    void commitMapValueEdit(bool apply);
+    void addTempoChangeAtBeat(double beat);
+    void addSignatureChangeAtBeat(double beat);
 
     // Automation hit testing
     int hitTestAutomationPoint(te::AutomationCurve& curve,
@@ -408,6 +431,14 @@ private:
     int activeAutomationPointIndex = -1;
     float activeAutomationValue = 0.0f;
     std::vector<InitialClipDragState> initialClipStates;
+
+    // Tempo / signature lane state
+    int dragMapPointIndex = -1;
+    int hoverMapPointIndex = -1;
+    bool hoverMapPointIsTempo = true;
+    std::unique_ptr<juce::TextEditor> mapValueEditor;
+    bool mapEditorIsTempo = true;
+    int mapEditorPointIndex = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ArrangeTimelineComponent)
 };

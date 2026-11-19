@@ -221,6 +221,28 @@ int TempoMapController::findSignatureIndexAtBeat(double beat) const
     return findSignatureIndexAtBeatInternal(beat);
 }
 
+int TempoMapController::getGoverningTempoIndexAtBeat(double beat) const
+{
+    const int count = edit.tempoSequence.getNumTempos();
+    for (int i = count; --i >= 0;)
+        if (auto* tempo = edit.tempoSequence.getTempo(i))
+            if (tempo->getStartBeat().inBeats() <= beat + kBeatEpsilon)
+                return i;
+
+    return count > 0 ? 0 : -1;
+}
+
+int TempoMapController::getGoverningSignatureIndexAtBeat(double beat) const
+{
+    const int count = edit.tempoSequence.getNumTimeSigs();
+    for (int i = count; --i >= 0;)
+        if (auto* sig = edit.tempoSequence.getTimeSig(i))
+            if (sig->getStartBeat().inBeats() <= beat + kBeatEpsilon)
+                return i;
+
+    return count > 0 ? 0 : -1;
+}
+
 int TempoMapController::findTempoIndexAtBeatInternal(double beat) const
 {
     const int count = edit.tempoSequence.getNumTempos();

@@ -66,5 +66,11 @@ std::vector<GridTick> buildTicks(const te::TempoSequence&,
                                  double divisionBeats,
                                  int maxTicks = 16384);
 
+/**
+    Formats a beat position as "BBB b d TTT" (bar, beat, division, tick) using the
+    exact bar map, so the readout never disagrees with the ruler at a bar line.
+*/
+juce::String formatBarsBeatsTicks(const te::TempoSequence&, double beat);
+
 } // namespace tempoGrid
 } // namespace kantus

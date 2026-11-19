@@ -118,6 +118,11 @@ public:
     /** Returns the signature point index whose position equals the beat, or -1. */
     int findSignatureIndexAtBeat(double beat) const;
 
+    /** Returns the tempo point index that governs the beat (last point at or before it). */
+    int getGoverningTempoIndexAtBeat(double beat) const;
+    /** Returns the signature point index that governs the beat. */
+    int getGoverningSignatureIndexAtBeat(double beat) const;
+
     //==============================================================================
     // Commands. Each one opens a single named undo transaction on success.
     Result setTempoAtBeat(double beat, double bpm, float curve = kStepCurve);

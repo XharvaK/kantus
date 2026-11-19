@@ -6,6 +6,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
 #include <algorithm>
@@ -877,15 +878,8 @@ void AudioSession::getTimeSignature(int& numerator, int& denominator) const
 juce::String AudioSession::getBarsBeatsTicksString() const
 {
     const auto pos = edit->getTransport().getPosition();
-    const auto bb = edit->tempoSequence.toBarsAndBeats(pos);
-    const int bar = std::max(1, bb.bars + 1);
-    const int beat = std::max(1, bb.getWholeBeats() + 1);
-    const double frac = std::clamp(bb.getFractionalBeats().inBeats(), 0.0, 0.9999);
-    const int div = std::clamp(static_cast<int>(frac * 4.0) + 1, 1, 4);
-    const double divFrac = (frac * 4.0) - static_cast<double>(div - 1);
-    const int tick = std::clamp(static_cast<int>(divFrac * 240.0) + 1, 1, 240);
-
-    return juce::String::formatted("%03d %d %d %03d", bar, beat, div, tick);
+    const double beat = edit->tempoSequence.toBeats(pos).inBeats();
+    return tempoGrid::formatBarsBeatsTicks(edit->tempoSequence, beat);
 }
 
 bool AudioSession::isTrackArmed(int trackIndex) const

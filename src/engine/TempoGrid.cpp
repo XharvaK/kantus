@@ -266,4 +266,23 @@ std::vector<GridTick> buildTicks(const te::TempoSequence& sequence,
     return ticks;
 }
 
+juce::String formatBarsBeatsTicks(const te::TempoSequence& sequence, double beat)
+{
+    const double clamped = std::max(0.0, beat);
+    const auto segments = buildSegments(sequence);
+    const auto position = barPositionForBeat(segments, clamped);
+
+    const double within = std::max(0.0, clamped - position.startBeat + kBeatEpsilon * 0.5);
+    const int wholeBeats = static_cast<int>(std::floor(within));
+    const double fractional = within - static_cast<double>(wholeBeats);
+
+    const int bar = std::max(1, position.barNumber);
+    const int beatInBar = wholeBeats + 1;
+    const int division = std::clamp(static_cast<int>(fractional * 4.0) + 1, 1, 4);
+    const double divisionFraction = (fractional * 4.0) - static_cast<double>(division - 1);
+    const int tick = std::clamp(static_cast<int>(divisionFraction * 240.0) + 1, 1, 240);
+
+    return juce::String::formatted("%03d %d %d %03d", bar, beatInBar, division, tick);
+}
+
 } // namespace kantus::tempoGrid
