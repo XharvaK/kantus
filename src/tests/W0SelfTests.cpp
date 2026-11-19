@@ -876,6 +876,14 @@ void runW0SelfTests(AudioSession& session,
     }
 
     //==============================================================================
+    // Item 15: the stack notes must match the pinned JUCE version.
+    {
+        const bool stillJuce8 = fileContains("AGENTS.md", "JUCE 8");
+        const bool saysJuce9 = fileContains("AGENTS.md", "JUCE 9.0.5");
+        check("Docs_JuceVersionMatchesPinnedDependency", !stillJuce8 && saysJuce9);
+    }
+
+    //==============================================================================
     // Item 14: export range, peak normalize and TPDF dither.
     {
         const juce::File tone = testRoot.getChildFile("ExportTone.wav");
