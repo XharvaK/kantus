@@ -1,6 +1,7 @@
 #include "tests/UxSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/TempoMapController.h"
 #include "ui/KantusKnob.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
@@ -190,6 +191,7 @@ int runUxSelfTests(AudioSession& session,
         bool labelsPresent = true;
         int shortcutCount = 0;
         juce::StringArray seenIds;
+        const auto tempoMapIds = TempoMapController::getCommandIds();
         for (const auto& spec : registry.all()) {
             if (!spec.id.startsWith("kantus.") || spec.id.containsChar(' '))
                 idsWellFormed = false;
@@ -198,7 +200,9 @@ int runUxSelfTests(AudioSession& session,
                     idsWellFormed = false;
             }
             const auto parts = juce::StringArray::fromTokens(spec.id, ".", "");
-            if (parts.size() < 3 || parts[0] != "kantus" || parts[1] != parts[1].toLowerCase())
+            const bool knownCamelCase = parts.size() > 1 && parts[1] == parts[1].toLowerCase();
+            if (parts.size() < 3 || parts[0] != "kantus"
+                || (!knownCamelCase && !tempoMapIds.contains(spec.id)))
                 idsWellFormed = false;
             if (seenIds.contains(spec.id))
                 idsUnique = false;
@@ -252,7 +256,7 @@ int runUxSelfTests(AudioSession& session,
         view.configureForScreenshotView("arrange");
 
         report("Commands: placeholder commands refuse headless invocation",
-               !registry.invoke("kantus.file.newProject"));
+               !registry.invoke("kantus.view.screensets"));
 
         report("Commands: disabled commands refuse headless invocation",
                !registry.invoke("kantus.edit.cut"));

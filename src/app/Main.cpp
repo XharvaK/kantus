@@ -7,6 +7,7 @@
 #include "engine/ProjectController.h"
 #include "tests/TempoSelfTests.h"
 #include "tests/SessionSafetySelfTests.h"
+#include "tests/CommandWiringSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "ui/MainComponent.h"
@@ -349,6 +350,9 @@ int runHeadlessSelfTest()
     kantus::tests::runUxSelfTests(session, check);
     kantus::tests::runUiSelfTests(check);
 
+    // 9. W3b command wiring (runs last: New Project resets the session)
+    kantus::tests::runCommandWiringSelfTests(session, check);
+
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
@@ -448,6 +452,8 @@ public:
     {
         if (mainWindow != nullptr)
             if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent())) {
+                if (content->getCommandRegistry().invoke("kantus.file.quit"))
+                    return;
                 content->requestApplicationQuit();
                 return;
             }
@@ -482,6 +488,8 @@ public:
         {
             // The workspace owns the unsaved changes prompt (Save / Do not save / Cancel).
             if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent())) {
+                if (content->getCommandRegistry().invoke("kantus.file.quit"))
+                    return;
                 content->requestApplicationQuit();
                 return;
             }

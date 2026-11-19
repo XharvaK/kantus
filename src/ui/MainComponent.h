@@ -52,8 +52,17 @@ public:
     void openPluginEditor(te::Plugin& plugin);
 
     void saveProjectInteractive();
+    void saveProjectAsInteractive();
     void openProjectInteractive();
     void exportWavInteractive();
+
+    /** Headless harness: records native dialog requests instead of opening windows. */
+    void setHeadlessDialogMode(bool shouldSuppressDialogs) { headlessDialogMode = shouldSuppressDialogs; }
+    bool hasDialogRequest(const juce::String& requestId) const { return dialogRequests.contains(requestId); }
+    void clearDialogRequests() { dialogRequests.clear(); }
+
+    /** Replaces the final application quit so a host or a test can intercept it. */
+    void setApplicationQuitAction(std::function<void()> action) { applicationQuitAction = std::move(action); }
 
     /** Offers to recover an autosave left behind by a previous, unclean session. */
     void checkForRecoveryOnStartup();
@@ -76,6 +85,16 @@ public:
     bool isInspectorVisible() const noexcept { return showInspector; }
     bool isMixerVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::mixer; }
     bool isPianoRollVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::editor; }
+    bool isAutomationVisible() const noexcept {
+        return arrangeView != nullptr && arrangeView->isAutomationVisible();
+    }
+    bool isLcdEditing() const noexcept { return lcdEditor != nullptr; }
+    bool isLcdEditingTempo() const noexcept {
+        return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo;
+    }
+    bool isLcdEditingTimeSignature() const noexcept {
+        return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature;
+    }
     int getVisibleLibraryPatchCount() const noexcept { return static_cast<int>(visibleLibraryPatches.size()); }
     juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
 
@@ -104,6 +123,7 @@ private:
     void installShortcutGuard(juce::Component& root);
 
     void chooseAndOpenProject();
+    void promptForSaveTarget(std::function<void(const juce::File&)> onChosen);
     void saveProjectThen(std::function<void()> onSuccess);
     void performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess);
     void confirmDiscardChanges(const juce::String& actionLabel, std::function<void()> onProceed);
@@ -112,6 +132,8 @@ private:
     void updateWindowTitle();
     juce::String getProjectDisplayName() const;
     void showSaveFailure(const juce::File& target);
+    void noteDialogRequest(const juce::String& requestId);
+    void performApplicationQuit();
 
     void paintControlBar(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area);
@@ -212,6 +234,9 @@ private:
     juce::int64 lastSafetyTickMs = 0;
     bool quitPromptActive = false;
     bool recoveryPromptActive = false;
+    bool headlessDialogMode = false;
+    juce::StringArray dialogRequests;
+    std::function<void()> applicationQuitAction;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

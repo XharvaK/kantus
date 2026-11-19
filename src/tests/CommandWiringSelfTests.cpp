@@ -1,0 +1,349 @@
+#include "tests/CommandWiringSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
+#include "engine/TempoMapController.h"
+#include "ui/CommandRegistry.h"
+#include "ui/MainComponent.h"
+#include "ui/MainMenuModel.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <algorithm>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+juce::KeyPress key(int keyCode, int modifiers = juce::ModifierKeys::noModifiers)
+{
+    return juce::KeyPress(keyCode, juce::ModifierKeys(modifiers), 0);
+}
+
+bool hasShortcut(const commands::CommandSpec& spec, const juce::KeyPress& expected)
+{
+    return std::any_of(spec.shortcuts.begin(), spec.shortcuts.end(),
+                       [&expected](const juce::KeyPress& shortcut) {
+                           return shortcut == expected;
+                       });
+}
+
+int trackCount(te::Edit& edit)
+{
+    return te::getAudioTracks(edit).size();
+}
+
+} // namespace
+
+void runCommandWiringSelfTests(AudioSession& session,
+                               const std::function<void(const juce::String&, bool)>& check)
+{
+    using namespace kantus::commands;
+
+    constexpr int ctrl = juce::ModifierKeys::commandModifier;
+    constexpr int ctrlShift = juce::ModifierKeys::commandModifier
+                              | juce::ModifierKeys::shiftModifier;
+
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& safety = session.getSessionSafety();
+
+    MainComponent view(session);
+    view.setSize(1440, 900);
+    view.setHeadlessDialogMode(true);
+
+    const auto& registry = view.getCommandRegistry();
+
+    // 1. Every required command id, category and default key.
+    struct Expectation {
+        const char* id;
+        const char* category;
+        int keyCode;
+        int modifiers;
+    };
+
+    const Expectation required[] = {
+        { "kantus.file.newProject", "File", 'N', ctrl },
+        { "kantus.file.saveAs", "File", 'S', ctrlShift },
+        { "kantus.file.quit", "File", 'Q', ctrl },
+        { "kantus.edit.undo", "Edit", 'Z', ctrl },
+        { "kantus.edit.redo", "Edit", 'Z', ctrlShift },
+        { "kantus.edit.splitAtPlayhead", "Edit", 'T', ctrl },
+        { "kantus.edit.quantize", "Edit", 'Q', 0 },
+        { "kantus.file.exportWav", "File", 'E', ctrlShift },
+        { "kantus.transport.setTempo", "Record", 'T', 0 },
+        { "kantus.transport.setTimeSignature", "Record", 'M', 0 },
+        { "kantus.transport.togglePlay", "Transport", juce::KeyPress::spaceKey, 0 },
+        { "kantus.transport.toggleRecord", "Record", 'R', 0 },
+        { "kantus.transport.toggleCycle", "Record", 'C', 0 },
+        { "kantus.transport.toggleMetronome", "Record", 'K', 0 },
+        { "kantus.navigate.returnToStart", "Navigate", juce::KeyPress::returnKey, 0 },
+        { "kantus.navigate.zoomToSelection", "Navigate", 'Z', 0 },
+        { "kantus.view.toggleLibrary", "View", 'Y', 0 },
+        { "kantus.view.toggleInspector", "View", 'I', 0 },
+        { "kantus.view.toggleMixer", "View", 'X', 0 },
+        { "kantus.view.togglePianoRoll", "View", 'E', 0 },
+        { "kantus.view.automation", "View", 'A', 0 },
+        { "kantus.window.mixerPopOut", "Window", '2', ctrl },
+        { "kantus.window.pianoRollPopOut", "Window", '4', ctrl },
+        { "kantus.window.audioMidiSettings", "Window", ',', ctrl }
+    };
+
+    bool idsPresent = true;
+    bool keysCorrect = true;
+    bool metadataCorrect = true;
+    bool commandsBound = true;
+
+    for (const auto& expectation : required) {
+        const auto* spec = registry.find(expectation.id);
+        if (spec == nullptr) {
+            idsPresent = false;
+            continue;
+        }
+
+        if (!hasShortcut(*spec, key(expectation.keyCode, expectation.modifiers)))
+            keysCorrect = false;
+        if (spec->category != expectation.category
+            || spec->label.isEmpty()
+            || spec->description.isEmpty()) {
+            metadataCorrect = false;
+        }
+        if (registry.isPlaceholder(expectation.id))
+            commandsBound = false;
+    }
+
+    check("Wiring: every required command id exists", idsPresent);
+    check("Wiring: every required command has its default key", keysCorrect);
+    check("Wiring: every required command has a category, label and description", metadataCorrect);
+    check("Wiring: every required command is bound to an implementation", commandsBound);
+
+    const bool editAndWindowEnabled = registry.isEnabled("kantus.edit.splitAtPlayhead")
+                                      && registry.isEnabled("kantus.file.exportWav")
+                                      && registry.isEnabled("kantus.window.mixerPopOut")
+                                      && registry.isEnabled("kantus.window.pianoRollPopOut")
+                                      && registry.isEnabled("kantus.window.audioMidiSettings");
+    check("Wiring: the Edit and Window commands from the brief are enabled", editAndWindowEnabled);
+
+    const auto* redo = registry.find("kantus.edit.redo");
+    check("Wiring: redo accepts both Ctrl+Shift+Z and Ctrl+Y",
+          redo != nullptr && hasShortcut(*redo, key('Z', ctrlShift)) && hasShortcut(*redo, key('Y', ctrl)));
+
+    // 2. Tempo map command surface is visible in the registry.
+    const auto tempoIds = TempoMapController::getCommandIds();
+    bool tempoVisible = tempoIds.size() == 8;
+    for (const auto& id : tempoIds) {
+        const auto* spec = registry.find(id);
+        tempoVisible = tempoVisible
+                       && spec != nullptr
+                       && spec->category == "Tempo"
+                       && spec->shortcuts.empty()
+                       && !registry.isPlaceholder(id)
+                       && registry.isEnabled(id);
+    }
+    check("Wiring: eight tempo map commands are visible and invocable in the registry", tempoVisible);
+
+    // 3. The catalog registers cleanly and every menu entry resolves.
+    CommandRegistry catalogRegistry;
+    bool catalogRegisters = true;
+    for (auto spec : makeCoreCommandCatalog())
+        catalogRegisters = catalogRegistry.add(std::move(spec)) && catalogRegisters;
+
+    bool menuResolves = !menus::menuCommandIds().empty();
+    for (const auto& id : menus::menuCommandIds())
+        menuResolves = menuResolves && catalogRegistry.find(id) != nullptr;
+
+    check("Wiring: the command catalog registers without duplicate ids or shortcuts", catalogRegisters);
+    check("Wiring: every menu entry resolves to a registered command", menuResolves);
+
+    // 4. Pane toggles through the registry.
+    view.configureForScreenshotView("arrange");
+    const bool libraryBefore = view.isLibraryVisible();
+    const bool inspectorBefore = view.isInspectorVisible();
+    const bool mixerBefore = view.isMixerVisible();
+    const bool pianoRollBefore = view.isPianoRollVisible();
+
+    const bool libraryRan = registry.invoke("kantus.view.toggleLibrary")
+                            && view.isLibraryVisible() != libraryBefore;
+    const bool inspectorRan = registry.invoke("kantus.view.toggleInspector")
+                              && view.isInspectorVisible() != inspectorBefore;
+    const bool mixerRan = registry.invoke("kantus.view.toggleMixer")
+                          && view.isMixerVisible() != mixerBefore;
+    const bool pianoRollRan = registry.invoke("kantus.view.togglePianoRoll")
+                              && view.isPianoRollVisible() != pianoRollBefore;
+
+    check("Wiring: Library, Inspector, Mixer and Piano Roll toggle through the registry",
+          libraryRan && inspectorRan && mixerRan && pianoRollRan);
+
+    // 5. Automation, zoom and quantize through the registry.
+    view.configureForScreenshotView("arrange");
+    const bool automationBefore = view.isAutomationVisible();
+    const bool automationRan = registry.invoke("kantus.view.automation")
+                               && view.isAutomationVisible() != automationBefore;
+    const bool zoomRan = registry.invoke("kantus.navigate.zoomToSelection");
+    const bool quantizeHidden = !registry.isEnabled("kantus.edit.quantize");
+
+    view.configureForScreenshotView("pianoroll");
+    const bool quantizeShown = registry.isEnabled("kantus.edit.quantize");
+    const bool quantizeRan = registry.invoke("kantus.edit.quantize");
+
+    check("Wiring: automation, zoom to selection and quantize run through the registry",
+          automationRan && zoomRan && quantizeHidden && quantizeShown && quantizeRan);
+
+    // 6. Transport commands through the registry.
+    view.configureForScreenshotView("arrange");
+
+    const bool cycleBefore = session.isCycleEnabled();
+    const bool cycleRan = registry.invoke("kantus.transport.toggleCycle")
+                          && session.isCycleEnabled() != cycleBefore;
+    if (session.isCycleEnabled() != cycleBefore)
+        registry.invoke("kantus.transport.toggleCycle");
+
+    const bool clickBefore = session.isMetronomeEnabled();
+    const bool clickRan = registry.invoke("kantus.transport.toggleMetronome")
+                          && session.isMetronomeEnabled() != clickBefore;
+    if (session.isMetronomeEnabled() != clickBefore)
+        registry.invoke("kantus.transport.toggleMetronome");
+
+    const bool recordBefore = session.isRecording();
+    const bool recordRan = registry.invoke("kantus.transport.toggleRecord");
+    const bool recordChecked = registry.isChecked("kantus.transport.toggleRecord")
+                               == session.isRecording();
+    if (session.isRecording() != recordBefore)
+        registry.invoke("kantus.transport.toggleRecord");
+
+    session.setPositionBeats(8.0);
+    const bool returnRan = registry.invoke("kantus.navigate.returnToStart")
+                           && edit.getTransport().getPosition() <= te::TimePosition::fromSeconds(0.01);
+
+    const bool playBefore = session.isPlaying();
+    const bool playRan = registry.invoke("kantus.transport.togglePlay");
+    const bool playChecked = registry.isChecked("kantus.transport.togglePlay")
+                             == session.isPlaying();
+    if (session.isPlaying() != playBefore)
+        registry.invoke("kantus.transport.togglePlay");
+
+    check("Wiring: record, cycle, metronome, return to start and play run through the registry",
+          cycleRan && clickRan && recordRan && recordChecked && returnRan
+              && playRan && playChecked && !session.isPlaying());
+
+    // 7. New Project: clean resets headlessly, dirty asks first.
+    view.clearDialogRequests();
+    controller.addAudioTrack("Wiring Reset Probe");
+    safety.markClean();
+
+    const int tracksBeforeNew = trackCount(edit);
+    const bool newRan = registry.invoke("kantus.file.newProject");
+
+    bool probeGone = true;
+    for (auto* track : te::getAudioTracks(edit))
+        probeGone = probeGone && track->getName() != "Wiring Reset Probe";
+
+    const bool templateRebuilt = trackCount(edit) == 2;
+    const bool newNoPrompt = !view.hasDialogRequest("kantus.prompt.unsavedChanges");
+
+    check("Wiring: New Project resets a clean session without a prompt",
+          newRan && tracksBeforeNew > 2 && probeGone && templateRebuilt && newNoPrompt
+              && safety.getProjectFile() == juce::File{});
+
+    controller.addAudioTrack("Wiring Dirty");
+    const int tracksBeforePrompt = trackCount(edit);
+    const bool dirtyNewRan = registry.invoke("kantus.file.newProject");
+    const bool dirtyNewKeptTracks = trackCount(edit) == tracksBeforePrompt;
+
+    check("Wiring: New Project requests the unsaved changes prompt when dirty",
+          dirtyNewRan && safety.isDirty() && dirtyNewKeptTracks
+              && view.hasDialogRequest("kantus.prompt.unsavedChanges"));
+
+    // 8. Save As request path, including the Ctrl+S fallback for an untitled project.
+    safety.setProjectFile({});
+    view.clearDialogRequests();
+    const bool saveAsRan = registry.invoke("kantus.file.saveAs");
+
+    view.clearDialogRequests();
+    const bool saveFallbackRan = registry.invoke("kantus.file.save");
+
+    check("Wiring: Save As and the Ctrl+S fallback request a project target",
+          saveAsRan && saveFallbackRan
+              && view.hasDialogRequest("kantus.file.saveAs"));
+
+    safety.markClean();
+    view.clearDialogRequests();
+    const bool openRan = registry.invoke("kantus.file.openProject");
+    const bool openRequested = view.hasDialogRequest("kantus.file.openProject");
+    view.clearDialogRequests();
+    const bool exportRan = registry.invoke("kantus.file.exportWav");
+    const bool exportRequested = view.hasDialogRequest("kantus.file.exportWav");
+
+    check("Wiring: Open Project and Export WAV request their file dialogs",
+          openRan && openRequested && exportRan && exportRequested);
+
+    // 9. Quit request path with and without unsaved changes.
+    int quitRequests = 0;
+    view.setApplicationQuitAction([&quitRequests] { ++quitRequests; });
+
+    safety.markClean();
+    view.clearDialogRequests();
+    const bool quitRan = registry.invoke("kantus.file.quit");
+    const bool quitClean = quitRan && quitRequests == 1
+                           && !view.hasDialogRequest("kantus.prompt.quit");
+
+    controller.addAudioTrack("Quit Dirty");
+    const int quitBeforeDirty = quitRequests;
+    const bool dirtyQuitRan = registry.invoke("kantus.file.quit");
+
+    check("Wiring: Quit reaches the application quit request when the project is clean", quitClean);
+    check("Wiring: Quit requests the unsaved changes prompt when dirty",
+          dirtyQuitRan && quitRequests == quitBeforeDirty
+              && view.hasDialogRequest("kantus.prompt.quit"));
+
+    // 10. Undo and redo refresh the views, session state and window title.
+    auto& undoManager = edit.getUndoManager();
+    undoManager.clearUndoHistory();
+    safety.markClean();
+    view.configureForScreenshotView("arrange");
+
+    const int tracksBeforeUndo = trackCount(edit);
+    const bool addRan = registry.invoke("kantus.track.newAudio");
+    const int tracksAfterAdd = trackCount(edit);
+    const juce::String dirtyTitle = view.getName();
+
+    const bool undoRan = registry.invoke("kantus.edit.undo");
+    const int tracksAfterUndo = trackCount(edit);
+    const juce::String cleanTitle = view.getName();
+
+    const bool keyRedoRan = registry.handleKeyPress(key('Y', ctrl), true);
+    const int tracksAfterRedo = trackCount(edit);
+
+    check("Wiring: undo and redo refresh the views and the window title",
+          addRan && tracksAfterAdd == tracksBeforeUndo + 1 && dirtyTitle.endsWith("*")
+              && undoRan && tracksAfterUndo == tracksBeforeUndo && !cleanTitle.endsWith("*")
+              && keyRedoRan && tracksAfterRedo == tracksAfterAdd);
+
+    registry.invoke("kantus.edit.undo");
+    safety.markClean();
+
+    // 11. Tempo and time signature commands open the LCD editor.
+    view.setSize(1440, 900);
+    const bool tempoRan = registry.invoke("kantus.transport.setTempo");
+    const bool tempoOpen = view.isLcdEditingTempo();
+    const bool signatureRan = registry.invoke("kantus.transport.setTimeSignature");
+    const bool signatureOpen = view.isLcdEditingTimeSignature();
+
+    check("Wiring: Set Tempo and Time Signature open the LCD editor",
+          tempoRan && tempoOpen && signatureRan && signatureOpen);
+
+    // 12. Text fields keep printable keys while editing.
+    const bool tempoBlocked = !registry.handleKeyPress(key('T'), false);
+    const bool tempoByKey = registry.handleKeyPress(key('T'), true) && view.isLcdEditingTempo();
+    const bool signatureBlocked = !registry.handleKeyPress(key('M'), false);
+    const bool signatureByKey = registry.handleKeyPress(key('M'), true)
+                                && view.isLcdEditingTimeSignature();
+
+    check("Wiring: printable shortcuts stay in text fields while editing",
+          tempoBlocked && tempoByKey && signatureBlocked && signatureByKey);
+}
+
+} // namespace kantus::tests

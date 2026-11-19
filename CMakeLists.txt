@@ -85,6 +85,8 @@ target_sources(Kantus
         src/ui/views/MixerViewComponent.cpp
         src/tests/UxSelfTests.h
         src/tests/UxSelfTests.cpp
+        src/tests/CommandWiringSelfTests.h
+        src/tests/CommandWiringSelfTests.cpp
 )
 
 target_include_directories(Kantus
