@@ -734,9 +734,6 @@ void runW0SelfTests(AudioSession& session,
 
     //==============================================================================
     // Item 6: SFZ decoding runs off the message thread with progress.
-
-    //==============================================================================
-    // Item 6: SFZ decoding runs off the message thread with progress.
     {
         const juce::File sample = testRoot.getChildFile("SfzAsync.wav");
         const bool sampleOk = writeTestToneWav(sample, 330.0f, 0.5);

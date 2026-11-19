@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -224,7 +225,12 @@ private:
                            float& outR) noexcept;
 
     // Message-thread SFZ bank lifecycle
-    void publishSfzBank(std::unique_ptr<SfzBank> newBank);
+    bool decodeSfzBank(const juce::File& sfzFile,
+                       std::shared_ptr<SfzBank>& outBank,
+                       juce::String& error,
+                       std::atomic<float>* progress);
+    bool recordSfzFailure(const juce::File& sfzFile, const juce::String& message);
+    void publishSfzBank(std::shared_ptr<SfzBank> newBank);
     void reclaimRetiredSfzBanks();
 
     // Persistent ValueTree state
@@ -243,14 +249,17 @@ private:
     std::atomic<bool> sfzLoadInProgress { false };
     std::atomic<float> sfzLoadProgress { 0.0f };
     std::atomic<bool> sfzDecodeOffMessageThread { false };
+    std::atomic<std::uint32_t> sfzLoadRequestId { 0 };
     std::array<std::uint8_t, 128> lastNoteVelocity {};
 
     // Message-thread-only SFZ ownership (never locked on audio thread)
     mutable std::mutex sfzManageMutex;
-    std::unique_ptr<SfzBank> ownedCurrentBank;
-    std::vector<std::unique_ptr<SfzBank>> retiredBanks;
+    std::shared_ptr<SfzBank> ownedCurrentBank;
+    std::vector<std::shared_ptr<SfzBank>> retiredBanks;
     juce::String lastSfzError;
     bool sfzMissing = false;
+    std::thread sfzLoadThread;
+    std::shared_ptr<std::atomic<bool>> sfzAliveToken { std::make_shared<std::atomic<bool>>(true) };
 
     // Audio-thread synthesis state
     std::array<Voice, kMaxVoices> voices {};
