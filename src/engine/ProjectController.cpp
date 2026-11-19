@@ -1597,14 +1597,133 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
 
 std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const
 {
-    return std::nullopt;
+    if (edit == nullptr)
+        return std::nullopt;
+
+    const auto& transport = edit->getTransport();
+    if (!transport.looping.get())
+        return std::nullopt;
+
+    const auto loopRange = transport.getLoopRange();
+    if (loopRange.getLength() <= te::TimeDuration::fromSeconds(0.0))
+        return std::nullopt;
+
+    return loopRange;
 }
 
 ProjectController::ExportResult ProjectController::exportWav(const juce::File& outWav, const ExportOptions& options)
 {
     ExportResult result;
-    result.bitDepth = options.bitDepth;
-    result.success = exportWav(outWav, options.range);
+    result.bitDepth = std::clamp(options.bitDepth, 16, 32);
+    lastExportResult = result;
+
+    if (engine == nullptr || edit == nullptr || outWav == juce::File{})
+        return result;
+
+    const int targetBitDepth = std::clamp(options.bitDepth, 16, 32);
+    const auto exportRange = options.range.has_value()
+                                 ? options.range
+                                 : getDefaultExportRange();
+
+    // Render a lossless intermediate, then apply gain and quantization once. This
+    // keeps normalize and dither independent of the engine's built-in 24-bit path.
+    const auto intermediate = outWav.getSiblingFile(outWav.getFileNameWithoutExtension()
+                                                    + ".kantus-export-tmp.wav");
+    intermediate.deleteFile();
+
+    if (!exportWav(intermediate, exportRange)) {
+        intermediate.deleteFile();
+        result.error = "Render failed";
+        lastExportResult = result;
+        return result;
+    }
+
+    auto buffer = juce::AudioBuffer<float>();
+    double sourceSampleRate = 44100.0;
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(intermediate));
+        if (reader == nullptr || reader->lengthInSamples <= 0) {
+            intermediate.deleteFile();
+            result.error = "Could not read the rendered audio";
+            lastExportResult = result;
+            return result;
+        }
+
+        sourceSampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+        buffer.setSize(static_cast<int>(reader->numChannels),
+                       static_cast<int>(reader->lengthInSamples),
+                       false, true, false);
+        if (!reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true)) {
+            intermediate.deleteFile();
+            result.error = "Could not read the rendered audio";
+            lastExportResult = result;
+            return result;
+        }
+    }
+
+    intermediate.deleteFile();
+
+    const float peakBefore = buffer.getMagnitude(0, buffer.getNumSamples());
+    if (options.normalize && peakBefore > 1.0e-6f) {
+        const float ceilingDb = static_cast<float>(std::clamp(options.normalizeCeilingDb, -30.0, 0.0));
+        const float ceiling = juce::Decibels::decibelsToGain(ceilingDb);
+        const float gain = ceiling / peakBefore;
+        buffer.applyGain(gain);
+        result.normalized = true;
+    }
+
+    // TPDF dither only matters when quantising down to 16 bit PCM.
+    const bool reducedTo16 = targetBitDepth <= 16;
+    if (options.dither && reducedTo16) {
+        juce::Random random(0x4b616e74);
+        constexpr float lsb = 1.0f / 32768.0f;
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
+            auto* samples = buffer.getWritePointer(ch);
+            for (int i = 0; i < buffer.getNumSamples(); ++i) {
+                const float noise = (random.nextFloat() - random.nextFloat()) * lsb;
+                samples[i] = std::clamp(samples[i] + noise, -1.0f, 1.0f);
+            }
+        }
+        result.dithered = true;
+    }
+
+    result.peakDb = juce::Decibels::gainToDecibels(buffer.getMagnitude(0, buffer.getNumSamples()), -100.0f);
+
+    if (outWav.existsAsFile() && !outWav.deleteFile()) {
+        result.error = "Could not replace the target file";
+        lastExportResult = result;
+        return result;
+    }
+
+    auto fileStream = outWav.createOutputStream();
+    if (fileStream == nullptr || !fileStream->openedOk()) {
+        result.error = "Could not open the target file";
+        lastExportResult = result;
+        return result;
+    }
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor(stream,
+                                      juce::AudioFormatWriterOptions()
+                                          .withSampleRate(sourceSampleRate)
+                                          .withNumChannels(buffer.getNumChannels())
+                                          .withBitsPerSample(targetBitDepth));
+    if (writer == nullptr) {
+        result.error = "Could not create the WAV writer";
+        lastExportResult = result;
+        return result;
+    }
+
+    const bool written = writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+    writer.reset();
+
+    result.success = written && outWav.existsAsFile() && outWav.getSize() > 0;
+    if (!result.success)
+        result.error = "Could not write the target file";
+
     lastExportResult = result;
     return result;
 }

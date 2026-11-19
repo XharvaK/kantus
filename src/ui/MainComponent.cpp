@@ -1685,7 +1685,11 @@ void MainComponent::exportWavInteractive()
                 return;
             if (!target.hasFileExtension(".wav"))
                 target = target.withFileExtension(".wav");
-            safeThis->session.getProjectController().exportWav(target);
+
+            auto& controller = safeThis->session.getProjectController();
+            ProjectController::ExportOptions options;
+            options.range = controller.getDefaultExportRange();
+            controller.exportWav(target, options);
         });
 }
 
