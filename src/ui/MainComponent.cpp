@@ -353,9 +353,6 @@ void MainComponent::refreshAfterCommand()
 
     updatePaneButtonStates();
     syncFromSession();
-    if (menuModel != nullptr)
-        menuModel->refresh();
-    resized();
     repaint();
 }
 
