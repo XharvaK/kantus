@@ -233,7 +233,9 @@ void runRecordArrangeSelfTests(AudioSession& session,
                  && RecordController::countInBeats(edit, mode) == bars * 4
                  && RecordController::needsManualPreroll(mode) == (bars > 2)
                  && RecordController::engineCountInMode(mode)
-                        == (bars == 1 ? te::Edit::CountIn::oneBar : te::Edit::CountIn::twoBar);
+                        == (bars == 1 ? te::Edit::CountIn::oneBar
+                                      : (bars == 2 ? te::Edit::CountIn::twoBar
+                                                   : te::Edit::CountIn::none));
         }
 
         RecordController::setCountInMode(edit, RecordController::CountInMode::beatCount(1));

@@ -333,7 +333,10 @@ te::Edit::CountIn RecordController::engineCountInMode(const CountInMode& mode)
     }
 
     // Tracktion 3.5.0 only offers one and two bar pre-rolls. Longer Kantus
-    // count-ins are run as a manual pre-roll by AudioSession.
+    // count-ins run as a manual pre-roll by AudioSession, so the engine count-in
+    // stays off to avoid a second, shorter pre-roll at the record point.
+    if (mode.bars > 2)
+        return te::Edit::CountIn::none;
     return mode.bars >= 2 ? te::Edit::CountIn::twoBar : te::Edit::CountIn::oneBar;
 }
 
