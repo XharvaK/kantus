@@ -1,6 +1,13 @@
 #include "engine/ProjectController.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+#include "engine/PluginHostManager.h"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -20,6 +27,7 @@ const juce::Identifier ProjectController::kStartBeatProp { "startBeat" };
 const juce::Identifier ProjectController::kLengthBeatsProp { "lengthBeats" };
 const juce::Identifier ProjectController::kEndBeatProp { "endBeat" };
 const juce::Identifier ProjectController::kTakeIndexProp { "takeIndex" };
+const juce::Identifier ProjectController::kTakeCompClipProp { "kantusTakeCompClip" };
 
 namespace {
 
@@ -29,6 +37,7 @@ constexpr double kDefaultFallbackSampleRate = 48000.0;
 constexpr int kDefaultFallbackBlockSize = 512;
 constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
+constexpr int kMaxAuxBusCount = 32;
 
 juce::File copyAudioAssetIntoDirectory(const juce::File& sourceFile, const juce::File& audioDir)
 {
@@ -44,7 +53,7 @@ juce::File copyAudioAssetIntoDirectory(const juce::File& sourceFile, const juce:
 
     int suffix = 1;
     while (candidate.existsAsFile()) {
-        if (candidate == sourceFile || candidate.getSize() == sourceFile.getSize())
+        if (candidate == sourceFile || candidate.hasIdenticalContentTo(sourceFile))
             return candidate;
 
         candidate = audioDir.getChildFile(baseName + "_" + juce::String(suffix++) + ext);
@@ -54,6 +63,97 @@ juce::File copyAudioAssetIntoDirectory(const juce::File& sourceFile, const juce:
         return candidate;
 
     return sourceFile;
+}
+
+ChannelEqPlugin::Band makeBand(int type, float freqHz, float gainDb, float q, bool enabled = true) noexcept
+{
+    ChannelEqPlugin::Band b;
+    b.enabled = enabled;
+    b.type = type;
+    b.freqHz = freqHz;
+    b.gainDb = gainDb;
+    b.q = q;
+    return b;
+}
+
+void seedStarterVocalEq(ChannelEqPlugin& eq)
+{
+    eq.resetBands();
+    eq.setBand(0, makeBand(ChannelEqPlugin::LowCut, 85.0f, 0.0f, 0.707f));
+    eq.setBand(2, makeBand(ChannelEqPlugin::Peak, 260.0f, -2.2f, 1.4f));
+    eq.setBand(5, makeBand(ChannelEqPlugin::Peak, 3400.0f, 2.0f, 1.1f));
+    eq.setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9800.0f, 2.6f, 0.707f));
+}
+
+void seedStarterKeysEq(ChannelEqPlugin& eq)
+{
+    eq.resetBands();
+    eq.setBand(1, makeBand(ChannelEqPlugin::LowShelf, 140.0f, 1.5f, 0.707f));
+    eq.setBand(5, makeBand(ChannelEqPlugin::Peak, 3200.0f, 1.4f, 1.2f));
+}
+
+void seedStarterMidiClip(te::Edit& edit, te::AudioTrack& midiTrack)
+{
+    if (!midiTrack.getClips().isEmpty())
+        return;
+
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+    const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0));
+    auto clip = midiTrack.insertMIDIClip("Electric Piano Chords",
+                                         te::TimeRange(startTime, endTime),
+                                         nullptr);
+    if (clip == nullptr)
+        return;
+
+    auto& seq = clip->getSequence();
+    struct StarterNote {
+        int pitch;
+        double startBeat;
+        double lengthBeats;
+        int velocity;
+    };
+
+    // Cmaj9 -> Am9 -> Fmaj7 -> G13 progression + top voice motion
+    static constexpr StarterNote kNotes[] = {
+        // Bar 1: Cmaj9
+        { 48, 0.0,  3.75, 92 },
+        { 55, 0.0,  3.75, 84 },
+        { 59, 0.0,  3.75, 88 },
+        { 62, 0.0,  1.75, 94 },
+        { 64, 0.5,  3.25, 98 },
+        { 67, 2.0,  1.75, 104 },
+        // Bar 2: Am9
+        { 45, 4.0,  3.75, 90 },
+        { 52, 4.0,  3.75, 82 },
+        { 55, 4.0,  3.75, 86 },
+        { 59, 4.0,  3.75, 92 },
+        { 60, 4.5,  1.50, 96 },
+        { 64, 6.0,  1.75, 102 },
+        // Bar 3: Fmaj7
+        { 41, 8.0,  3.75, 94 },
+        { 48, 8.0,  3.75, 84 },
+        { 53, 8.0,  3.75, 88 },
+        { 57, 8.0,  3.75, 90 },
+        { 60, 8.5,  1.50, 98 },
+        { 65, 10.0, 1.75, 106 },
+        // Bar 4: G13
+        { 43, 12.0, 3.75, 96 },
+        { 50, 12.0, 3.75, 84 },
+        { 53, 12.0, 3.75, 88 },
+        { 57, 12.0, 1.75, 92 },
+        { 59, 12.0, 3.75, 94 },
+        { 64, 12.5, 1.50, 102 },
+        { 62, 14.0, 1.75, 96 }
+    };
+
+    for (const auto& n : kNotes) {
+        seq.addNote(n.pitch,
+                    te::BeatPosition::fromBeats(n.startBeat),
+                    te::BeatDuration::fromBeats(n.lengthBeats),
+                    n.velocity,
+                    0,
+                    nullptr);
+    }
 }
 
 } // namespace
@@ -115,7 +215,7 @@ te::AudioTrack* ProjectController::addAuxBusTrack(const juce::String& name, int 
     if (edit == nullptr)
         return nullptr;
 
-    const int clampedBus = std::max(0, busNumber);
+    const int clampedBus = std::clamp(busNumber, 0, kMaxAuxBusCount - 1);
     auto& um = edit->getUndoManager();
     um.beginNewTransaction("Add Aux Bus");
 
@@ -130,11 +230,11 @@ te::AudioTrack* ProjectController::addAuxBusTrack(const juce::String& name, int 
     newTrack->state.setProperty(kTrackKindProp, "bus", &um);
     newTrack->state.setProperty(kBusNumberProp, clampedBus, &um);
 
-    if (auto plugin = edit->getPluginCache().createNewPlugin(te::AuxReturnPlugin::xmlTypeName, {})) {
-        if (auto* auxReturn = dynamic_cast<te::AuxReturnPlugin*>(plugin.get())) {
+    const auto pluginState = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, te::AuxReturnPlugin::xmlTypeName);
+    if (auto plugin = newTrack->pluginList.insertPlugin(pluginState, 0)) {
+        plugin->initialiseFully();
+        if (auto* auxReturn = dynamic_cast<te::AuxReturnPlugin*>(plugin.get()))
             auxReturn->busNumber = clampedBus;
-        }
-        newTrack->pluginList.insertPlugin(plugin, 0, nullptr);
     }
 
     edit->setAuxBusName(clampedBus, finalName);
@@ -188,6 +288,79 @@ te::FolderTrack* ProjectController::createTrackStack(const juce::Array<te::Track
     return folder.get();
 }
 
+te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
+{
+    if (edit == nullptr || !te::containsTrack(*edit, track))
+        return nullptr;
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Duplicate Track");
+
+    const bool isBus = isAuxBusTrack(track);
+    const bool isMidi = isMidiTrack(track);
+    const int nextBus = isBus ? allocateNextAuxBusNumber() : -1;
+
+    const te::TrackInsertPoint insertPoint(track.getParentFolderTrack(), &track);
+    auto newTrack = edit->insertNewAudioTrack(insertPoint, nullptr, true);
+    if (newTrack == nullptr)
+        return nullptr;
+
+    const juce::String copyName = track.getName().trim() + " Copy";
+    newTrack->setName(copyName);
+    if (isBus) {
+        newTrack->state.setProperty(kTrackKindProp, "bus", &um);
+        newTrack->state.setProperty(kBusNumberProp, nextBus, &um);
+        edit->setAuxBusName(nextBus, copyName);
+    } else if (isMidi) {
+        newTrack->state.setProperty(kTrackKindProp, "midi", &um);
+    } else {
+        newTrack->state.setProperty(kTrackKindProp, "audio", &um);
+    }
+
+    // Copy plugins (skip default VolumeAndPan/LevelMeter and transfer volume/pan settings).
+    int insertIdx = 0;
+    for (auto* plugin : track.pluginList) {
+        if (plugin == nullptr)
+            continue;
+
+        if (auto* srcVol = dynamic_cast<te::VolumeAndPanPlugin*>(plugin)) {
+            if (auto* dstVol = newTrack->getVolumePlugin()) {
+                dstVol->setSliderPos(srcVol->getSliderPos());
+                dstVol->setPan(srcVol->getPan());
+            }
+            continue;
+        }
+        if (dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr)
+            continue;
+
+        plugin->flushPluginStateToValueTree();
+        juce::ValueTree pluginState = plugin->state.createCopy();
+        te::EditItemID::remapIDs(pluginState, nullptr, *edit);
+
+        if (auto inserted = newTrack->pluginList.insertPlugin(pluginState, insertIdx)) {
+            inserted->initialiseFully();
+            if (isBus) {
+                if (auto* auxRet = dynamic_cast<te::AuxReturnPlugin*>(inserted.get()))
+                    auxRet->busNumber = nextBus;
+            }
+            ++insertIdx;
+        }
+    }
+
+    newTrack->setMute(track.isMuted(false));
+    newTrack->setSolo(track.isSolo(false));
+
+    // Copy clips cleanly with fresh EditItemIDs.
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+        const auto clipCopy = te::ClipCopy::fromClip(*clip).withNewItemID(*edit);
+        te::insertClipCopy(*newTrack, clipCopy);
+    }
+
+    return newTrack.get();
+}
+
 bool ProjectController::deleteTrack(te::Track& track)
 {
     if (edit == nullptr)
@@ -196,8 +369,19 @@ bool ProjectController::deleteTrack(te::Track& track)
     if (!te::containsTrack(*edit, track) || te::TrackList::isFixedTrack(track.state))
         return false;
 
+    // Disable monitoring on any input device assigned to the track being deleted.
+    if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track)) {
+        for (auto* instance : edit->getAllInputDevices()) {
+            if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0)) {
+                instance->setRecordingEnabled(audioTrack->itemID, false);
+                instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
+            }
+        }
+    }
+
     edit->getUndoManager().beginNewTransaction("Delete Track");
     edit->deleteTrack(&track);
+    recalculatePlayInStopEnabled();
     return true;
 }
 
@@ -219,6 +403,329 @@ void ProjectController::renameTrack(te::Track& track, const juce::String& newNam
                 edit->setAuxBusName(auxRet->busNumber.get(), trimmed);
         }
     }
+}
+
+int ProjectController::getMasterPreLimiterInsertIndex() const
+{
+    if (edit == nullptr)
+        return 0;
+
+    const auto& masterList = edit->getMasterPluginList();
+    for (int i = masterList.size() - 1; i >= 0; --i) {
+        if (dynamic_cast<ChannelDynamicsPlugin*>(masterList[i]) != nullptr)
+            return i;
+    }
+
+    return masterList.size();
+}
+
+int ProjectController::allocateNextAuxBusNumber() const
+{
+    if (edit == nullptr)
+        return 0;
+
+    std::array<bool, kMaxAuxBusCount> used {};
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* auxRet : track->pluginList.getPluginsOfType<te::AuxReturnPlugin>()) {
+            const int bus = auxRet->busNumber.get();
+            if (bus >= 0 && bus < kMaxAuxBusCount)
+                used[static_cast<std::size_t>(bus)] = true;
+        }
+
+        if (track->state.hasProperty(kBusNumberProp)) {
+            const int bus = static_cast<int>(track->state.getProperty(kBusNumberProp, -1));
+            if (bus >= 0 && bus < kMaxAuxBusCount)
+                used[static_cast<std::size_t>(bus)] = true;
+        }
+    }
+
+    for (int i = 0; i < kMaxAuxBusCount; ++i) {
+        if (!used[static_cast<std::size_t>(i)])
+            return i;
+    }
+
+    return kMaxAuxBusCount - 1;
+}
+
+void ProjectController::resetToEmptyProject(PluginHostManager& host)
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getTransport().stop(false, false);
+
+    // Ensure all live input monitoring is safely turned off before resetting.
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr)
+            instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
+    }
+    edit->playInStopEnabled = false;
+    edit->clickTrackEnabled = false;
+    edit->setCountInMode(te::Edit::CountIn::none);
+
+    // Delete all existing user tracks.
+    juce::Array<te::Track*> toDelete;
+    for (auto* track : te::getAllTracks(*edit)) {
+        if (track != nullptr && !te::TrackList::isFixedTrack(track->state))
+            toDelete.add(track);
+    }
+    for (int i = toDelete.size() - 1; i >= 0; --i)
+        edit->deleteTrack(toDelete.getUnchecked(i));
+
+    // Reset master bus FX & unity 0.0 dB gain.
+    edit->getMasterPluginList().clear();
+    edit->setMasterVolumeSliderPos(te::decibelsToVolumeFaderPosition(0.0f));
+
+    // Tempo 120 BPM, 4/4, 4-bar cycle range.
+    if (auto* tempoSetting = edit->tempoSequence.getTempo(0))
+        tempoSetting->setBpm(120.0);
+    if (auto* timeSig = edit->tempoSequence.getTimeSig(0)) {
+        timeSig->numerator = 4;
+        timeSig->denominator = 4;
+    }
+
+    const auto loopStart = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 0, te::BeatDuration::fromBeats(0.0) });
+    const auto loopEnd = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 4, te::BeatDuration::fromBeats(0.0) });
+    edit->getTransport().setLoopRange({ loopStart, loopEnd });
+    edit->getTransport().looping = false;
+    edit->getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+
+    // Rebuild clean 2-track Audio + MIDI studio template.
+    edit->ensureNumberOfAudioTracks(2);
+    const auto audioTracks = te::getAudioTracks(*edit);
+
+    if (audioTracks.size() >= 1) {
+        if (auto* vocalTrack = audioTracks.getUnchecked(0)) {
+            vocalTrack->setName("Audio 1 - Vocals");
+            vocalTrack->state.setProperty(kTrackKindProp, "audio", nullptr);
+            if (vocalTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>() == nullptr)
+                host.insertBuiltInOnTrack(*vocalTrack, ChannelEqPlugin::xmlTypeName);
+            if (vocalTrack->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>() == nullptr)
+                host.insertBuiltInOnTrack(*vocalTrack, ChannelDynamicsPlugin::xmlTypeName);
+            if (vocalTrack->pluginList.findFirstPluginOfType<UtilityTunerPlugin>() == nullptr)
+                host.insertBuiltInOnTrack(*vocalTrack, UtilityTunerPlugin::xmlTypeName);
+        }
+    }
+
+    if (audioTracks.size() >= 2) {
+        if (auto* midiTrack = audioTracks.getUnchecked(1)) {
+            midiTrack->setName("Inst 1 - MIDI");
+            midiTrack->state.setProperty(kTrackKindProp, "midi", nullptr);
+            if (midiTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() == nullptr) {
+                if (auto instPtr = host.insertBuiltInOnTrack(*midiTrack, StarterInstrumentPlugin::xmlTypeName, 0)) {
+                    if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(instPtr.get()))
+                        starter->setPreset(0);
+                }
+            }
+            if (midiTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>() == nullptr)
+                host.insertBuiltInOnTrack(*midiTrack, ChannelEqPlugin::xmlTypeName);
+        }
+    }
+
+    // Master Bus: Channel EQ + Brickwall Safety Limiter (always last).
+    auto& masterList = edit->getMasterPluginList();
+    if (masterList.findFirstPluginOfType<ChannelEqPlugin>() == nullptr) {
+        if (auto masterEq = host.insertBuiltInOnMaster(*edit, ChannelEqPlugin::xmlTypeName)) {
+            if (auto* eq = dynamic_cast<ChannelEqPlugin*>(masterEq.get()))
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 11500.0f, 1.0f, 0.707f));
+        }
+    }
+    if (masterList.findFirstPluginOfType<ChannelDynamicsPlugin>() == nullptr) {
+        if (auto masterDyn = host.insertBuiltInOnMaster(*edit, ChannelDynamicsPlugin::xmlTypeName)) {
+            if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(masterDyn.get())) {
+                dyn->setGateEnabled(false);
+                dyn->setCompEnabled(false);
+                dyn->setLimiterEnabled(true);
+                dyn->setCeilingDb(-0.3f);
+            }
+        }
+    }
+
+    edit->getUndoManager().clearUndoHistory();
+}
+
+void ProjectController::resetToStarterDemo(PluginHostManager& host)
+{
+    if (edit == nullptr)
+        return;
+
+    resetToEmptyProject(host);
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (audioTracks.size() >= 1) {
+        if (auto* vocalTrack = audioTracks.getUnchecked(0)) {
+            if (auto* eq = vocalTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>())
+                seedStarterVocalEq(*eq);
+        }
+    }
+
+    if (audioTracks.size() >= 2) {
+        if (auto* midiTrack = audioTracks.getUnchecked(1)) {
+            if (auto* starter = midiTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>())
+                starter->setPreset(0);
+            if (auto* eq = midiTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>())
+                seedStarterKeysEq(*eq);
+            seedStarterMidiClip(*edit, *midiTrack);
+        }
+    }
+
+    edit->getUndoManager().clearUndoHistory();
+}
+
+te::InputDeviceInstance* ProjectController::findPreferredInputDeviceForTrack(const te::AudioTrack& track) const
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return nullptr;
+
+    const bool wantMidi = isMidiTrack(track);
+    te::InputDeviceInstance* fallback = nullptr;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance == nullptr)
+            continue;
+
+        const auto devType = instance->getInputDevice().getDeviceType();
+        if (wantMidi) {
+            if (devType != te::InputDevice::physicalMidiDevice)
+                continue;
+            const auto devName = instance->getInputDevice().getName();
+            if (devName.containsIgnoreCase("Launchkey") || devName.containsIgnoreCase("Novation"))
+                return instance;
+            if (fallback == nullptr)
+                fallback = instance;
+        } else {
+            if (devType == te::InputDevice::waveDevice)
+                return instance;
+        }
+    }
+
+    return fallback;
+}
+
+te::InputDeviceInstance* ProjectController::ensureInputDeviceAssigned(te::AudioTrack& track)
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return nullptr;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
+            return instance;
+    }
+
+    if (auto* preferred = findPreferredInputDeviceForTrack(track)) {
+        [[maybe_unused]] auto res = preferred->setTarget(track.itemID, true, &edit->getUndoManager(), 0);
+        return preferred;
+    }
+
+    return nullptr;
+}
+
+bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return false;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
+            return instance->isRecordingEnabled(track.itemID);
+    }
+    return false;
+}
+
+void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return;
+
+    te::InputDeviceInstance* assigned = nullptr;
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0)) {
+            assigned = instance;
+            break;
+        }
+    }
+
+    if (armed && assigned == nullptr)
+        assigned = ensureInputDeviceAssigned(track);
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
+            instance->setRecordingEnabled(track.itemID, armed);
+    }
+
+    recalculatePlayInStopEnabled();
+}
+
+bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return false;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
+            return instance->isLivePlayEnabled(track);
+    }
+    return false;
+}
+
+void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitoring)
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return;
+
+    te::InputDeviceInstance* targetInstance = nullptr;
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0)) {
+            targetInstance = instance;
+            break;
+        }
+    }
+
+    if (monitoring && targetInstance == nullptr)
+        targetInstance = ensureInputDeviceAssigned(track);
+
+    if (targetInstance != nullptr) {
+        if (monitoring && targetInstance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
+            // Prevent WaveIn 0 from double-monitoring another track simultaneously.
+            const auto targets = targetInstance->getTargets();
+            for (const auto& otherId : targets) {
+                if (otherId != track.itemID)
+                    [[maybe_unused]] auto removed = targetInstance->removeTarget(otherId, &edit->getUndoManager());
+            }
+        }
+
+        targetInstance->getInputDevice().setMonitorMode(
+            monitoring ? te::InputDevice::MonitorMode::on : te::InputDevice::MonitorMode::off);
+    }
+
+    recalculatePlayInStopEnabled();
+}
+
+void ProjectController::recalculatePlayInStopEnabled()
+{
+    if (edit == nullptr)
+        return;
+
+    bool anyMonitoring = false;
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+        for (auto* instance : edit->getAllInputDevices()) {
+            if (instance != nullptr
+                && te::isOnTargetTrack(*instance, *track, 0)
+                && instance->isLivePlayEnabled(*track)) {
+                anyMonitoring = true;
+                break;
+            }
+        }
+        if (anyMonitoring)
+            break;
+    }
+
+    edit->playInStopEnabled = anyMonitoring;
 }
 
 bool ProjectController::isAuxBusTrack(const te::AudioTrack& track)
@@ -250,6 +757,296 @@ bool ProjectController::isMidiTrack(const te::AudioTrack& track)
 
     const juce::String lower = track.getName().toLowerCase();
     return lower.contains("midi") || lower.contains("inst") || lower.contains("synth") || lower.contains("keys");
+}
+
+std::vector<ProjectController::LibraryPatchInfo> ProjectController::getLibraryPatches()
+{
+    return {
+        {
+            "bright-vocal-podmic",
+            "Bright Vocal (PodMic)",
+            "Vocal Chains",
+            "PodMic 95 Hz high-pass, 260 Hz mud carve, 3.5 kHz presence & 10 kHz air shelf with 3:1 compression.",
+            false
+        },
+        {
+            "warm-lead-vocal",
+            "Warm Lead Vocal",
+            "Vocal Chains",
+            "Smooth 75 Hz roll-off, rich 210 Hz body warmth, gentle 3:1 leveling and brickwall safety ceiling.",
+            false
+        },
+        {
+            "podcast-dry-chain",
+            "Podcast Dry Chain",
+            "Vocal Chains",
+            "Tight 110 Hz rumble filter, -44 dB noise gate, firm 4:1 broadcast leveling and -1.0 dB limiter.",
+            false
+        },
+        {
+            "airy-backing-vox",
+            "Airy Backing Vox",
+            "Vocal Chains",
+            "150 Hz high-pass, tucked 480 Hz pocket, shimmering 11 kHz air lift and widened stereo polish.",
+            false
+        },
+        {
+            "warm-electric-piano",
+            "Warm Electric Piano",
+            "Instruments",
+            "Classic tine electric piano with warm 140 Hz low shelf and 3.2 kHz bell articulation.",
+            true
+        },
+        {
+            "acoustic-keys",
+            "Acoustic Keys",
+            "Instruments",
+            "Balanced acoustic keys with clear upper midrange focus and controlled low-end weight.",
+            true
+        },
+        {
+            "analog-synth-pad",
+            "Analog Synth Pad",
+            "Instruments",
+            "Lush detuned analog synth pad with 100 Hz sub cleanup and silky 9 kHz top shimmer.",
+            true
+        },
+        {
+            "studio-drum-kit",
+            "Studio Drum Kit",
+            "Drum Kits",
+            "Punchy synthesized studio drum kit with 65 Hz kick weight, 4.5 kHz snap and tight bus glue.",
+            true
+        }
+    };
+}
+
+bool ProjectController::applyLibraryPatch(te::AudioTrack& track,
+                                          const juce::String& patchId,
+                                          PluginHostManager& host)
+{
+    if (edit == nullptr)
+        return false;
+
+    const auto patches = getLibraryPatches();
+    const LibraryPatchInfo* matched = nullptr;
+    for (const auto& p : patches) {
+        if (p.id.equalsIgnoreCase(patchId) || p.name.equalsIgnoreCase(patchId)) {
+            matched = &p;
+            break;
+        }
+    }
+
+    if (matched == nullptr)
+        return false;
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Apply Patch: " + matched->name);
+
+    auto ensureEq = [&]() -> ChannelEqPlugin* {
+        if (auto* existing = track.pluginList.findFirstPluginOfType<ChannelEqPlugin>())
+            return existing;
+        if (auto inserted = host.insertBuiltInOnTrack(track, ChannelEqPlugin::xmlTypeName))
+            return dynamic_cast<ChannelEqPlugin*>(inserted.get());
+        return nullptr;
+    };
+
+    auto ensureDyn = [&]() -> ChannelDynamicsPlugin* {
+        if (auto* existing = track.pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>())
+            return existing;
+        if (auto inserted = host.insertBuiltInOnTrack(track, ChannelDynamicsPlugin::xmlTypeName))
+            return dynamic_cast<ChannelDynamicsPlugin*>(inserted.get());
+        return nullptr;
+    };
+
+    auto ensureUtil = [&]() -> UtilityTunerPlugin* {
+        if (auto* existing = track.pluginList.findFirstPluginOfType<UtilityTunerPlugin>())
+            return existing;
+        if (auto inserted = host.insertBuiltInOnTrack(track, UtilityTunerPlugin::xmlTypeName))
+            return dynamic_cast<UtilityTunerPlugin*>(inserted.get());
+        return nullptr;
+    };
+
+    if (!matched->isInstrument) {
+        auto* eq = ensureEq();
+        auto* dyn = ensureDyn();
+        auto* util = ensureUtil();
+
+        if (matched->id == "bright-vocal-podmic") {
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 95.0f, 0.0f, 0.707f));
+                eq->setBand(2, makeBand(ChannelEqPlugin::Peak, 260.0f, -2.5f, 1.4f));
+                eq->setBand(5, makeBand(ChannelEqPlugin::Peak, 3500.0f, 2.4f, 1.1f));
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 10000.0f, 3.2f, 0.707f));
+            }
+            if (dyn != nullptr) {
+                ChannelDynamicsPlugin::Params p;
+                p.gateEnabled = false;
+                p.gateThresholdDb = -48.0f;
+                p.compEnabled = true;
+                p.thresholdDb = -18.0f;
+                p.ratio = 3.0f;
+                p.attackMs = 8.0f;
+                p.releaseMs = 110.0f;
+                p.makeupDb = 2.0f;
+                p.limiterEnabled = true;
+                p.ceilingDb = -1.0f;
+                dyn->setParams(p);
+            }
+            if (util != nullptr) {
+                util->setGainDb(0.0f);
+                util->setWidth(1.0f);
+                util->setMonoSum(false);
+            }
+        } else if (matched->id == "warm-lead-vocal") {
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 75.0f, 0.0f, 0.707f));
+                eq->setBand(1, makeBand(ChannelEqPlugin::Peak, 210.0f, 1.8f, 1.1f));
+                eq->setBand(4, makeBand(ChannelEqPlugin::Peak, 2400.0f, -1.0f, 1.5f));
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9500.0f, 1.4f, 0.707f));
+            }
+            if (dyn != nullptr) {
+                ChannelDynamicsPlugin::Params p;
+                p.gateEnabled = false;
+                p.compEnabled = true;
+                p.thresholdDb = -19.0f;
+                p.ratio = 2.8f;
+                p.attackMs = 14.0f;
+                p.releaseMs = 150.0f;
+                p.makeupDb = 1.8f;
+                p.limiterEnabled = true;
+                p.ceilingDb = -1.0f;
+                dyn->setParams(p);
+            }
+            if (util != nullptr) {
+                util->setGainDb(0.0f);
+                util->setWidth(1.0f);
+                util->setMonoSum(false);
+            }
+        } else if (matched->id == "podcast-dry-chain") {
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 110.0f, 0.0f, 0.707f));
+                eq->setBand(2, makeBand(ChannelEqPlugin::Peak, 320.0f, -2.0f, 1.4f));
+                eq->setBand(5, makeBand(ChannelEqPlugin::Peak, 3000.0f, 1.8f, 1.2f));
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9500.0f, 0.8f, 0.707f));
+            }
+            if (dyn != nullptr) {
+                ChannelDynamicsPlugin::Params p;
+                p.gateEnabled = true;
+                p.gateThresholdDb = -44.0f;
+                p.compEnabled = true;
+                p.thresholdDb = -22.0f;
+                p.ratio = 4.0f;
+                p.attackMs = 6.0f;
+                p.releaseMs = 95.0f;
+                p.makeupDb = 3.0f;
+                p.limiterEnabled = true;
+                p.ceilingDb = -1.0f;
+                dyn->setParams(p);
+            }
+            if (util != nullptr) {
+                util->setGainDb(0.0f);
+                util->setWidth(1.0f);
+                util->setMonoSum(true);
+            }
+        } else if (matched->id == "airy-backing-vox") {
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 150.0f, 0.0f, 0.707f));
+                eq->setBand(3, makeBand(ChannelEqPlugin::Peak, 480.0f, -2.4f, 1.3f));
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 11000.0f, 3.8f, 0.707f));
+            }
+            if (dyn != nullptr) {
+                ChannelDynamicsPlugin::Params p;
+                p.gateEnabled = false;
+                p.compEnabled = true;
+                p.thresholdDb = -20.0f;
+                p.ratio = 3.5f;
+                p.attackMs = 5.0f;
+                p.releaseMs = 100.0f;
+                p.makeupDb = 1.5f;
+                p.limiterEnabled = true;
+                p.ceilingDb = -1.0f;
+                dyn->setParams(p);
+            }
+            if (util != nullptr) {
+                util->setGainDb(-1.5f);
+                util->setWidth(1.35f);
+                util->setMonoSum(false);
+            }
+        }
+    } else {
+        if (!isAuxBusTrack(track))
+            track.state.setProperty(kTrackKindProp, "midi", &um);
+
+        auto* starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+        if (starter == nullptr) {
+            if (auto inserted = host.insertBuiltInOnTrack(track, StarterInstrumentPlugin::xmlTypeName, 0))
+                starter = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
+        }
+
+        auto* eq = ensureEq();
+
+        if (matched->id == "warm-electric-piano") {
+            if (starter != nullptr) {
+                starter->clearSfz();
+                starter->setPreset(0);
+            }
+            if (eq != nullptr)
+                seedStarterKeysEq(*eq);
+        } else if (matched->id == "acoustic-keys") {
+            if (starter != nullptr) {
+                starter->clearSfz();
+                starter->setPreset(1);
+            }
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 55.0f, 0.0f, 0.707f));
+                eq->setBand(4, makeBand(ChannelEqPlugin::Peak, 2600.0f, 1.6f, 1.1f));
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 10500.0f, 1.2f, 0.707f));
+            }
+        } else if (matched->id == "analog-synth-pad") {
+            if (starter != nullptr) {
+                starter->clearSfz();
+                starter->setPreset(2);
+            }
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 100.0f, 0.0f, 0.707f));
+                eq->setBand(3, makeBand(ChannelEqPlugin::Peak, 650.0f, -1.5f, 1.2f));
+                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9000.0f, 2.2f, 0.707f));
+            }
+        } else if (matched->id == "studio-drum-kit") {
+            if (starter != nullptr) {
+                starter->clearSfz();
+                starter->setPreset(3);
+            }
+            if (eq != nullptr) {
+                eq->resetBands();
+                eq->setBand(1, makeBand(ChannelEqPlugin::Peak, 65.0f, 2.5f, 1.1f));
+                eq->setBand(3, makeBand(ChannelEqPlugin::Peak, 420.0f, -2.0f, 1.4f));
+                eq->setBand(6, makeBand(ChannelEqPlugin::Peak, 4500.0f, 2.2f, 1.1f));
+            }
+            if (auto* dyn = ensureDyn()) {
+                ChannelDynamicsPlugin::Params p;
+                p.gateEnabled = false;
+                p.compEnabled = true;
+                p.thresholdDb = -16.0f;
+                p.ratio = 4.0f;
+                p.attackMs = 15.0f;
+                p.releaseMs = 80.0f;
+                p.makeupDb = 2.0f;
+                p.limiterEnabled = true;
+                p.ceilingDb = -0.8f;
+                dyn->setParams(p);
+            }
+        }
+    }
+
+    return true;
 }
 
 bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
@@ -372,8 +1169,6 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
     if (tracksToDo.countNumberOfSetBits() == 0)
         return false;
 
-    // First attempt Tracktion's high-level offline Renderer::renderToFile synchronously (useThread = false
-    // avoids UIBehaviour::runTaskWithProgressBar and does not touch hardware when no playback context is active).
     const bool rendered = te::Renderer::renderToFile(
         "Export WAV",
         outWav,
@@ -388,8 +1183,6 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
     if (rendered && outWav.existsAsFile() && outWav.getSize() > 0)
         return true;
 
-    // Fallback for projects with no active audio clips yet (where default checkNodesForAudio = true skips output):
-    // render silence cleanly through Renderer::RenderTask with checkNodesForAudio = false.
     const te::Edit::ScopedRenderStatus scopedRender(*edit, true);
     te::Renderer::Parameters params(*edit);
     params.destFile = outWav;
@@ -457,7 +1250,6 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
     const auto playhead = edit->getTransport().getPosition();
     const auto edgeMargin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
 
-    // Snapshot valid targets first because splitting mutates ClipTrack clip lists.
     juce::Array<te::Clip::Ptr> targets;
     for (auto* clip : clips) {
         if (clip == nullptr)
@@ -555,6 +1347,405 @@ void ProjectController::setClipLooping(te::Clip& clip, bool enabled, te::TimeDur
 
     if (totalLength > te::Clip::minimumLength)
         clip.setLength(totalLength, true);
+}
+
+bool ProjectController::copyClips(const juce::Array<te::Clip*>& clips)
+{
+    if (edit == nullptr || clips.isEmpty())
+        return false;
+
+    const auto allTracks = te::getAudioTracks(*edit);
+    struct SourceItem {
+        te::Clip* clip = nullptr;
+        double startBeat = 0.0;
+        int trackIndex = 0;
+    };
+
+    std::vector<SourceItem> valid;
+    valid.reserve(static_cast<std::size_t>(clips.size()));
+
+    double earliestBeat = std::numeric_limits<double>::max();
+    int minTrackIndex = std::numeric_limits<int>::max();
+
+    for (auto* clip : clips) {
+        if (clip == nullptr || &clip->edit != edit)
+            continue;
+        auto* ownerTrack = dynamic_cast<te::AudioTrack*>(clip->getClipTrack());
+        const int tIdx = (ownerTrack != nullptr) ? allTracks.indexOf(ownerTrack) : 0;
+        const int safeTrackIdx = std::max(0, tIdx);
+        const double startBeat = edit->tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+
+        earliestBeat = std::min(earliestBeat, startBeat);
+        minTrackIndex = std::min(minTrackIndex, safeTrackIdx);
+        valid.push_back({ clip, startBeat, safeTrackIdx });
+    }
+
+    if (valid.empty())
+        return false;
+
+    clipClipboard.clear();
+    clipClipboard.reserve(valid.size());
+
+    for (const auto& item : valid) {
+        CopiedClipEntry entry;
+        entry.state = item.clip->state.createCopy();
+        entry.relativeStartBeats = std::max(0.0, item.startBeat - earliestBeat);
+        entry.relativeTrackOffset = std::max(0, item.trackIndex - minTrackIndex);
+        entry.isMidi = item.clip->isMidi();
+        clipClipboard.push_back(std::move(entry));
+    }
+
+    return true;
+}
+
+bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
+{
+    if (edit == nullptr || !copyClips(clips))
+        return false;
+
+    juce::Array<te::Clip::Ptr> toRemove;
+    for (auto* clip : clips) {
+        if (clip != nullptr && &clip->edit == edit)
+            toRemove.add(te::Clip::Ptr(clip));
+    }
+
+    if (toRemove.isEmpty())
+        return false;
+
+    edit->getUndoManager().beginNewTransaction("Cut Clips");
+    for (auto& clipPtr : toRemove) {
+        if (clipPtr != nullptr)
+            clipPtr->removeFromParent();
+    }
+
+    return true;
+}
+
+std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTrack& targetTrack,
+                                                                    double playheadBeat)
+{
+    std::vector<te::EditItemID> pastedIds;
+    if (edit == nullptr || clipClipboard.empty())
+        return pastedIds;
+
+    const double baseBeat = std::max(0.0, playheadBeat);
+    const auto allTracks = te::getAudioTracks(*edit);
+    const int baseTrackIdx = allTracks.indexOf(&targetTrack);
+
+    auto isCompatible = [](const te::AudioTrack& track, bool clipIsMidi) {
+        if (isAuxBusTrack(track))
+            return false;
+        return isMidiTrack(track) == clipIsMidi;
+    };
+
+    edit->getUndoManager().beginNewTransaction("Paste Clips");
+
+    for (const auto& entry : clipClipboard) {
+        te::AudioTrack* destTrack = &targetTrack;
+        if (entry.relativeTrackOffset > 0 && baseTrackIdx >= 0) {
+            const int candidateIdx = baseTrackIdx + entry.relativeTrackOffset;
+            if (candidateIdx >= 0 && candidateIdx < allTracks.size())
+                destTrack = allTracks.getUnchecked(candidateIdx);
+        }
+
+        if (destTrack == nullptr || !isCompatible(*destTrack, entry.isMidi)) {
+            if (isCompatible(targetTrack, entry.isMidi))
+                destTrack = &targetTrack;
+            else
+                continue;
+        }
+
+        const double pasteBeat = std::max(0.0, baseBeat + entry.relativeStartBeats);
+        const auto pasteTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(pasteBeat));
+
+        auto copy = te::ClipCopy::fromClipboardState(entry.state.createCopy(), false).withNewItemID(*edit);
+        if (auto* pasted = te::insertClipCopy(*destTrack, copy)) {
+            pasted->setStart(pasteTime, false, true);
+            pastedIds.push_back(pasted->itemID);
+        }
+    }
+
+    return pastedIds;
+}
+
+std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te::Clip*>& clips)
+{
+    std::vector<te::EditItemID> createdIds;
+    if (edit == nullptr || clips.isEmpty())
+        return createdIds;
+
+    struct SourceClip {
+        te::Clip::Ptr clip;
+        te::AudioTrack* track = nullptr;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+    };
+
+    std::vector<SourceClip> targets;
+    targets.reserve(static_cast<std::size_t>(clips.size()));
+
+    double minStartBeat = std::numeric_limits<double>::max();
+    double maxEndBeat = 0.0;
+
+    for (auto* clip : clips) {
+        if (clip == nullptr || &clip->edit != edit)
+            continue;
+        auto* track = dynamic_cast<te::AudioTrack*>(clip->getClipTrack());
+        if (track == nullptr)
+            continue;
+
+        const auto pos = clip->getPosition();
+        const double s = edit->tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double e = edit->tempoSequence.toBeats(pos.getEnd()).inBeats();
+        minStartBeat = std::min(minStartBeat, s);
+        maxEndBeat = std::max(maxEndBeat, e);
+        targets.push_back({ te::Clip::Ptr(clip), track, s, e });
+    }
+
+    const double spanBeats = maxEndBeat - minStartBeat;
+    if (targets.empty() || spanBeats <= kBeatEpsilon)
+        return createdIds;
+
+    edit->getUndoManager().beginNewTransaction("Repeat Clips");
+
+    for (const auto& src : targets) {
+        const double newStartBeat = std::max(0.0, src.startBeat + spanBeats);
+        const auto newStartTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartBeat));
+        auto copy = te::ClipCopy::fromClip(*src.clip).withNewItemID(*edit);
+        if (auto* created = te::insertClipCopy(*src.track, copy)) {
+            created->setStart(newStartTime, false, true);
+            createdIds.push_back(created->itemID);
+        }
+    }
+
+    return createdIds;
+}
+
+void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
+{
+    if (edit == nullptr || clips.isEmpty())
+        return;
+
+    juce::Array<te::Clip::Ptr> targets;
+    bool anyUnlooped = false;
+    for (auto* clip : clips) {
+        if (clip != nullptr && &clip->edit == edit && clip->canLoop()) {
+            targets.add(te::Clip::Ptr(clip));
+            if (!clip->isLooping())
+                anyUnlooped = true;
+        }
+    }
+
+    if (targets.isEmpty())
+        return;
+
+    edit->getUndoManager().beginNewTransaction("Toggle Loop");
+
+    for (auto& clipPtr : targets) {
+        if (clipPtr == nullptr)
+            continue;
+
+        if (!anyUnlooped) {
+            clipPtr->disableLooping();
+            continue;
+        }
+
+        const auto pos = clipPtr->getPosition();
+        if (!clipPtr->isLooping()) {
+            if (auto* midiClip = dynamic_cast<te::MidiClip*>(clipPtr.get())) {
+                const auto lenBeats = midiClip->getLengthInBeats();
+                if (lenBeats > te::BeatDuration::fromBeats(kBeatEpsilon)) {
+                    const auto startBeat = te::BeatPosition::fromBeats(
+                        pos.getOffset().inSeconds() * edit->tempoSequence.getBeatsPerSecondAt(pos.getStart()));
+                    midiClip->setLoopRangeBeats({ startBeat, startBeat + lenBeats });
+                    midiClip->setLength(pos.getLength() * 2.0, true);
+                }
+            } else if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(clipPtr.get())) {
+                const auto srcLen = audioClip->getSourceLength();
+                const double speed = std::max(0.01, audioClip->getSpeedRatio());
+                const auto singleLen = (srcLen > te::TimeDuration::fromSeconds(0.0))
+                                           ? std::min(srcLen / speed, pos.getLength())
+                                           : pos.getLength();
+                if (singleLen > te::Clip::minimumLength) {
+                    const auto loopStart = te::TimePosition::fromSeconds(pos.getOffset().inSeconds());
+                    audioClip->setLoopRange({ loopStart, loopStart + singleLen });
+                    audioClip->setLength(pos.getLength() * 2.0, true);
+                }
+            }
+        }
+    }
+}
+
+void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
+{
+    if (edit == nullptr || clips.isEmpty())
+        return;
+
+    juce::Array<te::Clip::Ptr> targets;
+    bool anyUnmuted = false;
+    for (auto* clip : clips) {
+        if (clip != nullptr && &clip->edit == edit) {
+            targets.add(te::Clip::Ptr(clip));
+            if (!clip->isMuted())
+                anyUnmuted = true;
+        }
+    }
+
+    if (targets.isEmpty())
+        return;
+
+    edit->getUndoManager().beginNewTransaction("Mute/Unmute Clips");
+    for (auto& clipPtr : targets) {
+        if (clipPtr != nullptr)
+            clipPtr->setMuted(anyUnmuted);
+    }
+}
+
+te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& clips)
+{
+    if (edit == nullptr || clips.size() < 2)
+        return nullptr;
+
+    te::AudioTrack* ownerTrack = nullptr;
+    std::vector<te::MidiClip*> midiClips;
+    midiClips.reserve(static_cast<std::size_t>(clips.size()));
+
+    for (auto* clip : clips) {
+        auto* midiClip = dynamic_cast<te::MidiClip*>(clip);
+        if (midiClip == nullptr || &midiClip->edit != edit)
+            continue;
+
+        auto* track = midiClip->getAudioTrack();
+        if (track == nullptr)
+            continue;
+
+        if (ownerTrack == nullptr)
+            ownerTrack = track;
+        if (track == ownerTrack)
+            midiClips.push_back(midiClip);
+    }
+
+    if (ownerTrack == nullptr || midiClips.size() < 2)
+        return nullptr;
+
+    std::sort(midiClips.begin(), midiClips.end(), [](const te::MidiClip* a, const te::MidiClip* b) {
+        return a->getPosition().getStart() < b->getPosition().getStart();
+    });
+
+    te::TimePosition minStart = midiClips.front()->getPosition().getStart();
+    te::TimePosition maxEnd = midiClips.front()->getPosition().getEnd();
+    for (const auto* mc : midiClips) {
+        minStart = std::min(minStart, mc->getPosition().getStart());
+        maxEnd = std::max(maxEnd, mc->getPosition().getEnd());
+    }
+
+    if (maxEnd <= minStart + te::Clip::minimumLength)
+        return nullptr;
+
+    const juce::String mergedName = midiClips.front()->getName();
+    const auto midiChannel = midiClips.front()->getMidiChannel();
+    const double mergedStartBeat = edit->tempoSequence.toBeats(minStart).inBeats();
+
+    struct MergedNote {
+        int pitch = 60;
+        double startBeat = 0.0;
+        double lengthBeats = 0.25;
+        int velocity = 100;
+        int colour = 0;
+        bool muted = false;
+    };
+
+    std::vector<MergedNote> notes;
+    for (auto* mc : midiClips) {
+        const auto clipPos = mc->getPosition();
+        for (auto* note : mc->getSequence().getNotes()) {
+            if (note == nullptr)
+                continue;
+
+            const auto editStart = std::max(clipPos.getStart(), note->getEditStartTime(*mc));
+            const auto editEnd = std::min(clipPos.getEnd(), note->getEditEndTime(*mc));
+            if (editEnd <= editStart)
+                continue;
+
+            const double sBeat = edit->tempoSequence.toBeats(editStart).inBeats() - mergedStartBeat;
+            const double eBeat = edit->tempoSequence.toBeats(editEnd).inBeats() - mergedStartBeat;
+            const double lenBeats = eBeat - sBeat;
+            if (lenBeats <= kBeatEpsilon)
+                continue;
+
+            notes.push_back({
+                note->getNoteNumber(),
+                std::max(0.0, sBeat),
+                lenBeats,
+                note->getVelocity(),
+                note->getColour(),
+                note->isMute()
+            });
+        }
+    }
+
+    // Snapshot Ptr array before mutating track clips.
+    juce::Array<te::MidiClip::Ptr> toRemove;
+    for (auto* mc : midiClips)
+        toRemove.add(te::MidiClip::Ptr(mc));
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Join MIDI Clips");
+
+    auto merged = ownerTrack->insertMIDIClip(mergedName, te::TimeRange(minStart, maxEnd), nullptr);
+    if (merged == nullptr)
+        return nullptr;
+
+    merged->setMidiChannel(midiChannel);
+    auto& seq = merged->getSequence();
+    for (const auto& n : notes) {
+        if (auto* added = seq.addNote(n.pitch,
+                                      te::BeatPosition::fromBeats(n.startBeat),
+                                      te::BeatDuration::fromBeats(n.lengthBeats),
+                                      n.velocity,
+                                      n.colour,
+                                      &um)) {
+            if (n.muted)
+                added->setMute(true, &um);
+        }
+    }
+
+    for (auto& oldClip : toRemove) {
+        if (oldClip != nullptr)
+            oldClip->removeFromParent();
+    }
+
+    return merged.get();
+}
+
+void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double beatDelta)
+{
+    if (edit == nullptr || clips.isEmpty() || std::abs(beatDelta) <= kBeatEpsilon)
+        return;
+
+    juce::Array<te::Clip::Ptr> targets;
+    for (auto* clip : clips) {
+        if (clip != nullptr && &clip->edit == edit)
+            targets.add(te::Clip::Ptr(clip));
+    }
+
+    if (targets.isEmpty())
+        return;
+
+    edit->getUndoManager().beginNewTransaction("Nudge Clips");
+    for (auto& clipPtr : targets) {
+        if (clipPtr == nullptr)
+            continue;
+        const double currentBeat = edit->tempoSequence.toBeats(clipPtr->getPosition().getStart()).inBeats();
+        const double nextBeat = std::max(0.0, currentBeat + beatDelta);
+        const auto nextTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(nextBeat));
+        clipPtr->setStart(nextTime, false, true);
+    }
+}
+
+void ProjectController::copyMidiNotes(const std::vector<MidiNoteData>& notes)
+{
+    midiNoteClipboard = notes;
 }
 
 void ProjectController::addTakeToFolder(te::AudioTrack& track,
@@ -669,6 +1860,84 @@ void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, bool expand
     folderTree.setProperty(kExpandedProp, expanded, nullptr);
 }
 
+void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, double crossfadeSeconds)
+{
+    if (edit == nullptr)
+        return;
+
+    auto folderTree = track.state.getChildWithName(kTakeFolderNode);
+    if (!folderTree.isValid())
+        return;
+
+    const auto takes = getTakes(track);
+    const auto segments = readCompSegments(folderTree);
+
+    bool hasValidAudioFiles = false;
+    for (const auto& seg : segments) {
+        if (seg.takeIndex >= 0 && seg.takeIndex < static_cast<int>(takes.size())) {
+            if (takes[static_cast<std::size_t>(seg.takeIndex)].audioFile.existsAsFile()) {
+                hasValidAudioFiles = true;
+                break;
+            }
+        }
+    }
+
+    if (!hasValidAudioFiles)
+        return;
+
+    // Remove previously synced comp preview clips cleanly before rebuilding.
+    juce::Array<te::Clip::Ptr> oldPreviewClips;
+    for (auto* clip : track.getClips()) {
+        if (clip != nullptr && static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false)))
+            oldPreviewClips.add(te::Clip::Ptr(clip));
+    }
+    for (auto& oldClip : oldPreviewClips) {
+        if (oldClip != nullptr)
+            oldClip->removeFromParent();
+    }
+
+    const auto& ts = edit->tempoSequence;
+    const double safeCrossfade = std::max(0.0, crossfadeSeconds);
+
+    for (const auto& seg : segments) {
+        if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(takes.size()))
+            continue;
+
+        const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
+        if (!take.audioFile.existsAsFile())
+            continue;
+
+        const auto segStartTime = ts.toTime(te::BeatPosition::fromBeats(seg.startBeat));
+        const auto segEndTime = ts.toTime(te::BeatPosition::fromBeats(seg.endBeat));
+        const auto segLen = segEndTime - segStartTime;
+        if (segLen <= te::Clip::minimumLength)
+            continue;
+
+        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
+        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
+
+        const juce::String clipName = take.name.isNotEmpty()
+                                          ? (take.name + " (Comp)")
+                                          : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
+
+        auto clip = track.insertWaveClip(
+            clipName,
+            take.audioFile,
+            te::ClipPosition{ { segStartTime, segEndTime }, offset },
+            false);
+
+        if (clip != nullptr) {
+            const double fadeLen = std::min(safeCrossfade, segLen.inSeconds() * 0.45);
+            if (fadeLen > 0.0) {
+                clip->setFadeIn(te::TimeDuration::fromSeconds(fadeLen));
+                clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
+                clip->setAutoCrossfade(true);
+            }
+            clip->state.setProperty(kTakeCompClipProp, true, nullptr);
+        }
+    }
+}
+
 void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
                                             int takeIndex,
                                             double startBeat,
@@ -740,6 +2009,7 @@ void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
     }
 
     writeCompSegments(folderTree, coalesced, &um);
+    syncTakeFolderPlayableClips(track, 0.010);
 }
 
 bool ProjectController::flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds)
@@ -756,66 +2026,102 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track, double crossfad
     if (takes.empty() || segments.empty())
         return false;
 
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Flatten Take Folder");
+    const auto& ts = edit->tempoSequence;
+
+    struct PlannedClip {
+        juce::String name;
+        juce::File file;
+        te::TimePosition startTime;
+        te::TimePosition endTime;
+        te::TimeDuration offset;
+    };
+
+    std::vector<PlannedClip> planned;
+    planned.reserve(segments.size());
 
     double minBeat = std::numeric_limits<double>::max();
     double maxBeat = 0.0;
+
     for (const auto& seg : segments) {
+        if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(takes.size()))
+            continue;
+
+        const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
+        if (!take.audioFile.existsAsFile())
+            continue;
+
+        const auto segStartTime = ts.toTime(te::BeatPosition::fromBeats(seg.startBeat));
+        const auto segEndTime = ts.toTime(te::BeatPosition::fromBeats(seg.endBeat));
+        if (segEndTime - segStartTime <= te::Clip::minimumLength)
+            continue;
+
+        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
+        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
+        const juce::String clipName = take.name.isNotEmpty()
+                                          ? (take.name + " (Comp)")
+                                          : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
+
+        planned.push_back({ clipName, take.audioFile, segStartTime, segEndTime, offset });
         minBeat = std::min(minBeat, seg.startBeat);
         maxBeat = std::max(maxBeat, seg.endBeat);
     }
 
-    const auto& ts = edit->tempoSequence;
+    // Never destroy existing clips if zero valid backing audio files exist!
+    if (planned.empty())
+        return false;
+
     const auto totalStart = ts.toTime(te::BeatPosition::fromBeats(minBeat));
     const auto totalEnd = ts.toTime(te::BeatPosition::fromBeats(maxBeat));
     if (totalEnd <= totalStart)
         return false;
 
-    // Clear existing clips inside the flattened comp range so rebuilt comp clips stay clean.
-    track.deleteRegion({ totalStart, totalEnd }, nullptr);
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Flatten Take Folder");
 
+    // Snapshot pre-existing take-folder preview clips or clips contained within the comp range.
+    const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
+    juce::Array<te::Clip::Ptr> priorClips;
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+        const bool isPreview = static_cast<bool>(clip->state.getProperty(kTakeCompClipProp, false));
+        const auto pos = clip->getPosition();
+        const bool contained = pos.getStart() >= totalStart - margin && pos.getEnd() <= totalEnd + margin;
+        if (isPreview || contained)
+            priorClips.add(te::Clip::Ptr(clip));
+    }
+
+    // Build all flattened comp clips FIRST before deleting anything.
     const double safeCrossfade = std::max(0.0, crossfadeSeconds);
-    int createdCount = 0;
+    juce::Array<te::WaveAudioClip::Ptr> createdClips;
 
-    for (std::size_t i = 0; i < segments.size(); ++i) {
-        const auto& seg = segments[i];
-        if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(takes.size()))
-            continue;
-
-        const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
-        const auto segStartTime = ts.toTime(te::BeatPosition::fromBeats(seg.startBeat));
-        const auto segEndTime = ts.toTime(te::BeatPosition::fromBeats(seg.endBeat));
-        const auto segLen = segEndTime - segStartTime;
-        if (segLen <= te::Clip::minimumLength)
-            continue;
-
-        const auto takeOriginTime = ts.toTime(te::BeatPosition::fromBeats(take.startBeat));
-        const auto offset = std::max(te::TimeDuration::fromSeconds(0.0), segStartTime - takeOriginTime);
-
-        const juce::String clipName = take.name.isNotEmpty()
-                                          ? (take.name + " (Comp)")
-                                          : ("Take " + juce::String(seg.takeIndex + 1) + " (Comp)");
-
+    for (const auto& plan : planned) {
         auto clip = track.insertWaveClip(
-            clipName,
-            take.audioFile,
-            te::ClipPosition{ { segStartTime, segEndTime }, offset },
+            plan.name,
+            plan.file,
+            te::ClipPosition{ { plan.startTime, plan.endTime }, plan.offset },
             false);
 
         if (clip != nullptr) {
+            const auto segLen = plan.endTime - plan.startTime;
             const double fadeLen = std::min(safeCrossfade, segLen.inSeconds() * 0.45);
             if (fadeLen > 0.0) {
                 clip->setFadeIn(te::TimeDuration::fromSeconds(fadeLen));
                 clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
                 clip->setAutoCrossfade(true);
             }
-            ++createdCount;
+            createdClips.add(clip);
         }
     }
 
-    if (createdCount == 0)
+    if (createdClips.isEmpty())
         return false;
+
+    // Now safely remove the old preview/overlapping clips and the take folder tree.
+    for (auto& oldClip : priorClips) {
+        if (oldClip != nullptr)
+            oldClip->removeFromParent();
+    }
 
     track.state.removeChild(folderTree, &um);
     return true;

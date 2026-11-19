@@ -18,6 +18,7 @@ class PluginHostManager;
 class ProjectController;
 class ChannelEqPlugin;
 class ChannelDynamicsPlugin;
+class UtilityTunerPlugin;
 
 /**
  * Reusable Logic-style Channel Strip card for both the Inspector dual-strip
@@ -40,13 +41,14 @@ public:
     ~ChannelStripComponent() override;
 
     void setTrack(te::AudioTrack* track);
-    te::AudioTrack* getTrack() const noexcept { return audioTrack; }
+    te::AudioTrack* getTrack() const noexcept { return audioTrack.get(); }
     void setEdit(te::Edit& newEdit);
     void setSelected(bool shouldBeSelected);
     bool isSelected() const noexcept { return selected; }
     bool isMaster() const noexcept { return masterStrip; }
 
     void setMeterLevels(float peakL, float peakR, float gainReductionDb = 0.0f);
+    void resetMeterClip();
     void refreshFromTrack();
 
     static TrackKind classifyTrack(const te::AudioTrack& track);
@@ -54,6 +56,11 @@ public:
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
     std::function<void(te::Plugin&)> onOpenPluginEditor;
+    /** Lightweight parameter change (fader, pan, mute, solo, arm, monitor, send gain). */
+    std::function<void()> onTrackValueChanged;
+    /** Structural change (insert/remove/bypass/replace FX, routing, add bus). */
+    std::function<void()> onTrackListChanged;
+    /** Fallback alias invoked when specific value/list callback is unset. */
     std::function<void()> onTrackStateChanged;
 
     void paint(juce::Graphics& g) override;
@@ -61,6 +68,7 @@ public:
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseExit(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;
+    void mouseDoubleClick(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
     void mouseUp(const juce::MouseEvent& event) override;
 
@@ -77,8 +85,17 @@ private:
         fxSlot3,
         addFx,
         sendSlot,
+        sendRing,
         sendPrePost,
-        outputSlot
+        outputSlot,
+        meterWell
+    };
+
+    enum class FxSubZone {
+        none,
+        power,
+        label,
+        menu
     };
 
     struct StripLayout {
@@ -93,6 +110,7 @@ private:
         std::array<juce::Rectangle<int>, kMaxVisibleFxSlots> fxRects {};
         juce::Rectangle<int> addFxRect;
         juce::Rectangle<int> sendRect;
+        juce::Rectangle<int> sendRingRect;
         juce::Rectangle<int> sendPrePostRect;
         juce::Rectangle<int> outputRect;
         juce::Rectangle<int> rimsRect;
@@ -100,21 +118,33 @@ private:
         juce::Rectangle<int> panSliderRect;
         juce::Rectangle<int> panReadoutRect;
         juce::Rectangle<int> faderRect;
+        juce::Rectangle<int> dbScaleRect;
         juce::Rectangle<int> stereoMeterRect;
+        juce::Rectangle<int> clipCapRect;
         juce::Rectangle<int> grBarRect;
         juce::Rectangle<int> dbRect;
+
+        int eqToInputDividerY = -1;
+        int inputToFxDividerY = -1;
+        int fxToSendDividerY = -1;
+        int routingToControlsDividerY = -1;
     };
 
     class SemanticToggleButton;
 
     StripLayout computeLayout(juce::Rectangle<int> area) const;
     HoverZone hitTestZone(juce::Point<int> pos) const noexcept;
+    FxSubZone hitTestFxSubZone(const juce::Rectangle<int>& slotRect, juce::Point<int> pos) const noexcept;
     void updateHoverZone(juce::Point<int> pos);
+
+    void notifyValueChanged();
+    void notifyListChanged();
 
     te::PluginList* getActivePluginList() const noexcept;
     te::VolumeAndPanPlugin* getActiveVolumePlugin() const noexcept;
     ChannelEqPlugin* findChannelEq() const noexcept;
     ChannelDynamicsPlugin* findChannelDynamics() const noexcept;
+    UtilityTunerPlugin* findUtilityTuner() const noexcept;
     te::Plugin* findTrackInstrument() const noexcept;
     std::vector<te::Plugin*> collectInsertEffects() const;
     te::AuxSendPlugin* findPrimaryAuxSend() const noexcept;
@@ -148,20 +178,27 @@ private:
     ProjectController& projectController;
     NormaLookAndFeel& laf;
     bool masterStrip = false;
-    te::AudioTrack* audioTrack = nullptr;
+    te::SafeSelectable<te::AudioTrack> audioTrack;
     bool selected = false;
     bool updatingControls = false;
 
     StripLayout layout;
     HoverZone hoverZone = HoverZone::none;
+    FxSubZone hoveredFxSubZone = FxSubZone::none;
 
     bool draggingSendLevel = false;
     int sendDragStartX = 0;
+    int sendDragStartY = 0;
     float sendDragStartPos = 0.0f;
     bool sendDidDrag = false;
 
     float meterPeakL = 0.0f;
     float meterPeakR = 0.0f;
+    float peakHoldL = 0.0f;
+    float peakHoldR = 0.0f;
+    int peakHoldTicksL = 0;
+    int peakHoldTicksR = 0;
+    bool clipLatched = false;
     float meterGainReductionDb = 0.0f;
 
     juce::WeakReference<te::LevelMeasurer> attachedMeasurer;

@@ -11,7 +11,9 @@ namespace kantus {
 
 namespace te = tracktion;
 
-/** High-level DAW project, track, clip, take-folder, undo/redo, and bounce controller. */
+class PluginHostManager;
+
+/** High-level DAW project, track, clip, take-folder, library patch, undo/redo, and bounce controller. */
 class ProjectController {
 public:
     struct CompSegment {
@@ -27,6 +29,22 @@ public:
         double lengthBeats = 4.0;
     };
 
+    struct LibraryPatchInfo {
+        juce::String id;
+        juce::String name;
+        juce::String category;
+        juce::String description;
+        bool isInstrument = false;
+    };
+
+    struct MidiNoteData {
+        int pitch = 60;
+        double startBeat = 0.0;
+        double lengthBeats = 0.5;
+        int velocity = 100;
+        bool muted = false;
+    };
+
     ProjectController(te::Engine& engine, te::Edit& edit);
     ~ProjectController() = default;
 
@@ -38,18 +56,38 @@ public:
     te::Edit& getEdit() noexcept { return *edit; }
     const te::Edit& getEdit() const noexcept { return *edit; }
 
-    // Track CRUD
+    // Track CRUD & management
     te::AudioTrack* addAudioTrack(const juce::String& name);
     te::AudioTrack* addMidiTrack(const juce::String& name);
     /** Creates an Aux Bus track hosting an AuxReturnPlugin for the given Tracktion bus index (0-based by default). */
     te::AudioTrack* addAuxBusTrack(const juce::String& name, int busNumber);
     te::FolderTrack* createTrackStack(const juce::Array<te::Track*>& tracks, bool summing, const juce::String& name);
+    te::AudioTrack* duplicateTrack(te::AudioTrack& track);
     bool deleteTrack(te::Track& track);
     void renameTrack(te::Track& track, const juce::String& newName);
+
+    // Master safety & bus allocation
+    int getMasterPreLimiterInsertIndex() const;
+    int allocateNextAuxBusNumber() const;
+
+    // Project templates / resets
+    void resetToEmptyProject(PluginHostManager& host);
+    void resetToStarterDemo(PluginHostManager& host);
+
+    // Canonical Arm / Input Monitoring helpers
+    bool isTrackArmed(const te::AudioTrack& track) const;
+    void setTrackArmed(te::AudioTrack& track, bool armed);
+    bool isTrackMonitoring(const te::AudioTrack& track) const;
+    void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
+    void recalculatePlayInStopEnabled();
 
     // Track classification helpers
     static bool isAuxBusTrack(const te::AudioTrack& track);
     static bool isMidiTrack(const te::AudioTrack& track);
+
+    // Library patch catalog (undoable)
+    static std::vector<LibraryPatchInfo> getLibraryPatches();
+    bool applyLibraryPatch(te::AudioTrack& track, const juce::String& patchId, PluginHostManager& host);
 
     // Project save/load & WAV bounce
     bool saveProjectBundle(const juce::File& bundleDir);
@@ -63,11 +101,26 @@ public:
     bool canRedo() const;
     juce::String getUndoDescription() const;
 
-    // Logic editing ops
+    // Clip clipboard & Logic editing ops (all undoable)
     void splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips);
     te::Clip* duplicateClip(te::Clip& clip);
     void setClipFades(te::AudioClipBase& clip, double fadeInSec, double fadeOutSec);
     void setClipLooping(te::Clip& clip, bool enabled, te::TimeDuration totalLength);
+
+    bool copyClips(const juce::Array<te::Clip*>& clips);
+    bool cutClips(const juce::Array<te::Clip*>& clips);
+    bool hasClipClipboard() const noexcept { return !clipClipboard.empty(); }
+    std::vector<te::EditItemID> pasteClipsAtPlayhead(te::AudioTrack& targetTrack, double playheadBeat);
+    std::vector<te::EditItemID> repeatClips(const juce::Array<te::Clip*>& clips);
+    void toggleClipLooping(const juce::Array<te::Clip*>& clips);
+    void toggleClipMute(const juce::Array<te::Clip*>& clips);
+    te::MidiClip* joinMidiClips(const juce::Array<te::Clip*>& clips);
+    void nudgeClips(const juce::Array<te::Clip*>& clips, double beatDelta);
+
+    // Headless MIDI clipboard helpers
+    void copyMidiNotes(const std::vector<MidiNoteData>& notes);
+    bool hasMidiNoteClipboard() const noexcept { return !midiNoteClipboard.empty(); }
+    std::vector<MidiNoteData> getMidiNoteClipboard() const { return midiNoteClipboard; }
 
     // Vocal Take Folders & Quick Swipe Comping (non-destructive, persisted in track ValueTree)
     void addTakeToFolder(te::AudioTrack& track,
@@ -84,6 +137,13 @@ public:
     bool flattenTakeFolder(te::AudioTrack& track, double crossfadeSeconds = 0.010);
 
 private:
+    struct CopiedClipEntry {
+        juce::ValueTree state;
+        double relativeStartBeats = 0.0;
+        int relativeTrackOffset = 0;
+        bool isMidi = false;
+    };
+
     static const juce::Identifier kTrackKindProp;
     static const juce::Identifier kBusNumberProp;
     static const juce::Identifier kTakeFolderNode;
@@ -98,16 +158,23 @@ private:
     static const juce::Identifier kLengthBeatsProp;
     static const juce::Identifier kEndBeatProp;
     static const juce::Identifier kTakeIndexProp;
+    static const juce::Identifier kTakeCompClipProp;
 
+    te::InputDeviceInstance* findPreferredInputDeviceForTrack(const te::AudioTrack& track) const;
+    te::InputDeviceInstance* ensureInputDeviceAssigned(te::AudioTrack& track);
     juce::File resolveTakeFilePath(const juce::String& storedPath) const;
     juce::String encodeTakeFilePath(const juce::File& file, const juce::File& baseDir) const;
     void writeCompSegments(juce::ValueTree& folderTree,
                            const std::vector<CompSegment>& segments,
                            juce::UndoManager* um) const;
     std::vector<CompSegment> readCompSegments(const juce::ValueTree& folderTree) const;
+    void syncTakeFolderPlayableClips(te::AudioTrack& track, double crossfadeSeconds = 0.010);
 
     te::Engine* engine = nullptr;
     te::Edit* edit = nullptr;
+
+    std::vector<CopiedClipEntry> clipClipboard;
+    std::vector<MidiNoteData> midiNoteClipboard;
 };
 
 } // namespace kantus

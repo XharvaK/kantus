@@ -1,7 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
@@ -13,7 +13,7 @@ namespace kantus {
 
 namespace te = tracktion;
 
-/** Manages Kantus built-in DSP registration, async VST3 scanning + XML cache, editor windows, and Low Latency Mode. */
+/** Manages Kantus built-in DSP registration, async VST3 scanning + XML cache, plugin insertion, and Low Latency Mode. */
 class PluginHostManager final {
 public:
     explicit PluginHostManager(te::Engine& eng);
@@ -53,11 +53,15 @@ public:
                                          const juce::String& xmlTypeName,
                                          int insertIndex = -1);
 
-    /** Opens or focuses a floating editor window for a hosted plugin (e.g. VST3 or custom EditorComponent). */
-    bool openPluginEditorWindow(te::Plugin& plugin, juce::LookAndFeel* laf = nullptr);
+    /** Inserts a registered built-in plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
+    te::Plugin::Ptr insertBuiltInOnMaster(te::Edit& edit,
+                                          const juce::String& xmlTypeName,
+                                          int insertIndex = -1);
 
-    /** Closes and destroys all open hosted plugin editor windows. */
-    void closeAllEditorWindows();
+    /** Inserts a VST3 plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
+    te::Plugin::Ptr insertVst3OnMaster(te::Edit& edit,
+                                       const juce::PluginDescription& description,
+                                       int insertIndex = -1);
 
     /** Enables or disables Low Latency Mode, temporarily bypassing plugins whose latency exceeds maxLatencySeconds. */
     void setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds = 0.005);
@@ -67,7 +71,6 @@ public:
 
 private:
     class ScannerThread;
-    class PluginEditorWindow;
 
     struct BypassedPluginEntry {
         te::EditItemID pluginId;
@@ -79,7 +82,7 @@ private:
     void saveCacheToDisk(const juce::KnownPluginList& listToSave) const;
     void syncDescriptionsToEngine(const juce::Array<juce::PluginDescription>& descriptions);
     int resolveInsertIndex(te::AudioTrack& track, int requestedIndex, bool isInstrument) const;
-    void removeEditorWindowForPlugin(te::EditItemID pluginId);
+    int resolveMasterInsertIndex(const te::Edit& edit, int requestedIndex) const;
     void restoreLowLatencyBypassedPlugins(te::Edit& edit);
 
     te::Engine& engine;
@@ -90,8 +93,6 @@ private:
     std::atomic<bool> scanning { false };
     std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
     std::unique_ptr<ScannerThread> scannerThread;
-
-    std::vector<std::unique_ptr<PluginEditorWindow>> editorWindows;
 
     std::atomic<bool> lowLatencyModeEnabled { false };
     std::atomic<int> bypassedPluginCount { 0 };

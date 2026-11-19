@@ -26,7 +26,6 @@ constexpr float kSpace32 = norma::core::space::s32;
 constexpr float kSpace48 = norma::core::space::s48;
 
 constexpr float kControlSm = norma::core::size::controlSm;
-constexpr float kControlMd = norma::core::size::controlMd;
 constexpr float kIconSm = norma::core::size::iconSm;
 constexpr float kIconLg = norma::core::size::iconLg;
 
@@ -36,7 +35,9 @@ constexpr float kBorderW = norma::core::border::width;
 constexpr float kFocusW = norma::core::focus::width;
 
 constexpr float kHeaderColW = kSpace48 * 5.0f + kSpace4;
-constexpr float kRulerH = kControlMd;
+constexpr float kCycleStripH = kIconSm;                    // 14 px upper Cycle strip
+constexpr float kRulerH = kSpace32 + kSpace4;              // 36 px two-band ruler (14 px Cycle + 22 px Bar/Beat)
+constexpr float kCycleBarH = kIconSm - kSpace4;            // 10 px Cycle pill inside upper strip
 constexpr float kDefaultTrackH = kSpace48 + kSpace32 + kSpace4;
 constexpr float kMinTrackH = kSpace48 + kSpace20;
 constexpr float kMaxTrackH = kSpace48 * 4.0f;
@@ -46,10 +47,10 @@ constexpr float kScrollbarW = kSpace12;
 constexpr float kClipHeaderH = kIconLg;
 constexpr float kHandleZone = kSpace8;
 constexpr float kAutoNodeRadius = kSpace4;
+constexpr float kAutoNodeActiveRadius = kSpace6;
 constexpr float kMinPxPerBeat = kSpace8;
 constexpr float kDefaultPxPerBeat = kSpace24;
 constexpr float kMaxPxPerBeat = kSpace48 * 4.0f;
-constexpr float kCycleBandH = kSpace6;
 constexpr float kTickBarH = kSpace8;
 constexpr float kTickBeatH = kSpace4;
 constexpr float kFlattenBtnW = kSpace48 + kSpace8;
@@ -60,14 +61,16 @@ constexpr float kPlayheadCapHalfW = kSpace4;
 constexpr float kPlayheadCapH = kSpace8;
 constexpr float kAutoBadgeW = kSpace32;
 constexpr float kAutoDbPillW = kSpace48 + kSpace12;
+constexpr float kHorizontalWheelPanPx = kSpace48 * 2.0f;   // 96 px per wheel step
 
 // Opacity & signal ratios (not colors or pixel literals).
 constexpr float kAlphaBarTint = 0.03f;
-constexpr float kAlphaBeatGrid = 0.07f;
-constexpr float kAlphaBarGrid = 0.22f;
+constexpr float kAlphaBarGrid = 0.24f;
 constexpr float kAlphaClipFill = 0.22f;
 constexpr float kAlphaClipHeader = 0.45f;
 constexpr float kAlphaClipBorder = 0.78f;
+constexpr float kAlphaMutedFill = 0.55f;
+constexpr float kAlphaMutedWave = 0.40f;
 constexpr float kAlphaWaveform = 0.88f;
 constexpr float kAlphaFadeVeil = 0.35f;
 constexpr float kAlphaTakeDim = 0.14f;
@@ -84,7 +87,9 @@ constexpr float kDefaultThumbVerticalZoom = 0.92f;
 constexpr double kMinTimelineBeats = 128.0;
 constexpr double kMinClipBeats = 0.25;
 constexpr double kBeatEpsilon = 1.0e-4;
+constexpr double kSplitEdgeMarginSec = 1.0e-3;
 constexpr int kThumbnailResolutionSamples = 512;
+constexpr int kMaxLoopDrawIterations = 512;
 
 juce::String middotSep()
 {
@@ -94,13 +99,28 @@ juce::String middotSep()
 juce::String formatVolumeDb(float sliderPos)
 {
     if (sliderPos <= 0.001f)
-        return "-inf dB";
+        return juce::String::fromUTF8("-\xe2\x88\x9e dB");
     const float db = te::volumeFaderPositionToDB(sliderPos);
     if (db <= -95.0f)
-        return "-inf dB";
+        return juce::String::fromUTF8("-\xe2\x88\x9e dB");
     if (std::abs(db) < 0.05f)
         return "0.0 dB";
     return (db > 0.0f ? "+" : "") + juce::String(db, 1) + " dB";
+}
+
+float dbToMeterNormalized(float db) noexcept
+{
+    if (db <= -60.0f)
+        return 0.0f;
+    return std::clamp((db + 60.0f) / 66.0f, 0.0f, 1.0f);
+}
+
+juce::Path makeTopRoundedRect(juce::Rectangle<float> r, float radius)
+{
+    juce::Path p;
+    p.addRoundedRectangle(r.getX(), r.getY(), r.getWidth(), r.getHeight(),
+                          radius, radius, true, true, false, false);
+    return p;
 }
 
 std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawColors& daw)
@@ -134,6 +154,50 @@ juce::String trackTypeBadge(const te::Track& track)
 }
 
 } // namespace
+
+//==============================================================================
+class ArrangeTimelineComponent::DisclosureButton final : public juce::Button {
+public:
+    explicit DisclosureButton(ArrangeTimelineComponent& ownerRef)
+        : juce::Button("Disclose"), owner(ownerRef)
+    {
+        setWantsKeyboardFocus(false);
+    }
+
+    void setExpanded(bool shouldBeExpanded)
+    {
+        if (expanded != shouldBeExpanded) {
+            expanded = shouldBeExpanded;
+            repaint();
+        }
+    }
+
+    bool isExpanded() const noexcept { return expanded; }
+
+    void paintButton(juce::Graphics& g,
+                     bool shouldDrawButtonAsHighlighted,
+                     bool shouldDrawButtonAsDown) override
+    {
+        const auto& t = owner.laf.theme();
+        const auto bounds = getLocalBounds().toFloat().reduced(kBorderW * 0.5f);
+
+        if (shouldDrawButtonAsDown) {
+            g.setColour(NormaLookAndFeel::colour(t.state_selected));
+            g.fillRoundedRectangle(bounds, kRadiusXs);
+        } else if (shouldDrawButtonAsHighlighted) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillRoundedRectangle(bounds, kRadiusXs);
+        }
+
+        const auto glyphBox = bounds.withSizeKeepingCentre(kSpace8, kSpace8);
+        const auto col = NormaLookAndFeel::colour(shouldDrawButtonAsHighlighted ? t.text_primary : t.text_secondary);
+        owner.paintDisclosureGlyph(g, glyphBox, expanded, col);
+    }
+
+private:
+    ArrangeTimelineComponent& owner;
+    bool expanded = false;
+};
 
 //==============================================================================
 void ArrangeTimelineComponent::HeaderHostComponent::paint(juce::Graphics& g)
@@ -200,7 +264,9 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
 ArrangeTimelineComponent::~ArrangeTimelineComponent()
 {
     stopTimer();
+    cancelActiveDrag();
     commitInlineRename(false);
+    detachAllTrackMeters();
     hScrollBar.removeListener(this);
     vScrollBar.removeListener(this);
 
@@ -241,12 +307,16 @@ void ArrangeTimelineComponent::setAutomationVisible(bool visible)
     const auto& d = laf.daw();
     automationBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.cycle));
     automationBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+    if (mouseInside)
+        updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
     repaint();
 }
 
 void ArrangeTimelineComponent::setSecondaryTool(SecondaryTool tool)
 {
     secondaryTool = tool;
+    if (mouseInside)
+        updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
     repaint();
 }
 
@@ -257,10 +327,41 @@ void ArrangeTimelineComponent::setSnapDivisionBeats(double beats)
     repaint();
 }
 
+void ArrangeTimelineComponent::cancelActiveDrag()
+{
+    dragMode = DragMode::none;
+    dragDidMove = false;
+    dragTransactionOpened = false;
+    dragIsAltDuplicate = false;
+    altDuplicateCreated = false;
+    initialClipStates.clear();
+    activeClipId = {};
+    activeTrackId = {};
+    activeTakeIndex = -1;
+    activeAutomationPointIndex = -1;
+    if (mouseInside)
+        updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
+    else
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+    repaint();
+}
+
 void ArrangeTimelineComponent::zoomToSelection()
 {
     if (edit == nullptr || timelineBounds.getWidth() <= px(kSpace24))
         return;
+
+    // Two-way toggle: pressing Z again restores previous zoom & scroll
+    if (hasSavedZoom
+        && std::abs(pixelsPerBeat - lastZoomedPixelsPerBeat) < 0.5
+        && std::abs(scrollBeats - lastZoomedScrollBeats) < 0.25) {
+        pixelsPerBeat = std::clamp(savedPixelsPerBeat, static_cast<double>(kMinPxPerBeat), static_cast<double>(kMaxPxPerBeat));
+        scrollBeats = std::max(0.0, savedScrollBeats);
+        hasSavedZoom = false;
+        updateScrollBars();
+        repaint();
+        return;
+    }
 
     double minBeat = std::numeric_limits<double>::max();
     double maxBeat = 0.0;
@@ -305,6 +406,10 @@ void ArrangeTimelineComponent::zoomToSelection()
         }
     }
 
+    savedPixelsPerBeat = pixelsPerBeat;
+    savedScrollBeats = scrollBeats;
+    hasSavedZoom = true;
+
     const double span = std::max(4.0, maxBeat - minBeat);
     const double paddedSpan = span * 1.15;
     const double marginBeats = (paddedSpan - span) * 0.5;
@@ -313,6 +418,8 @@ void ArrangeTimelineComponent::zoomToSelection()
     pixelsPerBeat = std::clamp(targetPxPerBeat, static_cast<double>(kMinPxPerBeat), static_cast<double>(kMaxPxPerBeat));
     scrollBeats = std::max(0.0, minBeat - marginBeats);
     updateScrollBars();
+    lastZoomedPixelsPerBeat = pixelsPerBeat;
+    lastZoomedScrollBeats = scrollBeats;
     repaint();
 }
 
@@ -368,10 +475,17 @@ void ArrangeTimelineComponent::refreshFromEdit()
         }),
         selectedClipIds.end());
 
+    // Validate marquee track ID against current Edit.
+    if (hasMarqueeRange && (!marqueeTrackId.isValid() || te::findAudioTrackForID(*edit, marqueeTrackId) == nullptr)) {
+        hasMarqueeRange = false;
+        marqueeTrackId = {};
+    }
+
     rebuildRows();
     rebuildHeaderWidgets();
+    rebuildTrackMeterBindings();
     layoutHeaderWidgets();
-    syncHeaderControlStates();
+    syncHeaderControlStates(true);
     updateScrollBars();
     headerHost.repaint();
     repaint();
@@ -388,20 +502,495 @@ void ArrangeTimelineComponent::setTrackInputPeak(int trackIndex, float peak)
     const float clamped = std::clamp(peak, 0.0f, 1.0f);
     trackPeaks[static_cast<std::size_t>(trackIndex)] =
         std::max(clamped, trackPeaks[static_cast<std::size_t>(trackIndex)] * kPeakDecayFactor);
+
+    if (edit != nullptr) {
+        const auto audioTracks = te::getAudioTracks(*edit);
+        if (trackIndex < audioTracks.size()) {
+            if (auto* at = audioTracks.getUnchecked(trackIndex)) {
+                for (auto& binding : meterBindings) {
+                    if (binding.trackId == at->itemID) {
+                        binding.inputPeak = std::max(clamped, binding.inputPeak * kPeakDecayFactor);
+                        break;
+                    }
+                }
+            }
+        }
+    }
 }
 
 void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
 {
+    cancelActiveDrag();
     commitInlineRename(false);
+    detachAllTrackMeters();
+
+    for (auto& entry : thumbnails) {
+        if (entry.second != nullptr)
+            entry.second->removeChangeListener(this);
+    }
+    thumbnails.clear();
+
     edit = &newEdit;
     selectedClipIds.clear();
     collapsedFolderIds.clear();
+    trackPeaks.clear();
     hasMarqueeRange = false;
-    dragMode = DragMode::none;
+    marqueeTrackId = {};
+    hasSavedZoom = false;
     scrollBeats = 0.0;
     verticalScrollPx = 0.0;
     selectedTrackIndex = 0;
+    lastPlayheadBeat = 0.0;
+    wasRecording = false;
     refreshFromEdit();
+}
+
+//==============================================================================
+// Logic Pro Editing & Menu Commands
+//==============================================================================
+juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const juce::String& transactionName)
+{
+    juce::Array<te::Clip*> result;
+    if (edit == nullptr || !hasMarqueeRange || !marqueeTrackId.isValid())
+        return result;
+    if (marqueeEndBeat <= marqueeStartBeat + kBeatEpsilon)
+        return result;
+
+    auto* track = te::findAudioTrackForID(*edit, marqueeTrackId);
+    if (track == nullptr)
+        return result;
+
+    const auto t1 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
+    const auto t2 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeEndBeat));
+    const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
+
+    juce::Array<te::Clip::Ptr> overlapping;
+    for (auto* c : track->getClips()) {
+        if (c == nullptr)
+            continue;
+        const auto pos = c->getPosition();
+        if (pos.getEnd() > t1 + margin && pos.getStart() < t2 - margin)
+            overlapping.add(te::Clip::Ptr(c));
+    }
+
+    if (overlapping.isEmpty())
+        return result;
+
+    edit->getUndoManager().beginNewTransaction(transactionName);
+    for (auto& clipPtr : overlapping) {
+        te::Clip* target = clipPtr.get();
+        if (target == nullptr)
+            continue;
+
+        const auto pos1 = target->getPosition();
+        if (t1 > pos1.getStart() + margin && t1 < pos1.getEnd() - margin) {
+            if (auto* rightHalf = track->splitClip(*target, t1))
+                target = rightHalf;
+        }
+
+        const auto pos2 = target->getPosition();
+        if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin) {
+            track->splitClip(*target, t2);
+        }
+
+        result.add(target);
+    }
+
+    return result;
+}
+
+void ArrangeTimelineComponent::copySelection()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        const auto sliced = sliceMarqueeRangeClips("Slice Marquee for Copy");
+        if (!sliced.isEmpty()) {
+            controller->copyClips(sliced);
+            selectedClipIds.clear();
+            for (auto* c : sliced) {
+                if (c != nullptr)
+                    selectedClipIds.push_back(c->itemID);
+            }
+            hasMarqueeRange = false;
+            marqueeTrackId = {};
+            if (onEditChanged)
+                onEditChanged();
+            repaint();
+        }
+        return;
+    }
+
+    const auto clips = getSelectedClips();
+    if (!clips.isEmpty())
+        controller->copyClips(clips);
+}
+
+void ArrangeTimelineComponent::cutSelection()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        const auto sliced = sliceMarqueeRangeClips("Cut Marquee Range");
+        if (!sliced.isEmpty()) {
+            controller->cutClips(sliced);
+            hasMarqueeRange = false;
+            marqueeTrackId = {};
+            clearClipSelection();
+            if (onEditChanged)
+                onEditChanged();
+            repaint();
+        }
+        return;
+    }
+
+    const auto clips = getSelectedClips();
+    if (!clips.isEmpty() && controller->cutClips(clips)) {
+        clearClipSelection();
+        if (onEditChanged)
+            onEditChanged();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::pasteAtPlayhead()
+{
+    if (edit == nullptr || controller == nullptr || !controller->hasClipClipboard())
+        return;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (audioTracks.isEmpty())
+        return;
+
+    const int targetIdx = std::clamp(selectedTrackIndex, 0, audioTracks.size() - 1);
+    auto* targetTrack = audioTracks.getUnchecked(targetIdx);
+    if (targetTrack == nullptr)
+        return;
+
+    const double playheadBeat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+    auto pastedIds = controller->pasteClipsAtPlayhead(*targetTrack, playheadBeat);
+    if (!pastedIds.empty()) {
+        selectedClipIds = std::move(pastedIds);
+        hasMarqueeRange = false;
+        marqueeTrackId = {};
+        if (onEditChanged)
+            onEditChanged();
+        updateScrollBars();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::duplicateSelection()
+{
+    if (edit == nullptr)
+        return;
+
+    const auto clips = getSelectedClips();
+    if (clips.isEmpty())
+        return;
+
+    double minStartB = std::numeric_limits<double>::max();
+    double maxEndB = 0.0;
+    for (auto* c : clips) {
+        if (c == nullptr)
+            continue;
+        const auto r = c->getEditBeatRange();
+        minStartB = std::min(minStartB, r.getStart().inBeats());
+        maxEndB = std::max(maxEndB, r.getEnd().inBeats());
+    }
+    const double spanBeats = std::max(kMinClipBeats, maxEndB - minStartB);
+
+    // Single undo transaction for duplicating all selected clips together
+    edit->getUndoManager().beginNewTransaction("Duplicate Clips");
+    std::vector<te::EditItemID> newIds;
+    newIds.reserve(static_cast<std::size_t>(clips.size()));
+    for (auto* c : clips) {
+        if (c == nullptr)
+            continue;
+        const double origStartB = c->getStartBeat().inBeats();
+        if (auto dup = te::duplicateClip(*c)) {
+            const auto newStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(origStartB + spanBeats));
+            dup->setStart(newStartT, false, true);
+            newIds.push_back(dup->itemID);
+        }
+    }
+
+    if (!newIds.empty()) {
+        selectedClipIds = std::move(newIds);
+        hasMarqueeRange = false;
+        marqueeTrackId = {};
+        if (onEditChanged)
+            onEditChanged();
+        updateScrollBars();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::repeatSelection()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const auto clips = getSelectedClips();
+    if (clips.isEmpty())
+        return;
+
+    auto newIds = controller->repeatClips(clips);
+    if (!newIds.empty()) {
+        selectedClipIds = std::move(newIds);
+        hasMarqueeRange = false;
+        marqueeTrackId = {};
+        if (onEditChanged)
+            onEditChanged();
+        updateScrollBars();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::deleteSelection()
+{
+    if (edit == nullptr)
+        return;
+
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon && marqueeTrackId.isValid()) {
+        if (auto* tr = te::findAudioTrackForID(*edit, marqueeTrackId)) {
+            const auto t1 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
+            const auto t2 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeEndBeat));
+            edit->getUndoManager().beginNewTransaction("Delete Marquee Region");
+            tr->deleteRegion({ t1, t2 }, nullptr);
+            hasMarqueeRange = false;
+            marqueeTrackId = {};
+            if (onEditChanged)
+                onEditChanged();
+            repaint();
+            return;
+        }
+    }
+
+    const auto clips = getSelectedClips();
+    if (!clips.isEmpty()) {
+        edit->getUndoManager().beginNewTransaction("Delete Clips");
+        for (auto* c : clips) {
+            if (c != nullptr)
+                c->removeFromParent();
+        }
+        clearClipSelection();
+        if (onEditChanged)
+            onEditChanged();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::selectAllClips()
+{
+    if (edit == nullptr)
+        return;
+
+    selectedClipIds.clear();
+    for (auto* tr : te::getAudioTracks(*edit)) {
+        if (tr == nullptr)
+            continue;
+        for (auto* c : tr->getClips()) {
+            if (c != nullptr)
+                selectedClipIds.push_back(c->itemID);
+        }
+    }
+    hasMarqueeRange = false;
+    marqueeTrackId = {};
+    repaint();
+}
+
+void ArrangeTimelineComponent::toggleLoopSelection()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const auto clips = getSelectedClips();
+    if (clips.isEmpty())
+        return;
+
+    controller->toggleClipLooping(clips);
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+}
+
+void ArrangeTimelineComponent::toggleMuteSelection()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const auto clips = getSelectedClips();
+    if (clips.isEmpty())
+        return;
+
+    controller->toggleClipMute(clips);
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+}
+
+void ArrangeTimelineComponent::joinSelection()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const auto clips = getSelectedClips();
+    if (clips.size() < 2)
+        return;
+
+    if (auto* joined = controller->joinMidiClips(clips)) {
+        setSingleClipSelection(joined->itemID);
+        hasMarqueeRange = false;
+        marqueeTrackId = {};
+        if (onEditChanged)
+            onEditChanged();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::setCycleToSelection()
+{
+    if (edit == nullptr)
+        return;
+
+    double minBeat = std::numeric_limits<double>::max();
+    double maxBeat = 0.0;
+
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        minBeat = marqueeStartBeat;
+        maxBeat = marqueeEndBeat;
+    } else {
+        for (auto* clip : getSelectedClips()) {
+            if (clip == nullptr)
+                continue;
+            const auto r = clip->getEditBeatRange();
+            minBeat = std::min(minBeat, r.getStart().inBeats());
+            maxBeat = std::max(maxBeat, r.getEnd().inBeats());
+        }
+    }
+
+    if (maxBeat > minBeat + kBeatEpsilon) {
+        edit->getTransport().setLoopRange({
+            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(minBeat)),
+            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(maxBeat))
+        });
+        edit->getTransport().looping = true;
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::nudgeSelection(double beats)
+{
+    if (edit == nullptr || controller == nullptr || std::abs(beats) <= kBeatEpsilon)
+        return;
+
+    const auto clips = getSelectedClips();
+    if (clips.isEmpty())
+        return;
+
+    controller->nudgeClips(clips, beats);
+    if (onEditChanged)
+        onEditChanged();
+    updateScrollBars();
+    repaint();
+}
+
+void ArrangeTimelineComponent::stepPlayheadByBars(int barDelta)
+{
+    if (edit == nullptr || barDelta == 0)
+        return;
+
+    const double beatsPerBar = getTimeSigBeatsPerBar();
+    const double curBeat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+    const double newBeat = std::max(0.0, curBeat + static_cast<double>(barDelta) * beatsPerBar);
+    edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newBeat)));
+
+    // Keep stepped playhead visible in viewport
+    const double visibleBeats = std::max(1.0, static_cast<double>(timelineBounds.getWidth()) / std::max(1.0, pixelsPerBeat));
+    if (newBeat < scrollBeats || newBeat > scrollBeats + visibleBeats) {
+        scrollBeats = std::max(0.0, newBeat - visibleBeats * 0.25);
+        updateScrollBars();
+    }
+    repaint();
+}
+
+void ArrangeTimelineComponent::zoomHorizontal(double factor)
+{
+    if (factor <= 0.0 || timelineBounds.getWidth() <= px(kSpace24))
+        return;
+
+    double anchorX = static_cast<double>(timelineBounds.getCentreX());
+    if (edit != nullptr) {
+        const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+        const float pxPos = beatToX(posBeats);
+        if (pxPos >= static_cast<float>(timelineBounds.getX()) && pxPos <= static_cast<float>(timelineBounds.getRight()))
+            anchorX = static_cast<double>(pxPos);
+    }
+
+    const double anchorBeat = xToBeat(static_cast<float>(anchorX));
+    pixelsPerBeat = std::clamp(pixelsPerBeat * factor,
+                               static_cast<double>(kMinPxPerBeat),
+                               static_cast<double>(kMaxPxPerBeat));
+    const double relPx = anchorX - static_cast<double>(timelineBounds.getX());
+    scrollBeats = std::max(0.0, anchorBeat - relPx / std::max(1.0, pixelsPerBeat));
+    updateScrollBars();
+    repaint();
+}
+
+void ArrangeTimelineComponent::zoomVertical(int pxDelta)
+{
+    if (pxDelta == 0)
+        return;
+
+    const int newHeight = std::clamp(trackRowHeight + pxDelta, px(kMinTrackH), px(kMaxTrackH));
+    if (newHeight == trackRowHeight)
+        return;
+
+    trackRowHeight = newHeight;
+    rebuildRows();
+    layoutHeaderWidgets();
+    updateScrollBars();
+    headerHost.repaint();
+    repaint();
+}
+
+void ArrangeTimelineComponent::toggleSelectedTrackMute()
+{
+    if (edit == nullptr)
+        return;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (selectedTrackIndex < 0 || selectedTrackIndex >= audioTracks.size())
+        return;
+
+    if (auto* tr = audioTracks.getUnchecked(selectedTrackIndex)) {
+        tr->setMute(!tr->isMuted(false));
+        syncHeaderControlStates(true);
+        notifyTrackValueChanged();
+        headerHost.repaint();
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::toggleSelectedTrackSolo()
+{
+    if (edit == nullptr)
+        return;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (selectedTrackIndex < 0 || selectedTrackIndex >= audioTracks.size())
+        return;
+
+    if (auto* tr = audioTracks.getUnchecked(selectedTrackIndex)) {
+        tr->setSolo(!tr->isSolo(false));
+        syncHeaderControlStates(true);
+        notifyTrackValueChanged();
+        headerHost.repaint();
+        repaint();
+    }
 }
 
 //==============================================================================
@@ -422,6 +1011,13 @@ double ArrangeTimelineComponent::snapBeat(double beat, bool ignoreSnap) const no
     if (ignoreSnap || snapDivisionBeats <= kBeatEpsilon)
         return clamped;
     return std::max(0.0, std::round(clamped / snapDivisionBeats) * snapDivisionBeats);
+}
+
+double ArrangeTimelineComponent::snapDeltaBeats(double delta, bool ignoreSnap) const noexcept
+{
+    if (ignoreSnap || snapDivisionBeats <= kBeatEpsilon)
+        return delta;
+    return std::round(delta / snapDivisionBeats) * snapDivisionBeats;
 }
 
 double ArrangeTimelineComponent::getTotalTimelineBeats() const
@@ -453,6 +1049,14 @@ double ArrangeTimelineComponent::getTimeSigBeatsPerBar() const
         return 4.0;
     const auto& ts = edit->tempoSequence.getTimeSigAt(te::TimePosition::fromSeconds(0.0));
     return std::max(1.0, static_cast<double>(ts.numerator.get()));
+}
+
+void ArrangeTimelineComponent::notifyTrackValueChanged()
+{
+    if (onTrackValueChanged)
+        onTrackValueChanged();
+    else if (onEditChanged)
+        onEditChanged();
 }
 
 //==============================================================================
@@ -536,6 +1140,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
     if (edit == nullptr)
         return;
 
+    const double unityPos = static_cast<double>(te::decibelsToVolumeFaderPosition(0.0f));
+
     for (const auto& row : displayRows) {
         if (row.kind == RowKind::takeLane)
             continue;
@@ -547,6 +1153,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
         auto* w = headerWidgets.add(new HeaderWidgets());
         w->trackId = row.trackId;
         w->isFolder = (row.kind == RowKind::folderStack);
+        w->discloseBtn = std::make_unique<DisclosureButton>(*this);
 
         const te::EditItemID tid = row.trackId;
         const int aIdx = row.audioTrackIndex;
@@ -558,17 +1165,16 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             headerHost.addAndMakeVisible(btn);
         };
 
-        setupToggle(w->muteBtn, "Mute Track");
-        setupToggle(w->soloBtn, "Solo Track");
+        setupToggle(w->muteBtn, "Mute Track (M)");
+        setupToggle(w->soloBtn, "Solo Track (S)");
 
         w->muteBtn.onClick = [this, tid, w] {
             if (edit == nullptr)
                 return;
             if (auto* tr = te::findTrackForID(*edit, tid))
                 tr->setMute(w->muteBtn.getToggleState());
-            syncHeaderControlStates();
-            if (onEditChanged)
-                onEditChanged();
+            syncHeaderControlStates(true);
+            notifyTrackValueChanged();
         };
 
         w->soloBtn.onClick = [this, tid, w] {
@@ -576,18 +1182,16 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                 return;
             if (auto* tr = te::findTrackForID(*edit, tid))
                 tr->setSolo(w->soloBtn.getToggleState());
-            syncHeaderControlStates();
-            if (onEditChanged)
-                onEditChanged();
+            syncHeaderControlStates(true);
+            notifyTrackValueChanged();
         };
 
-        w->discloseBtn.setWantsKeyboardFocus(false);
-        headerHost.addChildComponent(w->discloseBtn);
+        headerHost.addChildComponent(*w->discloseBtn);
 
         if (w->isFolder) {
-            w->discloseBtn.setVisible(true);
-            w->discloseBtn.setTooltip("Expand / Collapse Track Stack");
-            w->discloseBtn.onClick = [this, tid] {
+            w->discloseBtn->setVisible(true);
+            w->discloseBtn->setTooltip("Expand / Collapse Track Stack");
+            w->discloseBtn->onClick = [this, tid] {
                 const auto raw = tid.getRawID();
                 if (collapsedFolderIds.find(raw) != collapsedFolderIds.end())
                     collapsedFolderIds.erase(raw);
@@ -599,16 +1203,21 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->volumeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
             w->volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             w->volumeSlider.setRange(0.0, 1.0, 0.005);
+            w->volumeSlider.setScrollWheelEnabled(false);
+            w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
             w->volumeSlider.setWantsKeyboardFocus(false);
+            w->volumeSlider.setTooltip("Track Stack Volume (double-click for 0.0 dB)");
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
                     return;
+                const float posVal = static_cast<float>(w->volumeSlider.getValue());
+                w->volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
                 if (auto* tr = te::findTrackForID(*edit, tid)) {
                     if (auto* vol = getTrackVolumePlugin(*tr))
-                        vol->setSliderPos(static_cast<float>(w->volumeSlider.getValue()));
+                        vol->setSliderPos(posVal);
                 }
-                if (onEditChanged)
-                    onEditChanged();
+                w->cachedVolumePos = posVal;
+                notifyTrackValueChanged();
                 repaint();
             };
             headerHost.addAndMakeVisible(w->volumeSlider);
@@ -634,9 +1243,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                             onTrackSelected(aIdx);
                     }
                 }
-                syncHeaderControlStates();
-                if (onEditChanged)
-                    onEditChanged();
+                syncHeaderControlStates(true);
+                notifyTrackValueChanged();
             };
 
             w->monitorBtn.onClick = [this, tid, aIdx, w] {
@@ -650,30 +1258,34 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                             onTrackSelected(aIdx);
                     }
                 }
-                syncHeaderControlStates();
-                if (onEditChanged)
-                    onEditChanged();
+                syncHeaderControlStates(true);
+                notifyTrackValueChanged();
             };
 
             w->volumeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
             w->volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             w->volumeSlider.setRange(0.0, 1.0, 0.005);
+            w->volumeSlider.setScrollWheelEnabled(false);
+            w->volumeSlider.setDoubleClickReturnValue(true, unityPos);
             w->volumeSlider.setWantsKeyboardFocus(false);
+            w->volumeSlider.setTooltip("Track Volume (double-click for 0.0 dB)");
             w->volumeSlider.onValueChange = [this, tid, w] {
                 if (edit == nullptr)
                     return;
+                const float posVal = static_cast<float>(w->volumeSlider.getValue());
+                w->volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
                 if (auto* at = te::findAudioTrackForID(*edit, tid)) {
                     if (auto* vol = at->getVolumePlugin())
-                        vol->setSliderPos(static_cast<float>(w->volumeSlider.getValue()));
+                        vol->setSliderPos(posVal);
                 }
-                if (onEditChanged)
-                    onEditChanged();
+                w->cachedVolumePos = posVal;
+                notifyTrackValueChanged();
                 repaint();
             };
             headerHost.addAndMakeVisible(w->volumeSlider);
 
-            w->discloseBtn.setTooltip("Expand / Collapse Vocal Take Folder");
-            w->discloseBtn.onClick = [this, tid] {
+            w->discloseBtn->setTooltip("Expand / Collapse Vocal Take Folder");
+            w->discloseBtn->onClick = [this, tid] {
                 if (edit == nullptr || controller == nullptr)
                     return;
                 if (auto* at = te::findAudioTrackForID(*edit, tid)) {
@@ -728,7 +1340,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         if (row.kind == RowKind::folderStack) {
             auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
             auto topLine = inner.removeFromTop(ctrlSm);
-            w->discloseBtn.setBounds(topLine.removeFromLeft(ctrlSm));
+            w->discloseBtn->setBounds(topLine.removeFromLeft(ctrlSm));
 
             inner.removeFromTop(gap2);
             auto ctrlLine = inner.removeFromTop(ctrlSm);
@@ -743,12 +1355,12 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
 
             auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
             auto topLine = inner.removeFromTop(ctrlSm);
-            w->discloseBtn.setVisible(hasTakes);
+            w->discloseBtn->setVisible(hasTakes);
             w->flattenBtn.setVisible(hasTakes);
             if (hasTakes) {
                 w->flattenBtn.setBounds(topLine.removeFromRight(px(kFlattenBtnW)));
                 topLine.removeFromRight(gap4);
-                w->discloseBtn.setBounds(topLine.removeFromRight(ctrlSm));
+                w->discloseBtn->setBounds(topLine.removeFromRight(ctrlSm));
             }
 
             inner.removeFromTop(gap2);
@@ -766,7 +1378,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
     }
 }
 
-void ArrangeTimelineComponent::syncHeaderControlStates()
+void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
 {
     if (edit == nullptr)
         return;
@@ -782,38 +1394,127 @@ void ArrangeTimelineComponent::syncHeaderControlStates()
         if (track == nullptr)
             continue;
 
-        w->muteBtn.setToggleState(track->isMuted(false), juce::dontSendNotification);
-        w->muteBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.mute));
-        w->muteBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+        const bool firstSync = force || !w->syncedOnce;
 
-        w->soloBtn.setToggleState(track->isSolo(false), juce::dontSendNotification);
-        w->soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
-        w->soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+        const bool muted = track->isMuted(false);
+        if (firstSync || muted != w->cachedMuted) {
+            w->muteBtn.setToggleState(muted, juce::dontSendNotification);
+            w->muteBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.mute));
+            w->muteBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+            w->cachedMuted = muted;
+        }
+
+        const bool solo = track->isSolo(false);
+        if (firstSync || solo != w->cachedSolo) {
+            w->soloBtn.setToggleState(solo, juce::dontSendNotification);
+            w->soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
+            w->soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+            w->cachedSolo = solo;
+        }
 
         if (!w->volumeSlider.isMouseButtonDown()) {
-            if (auto* vol = getTrackVolumePlugin(*track))
-                w->volumeSlider.setValue(static_cast<double>(vol->getSliderPos()), juce::dontSendNotification);
+            if (auto* vol = getTrackVolumePlugin(*track)) {
+                const float posVal = vol->getSliderPos();
+                if (firstSync || std::abs(posVal - w->cachedVolumePos) > 0.001f) {
+                    w->volumeSlider.setValue(static_cast<double>(posVal), juce::dontSendNotification);
+                    w->volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
+                    w->cachedVolumePos = posVal;
+                }
+            }
         }
 
         if (w->isFolder) {
-            const bool collapsed = collapsedFolderIds.find(w->trackId.getRawID()) != collapsedFolderIds.end();
-            w->discloseBtn.setButtonText(collapsed ? ">" : "v");
+            const bool expanded = collapsedFolderIds.find(w->trackId.getRawID()) == collapsedFolderIds.end();
+            if (firstSync || expanded != w->cachedExpanded) {
+                w->discloseBtn->setExpanded(expanded);
+                w->cachedExpanded = expanded;
+            }
         } else if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track)) {
-            w->recordBtn.setToggleState(isTrackArmed(*audioTrack), juce::dontSendNotification);
-            w->recordBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.record));
-            w->recordBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+            const bool armed = isTrackArmed(*audioTrack);
+            if (firstSync || armed != w->cachedArmed) {
+                w->recordBtn.setToggleState(armed, juce::dontSendNotification);
+                w->recordBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.record));
+                w->recordBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+                w->cachedArmed = armed;
+            }
 
-            w->monitorBtn.setToggleState(isTrackMonitoring(*audioTrack), juce::dontSendNotification);
-            w->monitorBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
-            w->monitorBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+            const bool monitoring = isTrackMonitoring(*audioTrack);
+            if (firstSync || monitoring != w->cachedMonitoring) {
+                w->monitorBtn.setToggleState(monitoring, juce::dontSendNotification);
+                w->monitorBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
+                w->monitorBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+                w->cachedMonitoring = monitoring;
+            }
 
-            if (controller != nullptr && controller->getTakeCount(*audioTrack) > 0) {
-                const bool expanded = controller->isTakeFolderExpanded(*audioTrack);
-                w->discloseBtn.setButtonText(expanded ? "v" : ">");
-                w->flattenBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+            const bool hasTakes = (controller != nullptr && controller->getTakeCount(*audioTrack) > 0);
+            const bool expanded = hasTakes && controller->isTakeFolderExpanded(*audioTrack);
+            if (firstSync || hasTakes != w->cachedHasTakes || expanded != w->cachedExpanded) {
+                if (hasTakes) {
+                    w->discloseBtn->setExpanded(expanded);
+                    w->flattenBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+                }
+                w->cachedHasTakes = hasTakes;
+                w->cachedExpanded = expanded;
             }
         }
+
+        w->syncedOnce = true;
     }
+}
+
+void ArrangeTimelineComponent::rebuildTrackMeterBindings()
+{
+    struct SavedMeterState {
+        float peakL = 0.0f;
+        float peakR = 0.0f;
+        float inputPeak = 0.0f;
+    };
+    std::unordered_map<std::uint64_t, SavedMeterState> prevPeaks;
+    for (const auto& b : meterBindings)
+        prevPeaks[b.trackId.getRawID()] = { b.peakL, b.peakR, b.inputPeak };
+
+    detachAllTrackMeters();
+    if (edit == nullptr)
+        return;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    meterBindings.reserve(static_cast<std::size_t>(audioTracks.size()));
+
+    for (auto* at : audioTracks) {
+        if (at == nullptr)
+            continue;
+        TrackMeterBinding binding;
+        binding.trackId = at->itemID;
+        binding.client = std::make_unique<te::LevelMeasurer::Client>();
+
+        if (auto it = prevPeaks.find(at->itemID.getRawID()); it != prevPeaks.end()) {
+            binding.peakL = it->second.peakL;
+            binding.peakR = it->second.peakR;
+            binding.inputPeak = it->second.inputPeak;
+        }
+
+        if (auto* meterPlugin = at->getLevelMeterPlugin()) {
+            binding.measurer = &meterPlugin->measurer;
+            if (binding.measurer != nullptr) {
+                binding.client->reset();
+                binding.measurer->addClient(*binding.client);
+            }
+        }
+
+        meterBindings.push_back(std::move(binding));
+    }
+}
+
+void ArrangeTimelineComponent::detachAllTrackMeters()
+{
+    for (auto& b : meterBindings) {
+        if (b.measurer != nullptr && b.client != nullptr)
+            b.measurer->removeClient(*b.client);
+        if (b.client != nullptr)
+            b.client->reset();
+        b.measurer = nullptr;
+    }
+    meterBindings.clear();
 }
 
 void ArrangeTimelineComponent::updateScrollBars()
@@ -845,6 +1546,68 @@ void ArrangeTimelineComponent::updateSnapButtonLabel()
         snapBtn.setButtonText("Beat");
     else
         snapBtn.setButtonText("1/16");
+}
+
+//==============================================================================
+// Menus & Clip Insertion
+//==============================================================================
+void ArrangeTimelineComponent::insertBlankMidiRegionOnTrack(te::AudioTrack& track, double startBeat)
+{
+    if (edit == nullptr)
+        return;
+
+    const double clampedBeat = std::max(0.0, startBeat);
+    const double regionBeats = getTimeSigBeatsPerBar() * 4.0;
+    const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedBeat));
+    const auto endTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedBeat + regionBeats));
+    edit->getUndoManager().beginNewTransaction("Insert MIDI Region");
+    if (auto clip = track.insertMIDIClip("MIDI Region", { startTime, endTime }, nullptr))
+        setSingleClipSelection(clip->itemID);
+    refreshFromEdit();
+    if (onEditChanged)
+        onEditChanged();
+}
+
+void ArrangeTimelineComponent::launchImportAudioChooser(te::EditItemID targetTrackId, double insertBeat)
+{
+    activeFileChooser = std::make_unique<juce::FileChooser>(
+        "Import Audio File",
+        juce::File::getSpecialLocation(juce::File::userMusicDirectory),
+        "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3");
+    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    activeFileChooser->launchAsync(flags, [safeThis, targetTrackId, insertBeat](const juce::FileChooser& chooser) {
+        if (safeThis == nullptr || safeThis->edit == nullptr)
+            return;
+        const juce::File file = chooser.getResult();
+        if (!file.existsAsFile())
+            return;
+
+        te::AudioTrack* track = targetTrackId.isValid()
+                                    ? te::findAudioTrackForID(*safeThis->edit, targetTrackId)
+                                    : nullptr;
+        if (track == nullptr) {
+            const auto audioTracks = te::getAudioTracks(*safeThis->edit);
+            if (safeThis->selectedTrackIndex >= 0 && safeThis->selectedTrackIndex < audioTracks.size())
+                track = audioTracks.getUnchecked(safeThis->selectedTrackIndex);
+        }
+        if (track == nullptr)
+            return;
+
+        const double lenSec = te::AudioFile(safeThis->edit->engine, file).getLength();
+        const auto startPos = safeThis->edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, insertBeat)));
+        const auto duration = te::TimeDuration::fromSeconds(lenSec > 0.0 ? lenSec : 4.0);
+        safeThis->edit->getUndoManager().beginNewTransaction("Import Audio Clip");
+        if (auto clip = track->insertWaveClip(file.getFileNameWithoutExtension(),
+                                              file,
+                                              te::ClipPosition{ { startPos, startPos + duration }, {} },
+                                              false)) {
+            safeThis->setSingleClipSelection(clip->itemID);
+        }
+        safeThis->refreshFromEdit();
+        if (safeThis->onEditChanged)
+            safeThis->onEditChanged();
+    });
 }
 
 void ArrangeTimelineComponent::showAddTrackMenu()
@@ -880,11 +1643,7 @@ void ArrangeTimelineComponent::showAddTrackMenu()
             if (self.onEditChanged)
                 self.onEditChanged();
         } else if (result == 3) {
-            int nextBus = 0;
-            for (auto* tr : te::getAudioTracks(*self.edit)) {
-                if (tr != nullptr && ProjectController::isAuxBusTrack(*tr))
-                    ++nextBus;
-            }
+            const int nextBus = self.controller->allocateNextAuxBusNumber();
             self.controller->addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
             self.refreshFromEdit();
             if (self.onEditChanged)
@@ -902,46 +1661,19 @@ void ArrangeTimelineComponent::showAddTrackMenu()
             const auto audioTracks = te::getAudioTracks(*self.edit);
             if (self.selectedTrackIndex >= 0 && self.selectedTrackIndex < audioTracks.size()) {
                 if (auto* track = audioTracks.getUnchecked(self.selectedTrackIndex)) {
-                    const auto startTime = self.edit->getTransport().getPosition();
-                    const auto startBeat = self.edit->tempoSequence.toBeats(startTime);
-                    const auto endTime = self.edit->tempoSequence.toTime(startBeat + te::BeatDuration::fromBeats(16.0));
-                    self.edit->getUndoManager().beginNewTransaction("Insert MIDI Region");
-                    track->insertMIDIClip("MIDI Region", { startTime, endTime }, nullptr);
-                    self.refreshFromEdit();
-                    if (self.onEditChanged)
-                        self.onEditChanged();
+                    const double startBeat = self.edit->tempoSequence.toBeats(self.edit->getTransport().getPosition()).inBeats();
+                    self.insertBlankMidiRegionOnTrack(*track, startBeat);
                 }
             }
         } else if (result == 7) {
-            self.activeFileChooser = std::make_unique<juce::FileChooser>(
-                "Import Audio File",
-                juce::File::getSpecialLocation(juce::File::userMusicDirectory),
-                "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3");
-            const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-            self.activeFileChooser->launchAsync(flags, [safeThis](const juce::FileChooser& chooser) {
-                if (safeThis == nullptr || safeThis->edit == nullptr)
-                    return;
-                const juce::File file = chooser.getResult();
-                if (!file.existsAsFile())
-                    return;
-
-                const auto audioTracks = te::getAudioTracks(*safeThis->edit);
-                if (safeThis->selectedTrackIndex >= 0 && safeThis->selectedTrackIndex < audioTracks.size()) {
-                    if (auto* track = audioTracks.getUnchecked(safeThis->selectedTrackIndex)) {
-                        const double lenSec = te::AudioFile(safeThis->edit->engine, file).getLength();
-                        const auto startPos = safeThis->edit->getTransport().getPosition();
-                        const auto duration = te::TimeDuration::fromSeconds(lenSec > 0.0 ? lenSec : 4.0);
-                        safeThis->edit->getUndoManager().beginNewTransaction("Import Audio Clip");
-                        track->insertWaveClip(file.getFileNameWithoutExtension(),
-                                              file,
-                                              te::ClipPosition{ { startPos, startPos + duration }, {} },
-                                              false);
-                        safeThis->refreshFromEdit();
-                        if (safeThis->onEditChanged)
-                            safeThis->onEditChanged();
-                    }
-                }
-            });
+            const auto audioTracks = te::getAudioTracks(*self.edit);
+            te::EditItemID tid;
+            if (self.selectedTrackIndex >= 0 && self.selectedTrackIndex < audioTracks.size()) {
+                if (auto* tr = audioTracks.getUnchecked(self.selectedTrackIndex))
+                    tid = tr->itemID;
+            }
+            const double startBeat = self.edit->tempoSequence.toBeats(self.edit->getTransport().getPosition()).inBeats();
+            self.launchImportAudioChooser(tid, startBeat);
         }
     });
 }
@@ -976,15 +1708,29 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
 
     const te::EditItemID tid = track.itemID;
     const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track);
-    const bool hasTakes = audioTrack != nullptr && controller->getTakeCount(*audioTrack) > 0;
+    const bool isAudioTrack = (audioTrack != nullptr);
+    const bool isBus = (audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack));
+    const bool hasTakes = (audioTrack != nullptr && controller->getTakeCount(*audioTrack) > 0);
+    const bool deletable = canDeleteTrack(track);
 
     juce::PopupMenu menu;
-    menu.addItem(1, "Rename Track");
-    menu.addItem(2, "Create Summing Stack from Track");
-    if (hasTakes)
-        menu.addItem(3, "Flatten Vocal Take Folder");
+    menu.addItem(1, "Duplicate Track", isAudioTrack);
+    menu.addItem(2, "New Audio Track");
+    menu.addItem(3, "New MIDI Track");
     menu.addSeparator();
-    menu.addItem(4, "Delete Track", te::getAudioTracks(*edit).size() > 1 || track.isFolderTrack());
+    menu.addItem(4, "Create Summing Track Stack");
+    menu.addItem(5, "Create Folder Track Stack");
+    if (hasTakes)
+        menu.addItem(6, "Flatten Vocal Take Folder");
+    menu.addSeparator();
+    menu.addItem(7, "Rename Track");
+    menu.addSeparator();
+    menu.addItem(8, "Mute", true, track.isMuted(false));
+    menu.addItem(9, "Solo", true, track.isSolo(false));
+    if (isAudioTrack && !isBus)
+        menu.addItem(10, "Record Arm", true, isTrackArmed(*audioTrack));
+    menu.addSeparator();
+    menu.addItem(11, "Delete Track", deletable);
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
@@ -992,127 +1738,306 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
         if (safeThis == nullptr || safeThis->edit == nullptr || safeThis->controller == nullptr || result == 0)
             return;
 
-        auto* tr = te::findTrackForID(*safeThis->edit, tid);
+        auto& self = *safeThis;
+        auto* tr = te::findTrackForID(*self.edit, tid);
         if (tr == nullptr)
             return;
 
         if (result == 1) {
-            const int scrollY = px(static_cast<float>(safeThis->verticalScrollPx));
-            for (const auto& r : safeThis->displayRows) {
-                if (r.trackId == tid && r.kind != RowKind::takeLane) {
-                    const int gap4 = px(kSpace4);
-                    const int gap8 = px(kSpace8);
-                    auto rect = juce::Rectangle<int>(r.depth * gap8 + gap4 + gap8,
-                                                     r.yTop - scrollY + gap4,
-                                                     std::max(px(kSpace48), safeThis->headerHost.getWidth() - r.depth * gap8 - gap8 * 3),
-                                                     px(kControlSm));
-                    safeThis->beginInlineRename(*tr, rect);
-                    break;
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
+                if (self.controller->duplicateTrack(*at) != nullptr) {
+                    self.refreshFromEdit();
+                    if (self.onEditChanged)
+                        self.onEditChanged();
                 }
             }
         } else if (result == 2) {
+            self.controller->addAudioTrack({});
+            self.refreshFromEdit();
+            if (self.onEditChanged)
+                self.onEditChanged();
+        } else if (result == 3) {
+            self.controller->addMidiTrack({});
+            self.refreshFromEdit();
+            if (self.onEditChanged)
+                self.onEditChanged();
+        } else if (result == 4 || result == 5) {
             juce::Array<te::Track*> list;
             list.add(tr);
-            safeThis->controller->createTrackStack(list, true, tr->getName() + " Stack");
-            safeThis->refreshFromEdit();
-            if (safeThis->onEditChanged)
-                safeThis->onEditChanged();
-        } else if (result == 3) {
+            const juce::String suffix = (result == 4) ? " Stack" : " Folder";
+            self.controller->createTrackStack(list, result == 4, tr->getName() + suffix);
+            self.refreshFromEdit();
+            if (self.onEditChanged)
+                self.onEditChanged();
+        } else if (result == 6) {
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
-                if (safeThis->controller->flattenTakeFolder(*at)) {
-                    safeThis->refreshFromEdit();
-                    if (safeThis->onEditChanged)
-                        safeThis->onEditChanged();
+                if (self.controller->flattenTakeFolder(*at)) {
+                    self.refreshFromEdit();
+                    if (self.onEditChanged)
+                        self.onEditChanged();
                 }
             }
-        } else if (result == 4) {
-            if (safeThis->controller->deleteTrack(*tr)) {
-                safeThis->refreshFromEdit();
-                if (safeThis->onEditChanged)
-                    safeThis->onEditChanged();
+        } else if (result == 7) {
+            for (const auto& r : self.displayRows) {
+                if (r.trackId == tid && r.kind != RowKind::takeLane) {
+                    self.beginInlineRename(*tr, self.getTrackTitleRect(r));
+                    break;
+                }
+            }
+        } else if (result == 8) {
+            tr->setMute(!tr->isMuted(false));
+            self.syncHeaderControlStates(true);
+            self.notifyTrackValueChanged();
+            self.headerHost.repaint();
+            self.repaint();
+        } else if (result == 9) {
+            tr->setSolo(!tr->isSolo(false));
+            self.syncHeaderControlStates(true);
+            self.notifyTrackValueChanged();
+            self.headerHost.repaint();
+            self.repaint();
+        } else if (result == 10) {
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
+                self.setTrackArmed(*at, !self.isTrackArmed(*at));
+                self.syncHeaderControlStates(true);
+                self.notifyTrackValueChanged();
+                self.headerHost.repaint();
+            }
+        } else if (result == 11) {
+            if (self.canDeleteTrack(*tr) && self.controller->deleteTrack(*tr)) {
+                self.refreshFromEdit();
+                if (self.onEditChanged)
+                    self.onEditChanged();
             }
         }
     });
 }
 
+void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<int> screenPos)
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const te::EditItemID cid = clip.itemID;
+    const bool isMidi = (dynamic_cast<te::MidiClip*>(&clip) != nullptr);
+    const bool isLooping = clip.isLooping();
+    const bool isMuted = clip.isMuted();
+
+    // Check if >= 2 MIDI clips on same track are selected for Join
+    int midiCountOnSameTrack = 0;
+    te::Track* firstMidiTrack = nullptr;
+    for (auto* c : getSelectedClips()) {
+        if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+            if (firstMidiTrack == nullptr)
+                firstMidiTrack = mc->getTrack();
+            if (mc->getTrack() == firstMidiTrack)
+                ++midiCountOnSameTrack;
+        }
+    }
+
+    juce::PopupMenu menu;
+    menu.addItem(1, "Cut (Ctrl+X)");
+    menu.addItem(2, "Copy (Ctrl+C)");
+    menu.addItem(3, "Paste at Playhead (Ctrl+V)", controller->hasClipClipboard());
+    menu.addSeparator();
+    menu.addItem(4, "Duplicate (Ctrl+D)");
+    menu.addItem(5, "Repeat (Ctrl+R)");
+    menu.addItem(6, "Split at Playhead (Ctrl+T)");
+    menu.addSeparator();
+    menu.addItem(7, "Loop On/Off (L)", clip.canLoop(), isLooping);
+    menu.addItem(8, "Mute/Unmute Region (Ctrl+M)", true, isMuted);
+    menu.addItem(9, "Join Selected MIDI Regions (Ctrl+J)", midiCountOnSameTrack >= 2);
+    menu.addItem(10, "Set Cycle to Region (U)");
+    if (isMidi)
+        menu.addItem(11, "Open in Piano Roll");
+    menu.addSeparator();
+    menu.addItem(12, "Delete (Del)");
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+                       [safeThis, cid](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
+            return;
+
+        auto& self = *safeThis;
+        switch (result) {
+            case 1: self.cutSelection(); break;
+            case 2: self.copySelection(); break;
+            case 3: self.pasteAtPlayhead(); break;
+            case 4: self.duplicateSelection(); break;
+            case 5: self.repeatSelection(); break;
+            case 6: self.splitAtPlayhead(); break;
+            case 7: self.toggleLoopSelection(); break;
+            case 8: self.toggleMuteSelection(); break;
+            case 9: self.joinSelection(); break;
+            case 10: self.setCycleToSelection(); break;
+            case 11: {
+                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
+                    if (self.onClipDoubleClicked)
+                        self.onClipDoubleClicked(targetClip);
+                }
+                break;
+            }
+            case 12: self.deleteSelection(); break;
+            default: break;
+        }
+    });
+}
+
+void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* track,
+                                                            double clickBeat,
+                                                            juce::Point<int> screenPos)
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const te::EditItemID tid = (track != nullptr) ? track->itemID : te::EditItemID{};
+    const bool hasTargetTrack = (track != nullptr && !ProjectController::isAuxBusTrack(*track));
+
+    juce::PopupMenu menu;
+    menu.addItem(1, "Paste at Playhead (Ctrl+V)", controller->hasClipClipboard());
+    menu.addItem(2, "Insert Blank MIDI Region (4 Bars)", hasTargetTrack);
+    menu.addItem(3, "Import Audio File...", hasTargetTrack);
+    menu.addSeparator();
+    menu.addItem(4, "New Audio Track");
+    menu.addItem(5, "New MIDI / Instrument Track");
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+                       [safeThis, tid, clickBeat](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || safeThis->controller == nullptr || result == 0)
+            return;
+
+        auto& self = *safeThis;
+        if (result == 1) {
+            self.pasteAtPlayhead();
+        } else if (result == 2) {
+            if (auto* at = te::findAudioTrackForID(*self.edit, tid))
+                self.insertBlankMidiRegionOnTrack(*at, clickBeat);
+        } else if (result == 3) {
+            self.launchImportAudioChooser(tid, clickBeat);
+        } else if (result == 4) {
+            self.controller->addAudioTrack({});
+            self.refreshFromEdit();
+            if (self.onEditChanged)
+                self.onEditChanged();
+        } else if (result == 5) {
+            self.controller->addMidiTrack({});
+            self.refreshFromEdit();
+            if (self.onEditChanged)
+                self.onEditChanged();
+        }
+    });
+}
+
+void ArrangeTimelineComponent::showRulerContextMenu(juce::Point<int> screenPos)
+{
+    if (edit == nullptr)
+        return;
+
+    const bool cycleOn = edit->getTransport().looping.get();
+    juce::PopupMenu menu;
+    menu.addItem(1, "Cycle On/Off", true, cycleOn);
+    menu.addItem(2, "Set Cycle to Selection (U)");
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+                       [safeThis](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
+            return;
+        if (result == 1) {
+            safeThis->edit->getTransport().looping = !safeThis->edit->getTransport().looping.get();
+            safeThis->repaint();
+        } else if (result == 2) {
+            safeThis->setCycleToSelection();
+        }
+    });
+}
+
+//==============================================================================
+// Track State & Safety Helpers (delegated to ProjectController)
 //==============================================================================
 bool ArrangeTimelineComponent::isTrackArmed(const te::AudioTrack& track) const
 {
-    if (edit == nullptr)
-        return false;
-
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
-            return instance->isRecordingEnabled(track.itemID);
-    }
-    return false;
+    return controller != nullptr && controller->isTrackArmed(track);
 }
 
 void ArrangeTimelineComponent::setTrackArmed(te::AudioTrack& track, bool armed)
 {
-    if (edit == nullptr)
-        return;
-
-    bool found = false;
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0)) {
-            instance->setRecordingEnabled(track.itemID, armed);
-            found = true;
-        }
-    }
-
-    if (!found && armed) {
-        const auto desiredType = ProjectController::isMidiTrack(track)
-                                     ? te::InputDevice::physicalMidiDevice
-                                     : te::InputDevice::waveDevice;
-        for (auto* instance : edit->getAllInputDevices()) {
-            if (instance != nullptr && instance->getInputDevice().getDeviceType() == desiredType) {
-                [[maybe_unused]] auto res = instance->setTarget(track.itemID, false, &edit->getUndoManager(), 0);
-                instance->setRecordingEnabled(track.itemID, true);
-                break;
-            }
-        }
-    }
+    if (controller != nullptr)
+        controller->setTrackArmed(track, armed);
 }
 
 bool ArrangeTimelineComponent::isTrackMonitoring(const te::AudioTrack& track) const
 {
-    if (edit == nullptr)
-        return false;
-
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
-            return instance->isLivePlayEnabled(track);
-    }
-    return false;
+    return controller != nullptr && controller->isTrackMonitoring(track);
 }
 
 void ArrangeTimelineComponent::setTrackMonitoring(te::AudioTrack& track, bool monitoring)
 {
-    if (edit == nullptr)
-        return;
+    if (controller != nullptr)
+        controller->setTrackMonitoring(track, monitoring);
+}
 
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0)) {
-            instance->getInputDevice().setMonitorMode(
-                monitoring ? te::InputDevice::MonitorMode::on : te::InputDevice::MonitorMode::off);
+bool ArrangeTimelineComponent::canDeleteTrack(const te::Track& track) const
+{
+    if (edit == nullptr || te::TrackList::isFixedTrack(track.state))
+        return false;
+
+    const int totalAudioTracks = te::getAudioTracks(*edit).size();
+    if (const auto* folder = dynamic_cast<const te::FolderTrack*>(&track)) {
+        int subAudioCount = 0;
+        for (auto* sub : folder->getAllSubTracks(true)) {
+            if (dynamic_cast<te::AudioTrack*>(sub) != nullptr)
+                ++subAudioCount;
         }
+        return (totalAudioTracks - subAudioCount) >= 1;
     }
 
-    bool anyMonitoring = false;
-    for (auto* tr : te::getAudioTracks(*edit)) {
-        if (tr == nullptr)
-            continue;
-        for (auto* instance : edit->getAllInputDevices()) {
-            if (instance != nullptr && te::isOnTargetTrack(*instance, *tr, 0) && instance->isLivePlayEnabled(*tr)) {
-                anyMonitoring = true;
-                break;
-            }
-        }
-        if (anyMonitoring)
-            break;
+    if (dynamic_cast<const te::AudioTrack*>(&track) != nullptr)
+        return totalAudioTracks > 1;
+
+    return true;
+}
+
+bool ArrangeTimelineComponent::canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const
+{
+    if (ProjectController::isAuxBusTrack(dstTrack))
+        return false;
+
+    const bool clipIsMidi = (dynamic_cast<const te::MidiClip*>(&clip) != nullptr);
+    const bool trackIsMidi = ProjectController::isMidiTrack(dstTrack);
+    return clipIsMidi == trackIsMidi;
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTrackTitleRect(const DisplayRow& row) const
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    const int gap4 = px(kSpace4);
+    const int gap8 = px(kSpace8);
+    const int ctrlSm = px(kControlSm);
+    const int indent = row.depth * gap8;
+    const int yLocal = row.yTop - scrollY;
+
+    auto rowRect = juce::Rectangle<int>(indent, yLocal, std::max(0, headerHost.getWidth() - indent), row.height);
+    auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
+    auto topLine = inner.removeFromTop(ctrlSm);
+
+    if (row.kind == RowKind::folderStack) {
+        topLine.removeFromLeft(ctrlSm + gap4);
+        topLine.removeFromRight(px(kBadgeW) + gap4);
+    } else if (edit != nullptr) {
+        auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
+        const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->getTakeCount(*audioTrack) > 0);
+        if (hasTakes)
+            topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
+        else
+            topLine.removeFromRight(px(kBadgeW) + gap4);
     }
-    edit->playInStopEnabled = anyMonitoring;
+
+    if (topLine.getWidth() < px(kSpace48))
+        topLine.setWidth(px(kSpace48));
+    return topLine;
 }
 
 //==============================================================================
@@ -1173,8 +2098,8 @@ void ArrangeTimelineComponent::resized()
     headerToolbarBounds = topStrip.removeFromLeft(headerW);
     rulerBounds = topStrip.withTrimmedRight(scrollW);
 
-    // Top-left toolbar buttons (>= 24x24 px each)
-    auto toolbarInner = headerToolbarBounds.reduced(gap8, px(kSpace2));
+    // Top-left toolbar buttons (>= 24x24 px each, centered vertically in 36 px bar)
+    auto toolbarInner = headerToolbarBounds.reduced(gap8, px(kSpace4));
     addTrackBtn.setBounds(toolbarInner.removeFromRight(ctrlSm).withSizeKeepingCentre(ctrlSm, ctrlSm));
     toolbarInner.removeFromRight(gap4);
     automationBtn.setBounds(toolbarInner.removeFromRight(ctrlSm).withSizeKeepingCentre(ctrlSm, ctrlSm));
@@ -1219,23 +2144,24 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
     if (edit == nullptr || timelineBounds.isEmpty())
         return;
 
-    // Playhead spanning ruler + timeline canvas
+    // Playhead spanning lower ruler band + timeline canvas (never overlaps upper Cycle Strip)
     const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
     const float playheadX = beatToX(posBeats);
     const float leftEdge = static_cast<float>(timelineBounds.getX());
     const float rightEdge = static_cast<float>(timelineBounds.getRight());
+    const float lowerBandTop = static_cast<float>(rulerBounds.getY()) + kCycleStripH;
 
     if (playheadX >= leftEdge && playheadX <= rightEdge) {
         g.setColour(NormaLookAndFeel::colour(d.playhead));
-        g.fillRect(playheadX - kBorderW * 0.5f,
-                   static_cast<float>(rulerBounds.getY()),
+        g.fillRect(playheadX - kFocusW * 0.5f,
+                   lowerBandTop,
                    kFocusW,
-                   static_cast<float>(rulerBounds.getHeight() + timelineBounds.getHeight()));
+                   static_cast<float>(timelineBounds.getBottom()) - lowerBandTop);
 
         juce::Path cap;
-        cap.addTriangle(playheadX - kPlayheadCapHalfW, static_cast<float>(rulerBounds.getY()) + kBorderW,
-                        playheadX + kPlayheadCapHalfW, static_cast<float>(rulerBounds.getY()) + kBorderW,
-                        playheadX, static_cast<float>(rulerBounds.getY()) + kPlayheadCapH);
+        cap.addTriangle(playheadX - kPlayheadCapHalfW, lowerBandTop,
+                        playheadX + kPlayheadCapHalfW, lowerBandTop,
+                        playheadX, lowerBandTop + kPlayheadCapH);
         g.fillPath(cap);
     }
 }
@@ -1263,7 +2189,17 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     juce::Graphics::ScopedSaveState rulerClip(g);
     g.reduceClipRegion(rulerBounds);
 
-    // Cycle range band in upper ruler strip
+    const int cycleStripH = px(kCycleStripH);
+    const auto cycleStripRect = rulerBounds.withHeight(cycleStripH);
+    const auto barStripRect = rulerBounds.withTrimmedTop(cycleStripH);
+
+    // Upper band: dedicated Cycle Strip background + separator
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRect(cycleStripRect);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(cycleStripRect.getX(), cycleStripRect.getBottom() - px(kBorderW), cycleStripRect.getWidth(), px(kBorderW));
+
+    // Cycle range bar inside upper Cycle Strip
     if (edit != nullptr) {
         const auto loopRange = edit->getTransport().getLoopRange();
         const bool cycleOn = edit->getTransport().looping.get();
@@ -1272,24 +2208,36 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
             const double endB = edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats();
             const float x1 = beatToX(startB);
             const float x2 = beatToX(endB);
-            if (x2 > static_cast<float>(rulerBounds.getX()) && x1 < static_cast<float>(rulerBounds.getRight())) {
+            if (x2 > static_cast<float>(cycleStripRect.getX()) && x1 < static_cast<float>(cycleStripRect.getRight())) {
                 const auto cycleRect = juce::Rectangle<float>(
                     x1,
-                    static_cast<float>(rulerBounds.getY()) + kSpace2,
+                    static_cast<float>(cycleStripRect.getY()) + kSpace2,
                     std::max(kMinClipPx, x2 - x1),
-                    kCycleBandH);
-                g.setColour(NormaLookAndFeel::colour(d.cycle).withAlpha(cycleOn ? 1.0f : kAlphaCycleInactive));
-                g.fillRoundedRectangle(cycleRect, kRadiusXs * 0.5f);
-                g.setColour(NormaLookAndFeel::colour(d.cycle));
-                g.drawRoundedRectangle(cycleRect, kRadiusXs * 0.5f, kBorderW);
+                    kCycleBarH);
+                const bool hoveredCycle = (hoverTarget == HoverTarget::rulerCycleBody
+                                           || hoverTarget == HoverTarget::rulerCycleLeft
+                                           || hoverTarget == HoverTarget::rulerCycleRight);
+                g.setColour(NormaLookAndFeel::colour(d.cycle).withAlpha(cycleOn ? 1.0f : (hoveredCycle ? 0.45f : kAlphaCycleInactive)));
+                g.fillRoundedRectangle(cycleRect, kRadiusXs);
+                g.setColour(NormaLookAndFeel::colour(hoveredCycle ? t.solid_fill : d.cycle));
+                g.drawRoundedRectangle(cycleRect, kRadiusXs, kBorderW);
+
+                // Subtle edge grip highlights when hovering left/right Cycle handles
+                if (hoverTarget == HoverTarget::rulerCycleLeft) {
+                    g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+                    g.fillRect(cycleRect.getX(), cycleRect.getY(), kFocusW, cycleRect.getHeight());
+                } else if (hoverTarget == HoverTarget::rulerCycleRight) {
+                    g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+                    g.fillRect(cycleRect.getRight() - kFocusW, cycleRect.getY(), kFocusW, cycleRect.getHeight());
+                }
             }
         }
     }
 
-    // Adaptive bar / beat ticks & tabular bar numbers
+    // Lower band: adaptive bar / beat ticks & tabular bar numbers
     const double beatsPerBar = getTimeSigBeatsPerBar();
     const double startBeat = std::max(0.0, std::floor(scrollBeats));
-    const double endBeat = scrollBeats + static_cast<double>(rulerBounds.getWidth()) / std::max(1.0, pixelsPerBeat) + beatsPerBar;
+    const double endBeat = scrollBeats + static_cast<double>(barStripRect.getWidth()) / std::max(1.0, pixelsPerBeat) + beatsPerBar;
     const int barLabelStep = (pixelsPerBeat * beatsPerBar < static_cast<double>(kSpace32))
                                  ? 4
                                  : (pixelsPerBeat * beatsPerBar < static_cast<double>(kSpace48) ? 2 : 1);
@@ -1297,7 +2245,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::meta, true));
     for (int beat = static_cast<int>(startBeat); beat <= static_cast<int>(std::ceil(endBeat)); ++beat) {
         const float x = beatToX(static_cast<double>(beat));
-        if (x < static_cast<float>(rulerBounds.getX()) - kSpace16 || x > static_cast<float>(rulerBounds.getRight()))
+        if (x < static_cast<float>(barStripRect.getX()) - kSpace16 || x > static_cast<float>(barStripRect.getRight()))
             continue;
 
         const int barLen = std::max(1, static_cast<int>(std::round(beatsPerBar)));
@@ -1306,20 +2254,20 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
 
         if (isBar) {
             g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.6f));
-            g.fillRect(x, static_cast<float>(rulerBounds.getBottom()) - kTickBarH, kBorderW, kTickBarH);
+            g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBarH, kBorderW, kTickBarH);
 
             if (((barNumber - 1) % barLabelStep) == 0) {
                 g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
                 g.drawText(juce::String(barNumber),
                            juce::Rectangle<int>(px(x + kSpace4),
-                                                rulerBounds.getY() + px(kSpace8),
+                                                barStripRect.getY() + px(kSpace2),
                                                 px(kSpace32),
-                                                px(kIconLg)),
+                                                px(kIconSm)),
                            juce::Justification::centredLeft);
             }
         } else if (pixelsPerBeat >= static_cast<double>(kSpace16)) {
             g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.fillRect(x, static_cast<float>(rulerBounds.getBottom()) - kTickBeatH, kBorderW, kTickBeatH);
+            g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBeatH, kBorderW, kTickBeatH);
         }
     }
 }
@@ -1340,7 +2288,9 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
     if (edit == nullptr)
         return;
 
-    for (const auto& row : displayRows) {
+    const std::size_t rowCount = displayRows.size();
+    for (std::size_t idx = 0; idx < rowCount; ++idx) {
+        const auto& row = displayRows[idx];
         const int yLocal = row.yTop - scrollY;
         if (yLocal + row.height < 0 || yLocal > headerHost.getHeight())
             continue;
@@ -1348,6 +2298,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         auto* track = te::findTrackForID(*edit, row.trackId);
         if (track == nullptr)
             continue;
+
+        const bool nextIsSelected = (idx + 1 < rowCount
+                                     && displayRows[idx + 1].kind == RowKind::audioTrack
+                                     && displayRows[idx + 1].audioTrackIndex == selectedTrackIndex);
 
         const int indent = row.depth * gap8;
         auto rowRect = juce::Rectangle<int>(0, yLocal, headerHost.getWidth(), row.height);
@@ -1372,7 +2326,6 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 }
             }
 
-            // Tree indent stripe
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? d.track_audio : t.line_edge));
             g.fillRect(indent, yLocal, gap2, row.height);
 
@@ -1391,8 +2344,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.setFont(laf.makeFont(norma::core::text::label));
             g.drawFittedText(takeLabel, inner, juce::Justification::centredLeft, 1);
 
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.fillRect(rowRect.getX(), rowRect.getBottom() - divW, rowRect.getWidth(), divW);
+            if (!nextIsSelected) {
+                g.setColour(NormaLookAndFeel::colour(t.line_divider));
+                g.fillRect(rowRect.getX(), rowRect.getBottom() - divW, rowRect.getWidth(), divW);
+            }
             continue;
         }
 
@@ -1439,24 +2394,34 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 g.drawFittedText(trackTypeBadge(*track), badgeBox, juce::Justification::centred, 1);
             }
 
-            const juce::String prefix = (row.audioTrackIndex >= 0)
-                                            ? (juce::String(row.audioTrackIndex + 1) + middotSep())
-                                            : juce::String{};
+            // Clean track naming without redundant "1 · Audio 1" double-numbers
             g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
             g.setFont(laf.makeFont(norma::core::text::strong));
-            g.drawFittedText(prefix + track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
+            g.drawFittedText(track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
 
-            // Meter well below controls line
+            // Stereo meter well below controls line
             inner.removeFromTop(gap2 + ctrlSm + gap4);
-            auto meterRect = inner.removeFromTop(px(kSpace6));
-            const float peak = (row.audioTrackIndex >= 0 && row.audioTrackIndex < static_cast<int>(trackPeaks.size()))
-                                   ? trackPeaks[static_cast<std::size_t>(row.audioTrackIndex)]
-                                   : 0.0f;
-            paintMeterWell(g, meterRect, peak);
+            const int meterH = std::min(px(kSpace8), std::max(px(kSpace6), inner.getHeight()));
+            auto meterRect = inner.removeFromTop(meterH);
+            float peakL = 0.0f;
+            float peakR = 0.0f;
+            bool foundBinding = false;
+            for (const auto& b : meterBindings) {
+                if (b.trackId == row.trackId) {
+                    peakL = std::max(b.peakL, b.inputPeak);
+                    peakR = std::max(b.peakR, b.inputPeak);
+                    foundBinding = true;
+                    break;
+                }
+            }
+            if (!foundBinding && row.audioTrackIndex >= 0 && row.audioTrackIndex < static_cast<int>(trackPeaks.size())) {
+                peakL = peakR = trackPeaks[static_cast<std::size_t>(row.audioTrackIndex)];
+            }
+            paintMeterWell(g, meterRect, peakL, peakR);
         }
 
-        // Bottom row divider (steps aside softly on selected item, NRM-LAY-011)
-        if (!isSelected) {
+        // Bottom row divider (suppressed around selected row, NRM-LAY-011)
+        if (!isSelected && !nextIsSelected) {
             g.setColour(NormaLookAndFeel::colour(t.line_divider));
             g.fillRect(rowRect.getX(), rowRect.getBottom() - divW, rowRect.getWidth(), divW);
         }
@@ -1474,7 +2439,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
     juce::Graphics::ScopedSaveState canvasClip(g);
     g.reduceClipRegion(timelineBounds);
 
-    // Subtle alternating bar shading + vertical bar/beat gridlines
+    // Subtle alternating bar shading + vertical bar/beat gridlines (no line_divider alpha-inversion)
     const double beatsPerBar = getTimeSigBeatsPerBar();
     const int barLen = std::max(1, static_cast<int>(std::round(beatsPerBar)));
     const int firstBeat = std::max(0, static_cast<int>(std::floor(scrollBeats)));
@@ -1497,7 +2462,9 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         const bool isBar = (beat % barLen) == 0;
         if (!isBar && pixelsPerBeat < static_cast<double>(kSpace16))
             continue;
-        g.setColour(NormaLookAndFeel::colour(t.line_divider).withAlpha(isBar ? kAlphaBarGrid : kAlphaBeatGrid));
+        g.setColour(isBar
+                        ? NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarGrid)
+                        : NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(x, static_cast<float>(timelineBounds.getY()), kBorderW, static_cast<float>(timelineBounds.getHeight()));
     }
 
@@ -1505,8 +2472,10 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         return;
 
     const int scrollY = px(static_cast<float>(verticalScrollPx));
+    const std::size_t rowCount = displayRows.size();
 
-    for (const auto& row : displayRows) {
+    for (std::size_t idx = 0; idx < rowCount; ++idx) {
+        const auto& row = displayRows[idx];
         const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
         if (yScreen + row.height < timelineBounds.getY() || yScreen > timelineBounds.getBottom())
             continue;
@@ -1516,7 +2485,12 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         if (track == nullptr)
             continue;
 
-        paintTrackLaneBackground(g, row, laneRect);
+        const bool isSelected = (row.kind == RowKind::audioTrack && row.audioTrackIndex == selectedTrackIndex);
+        const bool nextIsSelected = (idx + 1 < rowCount
+                                     && displayRows[idx + 1].kind == RowKind::audioTrack
+                                     && displayRows[idx + 1].audioTrackIndex == selectedTrackIndex);
+
+        paintTrackLaneBackground(g, row, laneRect, isSelected || nextIsSelected);
 
         if (row.kind == RowKind::takeLane) {
             if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
@@ -1552,19 +2526,55 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         }
     }
 
-    // Marquee range overlay
-    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+    // Marquee range or single-click vertical hairline overlay
+    if (hasMarqueeRange && marqueeTrackId.isValid()) {
         for (const auto& row : displayRows) {
-            if (row.kind == RowKind::audioTrack && row.audioTrackIndex == marqueeTrackIndex) {
+            if (row.kind == RowKind::audioTrack && row.trackId == marqueeTrackId) {
                 const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
-                const float x1 = beatToX(marqueeStartBeat);
-                const float x2 = beatToX(marqueeEndBeat);
-                const auto mRect = juce::Rectangle<float>(x1, static_cast<float>(yScreen), std::max(kMinClipPx, x2 - x1), static_cast<float>(row.height));
-                g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(kAlphaMarqueeFill));
-                g.fillRect(mRect);
-                g.setColour(NormaLookAndFeel::colour(t.accent_text));
-                g.drawRect(mRect, kBorderW);
+                if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+                    const float x1 = beatToX(marqueeStartBeat);
+                    const float x2 = beatToX(marqueeEndBeat);
+                    const auto mRect = juce::Rectangle<float>(x1,
+                                                              static_cast<float>(yScreen),
+                                                              std::max(kMinClipPx, x2 - x1),
+                                                              static_cast<float>(row.height));
+                    g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(kAlphaMarqueeFill));
+                    g.fillRect(mRect);
+                    g.setColour(NormaLookAndFeel::colour(t.accent_text));
+                    g.drawRect(mRect, kBorderW);
+                } else {
+                    const float hx = beatToX(marqueeStartBeat);
+                    g.setColour(NormaLookAndFeel::colour(t.accent_text));
+                    g.fillRect(hx - kFocusW * 0.5f,
+                               static_cast<float>(yScreen),
+                               kFocusW,
+                               static_cast<float>(row.height));
+                }
                 break;
+            }
+        }
+    }
+
+    // Scissors hover vertical split preview line
+    if (dragMode == DragMode::none && hoverTarget == HoverTarget::scissorsTool && hoverClipId.isValid()) {
+        if (auto* clip = te::findClipForID(*edit, hoverClipId)) {
+            if (auto* tr = clip->getTrack()) {
+                for (const auto& row : displayRows) {
+                    if (row.kind == RowKind::audioTrack && row.trackId == tr->itemID) {
+                        const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
+                        const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(), yScreen, timelineBounds.getWidth(), row.height);
+                        const auto clipRect = getClipRect(*clip, laneRect);
+                        const float sx = beatToX(hoverSnapBeat);
+                        if (sx > static_cast<float>(clipRect.getX()) && sx < static_cast<float>(clipRect.getRight())) {
+                            g.setColour(NormaLookAndFeel::colour(t.line_ring));
+                            g.fillRect(sx - kFocusW * 0.5f,
+                                       static_cast<float>(clipRect.getY()),
+                                       kFocusW,
+                                       static_cast<float>(clipRect.getHeight()));
+                        }
+                        break;
+                    }
+                }
             }
         }
     }
@@ -1585,7 +2595,8 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
 
 void ArrangeTimelineComponent::paintTrackLaneBackground(juce::Graphics& g,
                                                         const DisplayRow& row,
-                                                        juce::Rectangle<int> laneRect)
+                                                        juce::Rectangle<int> laneRect,
+                                                        bool suppressBottomDivider)
 {
     const auto& t = laf.theme();
     const int divW = px(kBorderW);
@@ -1598,8 +2609,10 @@ void ArrangeTimelineComponent::paintTrackLaneBackground(juce::Graphics& g,
         g.fillRect(laneRect);
     }
 
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(laneRect.getX(), laneRect.getBottom() - divW, laneRect.getWidth(), divW);
+    if (!suppressBottomDivider) {
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(laneRect.getX(), laneRect.getBottom() - divW, laneRect.getWidth(), divW);
+    }
 }
 
 void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
@@ -1614,20 +2627,30 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
 
     const auto& t = laf.theme();
     const auto clipF = clipRect.toFloat();
-    const auto baseCol = NormaLookAndFeel::colour(trackColor);
+    const bool muted = clip.isMuted();
+    const auto baseCol = muted ? NormaLookAndFeel::colour(t.surface_raised) : NormaLookAndFeel::colour(trackColor);
+    const auto waveCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
+                               : baseCol.withAlpha(kAlphaWaveform);
 
-    g.setColour(baseCol.withAlpha(selected ? kAlphaClipFill * 1.45f : kAlphaClipFill));
+    g.setColour(muted ? baseCol.withAlpha(kAlphaMutedFill)
+                      : baseCol.withAlpha(selected ? kAlphaClipFill * 1.45f : kAlphaClipFill));
     g.fillRoundedRectangle(clipF, kRadiusSm);
 
-    auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
-    g.setColour(baseCol.withAlpha(selected ? kAlphaClipHeader * 1.35f : kAlphaClipHeader));
-    g.fillRoundedRectangle(headerF, kRadiusSm);
+    // Flat-bottom rounded-top clip header
+    const auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
+    g.setColour(muted ? NormaLookAndFeel::colour(t.surface_overlay)
+                      : baseCol.withAlpha(selected ? kAlphaClipHeader * 1.35f : kAlphaClipHeader));
+    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    g.setColour(muted ? NormaLookAndFeel::colour(t.line_divider) : baseCol.withAlpha(0.35f));
+    g.fillRect(headerF.getX(), headerF.getBottom() - kBorderW, headerF.getWidth(), kBorderW);
 
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::meta));
-    const juce::String title = clip.isLooping()
-                                   ? (clip.getName() + middotSep() + "Loop")
-                                   : clip.getName();
+    juce::String title = clip.getName();
+    if (clip.isLooping())
+        title += middotSep() + "Loop";
+    if (muted)
+        title += " [Muted]";
     g.drawFittedText(title,
                      headerF.toNearestInt().reduced(px(kSpace6), 0),
                      juce::Justification::centredLeft,
@@ -1645,12 +2668,13 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
         const double clipLenSec = std::max(0.0, pos.getLength().inSeconds());
 
         if (thumb != nullptr && thumb->getTotalLength() > 0.0 && clipLenSec > 0.0) {
-            g.setColour(baseCol.withAlpha(kAlphaWaveform));
+            g.setColour(waveCol);
             if (clip.isLooping() && clip.getLoopLength().inSeconds() > 0.0) {
                 const double loopStartSec = clip.getLoopStart().inSeconds();
                 const double loopLenSec = clip.getLoopLength().inSeconds();
                 double elapsed = 0.0;
-                while (elapsed < clipLenSec) {
+                int iterations = 0;
+                while (elapsed < clipLenSec && iterations < kMaxLoopDrawIterations) {
                     const double segLen = std::min(loopLenSec, clipLenSec - elapsed);
                     const int x0 = body.getX() + px(static_cast<float>((elapsed / clipLenSec) * body.getWidth()));
                     const int x1 = body.getX() + px(static_cast<float>(((elapsed + segLen) / clipLenSec) * body.getWidth()));
@@ -1659,9 +2683,10 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                     if (elapsed > 0.0) {
                         g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.5f));
                         g.fillRect(x0, body.getY(), px(kBorderW), body.getHeight());
-                        g.setColour(baseCol.withAlpha(kAlphaWaveform));
+                        g.setColour(waveCol);
                     }
                     elapsed += loopLenSec;
+                    ++iterations;
                 }
             } else {
                 const double srcStart = std::max(0.0, pos.getOffset().inSeconds());
@@ -1669,7 +2694,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                 thumb->drawChannels(g, body, srcStart, srcEnd, kDefaultThumbVerticalZoom);
             }
         } else {
-            g.setColour(baseCol.withAlpha(0.45f));
+            g.setColour(waveCol.withAlpha(0.45f));
             g.fillRect(body.getX(), body.getCentreY(), body.getWidth(), px(kBorderW));
         }
 
@@ -1709,8 +2734,37 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
         }
     }
 
-    g.setColour(selected ? NormaLookAndFeel::colour(t.line_ring) : baseCol.withAlpha(kAlphaClipBorder));
-    g.drawRoundedRectangle(clipF.reduced(kBorderW * 0.5f), kRadiusSm, selected ? kFocusW : kBorderW);
+    // Border: dashed hollow border for muted clips (NRM-COL-002), solid otherwise
+    const auto borderRect = clipF.reduced(kBorderW * 0.5f);
+    if (muted) {
+        juce::Path borderPath;
+        borderPath.addRoundedRectangle(borderRect, kRadiusSm);
+        juce::Path dashedPath;
+        const float dashes[2] = { kSpace4, kSpace4 };
+        juce::PathStrokeType stroke(selected ? kFocusW : kBorderW);
+        stroke.createDashedStroke(dashedPath, borderPath, dashes, 2);
+        g.setColour(NormaLookAndFeel::colour(selected ? t.line_ring : t.line_edge));
+        g.fillPath(dashedPath);
+    } else {
+        g.setColour(selected ? NormaLookAndFeel::colour(t.line_ring) : baseCol.withAlpha(kAlphaClipBorder));
+        g.drawRoundedRectangle(borderRect, kRadiusSm, selected ? kFocusW : kBorderW);
+    }
+
+    // Subtle interactive handle highlights on hover
+    if (hoverClipId == clip.itemID && dragMode == DragMode::none) {
+        g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+        if (hoverTarget == HoverTarget::clipFadeIn) {
+            g.fillEllipse(clipF.getX() + kSpace2, clipF.getY() + kClipHeaderH, kSpace6, kSpace6);
+        } else if (hoverTarget == HoverTarget::clipFadeOut) {
+            g.fillEllipse(clipF.getRight() - kSpace8, clipF.getY() + kClipHeaderH, kSpace6, kSpace6);
+        } else if (hoverTarget == HoverTarget::clipLoop) {
+            g.drawRoundedRectangle(clipF.getRight() - kSpace12, clipF.getY() + kSpace4, kSpace8, kSpace8, kRadiusXs, kBorderW);
+        } else if (hoverTarget == HoverTarget::clipTrimLeft) {
+            g.fillRect(clipF.getX(), clipF.getY() + kClipHeaderH, kFocusW, clipF.getHeight() - kClipHeaderH);
+        } else if (hoverTarget == HoverTarget::clipTrimRight) {
+            g.fillRect(clipF.getRight() - kFocusW, clipF.getY() + kClipHeaderH, kFocusW, clipF.getHeight() - kClipHeaderH);
+        }
+    }
 }
 
 void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
@@ -1725,26 +2779,36 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
 
     const auto& t = laf.theme();
     const auto clipF = clipRect.toFloat();
-    const auto baseCol = NormaLookAndFeel::colour(trackColor);
+    const bool muted = clip.isMuted();
+    const auto baseCol = muted ? NormaLookAndFeel::colour(t.surface_raised) : NormaLookAndFeel::colour(trackColor);
+    const auto noteCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
+                               : baseCol.withAlpha(kAlphaWaveform);
 
-    g.setColour(baseCol.withAlpha(selected ? kAlphaClipFill * 1.45f : kAlphaClipFill));
+    g.setColour(muted ? baseCol.withAlpha(kAlphaMutedFill)
+                      : baseCol.withAlpha(selected ? kAlphaClipFill * 1.45f : kAlphaClipFill));
     g.fillRoundedRectangle(clipF, kRadiusSm);
 
-    auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
-    g.setColour(baseCol.withAlpha(selected ? kAlphaClipHeader * 1.35f : kAlphaClipHeader));
-    g.fillRoundedRectangle(headerF, kRadiusSm);
+    // Flat-bottom rounded-top clip header
+    const auto headerF = clipF.withHeight(std::min(kClipHeaderH, clipF.getHeight()));
+    g.setColour(muted ? NormaLookAndFeel::colour(t.surface_overlay)
+                      : baseCol.withAlpha(selected ? kAlphaClipHeader * 1.35f : kAlphaClipHeader));
+    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+    g.setColour(muted ? NormaLookAndFeel::colour(t.line_divider) : baseCol.withAlpha(0.35f));
+    g.fillRect(headerF.getX(), headerF.getBottom() - kBorderW, headerF.getWidth(), kBorderW);
 
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::meta));
-    const juce::String title = clip.isLooping()
-                                   ? (clip.getName() + middotSep() + "Loop")
-                                   : clip.getName();
+    juce::String title = clip.getName();
+    if (clip.isLooping())
+        title += middotSep() + "Loop";
+    if (muted)
+        title += " [Muted]";
     g.drawFittedText(title,
                      headerF.toNearestInt().reduced(px(kSpace6), 0),
                      juce::Justification::centredLeft,
                      1);
 
-    // Real MIDI note preview blocks from MidiList
+    // Real MIDI note preview blocks from MidiList (using clip.getOffsetInBeats() when unlooped)
     auto body = clipRect.withTrimmedTop(px(kClipHeaderH)).reduced(px(kSpace2), px(kSpace4));
     if (!body.isEmpty()) {
         juce::Graphics::ScopedSaveState bodyClip(g);
@@ -1769,40 +2833,71 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
             const double clipStartB = clip.getStartBeat().inBeats();
             const double clipLenB = std::max(kBeatEpsilon, clip.getLengthInBeats().inBeats());
             const double loopLenB = clip.isLooping() ? std::max(kBeatEpsilon, clip.getLoopLengthBeats().inBeats()) : clipLenB;
-            const double loopStartB = clip.isLooping() ? clip.getLoopStartBeats().inBeats() : 0.0;
+            const double loopStartB = clip.isLooping()
+                                          ? clip.getLoopStartBeats().inBeats()
+                                          : clip.getOffsetInBeats().inBeats();
             const float noteH = std::max(kSpace2, std::min(kSpace6, static_cast<float>(body.getHeight()) / static_cast<float>(maxNote - minNote + 2)));
 
-            g.setColour(baseCol.withAlpha(kAlphaWaveform));
-            for (double repOffset = 0.0; repOffset < clipLenB; repOffset += loopLenB) {
+            g.setColour(noteCol);
+            int iterations = 0;
+            for (double repOffset = 0.0; repOffset < clipLenB && iterations < kMaxLoopDrawIterations; repOffset += loopLenB, ++iterations) {
                 if (repOffset > 0.0) {
                     const float divX = beatToX(clipStartB + repOffset);
                     g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.5f));
                     g.fillRect(divX, static_cast<float>(body.getY()), kBorderW, static_cast<float>(body.getHeight()));
-                    g.setColour(baseCol.withAlpha(kAlphaWaveform));
+                    g.setColour(noteCol);
                 }
 
                 for (const auto* n : notes) {
                     if (n == nullptr || n->isMute())
                         continue;
                     const double relStart = n->getStartBeat().inBeats() - loopStartB;
-                    if (relStart < 0.0 || relStart >= loopLenB)
+                    const double relEnd = relStart + std::max(0.0, n->getLengthBeats().inBeats());
+                    if (relEnd <= 0.0 || relStart >= loopLenB)
                         continue;
 
-                    const double absStart = clipStartB + repOffset + relStart;
-                    const double absEnd = std::min(clipStartB + clipLenB,
-                                                   absStart + std::min(n->getLengthBeats().inBeats(), loopLenB - relStart));
+                    const double visStart = std::max(0.0, relStart);
+                    const double visEnd = std::min(loopLenB, relEnd);
+                    const double absStart = clipStartB + repOffset + visStart;
+                    const double absEnd = std::min(clipStartB + clipLenB, clipStartB + repOffset + visEnd);
+                    if (absEnd <= absStart)
+                        continue;
+
                     const float nx1 = beatToX(absStart);
                     const float nx2 = std::max(nx1 + kSpace2, beatToX(absEnd));
                     const float pitchNorm = static_cast<float>(n->getNoteNumber() - minNote) / static_cast<float>(std::max(1, maxNote - minNote));
                     const float ny = static_cast<float>(body.getBottom()) - noteH - pitchNorm * (static_cast<float>(body.getHeight()) - noteH);
-                    g.fillRoundedRectangle(nx1, ny, nx2 - nx1, noteH, kBorderW);
+                    g.fillRect(nx1, ny, nx2 - nx1, noteH);
                 }
             }
         }
     }
 
-    g.setColour(selected ? NormaLookAndFeel::colour(t.line_ring) : baseCol.withAlpha(kAlphaClipBorder));
-    g.drawRoundedRectangle(clipF.reduced(kBorderW * 0.5f), kRadiusSm, selected ? kFocusW : kBorderW);
+    const auto borderRect = clipF.reduced(kBorderW * 0.5f);
+    if (muted) {
+        juce::Path borderPath;
+        borderPath.addRoundedRectangle(borderRect, kRadiusSm);
+        juce::Path dashedPath;
+        const float dashes[2] = { kSpace4, kSpace4 };
+        juce::PathStrokeType stroke(selected ? kFocusW : kBorderW);
+        stroke.createDashedStroke(dashedPath, borderPath, dashes, 2);
+        g.setColour(NormaLookAndFeel::colour(selected ? t.line_ring : t.line_edge));
+        g.fillPath(dashedPath);
+    } else {
+        g.setColour(selected ? NormaLookAndFeel::colour(t.line_ring) : baseCol.withAlpha(kAlphaClipBorder));
+        g.drawRoundedRectangle(borderRect, kRadiusSm, selected ? kFocusW : kBorderW);
+    }
+
+    if (hoverClipId == clip.itemID && dragMode == DragMode::none) {
+        g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+        if (hoverTarget == HoverTarget::clipLoop) {
+            g.drawRoundedRectangle(clipF.getRight() - kSpace12, clipF.getY() + kSpace4, kSpace8, kSpace8, kRadiusXs, kBorderW);
+        } else if (hoverTarget == HoverTarget::clipTrimLeft) {
+            g.fillRect(clipF.getX(), clipF.getY() + kClipHeaderH, kFocusW, clipF.getHeight() - kClipHeaderH);
+        } else if (hoverTarget == HoverTarget::clipTrimRight) {
+            g.fillRect(clipF.getRight() - kFocusW, clipF.getY() + kClipHeaderH, kFocusW, clipF.getHeight() - kClipHeaderH);
+        }
+    }
 }
 
 void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
@@ -1843,9 +2938,10 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
     g.setColour(col.withAlpha(kAlphaClipFill));
     g.fillRoundedRectangle(folderF, kRadiusSm);
 
-    auto headerF = folderF.withHeight(std::min(kClipHeaderH, folderF.getHeight()));
-    g.setColour(col.withAlpha(kAlphaClipHeader * 1.2f));
-    g.fillRoundedRectangle(headerF, kRadiusSm);
+    const auto headerF = folderF.withHeight(std::min(kClipHeaderH, folderF.getHeight()));
+    const bool hoveredHeader = (hoverTarget == HoverTarget::takeFolderHeader && hoverTrackId == track.itemID);
+    g.setColour(col.withAlpha(hoveredHeader ? kAlphaClipHeader * 1.45f : kAlphaClipHeader * 1.2f));
+    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
 
     const bool expanded = controller->isTakeFolderExpanded(track);
     const auto chevRect = juce::Rectangle<float>(headerF.getX() + kSpace6,
@@ -1863,7 +2959,6 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                      juce::Justification::centredLeft,
                      1);
 
-    // Draw each comp segment slice inside composite folder body
     auto body = folderRect.withTrimmedTop(px(kClipHeaderH)).reduced(px(kSpace2), px(kSpace4));
     if (!body.isEmpty() && edit != nullptr) {
         juce::Graphics::ScopedSaveState bodyClip(g);
@@ -1899,7 +2994,6 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                 }
             }
 
-            // Crisp comp splice boundary
             g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(0.6f));
             g.fillRect(sx1, body.getY(), px(kBorderW), body.getHeight());
         }
@@ -1936,11 +3030,9 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
     if (takeRect.getRight() < timelineBounds.getX() || takeRect.getX() > timelineBounds.getRight())
         return;
 
-    // Dim full take backing
     g.setColour(col.withAlpha(kAlphaTakeDim));
     g.fillRoundedRectangle(takeRect.toFloat(), kRadiusXs);
 
-    // Highlight active comped spans on this take lane
     for (const auto& seg : segments) {
         if (seg.takeIndex != takeIndex)
             continue;
@@ -1953,7 +3045,6 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
         g.drawRoundedRectangle(activeRect.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
     }
 
-    // Live Quick Swipe drag preview
     if (dragMode == DragMode::quickSwipeComp && activeTrackId == track.itemID && activeTakeIndex == takeIndex) {
         const double swStart = std::min(dragStartBeat, dragCurrentBeat);
         const double swEnd = std::max(dragStartBeat, dragCurrentBeat);
@@ -1968,7 +3059,6 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
         }
     }
 
-    // Waveform preview on take lane
     auto waveBox = takeRect.reduced(px(kSpace2), px(kSpace4));
     if (auto* thumb = getOrCreateThumbnail(take.audioFile); thumb != nullptr && thumb->getTotalLength() > 0.0) {
         const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
@@ -2017,13 +3107,15 @@ void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
 
     g.setColour(recCol.withAlpha(0.32f));
     g.fillRoundedRectangle(rect, kRadiusSm);
+    const auto headerF = rect.withHeight(std::min(kClipHeaderH, rect.getHeight()));
     g.setColour(recCol);
+    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
     g.drawRoundedRectangle(rect.reduced(kBorderW * 0.5f), kRadiusSm, kFocusW);
 
-    g.setColour(NormaLookAndFeel::colour(t.accent_onFill));
+    g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
     g.setFont(laf.makeFont(norma::core::text::meta));
     g.drawFittedText("REC" + middotSep() + track.getName(),
-                     rect.toNearestInt().withHeight(px(kClipHeaderH)).reduced(px(kSpace6), 0),
+                     headerF.toNearestInt().reduced(px(kSpace6), 0),
                      juce::Justification::centredLeft,
                      1);
 }
@@ -2040,11 +3132,9 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
     const auto& d = laf.daw();
     const auto& curve = vol->volParam->getCurve();
 
-    // Subtle veil over clips so volume automation line reads crisply
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(kAlphaAutoVeil));
     g.fillRect(laneRect);
 
-    // "Vol" badge in lane top-left (pairs semantic color with text, NRM-COL-002)
     auto badgeRect = juce::Rectangle<int>(laneRect.getX() + px(kSpace6),
                                           laneRect.getY() + px(kSpace4),
                                           px(kAutoBadgeW),
@@ -2085,7 +3175,6 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
     g.setColour(curveCol);
     g.strokePath(path, juce::PathStrokeType(kFocusW));
 
-    // Breakpoint handles
     for (int i = 0; i < numPts; ++i) {
         const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats();
         const float pxX = beatToX(beat);
@@ -2096,8 +3185,13 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
         const bool isDraggingNode = (dragMode == DragMode::automationPoint
                                      && activeTrackId == track.itemID
                                      && activeAutomationPointIndex == i);
-        const float r = isDraggingNode ? (kAutoNodeRadius + kSpace2 * 0.5f) : kAutoNodeRadius;
-        g.setColour(NormaLookAndFeel::colour(isDraggingNode ? t.solid_fill : t.surface_overlay));
+        const bool isHoveredNode = (dragMode == DragMode::none
+                                    && hoverTarget == HoverTarget::automationNode
+                                    && hoverTrackId == track.itemID
+                                    && hoverAutoPointIndex == i);
+        // Exact Norma scale radii (kSpace6 = 6 px active/hovered, kSpace4 = 4 px rest)
+        const float r = (isDraggingNode || isHoveredNode) ? kAutoNodeActiveRadius : kAutoNodeRadius;
+        g.setColour(NormaLookAndFeel::colour((isDraggingNode || isHoveredNode) ? t.solid_fill : t.surface_overlay));
         g.fillEllipse(pxX - r, pxY - r, r * 2.0f, r * 2.0f);
         g.setColour(curveCol);
         g.drawEllipse(pxX - r, pxY - r, r * 2.0f, r * 2.0f, kFocusW);
@@ -2119,7 +3213,8 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
 
 void ArrangeTimelineComponent::paintMeterWell(juce::Graphics& g,
                                               juce::Rectangle<int> area,
-                                              float peakLevel) const
+                                              float peakL,
+                                              float peakR) const
 {
     if (area.isEmpty())
         return;
@@ -2133,17 +3228,30 @@ void ArrangeTimelineComponent::paintMeterWell(juce::Graphics& g,
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.drawRoundedRectangle(rf.reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
 
-    const float clamped = std::clamp(peakLevel, 0.0f, 1.0f);
-    if (clamped <= kMinVisiblePeak)
+    const auto inner = rf.reduced(kBorderW);
+    if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
         return;
 
-    const auto fillCol = clamped > kMeterClipThreshold
-                             ? NormaLookAndFeel::colour(d.meterClip)
-                             : (clamped > kMeterWarnThreshold
-                                    ? NormaLookAndFeel::colour(d.meterWarn)
-                                    : NormaLookAndFeel::colour(d.meterSafe));
-    g.setColour(fillCol);
-    g.fillRoundedRectangle(rf.withWidth(rf.getWidth() * clamped).reduced(kBorderW), kRadiusXs);
+    auto drawBar = [&](juce::Rectangle<float> barRect, float level) {
+        const float clamped = std::clamp(level, 0.0f, 1.0f);
+        if (clamped <= kMinVisiblePeak || barRect.getHeight() <= 0.0f)
+            return;
+        const auto fillCol = clamped > kMeterClipThreshold
+                                 ? NormaLookAndFeel::colour(d.meterClip)
+                                 : (clamped > kMeterWarnThreshold
+                                        ? NormaLookAndFeel::colour(d.meterWarn)
+                                        : NormaLookAndFeel::colour(d.meterSafe));
+        g.setColour(fillCol);
+        g.fillRect(barRect.withWidth(barRect.getWidth() * clamped));
+    };
+
+    if (inner.getHeight() >= kSpace4) {
+        const float halfH = (inner.getHeight() - kBorderW) * 0.5f;
+        drawBar({ inner.getX(), inner.getY(), inner.getWidth(), halfH }, peakL);
+        drawBar({ inner.getX(), inner.getY() + halfH + kBorderW, inner.getWidth(), halfH }, peakR);
+    } else {
+        drawBar(inner, std::max(peakL, peakR));
+    }
 }
 
 void ArrangeTimelineComponent::paintDisclosureGlyph(juce::Graphics& g,
@@ -2308,6 +3416,21 @@ int ArrangeTimelineComponent::hitTestAutomationPoint(te::AutomationCurve& curve,
     return -1;
 }
 
+float ArrangeTimelineComponent::evaluateAutomationYAt(const te::AutomationCurve& curve,
+                                                      const te::VolumeAndPanPlugin& vol,
+                                                      double beat,
+                                                      juce::Rectangle<int> laneRect) const
+{
+    if (edit == nullptr || curve.getNumPoints() == 0)
+        return normalizedAutomationToY(vol.getSliderPos(), laneRect);
+
+    const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
+                             ? te::EditPosition(te::BeatPosition::fromBeats(beat))
+                             : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat)));
+    const float val = curve.getValueAt(editPos, vol.getSliderPos());
+    return normalizedAutomationToY(val, laneRect);
+}
+
 float ArrangeTimelineComponent::yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept
 {
     const float top = static_cast<float>(laneRect.getY()) + kSpace6;
@@ -2327,6 +3450,7 @@ float ArrangeTimelineComponent::normalizedAutomationToY(float value, juce::Recta
 //==============================================================================
 void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& event)
 {
+    grabKeyboardFocus();
     commitInlineRename(true);
     if (edit == nullptr)
         return;
@@ -2336,6 +3460,8 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
         return;
 
     if (row->kind == RowKind::takeLane) {
+        if (event.mods.isPopupMenu())
+            return;
         if (auto* audioTrack = te::findAudioTrackForID(*edit, row->trackId); audioTrack != nullptr && controller != nullptr) {
             const auto takes = controller->getTakes(*audioTrack);
             if (row->takeIndex >= 0 && row->takeIndex < static_cast<int>(takes.size())) {
@@ -2377,18 +3503,7 @@ void ArrangeTimelineComponent::handleHeaderMouseDoubleClick(const juce::MouseEve
     if (tr == nullptr)
         return;
 
-    const int scrollY = px(static_cast<float>(verticalScrollPx));
-    const int gap4 = px(kSpace4);
-    const int gap8 = px(kSpace8);
-    const int indent = row->depth * gap8;
-    const int yLocal = row->yTop - scrollY;
-    auto titleRect = juce::Rectangle<int>(indent + gap4 + gap8,
-                                          yLocal + gap4,
-                                          std::max(px(kSpace48), headerHost.getWidth() - indent - gap8 * 3),
-                                          px(kControlSm));
-    if (row->kind == RowKind::folderStack)
-        titleRect.removeFromLeft(px(kControlSm) + gap4);
-
+    const auto titleRect = getTrackTitleRect(*row);
     if (titleRect.contains(event.getPosition()))
         beginInlineRename(*tr, titleRect);
 }
@@ -2401,94 +3516,56 @@ bool ArrangeTimelineComponent::keyPressed(const juce::KeyPress& key)
         return false;
 
     const auto mods = key.getModifiers();
-    const juce::juce_wchar ch = juce::CharacterFunctions::toLowerCase(key.getTextCharacter());
+    const int code = key.getKeyCode();
+    const int lowerCode = (code >= 'A' && code <= 'Z') ? (code - 'A' + 'a') : code;
 
+    // Ctrl+<Key> commands: ALWAYS inspect key.getKeyCode() (never getTextCharacter() on Windows!)
     if (mods.isCommandDown() && !mods.isShiftDown() && !mods.isAltDown()) {
-        if (ch == 't') {
-            splitAtPlayhead();
-            return true;
-        }
-        if (ch == 'd' && controller != nullptr) {
-            const auto clips = getSelectedClips();
-            if (!clips.isEmpty()) {
-                std::vector<te::EditItemID> newIds;
-                for (auto* c : clips) {
-                    if (c != nullptr) {
-                        if (auto* dup = controller->duplicateClip(*c))
-                            newIds.push_back(dup->itemID);
-                    }
-                }
-                if (!newIds.empty()) {
-                    selectedClipIds = std::move(newIds);
-                    if (onEditChanged)
-                        onEditChanged();
-                    repaint();
-                }
-                return true;
-            }
-        }
-        if (ch == 'a' && edit != nullptr) {
-            selectedClipIds.clear();
-            for (auto* tr : te::getAudioTracks(*edit)) {
-                if (tr == nullptr)
-                    continue;
-                for (auto* c : tr->getClips()) {
-                    if (c != nullptr)
-                        selectedClipIds.push_back(c->itemID);
-                }
-            }
-            repaint();
-            return true;
-        }
+        if (lowerCode == 'c') { copySelection(); return true; }
+        if (lowerCode == 'x') { cutSelection(); return true; }
+        if (lowerCode == 'v') { pasteAtPlayhead(); return true; }
+        if (lowerCode == 'd') { duplicateSelection(); return true; }
+        if (lowerCode == 'r') { repeatSelection(); return true; }
+        if (lowerCode == 't') { splitAtPlayhead(); return true; }
+        if (lowerCode == 'a') { selectAllClips(); return true; }
+        if (lowerCode == 'm') { toggleMuteSelection(); return true; }
+        if (lowerCode == 'j') { joinSelection(); return true; }
+        if (lowerCode == 'u') { setCycleToSelection(); return true; }
+        if (code == juce::KeyPress::rightKey) { zoomHorizontal(1.25); return true; }
+        if (code == juce::KeyPress::leftKey) { zoomHorizontal(0.8); return true; }
+        if (code == juce::KeyPress::upKey) { zoomVertical(px(kSpace8)); return true; }
+        if (code == juce::KeyPress::downKey) { zoomVertical(-px(kSpace8)); return true; }
     }
 
+    // Alt+Left / Alt+Right -> Nudge selected clips by active snap division
+    if (mods.isAltDown() && !mods.isCommandDown() && !mods.isShiftDown()) {
+        const double step = (snapDivisionBeats > kBeatEpsilon) ? snapDivisionBeats : 0.25;
+        if (code == juce::KeyPress::leftKey) { nudgeSelection(-step); return true; }
+        if (code == juce::KeyPress::rightKey) { nudgeSelection(step); return true; }
+    }
+
+    // Unmodified single-key shortcuts
     if (!mods.isAnyModifierKeyDown()) {
-        if (ch == 'a') {
-            setAutomationVisible(!automationVisible);
+        if (lowerCode == 'a') { setAutomationVisible(!automationVisible); return true; }
+        if (lowerCode == 'z') { zoomToSelection(); return true; }
+        if (lowerCode == 'l') { toggleLoopSelection(); return true; }
+        if (lowerCode == 'u') { setCycleToSelection(); return true; }
+        if (lowerCode == 'm') { toggleSelectedTrackMute(); return true; }
+        if (lowerCode == 's') { toggleSelectedTrackSolo(); return true; }
+        if (code == ',' || key.getTextCharacter() == ',') { stepPlayheadByBars(-1); return true; }
+        if (code == '.' || key.getTextCharacter() == '.') { stepPlayheadByBars(1); return true; }
+        if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey) {
+            deleteSelection();
             return true;
         }
-        if (ch == 'z') {
-            zoomToSelection();
-            return true;
-        }
-        if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) {
-            if (edit == nullptr)
-                return false;
-
-            if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
-                const auto audioTracks = te::getAudioTracks(*edit);
-                if (marqueeTrackIndex >= 0 && marqueeTrackIndex < audioTracks.size()) {
-                    if (auto* tr = audioTracks.getUnchecked(marqueeTrackIndex)) {
-                        const auto t1 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
-                        const auto t2 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeEndBeat));
-                        edit->getUndoManager().beginNewTransaction("Delete Marquee Region");
-                        tr->deleteRegion({ t1, t2 }, nullptr);
-                        hasMarqueeRange = false;
-                        if (onEditChanged)
-                            onEditChanged();
-                        repaint();
-                        return true;
-                    }
-                }
-            }
-
-            const auto clips = getSelectedClips();
-            if (!clips.isEmpty()) {
-                edit->getUndoManager().beginNewTransaction("Delete Clips");
-                for (auto* c : clips) {
-                    if (c != nullptr)
-                        c->removeFromParent();
-                }
-                clearClipSelection();
-                if (onEditChanged)
-                    onEditChanged();
-                repaint();
+        if (code == juce::KeyPress::escapeKey) {
+            if (dragMode != DragMode::none) {
+                cancelActiveDrag();
                 return true;
             }
-        }
-        if (key == juce::KeyPress::escapeKey) {
             if (hasMarqueeRange) {
                 hasMarqueeRange = false;
+                marqueeTrackId = {};
                 repaint();
                 return true;
             }
@@ -2512,38 +3589,121 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     dragCurrentPos = pos;
     dragStartBeat = xToBeat(static_cast<float>(pos.x));
     dragCurrentBeat = dragStartBeat;
+    dragDidMove = false;
+    dragTransactionOpened = false;
+    dragIsAltDuplicate = false;
+    altDuplicateCreated = false;
     initialClipStates.clear();
     activeClipId = {};
     activeTrackId = {};
     activeTakeIndex = -1;
     activeAutomationPointIndex = -1;
 
-    // 1. Ruler interactions: Cycle range drag/resize & playhead scrub
-    if (rulerBounds.contains(pos)) {
-        const auto loopRange = edit->getTransport().getLoopRange();
-        const double loopStartB = edit->tempoSequence.toBeats(loopRange.getStart()).inBeats();
-        const double loopEndB = edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats();
-        const float lx1 = beatToX(loopStartB);
-        const float lx2 = beatToX(loopEndB);
-        const bool inCycleBand = pos.y <= rulerBounds.getY() + px(kCycleBandH + kSpace6);
+    // 0. Right-click isolation FIRST across ruler, take lanes, automation, clips & empty timeline
+    if (event.mods.isPopupMenu()) {
+        if (rulerBounds.contains(pos)) {
+            showRulerContextMenu(event.getScreenPosition());
+            return;
+        }
+        if (!timelineBounds.contains(pos))
+            return;
 
-        if (inCycleBand && loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
-            initialLoopRange = loopRange;
-            if (std::abs(static_cast<float>(pos.x) - lx1) <= kHandleZone) {
-                dragMode = DragMode::cycleResizeLeft;
-                return;
-            }
-            if (std::abs(static_cast<float>(pos.x) - lx2) <= kHandleZone) {
-                dragMode = DragMode::cycleResizeRight;
-                return;
-            }
-            if (static_cast<float>(pos.x) > lx1 && static_cast<float>(pos.x) < lx2) {
-                dragMode = DragMode::cycleMove;
-                return;
+        const auto* row = findRowAtTimelineY(pos.y);
+        if (row != nullptr && row->kind == RowKind::takeLane)
+            return;
+
+        if (row != nullptr && automationVisible) {
+            if (auto* track = te::findTrackForID(*edit, row->trackId)) {
+                if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
+                    const int scrollY = px(static_cast<float>(verticalScrollPx));
+                    const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                                               timelineBounds.getY() + row->yTop - scrollY,
+                                                               timelineBounds.getWidth(),
+                                                               row->height);
+                    auto& curve = vol->volParam->getCurve();
+                    const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
+                    if (hitPt >= 0) {
+                        edit->getUndoManager().beginNewTransaction("Remove Automation Point");
+                        curve.removePoint(hitPt, &edit->getUndoManager());
+                        vol->volParam->curveHasChanged();
+                        if (onEditChanged)
+                            onEditChanged();
+                        repaint();
+                        return;
+                    }
+                }
             }
         }
 
-        const double targetBeat = snapBeat(dragStartBeat, event.mods.isAltDown());
+        if (row != nullptr && row->kind == RowKind::audioTrack) {
+            if (row->audioTrackIndex >= 0 && selectedTrackIndex != row->audioTrackIndex) {
+                selectedTrackIndex = row->audioTrackIndex;
+                if (onTrackSelected)
+                    onTrackSelected(selectedTrackIndex);
+                headerHost.repaint();
+            }
+
+            juce::Rectangle<int> clipRect;
+            if (auto* clip = findClipAt(pos, *row, clipRect)) {
+                if (!isClipSelected(clip->itemID)) {
+                    setSingleClipSelection(clip->itemID);
+                    repaint();
+                }
+                showClipContextMenu(*clip, event.getScreenPosition());
+                return;
+            }
+
+            showEmptyTimelineContextMenu(te::findAudioTrackForID(*edit, row->trackId),
+                                         snapBeat(dragStartBeat, false),
+                                         event.getScreenPosition());
+            return;
+        }
+
+        const auto audioTracks = te::getAudioTracks(*edit);
+        te::AudioTrack* fallbackTrack = (selectedTrackIndex >= 0 && selectedTrackIndex < audioTracks.size())
+                                            ? audioTracks.getUnchecked(selectedTrackIndex)
+                                            : nullptr;
+        showEmptyTimelineContextMenu(fallbackTrack, snapBeat(dragStartBeat, false), event.getScreenPosition());
+        return;
+    }
+
+    const bool ignoreSnap = event.mods.isShiftDown();
+
+    // 1. Two-Band Ruler interactions: upper Cycle Strip vs lower Bar/Beat Scrub Strip
+    if (rulerBounds.contains(pos)) {
+        const bool inCycleStrip = pos.y < rulerBounds.getY() + px(kCycleStripH);
+        if (inCycleStrip) {
+            const auto loopRange = edit->getTransport().getLoopRange();
+            if (loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
+                const double loopStartB = edit->tempoSequence.toBeats(loopRange.getStart()).inBeats();
+                const double loopEndB = edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats();
+                const float lx1 = beatToX(loopStartB);
+                const float lx2 = beatToX(loopEndB);
+                initialLoopRange = loopRange;
+
+                if (std::abs(static_cast<float>(pos.x) - lx1) <= kHandleZone) {
+                    dragMode = DragMode::cycleResizeLeft;
+                    return;
+                }
+                if (std::abs(static_cast<float>(pos.x) - lx2) <= kHandleZone) {
+                    dragMode = DragMode::cycleResizeRight;
+                    return;
+                }
+                if (static_cast<float>(pos.x) > lx1 && static_cast<float>(pos.x) < lx2) {
+                    dragMode = DragMode::cycleMove;
+                    return;
+                }
+            }
+
+            // Empty upper Cycle Strip -> draw a brand-new Cycle range
+            dragStartBeat = snapBeat(dragStartBeat, ignoreSnap);
+            dragCurrentBeat = dragStartBeat;
+            dragMode = DragMode::cycleCreate;
+            return;
+        }
+
+        // Lower Bar/Beat Strip -> playhead scrub (never hijacked by Cycle strip)
+        const double targetBeat = snapBeat(dragStartBeat, ignoreSnap);
         edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetBeat)));
         dragMode = DragMode::scrubPlayhead;
         repaint();
@@ -2557,6 +3717,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     if (row == nullptr) {
         clearClipSelection();
         hasMarqueeRange = false;
+        marqueeTrackId = {};
         dragMode = DragMode::rubberBandSelect;
         repaint();
         return;
@@ -2580,51 +3741,56 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         dragMode = DragMode::quickSwipeComp;
         activeTrackId = row->trackId;
         activeTakeIndex = row->takeIndex;
-        dragStartBeat = snapBeat(dragStartBeat, event.mods.isAltDown());
+        dragStartBeat = snapBeat(dragStartBeat, ignoreSnap);
         dragCurrentBeat = dragStartBeat;
         repaint();
         return;
     }
 
-    // 3. Timeline Automation Overlay editing (when Automation is visible)
-    if (automationVisible) {
+    // 3. Timeline Automation Overlay editing (guards double-click on MIDI clips!)
+    if (automationVisible && !event.mods.isCommandDown()) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
             if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
                 auto& curve = vol->volParam->getCurve();
                 const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
 
-                if (event.mods.isPopupMenu() && hitPt >= 0) {
-                    edit->getUndoManager().beginNewTransaction("Remove Automation Point");
-                    curve.removePoint(hitPt, &edit->getUndoManager());
-                    vol->volParam->curveHasChanged();
-                    if (onEditChanged)
-                        onEditChanged();
+                if (hitPt >= 0) {
+                    // On second click of double-click, let mouseDoubleClick remove the node cleanly
+                    if (event.getNumberOfClicks() >= 2)
+                        return;
+
+                    activeTrackId = row->trackId;
+                    activeAutomationPointIndex = hitPt;
+                    activeAutomationValue = curve.getPointValue(hitPt);
+                    dragMode = DragMode::automationPoint;
                     repaint();
                     return;
                 }
 
-                if (!event.mods.isCommandDown()) {
-                    activeTrackId = row->trackId;
-                    if (hitPt >= 0) {
-                        edit->getUndoManager().beginNewTransaction("Move Automation Point");
-                        activeAutomationPointIndex = hitPt;
-                        activeAutomationValue = curve.getPointValue(hitPt);
-                        dragMode = DragMode::automationPoint;
-                        repaint();
-                        return;
-                    }
+                juce::Rectangle<int> clipRect;
+                auto* clipUnder = findClipAt(pos, *row, clipRect);
+                const bool inClipHeader = (clipUnder != nullptr && (pos.y - clipRect.getY()) <= px(kClipHeaderH));
+                const float curveY = evaluateAutomationYAt(curve, *vol, dragStartBeat, laneRect);
+                const bool nearCurveLine = std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone;
 
-                    // Add new breakpoint on click in automation lane
-                    const double b = snapBeat(dragStartBeat, event.mods.isAltDown());
+                // Only create a new point on single-click when on empty lane or directly on the automation line
+                // (never on double-click or clip header so double-clicking a MIDI clip opens Piano Roll!)
+                if (event.getNumberOfClicks() == 1 && !inClipHeader && (clipUnder == nullptr || nearCurveLine)) {
+                    const double b = snapBeat(dragStartBeat, ignoreSnap);
                     const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
                     const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
                                              ? te::EditPosition(te::BeatPosition::fromBeats(b))
                                              : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(b)));
                     edit->getUndoManager().beginNewTransaction("Add Automation Point");
-                    activeAutomationPointIndex = curve.addPoint(editPos, normVal, 0.0f, &edit->getUndoManager());
-                    activeAutomationValue = normVal;
+                    dragTransactionOpened = true;
+                    const int addedIdx = curve.addPoint(editPos, normVal, 0.0f, &edit->getUndoManager());
                     vol->volParam->curveHasChanged();
-                    dragMode = DragMode::automationPoint;
+                    if (addedIdx >= 0) {
+                        activeTrackId = row->trackId;
+                        activeAutomationPointIndex = addedIdx;
+                        activeAutomationValue = normVal;
+                        dragMode = DragMode::automationPoint;
+                    }
                     if (onEditChanged)
                         onEditChanged();
                     repaint();
@@ -2661,12 +3827,12 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         if (secondaryTool == SecondaryTool::scissors) {
             juce::Rectangle<int> clipRect;
             if (auto* clip = findClipAt(pos, *row, clipRect)) {
-                const double splitB = snapBeat(dragStartBeat, event.mods.isAltDown());
+                const double splitB = snapBeat(dragStartBeat, ignoreSnap);
                 const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(splitB));
                 if (auto* ct = clip->getClipTrack()) {
                     const auto cPos = clip->getPosition();
-                    if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(0.001)
-                        && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(0.001)) {
+                    if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)
+                        && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)) {
                         edit->getUndoManager().beginNewTransaction("Scissors Split");
                         ct->splitClip(*clip, splitTime);
                         if (onEditChanged)
@@ -2679,19 +3845,66 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
 
         // SecondaryTool::marquee
-        hasMarqueeRange = true;
-        marqueeTrackIndex = row->audioTrackIndex;
-        const double b = snapBeat(dragStartBeat, event.mods.isAltDown());
-        marqueeStartBeat = b;
-        marqueeEndBeat = b;
-        dragStartBeat = b;
-        dragMode = DragMode::marqueeRange;
-        repaint();
+        if (row->kind == RowKind::audioTrack) {
+            hasMarqueeRange = true;
+            marqueeTrackId = row->trackId;
+            const double b = snapBeat(dragStartBeat, ignoreSnap);
+            marqueeStartBeat = b;
+            marqueeEndBeat = b;
+            dragStartBeat = b;
+            dragMode = DragMode::marqueeRange;
+            repaint();
+        }
         return;
     }
 
-    // 6. Primary Pointer Tool on Clip (Trim / Fade / Loop / Move / Select)
+    // 6. Clicking inside an active Marquee range (or on its hairline) slices cleanly
+    if (hasMarqueeRange && row->kind == RowKind::audioTrack && row->trackId == marqueeTrackId) {
+        if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon
+            && dragStartBeat >= marqueeStartBeat && dragStartBeat <= marqueeEndBeat) {
+            const auto sliced = sliceMarqueeRangeClips("Slice Marquee Region");
+            hasMarqueeRange = false;
+            marqueeTrackId = {};
+            if (!sliced.isEmpty()) {
+                selectedClipIds.clear();
+                for (auto* c : sliced) {
+                    if (c != nullptr)
+                        selectedClipIds.push_back(c->itemID);
+                }
+                if (onEditChanged)
+                    onEditChanged();
+            }
+            repaint();
+            return;
+        }
+        if (std::abs(marqueeEndBeat - marqueeStartBeat) <= kBeatEpsilon
+            && std::abs(static_cast<float>(pos.x) - beatToX(marqueeStartBeat)) <= kHandleZone) {
+            if (auto* at = te::findAudioTrackForID(*edit, marqueeTrackId)) {
+                const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
+                const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
+                juce::Array<te::Clip::Ptr> targets;
+                for (auto* c : at->getClips()) {
+                    if (c != nullptr && splitTime > c->getPosition().getStart() + margin && splitTime < c->getPosition().getEnd() - margin)
+                        targets.add(te::Clip::Ptr(c));
+                }
+                if (!targets.isEmpty()) {
+                    edit->getUndoManager().beginNewTransaction("Split at Marquee");
+                    for (auto& cp : targets)
+                        at->splitClip(*cp, splitTime);
+                    if (onEditChanged)
+                        onEditChanged();
+                }
+            }
+            hasMarqueeRange = false;
+            marqueeTrackId = {};
+            repaint();
+            return;
+        }
+    }
+
+    // 7. Primary Pointer Tool on Clip (Trim / Fade / Loop / Move / Alt+Drag Duplicate / Select)
     hasMarqueeRange = false;
+    marqueeTrackId = {};
     juce::Rectangle<int> clipRect;
     if (auto* clip = findClipAt(pos, *row, clipRect)) {
         if (event.mods.isShiftDown()) {
@@ -2712,53 +3925,54 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         const bool inHeader = (pos.y - clipRect.getY()) <= px(kClipHeaderH);
         const bool inTopHalf = (pos.y - clipRect.getY()) <= (clipRect.getHeight() / 2);
 
-        InitialClipDragState init;
-        init.clipId = clip->itemID;
-        init.startBeat = clip->getStartBeat().inBeats();
-        init.lengthBeats = clip->getLengthInBeats().inBeats();
-        init.offsetSeconds = clip->getPosition().getOffset().inSeconds();
-        init.audioTrackIndex = row->audioTrackIndex;
-        if (audioClip != nullptr) {
-            init.fadeInSeconds = audioClip->getFadeIn().inSeconds();
-            init.fadeOutSeconds = audioClip->getFadeOut().inSeconds();
-        }
+        auto captureState = [this](const te::Clip& c, int trackIdx) {
+            InitialClipDragState st;
+            st.clipId = c.itemID;
+            st.startBeat = c.getStartBeat().inBeats();
+            st.lengthBeats = c.getLengthInBeats().inBeats();
+            st.offsetSeconds = c.getPosition().getOffset().inSeconds();
+            st.audioTrackIndex = trackIdx;
+            st.wasLooping = c.isLooping();
+            st.loopStartBeats = c.getLoopStartBeats().inBeats();
+            st.loopLengthBeats = c.getLoopLengthBeats().inBeats();
+            st.loopStartSeconds = c.getLoopStart().inSeconds();
+            st.loopLengthSeconds = c.getLoopLength().inSeconds();
+            if (const auto* ac = dynamic_cast<const te::AudioClipBase*>(&c)) {
+                st.fadeInSeconds = ac->getFadeIn().inSeconds();
+                st.fadeOutSeconds = ac->getFadeOut().inSeconds();
+            }
+            return st;
+        };
+
+        const InitialClipDragState init = captureState(*clip, row->audioTrackIndex);
 
         if (audioClip != nullptr && nearLeft && inTopHalf) {
             dragMode = DragMode::fadeIn;
             initialClipStates.push_back(init);
-            edit->getUndoManager().beginNewTransaction("Adjust Fade In");
-        } else if (nearRight && inHeader) {
+        } else if (nearRight && inHeader && clip->canLoop()) {
             dragMode = DragMode::loopClip;
             initialClipStates.push_back(init);
-            edit->getUndoManager().beginNewTransaction("Loop Clip");
         } else if (audioClip != nullptr && nearRight && inTopHalf) {
             dragMode = DragMode::fadeOut;
             initialClipStates.push_back(init);
-            edit->getUndoManager().beginNewTransaction("Adjust Fade Out");
         } else if (nearLeft) {
             dragMode = DragMode::trimLeft;
             initialClipStates.push_back(init);
-            edit->getUndoManager().beginNewTransaction("Trim Clip Start");
         } else if (nearRight) {
             dragMode = DragMode::trimRight;
             initialClipStates.push_back(init);
-            edit->getUndoManager().beginNewTransaction("Trim Clip End");
         } else {
             dragMode = DragMode::moveClips;
+            dragIsAltDuplicate = event.mods.isAltDown();
             const auto audioTracks = te::getAudioTracks(*edit);
             for (auto* selClip : getSelectedClips()) {
                 if (selClip == nullptr)
                     continue;
-                InitialClipDragState st;
-                st.clipId = selClip->itemID;
-                st.startBeat = selClip->getStartBeat().inBeats();
-                st.lengthBeats = selClip->getLengthInBeats().inBeats();
-                st.offsetSeconds = selClip->getPosition().getOffset().inSeconds();
+                int trIdx = -1;
                 if (auto* at = dynamic_cast<te::AudioTrack*>(selClip->getTrack()))
-                    st.audioTrackIndex = audioTracks.indexOf(at);
-                initialClipStates.push_back(st);
+                    trIdx = audioTracks.indexOf(at);
+                initialClipStates.push_back(captureState(*selClip, trIdx));
             }
-            edit->getUndoManager().beginNewTransaction("Move Clips");
         }
 
         repaint();
@@ -2779,7 +3993,11 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 
     const auto pos = event.getPosition();
     dragCurrentPos = pos;
-    const bool ignoreSnap = event.mods.isAltDown();
+    if (event.getDistanceFromDragStart() >= px(kSpace2))
+        dragDidMove = true;
+
+    // Shift temporarily bypasses grid snap during drag (Alt is reserved for Alt+Drag duplicate!)
+    const bool ignoreSnap = event.mods.isShiftDown();
     const double rawBeat = xToBeat(static_cast<float>(pos.x));
     const double snappedBeat = snapBeat(rawBeat, ignoreSnap);
 
@@ -2789,8 +4007,24 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
+        case DragMode::cycleCreate: {
+            dragCurrentBeat = snappedBeat;
+            const double cStart = std::min(dragStartBeat, dragCurrentBeat);
+            const double cEnd = std::max(dragStartBeat, dragCurrentBeat);
+            if (cEnd - cStart >= kMinClipBeats) {
+                edit->getTransport().setLoopRange({
+                    edit->tempoSequence.toTime(te::BeatPosition::fromBeats(cStart)),
+                    edit->tempoSequence.toTime(te::BeatPosition::fromBeats(cEnd))
+                });
+                edit->getTransport().looping = true;
+            }
+            repaint();
+            break;
+        }
         case DragMode::cycleMove: {
-            const double deltaB = snappedBeat - snapBeat(dragStartBeat, ignoreSnap);
+            if (!dragDidMove)
+                break;
+            const double deltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
             const auto initStartB = edit->tempoSequence.toBeats(initialLoopRange.getStart()).inBeats();
             const auto initEndB = edit->tempoSequence.toBeats(initialLoopRange.getEnd()).inBeats();
             const double lenB = std::max(kMinClipBeats, initEndB - initStartB);
@@ -2823,28 +4057,68 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             break;
         }
         case DragMode::moveClips: {
-            const double deltaB = snapBeat(rawBeat - dragStartBeat, ignoreSnap);
+            if (!dragDidMove || initialClipStates.empty())
+                break;
+
+            // Alt+Drag duplicates selected clips in place under one undo transaction on first movement
+            if (dragIsAltDuplicate && !altDuplicateCreated) {
+                edit->getUndoManager().beginNewTransaction("Duplicate Clips (Alt+Drag)");
+                dragTransactionOpened = true;
+                altDuplicateCreated = true;
+
+                std::vector<te::EditItemID> newSelection;
+                newSelection.reserve(initialClipStates.size());
+                for (auto& st : initialClipStates) {
+                    if (auto* orig = te::findClipForID(*edit, st.clipId)) {
+                        if (auto dup = te::duplicateClip(*orig)) {
+                            if (st.clipId == activeClipId)
+                                activeClipId = dup->itemID;
+                            st.clipId = dup->itemID;
+                            newSelection.push_back(dup->itemID);
+                        }
+                    }
+                }
+                if (!newSelection.empty())
+                    selectedClipIds = std::move(newSelection);
+            } else if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Move Clips");
+                dragTransactionOpened = true;
+            }
+
+            // Signed delta snapper: allows dragging freely left AND right!
+            double minInitStartB = std::numeric_limits<double>::max();
+            int anchorTrackIdx = -1;
+            for (const auto& st : initialClipStates) {
+                minInitStartB = std::min(minInitStartB, st.startBeat);
+                if (st.clipId == activeClipId)
+                    anchorTrackIdx = st.audioTrackIndex;
+            }
+            if (anchorTrackIdx < 0)
+                anchorTrackIdx = initialClipStates.front().audioTrackIndex;
+
+            const double rawDeltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
+            const double clampedDeltaB = std::max(rawDeltaB, -minInitStartB);
+
             const auto* hoverRow = findRowAtTimelineY(pos.y);
             const int hoverAudioIdx = (hoverRow != nullptr && hoverRow->kind == RowKind::audioTrack)
                                           ? hoverRow->audioTrackIndex
                                           : -1;
             const auto audioTracks = te::getAudioTracks(*edit);
-
-            int trackDelta = 0;
-            if (hoverAudioIdx >= 0 && !initialClipStates.empty() && initialClipStates.front().audioTrackIndex >= 0)
-                trackDelta = hoverAudioIdx - initialClipStates.front().audioTrackIndex;
+            const bool hasValidTrackMove = (hoverAudioIdx >= 0 && anchorTrackIdx >= 0 && !audioTracks.isEmpty());
+            const int trackDelta = hasValidTrackMove ? (hoverAudioIdx - anchorTrackIdx) : 0;
 
             for (const auto& st : initialClipStates) {
                 auto* clip = te::findClipForID(*edit, st.clipId);
                 if (clip == nullptr)
                     continue;
-                const double targetStartB = std::max(0.0, st.startBeat + deltaB);
+
+                const double targetStartB = std::max(0.0, st.startBeat + clampedDeltaB);
                 clip->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetStartB)), false, true);
 
-                if (trackDelta != 0 && st.audioTrackIndex >= 0 && !audioTracks.isEmpty()) {
+                if (hasValidTrackMove && st.audioTrackIndex >= 0) {
                     const int dstIdx = std::clamp(st.audioTrackIndex + trackDelta, 0, audioTracks.size() - 1);
                     if (auto* dstTrack = audioTracks.getUnchecked(dstIdx)) {
-                        if (clip->getTrack() != dstTrack)
+                        if (clip->getTrack() != dstTrack && canClipMoveToTrack(*clip, *dstTrack))
                             clip->moveTo(*dstTrack);
                     }
                 }
@@ -2855,14 +4129,22 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
         case DragMode::trimLeft: {
             if (initialClipStates.empty())
                 break;
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Trim Clip Start");
+                dragTransactionOpened = true;
+            }
             const auto& st = initialClipStates.front();
             if (auto* clip = te::findClipForID(*edit, st.clipId)) {
                 const double endB = st.startBeat + st.lengthBeats;
                 const double newStartB = std::clamp(snappedBeat, 0.0, std::max(0.0, endB - kMinClipBeats));
-                const auto newStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB));
                 const auto origStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(st.startBeat));
                 const auto origEndT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(endB));
-                const auto deltaSec = (newStartT - origStartT).inSeconds();
+                // Clamp newStartT >= origStartT - offsetSeconds so source content never slips off the grid
+                const auto minStartT = te::TimePosition::fromSeconds(std::max(0.0, origStartT.inSeconds() - st.offsetSeconds));
+                auto newStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB));
+                if (newStartT < minStartT)
+                    newStartT = minStartT;
+                const double deltaSec = (newStartT - origStartT).inSeconds();
                 const auto newOffset = te::TimeDuration::fromSeconds(std::max(0.0, st.offsetSeconds + deltaSec));
                 clip->setPosition(te::ClipPosition{ { newStartT, origEndT }, newOffset });
             }
@@ -2872,6 +4154,10 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
         case DragMode::trimRight: {
             if (initialClipStates.empty())
                 break;
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Trim Clip End");
+                dragTransactionOpened = true;
+            }
             const auto& st = initialClipStates.front();
             if (auto* clip = te::findClipForID(*edit, st.clipId)) {
                 const double newEndB = std::max(st.startBeat + kMinClipBeats, snappedBeat);
@@ -2882,41 +4168,115 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             break;
         }
         case DragMode::fadeIn: {
-            if (initialClipStates.empty() || controller == nullptr)
+            if (initialClipStates.empty())
                 break;
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Adjust Fade In");
+                dragTransactionOpened = true;
+            }
             const auto& st = initialClipStates.front();
             if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(te::findClipForID(*edit, st.clipId))) {
                 const auto startT = audioClip->getPosition().getStart();
                 const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(rawBeat));
-                const double newFadeIn = std::max(0.0, (cursorT - startT).inSeconds());
-                controller->setClipFades(*audioClip, newFadeIn, st.fadeOutSeconds);
+                const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
+                double newIn = std::clamp((cursorT - startT).inSeconds(), 0.0, maxLen);
+                double newOut = std::clamp(st.fadeOutSeconds, 0.0, maxLen);
+                if (newIn + newOut > maxLen && (newIn + newOut) > 0.0) {
+                    const double scale = maxLen / (newIn + newOut);
+                    newIn *= scale;
+                    newOut *= scale;
+                }
+                audioClip->setFadeIn(te::TimeDuration::fromSeconds(newIn));
+                audioClip->setFadeOut(te::TimeDuration::fromSeconds(newOut));
             }
             repaint();
             break;
         }
         case DragMode::fadeOut: {
-            if (initialClipStates.empty() || controller == nullptr)
+            if (initialClipStates.empty())
                 break;
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Adjust Fade Out");
+                dragTransactionOpened = true;
+            }
             const auto& st = initialClipStates.front();
             if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(te::findClipForID(*edit, st.clipId))) {
                 const auto endT = audioClip->getPosition().getEnd();
                 const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(rawBeat));
-                const double newFadeOut = std::max(0.0, (endT - cursorT).inSeconds());
-                controller->setClipFades(*audioClip, st.fadeInSeconds, newFadeOut);
+                const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
+                double newIn = std::clamp(st.fadeInSeconds, 0.0, maxLen);
+                double newOut = std::clamp((endT - cursorT).inSeconds(), 0.0, maxLen);
+                if (newIn + newOut > maxLen && (newIn + newOut) > 0.0) {
+                    const double scale = maxLen / (newIn + newOut);
+                    newIn *= scale;
+                    newOut *= scale;
+                }
+                audioClip->setFadeIn(te::TimeDuration::fromSeconds(newIn));
+                audioClip->setFadeOut(te::TimeDuration::fromSeconds(newOut));
             }
             repaint();
             break;
         }
         case DragMode::loopClip: {
-            if (initialClipStates.empty() || controller == nullptr)
+            if (initialClipStates.empty())
                 break;
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Loop Clip");
+                dragTransactionOpened = true;
+            }
             const auto& st = initialClipStates.front();
             if (auto* clip = te::findClipForID(*edit, st.clipId)) {
                 const double newEndB = std::max(st.startBeat + kMinClipBeats, snappedBeat);
                 const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(st.startBeat));
                 const auto endT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newEndB));
-                const bool shouldLoop = (newEndB > st.startBeat + st.lengthBeats + kBeatEpsilon);
-                controller->setClipLooping(*clip, shouldLoop, endT - startT);
+                const auto newLen = endT - startT;
+
+                if (st.wasLooping) {
+                    // Preserve existing loop range while adjusting total looped length
+                    if (!clip->isLooping()) {
+                        if (auto* mc = dynamic_cast<te::MidiClip*>(clip)) {
+                            if (st.loopLengthBeats > kBeatEpsilon)
+                                mc->setLoopRangeBeats({ te::BeatPosition::fromBeats(st.loopStartBeats),
+                                                        te::BeatPosition::fromBeats(st.loopStartBeats + st.loopLengthBeats) });
+                        } else if (auto* ac = dynamic_cast<te::AudioClipBase*>(clip)) {
+                            if (st.loopLengthSeconds > kSplitEdgeMarginSec)
+                                ac->setLoopRange({ te::TimePosition::fromSeconds(st.loopStartSeconds),
+                                                   te::TimePosition::fromSeconds(st.loopStartSeconds + st.loopLengthSeconds) });
+                        }
+                    }
+                    if (newLen > te::Clip::minimumLength)
+                        clip->setLength(newLen, true);
+                } else {
+                    const bool shouldLoop = (newEndB > st.startBeat + st.lengthBeats + kBeatEpsilon);
+                    if (!shouldLoop) {
+                        if (clip->isLooping())
+                            clip->disableLooping();
+                        if (newLen > te::Clip::minimumLength)
+                            clip->setLength(newLen, true);
+                    } else if (clip->canLoop()) {
+                        if (!clip->isLooping()) {
+                            if (auto* mc = dynamic_cast<te::MidiClip*>(clip)) {
+                                const double startLoopB = mc->getOffsetInBeats().inBeats();
+                                const double lenLoopB = std::max(kMinClipBeats, st.lengthBeats);
+                                mc->setLoopRangeBeats({ te::BeatPosition::fromBeats(startLoopB),
+                                                        te::BeatPosition::fromBeats(startLoopB + lenLoopB) });
+                            } else if (auto* ac = dynamic_cast<te::AudioClipBase*>(clip)) {
+                                const auto srcLen = ac->getSourceLength();
+                                const double speed = std::max(0.01, ac->getSpeedRatio());
+                                const auto origLenT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(st.startBeat + st.lengthBeats)) - startT;
+                                const auto singleLen = (srcLen > te::TimeDuration::fromSeconds(0.0))
+                                                           ? std::min(srcLen / speed, origLenT)
+                                                           : origLenT;
+                                if (singleLen > te::Clip::minimumLength) {
+                                    const auto loopStart = te::TimePosition::fromSeconds(st.offsetSeconds);
+                                    ac->setLoopRange({ loopStart, loopStart + singleLen });
+                                }
+                            }
+                        }
+                        if (newLen > te::Clip::minimumLength)
+                            clip->setLength(newLen, true);
+                    }
+                }
             }
             repaint();
             break;
@@ -2959,12 +4319,23 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             break;
         }
         case DragMode::automationPoint: {
+            if (activeAutomationPointIndex < 0)
+                break;
             auto* track = te::findTrackForID(*edit, activeTrackId);
             if (track == nullptr)
                 break;
             auto* vol = getTrackVolumePlugin(*track);
             if (vol == nullptr || vol->volParam == nullptr)
                 break;
+            auto& curve = vol->volParam->getCurve();
+            if (activeAutomationPointIndex >= curve.getNumPoints())
+                break;
+
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Move Automation Point");
+                dragTransactionOpened = true;
+            }
+
             const int scrollY = px(static_cast<float>(verticalScrollPx));
             for (const auto& row : displayRows) {
                 if (row.trackId == activeTrackId && row.kind != RowKind::takeLane) {
@@ -2973,7 +4344,6 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
                                                                timelineBounds.getWidth(),
                                                                row.height);
                     const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
-                    auto& curve = vol->volParam->getCurve();
                     const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
                                              ? te::EditPosition(te::BeatPosition::fromBeats(snappedBeat))
                                              : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat)));
@@ -2997,7 +4367,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
     }
 }
 
-void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent&)
+void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
 {
     if (edit == nullptr) {
         dragMode = DragMode::none;
@@ -3005,14 +4375,22 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent&)
     }
 
     const DragMode finishedMode = dragMode;
+    const bool didMove = dragDidMove;
+    const bool didMutate = dragTransactionOpened;
     dragMode = DragMode::none;
+    dragDidMove = false;
+    dragTransactionOpened = false;
+    dragIsAltDuplicate = false;
+    altDuplicateCreated = false;
 
-    if (finishedMode == DragMode::quickSwipeComp && controller != nullptr) {
+    if (finishedMode == DragMode::cycleMove && !didMove) {
+        // Single-clicking Cycle bar without dragging toggles Cycle on/off
+        edit->getTransport().looping = !edit->getTransport().looping.get();
+    } else if (finishedMode == DragMode::quickSwipeComp && controller != nullptr) {
         if (auto* audioTrack = te::findAudioTrackForID(*edit, activeTrackId)) {
             double swStart = std::min(dragStartBeat, dragCurrentBeat);
             double swEnd = std::max(dragStartBeat, dragCurrentBeat);
             if (swEnd - swStart <= kBeatEpsilon) {
-                // Single click on a take lane assigns one snap beat (or 1 beat) to that take
                 const double slice = (snapDivisionBeats > kBeatEpsilon) ? snapDivisionBeats : 1.0;
                 swEnd = swStart + slice;
             }
@@ -3021,13 +4399,14 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent&)
                 onEditChanged();
             headerHost.repaint();
         }
-    } else if (finishedMode == DragMode::moveClips
-               || finishedMode == DragMode::trimLeft
-               || finishedMode == DragMode::trimRight
-               || finishedMode == DragMode::fadeIn
-               || finishedMode == DragMode::fadeOut
-               || finishedMode == DragMode::loopClip
-               || finishedMode == DragMode::automationPoint) {
+    } else if (didMutate
+               && (finishedMode == DragMode::moveClips
+                   || finishedMode == DragMode::trimLeft
+                   || finishedMode == DragMode::trimRight
+                   || finishedMode == DragMode::fadeIn
+                   || finishedMode == DragMode::fadeOut
+                   || finishedMode == DragMode::loopClip
+                   || finishedMode == DragMode::automationPoint)) {
         if (onEditChanged)
             onEditChanged();
     }
@@ -3035,12 +4414,14 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent&)
     activeAutomationPointIndex = -1;
     initialClipStates.clear();
     updateScrollBars();
+    if (mouseInside)
+        updateHoverAndCursor(event.getPosition(), event.mods);
     repaint();
 }
 
 void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
 {
-    if (edit == nullptr || !timelineBounds.contains(event.getPosition()))
+    if (edit == nullptr || event.mods.isPopupMenu() || !timelineBounds.contains(event.getPosition()))
         return;
 
     const auto pos = event.getPosition();
@@ -3048,7 +4429,7 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     if (row == nullptr)
         return;
 
-    // Double-click automation node removes it cleanly
+    // Double-click existing automation node removes it cleanly
     if (automationVisible) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
             if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
@@ -3081,44 +4462,200 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     }
 }
 
-void ArrangeTimelineComponent::mouseMove(const juce::MouseEvent& event)
+void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods)
 {
     if (edit == nullptr)
         return;
 
-    const auto pos = event.getPosition();
-    if (!timelineBounds.contains(pos)) {
-        setMouseCursor(juce::MouseCursor::NormalCursor);
-        return;
-    }
+    const HoverTarget prevTarget = hoverTarget;
+    const te::EditItemID prevClipId = hoverClipId;
+    const te::EditItemID prevTrackId = hoverTrackId;
+    const int prevAutoPt = hoverAutoPointIndex;
+    const double prevSnapBeat = hoverSnapBeat;
 
-    if (event.mods.isCommandDown()) {
-        setMouseCursor(juce::MouseCursor::CrosshairCursor);
-        return;
-    }
+    hoverTarget = HoverTarget::none;
+    hoverClipId = {};
+    hoverTrackId = {};
+    hoverAutoPointIndex = -1;
 
-    const auto* row = findRowAtTimelineY(pos.y);
-    if (row == nullptr) {
-        setMouseCursor(juce::MouseCursor::NormalCursor);
-        return;
-    }
+    juce::MouseCursor::StandardCursorType cursor = juce::MouseCursor::NormalCursor;
 
-    if (row->kind == RowKind::takeLane) {
-        setMouseCursor(juce::MouseCursor::IBeamCursor);
-        return;
-    }
+    if (rulerBounds.contains(pos)) {
+        const bool inCycleStrip = pos.y < rulerBounds.getY() + px(kCycleStripH);
+        if (inCycleStrip) {
+            const auto loopRange = edit->getTransport().getLoopRange();
+            if (loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
+                const float lx1 = beatToX(edit->tempoSequence.toBeats(loopRange.getStart()).inBeats());
+                const float lx2 = beatToX(edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats());
+                if (std::abs(static_cast<float>(pos.x) - lx1) <= kHandleZone) {
+                    hoverTarget = HoverTarget::rulerCycleLeft;
+                    cursor = juce::MouseCursor::LeftRightResizeCursor;
+                } else if (std::abs(static_cast<float>(pos.x) - lx2) <= kHandleZone) {
+                    hoverTarget = HoverTarget::rulerCycleRight;
+                    cursor = juce::MouseCursor::LeftRightResizeCursor;
+                } else if (static_cast<float>(pos.x) > lx1 && static_cast<float>(pos.x) < lx2) {
+                    hoverTarget = HoverTarget::rulerCycleBody;
+                    cursor = juce::MouseCursor::DraggingHandCursor;
+                } else {
+                    hoverTarget = HoverTarget::rulerCycleStripEmpty;
+                    cursor = juce::MouseCursor::CrosshairCursor;
+                }
+            } else {
+                hoverTarget = HoverTarget::rulerCycleStripEmpty;
+                cursor = juce::MouseCursor::CrosshairCursor;
+            }
+        } else {
+            hoverTarget = HoverTarget::rulerScrub;
+            cursor = juce::MouseCursor::PointingHandCursor;
+        }
+    } else if (timelineBounds.contains(pos)) {
+        const auto* row = findRowAtTimelineY(pos.y);
+        if (mods.isCommandDown()) {
+            const double rawB = xToBeat(static_cast<float>(pos.x));
+            hoverSnapBeat = snapBeat(rawB, mods.isShiftDown());
+            if (secondaryTool == SecondaryTool::scissors) {
+                hoverTarget = HoverTarget::scissorsTool;
+                cursor = juce::MouseCursor::CrosshairCursor;
+                if (row != nullptr) {
+                    juce::Rectangle<int> clipRect;
+                    if (auto* clip = findClipAt(pos, *row, clipRect))
+                        hoverClipId = clip->itemID;
+                }
+            } else {
+                hoverTarget = HoverTarget::marqueeTool;
+                cursor = juce::MouseCursor::CrosshairCursor;
+            }
+        } else if (row != nullptr) {
+            if (row->kind == RowKind::takeLane) {
+                hoverTarget = HoverTarget::takeLane;
+                hoverTrackId = row->trackId;
+                cursor = juce::MouseCursor::IBeamCursor;
+            } else {
+                bool handled = false;
+                const int scrollY = px(static_cast<float>(verticalScrollPx));
+                const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                                           timelineBounds.getY() + row->yTop - scrollY,
+                                                           timelineBounds.getWidth(),
+                                                           row->height);
 
-    juce::Rectangle<int> clipRect;
-    if (findClipAt(pos, *row, clipRect) != nullptr) {
-        const bool nearLeft = (pos.x - clipRect.getX()) <= px(kHandleZone);
-        const bool nearRight = (clipRect.getRight() - pos.x) <= px(kHandleZone);
-        if (nearLeft || nearRight) {
-            setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
-            return;
+                if (automationVisible) {
+                    if (auto* track = te::findTrackForID(*edit, row->trackId)) {
+                        if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
+                            auto& curve = vol->volParam->getCurve();
+                            const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
+                            if (hitPt >= 0) {
+                                hoverTarget = HoverTarget::automationNode;
+                                hoverTrackId = row->trackId;
+                                hoverAutoPointIndex = hitPt;
+                                cursor = juce::MouseCursor::DraggingHandCursor;
+                                handled = true;
+                            } else {
+                                const float curveY = evaluateAutomationYAt(curve, *vol, xToBeat(static_cast<float>(pos.x)), laneRect);
+                                if (std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone) {
+                                    hoverTarget = HoverTarget::automationLine;
+                                    hoverTrackId = row->trackId;
+                                    cursor = juce::MouseCursor::CrosshairCursor;
+                                    handled = true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!handled && row->kind == RowKind::audioTrack && controller != nullptr) {
+                    if (auto* at = te::findAudioTrackForID(*edit, row->trackId); at != nullptr && controller->getTakeCount(*at) > 0) {
+                        const auto takes = controller->getTakes(*at);
+                        double minBeat = std::numeric_limits<double>::max();
+                        double maxBeat = 0.0;
+                        for (const auto& tk : takes) {
+                            minBeat = std::min(minBeat, tk.startBeat);
+                            maxBeat = std::max(maxBeat, tk.startBeat + tk.lengthBeats);
+                        }
+                        const auto headerBox = juce::Rectangle<int>(px(beatToX(minBeat)),
+                                                                    laneRect.getY() + px(kSpace4),
+                                                                    std::max(px(kControlSm), px(beatToX(maxBeat) - beatToX(minBeat))),
+                                                                    px(kClipHeaderH));
+                        if (headerBox.contains(pos)) {
+                            hoverTarget = HoverTarget::takeFolderHeader;
+                            hoverTrackId = row->trackId;
+                            cursor = juce::MouseCursor::PointingHandCursor;
+                            handled = true;
+                        }
+                    }
+                }
+
+                if (!handled) {
+                    juce::Rectangle<int> clipRect;
+                    if (auto* clip = findClipAt(pos, *row, clipRect)) {
+                        hoverClipId = clip->itemID;
+                        const auto* audioClip = dynamic_cast<te::AudioClipBase*>(clip);
+                        const bool nearLeft = (pos.x - clipRect.getX()) <= px(kHandleZone);
+                        const bool nearRight = (clipRect.getRight() - pos.x) <= px(kHandleZone);
+                        const bool inHeader = (pos.y - clipRect.getY()) <= px(kClipHeaderH);
+                        const bool inTopHalf = (pos.y - clipRect.getY()) <= (clipRect.getHeight() / 2);
+
+                        if (audioClip != nullptr && nearLeft && inTopHalf) {
+                            hoverTarget = HoverTarget::clipFadeIn;
+                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                        } else if (nearRight && inHeader && clip->canLoop()) {
+                            hoverTarget = HoverTarget::clipLoop;
+                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                        } else if (audioClip != nullptr && nearRight && inTopHalf) {
+                            hoverTarget = HoverTarget::clipFadeOut;
+                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                        } else if (nearLeft) {
+                            hoverTarget = HoverTarget::clipTrimLeft;
+                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                        } else if (nearRight) {
+                            hoverTarget = HoverTarget::clipTrimRight;
+                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                        } else {
+                            hoverTarget = HoverTarget::clipBody;
+                            cursor = mods.isAltDown()
+                                         ? juce::MouseCursor::CopyingCursor
+                                         : juce::MouseCursor::NormalCursor;
+                        }
+                    }
+                }
+            }
         }
     }
 
-    setMouseCursor(juce::MouseCursor::NormalCursor);
+    setMouseCursor(cursor);
+
+    if (hoverTarget != prevTarget
+        || hoverClipId != prevClipId
+        || hoverTrackId != prevTrackId
+        || hoverAutoPointIndex != prevAutoPt
+        || (hoverTarget == HoverTarget::scissorsTool && std::abs(hoverSnapBeat - prevSnapBeat) > kBeatEpsilon)) {
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::mouseMove(const juce::MouseEvent& event)
+{
+    mouseInside = true;
+    lastMousePos = event.getPosition();
+    updateHoverAndCursor(lastMousePos, event.mods);
+}
+
+void ArrangeTimelineComponent::mouseExit(const juce::MouseEvent&)
+{
+    mouseInside = false;
+    if (hoverTarget != HoverTarget::none || hoverClipId.isValid() || hoverTrackId.isValid()) {
+        hoverTarget = HoverTarget::none;
+        hoverClipId = {};
+        hoverTrackId = {};
+        hoverAutoPointIndex = -1;
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+}
+
+void ArrangeTimelineComponent::modifierKeysChanged(const juce::ModifierKeys& modifiers)
+{
+    if (mouseInside && dragMode == DragMode::none)
+        updateHoverAndCursor(lastMousePos, modifiers);
 }
 
 void ArrangeTimelineComponent::mouseWheelMove(const juce::MouseEvent& event,
@@ -3126,25 +4663,35 @@ void ArrangeTimelineComponent::mouseWheelMove(const juce::MouseEvent& event,
 {
     const float delta = (std::abs(wheel.deltaY) >= std::abs(wheel.deltaX)) ? wheel.deltaY : wheel.deltaX;
 
-    // Alt+Scroll -> Horizontal zoom anchored at mouse cursor
+    // Alt+Scroll -> Horizontal zoom anchored at mouse cursor (clamped to timelineBounds left edge)
     if (event.mods.isAltDown()) {
-        const double anchorBeat = xToBeat(static_cast<float>(event.getPosition().x));
+        const float clampedX = std::max(static_cast<float>(timelineBounds.getX()),
+                                        static_cast<float>(event.getPosition().x));
+        const double anchorBeat = xToBeat(clampedX);
         const double factor = std::pow(1.22, static_cast<double>(delta * 3.0f));
         pixelsPerBeat = std::clamp(pixelsPerBeat * factor,
                                    static_cast<double>(kMinPxPerBeat),
                                    static_cast<double>(kMaxPxPerBeat));
-        const double relPx = static_cast<double>(event.getPosition().x - timelineBounds.getX());
+        const double relPx = static_cast<double>(clampedX - static_cast<float>(timelineBounds.getX()));
         scrollBeats = std::max(0.0, anchorBeat - relPx / std::max(1.0, pixelsPerBeat));
         updateScrollBars();
         repaint();
         return;
     }
 
-    // Ctrl+Scroll -> Vertical track height zoom
+    // Ctrl+Scroll -> Vertical track height zoom anchored around cursor Y
     if (event.mods.isCommandDown()) {
+        const int oldTotalH = std::max(1, getTotalContentHeight());
+        const double relY = static_cast<double>(std::clamp(event.getPosition().y - timelineBounds.getY(),
+                                                           0,
+                                                           std::max(1, timelineBounds.getHeight())));
+        const double anchorRatio = (verticalScrollPx + relY) / static_cast<double>(oldTotalH);
+
         const int step = px(kSpace8) * (delta >= 0.0f ? 1 : -1);
         trackRowHeight = std::clamp(trackRowHeight + step, px(kMinTrackH), px(kMaxTrackH));
         rebuildRows();
+        const int newTotalH = std::max(1, getTotalContentHeight());
+        verticalScrollPx = std::max(0.0, anchorRatio * static_cast<double>(newTotalH) - relY);
         layoutHeaderWidgets();
         updateScrollBars();
         headerHost.repaint();
@@ -3152,10 +4699,12 @@ void ArrangeTimelineComponent::mouseWheelMove(const juce::MouseEvent& event,
         return;
     }
 
-    // Shift+Scroll or horizontal touchpad gesture -> Horizontal pan
+    // Shift+Scroll (Windows-safe deltaX/deltaY fallback) or horizontal touchpad gesture -> Zoom-proportional pan
     if (event.mods.isShiftDown() || std::abs(wheel.deltaX) > std::abs(wheel.deltaY)) {
-        const double panDelta = static_cast<double>(event.mods.isShiftDown() ? -wheel.deltaY : -wheel.deltaX) * 8.0;
-        scrollBeats = std::max(0.0, scrollBeats + panDelta);
+        const float rawDelta = (std::abs(wheel.deltaX) > 0.001f) ? -wheel.deltaX : -wheel.deltaY;
+        const double panBeats = (static_cast<double>(rawDelta) * static_cast<double>(kHorizontalWheelPanPx))
+                                / std::max(1.0, pixelsPerBeat);
+        scrollBeats = std::max(0.0, scrollBeats + panBeats);
         updateScrollBars();
         repaint();
         return;
@@ -3196,6 +4745,41 @@ void ArrangeTimelineComponent::timerCallback()
     bool needsRepaint = false;
     bool needsHeaderRepaint = false;
 
+    // Poll real per-track stereo LevelMeasurer clients + decay fallback input peaks
+    for (auto& binding : meterBindings) {
+        float liveL = binding.peakL * kPeakDecayFactor;
+        float liveR = binding.peakR * kPeakDecayFactor;
+
+        if (binding.measurer != nullptr && binding.client != nullptr) {
+            const auto ch0 = binding.client->getAndClearAudioLevel(0);
+            const auto ch1 = binding.client->getAndClearAudioLevel(1);
+            const float mL = dbToMeterNormalized(ch0.dB);
+            const float mR = (binding.client->getNumChannelsUsed() > 1)
+                                 ? dbToMeterNormalized(ch1.dB)
+                                 : mL;
+            liveL = std::max(liveL, mL);
+            liveR = std::max(liveR, mR);
+        }
+
+        if (liveL <= kMinVisiblePeak)
+            liveL = 0.0f;
+        if (liveR <= kMinVisiblePeak)
+            liveR = 0.0f;
+
+        if (binding.inputPeak > kMinVisiblePeak) {
+            binding.inputPeak *= kPeakDecayFactor;
+            if (binding.inputPeak <= kMinVisiblePeak)
+                binding.inputPeak = 0.0f;
+            needsHeaderRepaint = true;
+        }
+
+        if (std::abs(liveL - binding.peakL) > 0.004f || std::abs(liveR - binding.peakR) > 0.004f) {
+            binding.peakL = liveL;
+            binding.peakR = liveR;
+            needsHeaderRepaint = true;
+        }
+    }
+
     for (float& peak : trackPeaks) {
         if (peak > kMinVisiblePeak) {
             peak *= kPeakDecayFactor;
@@ -3206,6 +4790,8 @@ void ArrangeTimelineComponent::timerCallback()
     }
 
     const bool recordingNow = edit->getTransport().isRecording();
+    const bool playingNow = edit->getTransport().isPlaying();
+
     if (recordingNow && !wasRecording) {
         recordStartBeat = edit->tempoSequence.toBeats(edit->getTransport().getTimeWhenStarted()).inBeats();
         needsRepaint = true;
@@ -3217,10 +4803,27 @@ void ArrangeTimelineComponent::timerCallback()
     }
     wasRecording = recordingNow;
 
-    if (edit->getTransport().isPlaying() || recordingNow)
+    if (playingNow || recordingNow) {
         needsRepaint = true;
 
-    syncHeaderControlStates();
+        // Catch Playhead Auto-Scroll during playback/recording
+        if (dragMode == DragMode::none && timelineBounds.getWidth() > px(kSpace48)) {
+            const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+            const double visibleBeats = static_cast<double>(timelineBounds.getWidth()) / std::max(1.0, pixelsPerBeat);
+            const double rightThreshold = scrollBeats + visibleBeats * 0.92;
+            const bool crossedRight = (posBeats > rightThreshold && lastPlayheadBeat <= rightThreshold + 2.0);
+            const bool wrappedLeft = (posBeats < lastPlayheadBeat && posBeats < scrollBeats);
+            if (crossedRight || wrappedLeft) {
+                scrollBeats = std::max(0.0, posBeats - visibleBeats * 0.12);
+                updateScrollBars();
+            }
+            lastPlayheadBeat = posBeats;
+        }
+    }
+
+    // Sync header controls only during playback/recording or at low cadence when idle (mutates only on diff)
+    if (playingNow || recordingNow || (++idleSyncCounter % 8u) == 0u)
+        syncHeaderControlStates(false);
 
     if (needsHeaderRepaint)
         headerHost.repaint();

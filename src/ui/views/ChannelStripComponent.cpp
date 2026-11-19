@@ -6,8 +6,10 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "ui/KantusIcons.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace kantus {
@@ -24,6 +26,11 @@ constexpr float kMaxEqFreqHz = 20000.0f;
 constexpr float kThumbEqRangeDb = 18.0f;
 constexpr float kMaxGrDb = 24.0f;
 constexpr int kNumAuxBuses = 4;
+constexpr int kPeakHoldFrames = 24;
+constexpr float kPeakDecayPerFrame = 0.014f;
+
+constexpr float kMeterWarnThreshold = 48.0f / 66.0f; // -12 dB in [-60..+6]
+constexpr float kMeterClipThreshold = 57.0f / 66.0f; // -3 dB in [-60..+6]
 
 juce::String formatFaderDb(float sliderPos)
 {
@@ -74,14 +81,19 @@ bool isInternalUtilityPlugin(const te::Plugin* plugin) noexcept
 
 class ChannelStripComponent::SemanticToggleButton final : public juce::Button {
 public:
+    enum class Role {
+        record,
+        monitor,
+        mute,
+        solo
+    };
+
     SemanticToggleButton(const juce::String& glyph,
                          NormaLookAndFeel& lookAndFeel,
-                         std::uint32_t activeBgToken,
-                         std::uint32_t activeFgToken)
+                         Role buttonRole)
         : juce::Button(glyph),
           laf(lookAndFeel),
-          activeBg(activeBgToken),
-          activeFg(activeFgToken)
+          role(buttonRole)
     {
         setClickingTogglesState(true);
         setWantsKeyboardFocus(false);
@@ -92,9 +104,18 @@ public:
                      bool shouldDrawButtonAsDown) override
     {
         const auto& t = laf.theme();
+        const auto& d = laf.daw();
         const auto bounds = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
         const float r = norma::core::radius::xs;
         const bool toggledOn = getToggleState();
+
+        std::uint32_t activeBg = d.record;
+        switch (role) {
+            case Role::record:  activeBg = d.record;  break;
+            case Role::monitor: activeBg = d.monitor; break;
+            case Role::mute:    activeBg = d.mute;    break;
+            case Role::solo:    activeBg = d.solo;    break;
+        }
 
         g.setColour(NormaLookAndFeel::colour(toggledOn ? activeBg : t.surface_raised));
         g.fillRoundedRectangle(bounds, r);
@@ -113,9 +134,10 @@ public:
         g.setColour(borderCol);
         g.drawRoundedRectangle(bounds, r, hasKeyboardFocus(true) ? norma::core::focus::width : norma::core::border::width);
 
+        // NRM-COL-001: solid_onFill guarantees >=4.5:1 on bright active semantic colors in both dark & light themes
         const std::uint32_t fgToken = !isEnabled()
                                           ? t.text_disabled
-                                          : (toggledOn ? activeFg
+                                          : (toggledOn ? t.solid_onFill
                                                        : (shouldDrawButtonAsHighlighted ? t.text_primary : t.text_secondary));
         g.setColour(NormaLookAndFeel::colour(fgToken));
         g.setFont(laf.makeFont(norma::core::text::meta));
@@ -124,8 +146,7 @@ public:
 
 private:
     NormaLookAndFeel& laf;
-    std::uint32_t activeBg = 0;
-    std::uint32_t activeFg = 0;
+    Role role = Role::record;
 };
 
 //==============================================================================
@@ -145,13 +166,10 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
 {
     setLookAndFeel(&laf);
 
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-
-    recordBtn = std::make_unique<SemanticToggleButton>("R", laf, d.record, t.accent_onFill);
-    monitorBtn = std::make_unique<SemanticToggleButton>("I", laf, d.monitor, t.solid_onFill);
-    muteBtn = std::make_unique<SemanticToggleButton>("M", laf, d.mute, t.accent_onFill);
-    soloBtn = std::make_unique<SemanticToggleButton>("S", laf, d.solo, t.solid_onFill);
+    recordBtn = std::make_unique<SemanticToggleButton>("R", laf, SemanticToggleButton::Role::record);
+    monitorBtn = std::make_unique<SemanticToggleButton>("I", laf, SemanticToggleButton::Role::monitor);
+    muteBtn = std::make_unique<SemanticToggleButton>("M", laf, SemanticToggleButton::Role::mute);
+    soloBtn = std::make_unique<SemanticToggleButton>("S", laf, SemanticToggleButton::Role::solo);
 
     recordBtn->setTooltip("Record Arm");
     monitorBtn->setTooltip("Input Monitoring");
@@ -170,12 +188,21 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
             addAndMakeVisible(btn);
     }
 
-    panSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    // Logic-style circular bipolar rotary pan knob
+    panSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+    panSlider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f,
+                                  juce::MathConstants<float>::pi * 2.75f,
+                                  true);
     panSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     panSlider.setRange(-1.0, 1.0, 0.01);
     panSlider.setDoubleClickReturnValue(true, 0.0);
+    panSlider.setScrollWheelEnabled(false);
     panSlider.setWantsKeyboardFocus(false);
     panSlider.setTooltip("Stereo Pan (-64 to +64, double-click for Center)");
+    panSlider.onDragStart = [this] {
+        if (edit != nullptr)
+            edit->getUndoManager().beginNewTransaction("Adjust Pan");
+    };
     panSlider.onValueChange = [this] {
         if (updatingControls)
             return;
@@ -186,8 +213,7 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         } else if (auto* vol = getActiveVolumePlugin()) {
             vol->setPan(panVal);
         }
-        if (onTrackStateChanged)
-            onTrackStateChanged();
+        notifyValueChanged();
         repaint(layout.panRowRect);
     };
     addAndMakeVisible(panSlider);
@@ -196,8 +222,13 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
     volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     volumeSlider.setRange(0.0, 1.0, 0.002);
     volumeSlider.setDoubleClickReturnValue(true, static_cast<double>(te::decibelsToVolumeFaderPosition(0.0f)));
+    volumeSlider.setScrollWheelEnabled(false);
     volumeSlider.setWantsKeyboardFocus(false);
     volumeSlider.setTooltip("Channel Volume Fader (double-click for 0.0 dB)");
+    volumeSlider.onDragStart = [this] {
+        if (edit != nullptr)
+            edit->getUndoManager().beginNewTransaction("Adjust Volume");
+    };
     volumeSlider.onValueChange = [this] {
         if (updatingControls)
             return;
@@ -208,8 +239,7 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         } else if (auto* vol = getActiveVolumePlugin()) {
             vol->setSliderPos(pos);
         }
-        if (onTrackStateChanged)
-            onTrackStateChanged();
+        notifyValueChanged();
         repaint(layout.dbRect);
     };
     addAndMakeVisible(volumeSlider);
@@ -221,6 +251,22 @@ ChannelStripComponent::~ChannelStripComponent()
 {
     detachLevelMeasurer();
     setLookAndFeel(nullptr);
+}
+
+void ChannelStripComponent::notifyValueChanged()
+{
+    if (onTrackValueChanged)
+        onTrackValueChanged();
+    else if (onTrackStateChanged)
+        onTrackStateChanged();
+}
+
+void ChannelStripComponent::notifyListChanged()
+{
+    if (onTrackListChanged)
+        onTrackListChanged();
+    else if (onTrackStateChanged)
+        onTrackStateChanged();
 }
 
 ChannelStripComponent::TrackKind ChannelStripComponent::classifyTrack(const te::AudioTrack& track)
@@ -237,9 +283,10 @@ void ChannelStripComponent::setTrack(te::AudioTrack* track)
     if (masterStrip)
         return;
 
-    if (audioTrack != track) {
+    if (audioTrack.get() != track) {
         detachLevelMeasurer();
         audioTrack = track;
+        resetMeterClip();
         attachLevelMeasurer();
     }
 
@@ -252,6 +299,7 @@ void ChannelStripComponent::setEdit(te::Edit& newEdit)
     edit = &newEdit;
     if (!masterStrip)
         audioTrack = nullptr;
+    resetMeterClip();
     refreshFromTrack();
 }
 
@@ -266,10 +314,11 @@ void ChannelStripComponent::setSelected(bool shouldBeSelected)
 void ChannelStripComponent::attachLevelMeasurer()
 {
     detachLevelMeasurer();
-    if (masterStrip || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (masterStrip || track == nullptr)
         return;
 
-    if (auto* meterPlugin = audioTrack->getLevelMeterPlugin()) {
+    if (auto* meterPlugin = track->getLevelMeterPlugin()) {
         attachedMeasurer = &meterPlugin->measurer;
         if (attachedMeasurer != nullptr) {
             measurerClient.reset();
@@ -287,18 +336,35 @@ void ChannelStripComponent::detachLevelMeasurer()
     measurerClient.reset();
 }
 
+void ChannelStripComponent::resetMeterClip()
+{
+    clipLatched = false;
+    peakHoldL = 0.0f;
+    peakHoldR = 0.0f;
+    peakHoldTicksL = 0;
+    peakHoldTicksR = 0;
+    repaint(layout.stereoMeterRect);
+}
+
 void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainReductionDb)
 {
-    float liveL = std::clamp(peakL, 0.0f, 1.0f);
-    float liveR = std::clamp(peakR, 0.0f, 1.0f);
+    const float rawL = std::max(0.0f, peakL);
+    const float rawR = std::max(0.0f, peakR);
+    float liveL = std::clamp(rawL, 0.0f, 1.0f);
+    float liveR = std::clamp(rawR, 0.0f, 1.0f);
+    bool clippedNow = (rawL >= 0.99f || rawR >= 0.99f);
 
     if (!masterStrip && attachedMeasurer != nullptr) {
         const auto ch0 = measurerClient.getAndClearAudioLevel(0);
         const auto ch1 = measurerClient.getAndClearAudioLevel(1);
-        const float trackL = dbToMeterNormalized(ch0.dB);
-        const float trackR = (measurerClient.getNumChannelsUsed() > 1)
-                                 ? dbToMeterNormalized(ch1.dB)
-                                 : trackL;
+        const bool stereo = (measurerClient.getNumChannelsUsed() > 1);
+        const float dbL = ch0.dB;
+        const float dbR = stereo ? ch1.dB : dbL;
+        if (dbL >= -0.1f || dbR >= -0.1f)
+            clippedNow = true;
+
+        const float trackL = dbToMeterNormalized(dbL);
+        const float trackR = dbToMeterNormalized(dbR);
         liveL = std::max(liveL, trackL);
         liveR = std::max(liveR, trackR);
     }
@@ -309,8 +375,36 @@ void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainR
             liveGr = std::max(liveGr, std::abs(dyn->getGainReductionDb()));
     }
 
+    const float prevHoldL = peakHoldL;
+    const float prevHoldR = peakHoldR;
+    const bool prevClip = clipLatched;
+
+    if (liveL >= peakHoldL) {
+        peakHoldL = liveL;
+        peakHoldTicksL = kPeakHoldFrames;
+    } else if (peakHoldTicksL > 0) {
+        --peakHoldTicksL;
+    } else if (peakHoldL > 0.0f) {
+        peakHoldL = std::max(liveL, peakHoldL - kPeakDecayPerFrame);
+    }
+
+    if (liveR >= peakHoldR) {
+        peakHoldR = liveR;
+        peakHoldTicksR = kPeakHoldFrames;
+    } else if (peakHoldTicksR > 0) {
+        --peakHoldTicksR;
+    } else if (peakHoldR > 0.0f) {
+        peakHoldR = std::max(liveR, peakHoldR - kPeakDecayPerFrame);
+    }
+
+    if (clippedNow)
+        clipLatched = true;
+
     const bool changed = (std::abs(liveL - meterPeakL) > 0.004f)
                          || (std::abs(liveR - meterPeakR) > 0.004f)
+                         || (std::abs(peakHoldL - prevHoldL) > 0.004f)
+                         || (std::abs(peakHoldR - prevHoldR) > 0.004f)
+                         || (clipLatched != prevClip)
                          || (std::abs(liveGr - meterGainReductionDb) > 0.05f);
 
     meterPeakL = liveL;
@@ -335,8 +429,9 @@ void ChannelStripComponent::refreshFromTrack()
     }
 
     if (!masterStrip) {
-        const bool hasTrack = (audioTrack != nullptr);
-        const bool isBus = hasTrack && ProjectController::isAuxBusTrack(*audioTrack);
+        auto* track = audioTrack.get();
+        const bool hasTrack = (track != nullptr);
+        const bool isBus = hasTrack && ProjectController::isAuxBusTrack(*track);
 
         recordBtn->setEnabled(hasTrack && !isBus);
         monitorBtn->setEnabled(hasTrack && !isBus);
@@ -345,8 +440,8 @@ void ChannelStripComponent::refreshFromTrack()
 
         recordBtn->setToggleState(hasTrack && !isBus && isTrackArmed(), juce::dontSendNotification);
         monitorBtn->setToggleState(hasTrack && !isBus && isTrackMonitoring(), juce::dontSendNotification);
-        muteBtn->setToggleState(hasTrack && audioTrack->isMuted(false), juce::dontSendNotification);
-        soloBtn->setToggleState(hasTrack && audioTrack->isSolo(false), juce::dontSendNotification);
+        muteBtn->setToggleState(hasTrack && track->isMuted(false), juce::dontSendNotification);
+        soloBtn->setToggleState(hasTrack && track->isSolo(false), juce::dontSendNotification);
     }
 
     updatingControls = false;
@@ -358,7 +453,8 @@ te::PluginList* ChannelStripComponent::getActivePluginList() const noexcept
     if (masterStrip)
         return (edit != nullptr) ? &edit->getMasterPluginList() : nullptr;
 
-    return (audioTrack != nullptr) ? &audioTrack->pluginList : nullptr;
+    auto* track = audioTrack.get();
+    return (track != nullptr) ? &track->pluginList : nullptr;
 }
 
 te::VolumeAndPanPlugin* ChannelStripComponent::getActiveVolumePlugin() const noexcept
@@ -369,7 +465,8 @@ te::VolumeAndPanPlugin* ChannelStripComponent::getActiveVolumePlugin() const noe
         return edit->getMasterVolumePlugin().get();
     }
 
-    return (audioTrack != nullptr) ? audioTrack->getVolumePlugin() : nullptr;
+    auto* track = audioTrack.get();
+    return (track != nullptr) ? track->getVolumePlugin() : nullptr;
 }
 
 ChannelEqPlugin* ChannelStripComponent::findChannelEq() const noexcept
@@ -386,12 +483,20 @@ ChannelDynamicsPlugin* ChannelStripComponent::findChannelDynamics() const noexce
     return nullptr;
 }
 
+UtilityTunerPlugin* ChannelStripComponent::findUtilityTuner() const noexcept
+{
+    if (auto* list = getActivePluginList())
+        return list->findFirstPluginOfType<UtilityTunerPlugin>();
+    return nullptr;
+}
+
 te::Plugin* ChannelStripComponent::findTrackInstrument() const noexcept
 {
-    if (masterStrip || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (masterStrip || track == nullptr)
         return nullptr;
 
-    for (auto* p : audioTrack->pluginList) {
+    for (auto* p : track->pluginList) {
         if (p != nullptr && p->isSynth())
             return p;
     }
@@ -417,28 +522,33 @@ std::vector<te::Plugin*> ChannelStripComponent::collectInsertEffects() const
 
 te::AuxSendPlugin* ChannelStripComponent::findPrimaryAuxSend() const noexcept
 {
-    if (masterStrip || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (masterStrip || track == nullptr)
         return nullptr;
 
-    return audioTrack->getAuxSendPlugin(-1, te::AuxPosition::byBus);
+    return track->getAuxSendPlugin(-1, te::AuxPosition::byBus);
 }
 
 bool ChannelStripComponent::isAuxSendPreFader(const te::AuxSendPlugin& send) const noexcept
 {
-    if (audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (track == nullptr)
         return false;
 
-    const auto* vol = audioTrack->getVolumePlugin();
+    const auto* vol = track->getVolumePlugin();
     if (vol == nullptr)
         return false;
 
-    const int sendIdx = audioTrack->pluginList.indexOf(&send);
-    const int volIdx = audioTrack->pluginList.indexOf(vol);
+    const int sendIdx = track->pluginList.indexOf(&send);
+    const int volIdx = track->pluginList.indexOf(vol);
     return (sendIdx >= 0 && volIdx >= 0 && sendIdx < volIdx);
 }
 
 int ChannelStripComponent::getPreFaderInsertIndex() const
 {
+    if (masterStrip)
+        return projectController.getMasterPreLimiterInsertIndex();
+
     auto* list = getActivePluginList();
     if (list == nullptr)
         return 0;
@@ -459,8 +569,10 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     const int gap6 = px(norma::core::space::s6);
     const int ctrlSm = px(norma::core::size::controlSm);
     const int titleH = px(norma::core::font::lineHeight::md);
+
+    // Lower medium threshold (312px) so ~340-400px docked Mixer shows individual FX pills
     const int fullHeightThreshold = px(norma::core::space::s48 * 10.0f);
-    const int medHeightThreshold = px(norma::core::space::s48 * 8.0f);
+    const int medHeightThreshold = px(norma::core::space::s48 * 6.5f);
 
     const int totalH = area.getHeight();
     const bool isFullMode = (totalH >= fullHeightThreshold);
@@ -477,23 +589,32 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     // Inline EQ Thumbnail (>= 24px tall in every mode)
     const int eqH = isFullMode
                         ? px(norma::core::size::bar)
-                        : (isMedMode ? px(norma::core::size::controlLg) : ctrlSm);
+                        : (isMedMode ? px(norma::core::size::controlMd) : ctrlSm);
     out.eqRect = body.removeFromTop(eqH);
+
+    // Subtle rhythm separator between EQ and Input/Instrument
+    body.removeFromTop(gap2);
+    out.eqToInputDividerY = body.getY();
     body.removeFromTop(vertGap);
 
     // Input / Instrument slot
     out.inputRect = body.removeFromTop(ctrlSm);
     body.removeFromTop(gap2);
+    out.inputToFxDividerY = body.getY();
+    body.removeFromTop(gap2);
 
-    // FX Insert slots (4 + "+ FX" in full mode; 2 + "+ FX" in medium; 1 combined in compact)
+    // FX Insert slots:
+    // Full (>=480px): 4 FX + "+ FX" + Output
+    // Medium (312..479px): 3 FX (if >=368px) or 2 FX + "+ FX" (real individual pills in docked Mixer!)
+    // Compact (<312px): 1 combined FX slot
     if (isFullMode) {
         out.visibleFxSlots = kMaxVisibleFxSlots;
         out.showSeparateAddFx = true;
         out.showOutputSlot = true;
     } else if (isMedMode) {
-        out.visibleFxSlots = 2;
+        out.visibleFxSlots = (totalH >= px(norma::core::space::s48 * 8.0f)) ? 3 : 2;
         out.showSeparateAddFx = true;
-        out.showOutputSlot = true;
+        out.showOutputSlot = (totalH >= px(norma::core::space::s48 * 7.5f));
     } else {
         out.visibleFxSlots = 1;
         out.showSeparateAddFx = false;
@@ -507,10 +628,13 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 
     if (out.showSeparateAddFx) {
         out.addFxRect = body.removeFromTop(ctrlSm);
-        body.removeFromTop(vertGap);
+        body.removeFromTop(gap2);
     }
 
-    // Aux Sends row (Send slot + Pre/Post toggle button)
+    out.fxToSendDividerY = body.getY();
+    body.removeFromTop(gap2);
+
+    // Aux Sends row (Send slot + Circular Send Ring + Pre/Post toggle button)
     auto sendRow = body.removeFromTop(ctrlSm);
     if (!masterStrip) {
         const int prePostW = px(norma::core::size::controlLg);
@@ -519,6 +643,12 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
             sendRow.removeFromRight(gap2);
         }
         out.sendRect = sendRow;
+        const int ringSize = px(norma::core::space::s20);
+        if (out.sendRect.getWidth() >= ringSize + px(norma::core::space::s24)) {
+            out.sendRingRect = out.sendRect.withLeft(out.sendRect.getRight() - ringSize - gap2)
+                                           .withWidth(ringSize)
+                                           .withSizeKeepingCentre(ringSize, ringSize);
+        }
     } else {
         out.sendRect = sendRow;
     }
@@ -527,8 +657,11 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     // Output routing slot
     if (out.showOutputSlot) {
         out.outputRect = body.removeFromTop(ctrlSm);
-        body.removeFromTop(isFullMode ? gap6 : gap4);
+        body.removeFromTop(gap2);
     }
+
+    out.routingToControlsDividerY = body.getY();
+    body.removeFromTop(isFullMode ? gap6 : gap4);
 
     // R / I / M / S row (guarantees >= 24x24px buttons at any strip width)
     const int minSingleRowW = ctrlSm * 4;
@@ -536,28 +669,48 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     out.rimsRect = body.removeFromTop(out.twoRowRims ? (ctrlSm * 2 + gap2) : ctrlSm);
     body.removeFromTop(vertGap);
 
-    // Horizontal Pan slider + tabular readout
-    out.panRowRect = body.removeFromTop(ctrlSm);
-    auto panLine = out.panRowRect;
-    const int panTextW = px(norma::core::size::controlMd);
-    out.panReadoutRect = panLine.removeFromRight(panTextW);
-    panLine.removeFromRight(gap2);
-    out.panSliderRect = panLine;
+    // Circular Rotary Pan Knob + Tabular Readout (-64..C..+64)
+    const int panRowH = isFullMode ? px(norma::core::size::controlLg) : px(norma::core::size::controlMd);
+    out.panRowRect = body.removeFromTop(panRowH);
+    {
+        const int knobSz = panRowH;
+        const int panTextW = px(norma::core::size::controlMd);
+        const int groupW = knobSz + gap4 + panTextW;
+        if (out.panRowRect.getWidth() >= groupW) {
+            auto centered = out.panRowRect.withSizeKeepingCentre(groupW, panRowH);
+            out.panSliderRect = centered.removeFromLeft(knobSz);
+            centered.removeFromLeft(gap4);
+            out.panReadoutRect = centered;
+        } else {
+            auto panLine = out.panRowRect;
+            out.panReadoutRect = panLine.removeFromRight(panTextW);
+            panLine.removeFromRight(gap2);
+            const int fitKnob = std::min(panLine.getWidth(), panRowH);
+            out.panSliderRect = panLine.withSizeKeepingCentre(fitKnob, fitKnob);
+        }
+    }
     body.removeFromTop(vertGap);
 
     // Bottom tabular dB readout
     out.dbRect = body.removeFromBottom(titleH);
     body.removeFromBottom(gap2);
 
-    // Remaining space: Vertical Fader + Stereo Meter Well + Slim Gain Reduction bar
+    // Remaining space: Vertical Fader + dB Scale Ticks + Stereo Meter Well + Slim Gain Reduction bar
     auto faderZone = body.reduced(gap2, 0);
     const int grW = px(norma::core::space::s6);
     const int meterW = px(norma::core::space::s12 + norma::core::space::s4);
+    const int scaleW = px(norma::core::space::s6);
 
     out.grBarRect = faderZone.removeFromRight(grW);
     faderZone.removeFromRight(gap2);
     out.stereoMeterRect = faderZone.removeFromRight(meterW);
-    faderZone.removeFromRight(gap4);
+    if (!out.stereoMeterRect.isEmpty()) {
+        out.clipCapRect = out.stereoMeterRect.withHeight(
+            std::min(px(norma::core::space::s6), std::max(0, out.stereoMeterRect.getHeight() / 4)));
+    }
+    faderZone.removeFromRight(gap2);
+    out.dbScaleRect = faderZone.removeFromRight(scaleW);
+    faderZone.removeFromRight(gap2);
     out.faderRect = faderZone;
 
     return out;
@@ -615,24 +768,65 @@ ChannelStripComponent::HoverZone ChannelStripComponent::hitTestZone(juce::Point<
         return HoverZone::addFx;
     if (!masterStrip && layout.sendPrePostRect.contains(pos))
         return HoverZone::sendPrePost;
+    if (!masterStrip && findPrimaryAuxSend() != nullptr && layout.sendRingRect.contains(pos))
+        return HoverZone::sendRing;
     if (layout.sendRect.contains(pos))
         return HoverZone::sendSlot;
     if (layout.showOutputSlot && layout.outputRect.contains(pos))
         return HoverZone::outputSlot;
+    if (layout.stereoMeterRect.contains(pos))
+        return HoverZone::meterWell;
 
     return HoverZone::none;
 }
 
+ChannelStripComponent::FxSubZone ChannelStripComponent::hitTestFxSubZone(
+    const juce::Rectangle<int>& slotRect, juce::Point<int> pos) const noexcept
+{
+    if (!slotRect.contains(pos))
+        return FxSubZone::none;
+
+    const int powerW = px(norma::core::space::s20);
+    const int chevronW = px(norma::core::space::s16);
+
+    if (slotRect.getWidth() >= powerW + chevronW + px(norma::core::space::s24)) {
+        if (pos.x < slotRect.getX() + powerW)
+            return FxSubZone::power;
+        if (pos.x >= slotRect.getRight() - chevronW)
+            return FxSubZone::menu;
+    }
+    return FxSubZone::label;
+}
+
 void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
 {
-    const auto next = hitTestZone(pos);
-    if (next != hoverZone) {
-        hoverZone = next;
-        const bool isClickable = (hoverZone != HoverZone::none)
-                                 && !(masterStrip && (hoverZone == HoverZone::inputSlot
-                                                      || hoverZone == HoverZone::sendSlot
-                                                      || hoverZone == HoverZone::outputSlot));
-        setMouseCursor(isClickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    const auto nextZone = hitTestZone(pos);
+    FxSubZone nextSub = FxSubZone::none;
+
+    if (nextZone >= HoverZone::fxSlot0 && nextZone <= HoverZone::fxSlot3) {
+        const int slotIdx = static_cast<int>(nextZone) - static_cast<int>(HoverZone::fxSlot0);
+        const auto fx = collectInsertEffects();
+        const bool isPopulatedSingle = (layout.showSeparateAddFx && slotIdx < static_cast<int>(fx.size()))
+                                       || (!layout.showSeparateAddFx && slotIdx == 0 && fx.size() == 1);
+        if (isPopulatedSingle)
+            nextSub = hitTestFxSubZone(layout.fxRects[static_cast<std::size_t>(slotIdx)], pos);
+    }
+
+    if (nextZone != hoverZone || nextSub != hoveredFxSubZone) {
+        hoverZone = nextZone;
+        hoveredFxSubZone = nextSub;
+
+        if (hoverZone == HoverZone::sendRing && !masterStrip && findPrimaryAuxSend() != nullptr) {
+            setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+        } else {
+            const bool isClickable = (hoverZone != HoverZone::none)
+                                     && !(hoverZone == HoverZone::meterWell && !clipLatched)
+                                     && !(masterStrip && (hoverZone == HoverZone::inputSlot
+                                                          || hoverZone == HoverZone::sendSlot
+                                                          || hoverZone == HoverZone::sendRing
+                                                          || hoverZone == HoverZone::outputSlot));
+            setMouseCursor(isClickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        }
         repaint();
     }
 }
@@ -658,9 +852,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                            selected ? norma::core::focus::width : norma::core::border::width);
 
     // Track classification stripe along top edge
+    auto* track = audioTrack.get();
     const TrackKind kind = masterStrip
                                ? TrackKind::master
-                               : (audioTrack != nullptr ? classifyTrack(*audioTrack) : TrackKind::audio);
+                               : (track != nullptr ? classifyTrack(*track) : TrackKind::audio);
 
     std::uint32_t stripeColor = d.track_audio;
     switch (kind) {
@@ -670,22 +865,37 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         case TrackKind::master: stripeColor = d.track_stack; break;
     }
 
-    const float stripeInset = norma::core::border::width;
+    const float stripeInset = norma::core::space::s4;
     const float stripeH = norma::core::space::s4;
     g.setColour(NormaLookAndFeel::colour(stripeColor));
     g.fillRoundedRectangle(card.getX() + stripeInset,
-                           card.getY() + stripeInset,
-                           card.getWidth() - stripeInset * 2.0f,
+                           card.getY() + norma::core::border::width,
+                           std::max(0.0f, card.getWidth() - stripeInset * 2.0f),
                            stripeH,
-                           norma::core::radius::xs * 0.5f);
+                           norma::core::radius::xs);
 
     // Strip title
     const juce::String title = masterStrip
                                    ? "Stereo Out"
-                                   : (audioTrack != nullptr ? audioTrack->getName() : "No Track");
+                                   : (track != nullptr ? track->getName() : "No Track");
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
     g.drawFittedText(title, layout.titleRect, juce::Justification::centred, 1);
+
+    // Subtle section rhythm hairlines
+    auto drawSectionDivider = [&](int yPos) {
+        if (yPos > 0) {
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+            g.fillRect(layout.titleRect.getX(),
+                       yPos,
+                       layout.titleRect.getWidth(),
+                       px(norma::core::border::width));
+        }
+    };
+    drawSectionDivider(layout.eqToInputDividerY);
+    drawSectionDivider(layout.inputToFxDividerY);
+    drawSectionDivider(layout.fxToSendDividerY);
+    drawSectionDivider(layout.routingToControlsDividerY);
 
     // Inline Channel EQ Thumbnail
     {
@@ -706,7 +916,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(t.line_divider));
         g.fillRect(eqF.getX() + norma::core::space::s2,
                    eqF.getCentreY(),
-                   eqF.getWidth() - norma::core::space::s4,
+                   std::max(0.0f, eqF.getWidth() - norma::core::space::s4),
                    norma::core::border::width);
 
         if (auto* eq = findChannelEq()) {
@@ -737,10 +947,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             fill.lineTo(eqF.getRight() - padX, midY);
             fill.closeSubPath();
 
-            g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_fill : t.text_disabled).withAlpha(0.22f));
+            g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_fill : t.text_disabled).withAlpha(0.24f));
             g.fillPath(fill);
             g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_text : t.text_disabled));
-            g.strokePath(curve, juce::PathStrokeType(norma::core::border::width * 1.4f));
+            g.strokePath(curve, juce::PathStrokeType(norma::core::focus::width));
 
             if (!eqActive) {
                 g.setColour(NormaLookAndFeel::colour(t.text_disabled));
@@ -755,7 +965,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         }
     }
 
-    // Slot drawing helper
+    // Generic slot drawing helper (for Input, empty FX, +FX, Output)
     auto paintSlot = [&](juce::Rectangle<int> rect,
                          const juce::String& text,
                          bool active,
@@ -805,6 +1015,94 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.drawFittedText(text, textRect, juce::Justification::centredLeft, 1);
     };
 
+    // Logic-style populated FX pill with 3-zone hover (Power | Name | Chevron)
+    auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin, bool isHovered) {
+        if (rect.isEmpty())
+            return;
+        const bool bypassed = !plugin.isEnabled();
+        const auto rf = rect.toFloat();
+
+        // Active FX uses daw.fxPill subtle studio-blue fill; bypassed uses recessed surface_sunken
+        g.setColour(NormaLookAndFeel::colour(bypassed ? t.surface_sunken : d.fxPill));
+        g.fillRoundedRectangle(rf, norma::core::radius::xs);
+
+        if (isHovered) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillRoundedRectangle(rf, norma::core::radius::xs);
+        }
+
+        const auto borderCol = isHovered
+                                   ? NormaLookAndFeel::colour(t.line_edge)
+                                   : (bypassed ? NormaLookAndFeel::colour(t.line_divider)
+                                               : NormaLookAndFeel::colour(t.accent_text).withAlpha(0.32f));
+        g.setColour(borderCol);
+        g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::xs, norma::core::border::width);
+
+        auto textRect = rect.reduced(px(norma::core::space::s4), 0);
+
+        // Left sub-zone: status dot at rest, crisp IEC power toggle button on hover
+        if (isHovered) {
+            const int powerZoneW = px(norma::core::space::s20);
+            const auto powerBox = rect.withWidth(powerZoneW);
+            const bool powerHot = (hoveredFxSubZone == FxSubZone::power);
+            if (powerHot) {
+                g.setColour(NormaLookAndFeel::colour(t.state_selected));
+                g.fillRoundedRectangle(powerBox.toFloat().reduced(norma::core::space::s2), norma::core::radius::xs);
+            }
+            const float iconSz = norma::core::space::s12;
+            const auto iconBounds = powerBox.toFloat().withSizeKeepingCentre(iconSz, iconSz);
+            const auto powerPath = makeKantusIconPath(KantusIcon::power, iconBounds);
+            const std::uint32_t powerCol = powerHot
+                                               ? t.text_primary
+                                               : (bypassed ? t.text_disabled : d.meterSafe);
+            g.setColour(NormaLookAndFeel::colour(powerCol));
+            g.strokePath(powerPath, juce::PathStrokeType(norma::core::border::width,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+            textRect.setLeft(powerBox.getRight());
+        } else {
+            const float dotSz = norma::core::space::s6;
+            const auto dotRect = juce::Rectangle<float>(
+                static_cast<float>(textRect.getX()),
+                rf.getCentreY() - dotSz * 0.5f,
+                dotSz,
+                dotSz);
+            if (bypassed) {
+                g.setColour(NormaLookAndFeel::colour(t.text_disabled));
+                g.drawEllipse(dotRect, norma::core::border::width);
+            } else {
+                g.setColour(NormaLookAndFeel::colour(d.meterSafe));
+                g.fillEllipse(dotRect);
+            }
+            textRect.removeFromLeft(px(norma::core::space::s8));
+        }
+
+        // Right sub-zone on hover: chevron context menu button
+        if (isHovered) {
+            const int chevZoneW = px(norma::core::space::s16);
+            const auto chevBox = rect.withLeft(rect.getRight() - chevZoneW);
+            const bool chevHot = (hoveredFxSubZone == FxSubZone::menu);
+            if (chevHot) {
+                g.setColour(NormaLookAndFeel::colour(t.state_selected));
+                g.fillRoundedRectangle(chevBox.toFloat().reduced(norma::core::space::s2), norma::core::radius::xs);
+            }
+            const float chevSz = norma::core::space::s8;
+            const auto chevBounds = chevBox.toFloat().withSizeKeepingCentre(chevSz, chevSz);
+            const auto chevPath = makeKantusIconPath(KantusIcon::chevronDown, chevBounds);
+            g.setColour(NormaLookAndFeel::colour(chevHot ? t.text_primary : t.text_secondary));
+            g.strokePath(chevPath, juce::PathStrokeType(norma::core::border::width,
+                                                        juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
+            textRect.setRight(chevBox.getX());
+        }
+
+        // Center sub-zone: plugin name
+        g.setColour(NormaLookAndFeel::colour(bypassed ? t.text_disabled : t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawFittedText(plugin.getShortName(14), textRect, juce::Justification::centredLeft, 1);
+    };
+
     // Input / Instrument slot
     const bool hasInst = (kind == TrackKind::midi && findTrackInstrument() != nullptr);
     paintSlot(layout.inputRect,
@@ -823,28 +1121,32 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         const auto& rect = layout.fxRects[static_cast<std::size_t>(i)];
 
         if (!layout.showSeparateAddFx && i == 0) {
-            // Compact docked mode: single FX summary / + FX slot
+            // Compact mode: single FX summary / + FX slot
             if (fxPlugins.empty()) {
                 paintSlot(rect, "+ FX", false, isHovered, false, 0, false);
             } else if (fxPlugins.size() == 1) {
-                auto* p = fxPlugins[0];
-                paintSlot(rect, p->getShortName(14), true, isHovered, true, d.meterSafe, !p->isEnabled());
+                paintFxPill(rect, *fxPlugins[0], isHovered);
             } else {
+                const auto rf = rect.toFloat();
+                g.setColour(NormaLookAndFeel::colour(d.fxPill));
+                g.fillRoundedRectangle(rf, norma::core::radius::xs);
+                if (isHovered) {
+                    g.setColour(NormaLookAndFeel::colour(t.state_hover));
+                    g.fillRoundedRectangle(rf, norma::core::radius::xs);
+                }
+                g.setColour(NormaLookAndFeel::colour(isHovered ? t.line_edge : t.line_divider));
+                g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
+                                       norma::core::radius::xs, norma::core::border::width);
                 const juce::String summary = "FX (" + juce::String(static_cast<int>(fxPlugins.size())) + ") +";
-                paintSlot(rect, summary, true, isHovered, true, t.accent_text, false);
+                g.setColour(NormaLookAndFeel::colour(t.text_primary));
+                g.setFont(laf.makeFont(norma::core::text::meta));
+                g.drawFittedText(summary, rect.reduced(px(norma::core::space::s4), 0), juce::Justification::centredLeft, 1);
             }
             continue;
         }
 
         if (i < static_cast<int>(fxPlugins.size())) {
-            auto* p = fxPlugins[static_cast<std::size_t>(i)];
-            paintSlot(rect,
-                      p->getShortName(14),
-                      true,
-                      isHovered,
-                      true,
-                      d.meterSafe,
-                      !p->isEnabled());
+            paintFxPill(rect, *fxPlugins[static_cast<std::size_t>(i)], isHovered);
         } else {
             paintSlot(rect,
                       juce::String::fromUTF8("\xe2\x80\x94"),
@@ -870,7 +1172,8 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     } else {
         auto* send = findPrimaryAuxSend();
         const bool hasSend = (send != nullptr);
-        const bool sendHovered = (hoverZone == HoverZone::sendSlot);
+        const bool sendHovered = (hoverZone == HoverZone::sendSlot || hoverZone == HoverZone::sendRing);
+        const bool ringHovered = (hoverZone == HoverZone::sendRing || draggingSendLevel);
 
         const auto sendF = layout.sendRect.toFloat();
         g.setColour(NormaLookAndFeel::colour(hasSend ? t.surface_raised : t.surface_sunken));
@@ -880,28 +1183,60 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillRoundedRectangle(sendF, norma::core::radius::xs);
         }
 
-        // Send level bar along bottom edge of send slot
-        if (hasSend && send->gain != nullptr) {
-            const float normLevel = std::clamp(send->gain->getCurrentValue(), 0.0f, 1.0f);
-            const float barH = norma::core::space::s2;
-            const float barW = std::max(0.0f, (sendF.getWidth() - norma::core::space::s4) * normLevel);
-            g.setColour(NormaLookAndFeel::colour(send->isMute() ? t.text_disabled : d.track_bus));
-            g.fillRoundedRectangle(sendF.getX() + norma::core::space::s2,
-                                   sendF.getBottom() - barH - norma::core::border::width,
-                                   barW,
-                                   barH,
-                                   norma::core::radius::xs * 0.25f);
-        }
-
         g.setColour(NormaLookAndFeel::colour(sendHovered ? t.line_edge : t.line_divider));
         g.drawRoundedRectangle(sendF.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs, norma::core::border::width);
 
-        g.setColour(NormaLookAndFeel::colour(hasSend ? t.text_primary : t.text_tertiary));
+        auto sendTextRect = layout.sendRect.reduced(px(norma::core::space::s4), 0);
+
+        // Visible circular Send Level Ring (daw.send cyan-teal) on right side of active send slot
+        if (hasSend && send->gain != nullptr && !layout.sendRingRect.isEmpty()) {
+            sendTextRect.setRight(layout.sendRingRect.getX() - px(norma::core::space::s2));
+
+            const float normLevel = std::clamp(send->gain->getCurrentValue(), 0.0f, 1.0f);
+            const auto ringF = layout.sendRingRect.toFloat().reduced(norma::core::space::s2);
+            const float cx = ringF.getCentreX();
+            const float cy = ringF.getCentreY();
+            const float rad = std::max(norma::core::space::s4, ringF.getWidth() * 0.5f);
+
+            const float startAngle = juce::MathConstants<float>::pi * 1.25f;
+            const float endAngle = juce::MathConstants<float>::pi * 2.75f;
+            const float valueAngle = startAngle + normLevel * (endAngle - startAngle);
+
+            // Recessed dial well
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+            g.fillEllipse(ringF);
+
+            // Background arc track
+            juce::Path bgArc;
+            bgArc.addCentredArc(cx, cy, rad, rad, 0.0f, startAngle, endAngle, true);
+            g.setColour(NormaLookAndFeel::colour(ringHovered ? t.line_edge : t.text_disabled).withAlpha(0.45f));
+            g.strokePath(bgArc, juce::PathStrokeType(norma::core::focus::width,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+
+            // Active cyan-teal sweep arc
+            if (normLevel > 0.01f) {
+                juce::Path valArc;
+                valArc.addCentredArc(cx, cy, rad, rad, 0.0f, startAngle, valueAngle, true);
+                g.setColour(NormaLookAndFeel::colour(send->isMute() ? t.text_disabled : d.send));
+                g.strokePath(valArc, juce::PathStrokeType(norma::core::focus::width,
+                                                          juce::PathStrokeType::curved,
+                                                          juce::PathStrokeType::rounded));
+            }
+
+            // Crisp pointer needle from center toward rim
+            const float needleLen = std::max(norma::core::space::s2, rad - norma::core::space::s2);
+            const float nx = cx + std::sin(valueAngle) * needleLen;
+            const float ny = cy - std::cos(valueAngle) * needleLen;
+            g.setColour(NormaLookAndFeel::colour(ringHovered ? t.text_primary
+                                                             : (send->isMute() ? t.text_disabled : t.text_secondary)));
+            g.drawLine(cx, cy, nx, ny, norma::core::border::width);
+        }
+
+        g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() ? t.text_disabled : t.text_primary) : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(getAuxSendLabel(),
-                         layout.sendRect.reduced(px(norma::core::space::s4), 0),
-                         juce::Justification::centredLeft, 1);
+        g.drawFittedText(getAuxSendLabel(), sendTextRect, juce::Justification::centredLeft, 1);
 
         // Pre / Post toggle button
         if (!layout.sendPrePostRect.isEmpty()) {
@@ -949,41 +1284,110 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.drawFittedText("Master", layout.rimsRect, juce::Justification::centred, 1);
     }
 
-    // Pan tabular readout
+    // Pan tabular readout beside rotary knob
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
     g.drawFittedText(formatPanValue(static_cast<float>(panSlider.getValue())),
-                     layout.panReadoutRect, juce::Justification::centredRight, 1);
+                     layout.panReadoutRect, juce::Justification::centredLeft, 1);
 
-    // Stereo Peak Meter Well (L & R bars)
+    // Fader dB Scale Tick Marks (+6, 0, -6, -12, -24, -48) aligned with volumeSlider travel
+    if (!layout.dbScaleRect.isEmpty() && !layout.faderRect.isEmpty()) {
+        static constexpr std::array<float, 6> kScaleDbMarks { 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
+        const float scaleX = static_cast<float>(layout.dbScaleRect.getX());
+        const float scaleW = static_cast<float>(layout.dbScaleRect.getWidth());
+
+        for (const float db : kScaleDbMarks) {
+            const float faderPos = std::clamp(te::decibelsToVolumeFaderPosition(db), 0.0f, 1.0f);
+            const float tickY = static_cast<float>(layout.faderRect.getY())
+                                + volumeSlider.getPositionOfValue(static_cast<double>(faderPos));
+            const bool isUnity = (std::abs(db) < 0.05f);
+            if (isUnity) {
+                g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.75f));
+                g.fillRect(scaleX, tickY - norma::core::border::width * 0.5f, scaleW, norma::core::border::width);
+            } else {
+                const float minorW = std::max(norma::core::space::s2, scaleW - norma::core::space::s2);
+                g.setColour(NormaLookAndFeel::colour(t.line_divider));
+                g.fillRect(scaleX + (scaleW - minorW) * 0.5f, tickY, minorW, norma::core::border::width);
+            }
+        }
+    }
+
+    // Stereo Peak Meter Well (Click-to-reset CLIP cap + segmented bands + decaying peak-hold ticks)
     if (!layout.stereoMeterRect.isEmpty()) {
         const auto wellF = layout.stereoMeterRect.toFloat();
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRoundedRectangle(wellF, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.setColour(NormaLookAndFeel::colour(hoverZone == HoverZone::meterWell && clipLatched ? d.meterClip : t.line_divider));
         g.drawRoundedRectangle(wellF.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs, norma::core::border::width);
 
-        const auto inner = wellF.reduced(norma::core::space::s2);
-        const float chGap = norma::core::border::width;
-        const float chW = std::max(norma::core::border::width, (inner.getWidth() - chGap) * 0.5f);
+        // Top CLIP latch cap
+        const auto clipF = layout.clipCapRect.toFloat().reduced(norma::core::space::s2, norma::core::border::width);
+        if (!clipF.isEmpty()) {
+            g.setColour(NormaLookAndFeel::colour(clipLatched ? d.meterClip : t.surface_chrome));
+            g.fillRect(clipF);
+        }
 
-        auto paintMeterChannel = [&](float x, float level) {
-            const float clamped = std::clamp(level, 0.0f, 1.0f);
-            if (clamped <= 0.004f)
-                return;
+        const auto barRegion = layout.stereoMeterRect.withTop(layout.clipCapRect.getBottom())
+                                                     .toFloat()
+                                                     .reduced(norma::core::space::s2);
+        if (barRegion.getHeight() > norma::core::space::s4) {
+            const float chGap = norma::core::border::width;
+            const float chW = std::max(norma::core::border::width, (barRegion.getWidth() - chGap) * 0.5f);
 
-            const float h = inner.getHeight() * clamped;
-            const auto fillCol = clamped > 0.88f
-                                     ? NormaLookAndFeel::colour(d.meterClip)
-                                     : (clamped > 0.65f ? NormaLookAndFeel::colour(d.meterWarn)
-                                                        : NormaLookAndFeel::colour(d.meterSafe));
-            g.setColour(fillCol);
-            g.fillRoundedRectangle(x, inner.getBottom() - h, chW, h, norma::core::radius::xs * 0.25f);
-        };
+            auto paintSegmentedChannel = [&](float x, float level, float hold) {
+                const float clamped = std::clamp(level, 0.0f, 1.0f);
+                const float totalH = barRegion.getHeight();
+                const float bottomY = barRegion.getBottom();
 
-        paintMeterChannel(inner.getX(), meterPeakL);
-        paintMeterChannel(inner.getX() + chW + chGap, meterPeakR);
+                if (clamped > 0.004f) {
+                    // Band 1: Safe green (0.0 .. -12 dB)
+                    const float safeTop = std::min(clamped, kMeterWarnThreshold);
+                    if (safeTop > 0.004f) {
+                        const float h = totalH * safeTop;
+                        g.setColour(NormaLookAndFeel::colour(d.meterSafe));
+                        g.fillRect(x, bottomY - h, chW, h);
+                    }
+
+                    // Band 2: Warn amber (-12 dB .. -3 dB)
+                    if (clamped > kMeterWarnThreshold) {
+                        const float warnTop = std::min(clamped, kMeterClipThreshold);
+                        const float y0 = bottomY - totalH * warnTop;
+                        const float y1 = bottomY - totalH * kMeterWarnThreshold;
+                        g.setColour(NormaLookAndFeel::colour(d.meterWarn));
+                        g.fillRect(x, y0, chW, std::max(norma::core::border::width, y1 - y0));
+                    }
+
+                    // Band 3: Clip red (> -3 dB)
+                    if (clamped > kMeterClipThreshold) {
+                        const float y0 = bottomY - totalH * clamped;
+                        const float y1 = bottomY - totalH * kMeterClipThreshold;
+                        g.setColour(NormaLookAndFeel::colour(d.meterClip));
+                        g.fillRect(x, y0, chW, std::max(norma::core::border::width, y1 - y0));
+                    }
+
+                    // Subtle LED segment dividers across lit region
+                    const float segPitch = norma::core::space::s4;
+                    g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
+                    for (float sy = bottomY - segPitch; sy > bottomY - totalH * clamped; sy -= segPitch) {
+                        g.fillRect(x, sy, chW, norma::core::border::width);
+                    }
+                }
+
+                // Decaying peak-hold tick (daw.meterPeak)
+                const float clampedHold = std::clamp(hold, 0.0f, 1.0f);
+                if (clampedHold > 0.01f) {
+                    const float holdY = std::clamp(bottomY - totalH * clampedHold,
+                                                   barRegion.getY(),
+                                                   bottomY - norma::core::space::s2);
+                    g.setColour(NormaLookAndFeel::colour(d.meterPeak));
+                    g.fillRect(x, holdY, chW, norma::core::space::s2);
+                }
+            };
+
+            paintSegmentedChannel(barRegion.getX(), meterPeakL, peakHoldL);
+            paintSegmentedChannel(barRegion.getX() + chW + chGap, meterPeakR, peakHoldR);
+        }
     }
 
     // Slim Gain Reduction Bar (top-down amber indicator)
@@ -999,7 +1403,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         if (grNorm > 0.005f) {
             const auto inner = grF.reduced(norma::core::border::width);
             g.setColour(NormaLookAndFeel::colour(meterGainReductionDb > 12.0f ? d.meterClip : d.meterWarn));
-            g.fillRoundedRectangle(inner.withHeight(inner.getHeight() * grNorm), norma::core::radius::xs * 0.25f);
+            g.fillRect(inner.withHeight(inner.getHeight() * grNorm));
         }
     }
 
@@ -1017,8 +1421,9 @@ void ChannelStripComponent::mouseMove(const juce::MouseEvent& event)
 
 void ChannelStripComponent::mouseExit(const juce::MouseEvent&)
 {
-    if (hoverZone != HoverZone::none) {
+    if (hoverZone != HoverZone::none || hoveredFxSubZone != FxSubZone::none) {
         hoverZone = HoverZone::none;
+        hoveredFxSubZone = FxSubZone::none;
         setMouseCursor(juce::MouseCursor::NormalCursor);
         repaint();
     }
@@ -1026,10 +1431,19 @@ void ChannelStripComponent::mouseExit(const juce::MouseEvent&)
 
 void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
 {
-    if (!masterStrip && audioTrack != nullptr && onSelectTrack)
-        onSelectTrack(audioTrack);
+    if (!masterStrip) {
+        if (auto* track = audioTrack.get(); track != nullptr && onSelectTrack)
+            onSelectTrack(track);
+    }
 
-    const auto zone = hitTestZone(event.getPosition());
+    const auto pos = event.getPosition();
+    const auto zone = hitTestZone(pos);
+
+    if (zone == HoverZone::meterWell) {
+        resetMeterClip();
+        return;
+    }
+
     if (zone == HoverZone::eqThumb) {
         handleEqThumbnailClick();
         return;
@@ -1049,10 +1463,26 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
         const int slotIdx = static_cast<int>(zone) - static_cast<int>(HoverZone::fxSlot0);
         const auto fx = collectInsertEffects();
 
+        // Compact single-slot mode
         if (!layout.showSeparateAddFx && slotIdx == 0) {
-            if (fx.size() == 1 && !event.mods.isRightButtonDown()) {
-                if (onOpenPluginEditor)
-                    onOpenPluginEditor(*fx[0]);
+            if (fx.size() == 1) {
+                auto* plugin = fx[0];
+                if (event.mods.isRightButtonDown()) {
+                    showFxContextMenu(*plugin);
+                    return;
+                }
+                const auto sub = hitTestFxSubZone(layout.fxRects[0], pos);
+                if (sub == FxSubZone::power) {
+                    if (edit != nullptr)
+                        edit->getUndoManager().beginNewTransaction("Toggle Plugin Bypass");
+                    plugin->setEnabled(!plugin->isEnabled());
+                    refreshFromTrack();
+                    notifyListChanged();
+                } else if (sub == FxSubZone::menu) {
+                    showFxContextMenu(*plugin);
+                } else if (onOpenPluginEditor) {
+                    onOpenPluginEditor(*plugin);
+                }
             } else {
                 showAddFxMenu();
             }
@@ -1061,10 +1491,23 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
 
         if (slotIdx < static_cast<int>(fx.size())) {
             auto* plugin = fx[static_cast<std::size_t>(slotIdx)];
-            if (event.mods.isRightButtonDown())
+            if (event.mods.isRightButtonDown()) {
                 showFxContextMenu(*plugin);
-            else if (onOpenPluginEditor)
+                return;
+            }
+
+            const auto sub = hitTestFxSubZone(layout.fxRects[static_cast<std::size_t>(slotIdx)], pos);
+            if (sub == FxSubZone::power) {
+                if (edit != nullptr)
+                    edit->getUndoManager().beginNewTransaction("Toggle Plugin Bypass");
+                plugin->setEnabled(!plugin->isEnabled());
+                refreshFromTrack();
+                notifyListChanged();
+            } else if (sub == FxSubZone::menu) {
+                showFxContextMenu(*plugin);
+            } else if (onOpenPluginEditor) {
                 onOpenPluginEditor(*plugin);
+            }
         } else {
             showAddFxMenu();
         }
@@ -1076,16 +1519,25 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    if (zone == HoverZone::sendSlot && !masterStrip) {
-        if (event.mods.isRightButtonDown() || findPrimaryAuxSend() == nullptr) {
+    if (zone == HoverZone::sendRing && !masterStrip) {
+        if (event.mods.isRightButtonDown()) {
             showAuxSendMenu();
-        } else {
-            auto* send = findPrimaryAuxSend();
+            return;
+        }
+        if (auto* send = findPrimaryAuxSend()) {
             draggingSendLevel = true;
             sendDidDrag = false;
             sendDragStartX = event.x;
-            sendDragStartPos = (send != nullptr && send->gain != nullptr) ? send->gain->getCurrentValue() : 0.75f;
+            sendDragStartY = event.y;
+            sendDragStartPos = (send->gain != nullptr) ? send->gain->getCurrentValue() : 0.75f;
+            if (edit != nullptr)
+                edit->getUndoManager().beginNewTransaction("Adjust Send Level");
         }
+        return;
+    }
+
+    if (zone == HoverZone::sendSlot && !masterStrip) {
+        showAuxSendMenu();
         return;
     }
 
@@ -1095,21 +1547,37 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
     }
 }
 
+void ChannelStripComponent::mouseDoubleClick(const juce::MouseEvent& event)
+{
+    if (!masterStrip && hitTestZone(event.getPosition()) == HoverZone::sendRing) {
+        if (auto* send = findPrimaryAuxSend()) {
+            if (edit != nullptr)
+                edit->getUndoManager().beginNewTransaction("Reset Send Level");
+            send->setGainDb(-6.0f);
+            repaint(layout.sendRect);
+            notifyValueChanged();
+        }
+    }
+}
+
 void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
 {
     if (!draggingSendLevel)
         return;
 
     const int deltaX = event.x - sendDragStartX;
-    if (std::abs(deltaX) >= px(norma::core::space::s4))
+    const int deltaY = sendDragStartY - event.y; // Drag up increases send level
+    const int dominantDelta = (std::abs(deltaY) >= std::abs(deltaX)) ? deltaY : deltaX;
+    if (std::abs(dominantDelta) >= px(norma::core::space::s2))
         sendDidDrag = true;
 
     if (sendDidDrag) {
         if (auto* send = findPrimaryAuxSend()) {
-            const float width = std::max(1.0f, static_cast<float>(layout.sendRect.getWidth()));
-            const float newPos = std::clamp(sendDragStartPos + static_cast<float>(deltaX) / width, 0.0f, 1.0f);
+            const float dragRange = norma::core::space::s48 * 2.0f;
+            const float newPos = std::clamp(sendDragStartPos + static_cast<float>(dominantDelta) / dragRange, 0.0f, 1.0f);
             send->setGainDb(te::volumeFaderPositionToDB(newPos));
             repaint(layout.sendRect);
+            notifyValueChanged();
         }
     }
 }
@@ -1122,8 +1590,8 @@ void ChannelStripComponent::mouseUp(const juce::MouseEvent&)
         sendDidDrag = false;
         if (wasClick)
             showAuxSendMenu();
-        else if (onTrackStateChanged)
-            onTrackStateChanged();
+        else
+            notifyValueChanged();
     }
 }
 
@@ -1138,34 +1606,33 @@ void ChannelStripComponent::handleEqThumbnailClick()
     if (edit == nullptr)
         return;
 
+    edit->getUndoManager().beginNewTransaction("Insert Channel EQ");
+
     te::Plugin* inserted = nullptr;
     if (masterStrip) {
-        if (auto plugin = edit->getPluginCache().createNewPlugin(ChannelEqPlugin::xmlTypeName, {})) {
-            edit->getMasterPluginList().insertPlugin(plugin, 0, nullptr);
-            inserted = plugin.get();
-        }
-    } else if (audioTrack != nullptr) {
-        inserted = pluginHost.insertBuiltInOnTrack(*audioTrack, ChannelEqPlugin::xmlTypeName, getPreFaderInsertIndex()).get();
+        inserted = pluginHost.insertBuiltInOnMaster(*edit, ChannelEqPlugin::xmlTypeName).get();
+    } else if (auto* track = audioTrack.get()) {
+        inserted = pluginHost.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName, getPreFaderInsertIndex()).get();
     }
 
     refreshFromTrack();
-    if (onTrackStateChanged)
-        onTrackStateChanged();
+    notifyListChanged();
     if (inserted != nullptr && onOpenPluginEditor)
         onOpenPluginEditor(*inserted);
 }
 
 void ChannelStripComponent::showInputOrInstrumentMenu()
 {
-    if (edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr)
         return;
 
-    const auto kind = classifyTrack(*audioTrack);
+    const auto kind = classifyTrack(*track);
     juce::PopupMenu menu;
 
     if (kind == TrackKind::bus) {
         menu.addSectionHeader("Aux Return Bus");
-        auto* auxRet = audioTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
+        auto* auxRet = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
         const int currentBus = (auxRet != nullptr) ? auxRet->busNumber.get() : 0;
 
         for (int b = 0; b < kNumAuxBuses; ++b) {
@@ -1179,22 +1646,25 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
         juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                            [safeThis](int result) {
-                               if (safeThis == nullptr)
+                               if (safeThis == nullptr || safeThis->edit == nullptr)
                                    return;
-                               if (result >= 100 && result < 100 + kNumAuxBuses && safeThis->audioTrack != nullptr && safeThis->edit != nullptr) {
+                               auto* safeTrack = safeThis->audioTrack.get();
+                               if (safeTrack == nullptr)
+                                   return;
+                               if (result >= 100 && result < 100 + kNumAuxBuses) {
                                    const int busIdx = result - 100;
-                                   auto* ret = safeThis->audioTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Change Aux Return Bus");
+                                   auto* ret = safeTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
                                    if (ret == nullptr) {
                                        if (auto p = safeThis->edit->getPluginCache().createNewPlugin(te::AuxReturnPlugin::xmlTypeName, {})) {
-                                           safeThis->audioTrack->pluginList.insertPlugin(p, 0, nullptr);
+                                           safeTrack->pluginList.insertPlugin(p, 0, nullptr);
                                            ret = dynamic_cast<te::AuxReturnPlugin*>(p.get());
                                        }
                                    }
                                    if (ret != nullptr)
                                        ret->busNumber = busIdx;
                                    safeThis->refreshFromTrack();
-                                   if (safeThis->onTrackStateChanged)
-                                       safeThis->onTrackStateChanged();
+                                   safeThis->notifyListChanged();
                                }
                            });
         return;
@@ -1232,28 +1702,29 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
         juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                            [safeThis, presets, vstInsts](int result) {
-                               if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr || safeThis->audioTrack == nullptr)
+                               if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr)
+                                   return;
+                               auto* safeTrack = safeThis->audioTrack.get();
+                               if (safeTrack == nullptr)
                                    return;
 
                                if (result >= 100 && result < 100 + presets.size()) {
                                    const int presetIdx = result - 100;
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Select Instrument Preset");
                                    auto* cur = safeThis->findTrackInstrument();
                                    auto* starterInst = dynamic_cast<StarterInstrumentPlugin*>(cur);
                                    if (starterInst == nullptr) {
                                        if (cur != nullptr)
                                            cur->deleteFromParent();
-                                       if (auto p = safeThis->edit->getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {})) {
-                                           safeThis->audioTrack->pluginList.insertPlugin(p, 0, nullptr);
-                                           starterInst = dynamic_cast<StarterInstrumentPlugin*>(p.get());
-                                       }
+                                       auto inserted = safeThis->pluginHost.insertBuiltInOnTrack(*safeTrack, StarterInstrumentPlugin::xmlTypeName, 0);
+                                       starterInst = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
                                    }
                                    if (starterInst != nullptr) {
                                        starterInst->clearSfz();
                                        starterInst->setPreset(presetIdx);
                                    }
                                    safeThis->refreshFromTrack();
-                                   if (safeThis->onTrackStateChanged)
-                                       safeThis->onTrackStateChanged();
+                                   safeThis->notifyListChanged();
                                    return;
                                }
 
@@ -1263,26 +1734,25 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                    safeThis->sfzFileChooser->launchAsync(
                                        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                        [safeThis](const juce::FileChooser& chooser) {
-                                           if (safeThis == nullptr)
+                                           if (safeThis == nullptr || safeThis->edit == nullptr)
                                                return;
+                                           auto* cbTrack = safeThis->audioTrack.get();
                                            const auto file = chooser.getResult();
-                                           if (!file.existsAsFile() || safeThis->edit == nullptr || safeThis->audioTrack == nullptr)
+                                           if (!file.existsAsFile() || cbTrack == nullptr)
                                                return;
+                                           safeThis->edit->getUndoManager().beginNewTransaction("Load SFZ Instrument");
                                            auto* cur = safeThis->findTrackInstrument();
                                            auto* starterInst = dynamic_cast<StarterInstrumentPlugin*>(cur);
                                            if (starterInst == nullptr) {
                                                if (cur != nullptr)
                                                    cur->deleteFromParent();
-                                               if (auto p = safeThis->edit->getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {})) {
-                                                   safeThis->audioTrack->pluginList.insertPlugin(p, 0, nullptr);
-                                                   starterInst = dynamic_cast<StarterInstrumentPlugin*>(p.get());
-                                               }
+                                               auto inserted = safeThis->pluginHost.insertBuiltInOnTrack(*cbTrack, StarterInstrumentPlugin::xmlTypeName, 0);
+                                               starterInst = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
                                            }
                                            if (starterInst != nullptr)
                                                starterInst->loadSfzFile(file);
                                            safeThis->refreshFromTrack();
-                                           if (safeThis->onTrackStateChanged)
-                                               safeThis->onTrackStateChanged();
+                                           safeThis->notifyListChanged();
                                        });
                                    return;
                                }
@@ -1293,13 +1763,13 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                }
 
                                if (result >= 300 && result < 300 + vstInsts.size()) {
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Insert VST3 Instrument");
                                    if (auto* cur = safeThis->findTrackInstrument())
                                        cur->deleteFromParent();
                                    const auto& desc = vstInsts.getReference(result - 300);
-                                   auto inserted = safeThis->pluginHost.insertVst3OnTrack(*safeThis->audioTrack, desc, 0);
+                                   auto inserted = safeThis->pluginHost.insertVst3OnTrack(*safeTrack, desc, 0);
                                    safeThis->refreshFromTrack();
-                                   if (safeThis->onTrackStateChanged)
-                                       safeThis->onTrackStateChanged();
+                                   safeThis->notifyListChanged();
                                    if (inserted != nullptr && safeThis->onOpenPluginEditor)
                                        safeThis->onOpenPluginEditor(*inserted);
                                    return;
@@ -1312,11 +1782,11 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                }
 
                                if (result == 902) {
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Remove Instrument");
                                    if (auto* cur = safeThis->findTrackInstrument())
                                        cur->deleteFromParent();
                                    safeThis->refreshFromTrack();
-                                   if (safeThis->onTrackStateChanged)
-                                       safeThis->onTrackStateChanged();
+                                   safeThis->notifyListChanged();
                                }
                            });
         return;
@@ -1324,19 +1794,20 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
     // Audio Input Routing menu
     menu.addSectionHeader("Audio Input");
-    std::vector<te::InputDeviceInstance*> waveInputs;
+    juce::StringArray waveInputNames;
     bool hasAnyAssigned = false;
 
     for (auto* instance : edit->getAllInputDevices()) {
         if (instance == nullptr)
             continue;
         if (instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
-            const bool assigned = te::isOnTargetTrack(*instance, *audioTrack, 0);
+            const bool assigned = te::isOnTargetTrack(*instance, *track, 0);
             if (assigned)
                 hasAnyAssigned = true;
-            const int idx = static_cast<int>(waveInputs.size());
-            waveInputs.push_back(instance);
-            menu.addItem(100 + idx, instance->getInputDevice().getName(), true, assigned);
+            const int idx = waveInputNames.size();
+            const auto devName = instance->getInputDevice().getName();
+            waveInputNames.add(devName);
+            menu.addItem(100 + idx, devName, true, assigned);
         }
     }
 
@@ -1345,25 +1816,39 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     const te::Edit* expectedEdit = edit;
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                       [safeThis, expectedEdit, waveInputs](int result) {
+                       [safeThis, expectedEdit, waveInputNames](int result) {
                            if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr
-                               || safeThis->edit != expectedEdit || safeThis->audioTrack == nullptr)
+                               || safeThis->edit != expectedEdit)
+                               return;
+                           auto* safeTrack = safeThis->audioTrack.get();
+                           if (safeTrack == nullptr)
                                return;
 
+                           safeThis->edit->getUndoManager().beginNewTransaction("Change Audio Input");
+
                            // Clear existing wave inputs on this track
-                           for (auto* inst : waveInputs) {
-                               if (te::isOnTargetTrack(*inst, *safeThis->audioTrack, 0))
-                                   [[maybe_unused]] auto r = inst->removeTarget(safeThis->audioTrack->itemID, &safeThis->edit->getUndoManager());
+                           for (auto* inst : safeThis->edit->getAllInputDevices()) {
+                               if (inst != nullptr
+                                   && inst->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
+                                   && te::isOnTargetTrack(*inst, *safeTrack, 0)) {
+                                   [[maybe_unused]] auto r = inst->removeTarget(safeTrack->itemID, &safeThis->edit->getUndoManager());
+                               }
                            }
 
-                           if (result >= 100 && result < 100 + static_cast<int>(waveInputs.size())) {
-                               auto* chosen = waveInputs[static_cast<std::size_t>(result - 100)];
-                               [[maybe_unused]] auto r = chosen->setTarget(safeThis->audioTrack->itemID, false, &safeThis->edit->getUndoManager(), 0);
+                           if (result >= 100 && result < 100 + waveInputNames.size()) {
+                               const auto chosenName = waveInputNames[result - 100];
+                               for (auto* inst : safeThis->edit->getAllInputDevices()) {
+                                   if (inst != nullptr
+                                       && inst->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
+                                       && inst->getInputDevice().getName() == chosenName) {
+                                       [[maybe_unused]] auto r = inst->setTarget(safeTrack->itemID, false, &safeThis->edit->getUndoManager(), 0);
+                                       break;
+                                   }
+                               }
                            }
 
                            safeThis->refreshFromTrack();
-                           if (safeThis->onTrackStateChanged)
-                               safeThis->onTrackStateChanged();
+                           safeThis->notifyListChanged();
                        });
 }
 
@@ -1374,7 +1859,7 @@ void ChannelStripComponent::showAddFxMenu()
 
     juce::PopupMenu menu;
 
-    // In compact docked mode, also list currently inserted FX so every plugin is reachable
+    // In compact docked mode, expose every inserted FX with Open/Bypass/Remove submenus
     if (!layout.showSeparateAddFx) {
         const auto existing = collectInsertEffects();
         if (!existing.empty()) {
@@ -1382,16 +1867,34 @@ void ChannelStripComponent::showAddFxMenu()
             for (std::size_t i = 0; i < existing.size(); ++i) {
                 auto* p = existing[i];
                 const juce::String label = p->getDisplayName() + (p->isEnabled() ? "" : " (Bypassed)");
-                menu.addItem(500 + static_cast<int>(i), label, true, p->isEnabled());
+                juce::PopupMenu fxSub;
+                const int baseId = 500 + static_cast<int>(i) * 10;
+                fxSub.addItem(baseId + 1, "Open Editor");
+                fxSub.addItem(baseId + 2, "Bypass", true, !p->isEnabled());
+                fxSub.addSeparator();
+                fxSub.addItem(baseId + 3, "Remove");
+                menu.addSubMenu(label, fxSub, true, nullptr, p->isEnabled(), baseId + 1);
             }
             menu.addSeparator();
         }
     }
 
+    auto* existingEq = findChannelEq();
+    auto* existingDyn = findChannelDynamics();
+    auto* existingUtil = findUtilityTuner();
+
     menu.addSectionHeader("Built-in DSP");
-    menu.addItem(10, "Channel EQ");
-    menu.addItem(11, "Compressor / Gate");
-    menu.addItem(12, "Utility & Tuner");
+    menu.addItem(10, existingEq != nullptr ? "Channel EQ (Open)" : "Channel EQ", true, existingEq != nullptr);
+    menu.addItem(11, existingDyn != nullptr ? "Compressor / Gate (Open)" : "Compressor / Gate", true, existingDyn != nullptr);
+    menu.addItem(12, existingUtil != nullptr ? "Utility & Tuner (Open)" : "Utility & Tuner", true, existingUtil != nullptr);
+
+    if (existingEq != nullptr || existingDyn != nullptr || existingUtil != nullptr) {
+        juce::PopupMenu anotherMenu;
+        anotherMenu.addItem(20, "Channel EQ");
+        anotherMenu.addItem(21, "Compressor / Gate");
+        anotherMenu.addItem(22, "Utility & Tuner");
+        menu.addSubMenu("Add Another...", anotherMenu);
+    }
 
     menu.addSeparator();
     menu.addSectionHeader("VST3 Effects");
@@ -1411,11 +1914,28 @@ void ChannelStripComponent::showAddFxMenu()
                            if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr)
                                return;
 
+                           // Compact-mode inserted FX submenu actions
                            if (result >= 500) {
                                const auto existing = safeThis->collectInsertEffects();
-                               const std::size_t idx = static_cast<std::size_t>(result - 500);
-                               if (idx < existing.size() && safeThis->onOpenPluginEditor)
-                                   safeThis->onOpenPluginEditor(*existing[idx]);
+                               const std::size_t idx = static_cast<std::size_t>((result - 500) / 10);
+                               const int action = (result - 500) % 10;
+                               if (idx < existing.size()) {
+                                   auto* plugin = existing[idx];
+                                   if (action == 1) {
+                                       if (safeThis->onOpenPluginEditor)
+                                           safeThis->onOpenPluginEditor(*plugin);
+                                   } else if (action == 2) {
+                                       safeThis->edit->getUndoManager().beginNewTransaction("Toggle Plugin Bypass");
+                                       plugin->setEnabled(!plugin->isEnabled());
+                                       safeThis->refreshFromTrack();
+                                       safeThis->notifyListChanged();
+                                   } else if (action == 3) {
+                                       safeThis->edit->getUndoManager().beginNewTransaction("Remove Plugin");
+                                       plugin->deleteFromParent();
+                                       safeThis->refreshFromTrack();
+                                       safeThis->notifyListChanged();
+                                   }
+                               }
                                return;
                            }
 
@@ -1424,41 +1944,58 @@ void ChannelStripComponent::showAddFxMenu()
                                return;
                            }
 
+                           // Prevent silent duplicate EQ / Dynamics / Utility on primary menu items
+                           if (result == 10) {
+                               if (auto* eq = safeThis->findChannelEq()) {
+                                   if (safeThis->onOpenPluginEditor)
+                                       safeThis->onOpenPluginEditor(*eq);
+                                   return;
+                               }
+                           } else if (result == 11) {
+                               if (auto* dyn = safeThis->findChannelDynamics()) {
+                                   if (safeThis->onOpenPluginEditor)
+                                       safeThis->onOpenPluginEditor(*dyn);
+                                   return;
+                               }
+                           } else if (result == 12) {
+                               if (auto* util = safeThis->findUtilityTuner()) {
+                                   if (safeThis->onOpenPluginEditor)
+                                       safeThis->onOpenPluginEditor(*util);
+                                   return;
+                               }
+                           }
+
+                           safeThis->edit->getUndoManager().beginNewTransaction("Insert Plugin");
                            te::Plugin* inserted = nullptr;
-                           const int insertIdx = safeThis->getPreFaderInsertIndex();
 
                            auto insertBuiltIn = [&](const char* xmlType) {
                                if (safeThis->masterStrip) {
-                                   if (auto p = safeThis->edit->getPluginCache().createNewPlugin(xmlType, {})) {
-                                       safeThis->edit->getMasterPluginList().insertPlugin(p, insertIdx, nullptr);
-                                       inserted = p.get();
-                                   }
-                               } else if (safeThis->audioTrack != nullptr) {
-                                   inserted = safeThis->pluginHost.insertBuiltInOnTrack(*safeThis->audioTrack, xmlType, insertIdx).get();
+                                   // Always inserts before master brickwall safety limiter with UndoManager
+                                   inserted = safeThis->pluginHost.insertBuiltInOnMaster(*safeThis->edit, xmlType).get();
+                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
+                                   inserted = safeThis->pluginHost.insertBuiltInOnTrack(
+                                       *safeTrack, xmlType, safeThis->getPreFaderInsertIndex()).get();
                                }
                            };
 
-                           if (result == 10)
+                           if (result == 10 || result == 20)
                                insertBuiltIn(ChannelEqPlugin::xmlTypeName);
-                           else if (result == 11)
+                           else if (result == 11 || result == 21)
                                insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
-                           else if (result == 12)
+                           else if (result == 12 || result == 22)
                                insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                if (safeThis->masterStrip) {
-                                   if (auto p = safeThis->edit->getPluginCache().createNewPlugin(te::ExternalPlugin::xmlTypeName, desc)) {
-                                       safeThis->edit->getMasterPluginList().insertPlugin(p, insertIdx, nullptr);
-                                       inserted = p.get();
-                                   }
-                               } else if (safeThis->audioTrack != nullptr) {
-                                   inserted = safeThis->pluginHost.insertVst3OnTrack(*safeThis->audioTrack, desc, insertIdx).get();
+                                   inserted = safeThis->pluginHost.insertVst3OnMaster(*safeThis->edit, desc).get();
+                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
+                                   inserted = safeThis->pluginHost.insertVst3OnTrack(
+                                       *safeTrack, desc, safeThis->getPreFaderInsertIndex()).get();
                                }
                            }
 
                            safeThis->refreshFromTrack();
-                           if (safeThis->onTrackStateChanged)
-                               safeThis->onTrackStateChanged();
+                           safeThis->notifyListChanged();
                            if (inserted != nullptr && safeThis->onOpenPluginEditor)
                                safeThis->onOpenPluginEditor(*inserted);
                        });
@@ -1472,35 +2009,102 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
     menu.addSectionHeader(plugin.getDisplayName());
     menu.addItem(1, "Open Editor");
     menu.addItem(2, "Bypass", true, !plugin.isEnabled());
+
+    // Replace submenu (Built-in DSP + VST3 Effects)
+    juce::PopupMenu replaceMenu;
+    replaceMenu.addSectionHeader("Built-in DSP");
+    replaceMenu.addItem(100, "Channel EQ");
+    replaceMenu.addItem(101, "Compressor / Gate");
+    replaceMenu.addItem(102, "Utility & Tuner");
+
+    const auto vstFx = pluginHost.getAvailableEffects();
+    if (!vstFx.isEmpty()) {
+        replaceMenu.addSeparator();
+        replaceMenu.addSectionHeader("VST3 Effects");
+        for (int idx = 0; idx < vstFx.size(); ++idx)
+            replaceMenu.addItem(200 + idx, vstFx.getReference(idx).name);
+    }
+    menu.addSubMenu("Replace", replaceMenu);
+
     menu.addSeparator();
     menu.addItem(3, "Remove");
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                       [safeThis, pluginRef](int result) {
-                           if (safeThis == nullptr || pluginRef == nullptr)
+                       [safeThis, pluginRef, vstFx](int result) {
+                           if (safeThis == nullptr || result == 0 || pluginRef == nullptr)
                                return;
 
                            if (result == 1) {
                                if (safeThis->onOpenPluginEditor)
                                    safeThis->onOpenPluginEditor(*pluginRef);
-                           } else if (result == 2) {
+                               return;
+                           }
+
+                           if (result == 2) {
+                               if (safeThis->edit != nullptr)
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Toggle Plugin Bypass");
                                pluginRef->setEnabled(!pluginRef->isEnabled());
                                safeThis->refreshFromTrack();
-                               if (safeThis->onTrackStateChanged)
-                                   safeThis->onTrackStateChanged();
-                           } else if (result == 3) {
+                               safeThis->notifyListChanged();
+                               return;
+                           }
+
+                           if (result == 3) {
+                               if (safeThis->edit != nullptr)
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Remove Plugin");
                                pluginRef->deleteFromParent();
                                safeThis->refreshFromTrack();
-                               if (safeThis->onTrackStateChanged)
-                                   safeThis->onTrackStateChanged();
+                               safeThis->notifyListChanged();
+                               return;
                            }
+
+                           if (safeThis->edit == nullptr)
+                               return;
+
+                           // In-place Replace
+                           auto* list = safeThis->getActivePluginList();
+                           const int existingIdx = (list != nullptr) ? list->indexOf(pluginRef.get()) : -1;
+                           safeThis->edit->getUndoManager().beginNewTransaction("Replace Plugin");
+                           pluginRef->deleteFromParent();
+
+                           const int targetIdx = (existingIdx >= 0) ? existingIdx : safeThis->getPreFaderInsertIndex();
+                           te::Plugin* replacement = nullptr;
+
+                           auto insertBuiltIn = [&](const char* xmlType) {
+                               if (safeThis->masterStrip) {
+                                   replacement = safeThis->pluginHost.insertBuiltInOnMaster(*safeThis->edit, xmlType, targetIdx).get();
+                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
+                                   replacement = safeThis->pluginHost.insertBuiltInOnTrack(*safeTrack, xmlType, targetIdx).get();
+                               }
+                           };
+
+                           if (result == 100)
+                               insertBuiltIn(ChannelEqPlugin::xmlTypeName);
+                           else if (result == 101)
+                               insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
+                           else if (result == 102)
+                               insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
+                           else if (result >= 200 && result < 200 + vstFx.size()) {
+                               const auto& desc = vstFx.getReference(result - 200);
+                               if (safeThis->masterStrip) {
+                                   replacement = safeThis->pluginHost.insertVst3OnMaster(*safeThis->edit, desc, targetIdx).get();
+                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
+                                   replacement = safeThis->pluginHost.insertVst3OnTrack(*safeTrack, desc, targetIdx).get();
+                               }
+                           }
+
+                           safeThis->refreshFromTrack();
+                           safeThis->notifyListChanged();
+                           if (replacement != nullptr && safeThis->onOpenPluginEditor)
+                               safeThis->onOpenPluginEditor(*replacement);
                        });
 }
 
 void ChannelStripComponent::showAuxSendMenu()
 {
-    if (edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr)
         return;
 
     auto* send = findPrimaryAuxSend();
@@ -1537,22 +2141,26 @@ void ChannelStripComponent::showAuxSendMenu()
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                        [safeThis](int result) {
-                           if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr || safeThis->audioTrack == nullptr)
+                           if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr)
+                               return;
+                           auto* safeTrack = safeThis->audioTrack.get();
+                           if (safeTrack == nullptr)
                                return;
 
                            if (result >= 100 && result < 100 + kNumAuxBuses) {
                                const int busIdx = result - 100;
+                               safeThis->edit->getUndoManager().beginNewTransaction("Set Aux Send");
                                auto* existing = safeThis->findPrimaryAuxSend();
                                if (existing == nullptr) {
                                    if (auto p = safeThis->edit->getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {})) {
                                        // Default Post-Fader: insert right after VolumeAndPanPlugin
-                                       int insertIdx = safeThis->audioTrack->pluginList.size();
-                                       if (auto* vol = safeThis->audioTrack->getVolumePlugin()) {
-                                           const int vIdx = safeThis->audioTrack->pluginList.indexOf(vol);
+                                       int insertIdx = safeTrack->pluginList.size();
+                                       if (auto* vol = safeTrack->getVolumePlugin()) {
+                                           const int vIdx = safeTrack->pluginList.indexOf(vol);
                                            if (vIdx >= 0)
                                                insertIdx = vIdx + 1;
                                        }
-                                       safeThis->audioTrack->pluginList.insertPlugin(p, insertIdx, nullptr);
+                                       safeTrack->pluginList.insertPlugin(p, insertIdx, nullptr);
                                        existing = dynamic_cast<te::AuxSendPlugin*>(p.get());
                                        if (existing != nullptr)
                                            existing->setGainDb(-6.0f);
@@ -1562,8 +2170,7 @@ void ChannelStripComponent::showAuxSendMenu()
                                    existing->busNumber = busIdx;
 
                                safeThis->refreshFromTrack();
-                               if (safeThis->onTrackStateChanged)
-                                   safeThis->onTrackStateChanged();
+                               safeThis->notifyListChanged();
                                return;
                            }
 
@@ -1571,83 +2178,101 @@ void ChannelStripComponent::showAuxSendMenu()
                            if (existing == nullptr)
                                return;
 
+                           if (result == 301 && !safeThis->isAuxSendPreFader(*existing)) {
+                               safeThis->toggleAuxSendPrePost();
+                               return;
+                           }
+                           if (result == 302 && safeThis->isAuxSendPreFader(*existing)) {
+                               safeThis->toggleAuxSendPrePost();
+                               return;
+                           }
+
+                           bool structural = false;
                            if (result == 201) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
                                existing->setGainDb(0.0f);
                            } else if (result == 202) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
                                existing->setGainDb(-3.0f);
                            } else if (result == 203) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
                                existing->setGainDb(-6.0f);
                            } else if (result == 204) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
                                existing->setGainDb(-12.0f);
                            } else if (result == 205) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
                                existing->setGainDb(-24.0f);
                            } else if (result == 206) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Toggle Send Mute");
                                existing->setMute(!existing->isMute());
-                           } else if (result == 301 && !safeThis->isAuxSendPreFader(*existing)) {
-                               safeThis->toggleAuxSendPrePost();
-                               return;
-                           } else if (result == 302 && safeThis->isAuxSendPreFader(*existing)) {
-                               safeThis->toggleAuxSendPrePost();
-                               return;
                            } else if (result == 400) {
+                               safeThis->edit->getUndoManager().beginNewTransaction("Remove Aux Send");
                                existing->deleteFromParent();
+                               structural = true;
                            }
 
                            safeThis->refreshFromTrack();
-                           if (safeThis->onTrackStateChanged)
-                               safeThis->onTrackStateChanged();
+                           if (structural)
+                               safeThis->notifyListChanged();
+                           else
+                               safeThis->notifyValueChanged();
                        });
 }
 
 void ChannelStripComponent::toggleAuxSendPrePost()
 {
-    if (audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (track == nullptr)
         return;
 
     auto* send = findPrimaryAuxSend();
-    auto* vol = audioTrack->getVolumePlugin();
+    auto* vol = track->getVolumePlugin();
     if (send == nullptr || vol == nullptr)
         return;
+
+    if (edit != nullptr)
+        edit->getUndoManager().beginNewTransaction("Toggle Send Pre/Post Fader");
 
     const bool currentlyPre = isAuxSendPreFader(*send);
     te::Plugin::Ptr sendRef(send);
     sendRef->removeFromParent();
 
-    const int volIdx = audioTrack->pluginList.indexOf(vol);
+    const int volIdx = track->pluginList.indexOf(vol);
     if (volIdx >= 0) {
         const int targetIdx = currentlyPre ? (volIdx + 1) : volIdx;
-        audioTrack->pluginList.insertPlugin(sendRef, targetIdx, nullptr);
+        track->pluginList.insertPlugin(sendRef, targetIdx, nullptr);
     } else {
-        audioTrack->pluginList.insertPlugin(sendRef, -1, nullptr);
+        track->pluginList.insertPlugin(sendRef, -1, nullptr);
     }
 
     refreshFromTrack();
-    if (onTrackStateChanged)
-        onTrackStateChanged();
+    notifyListChanged();
 }
 
 void ChannelStripComponent::showOutputRoutingMenu()
 {
-    if (edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (edit == nullptr || track == nullptr)
         return;
 
     juce::PopupMenu menu;
     menu.addSectionHeader("Output Destination");
 
-    auto& out = audioTrack->getOutput();
+    auto& out = track->getOutput();
     auto* currentDestTrack = out.getDestinationTrack();
     menu.addItem(1, "Stereo Out", true, currentDestTrack == nullptr && out.usesDefaultAudioOut());
 
-    std::vector<te::AudioTrack*> busTracks;
+    std::vector<te::SafeSelectable<te::AudioTrack>> busTracks;
     for (auto* candidate : te::getAudioTracks(*edit)) {
-        if (candidate == nullptr || candidate == audioTrack)
+        if (candidate == nullptr || candidate == track)
             continue;
         if (!ProjectController::isAuxBusTrack(*candidate))
             continue;
-        if (candidate->getOutput().feedsInto(audioTrack))
+        if (candidate->getOutput().feedsInto(track))
             continue;
         const int idx = static_cast<int>(busTracks.size());
-        busTracks.push_back(candidate);
+        busTracks.emplace_back(candidate);
         menu.addItem(100 + idx, candidate->getName(), true, candidate == currentDestTrack);
     }
 
@@ -1661,151 +2286,107 @@ void ChannelStripComponent::showOutputRoutingMenu()
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                        [safeThis, expectedEdit, busTracks](int result) {
                            if (safeThis == nullptr || result == 0 || safeThis->edit == nullptr
-                               || safeThis->edit != expectedEdit || safeThis->audioTrack == nullptr)
+                               || safeThis->edit != expectedEdit)
+                               return;
+                           auto* safeTrack = safeThis->audioTrack.get();
+                           if (safeTrack == nullptr)
                                return;
 
+                           safeThis->edit->getUndoManager().beginNewTransaction("Change Output Routing");
+
                            if (result == 1) {
-                               safeThis->audioTrack->getOutput().setOutputToDefaultDevice(false);
+                               safeTrack->getOutput().setOutputToDefaultDevice(false);
                            } else if (result >= 100 && result < 100 + static_cast<int>(busTracks.size())) {
-                               safeThis->audioTrack->getOutput().setOutputToTrack(busTracks[static_cast<std::size_t>(result - 100)]);
+                               if (auto* dest = busTracks[static_cast<std::size_t>(result - 100)].get())
+                                   safeTrack->getOutput().setOutputToTrack(dest);
                            } else if (result >= 200 && result < 200 + kNumAuxBuses) {
                                const int busIdx = result - 200;
                                if (auto* bus = safeThis->projectController.addAuxBusTrack("Bus " + juce::String(busIdx + 1), busIdx))
-                                   safeThis->audioTrack->getOutput().setOutputToTrack(bus);
+                                   safeTrack->getOutput().setOutputToTrack(bus);
                            }
 
                            safeThis->refreshFromTrack();
-                           if (safeThis->onTrackStateChanged)
-                               safeThis->onTrackStateChanged();
+                           safeThis->notifyListChanged();
                        });
 }
 
 bool ChannelStripComponent::isTrackArmed() const
 {
-    if (edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (track == nullptr)
         return false;
-
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0))
-            return instance->isRecordingEnabled(audioTrack->itemID);
-    }
-    return false;
+    return projectController.isTrackArmed(*track);
 }
 
 bool ChannelStripComponent::isTrackMonitoring() const
 {
-    if (edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (track == nullptr)
         return false;
-
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0))
-            return instance->isLivePlayEnabled(*audioTrack);
-    }
-    return false;
+    return projectController.isTrackMonitoring(*track);
 }
 
 void ChannelStripComponent::toggleRecordArm()
 {
-    if (updatingControls || edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (updatingControls || edit == nullptr || track == nullptr)
         return;
 
-    const bool armed = recordBtn->getToggleState();
-    bool foundAssigned = false;
-
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0)) {
-            instance->setRecordingEnabled(audioTrack->itemID, armed);
-            foundAssigned = true;
-        }
-    }
-
-    if (!foundAssigned && armed) {
-        const bool isMidi = ProjectController::isMidiTrack(*audioTrack);
-        for (auto* instance : edit->getAllInputDevices()) {
-            if (instance == nullptr)
-                continue;
-            const auto devType = instance->getInputDevice().getDeviceType();
-            const bool matches = isMidi ? (devType == te::InputDevice::physicalMidiDevice)
-                                        : (devType == te::InputDevice::waveDevice);
-            if (matches) {
-                [[maybe_unused]] auto r = instance->setTarget(audioTrack->itemID, false, &edit->getUndoManager(), 0);
-                instance->setRecordingEnabled(audioTrack->itemID, true);
-                break;
-            }
-        }
-    }
-
+    edit->getUndoManager().beginNewTransaction("Toggle Record Arm");
+    projectController.setTrackArmed(*track, recordBtn->getToggleState());
     refreshFromTrack();
-    if (onTrackStateChanged)
-        onTrackStateChanged();
+    notifyValueChanged();
 }
 
 void ChannelStripComponent::toggleInputMonitor()
 {
-    if (updatingControls || edit == nullptr || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (updatingControls || edit == nullptr || track == nullptr)
         return;
 
-    const bool monitoring = monitorBtn->getToggleState();
-
-    for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0)) {
-            instance->getInputDevice().setMonitorMode(
-                monitoring ? te::InputDevice::MonitorMode::on : te::InputDevice::MonitorMode::off);
-        }
-    }
-
-    bool anyMonitoring = false;
-    for (auto* track : te::getAudioTracks(*edit)) {
-        if (track == nullptr)
-            continue;
-        for (auto* instance : edit->getAllInputDevices()) {
-            if (instance != nullptr && te::isOnTargetTrack(*instance, *track, 0) && instance->isLivePlayEnabled(*track)) {
-                anyMonitoring = true;
-                break;
-            }
-        }
-        if (anyMonitoring)
-            break;
-    }
-    edit->playInStopEnabled = anyMonitoring;
-
+    edit->getUndoManager().beginNewTransaction("Toggle Input Monitoring");
+    projectController.setTrackMonitoring(*track, monitorBtn->getToggleState());
     refreshFromTrack();
-    if (onTrackStateChanged)
-        onTrackStateChanged();
+    notifyValueChanged();
 }
 
 void ChannelStripComponent::toggleMute()
 {
-    if (updatingControls || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (updatingControls || track == nullptr)
         return;
 
-    audioTrack->setMute(muteBtn->getToggleState());
+    if (edit != nullptr)
+        edit->getUndoManager().beginNewTransaction("Toggle Track Mute");
+    track->setMute(muteBtn->getToggleState());
     refreshFromTrack();
-    if (onTrackStateChanged)
-        onTrackStateChanged();
+    notifyValueChanged();
 }
 
 void ChannelStripComponent::toggleSolo()
 {
-    if (updatingControls || audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (updatingControls || track == nullptr)
         return;
 
-    audioTrack->setSolo(soloBtn->getToggleState());
+    if (edit != nullptr)
+        edit->getUndoManager().beginNewTransaction("Toggle Track Solo");
+    track->setSolo(soloBtn->getToggleState());
     refreshFromTrack();
-    if (onTrackStateChanged)
-        onTrackStateChanged();
+    notifyValueChanged();
 }
 
 juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
 {
     if (masterStrip)
         return "Bus 1-2";
-    if (audioTrack == nullptr || edit == nullptr)
+    auto* track = audioTrack.get();
+    if (track == nullptr || edit == nullptr)
         return "No Input";
 
-    const auto kind = classifyTrack(*audioTrack);
+    const auto kind = classifyTrack(*track);
     if (kind == TrackKind::bus) {
-        if (auto* ret = audioTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>())
+        if (auto* ret = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>())
             return "Bus " + juce::String(ret->busNumber.get() + 1);
         return "Aux In";
     }
@@ -1826,7 +2407,7 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
     }
 
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0))
+        if (instance != nullptr && te::isOnTargetTrack(*instance, *track, 0))
             return instance->getInputDevice().getName();
     }
     return "No Input";
@@ -1836,10 +2417,11 @@ juce::String ChannelStripComponent::getOutputLabel() const
 {
     if (masterStrip)
         return "Out 1-2";
-    if (audioTrack == nullptr)
+    auto* track = audioTrack.get();
+    if (track == nullptr)
         return "Stereo Out";
 
-    auto& out = audioTrack->getOutput();
+    auto& out = track->getOutput();
     if (auto* dest = out.getDestinationTrack())
         return dest->getName();
     if (out.usesDefaultAudioOut())

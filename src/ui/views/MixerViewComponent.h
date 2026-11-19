@@ -38,12 +38,19 @@ public:
 
     void setEdit(te::Edit& newEdit);
     void refreshTracks();
+    /** Lightweight value sync across existing strips without destroying/recreating them. */
+    void syncControlValuesFromEdit();
     void setSelectedTrackIndex(int trackIndex);
+
+    /** Embeds [Mixer | Piano Roll] in the left side of the single 32px header bar when docked. */
+    void setDockedTabBar(bool docked, std::function<void()> onSwitchToPianoRoll);
 
     void setPopOutCallback(std::function<void()> callback);
     void setOpenPluginEditorCallback(std::function<void(te::Plugin&)> callback);
     void setTrackSelectedCallback(std::function<void(int)> callback);
+    void setMixerStateChangedCallback(std::function<void(bool structural)> callback);
 
+    void updateMeters(float inputPeak, float masterPeakL, float masterPeakR);
     void updateMeters(float inputPeak, float masterPeak);
 
     void paint(juce::Graphics& g) override;
@@ -54,6 +61,7 @@ private:
 
     void setActiveFilter(TrackFilter filter);
     void updateFilterButtonStates();
+    void updateDockTabStyles();
     void layoutStripRack();
     void addAuxBusTrack();
     bool matchesFilter(const te::AudioTrack& track) const;
@@ -67,22 +75,29 @@ private:
     TrackFilter activeFilter = TrackFilter::all;
     int selectedTrackIndex = 0;
     int lastTrackCount = 0;
+    bool dockedTabBarVisible = false;
 
+    std::function<void()> switchToPianoRollCallback;
     std::function<void()> popOutCallback;
     std::function<void(te::Plugin&)> openPluginEditorCallback;
     std::function<void(int)> trackSelectedCallback;
+    std::function<void(bool structural)> mixerStateChangedCallback;
 
     juce::Rectangle<int> headerBounds;
+    juce::Rectangle<int> dockTabDividerBounds;
     juce::Rectangle<int> stripsViewportBounds;
     juce::Rectangle<int> masterDividerBounds;
     juce::Rectangle<int> masterStripBounds;
+
+    juce::TextButton dockMixerTabBtn { "Mixer" };
+    juce::TextButton dockPianoRollTabBtn { "Piano Roll" };
 
     juce::TextButton filterAllBtn { "All" };
     juce::TextButton filterAudioBtn { "Audio" };
     juce::TextButton filterMidiBtn { "MIDI" };
     juce::TextButton filterBussesBtn { "Busses" };
     juce::TextButton addAuxBusBtn { "+ Aux Bus" };
-    juce::TextButton popOutBtn { "Pop Out (Ctrl+2)" };
+    juce::TextButton popOutBtn { "Pop Out" };
 
     juce::Viewport stripsViewport;
     std::unique_ptr<StripRackComponent> stripRack;

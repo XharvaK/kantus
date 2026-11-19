@@ -12,10 +12,12 @@ namespace kantus {
 
 namespace te = tracktion;
 
+class ProjectController;
+
 /**
  * Logic-style MIDI Piano Roll editor operating directly on Tracktion Engine MidiList
  * with UndoManager transactions, scale highlighting, swing quantization, key preview,
- * and a collapsible bottom velocity lane.
+ * velocity color spectrum, drum-kit key naming, and a collapsible bottom velocity lane.
  */
 class PianoRollComponent final : public juce::Component,
                                  private juce::ScrollBar::Listener,
@@ -26,15 +28,32 @@ public:
     ~PianoRollComponent() override;
 
     void setEdit(te::Edit& newEdit);
+    void setProjectController(ProjectController* controller) noexcept;
     void setTargetTrack(te::AudioTrack* track);
     void setTargetClip(te::MidiClip* clip);
     te::MidiClip* getTargetClip() const noexcept;
 
+    /** Embeds [Mixer | Piano Roll] in the left side of the single 32px toolbar when docked. */
+    void setDockedTabBar(bool docked, std::function<void()> onSwitchToMixer);
+
     void setPopOutCallback(std::function<void()> cb);
     void setPreviewNoteCallback(std::function<void(int midiNote, int velocity)> cb);
 
+    // Public MIDI editing commands (also bound to Logic-style shortcuts)
+    void copySelection();
+    void cutSelection();
+    void pasteAtPlayhead();
+    void repeatSelection();
+    void deleteSelection();
+    void selectAll();
+    void toggleMuteSelection();
     void quantizeSelection();
+    void zoomHorizontal(float factor);
+    void zoomVertical(float factor);
     void refreshFromClip();
+
+    /** Fired whenever MIDI notes are edited, undone, or redone so Arrange previews stay in sync. */
+    std::function<void()> onNotesChanged;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -65,15 +84,26 @@ private:
         double lengthBeats = 0.25;
         int pitch = 60;
         int velocity = 100;
+        bool muted = false;
+    };
+
+    struct LocalClipboardNote {
+        int pitch = 60;
+        double startBeat = 0.0;
+        double lengthBeats = 0.5;
+        int velocity = 100;
+        bool muted = false;
     };
 
     // Setup & target resolution
     void setupToolbarControls();
+    void updateDockTabStyles();
     void resolveInitialTarget();
     void attachClipListener();
     void detachClipListener();
     te::MidiClip* ensureTargetClipForEditing();
     void ensureClipCoversBeat(te::MidiClip& clip, double endBeat);
+    void notifyNotesChanged();
 
     // Coordinate mapping & grid helpers
     double getGridBeats() const noexcept;
@@ -91,6 +121,9 @@ private:
 
     bool isBlackKey(int midiNote) const noexcept;
     bool isNoteInActiveScale(int midiNote) const noexcept;
+    te::Plugin* findTargetSynthPlugin() const noexcept;
+    bool hasDrumNoteNames() const;
+    juce::String getDrumNameForNote(int midiNote) const;
 
     // Selection & note operations
     bool isNoteSelected(const juce::ValueTree& noteState) const;
@@ -130,28 +163,34 @@ private:
     void valueTreeRedirected(juce::ValueTree& tree) override;
 
     te::Edit* edit = nullptr;
+    ProjectController* projectController = nullptr;
     NormaLookAndFeel& laf;
 
     te::SafeSelectable<te::AudioTrack> targetTrack;
     te::SafeSelectable<te::MidiClip> targetClip;
     juce::ValueTree observedSequenceState;
 
+    bool dockedTabBarVisible = false;
+    std::function<void()> switchToMixerCallback;
     std::function<void()> popOutCallback;
     std::function<void(int midiNote, int velocity)> previewNoteCallback;
 
     // Toolbar controls
+    juce::TextButton dockMixerTabBtn { "Mixer" };
+    juce::TextButton dockPianoRollTabBtn { "Piano Roll" };
     juce::ComboBox gridCombo;
-    juce::TextButton quantizeBtn { "Quantize (Q)" };
+    juce::TextButton quantizeBtn { "Quantize" };
     juce::Slider swingSlider;
     juce::ComboBox scaleCombo;
     juce::TextButton velocityToggleBtn;
-    juce::TextButton popOutBtn { "Pop Out (Ctrl+4)" };
+    juce::TextButton popOutBtn { "Pop Out" };
 
     juce::ScrollBar horizontalScrollBar { false };
     juce::ScrollBar verticalScrollBar { true };
 
     // Cached layout rectangles
     juce::Rectangle<int> toolbarBounds;
+    juce::Rectangle<int> dockTabDividerBounds;
     juce::Rectangle<int> titleBadgeBounds;
     juce::Rectangle<int> gridLabelBounds;
     juce::Rectangle<int> swingLabelBounds;
@@ -174,9 +213,11 @@ private:
     double swingPercent = 0.0;
     int activeScaleIndex = 0; // 0=Off, 1=C Major, 2=A Minor, 3=D Minor, 4=G Major
 
-    // Selection & drag state
+    // Selection, clipboard & drag state
     std::vector<juce::ValueTree> selectedNoteStates;
+    std::vector<LocalClipboardNote> localNoteClipboard;
     DragMode dragMode = DragMode::none;
+    bool dragMutatedNotes = false;
     juce::Point<float> dragStartPos;
     juce::Point<float> lastDragPos;
     double dragAnchorBeat = 0.0;

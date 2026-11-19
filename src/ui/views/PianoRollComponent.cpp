@@ -1,8 +1,11 @@
 #include "ui/views/PianoRollComponent.h"
 
+#include "engine/ProjectController.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace kantus {
 
@@ -30,7 +33,7 @@ constexpr double kTimelineTailPaddingBeats = 8.0;
 // UI layout dimensions derived exclusively from norma::core tokens
 float toolbarHeightPx() noexcept { return norma::core::size::row; }
 float rulerHeightPx() noexcept { return norma::core::size::controlSm; }
-float keyGutterWidthPx() noexcept { return norma::core::space::s48 + norma::core::space::s8; }
+float keyGutterWidthPx() noexcept { return norma::core::space::s48 + norma::core::space::s12; }
 float velocityLaneHeightPx() noexcept
 {
     return norma::core::space::s48 + norma::core::space::s32 + norma::core::space::s4;
@@ -45,6 +48,34 @@ float maxPixelsPerBeatPx() noexcept { return norma::core::space::s48 * 4.0f; }
 float resizeHandleWidthPx() noexcept { return norma::core::space::s8; }
 float noteLabelMinWidthPx() noexcept { return norma::core::space::s24 + norma::core::space::s4; }
 float velocityHitTolerancePx() noexcept { return norma::core::space::s12; }
+
+juce::Colour velocityToColour(int velocity, const norma::kantus::DawColors& daw) noexcept
+{
+    const float norm = std::clamp(static_cast<float>(velocity - 1) / static_cast<float>(kMaxMidiVelocity - 1),
+                                  0.0f, 1.0f);
+    const auto cSoft = NormaLookAndFeel::colour(daw.velocity_soft);
+    const auto cMid  = NormaLookAndFeel::colour(daw.velocity_mid);
+    const auto cLoud = NormaLookAndFeel::colour(daw.velocity_loud);
+    const auto cPeak = NormaLookAndFeel::colour(daw.velocity_peak);
+
+    constexpr float kStop1 = 1.0f / 3.0f;
+    constexpr float kStop2 = 2.0f / 3.0f;
+    if (norm <= kStop1)
+        return cSoft.interpolatedWith(cMid, norm / kStop1);
+    if (norm <= kStop2)
+        return cMid.interpolatedWith(cLoud, (norm - kStop1) / (kStop2 - kStop1));
+    return cLoud.interpolatedWith(cPeak, (norm - kStop2) / (1.0f - kStop2));
+}
+
+juce::String abbreviateDrumName(const juce::String& name)
+{
+    if (name == "Acoustic Kick")  return "Ac Kick";
+    if (name == "Electric Snare") return "El Snare";
+    if (name == "Closed Hat")     return "CHH";
+    if (name == "Open Hat")       return "OHH";
+    if (name == "Pedal Hat")      return "PHH";
+    return name;
+}
 
 juce::String middleTruncate(const juce::String& text, const juce::Font& font, float maxWidth)
 {
@@ -131,6 +162,25 @@ PianoRollComponent::~PianoRollComponent()
 //==============================================================================
 void PianoRollComponent::setupToolbarControls()
 {
+    // Unified bottom-dock tab controls (hidden until setDockedTabBar(true, ...))
+    dockMixerTabBtn.setClickingTogglesState(false);
+    dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
+    dockMixerTabBtn.setWantsKeyboardFocus(false);
+    dockMixerTabBtn.setTooltip("Switch to Mixer Console (X)");
+    dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
+    dockMixerTabBtn.onClick = [this] {
+        if (switchToMixerCallback)
+            switchToMixerCallback();
+    };
+    addChildComponent(dockMixerTabBtn);
+
+    dockPianoRollTabBtn.setClickingTogglesState(false);
+    dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
+    dockPianoRollTabBtn.setWantsKeyboardFocus(false);
+    dockPianoRollTabBtn.setTooltip("Piano Roll Editor (P)");
+    dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    addChildComponent(dockPianoRollTabBtn);
+
     gridCombo.addItem("1/4", 1);
     gridCombo.addItem("1/8", 2);
     gridCombo.addItem("1/16", 3);
@@ -152,6 +202,7 @@ void PianoRollComponent::setupToolbarControls()
     swingSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     swingSlider.setRange(0.0, 100.0, 1.0);
     swingSlider.setValue(0.0, juce::dontSendNotification);
+    swingSlider.setScrollWheelEnabled(false);
     swingSlider.setTooltip("Quantize swing amount (0 to 100%)");
     swingSlider.setWantsKeyboardFocus(false);
     swingSlider.onValueChange = [this] {
@@ -194,6 +245,38 @@ void PianoRollComponent::setupToolbarControls()
             popOutCallback();
     };
     addAndMakeVisible(popOutBtn);
+
+    updateDockTabStyles();
+}
+
+void PianoRollComponent::updateDockTabStyles()
+{
+    const auto& t = laf.theme();
+
+    dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
+    dockMixerTabBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    dockMixerTabBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+
+    dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
+    dockPianoRollTabBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+    dockPianoRollTabBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    dockPianoRollTabBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+}
+
+void PianoRollComponent::setDockedTabBar(bool docked, std::function<void()> onSwitchToMixer)
+{
+    dockedTabBarVisible = docked;
+    switchToMixerCallback = std::move(onSwitchToMixer);
+    dockMixerTabBtn.setVisible(dockedTabBarVisible);
+    dockPianoRollTabBtn.setVisible(dockedTabBarVisible);
+    updateDockTabStyles();
+    resized();
+    repaint();
+}
+
+void PianoRollComponent::setProjectController(ProjectController* controller) noexcept
+{
+    projectController = controller;
 }
 
 void PianoRollComponent::updateVelocityToggleLabel()
@@ -208,6 +291,12 @@ void PianoRollComponent::updateSwingReadout()
 {
     if (!swingReadoutBounds.isEmpty())
         repaint(swingReadoutBounds);
+}
+
+void PianoRollComponent::notifyNotesChanged()
+{
+    if (onNotesChanged)
+        onNotesChanged();
 }
 
 //==============================================================================
@@ -520,6 +609,46 @@ bool PianoRollComponent::isNoteInActiveScale(int midiNote) const noexcept
     return activeScaleIndex > 0 && pitchClassInScale(midiNote, activeScaleIndex);
 }
 
+te::Plugin* PianoRollComponent::findTargetSynthPlugin() const noexcept
+{
+    auto* track = targetTrack.get();
+    if (track == nullptr) {
+        if (auto* clip = targetClip.get())
+            track = clip->getAudioTrack();
+    }
+    if (track == nullptr)
+        return nullptr;
+
+    for (auto* p : track->pluginList) {
+        if (p != nullptr && p->isSynth())
+            return p;
+    }
+    return nullptr;
+}
+
+bool PianoRollComponent::hasDrumNoteNames() const
+{
+    auto* synth = findTargetSynthPlugin();
+    if (synth == nullptr)
+        return false;
+
+    juce::String dummy;
+    return synth->hasNameForMidiNoteNumber(36, 1, dummy)
+           || synth->hasNameForMidiNoteNumber(38, 1, dummy);
+}
+
+juce::String PianoRollComponent::getDrumNameForNote(int midiNote) const
+{
+    auto* synth = findTargetSynthPlugin();
+    if (synth == nullptr)
+        return {};
+
+    juce::String drumName;
+    if (synth->hasNameForMidiNoteNumber(midiNote, 1, drumName))
+        return drumName;
+    return {};
+}
+
 //==============================================================================
 bool PianoRollComponent::isNoteSelected(const juce::ValueTree& noteState) const
 {
@@ -560,6 +689,11 @@ void PianoRollComponent::selectAllNotes()
     repaint();
 }
 
+void PianoRollComponent::selectAll()
+{
+    selectAllNotes();
+}
+
 void PianoRollComponent::pruneSelection()
 {
     auto* clip = targetClip.get();
@@ -576,6 +710,190 @@ void PianoRollComponent::pruneSelection()
                            return !s.isValid() || seq.getNoteFor(s) == nullptr;
                        }),
         selectedNoteStates.end());
+}
+
+void PianoRollComponent::copySelection()
+{
+    auto* clip = targetClip.get();
+    if (clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    pruneSelection();
+    if (selectedNoteStates.empty())
+        return;
+
+    auto& seq = clip->getSequence();
+    double minStartBeat = std::numeric_limits<double>::max();
+    std::vector<const te::MidiNote*> notesToCopy;
+    notesToCopy.reserve(selectedNoteStates.size());
+
+    for (const auto& st : selectedNoteStates) {
+        if (const auto* note = seq.getNoteFor(st)) {
+            notesToCopy.push_back(note);
+            minStartBeat = std::min(minStartBeat, note->getStartBeat().inBeats());
+        }
+    }
+
+    if (notesToCopy.empty())
+        return;
+
+    localNoteClipboard.clear();
+    localNoteClipboard.reserve(notesToCopy.size());
+
+    std::vector<ProjectController::MidiNoteData> sharedClipboard;
+    if (projectController != nullptr)
+        sharedClipboard.reserve(notesToCopy.size());
+
+    for (const auto* note : notesToCopy) {
+        const double relStart = std::max(0.0, note->getStartBeat().inBeats() - minStartBeat);
+        const double len = std::max(kMinNoteLengthBeats, note->getLengthBeats().inBeats());
+        localNoteClipboard.push_back({
+            note->getNoteNumber(),
+            relStart,
+            len,
+            note->getVelocity(),
+            note->isMute()
+        });
+        if (projectController != nullptr) {
+            sharedClipboard.push_back({
+                note->getNoteNumber(),
+                relStart,
+                len,
+                note->getVelocity(),
+                note->isMute()
+            });
+        }
+    }
+
+    if (projectController != nullptr)
+        projectController->copyMidiNotes(sharedClipboard);
+}
+
+void PianoRollComponent::cutSelection()
+{
+    copySelection();
+    deleteSelectedNotes();
+}
+
+void PianoRollComponent::pasteAtPlayhead()
+{
+    if (edit == nullptr)
+        return;
+
+    std::vector<LocalClipboardNote> toPaste;
+    if (projectController != nullptr && projectController->hasMidiNoteClipboard()) {
+        const auto shared = projectController->getMidiNoteClipboard();
+        toPaste.reserve(shared.size());
+        for (const auto& n : shared)
+            toPaste.push_back({ n.pitch, n.startBeat, n.lengthBeats, n.velocity, n.muted });
+    } else {
+        toPaste = localNoteClipboard;
+    }
+
+    if (toPaste.empty())
+        return;
+
+    auto* clip = ensureTargetClipForEditing();
+    if (clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    const auto transportPos = edit->getTransport().getPosition();
+    const auto editBeat = edit->tempoSequence.toBeats(transportPos);
+    const double rawRelBeat = std::max(0.0, (editBeat - clip->getStartBeat()).inBeats());
+    const double pasteBaseBeat = quantizeBeat(rawRelBeat, false);
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Paste MIDI Notes");
+
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+    auto& seq = clip->getSequence();
+    clearSelection();
+
+    double maxEndBeat = 0.0;
+    for (const auto& item : toPaste) {
+        const double startBeat = std::max(0.0, pasteBaseBeat + item.startBeat);
+        const double lenBeats = std::max(kMinNoteLengthBeats, item.lengthBeats);
+        if (auto* added = seq.addNote(std::clamp(item.pitch, 0, 127),
+                                      te::BeatPosition::fromBeats(startBeat),
+                                      te::BeatDuration::fromBeats(lenBeats),
+                                      std::clamp(item.velocity, 1, kMaxMidiVelocity),
+                                      0,
+                                      &um)) {
+            if (item.muted)
+                added->setMute(true, &um);
+            addToSelection(added->state);
+            maxEndBeat = std::max(maxEndBeat, startBeat + lenBeats);
+        }
+    }
+
+    ensureClipCoversBeat(*clip, maxEndBeat);
+    updateScrollBars();
+    repaint();
+    notifyNotesChanged();
+}
+
+void PianoRollComponent::repeatSelection()
+{
+    auto* clip = targetClip.get();
+    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    pruneSelection();
+    if (selectedNoteStates.empty())
+        return;
+
+    auto& seq = clip->getSequence();
+    double minStartBeat = std::numeric_limits<double>::max();
+    double maxEndBeat = 0.0;
+    std::vector<LocalClipboardNote> originals;
+    originals.reserve(selectedNoteStates.size());
+
+    for (const auto& st : selectedNoteStates) {
+        if (const auto* note = seq.getNoteFor(st)) {
+            const double start = note->getStartBeat().inBeats();
+            const double len = std::max(kMinNoteLengthBeats, note->getLengthBeats().inBeats());
+            minStartBeat = std::min(minStartBeat, start);
+            maxEndBeat = std::max(maxEndBeat, start + len);
+            originals.push_back({ note->getNoteNumber(), start, len, note->getVelocity(), note->isMute() });
+        }
+    }
+
+    if (originals.empty())
+        return;
+
+    const double repeatOffset = std::max(getGridBeats(), maxEndBeat - minStartBeat);
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Repeat MIDI Notes");
+
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+    clearSelection();
+
+    double newMaxEnd = maxEndBeat;
+    for (const auto& item : originals) {
+        const double nextStart = item.startBeat + repeatOffset;
+        if (auto* added = seq.addNote(item.pitch,
+                                      te::BeatPosition::fromBeats(nextStart),
+                                      te::BeatDuration::fromBeats(item.lengthBeats),
+                                      item.velocity,
+                                      0,
+                                      &um)) {
+            if (item.muted)
+                added->setMute(true, &um);
+            addToSelection(added->state);
+            newMaxEnd = std::max(newMaxEnd, nextStart + item.lengthBeats);
+        }
+    }
+
+    ensureClipCoversBeat(*clip, newMaxEnd);
+    updateScrollBars();
+    repaint();
+    notifyNotesChanged();
+}
+
+void PianoRollComponent::deleteSelection()
+{
+    deleteSelectedNotes();
 }
 
 void PianoRollComponent::deleteSelectedNotes()
@@ -601,6 +919,68 @@ void PianoRollComponent::deleteSelectedNotes()
             seq.removeNote(*note, &um);
     }
 
+    updateScrollBars();
+    repaint();
+    notifyNotesChanged();
+}
+
+void PianoRollComponent::toggleMuteSelection()
+{
+    auto* clip = targetClip.get();
+    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    pruneSelection();
+    if (selectedNoteStates.empty())
+        return;
+
+    auto& seq = clip->getSequence();
+    bool anyUnmuted = false;
+    for (const auto& st : selectedNoteStates) {
+        if (const auto* note = seq.getNoteFor(st)) {
+            if (!note->isMute()) {
+                anyUnmuted = true;
+                break;
+            }
+        }
+    }
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction(anyUnmuted ? "Mute MIDI Notes" : "Unmute MIDI Notes");
+
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+    for (const auto& st : selectedNoteStates) {
+        if (auto* note = seq.getNoteFor(st))
+            note->setMute(anyUnmuted, &um);
+    }
+
+    repaint();
+    notifyNotesChanged();
+}
+
+void PianoRollComponent::zoomHorizontal(float factor)
+{
+    if (factor <= 0.0f)
+        return;
+
+    const double centerBeat = scrollXBeats
+                              + (static_cast<double>(gridBounds.getWidth()) * 0.5) / static_cast<double>(pixelsPerBeat);
+    pixelsPerBeat = std::clamp(pixelsPerBeat * factor, minPixelsPerBeatPx(), maxPixelsPerBeatPx());
+    const double halfVisibleBeats = (static_cast<double>(gridBounds.getWidth()) * 0.5) / static_cast<double>(pixelsPerBeat);
+    scrollXBeats = std::max(0.0, centerBeat - halfVisibleBeats);
+    updateScrollBars();
+    repaint();
+}
+
+void PianoRollComponent::zoomVertical(float factor)
+{
+    if (factor <= 0.0f)
+        return;
+
+    const float halfViewH = static_cast<float>(gridBounds.getHeight()) * 0.5f;
+    const float centerRow = (scrollYPx + halfViewH) / std::max(1.0f, rowHeight);
+    rowHeight = std::clamp(rowHeight * factor, minRowHeightPx(), maxRowHeightPx());
+    scrollYPx = std::max(0.0f, centerRow * rowHeight - halfViewH);
     updateScrollBars();
     repaint();
 }
@@ -634,6 +1014,7 @@ void PianoRollComponent::transposeSelectedNotes(int semitoneDelta)
         sendPreviewNote(previewPitch, 0);
     }
     repaint();
+    notifyNotesChanged();
 }
 
 void PianoRollComponent::nudgeSelectedNotes(double beatDelta)
@@ -662,6 +1043,7 @@ void PianoRollComponent::nudgeSelectedNotes(double beatDelta)
     ensureClipCoversBeat(*clip, maxEndBeat);
     updateScrollBars();
     repaint();
+    notifyNotesChanged();
 }
 
 void PianoRollComponent::quantizeSelection()
@@ -708,6 +1090,7 @@ void PianoRollComponent::quantizeSelection()
     ensureClipCoversBeat(*clip, maxEndBeat);
     updateScrollBars();
     repaint();
+    notifyNotesChanged();
 }
 
 te::MidiNote* PianoRollComponent::hitTestNote(juce::Point<float> pos, bool& hitRightEdge) const
@@ -766,12 +1149,13 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
 
     if (startResizeDrag) {
         dragMode = DragMode::resizeNotes;
+        dragMutatedNotes = true;
         dragStartPos = pos;
         lastDragPos = pos;
         dragAnchorBeat = snappedStart;
         dragAnchorPitch = pitch;
         dragSnapshots.clear();
-        dragSnapshots.push_back({ added->state, snappedStart, defaultLen, pitch, kDefaultNoteVelocity });
+        dragSnapshots.push_back({ added->state, snappedStart, defaultLen, pitch, kDefaultNoteVelocity, false });
     } else {
         sendPreviewNote(pitch, 0);
         lastPreviewPitch = -1;
@@ -779,6 +1163,7 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
 
     updateScrollBars();
     repaint();
+    notifyNotesChanged();
 }
 
 void PianoRollComponent::sendPreviewNote(int midiNote, int velocity)
@@ -880,6 +1265,9 @@ void PianoRollComponent::updateVelocityAtDrag(juce::Point<float> prevPos, juce::
         activeVelocityReadout = vel;
     }
 
+    if (anyChanged)
+        dragMutatedNotes = true;
+
     if (anyChanged || activeVelocityReadout >= 0)
         repaint();
 }
@@ -926,54 +1314,67 @@ void PianoRollComponent::resized()
 
     toolbarBounds = area.removeFromTop(barH);
 
-    // Layout toolbar controls from right to left so actions stay crisp and never collide
+    // Single unified 32px toolbar: optional [Mixer | Piano Roll] on left, title badge, compact controls on right
     const int ctrlH = px(norma::core::size::controlSm);
     const int gapTight = px(norma::core::space::s4);
-    const int gapGroup = px(norma::core::space::s12);
+    const int gapGroup = px(norma::core::space::s8);
     const int padX = px(norma::core::space::s8);
+    const int dividerW = px(norma::core::border::width);
     auto tb = toolbarBounds.reduced(padX, (barH - ctrlH) / 2);
 
-    const bool compactToolbar = tb.getWidth() < px(norma::core::space::s48 * 18.0f);
+    dockTabDividerBounds = {};
+    if (dockedTabBarVisible) {
+        const int mixerTabW = px(norma::core::space::s48 + norma::core::space::s8);
+        const int prTabW = px(norma::core::space::s48 + norma::core::space::s32);
+        dockMixerTabBtn.setBounds(tb.removeFromLeft(mixerTabW));
+        dockPianoRollTabBtn.setBounds(tb.removeFromLeft(prTabW));
+        tb.removeFromLeft(gapGroup);
+        dockTabDividerBounds = tb.removeFromLeft(dividerW).reduced(0, px(norma::core::space::s2));
+        tb.removeFromLeft(gapGroup);
+    }
 
-    const int popOutW = px(norma::core::space::s48 + norma::core::space::s48 + norma::core::space::s24);
+    const bool compactToolbar = tb.getWidth() < px(norma::core::space::s48 * 17.0f);
+    quantizeBtn.setButtonText(compactToolbar ? "Q" : "Quantize");
+
+    const int popOutW = px(norma::core::space::s48 + norma::core::space::s16);
     popOutBtn.setBounds(tb.removeFromRight(popOutW));
     tb.removeFromRight(gapGroup);
 
-    const int velToggleW = px(norma::core::space::s48 + norma::core::space::s16);
+    const int velToggleW = px(norma::core::space::s48);
     velocityToggleBtn.setBounds(tb.removeFromRight(velToggleW));
     tb.removeFromRight(gapGroup);
 
-    const int scaleComboW = px(norma::core::space::s48 + norma::core::space::s48);
+    const int scaleComboW = px(norma::core::space::s48 + norma::core::space::s32);
     scaleCombo.setBounds(tb.removeFromRight(scaleComboW));
     if (!compactToolbar) {
         tb.removeFromRight(gapTight);
-        scaleLabelBounds = tb.removeFromRight(px(norma::core::space::s32 + norma::core::space::s8));
+        scaleLabelBounds = tb.removeFromRight(px(norma::core::space::s32 + norma::core::space::s4));
     } else {
         scaleLabelBounds = {};
     }
     tb.removeFromRight(gapGroup);
 
-    const int swingReadoutW = px(norma::core::space::s32 + norma::core::space::s4);
+    const int swingReadoutW = px(norma::core::space::s32);
     swingReadoutBounds = tb.removeFromRight(swingReadoutW);
     tb.removeFromRight(gapTight);
-    const int swingSliderW = px(norma::core::space::s48 + norma::core::space::s24);
+    const int swingSliderW = px(norma::core::space::s48 + norma::core::space::s12);
     swingSlider.setBounds(tb.removeFromRight(swingSliderW));
     if (!compactToolbar) {
         tb.removeFromRight(gapTight);
-        swingLabelBounds = tb.removeFromRight(px(norma::core::space::s48));
+        swingLabelBounds = tb.removeFromRight(px(norma::core::space::s32 + norma::core::space::s8));
     } else {
         swingLabelBounds = {};
     }
     tb.removeFromRight(gapGroup);
 
-    const int quantBtnW = px(norma::core::space::s48 + norma::core::space::s48);
+    const int quantBtnW = compactToolbar ? px(norma::core::space::s32) : px(norma::core::space::s48 + norma::core::space::s16);
     quantizeBtn.setBounds(tb.removeFromRight(quantBtnW));
     tb.removeFromRight(gapTight);
-    const int gridComboW = px(norma::core::space::s48 + norma::core::space::s24);
+    const int gridComboW = px(norma::core::space::s48 + norma::core::space::s12);
     gridCombo.setBounds(tb.removeFromRight(gridComboW));
     if (!compactToolbar) {
         tb.removeFromRight(gapTight);
-        gridLabelBounds = tb.removeFromRight(px(norma::core::space::s32));
+        gridLabelBounds = tb.removeFromRight(px(norma::core::space::s24 + norma::core::space::s4));
     } else {
         gridLabelBounds = {};
     }
@@ -1038,10 +1439,15 @@ void PianoRollComponent::paint(juce::Graphics& g)
         g.fillRect(rulerCornerBounds);
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta, true));
-        const juce::String cornerLabel = (hoveredKeyNote >= kMinMidiNote && hoveredKeyNote <= kMaxMidiNote)
-                                             ? juce::MidiMessage::getMidiNoteName(hoveredKeyNote, true, true, 4)
-                                             : juce::String("Keys");
-        g.drawText(cornerLabel, rulerCornerBounds, juce::Justification::centred, false);
+        juce::String cornerLabel = hasDrumNoteNames() ? "Drums" : "Keys";
+        if (hoveredKeyNote >= kMinMidiNote && hoveredKeyNote <= kMaxMidiNote) {
+            const auto drumName = getDrumNameForNote(hoveredKeyNote);
+            cornerLabel = drumName.isNotEmpty()
+                              ? abbreviateDrumName(drumName)
+                              : juce::MidiMessage::getMidiNoteName(hoveredKeyNote, true, true, 4);
+        }
+        g.drawFittedText(cornerLabel, rulerCornerBounds.reduced(px(norma::core::space::s2), 0),
+                         juce::Justification::centred, 1);
         g.setColour(NormaLookAndFeel::colour(theme.line_divider));
         g.fillRect(rulerCornerBounds.getRight() - px(norma::core::border::width),
                    rulerCornerBounds.getY(),
@@ -1086,6 +1492,11 @@ void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> ar
     g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
     g.fillRect(area);
 
+    if (!dockTabDividerBounds.isEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+        g.fillRect(dockTabDividerBounds);
+    }
+
     // Track/clip badge on left
     if (!titleBadgeBounds.isEmpty()) {
         auto badge = titleBadgeBounds;
@@ -1095,11 +1506,11 @@ void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> ar
                                                     pipSize,
                                                     pipSize);
         g.setColour(NormaLookAndFeel::colour(daw.track_midi));
-        g.fillRoundedRectangle(pipRect, norma::core::radius::xs * 0.5f);
+        g.fillRoundedRectangle(pipRect, norma::core::radius::xs);
         g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.6f));
-        g.drawRoundedRectangle(pipRect, norma::core::radius::xs * 0.5f, norma::core::border::width);
+        g.drawRoundedRectangle(pipRect, norma::core::radius::xs, norma::core::border::width);
 
-        badge.removeFromLeft(px(pipSize + norma::core::space::s8));
+        badge.removeFromLeft(px(pipSize + norma::core::space::s6));
 
         juce::String labelText = "No MIDI Track";
         const auto sep = juce::String::fromUTF8(" \xc2\xb7 ");
@@ -1226,12 +1637,13 @@ void PianoRollComponent::paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> 
     juce::Graphics::ScopedSaveState state(g);
     g.reduceClipRegion(area);
 
-    g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
+    // Ivory white-key base across entire gutter
+    g.setColour(NormaLookAndFeel::colour(daw.piano_whiteKey));
     g.fillRect(area);
 
     const auto metaFont = laf.makeFont(norma::core::text::meta, true);
-    g.setFont(metaFont);
-
+    const auto labelFont = laf.makeFont(norma::core::text::meta);
+    const bool drumMode = hasDrumNoteNames();
     const float blackKeyW = static_cast<float>(area.getWidth()) * 0.62f;
 
     for (int note = kMinMidiNote; note <= kMaxMidiNote; ++note) {
@@ -1243,30 +1655,53 @@ void PianoRollComponent::paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> 
         const bool isPressed = (note == pressedKeyNote);
         const bool isHovered = (note == hoveredKeyNote);
         const bool inScale = isNoteInActiveScale(note);
+        const juce::String drumName = drumMode ? getDrumNameForNote(note) : juce::String();
         const auto rowRect = juce::Rectangle<float>(static_cast<float>(area.getX()),
                                                     y,
                                                     static_cast<float>(area.getWidth()),
                                                     rowHeight);
 
-        if (black) {
-            // Subtle white-key backdrop seam on right side, black key cap on left
-            g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
+        if (drumMode && drumName.isNotEmpty()) {
+            // Drum kit named key row: full-width high-contrast lane with drum piece label
+            const auto fillCol = isPressed
+                                     ? NormaLookAndFeel::colour(theme.accent_fill)
+                                     : NormaLookAndFeel::colour(black ? daw.piano_blackKey : daw.piano_whiteKey);
+            g.setColour(fillCol);
+            g.fillRect(rowRect);
+            if (isHovered && !isPressed) {
+                g.setColour(NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.24f));
+                g.fillRect(rowRect);
+            }
+            g.setFont(labelFont);
+            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_onFill
+                                                           : (black ? daw.piano_blackKeyText : daw.piano_whiteKeyText)));
+            g.drawFittedText(abbreviateDrumName(drumName),
+                             rowRect.reduced(norma::core::space::s4, 0.0f).toNearestInt(),
+                             juce::Justification::centredLeft,
+                             1);
+        } else if (black) {
+            // Ivory white-key backdrop on right 38%, Logic dark overhanging black key cap on left 62%
+            g.setColour(NormaLookAndFeel::colour(daw.piano_whiteKey));
             g.fillRect(rowRect);
 
-            const auto blackRect = rowRect.withWidth(blackKeyW).reduced(0.0f, norma::core::border::width * 0.5f);
-            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_fill : theme.surface_sunken));
-            g.fillRoundedRectangle(blackRect, norma::core::radius::xs * 0.5f);
+            const auto blackRect = rowRect.withWidth(blackKeyW).reduced(0.0f, norma::core::border::width);
+            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_fill : daw.piano_blackKey));
+            g.fillRect(blackRect);
+
+            // Subtle right & bottom bevel edge on black key cap
             if (isHovered && !isPressed) {
-                g.setColour(NormaLookAndFeel::colour(theme.state_hover));
-                g.fillRoundedRectangle(blackRect, norma::core::radius::xs * 0.5f);
+                g.setColour(NormaLookAndFeel::colour(theme.line_ring).withAlpha(0.35f));
+                g.fillRect(blackRect);
             }
-            g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.35f));
-            g.drawRoundedRectangle(blackRect, norma::core::radius::xs * 0.5f, norma::core::border::width);
+            g.setColour(NormaLookAndFeel::colour((isPressed || isHovered) ? theme.line_ring : theme.line_edge)
+                            .withAlpha((isPressed || isHovered) ? 0.90f : 0.45f));
+            g.drawRect(blackRect, norma::core::border::width);
         } else {
-            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_fill : theme.surface_raised));
+            // Classic ivory white key
+            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_fill : daw.piano_whiteKey));
             g.fillRect(rowRect);
             if (isHovered && !isPressed) {
-                g.setColour(NormaLookAndFeel::colour(theme.state_hover));
+                g.setColour(NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.22f));
                 g.fillRect(rowRect);
             }
         }
@@ -1279,30 +1714,31 @@ void PianoRollComponent::paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> 
                                                         pipSide,
                                                         pipSide);
             g.setColour(NormaLookAndFeel::colour(daw.track_midi));
-            g.fillRoundedRectangle(pipRect, norma::core::radius::xs * 0.25f);
+            g.fillRect(pipRect);
         }
 
-        // Row separator (stronger below C keys to mark octaves clearly)
+        // Row separator (stronger below C and F keys to mark octave / half-octave boundaries)
         const int pitchClass = note % kSemitonesPerOctave;
         const bool isC = (pitchClass == 0);
-        g.setColour(NormaLookAndFeel::colour(isC ? theme.line_edge : theme.line_divider).withAlpha(isC ? 0.45f : 0.7f));
+        const bool isF = (pitchClass == 5);
+        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(isC ? 0.55f : (isF ? 0.35f : 0.22f)));
         g.fillRect(rowRect.getX(), rowRect.getBottom() - norma::core::border::width, rowRect.getWidth(), norma::core::border::width);
 
-        // Octave labels on C1..C6
-        if (isC && rowHeight >= norma::core::space::s8) {
+        // Octave labels on C1..C6 (unless drum piece label already occupies this key)
+        if (isC && drumName.isEmpty() && rowHeight >= norma::core::space::s8) {
             const int octave = (note / kSemitonesPerOctave) - 1;
             const juce::String cLabel = "C" + juce::String(octave);
-            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_onFill
-                                                           : (note == kMiddleC ? theme.text_primary : theme.text_secondary)));
+            g.setFont(metaFont);
+            g.setColour(NormaLookAndFeel::colour(isPressed ? theme.accent_onFill : daw.piano_whiteKeyText));
             g.drawText(cLabel,
-                       rowRect.reduced(norma::core::space::s6, 0.0f).toNearestInt(),
+                       rowRect.reduced(norma::core::space::s4, 0.0f).toNearestInt(),
                        juce::Justification::centredRight,
                        false);
         }
     }
 
     // Right border dividing piano keys from note grid
-    g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+    g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.45f));
     g.fillRect(area.getRight() - px(norma::core::border::width), area.getY(), px(norma::core::border::width), area.getHeight());
 }
 
@@ -1313,6 +1749,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
 
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
+    const bool drumMode = hasDrumNoteNames();
 
     juce::Graphics::ScopedSaveState state(g);
     g.reduceClipRegion(area);
@@ -1320,7 +1757,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
     g.setColour(NormaLookAndFeel::colour(theme.surface_base));
     g.fillRect(area);
 
-    // Horizontal pitch lanes (black-key shading + optional scale highlight tint)
+    // Horizontal pitch lanes (deep black-key row shading + optional scale highlight tint)
     for (int note = kMinMidiNote; note <= kMaxMidiNote; ++note) {
         const float y = pitchToY(note);
         if (y + rowHeight < static_cast<float>(area.getY()) || y > static_cast<float>(area.getBottom()))
@@ -1331,17 +1768,24 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                                                      static_cast<float>(area.getWidth()),
                                                      rowHeight);
         if (isBlackKey(note)) {
-            g.setColour(NormaLookAndFeel::colour(theme.surface_sunken).withAlpha(0.55f));
+            g.setColour(NormaLookAndFeel::colour(theme.surface_sunken).withAlpha(0.88f));
             g.fillRect(laneRect);
         }
 
         if (isNoteInActiveScale(note)) {
-            g.setColour(NormaLookAndFeel::colour(daw.track_midi).withAlpha(0.11f));
+            g.setColour(NormaLookAndFeel::colour(daw.track_midi).withAlpha(0.10f));
             g.fillRect(laneRect);
         }
 
-        const bool isC = (note % kSemitonesPerOctave == 0);
-        g.setColour(NormaLookAndFeel::colour(isC ? theme.line_edge : theme.line_divider).withAlpha(isC ? 0.30f : 0.65f));
+        // Clean Norma pitch row dividers: line_divider as-is, slightly stronger C/F octave seam
+        const int pitchClass = note % kSemitonesPerOctave;
+        if (pitchClass == 0)
+            g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.30f));
+        else if (pitchClass == 5)
+            g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.16f));
+        else
+            g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+
         g.fillRect(laneRect.getX(), laneRect.getBottom() - norma::core::border::width, laneRect.getWidth(), norma::core::border::width);
     }
 
@@ -1350,7 +1794,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         const float clipEndX = beatToX(clip->getLengthInBeats().inBeats());
         if (clipEndX < static_cast<float>(area.getRight())) {
             const float shadeStart = std::max(static_cast<float>(area.getX()), clipEndX);
-            g.setColour(NormaLookAndFeel::colour(theme.surface_sunken).withAlpha(0.45f));
+            g.setColour(NormaLookAndFeel::colour(theme.surface_sunken).withAlpha(0.55f));
             g.fillRect(shadeStart,
                        static_cast<float>(area.getY()),
                        static_cast<float>(area.getRight()) - shadeStart,
@@ -1360,16 +1804,16 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
-    // Vertical time gridlines (bar, beat, active quantize subdivision)
+    // Vertical time gridlines -- strict Norma hierarchy (NEVER overwrite line_divider alpha!)
     const double beatsPerBar = getBeatsPerBar();
     const double gridStep = getGridBeats();
     const double visibleEndBeat = scrollXBeats + static_cast<double>(area.getWidth()) / static_cast<double>(pixelsPerBeat) + gridStep;
 
-    // Draw subdivision lines only when spacing is visually readable (>= s6 px)
+    // 1. Whisper-soft subdivision lines (line_divider as-is) when readable (>= s6 px)
     if (gridStep * static_cast<double>(pixelsPerBeat) >= static_cast<double>(norma::core::space::s6)) {
         const long long firstStep = std::max<long long>(0, static_cast<long long>(std::floor(scrollXBeats / gridStep)));
         const long long lastStep = static_cast<long long>(std::ceil(visibleEndBeat / gridStep));
-        g.setColour(NormaLookAndFeel::colour(theme.line_divider).withAlpha(0.45f));
+        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
         for (long long stepIdx = firstStep; stepIdx <= lastStep; ++stepIdx) {
             const double b = static_cast<double>(stepIdx) * gridStep;
             const float x = beatToX(b);
@@ -1377,16 +1821,17 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
+    // 2. Beat lines (line_edge @ 0.16) and Bar lines (line_edge @ 0.36)
     const double firstBeat = std::max(0.0, std::floor(scrollXBeats));
     for (double b = firstBeat; b <= visibleEndBeat; b += 1.0) {
         const float x = beatToX(b);
         const double barMod = std::fmod(b, beatsPerBar);
         const bool isBar = (std::abs(barMod) < 1.0e-4 || std::abs(barMod - beatsPerBar) < 1.0e-4);
-        g.setColour(NormaLookAndFeel::colour(isBar ? theme.line_edge : theme.line_divider).withAlpha(isBar ? 0.42f : 0.85f));
+        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(isBar ? 0.36f : 0.16f));
         g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
     }
 
-    // MIDI Notes
+    // MIDI Notes with Logic velocity color spectrum (daw.velocity_*) + muted note styling
     bool hasAnyNotes = false;
     if (auto* clip = targetClip.get()) {
         if (clip->hasValidSequence()) {
@@ -1407,35 +1852,69 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     continue;
 
                 const bool selected = isNoteSelected(note->state);
-                const float velNorm = std::clamp(static_cast<float>(note->getVelocity()) / static_cast<float>(kMaxMidiVelocity), 0.1f, 1.0f);
+                const bool muted = note->isMute();
+                const float velNorm = std::clamp(static_cast<float>(note->getVelocity()) / static_cast<float>(kMaxMidiVelocity), 0.08f, 1.0f);
 
-                const auto baseFill = NormaLookAndFeel::colour(selected ? theme.accent_fill : daw.track_midi);
-                g.setColour(baseFill);
-                g.fillRoundedRectangle(rect, norma::core::radius::xs);
+                if (muted) {
+                    // Muted note: desaturated surface_raised fill + dashed/hollow border
+                    g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
+                    g.fillRoundedRectangle(rect, norma::core::radius::xs);
 
-                // Inner velocity intensity bar at bottom edge (encodes velocity without losing fill color)
-                const float velBarH = norma::core::space::s2;
-                const auto velBar = juce::Rectangle<float>(rect.getX() + norma::core::space::s2,
-                                                           rect.getBottom() - velBarH - norma::core::border::width,
-                                                           std::max(norma::core::space::s2, (rect.getWidth() - norma::core::space::s4) * velNorm),
-                                                           velBarH);
-                g.setColour(NormaLookAndFeel::colour(theme.accent_onFill).withAlpha(selected ? 0.85f : 0.50f));
-                g.fillRect(velBar);
+                    juce::Path outlinePath;
+                    outlinePath.addRoundedRectangle(rect.reduced(norma::core::border::width * 0.5f), norma::core::radius::xs);
+                    juce::Path dashedPath;
+                    const float dashes[2] = { norma::core::space::s4, norma::core::space::s2 };
+                    juce::PathStrokeType(selected ? norma::core::focus::width : norma::core::border::width)
+                        .createDashedStroke(dashedPath, outlinePath, dashes, 2);
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.text_disabled));
+                    g.fillPath(dashedPath);
+                } else {
+                    const auto velCol = velocityToColour(note->getVelocity(), daw);
+                    g.setColour(velCol);
+                    g.fillRoundedRectangle(rect, norma::core::radius::xs);
 
-                // Crisp edge contrast; selected notes gain focus ring (NRM-COL-002 / NRM-COL-003)
-                g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.line_edge).withAlpha(selected ? 1.0f : 0.70f));
-                g.drawRoundedRectangle(rect,
-                                       norma::core::radius::xs,
-                                       selected ? norma::core::focus::width : norma::core::border::width);
+                    // Subtle top inner highlight on selected notes
+                    if (selected && rect.getHeight() >= norma::core::space::s8) {
+                        g.setColour(NormaLookAndFeel::colour(theme.text_primary).withAlpha(0.24f));
+                        g.fillRect(rect.getX() + norma::core::space::s2,
+                                   rect.getY() + norma::core::border::width,
+                                   std::max(0.0f, rect.getWidth() - norma::core::space::s4),
+                                   norma::core::border::width);
+                    }
 
-                // Pitch label when note rectangle is wide and tall enough
+                    // Non-color redundancy inner velocity bar along bottom edge (NRM-COL-002)
+                    const float velBarH = norma::core::space::s2;
+                    const auto velBar = juce::Rectangle<float>(
+                        rect.getX() + norma::core::space::s2,
+                        rect.getBottom() - velBarH - norma::core::border::width,
+                        std::max(norma::core::space::s2, (rect.getWidth() - norma::core::space::s4) * velNorm),
+                        velBarH);
+                    g.setColour(NormaLookAndFeel::colour(daw.velocity_onFill).withAlpha(0.45f));
+                    g.fillRect(velBar);
+
+                    // Crisp edge contrast; selected notes gain 2px focus::width line_ring border
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : daw.velocity_onFill)
+                                    .withAlpha(selected ? 1.0f : 0.35f));
+                    g.drawRoundedRectangle(rect.reduced(selected ? norma::core::border::width * 0.5f : 0.0f),
+                                           norma::core::radius::xs,
+                                           selected ? norma::core::focus::width : norma::core::border::width);
+                }
+
+                // High-contrast pitch / drum label positioned cleanly above the bottom velocity bar
                 if (rect.getWidth() >= noteLabelMinWidthPx() && rect.getHeight() >= norma::core::space::s12) {
-                    const auto name = juce::MidiMessage::getMidiNoteName(pitch, true, true, 4);
-                    g.setColour(NormaLookAndFeel::colour(theme.accent_onFill));
-                    g.drawText(name,
-                               rect.reduced(norma::core::space::s4, 0.0f).toNearestInt(),
-                               juce::Justification::centredLeft,
-                               false);
+                    juce::String name;
+                    if (drumMode)
+                        name = abbreviateDrumName(getDrumNameForNote(pitch));
+                    if (name.isEmpty())
+                        name = juce::MidiMessage::getMidiNoteName(pitch, true, true, 4);
+                    if (muted)
+                        name = "[M] " + name;
+
+                    const auto labelRect = rect.withTrimmedBottom(norma::core::space::s2)
+                                               .reduced(norma::core::space::s4, 0.0f)
+                                               .toNearestInt();
+                    g.setColour(NormaLookAndFeel::colour(muted ? theme.text_disabled : daw.velocity_onFill));
+                    g.drawFittedText(name, labelRect, juce::Justification::centredLeft, 1);
                 }
             }
         }
@@ -1466,24 +1945,45 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
     const auto& theme = laf.theme();
     const auto& daw = laf.daw();
 
-    // Left gutter header for Velocity Lane
+    const float padV = norma::core::space::s6;
+    const float topY = static_cast<float>(area.getY()) + padV;
+    const float botY = static_cast<float>(area.getBottom()) - padV;
+    const float spanY = std::max(1.0f, botY - topY);
+    const float midY = botY - spanY * (static_cast<float>(kMidMidiVelocity) / static_cast<float>(kMaxMidiVelocity));
+
+    // Left gutter for Velocity Lane: clean left "Vel"/value label + right scale anchored strictly to topY/midY/botY
     if (!velocityGutterBounds.isEmpty()) {
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
         g.fillRect(velocityGutterBounds);
 
+        const int padX = px(norma::core::space::s4);
+        const int lineH = px(norma::core::font::lineHeight::xs);
+        const int gutterTop = velocityGutterBounds.getY() + px(norma::core::border::width);
+        const int gutterBot = velocityGutterBounds.getBottom();
+
+        auto gutterInner = velocityGutterBounds.reduced(padX, 0);
+        const int scaleColW = px(norma::core::space::s24);
+        const auto scaleCol = gutterInner.removeFromRight(scaleColW);
+        const auto titleCol = gutterInner;
+
         g.setFont(laf.makeFont(norma::core::text::meta, true));
         g.setColour(NormaLookAndFeel::colour(activeVelocityReadout >= 0 ? theme.accent_text : theme.text_secondary));
         const auto headerLabel = (activeVelocityReadout >= 0)
-                                     ? ("Vel " + juce::String(activeVelocityReadout))
-                                     : juce::String("Velocity");
-        const auto pad = px(norma::core::space::s4);
-        auto inner = velocityGutterBounds.reduced(pad, pad);
-        g.drawText(headerLabel, inner.removeFromTop(px(norma::core::size::iconSm)), juce::Justification::centredRight, false);
+                                     ? juce::String(activeVelocityReadout)
+                                     : juce::String("Vel");
+        g.drawText(headerLabel, titleCol, juce::Justification::centredLeft, false);
+
+        auto anchoredRow = [&](float anchorY) {
+            const int y = std::clamp(px(anchorY - static_cast<float>(lineH) * 0.5f),
+                                     gutterTop,
+                                     std::max(gutterTop, gutterBot - lineH));
+            return juce::Rectangle<int>(scaleCol.getX(), y, scaleCol.getWidth(), lineH);
+        };
 
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-        g.drawText("127", inner, juce::Justification::topRight, false);
-        g.drawText("64", inner, juce::Justification::centredRight, false);
-        g.drawText("0", inner, juce::Justification::bottomRight, false);
+        g.drawText("127", anchoredRow(topY), juce::Justification::centredRight, false);
+        g.drawText("64", anchoredRow(midY), juce::Justification::centredRight, false);
+        g.drawText("0", anchoredRow(botY), juce::Justification::centredRight, false);
 
         g.setColour(NormaLookAndFeel::colour(theme.line_divider));
         g.fillRect(velocityGutterBounds.getX(), velocityGutterBounds.getY(), velocityGutterBounds.getWidth(), px(norma::core::border::width));
@@ -1502,27 +2002,21 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
     g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
     g.fillRect(area);
 
-    const float padV = norma::core::space::s6;
-    const float topY = static_cast<float>(area.getY()) + padV;
-    const float botY = static_cast<float>(area.getBottom()) - padV;
-    const float spanY = std::max(1.0f, botY - topY);
-
-    // Midpoint (64) and nominal (100) reference lines
-    g.setColour(NormaLookAndFeel::colour(theme.line_divider).withAlpha(0.65f));
-    const float midY = botY - spanY * (static_cast<float>(kMidMidiVelocity) / static_cast<float>(kMaxMidiVelocity));
+    // Midpoint (64) reference hairline (line_divider as-is)
+    g.setColour(NormaLookAndFeel::colour(theme.line_divider));
     g.fillRect(static_cast<float>(area.getX()), midY, static_cast<float>(area.getWidth()), norma::core::border::width);
 
     // Subtle bar lines synchronized with note grid
     const double beatsPerBar = getBeatsPerBar();
     const double firstBarBeat = std::max(0.0, std::floor(scrollXBeats / beatsPerBar) * beatsPerBar);
     const double endBeat = scrollXBeats + static_cast<double>(area.getWidth()) / static_cast<double>(pixelsPerBeat) + beatsPerBar;
-    g.setColour(NormaLookAndFeel::colour(theme.line_divider).withAlpha(0.75f));
+    g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(0.24f));
     for (double b = firstBarBeat; b <= endBeat; b += beatsPerBar) {
         const float x = beatToX(b);
         g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
     }
 
-    // Velocity stems aligned under every note start
+    // Velocity lollipop stems matching Logic velocity spectrum (daw.velocity_*)
     if (auto* clip = targetClip.get()) {
         if (clip->hasValidSequence()) {
             const float stemW = norma::core::space::s2;
@@ -1537,17 +2031,31 @@ void PianoRollComponent::paintVelocityLane(juce::Graphics& g, juce::Rectangle<in
                     continue;
 
                 const bool selected = isNoteSelected(note->state);
+                const bool muted = note->isMute();
                 const float velNorm = std::clamp(static_cast<float>(note->getVelocity()) / static_cast<float>(kMaxMidiVelocity), 0.0f, 1.0f);
                 const float headY = botY - velNorm * spanY;
 
-                const auto stemCol = NormaLookAndFeel::colour(selected ? theme.line_ring : daw.track_midi);
+                const auto stemCol = muted
+                                         ? NormaLookAndFeel::colour(theme.text_disabled)
+                                         : velocityToColour(note->getVelocity(), daw);
                 g.setColour(stemCol);
                 g.fillRect(x - stemW * 0.5f, headY, stemW, std::max(norma::core::border::width, botY - headY));
 
-                g.fillEllipse(x - headR, headY - headR, headD, headD);
-                if (selected) {
-                    g.setColour(NormaLookAndFeel::colour(theme.text_primary));
+                if (muted) {
+                    g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
+                    g.fillEllipse(x - headR, headY - headR, headD, headD);
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.text_disabled));
                     g.drawEllipse(x - headR, headY - headR, headD, headD, norma::core::border::width);
+                } else {
+                    g.fillEllipse(x - headR, headY - headR, headD, headD);
+                    if (selected) {
+                        g.setColour(NormaLookAndFeel::colour(theme.line_ring));
+                        g.drawEllipse(x - headR - norma::core::border::width,
+                                      headY - headR - norma::core::border::width,
+                                      headD + norma::core::space::s2,
+                                      headD + norma::core::space::s2,
+                                      norma::core::border::width);
+                    }
                 }
             }
         }
@@ -1604,11 +2112,12 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     dragStartPos = pos;
     lastDragPos = pos;
     dragMode = DragMode::none;
+    dragMutatedNotes = false;
 
     // 1. Beat Ruler -> scrub playhead
     if (rulerBounds.toFloat().contains(pos)) {
         dragMode = DragMode::rulerScrub;
-        scrubPlayheadAt(pos.x, !event.mods.isAltDown());
+        scrubPlayheadAt(pos.x, !event.mods.isShiftDown());
         return;
     }
 
@@ -1676,27 +2185,74 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
 
         pruneSelection();
         dragSnapshots.clear();
-        if (auto* clip = targetClip.get()) {
+
+        auto* clip = targetClip.get();
+        if (clip != nullptr && clip->hasValidSequence()) {
             auto& seq = clip->getSequence();
-            for (const auto& st : selectedNoteStates) {
-                if (const auto* n = seq.getNoteFor(st)) {
-                    dragSnapshots.push_back({
-                        n->state,
-                        n->getStartBeat().inBeats(),
-                        n->getLengthBeats().inBeats(),
-                        n->getNoteNumber(),
-                        n->getVelocity()
-                    });
+
+            // Alt+Drag on selected notes duplicates them in place (Logic Option+Drag workflow)
+            if (!hitRightEdge && event.mods.isAltDown() && edit != nullptr) {
+                auto& um = edit->getUndoManager();
+                um.beginNewTransaction("Duplicate MIDI Notes");
+                const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+
+                std::vector<NoteSnapshot> origSnaps;
+                origSnaps.reserve(selectedNoteStates.size());
+                for (const auto& st : selectedNoteStates) {
+                    if (const auto* n = seq.getNoteFor(st)) {
+                        origSnaps.push_back({
+                            n->state,
+                            n->getStartBeat().inBeats(),
+                            n->getLengthBeats().inBeats(),
+                            n->getNoteNumber(),
+                            n->getVelocity(),
+                            n->isMute()
+                        });
+                    }
                 }
+
+                clearSelection();
+                for (const auto& snap : origSnaps) {
+                    if (auto* dup = seq.addNote(snap.pitch,
+                                                te::BeatPosition::fromBeats(snap.startBeat),
+                                                te::BeatDuration::fromBeats(snap.lengthBeats),
+                                                snap.velocity,
+                                                0,
+                                                &um)) {
+                        if (snap.muted)
+                            dup->setMute(true, &um);
+                        addToSelection(dup->state);
+                        dragSnapshots.push_back({
+                            dup->state,
+                            snap.startBeat,
+                            snap.lengthBeats,
+                            snap.pitch,
+                            snap.velocity,
+                            snap.muted
+                        });
+                    }
+                }
+                dragMutatedNotes = true;
+            } else {
+                for (const auto& st : selectedNoteStates) {
+                    if (const auto* n = seq.getNoteFor(st)) {
+                        dragSnapshots.push_back({
+                            n->state,
+                            n->getStartBeat().inBeats(),
+                            n->getLengthBeats().inBeats(),
+                            n->getNoteNumber(),
+                            n->getVelocity(),
+                            n->isMute()
+                        });
+                    }
+                }
+                if (edit != nullptr)
+                    edit->getUndoManager().beginNewTransaction(hitRightEdge ? "Resize MIDI Notes" : "Move MIDI Notes");
             }
         }
 
         dragAnchorBeat = xToBeat(pos.x);
         dragAnchorPitch = yToPitch(pos.y);
-
-        if (edit != nullptr) {
-            edit->getUndoManager().beginNewTransaction(hitRightEdge ? "Resize MIDI Notes" : "Move MIDI Notes");
-        }
 
         if (hitRightEdge) {
             dragMode = DragMode::resizeNotes;
@@ -1730,7 +2286,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             break;
 
         case DragMode::rulerScrub:
-            scrubPlayheadAt(pos.x, !event.mods.isAltDown());
+            scrubPlayheadAt(pos.x, !event.mods.isShiftDown());
             break;
 
         case DragMode::pianoKeyPreview: {
@@ -1754,9 +2310,10 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
                 break;
 
+            // Shift bypasses grid snap while dragging (Alt is reserved for duplicate-drag)
             const double rawDeltaBeat = xToBeat(pos.x) - dragAnchorBeat;
             const double step = getGridBeats();
-            const double deltaBeat = event.mods.isAltDown()
+            const double deltaBeat = event.mods.isShiftDown()
                                          ? rawDeltaBeat
                                          : (std::round(rawDeltaBeat / step) * step);
             const int deltaPitch = yToPitch(pos.y) - dragAnchorPitch;
@@ -1789,6 +2346,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
                 lastPreviewPitch = anchorNewPitch;
             }
 
+            dragMutatedNotes = true;
             ensureClipCoversBeat(*clip, maxEndBeat);
             updateScrollBars();
             repaint();
@@ -1802,7 +2360,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
 
             const double rawDeltaBeat = xToBeat(pos.x) - dragAnchorBeat;
             const double step = getGridBeats();
-            const double deltaBeat = event.mods.isAltDown()
+            const double deltaBeat = event.mods.isShiftDown()
                                          ? rawDeltaBeat
                                          : (std::round(rawDeltaBeat / step) * step);
 
@@ -1821,6 +2379,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
                 }
             }
 
+            dragMutatedNotes = true;
             ensureClipCoversBeat(*clip, maxEndBeat);
             updateScrollBars();
             repaint();
@@ -1864,6 +2423,8 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
         lastPreviewPitch = -1;
     }
 
+    const bool didMutate = dragMutatedNotes;
+    dragMutatedNotes = false;
     dragMode = DragMode::none;
     marqueeRect = {};
     dragSnapshots.clear();
@@ -1871,6 +2432,9 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
     activeVelocityReadout = -1;
     velocityDragRespectsSelection = false;
     repaint();
+
+    if (didMutate)
+        notifyNotesChanged();
 }
 
 void PianoRollComponent::mouseDoubleClick(const juce::MouseEvent& event)
@@ -1979,7 +2543,43 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
 
     if (mods.isCommandDown()) {
         if (code == 'A' || code == 'a') {
-            selectAllNotes();
+            selectAll();
+            return true;
+        }
+        if (code == 'C' || code == 'c') {
+            copySelection();
+            return true;
+        }
+        if (code == 'X' || code == 'x') {
+            cutSelection();
+            return true;
+        }
+        if (code == 'V' || code == 'v') {
+            pasteAtPlayhead();
+            return true;
+        }
+        if (code == 'R' || code == 'r') {
+            repeatSelection();
+            return true;
+        }
+        if (code == 'M' || code == 'm') {
+            toggleMuteSelection();
+            return true;
+        }
+        if (code == juce::KeyPress::leftKey) {
+            zoomHorizontal(1.0f / 1.2f);
+            return true;
+        }
+        if (code == juce::KeyPress::rightKey) {
+            zoomHorizontal(1.2f);
+            return true;
+        }
+        if (code == juce::KeyPress::upKey) {
+            zoomVertical(1.2f);
+            return true;
+        }
+        if (code == juce::KeyPress::downKey) {
+            zoomVertical(1.0f / 1.2f);
             return true;
         }
         if (code == '4' && popOutCallback) {
@@ -1993,6 +2593,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
                 else
                     edit->getUndoManager().undo();
                 refreshFromClip();
+                notifyNotesChanged();
             }
             return true;
         }
@@ -2000,6 +2601,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
             if (edit != nullptr) {
                 edit->getUndoManager().redo();
                 refreshFromClip();
+                notifyNotesChanged();
             }
             return true;
         }
@@ -2007,7 +2609,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
     }
 
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey) {
-        deleteSelectedNotes();
+        deleteSelection();
         return true;
     }
 
@@ -2016,6 +2618,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
         return true;
     }
 
+    // Both Up/Down and Alt+Up/Down transpose (Shift = octave)
     if (code == juce::KeyPress::upKey && !selectedNoteStates.empty()) {
         transposeSelectedNotes(mods.isShiftDown() ? kSemitonesPerOctave : 1);
         return true;
@@ -2024,6 +2627,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
         transposeSelectedNotes(mods.isShiftDown() ? -kSemitonesPerOctave : -1);
         return true;
     }
+    // Both Left/Right and Alt+Left/Right nudge by active grid step
     if (code == juce::KeyPress::leftKey && !selectedNoteStates.empty()) {
         nudgeSelectedNotes(-getGridBeats());
         return true;
@@ -2062,8 +2666,10 @@ void PianoRollComponent::timerCallback()
 
 void PianoRollComponent::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
 {
-    if (!suppressListenerRepaint)
+    if (!suppressListenerRepaint) {
         repaint();
+        notifyNotesChanged();
+    }
 }
 
 void PianoRollComponent::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
@@ -2071,6 +2677,7 @@ void PianoRollComponent::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
     if (!suppressListenerRepaint) {
         updateScrollBars();
         repaint();
+        notifyNotesChanged();
     }
 }
 
@@ -2080,13 +2687,16 @@ void PianoRollComponent::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree
         pruneSelection();
         updateScrollBars();
         repaint();
+        notifyNotesChanged();
     }
 }
 
 void PianoRollComponent::valueTreeChildOrderChanged(juce::ValueTree&, int, int)
 {
-    if (!suppressListenerRepaint)
+    if (!suppressListenerRepaint) {
         repaint();
+        notifyNotesChanged();
+    }
 }
 
 void PianoRollComponent::valueTreeRedirected(juce::ValueTree&)
@@ -2095,6 +2705,7 @@ void PianoRollComponent::valueTreeRedirected(juce::ValueTree&)
         pruneSelection();
         updateScrollBars();
         repaint();
+        notifyNotesChanged();
     }
 }
 

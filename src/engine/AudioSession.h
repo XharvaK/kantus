@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_devices/juce_audio_devices.h>
+#include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
@@ -17,11 +18,23 @@ class ProjectController;
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback {
 public:
+    class Listener {
+    public:
+        virtual ~Listener() = default;
+        virtual void onEditReplaced(te::Edit&) {}
+        virtual void onSessionMutated() {}
+    };
+
     explicit AudioSession(bool openHardwareDevices = true);
     ~AudioSession() override;
 
     AudioSession(const AudioSession&) = delete;
     AudioSession& operator=(const AudioSession&) = delete;
+
+    void addListener(Listener* listener);
+    void removeListener(Listener* listener);
+    void notifySessionMutated();
+    std::uint64_t getStateRevision() const noexcept { return stateRevision.load(std::memory_order_acquire); }
 
     te::Engine& getEngine() noexcept { return *engine; }
     te::Edit& getEdit() noexcept { return *edit; }
@@ -51,26 +64,34 @@ public:
     /** Returns true when an ASIO device is currently active. */
     bool isUsingAsio() const noexcept;
 
-    // Transport and session toggles
+    // Transport and session controls
     void togglePlay();
     void stop();
     void rewindToStart();
-    void toggleRecord();
+    void toggleRecord(int preferredTrackIndex = -1);
     void toggleCycle();
     void toggleMetronome();
+    void toggleCountIn();
     void toggleLowLatencyMode();
+    void panicSilence();
+
+    void setBpm(double bpm);
+    void setTimeSignature(int numerator, int denominator);
+    void setPositionBeats(double beats);
+    void setCycleRangeBeats(double startBeat, double endBeat);
 
     bool isPlaying() const;
     bool isRecording() const;
     bool isCycleEnabled() const;
     bool isMetronomeEnabled() const;
+    bool isCountInEnabled() const;
     bool isLowLatencyEnabled() const noexcept { return lowLatencyEnabled.load(std::memory_order_relaxed); }
 
     double getBpm() const;
     void getTimeSignature(int& numerator, int& denominator) const;
     juce::String getBarsBeatsTicksString() const;
 
-    // Track state helpers
+    // Track state helpers (canonical arm/monitor delegated to ProjectController)
     bool isTrackArmed(int trackIndex) const;
     void setTrackArmed(int trackIndex, bool armed);
     bool isTrackMonitoring(int trackIndex) const;
@@ -86,6 +107,12 @@ public:
     /** Reads the live input level (0.0 .. 1.0+). */
     float consumeInputPeak() const noexcept;
 
+    /** Reads the live stereo master bus left peak level (0.0 .. 1.0+). */
+    float getMasterPeakL() const noexcept;
+
+    /** Reads the live stereo master bus right peak level (0.0 .. 1.0+). */
+    float getMasterPeakR() const noexcept;
+
     /** Reads the live hardware output level (0.0 .. 1.0+). */
     float getOutputPeak() const noexcept;
 
@@ -94,7 +121,10 @@ public:
 
 private:
     void configurePreferredHardware();
+    void bindDefaultHardwareInputs();
     void seedStarterProject();
+    void attachMasterLevelClient();
+    void detachMasterLevelClient();
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
@@ -104,10 +134,18 @@ private:
     std::unique_ptr<PluginHostManager> pluginHost;
     std::unique_ptr<ProjectController> projectController;
 
+    juce::ListenerList<Listener> listeners;
+    std::atomic<std::uint64_t> stateRevision { 1 };
+
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
+
+    mutable te::LevelMeasurer::Client masterLevelClient;
+    juce::WeakReference<te::LevelMeasurer> attachedMasterLevels;
+    mutable std::atomic<float> lastMasterPeakL { 0.0f };
+    mutable std::atomic<float> lastMasterPeakR { 0.0f };
 
     std::atomic<bool> lowLatencyEnabled { false };
     std::atomic<int> lastMidiNote { -1 };

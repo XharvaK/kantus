@@ -47,7 +47,7 @@ private:
     float yToDb(float y) const noexcept;
     int hitTestBandNode(juce::Point<float> pos) const noexcept;
 
-    ChannelEqPlugin& eqPlugin;
+    te::SafeSelectable<ChannelEqPlugin> eqPlugin;
     NormaLookAndFeel& laf;
 
     int selectedBand = 0;
@@ -104,7 +104,7 @@ private:
                       double defaultVal,
                       std::function<void(double)> onChange);
 
-    ChannelDynamicsPlugin& dynamicsPlugin;
+    te::SafeSelectable<ChannelDynamicsPlugin> dynamicsPlugin;
     NormaLookAndFeel& laf;
 
     bool updatingControls = false;
@@ -148,7 +148,7 @@ private:
     void timerCallback() override;
     void syncFromPlugin();
 
-    UtilityTunerPlugin& utilityPlugin;
+    te::SafeSelectable<UtilityTunerPlugin> utilityPlugin;
     NormaLookAndFeel& laf;
 
     bool updatingControls = false;
@@ -177,13 +177,17 @@ private:
 
 /**
  * Opens a Norma-styled DialogWindow for Kantus built-in DSP plugins.
+ * Auto-closes safely if the plugin or its track is deleted/undone, applies
+ * Windows 11 native dark titlebar chrome + Kantus icon, and forwards global
+ * transport/undo shortcuts via globalKeyListener.
  * Returns nullptr if plugin is not one of the 3 built-in DSP plugins so callers
- * can fall back to PluginHostManager::openPluginEditorWindow for VST3 plugins.
+ * can fall back to PluginEditorWindowManager for VST3 plugins.
  */
 std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     te::Plugin& plugin,
     NormaLookAndFeel& laf,
     juce::Component* anchor,
-    std::function<void()> onClose);
+    std::function<void()> onClose,
+    juce::KeyListener* globalKeyListener = nullptr);
 
 } // namespace kantus

@@ -1,10 +1,20 @@
 #include "ui/NormaLookAndFeel.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace kantus {
 
 namespace {
+
 constexpr const char* kUiFontName = "Segoe UI";
 constexpr const char* kMonoFontName = "Cascadia Mono";
+
+int px(float v) noexcept
+{
+    return static_cast<int>(std::lround(v));
+}
+
 } // namespace
 
 NormaLookAndFeel::NormaLookAndFeel(const norma::kantus::ThemeColors& t,
@@ -40,12 +50,13 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::ComboBox::arrowColourId, colour(themeColors.text_secondary));
     setColour(juce::PopupMenu::backgroundColourId, colour(themeColors.surface_overlay));
     setColour(juce::PopupMenu::textColourId, colour(themeColors.text_primary));
-    setColour(juce::PopupMenu::highlightedBackgroundColourId, colour(themeColors.state_selected));
-    setColour(juce::PopupMenu::highlightedTextColourId, colour(themeColors.text_primary));
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, colour(themeColors.accent_fill));
+    setColour(juce::PopupMenu::highlightedTextColourId, colour(themeColors.accent_onFill));
     setColour(juce::Slider::backgroundColourId, colour(themeColors.surface_sunken));
     setColour(juce::Slider::trackColourId, colour(themeColors.accent_fill));
     setColour(juce::Slider::thumbColourId, colour(themeColors.solid_fill));
-    setColour(juce::ListBox::backgroundColourId, colour(themeColors.surface_chrome));
+    setColour(juce::ListBox::backgroundColourId, colour(themeColors.surface_sunken));
+    setColour(juce::ListBox::outlineColourId, colour(themeColors.line_divider));
     setColour(juce::ListBox::textColourId, colour(themeColors.text_primary));
     setColour(juce::ScrollBar::thumbColourId, colour(themeColors.line_edge));
     setColour(juce::TextEditor::backgroundColourId, colour(themeColors.surface_sunken));
@@ -82,7 +93,8 @@ void NormaLookAndFeel::drawButtonBackground(juce::Graphics& g,
     g.setColour(baseFill);
     g.fillRoundedRectangle(bounds, r);
 
-    if (shouldDrawButtonAsDown || isOn) {
+    // Only apply selection wash on active press so semantic buttonOnColourId fills stay crisp
+    if (shouldDrawButtonAsDown) {
         g.setColour(colour(themeColors.state_selected));
         g.fillRoundedRectangle(bounds, r);
     } else if (shouldDrawButtonAsHighlighted) {
@@ -90,11 +102,12 @@ void NormaLookAndFeel::drawButtonBackground(juce::Graphics& g,
         g.fillRoundedRectangle(bounds, r);
     }
 
-    const juce::Colour edge = button.hasKeyboardFocus(true)
+    const bool hasFocus = button.hasKeyboardFocus(true);
+    const juce::Colour edge = hasFocus
                                   ? colour(themeColors.line_ring)
                                   : colour(themeColors.line_edge).withAlpha(isOn ? 0.9f : 0.45f);
     g.setColour(edge);
-    g.drawRoundedRectangle(bounds, r, button.hasKeyboardFocus(true) ? norma::core::focus::width : norma::core::border::width);
+    g.drawRoundedRectangle(bounds, r, hasFocus ? norma::core::focus::width : norma::core::border::width);
 }
 
 void NormaLookAndFeel::drawButtonText(juce::Graphics& g,
@@ -105,15 +118,17 @@ void NormaLookAndFeel::drawButtonText(juce::Graphics& g,
     const bool isOn = button.getToggleState();
     const juce::Colour fg = !button.isEnabled()
                                 ? colour(themeColors.text_disabled)
-                                : (shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown || isOn
-                                       ? colour(themeColors.text_primary)
-                                       : button.findColour(juce::TextButton::textColourOffId));
+                                : (isOn
+                                       ? button.findColour(juce::TextButton::textColourOnId)
+                                       : ((shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown)
+                                              ? colour(themeColors.text_primary)
+                                              : button.findColour(juce::TextButton::textColourOffId)));
     g.setColour(fg);
     g.setFont(getTextButtonFont(button, button.getHeight()));
     g.drawFittedText(button.getButtonText(),
-                       button.getLocalBounds().reduced(static_cast<int>(norma::core::space::s6), 0),
-                       juce::Justification::centred,
-                       1);
+                     button.getLocalBounds().reduced(px(norma::core::space::s6), 0),
+                     juce::Justification::centred,
+                     1);
 }
 
 void NormaLookAndFeel::drawToggleButton(juce::Graphics& g,
@@ -146,17 +161,21 @@ void NormaLookAndFeel::drawToggleButton(juce::Graphics& g,
         const auto tickBounds = boxRect.reduced(norma::core::space::s4);
         juce::Path tick;
         tick.startNewSubPath(tickBounds.getX(), tickBounds.getCentreY());
-        tick.lineTo(tickBounds.getCentreX() - 1.0f, tickBounds.getBottom());
+        tick.lineTo(tickBounds.getCentreX() - norma::core::border::width, tickBounds.getBottom());
         tick.lineTo(tickBounds.getRight(), tickBounds.getY());
         g.setColour(colour(themeColors.accent_onFill));
-        g.strokePath(tick, juce::PathStrokeType(1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath(tick, juce::PathStrokeType(norma::core::focus::width,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
     }
 
-    g.setColour(colour((shouldDrawButtonAsHighlighted || button.getToggleState())
-                           ? themeColors.text_primary
-                           : themeColors.text_secondary));
+    g.setColour(colour(!button.isEnabled()
+                           ? themeColors.text_disabled
+                           : ((shouldDrawButtonAsHighlighted || button.getToggleState())
+                                  ? themeColors.text_primary
+                                  : themeColors.text_secondary)));
     g.setFont(makeFont(norma::core::text::label));
-    auto textRect = bounds.withTrimmedLeft(boxRect.getRight() + norma::core::space::s8);
+    const auto textRect = bounds.withTrimmedLeft(boxRect.getRight() + norma::core::space::s8);
     g.drawFittedText(button.getButtonText(), textRect.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
@@ -170,33 +189,106 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
 {
     const bool isVertical = (style == juce::Slider::LinearVertical);
     const auto area = juce::Rectangle<int>(x, y, width, height).toFloat();
+    const bool enabled = slider.isEnabled();
+    const bool active = slider.isMouseOverOrDragging();
+    const bool dragging = slider.isMouseButtonDown();
 
     if (isVertical) {
+        const float capW = std::clamp(area.getWidth() - norma::core::space::s2,
+                                      norma::core::space::s8,
+                                      norma::core::space::s16);
+        const float capH = std::min(norma::core::space::s20,
+                                    std::max(norma::core::space::s8, area.getHeight() * 0.25f));
+        const float halfCapH = capH * 0.5f;
+
+        // Recessed hardware fader slot
         const float trackW = norma::core::space::s4;
         const auto track = juce::Rectangle<float>(area.getCentreX() - trackW * 0.5f,
-                                                  area.getY(),
+                                                  area.getY() + norma::core::space::s2,
                                                   trackW,
-                                                  area.getHeight());
+                                                  std::max(norma::core::space::s4, area.getHeight() - norma::core::space::s4));
         g.setColour(colour(themeColors.surface_sunken));
         g.fillRoundedRectangle(track, norma::core::radius::xs);
-        g.setColour(colour(themeColors.line_edge).withAlpha(0.45f));
-        g.drawRoundedRectangle(track, norma::core::radius::xs, norma::core::border::width);
+        g.setColour(colour(themeColors.line_divider));
+        g.drawRoundedRectangle(track.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::xs,
+                               norma::core::border::width);
 
-        const float thumbY = std::clamp(sliderPos, track.getY() + norma::core::space::s4, track.getBottom() - norma::core::space::s4);
-        const auto activeFill = track.withTop(thumbY);
-        g.setColour(colour(themeColors.accent_fill));
-        g.fillRoundedRectangle(activeFill, norma::core::radius::xs);
+        // Subtle unity (0.0 dB) tick marks flanking the recessed slot
+        double unityVal = 0.0;
+        bool hasUnityMark = false;
+        const double minV = slider.getMinimum();
+        const double maxV = slider.getMaximum();
+        if (slider.isDoubleClickReturnEnabled()) {
+            const double retVal = slider.getDoubleClickReturnValue();
+            if (retVal > minV && retVal < maxV) {
+                unityVal = retVal;
+                hasUnityMark = true;
+            }
+        }
+        if (!hasUnityMark && minV < 0.0 && maxV > 0.0) {
+            unityVal = 0.0;
+            hasUnityMark = true;
+        }
+        if (hasUnityMark) {
+            const float unityProp = static_cast<float>(std::clamp(slider.valueToProportionOfLength(unityVal), 0.0, 1.0));
+            const float travelTop = area.getY() + halfCapH;
+            const float travelBot = area.getBottom() - halfCapH;
+            const float unityY = travelBot - unityProp * std::max(0.0f, travelBot - travelTop);
+            const float tickLen = norma::core::space::s4;
+            g.setColour(colour(themeColors.line_edge).withAlpha(0.55f));
+            g.fillRect(track.getX() - tickLen - norma::core::border::width,
+                       unityY - norma::core::border::width * 0.5f,
+                       tickLen,
+                       norma::core::border::width);
+            g.fillRect(track.getRight() + norma::core::border::width,
+                       unityY - norma::core::border::width * 0.5f,
+                       tickLen,
+                       norma::core::border::width);
+        }
 
-        const auto cap = juce::Rectangle<float>(area.getCentreX() - norma::core::space::s12 * 0.7f,
-                                                thumbY - norma::core::space::s4,
-                                                norma::core::space::s12 * 1.4f,
-                                                norma::core::space::s8);
-        g.setColour(colour(themeColors.surface_raised));
+        // Sculpted Logic-style tall beveled vertical fader cap
+        const float thumbY = std::clamp(sliderPos, area.getY() + halfCapH, area.getBottom() - halfCapH);
+        const auto cap = juce::Rectangle<float>(area.getCentreX() - capW * 0.5f,
+                                                thumbY - halfCapH,
+                                                capW,
+                                                capH);
+
+        g.setColour(colour(enabled ? themeColors.surface_raised : themeColors.surface_chrome));
         g.fillRoundedRectangle(cap, norma::core::radius::xs);
-        g.setColour(colour(slider.isMouseOverOrDragging() ? themeColors.text_primary : themeColors.line_edge));
-        g.drawRoundedRectangle(cap, norma::core::radius::xs, norma::core::border::width);
-        g.setColour(colour(themeColors.text_primary));
-        g.fillRect(cap.getX() + norma::core::space::s2, cap.getCentreY() - 0.5f, cap.getWidth() - norma::core::space::s4, 1.0f);
+
+        // Subtle top sheen and bottom shadow for sculpted bevel
+        const float bevelH = std::max(norma::core::space::s2, capH * 0.25f);
+        g.setColour(colour(themeColors.state_hover));
+        g.fillRoundedRectangle(cap.withHeight(bevelH), norma::core::radius::xs);
+        g.setColour(colour(themeColors.surface_sunken).withAlpha(0.45f));
+        g.fillRoundedRectangle(cap.withTop(cap.getBottom() - bevelH), norma::core::radius::xs);
+
+        // Recessed center grip line
+        const float gripInset = norma::core::space::s2;
+        const float gripW = std::max(norma::core::space::s4, cap.getWidth() - gripInset * 2.0f);
+        g.setColour(colour(themeColors.surface_sunken));
+        g.fillRect(cap.getX() + gripInset,
+                   cap.getCentreY() - norma::core::space::s2 * 0.5f,
+                   gripW,
+                   norma::core::space::s2);
+        g.setColour(colour(enabled ? themeColors.text_primary : themeColors.text_disabled));
+        g.fillRect(cap.getX() + gripInset,
+                   cap.getCentreY() - norma::core::border::width * 0.5f,
+                   gripW,
+                   norma::core::border::width);
+
+        // Outer rim with hover/drag/focus highlight
+        const bool showRing = dragging || slider.hasKeyboardFocus(true);
+        const juce::Colour capRim = showRing
+                                        ? colour(themeColors.line_ring)
+                                        : (active
+                                               ? colour(themeColors.text_primary)
+                                               : colour(themeColors.line_edge).withAlpha(0.75f));
+        g.setColour(capRim);
+        g.drawRoundedRectangle(cap.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::xs,
+                               showRing ? norma::core::focus::width : norma::core::border::width);
     } else {
         const float trackH = norma::core::space::s4;
         const auto track = juce::Rectangle<float>(area.getX(),
@@ -205,19 +297,169 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
                                                   trackH);
         g.setColour(colour(themeColors.surface_sunken));
         g.fillRoundedRectangle(track, norma::core::radius::xs);
+        g.setColour(colour(themeColors.line_divider));
+        g.drawRoundedRectangle(track.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::xs,
+                               norma::core::border::width);
 
-        const float thumbX = std::clamp(sliderPos, track.getX() + norma::core::space::s2, track.getRight() - norma::core::space::s2);
-        const auto activeFill = track.withRight(thumbX);
-        g.setColour(colour(themeColors.accent_fill));
-        g.fillRoundedRectangle(activeFill, norma::core::radius::xs);
+        const float thumbX = std::clamp(sliderPos,
+                                        track.getX() + norma::core::space::s2,
+                                        track.getRight() - norma::core::space::s2);
+
+        const bool isBipolar = (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0);
+        const juce::Colour fillCol = colour(enabled ? themeColors.accent_fill : themeColors.text_disabled);
+
+        if (isBipolar) {
+            const float zeroProp = static_cast<float>(std::clamp(slider.valueToProportionOfLength(0.0), 0.0, 1.0));
+            const float zeroX = track.getX() + zeroProp * track.getWidth();
+            const float fillLeft = std::min(zeroX, thumbX);
+            const float fillRight = std::max(zeroX, thumbX);
+            if (fillRight - fillLeft > norma::core::border::width * 0.5f) {
+                g.setColour(fillCol);
+                g.fillRoundedRectangle(juce::Rectangle<float>(fillLeft, track.getY(), fillRight - fillLeft, track.getHeight()),
+                                       norma::core::radius::xs);
+            }
+            // Center zero-origin notch
+            g.setColour(colour(themeColors.line_edge).withAlpha(0.65f));
+            g.fillRect(zeroX - norma::core::border::width * 0.5f,
+                       area.getCentreY() - norma::core::space::s4,
+                       norma::core::border::width,
+                       norma::core::space::s8);
+        } else {
+            const auto activeFill = track.withRight(thumbX);
+            if (activeFill.getWidth() > norma::core::border::width * 0.5f) {
+                g.setColour(fillCol);
+                g.fillRoundedRectangle(activeFill, norma::core::radius::xs);
+            }
+        }
 
         const auto cap = juce::Rectangle<float>(thumbX - norma::core::space::s4,
                                                 area.getCentreY() - norma::core::space::s6,
                                                 norma::core::space::s8,
                                                 norma::core::space::s12);
-        g.setColour(colour(themeColors.solid_fill));
+        g.setColour(colour(enabled ? themeColors.solid_fill : themeColors.text_disabled));
         g.fillRoundedRectangle(cap, norma::core::radius::xs);
+
+        if (active || slider.hasKeyboardFocus(true)) {
+            g.setColour(colour(dragging || slider.hasKeyboardFocus(true)
+                                   ? themeColors.line_ring
+                                   : themeColors.accent_text));
+            g.drawRoundedRectangle(cap.reduced(norma::core::border::width * 0.5f),
+                                   norma::core::radius::xs,
+                                   norma::core::border::width);
+        }
     }
+}
+
+void NormaLookAndFeel::drawRotarySlider(juce::Graphics& g,
+                                        int x, int y, int width, int height,
+                                        float sliderPosProportional,
+                                        float rotaryStartAngle,
+                                        float rotaryEndAngle,
+                                        juce::Slider& slider)
+{
+    const float side = std::min(static_cast<float>(width), static_cast<float>(height));
+    if (side <= norma::core::space::s4)
+        return;
+
+    const float cx = static_cast<float>(x) + static_cast<float>(width) * 0.5f;
+    const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+
+    const float arcStroke = norma::core::focus::width;
+    const float arcRadius = std::max(norma::core::space::s4, side * 0.5f - arcStroke);
+    const float bodyRadius = std::max(norma::core::space::s4, arcRadius - norma::core::space::s2 - norma::core::border::width);
+
+    const bool enabled = slider.isEnabled();
+    const bool hovered = slider.isMouseOver();
+    const bool dragging = slider.isMouseButtonDown();
+    const bool isBipolar = (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0);
+
+    const float clampedProp = std::clamp(sliderPosProportional, 0.0f, 1.0f);
+    const float angleSpan = rotaryEndAngle - rotaryStartAngle;
+    const float currentAngle = rotaryStartAngle + clampedProp * angleSpan;
+
+    // Outer recessed arc track
+    juce::Path trackArc;
+    trackArc.addCentredArc(cx, cy, arcRadius, arcRadius, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+    g.setColour(colour(themeColors.surface_sunken));
+    g.strokePath(trackArc, juce::PathStrokeType(arcStroke,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+
+    // Active value sweep arc (bipolar from 12 o'clock vs unipolar from start)
+    if (isBipolar) {
+        const float zeroProp = static_cast<float>(std::clamp(slider.valueToProportionOfLength(0.0), 0.0, 1.0));
+        const float zeroAngle = rotaryStartAngle + zeroProp * angleSpan;
+
+        // Center tick notch at 12 o'clock
+        const float tickInner = arcRadius - norma::core::space::s2 * 0.5f;
+        const float tickOuter = arcRadius + norma::core::space::s2 * 0.5f;
+        const float sx = std::sin(zeroAngle);
+        const float sy = -std::cos(zeroAngle);
+        g.setColour(colour(themeColors.line_edge).withAlpha(0.8f));
+        g.drawLine(cx + sx * tickInner, cy + sy * tickInner,
+                   cx + sx * tickOuter, cy + sy * tickOuter,
+                   norma::core::border::width);
+
+        if (std::abs(currentAngle - zeroAngle) > 0.01f) {
+            juce::Path valueArc;
+            valueArc.addCentredArc(cx, cy, arcRadius, arcRadius, 0.0f,
+                                   std::min(zeroAngle, currentAngle),
+                                   std::max(zeroAngle, currentAngle),
+                                   true);
+            g.setColour(colour(enabled ? themeColors.accent_text : themeColors.text_disabled));
+            g.strokePath(valueArc, juce::PathStrokeType(arcStroke,
+                                                        juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
+        }
+    } else if (clampedProp > 0.005f) {
+        juce::Path valueArc;
+        valueArc.addCentredArc(cx, cy, arcRadius, arcRadius, 0.0f, rotaryStartAngle, currentAngle, true);
+        g.setColour(colour(enabled ? dawColors.send : themeColors.text_disabled));
+        g.strokePath(valueArc, juce::PathStrokeType(arcStroke,
+                                                    juce::PathStrokeType::curved,
+                                                    juce::PathStrokeType::rounded));
+    }
+
+    // Recessed circular dial well + raised inner cap
+    const auto wellRect = juce::Rectangle<float>(cx - bodyRadius - norma::core::border::width,
+                                                 cy - bodyRadius - norma::core::border::width,
+                                                 (bodyRadius + norma::core::border::width) * 2.0f,
+                                                 (bodyRadius + norma::core::border::width) * 2.0f);
+    g.setColour(colour(themeColors.surface_sunken));
+    g.fillEllipse(wellRect);
+
+    const auto dialRect = juce::Rectangle<float>(cx - bodyRadius,
+                                                 cy - bodyRadius,
+                                                 bodyRadius * 2.0f,
+                                                 bodyRadius * 2.0f);
+    g.setColour(colour(enabled ? themeColors.surface_raised : themeColors.surface_chrome));
+    g.fillEllipse(dialRect);
+
+    // Crisp rim highlight on hover/drag/focus
+    const bool hasFocus = slider.hasKeyboardFocus(true);
+    const juce::Colour rimCol = (dragging || hasFocus)
+                                    ? colour(themeColors.accent_text)
+                                    : (hovered
+                                           ? colour(themeColors.text_primary)
+                                           : colour(themeColors.line_edge).withAlpha(0.75f));
+    g.setColour(rimCol);
+    g.drawEllipse(dialRect.reduced(norma::core::border::width * 0.5f),
+                  hasFocus ? norma::core::focus::width : norma::core::border::width);
+
+    // Crisp radial indicator needle from center toward outer rim
+    const float nx = std::sin(currentAngle);
+    const float ny = -std::cos(currentAngle);
+    const float r0 = bodyRadius * 0.24f;
+    const float r1 = bodyRadius * 0.84f;
+    juce::Path needle;
+    needle.startNewSubPath(cx + nx * r0, cy + ny * r0);
+    needle.lineTo(cx + nx * r1, cy + ny * r1);
+
+    g.setColour(colour(enabled ? themeColors.text_primary : themeColors.text_disabled));
+    g.strokePath(needle, juce::PathStrokeType(norma::core::focus::width,
+                                              juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
 }
 
 void NormaLookAndFeel::drawComboBox(juce::Graphics& g,
@@ -238,18 +480,93 @@ void NormaLookAndFeel::drawComboBox(juce::Graphics& g,
         g.fillRoundedRectangle(bounds, norma::core::radius::sm);
     }
 
-    g.setColour(colour(box.hasKeyboardFocus(true) ? themeColors.line_ring : themeColors.line_edge));
-    g.drawRoundedRectangle(bounds, norma::core::radius::sm, norma::core::border::width);
+    const bool hasFocus = box.hasKeyboardFocus(true);
+    g.setColour(colour(hasFocus ? themeColors.line_ring : themeColors.line_edge));
+    g.drawRoundedRectangle(bounds, norma::core::radius::sm,
+                           hasFocus ? norma::core::focus::width : norma::core::border::width);
 
     const auto arrowZone = juce::Rectangle<int>(buttonX, buttonY, buttonW, buttonH).toFloat().reduced(norma::core::space::s6);
-    juce::Path p;
+    const float halfW = std::min(norma::core::space::s4, arrowZone.getWidth() * 0.35f);
+    const float halfH = std::min(norma::core::space::s2, arrowZone.getHeight() * 0.25f);
     const float cx = arrowZone.getCentreX();
     const float cy = arrowZone.getCentreY();
-    p.startNewSubPath(cx - 3.5f, cy - 1.5f);
-    p.lineTo(cx, cy + 2.5f);
-    p.lineTo(cx + 3.5f, cy - 1.5f);
-    g.setColour(colour(themeColors.text_secondary));
-    g.strokePath(p, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    juce::Path p;
+    p.startNewSubPath(cx - halfW, cy - halfH);
+    p.lineTo(cx, cy + halfH);
+    p.lineTo(cx + halfW, cy - halfH);
+    g.setColour(colour(box.isEnabled() ? themeColors.text_secondary : themeColors.text_disabled));
+    g.strokePath(p, juce::PathStrokeType(norma::core::border::width + norma::core::focus::offset * 0.5f,
+                                         juce::PathStrokeType::curved,
+                                         juce::PathStrokeType::rounded));
+}
+
+juce::Font NormaLookAndFeel::getComboBoxFont(juce::ComboBox&)
+{
+    return makeFont(norma::core::text::label);
+}
+
+void NormaLookAndFeel::drawMenuBarBackground(juce::Graphics& g,
+                                             int width, int height,
+                                             bool /*isMouseOverBar*/,
+                                             juce::MenuBarComponent&)
+{
+    g.fillAll(colour(themeColors.surface_chrome));
+    g.setColour(colour(themeColors.line_divider));
+    g.fillRect(0.0f,
+               static_cast<float>(height) - norma::core::border::width,
+               static_cast<float>(width),
+               norma::core::border::width);
+}
+
+void NormaLookAndFeel::drawMenuBarItem(juce::Graphics& g,
+                                       int width, int height,
+                                       int itemIndex,
+                                       const juce::String& itemText,
+                                       bool isMouseOverItem,
+                                       bool isMenuOpen,
+                                       bool /*isMouseOverBar*/,
+                                       juce::MenuBarComponent& menuBar)
+{
+    const auto pill = juce::Rectangle<int>(0, 0, width, height).toFloat().reduced(norma::core::space::s2, norma::core::space::s2);
+
+    if (isMenuOpen) {
+        g.setColour(colour(themeColors.accent_fill));
+        g.fillRoundedRectangle(pill, norma::core::radius::xs);
+    } else if (isMouseOverItem) {
+        g.setColour(colour(themeColors.state_selected));
+        g.fillRoundedRectangle(pill, norma::core::radius::xs);
+    }
+
+    const std::uint32_t fgToken = isMenuOpen
+                                      ? themeColors.accent_onFill
+                                      : (isMouseOverItem ? themeColors.text_primary : themeColors.text_secondary);
+    g.setColour(colour(fgToken));
+    g.setFont(getMenuBarFont(menuBar, itemIndex, itemText));
+    g.drawFittedText(itemText,
+                     juce::Rectangle<int>(0, 0, width, height),
+                     juce::Justification::centred,
+                     1);
+}
+
+juce::Font NormaLookAndFeel::getMenuBarFont(juce::MenuBarComponent&,
+                                            int /*itemIndex*/,
+                                            const juce::String& /*itemText*/)
+{
+    return makeFont(norma::core::text::label);
+}
+
+int NormaLookAndFeel::getMenuBarItemWidth(juce::MenuBarComponent& menuBar,
+                                          int itemIndex,
+                                          const juce::String& itemText)
+{
+    const auto font = getMenuBarFont(menuBar, itemIndex, itemText);
+    return juce::GlyphArrangement::getStringWidthInt(font, itemText) + px(norma::core::space::s20);
+}
+
+int NormaLookAndFeel::getDefaultMenuBarHeight()
+{
+    return px(norma::core::size::controlMd);
 }
 
 void NormaLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int height)
@@ -257,8 +574,146 @@ void NormaLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int
     const auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat();
     g.setColour(colour(themeColors.surface_overlay));
     g.fillRoundedRectangle(bounds, norma::core::radius::md);
-    g.setColour(colour(themeColors.line_edge));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), norma::core::radius::md, norma::core::border::width);
+    g.setColour(colour(themeColors.line_edge).withAlpha(0.6f));
+    g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::md,
+                           norma::core::border::width);
+}
+
+void NormaLookAndFeel::drawPopupMenuItem(juce::Graphics& g,
+                                         const juce::Rectangle<int>& area,
+                                         bool isSeparator,
+                                         bool isActive,
+                                         bool isHighlighted,
+                                         bool isTicked,
+                                         bool hasSubMenu,
+                                         const juce::String& text,
+                                         const juce::String& shortcutKeyText,
+                                         const juce::Drawable* icon,
+                                         const juce::Colour* textColourToUse)
+{
+    if (isSeparator) {
+        const auto sep = area.toFloat().reduced(norma::core::space::s8, 0.0f);
+        g.setColour(colour(themeColors.line_divider));
+        g.fillRect(sep.getX(),
+                   sep.getCentreY() - norma::core::border::width * 0.5f,
+                   sep.getWidth(),
+                   norma::core::border::width);
+        return;
+    }
+
+    auto row = area.reduced(px(norma::core::space::s4), px(norma::core::border::width));
+
+    if (isHighlighted && isActive) {
+        g.setColour(colour(themeColors.accent_fill));
+        g.fillRoundedRectangle(row.toFloat(), norma::core::radius::xs);
+    }
+
+    const juce::Colour fg = !isActive
+                                ? colour(themeColors.text_disabled)
+                                : (isHighlighted
+                                       ? colour(themeColors.accent_onFill)
+                                       : (textColourToUse != nullptr
+                                              ? *textColourToUse
+                                              : colour(themeColors.text_primary)));
+
+    auto content = row.reduced(px(norma::core::space::s6), 0);
+
+    // Left icon / checkmark column
+    const auto iconCol = content.removeFromLeft(px(norma::core::space::s20));
+    if (icon != nullptr) {
+        const auto iconBox = iconCol.toFloat().withSizeKeepingCentre(norma::core::size::iconSm,
+                                                                     norma::core::size::iconSm);
+        icon->drawWithin(g, iconBox, juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize,
+                         isActive ? 1.0f : 0.45f);
+    } else if (isTicked) {
+        const auto tickBox = iconCol.toFloat().withSizeKeepingCentre(norma::core::space::s12,
+                                                                     norma::core::space::s8);
+        juce::Path tick;
+        tick.startNewSubPath(tickBox.getX() + tickBox.getWidth() * 0.12f, tickBox.getCentreY());
+        tick.lineTo(tickBox.getX() + tickBox.getWidth() * 0.40f, tickBox.getBottom());
+        tick.lineTo(tickBox.getRight() - tickBox.getWidth() * 0.08f, tickBox.getY());
+        g.setColour(fg);
+        g.strokePath(tick, juce::PathStrokeType(norma::core::focus::width,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+    }
+
+    // Right submenu chevron column
+    if (hasSubMenu) {
+        const auto arrowCol = content.removeFromRight(px(norma::core::space::s16)).toFloat();
+        const float halfW = norma::core::space::s2;
+        const float halfH = norma::core::space::s4;
+        const float cx = arrowCol.getCentreX();
+        const float cy = arrowCol.getCentreY();
+        juce::Path chevron;
+        chevron.startNewSubPath(cx - halfW, cy - halfH);
+        chevron.lineTo(cx + halfW, cy);
+        chevron.lineTo(cx - halfW, cy + halfH);
+        g.setColour(fg);
+        g.strokePath(chevron, juce::PathStrokeType(norma::core::border::width + norma::core::focus::offset * 0.5f,
+                                                   juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
+    }
+
+    // Right-aligned tabular shortcut text
+    if (shortcutKeyText.isNotEmpty()) {
+        const auto shortcutFont = makeFont(norma::core::text::meta, true);
+        const int shortcutW = juce::GlyphArrangement::getStringWidthInt(shortcutFont, shortcutKeyText)
+                              + px(norma::core::space::s8);
+        const auto shortcutArea = content.removeFromRight(shortcutW);
+        content.removeFromRight(px(norma::core::space::s8));
+
+        const juce::Colour shortcutFg = !isActive
+                                            ? colour(themeColors.text_disabled)
+                                            : (isHighlighted
+                                                   ? colour(themeColors.accent_onFill)
+                                                   : colour(themeColors.text_tertiary));
+        g.setColour(shortcutFg);
+        g.setFont(shortcutFont);
+        g.drawFittedText(shortcutKeyText, shortcutArea, juce::Justification::centredRight, 1);
+    }
+
+    // Main label text
+    g.setColour(fg);
+    g.setFont(getPopupMenuFont());
+    g.drawFittedText(text, content, juce::Justification::centredLeft, 1);
+}
+
+void NormaLookAndFeel::drawPopupMenuSectionHeader(juce::Graphics& g,
+                                                  const juce::Rectangle<int>& area,
+                                                  const juce::String& sectionName)
+{
+    g.setColour(colour(themeColors.text_tertiary));
+    g.setFont(makeFont(norma::core::text::meta));
+    g.drawFittedText(sectionName.toUpperCase(),
+                     area.reduced(px(norma::core::space::s12), 0),
+                     juce::Justification::centredLeft,
+                     1);
+}
+
+juce::Font NormaLookAndFeel::getPopupMenuFont()
+{
+    return makeFont(norma::core::text::label);
+}
+
+void NormaLookAndFeel::getIdealPopupMenuItemSize(const juce::String& text,
+                                                 bool isSeparator,
+                                                 int standardMenuItemHeight,
+                                                 int& idealWidth,
+                                                 int& idealHeight)
+{
+    if (isSeparator) {
+        idealWidth = px(norma::core::space::s48);
+        idealHeight = px(norma::core::space::s8);
+        return;
+    }
+
+    const auto font = getPopupMenuFont();
+    const int minItemH = px(norma::core::size::controlMd);
+    idealHeight = std::max(standardMenuItemHeight, minItemH);
+    idealWidth = juce::GlyphArrangement::getStringWidthInt(font, text)
+                 + px(norma::core::space::s48 + norma::core::space::s20);
 }
 
 void NormaLookAndFeel::drawScrollbar(juce::Graphics& g,
@@ -273,9 +728,9 @@ void NormaLookAndFeel::drawScrollbar(juce::Graphics& g,
     if (thumbSize <= 0)
         return;
 
-    auto thumb = isScrollbarVertical
-                     ? juce::Rectangle<int>(x, thumbStartPosition, width, thumbSize).reduced(static_cast<int>(norma::core::space::s2), 0)
-                     : juce::Rectangle<int>(thumbStartPosition, y, thumbSize, height).reduced(0, static_cast<int>(norma::core::space::s2));
+    const auto thumb = isScrollbarVertical
+                           ? juce::Rectangle<int>(x, thumbStartPosition, width, thumbSize).reduced(px(norma::core::space::s2), 0)
+                           : juce::Rectangle<int>(thumbStartPosition, y, thumbSize, height).reduced(0, px(norma::core::space::s2));
 
     const float alpha = isMouseDown ? 0.9f : (isMouseOver ? 0.7f : 0.45f);
     g.setColour(colour(themeColors.line_edge).withAlpha(alpha));

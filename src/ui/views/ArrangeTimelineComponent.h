@@ -36,6 +36,7 @@ public:
     std::function<void(int)> onTrackSelected;
     std::function<void(te::Clip*)> onClipDoubleClicked;
     std::function<void()> onEditChanged;
+    std::function<void()> onTrackValueChanged;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
@@ -51,11 +52,31 @@ public:
     void setSnapDivisionBeats(double beats);
     double getSnapDivisionBeats() const noexcept { return snapDivisionBeats; }
 
+    void cancelActiveDrag();
     void zoomToSelection();
     void splitAtPlayhead();
     void refreshFromEdit();
     void setTrackInputPeak(int trackIndex, float peak);
     void setEdit(te::Edit& newEdit);
+
+    // Logic Pro editing & menu commands
+    void copySelection();
+    void cutSelection();
+    void pasteAtPlayhead();
+    void duplicateSelection();
+    void repeatSelection();
+    void deleteSelection();
+    void selectAllClips();
+    void toggleLoopSelection();
+    void toggleMuteSelection();
+    void joinSelection();
+    void setCycleToSelection();
+    void nudgeSelection(double beats);
+    void stepPlayheadByBars(int barDelta);
+    void zoomHorizontal(double factor);
+    void zoomVertical(int pxDelta);
+    void toggleSelectedTrackMute();
+    void toggleSelectedTrackSolo();
 
     // juce::Component overrides
     void paint(juce::Graphics& g) override;
@@ -67,7 +88,9 @@ public:
     void mouseUp(const juce::MouseEvent& event) override;
     void mouseDoubleClick(const juce::MouseEvent& event) override;
     void mouseMove(const juce::MouseEvent& event) override;
+    void mouseExit(const juce::MouseEvent& event) override;
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+    void modifierKeysChanged(const juce::ModifierKeys& modifiers) override;
 
 private:
     enum class RowKind { audioTrack, folderStack, takeLane };
@@ -82,6 +105,8 @@ private:
         int height = 0;
     };
 
+    class DisclosureButton;
+
     struct HeaderWidgets {
         te::EditItemID trackId;
         bool isFolder = false;
@@ -89,9 +114,28 @@ private:
         juce::TextButton monitorBtn { "I" };
         juce::TextButton muteBtn { "M" };
         juce::TextButton soloBtn { "S" };
-        juce::TextButton discloseBtn { ">" };
+        std::unique_ptr<DisclosureButton> discloseBtn;
         juce::TextButton flattenBtn { "Flatten" };
         juce::Slider volumeSlider;
+
+        // Cached control state to avoid redundant JUCE widget updates in timerCallback
+        bool syncedOnce = false;
+        bool cachedMuted = false;
+        bool cachedSolo = false;
+        bool cachedArmed = false;
+        bool cachedMonitoring = false;
+        bool cachedExpanded = false;
+        bool cachedHasTakes = false;
+        float cachedVolumePos = -1.0f;
+    };
+
+    struct TrackMeterBinding {
+        te::EditItemID trackId;
+        juce::WeakReference<te::LevelMeasurer> measurer;
+        std::unique_ptr<te::LevelMeasurer::Client> client;
+        float peakL = 0.0f;
+        float peakR = 0.0f;
+        float inputPeak = 0.0f;
     };
 
     class HeaderHostComponent final : public juce::Component {
@@ -108,6 +152,7 @@ private:
     enum class DragMode {
         none,
         scrubPlayhead,
+        cycleCreate,
         cycleMove,
         cycleResizeLeft,
         cycleResizeRight,
@@ -123,6 +168,27 @@ private:
         automationPoint
     };
 
+    enum class HoverTarget {
+        none,
+        rulerCycleStripEmpty,
+        rulerCycleBody,
+        rulerCycleLeft,
+        rulerCycleRight,
+        rulerScrub,
+        clipBody,
+        clipTrimLeft,
+        clipTrimRight,
+        clipFadeIn,
+        clipFadeOut,
+        clipLoop,
+        takeFolderHeader,
+        takeLane,
+        automationNode,
+        automationLine,
+        marqueeTool,
+        scissorsTool
+    };
+
     struct InitialClipDragState {
         te::EditItemID clipId;
         double startBeat = 0.0;
@@ -131,32 +197,52 @@ private:
         double fadeInSeconds = 0.0;
         double fadeOutSeconds = 0.0;
         int audioTrackIndex = -1;
+        bool wasLooping = false;
+        double loopStartBeats = 0.0;
+        double loopLengthBeats = 0.0;
+        double loopStartSeconds = 0.0;
+        double loopLengthSeconds = 0.0;
     };
 
     // Coordinate helpers
     float beatToX(double beat) const noexcept;
     double xToBeat(float x) const noexcept;
     double snapBeat(double beat, bool ignoreSnap = false) const noexcept;
+    double snapDeltaBeats(double delta, bool ignoreSnap = false) const noexcept;
     double getTotalTimelineBeats() const;
     int getTotalContentHeight() const noexcept;
     double getTimeSigBeatsPerBar() const;
 
-    // Row & widget management
+    // Row, widget & meter management
     void rebuildRows();
     void rebuildHeaderWidgets();
     void layoutHeaderWidgets();
-    void syncHeaderControlStates();
+    void syncHeaderControlStates(bool force = false);
+    void rebuildTrackMeterBindings();
+    void detachAllTrackMeters();
     void updateScrollBars();
     void updateSnapButtonLabel();
+    void notifyTrackValueChanged();
+
+    // Menus & clip insertion
     void showAddTrackMenu();
     void showSnapMenu();
     void showTrackContextMenu(te::Track& track, juce::Point<int> screenPos);
+    void showClipContextMenu(te::Clip& clip, juce::Point<int> screenPos);
+    void showEmptyTimelineContextMenu(te::AudioTrack* track, double clickBeat, juce::Point<int> screenPos);
+    void showRulerContextMenu(juce::Point<int> screenPos);
+    void insertBlankMidiRegionOnTrack(te::AudioTrack& track, double startBeat);
+    void launchImportAudioChooser(te::EditItemID targetTrackId, double insertBeat);
 
-    // Track state helpers (mirroring Tracktion Edit state without enabling live monitoring on startup)
+    // Track state & safety helpers
     bool isTrackArmed(const te::AudioTrack& track) const;
     void setTrackArmed(te::AudioTrack& track, bool armed);
     bool isTrackMonitoring(const te::AudioTrack& track) const;
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
+    bool canDeleteTrack(const te::Track& track) const;
+    bool canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const;
+    juce::Rectangle<int> getTrackTitleRect(const DisplayRow& row) const;
+    juce::Array<te::Clip*> sliceMarqueeRangeClips(const juce::String& transactionName);
 
     // Inline track rename
     void beginInlineRename(te::Track& track, juce::Rectangle<int> titleRectInHeaderHost);
@@ -166,7 +252,10 @@ private:
     void paintTopToolbarAndRuler(juce::Graphics& g);
     void paintTrackHeaders(juce::Graphics& g);
     void paintTimelineCanvas(juce::Graphics& g);
-    void paintTrackLaneBackground(juce::Graphics& g, const DisplayRow& row, juce::Rectangle<int> laneRect);
+    void paintTrackLaneBackground(juce::Graphics& g,
+                                  const DisplayRow& row,
+                                  juce::Rectangle<int> laneRect,
+                                  bool suppressBottomDivider);
     void paintAudioClip(juce::Graphics& g,
                         te::WaveAudioClip& clip,
                         juce::Rectangle<int> laneRect,
@@ -190,10 +279,10 @@ private:
     void paintAutomationOverlay(juce::Graphics& g,
                                 te::Track& track,
                                 juce::Rectangle<int> laneRect);
-    void paintMeterWell(juce::Graphics& g, juce::Rectangle<int> area, float peakLevel) const;
+    void paintMeterWell(juce::Graphics& g, juce::Rectangle<int> area, float peakL, float peakR) const;
     void paintDisclosureGlyph(juce::Graphics& g, juce::Rectangle<float> area, bool expanded, juce::Colour col) const;
 
-    // Hit testing & waveform thumbnails
+    // Hit testing & hover
     const DisplayRow* findRowAtTimelineY(int yInTimelineComponent) const noexcept;
     const DisplayRow* findRowAtHeaderY(int yInHeaderHost) const noexcept;
     te::Clip* findClipAt(juce::Point<int> pos, const DisplayRow& row, juce::Rectangle<int>& outClipRect) const;
@@ -204,6 +293,7 @@ private:
     juce::Array<te::Clip*> getSelectedClips() const;
     juce::AudioThumbnail* getOrCreateThumbnail(const juce::File& file);
     te::VolumeAndPanPlugin* getTrackVolumePlugin(te::Track& track) const;
+    void updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods);
 
     // Header host mouse forwarding
     void handleHeaderMouseDown(const juce::MouseEvent& event);
@@ -213,6 +303,10 @@ private:
     int hitTestAutomationPoint(te::AutomationCurve& curve,
                                juce::Rectangle<int> laneRect,
                                juce::Point<int> pos) const;
+    float evaluateAutomationYAt(const te::AutomationCurve& curve,
+                                const te::VolumeAndPanPlugin& vol,
+                                double beat,
+                                juce::Rectangle<int> laneRect) const;
     float yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept;
     float normalizedAutomationToY(float value, juce::Rectangle<int> laneRect) const noexcept;
 
@@ -235,6 +329,9 @@ private:
     juce::OwnedArray<HeaderWidgets> headerWidgets;
     std::unique_ptr<juce::TextEditor> renameEditor;
     te::EditItemID renamingTrackId;
+
+    // Live per-track stereo meters
+    std::vector<TrackMeterBinding> meterBindings;
 
     // Scrollbars
     juce::ScrollBar hScrollBar { false };
@@ -262,21 +359,37 @@ private:
     SecondaryTool secondaryTool = SecondaryTool::marquee;
     double snapDivisionBeats = 1.0;
 
-    // Zoom & scroll state
+    // Zoom & scroll state (including Z two-way toggle memory)
     double pixelsPerBeat = 0.0;
     double scrollBeats = 0.0;
     double verticalScrollPx = 0.0;
     int trackRowHeight = 0;
+    bool hasSavedZoom = false;
+    double savedPixelsPerBeat = 0.0;
+    double savedScrollBeats = 0.0;
+    double lastZoomedPixelsPerBeat = 0.0;
+    double lastZoomedScrollBeats = 0.0;
 
-    // Live recording indicator tracking
+    // Live recording & playhead auto-scroll tracking
     bool wasRecording = false;
     double recordStartBeat = 0.0;
+    double lastPlayheadBeat = 0.0;
+    std::uint32_t idleSyncCounter = 0;
 
-    // Marquee range selection state
+    // Marquee range selection state (tracked by EditItemID)
     bool hasMarqueeRange = false;
-    int marqueeTrackIndex = -1;
+    te::EditItemID marqueeTrackId;
     double marqueeStartBeat = 0.0;
     double marqueeEndBeat = 0.0;
+
+    // Hover & cursor feedback state
+    bool mouseInside = false;
+    juce::Point<int> lastMousePos { -1, -1 };
+    HoverTarget hoverTarget = HoverTarget::none;
+    te::EditItemID hoverClipId;
+    te::EditItemID hoverTrackId;
+    int hoverAutoPointIndex = -1;
+    double hoverSnapBeat = 0.0;
 
     // Active drag interaction state
     DragMode dragMode = DragMode::none;
@@ -284,6 +397,10 @@ private:
     juce::Point<int> dragCurrentPos;
     double dragStartBeat = 0.0;
     double dragCurrentBeat = 0.0;
+    bool dragDidMove = false;
+    bool dragTransactionOpened = false;
+    bool dragIsAltDuplicate = false;
+    bool altDuplicateCreated = false;
     te::TimeRange initialLoopRange;
     te::EditItemID activeClipId;
     te::EditItemID activeTrackId;

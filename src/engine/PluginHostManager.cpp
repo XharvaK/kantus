@@ -24,118 +24,6 @@ juce::File getDeadMansPedalFile()
 } // namespace
 
 //==============================================================================
-class PluginHostManager::PluginEditorWindow final : public juce::DocumentWindow,
-                                                    private te::SelectableListener {
-public:
-    PluginEditorWindow(te::Plugin& pluginToEdit,
-                       std::unique_ptr<juce::Component> content,
-                       bool resizable,
-                       juce::LookAndFeel* laf,
-                       std::function<void(te::EditItemID)> onCloseRequest)
-        : juce::DocumentWindow(makeWindowTitle(pluginToEdit),
-                               resolveWindowBackground(laf),
-                               juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
-          pluginId(pluginToEdit.itemID),
-          pluginRef(&pluginToEdit),
-          closeCallback(std::move(onCloseRequest))
-    {
-        if (laf != nullptr)
-            setLookAndFeel(laf);
-
-        setUsingNativeTitleBar(true);
-        setContentOwned(content.release(), true);
-        setResizable(resizable, resizable);
-
-        const int w = std::max(240, getWidth());
-        const int h = std::max(120, getHeight());
-        centreWithSize(w, h);
-
-        pluginToEdit.addSelectableListener(this);
-        listening = true;
-
-        setVisible(true);
-        toFront(true);
-    }
-
-    ~PluginEditorWindow() override
-    {
-        detachFromPlugin();
-        clearContentComponent();
-        setLookAndFeel(nullptr);
-    }
-
-    te::EditItemID getPluginId() const noexcept { return pluginId; }
-
-    void closeButtonPressed() override
-    {
-        requestCloseAsync();
-    }
-
-private:
-    static juce::String makeWindowTitle(const te::Plugin& plugin)
-    {
-        if (auto* ownerTrack = plugin.getOwnerTrack()) {
-            const auto trackName = ownerTrack->getName().trim();
-            if (trackName.isNotEmpty())
-                return trackName + " - " + plugin.getDisplayName();
-        }
-        return plugin.getDisplayName();
-    }
-
-    static juce::Colour resolveWindowBackground(juce::LookAndFeel* laf)
-    {
-        if (laf != nullptr)
-            return laf->findColour(juce::ResizableWindow::backgroundColourId);
-        return juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
-    }
-
-    void detachFromPlugin()
-    {
-        if (listening) {
-            if (auto* p = pluginRef.get())
-                p->removeSelectableListener(this);
-            listening = false;
-        }
-    }
-
-    void requestCloseAsync()
-    {
-        if (closeRequested)
-            return;
-        closeRequested = true;
-
-        auto cb = closeCallback;
-        const auto id = pluginId;
-        if (cb != nullptr) {
-            if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
-                juce::MessageManager::callAsync([cb = std::move(cb), id]() { cb(id); });
-            } else {
-                cb(id);
-            }
-        }
-    }
-
-    void selectableObjectChanged(te::Selectable*) override {}
-
-    void selectableObjectAboutToBeDeleted(te::Selectable*) override
-    {
-        detachFromPlugin();
-        // Destroy hosted AudioProcessorEditor synchronously before its AudioPluginInstance tears down.
-        clearContentComponent();
-        setVisible(false);
-        requestCloseAsync();
-    }
-
-    te::EditItemID pluginId;
-    te::SafeSelectable<te::Plugin> pluginRef;
-    std::function<void(te::EditItemID)> closeCallback;
-    bool listening = false;
-    bool closeRequested = false;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginEditorWindow)
-};
-
-//==============================================================================
 class PluginHostManager::ScannerThread final : public juce::Thread {
 public:
     ScannerThread(PluginHostManager& ownerManager,
@@ -267,7 +155,6 @@ PluginHostManager::~PluginHostManager()
 {
     aliveToken->store(false, std::memory_order_release);
     cancelScan();
-    closeAllEditorWindows();
 }
 
 void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
@@ -363,13 +250,15 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
     if (plugin == nullptr)
         return {};
 
-    const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
-    track.pluginList.insertPlugin(plugin, resolvedIndex, nullptr);
+    plugin->initialiseFully();
 
-    if (!track.pluginList.contains(plugin.get()))
+    const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
+    // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
+    auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
+    if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
 
-    return plugin;
+    return inserted;
 }
 
 te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
@@ -384,68 +273,63 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
     if (plugin == nullptr)
         return {};
 
-    const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
-    track.pluginList.insertPlugin(plugin, resolvedIndex, nullptr);
+    plugin->initialiseFully();
 
-    if (!track.pluginList.contains(plugin.get()))
+    const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
+    auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
+    if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
 
-    return plugin;
+    return inserted;
 }
 
-bool PluginHostManager::openPluginEditorWindow(te::Plugin& plugin, juce::LookAndFeel* laf)
+te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
+                                                         const juce::String& xmlTypeName,
+                                                         int insertIndex)
 {
-    const auto targetId = plugin.itemID;
+    if (xmlTypeName.isEmpty())
+        return {};
 
-    for (auto& existing : editorWindows) {
-        if (existing != nullptr && existing->getPluginId() == targetId) {
-            existing->setVisible(true);
-            existing->toFront(true);
-            return true;
-        }
-    }
+    const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+    auto plugin = edit.getPluginCache().createNewPlugin(state);
+    if (plugin == nullptr)
+        return {};
 
-    std::unique_ptr<juce::Component> content;
-    bool resizable = true;
+    plugin->initialiseFully();
 
-    if (auto customEditor = plugin.createEditor()) {
-        resizable = customEditor->allowWindowResizing();
-        content = std::move(customEditor);
-    } else if (auto* processor = plugin.getWrappedAudioProcessor()) {
-        if (processor->hasEditor() && processor->getActiveEditor() == nullptr) {
-            if (auto* rawEditor = processor->createEditorAndMakeActive()) {
-                resizable = rawEditor->isResizable();
-                content.reset(rawEditor);
-            }
-        }
-        if (content == nullptr) {
-            content = std::make_unique<juce::GenericAudioProcessorEditor>(*processor);
-            resizable = true;
-        }
-    }
+    auto& masterList = edit.getMasterPluginList();
+    const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
+    auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
+    if (inserted == nullptr || !masterList.contains(inserted.get()))
+        return {};
 
-    if (content == nullptr)
-        return false;
-
-    auto token = aliveToken;
-    auto window = std::make_unique<PluginEditorWindow>(
-        plugin,
-        std::move(content),
-        resizable,
-        laf,
-        [this, token = std::move(token)](te::EditItemID id) {
-            if (!token->load(std::memory_order_acquire))
-                return;
-            removeEditorWindowForPlugin(id);
-        });
-
-    editorWindows.push_back(std::move(window));
-    return true;
+    return inserted;
 }
 
-void PluginHostManager::closeAllEditorWindows()
+te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
+                                                      const juce::PluginDescription& description,
+                                                      int insertIndex)
 {
-    editorWindows.clear();
+    if (description.isInstrument)
+        return {};
+
+    const auto state = te::ExternalPlugin::create(engine, description);
+    if (!state.isValid())
+        return {};
+
+    auto plugin = edit.getPluginCache().createNewPlugin(state);
+    if (plugin == nullptr)
+        return {};
+
+    plugin->initialiseFully();
+
+    auto& masterList = edit.getMasterPluginList();
+    const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
+    auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
+    if (inserted == nullptr || !masterList.contains(inserted.get()))
+        return {};
+
+    return inserted;
 }
 
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)
@@ -541,13 +425,20 @@ int PluginHostManager::resolveInsertIndex(te::AudioTrack& track, int requestedIn
     return count;
 }
 
-void PluginHostManager::removeEditorWindowForPlugin(te::EditItemID pluginId)
+int PluginHostManager::resolveMasterInsertIndex(const te::Edit& edit, int requestedIndex) const
 {
-    auto it = std::remove_if(editorWindows.begin(), editorWindows.end(),
-                             [pluginId](const std::unique_ptr<PluginEditorWindow>& w) {
-                                 return w == nullptr || w->getPluginId() == pluginId;
-                             });
-    editorWindows.erase(it, editorWindows.end());
+    const auto& masterList = edit.getMasterPluginList();
+    const int count = masterList.size();
+    if (requestedIndex >= 0)
+        return std::clamp(requestedIndex, 0, count);
+
+    // Insert before the last ChannelDynamicsPlugin (brickwall safety limiter) so master FX never sit post-limiter.
+    for (int i = count - 1; i >= 0; --i) {
+        if (dynamic_cast<ChannelDynamicsPlugin*>(masterList[i]) != nullptr)
+            return i;
+    }
+
+    return count;
 }
 
 void PluginHostManager::restoreLowLatencyBypassedPlugins(te::Edit& edit)

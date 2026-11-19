@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <set>
 
 namespace kantus {
 
@@ -89,6 +88,25 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
 {
     setLookAndFeel(&laf);
 
+    // Unified bottom-dock tab controls (hidden until setDockedTabBar(true, ...))
+    dockMixerTabBtn.setClickingTogglesState(false);
+    dockMixerTabBtn.setToggleState(true, juce::dontSendNotification);
+    dockMixerTabBtn.setWantsKeyboardFocus(false);
+    dockMixerTabBtn.setTooltip("Mixer Console (X)");
+    dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
+    addChildComponent(dockMixerTabBtn);
+
+    dockPianoRollTabBtn.setClickingTogglesState(false);
+    dockPianoRollTabBtn.setToggleState(false, juce::dontSendNotification);
+    dockPianoRollTabBtn.setWantsKeyboardFocus(false);
+    dockPianoRollTabBtn.setTooltip("Switch to Piano Roll Editor (P)");
+    dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    dockPianoRollTabBtn.onClick = [this] {
+        if (switchToPianoRollCallback)
+            switchToPianoRollCallback();
+    };
+    addChildComponent(dockPianoRollTabBtn);
+
     auto setupFilterBtn = [this](juce::TextButton& btn, const juce::String& tip, TrackFilter filter) {
         btn.setClickingTogglesState(true);
         btn.setWantsKeyboardFocus(false);
@@ -127,11 +145,19 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
         if (openPluginEditorCallback)
             openPluginEditorCallback(plugin);
     };
-    masterStrip->onTrackStateChanged = [this] {
-        repaint();
+    masterStrip->onTrackValueChanged = [this] {
+        if (mixerStateChangedCallback)
+            mixerStateChangedCallback(false);
+    };
+    masterStrip->onTrackListChanged = [this] {
+        if (masterStrip != nullptr)
+            masterStrip->refreshFromTrack();
+        if (mixerStateChangedCallback)
+            mixerStateChangedCallback(true);
     };
     addAndMakeVisible(*masterStrip);
 
+    updateDockTabStyles();
     updateFilterButtonStates();
     refreshTracks();
 }
@@ -154,6 +180,17 @@ void MixerViewComponent::setEdit(te::Edit& newEdit)
     refreshTracks();
 }
 
+void MixerViewComponent::setDockedTabBar(bool docked, std::function<void()> onSwitchToPianoRoll)
+{
+    dockedTabBarVisible = docked;
+    switchToPianoRollCallback = std::move(onSwitchToPianoRoll);
+    dockMixerTabBtn.setVisible(dockedTabBarVisible);
+    dockPianoRollTabBtn.setVisible(dockedTabBarVisible);
+    updateDockTabStyles();
+    resized();
+    repaint();
+}
+
 void MixerViewComponent::setPopOutCallback(std::function<void()> callback)
 {
     popOutCallback = std::move(callback);
@@ -167,6 +204,11 @@ void MixerViewComponent::setOpenPluginEditorCallback(std::function<void(te::Plug
 void MixerViewComponent::setTrackSelectedCallback(std::function<void(int)> callback)
 {
     trackSelectedCallback = std::move(callback);
+}
+
+void MixerViewComponent::setMixerStateChangedCallback(std::function<void(bool structural)> callback)
+{
+    mixerStateChangedCallback = std::move(callback);
 }
 
 void MixerViewComponent::setSelectedTrackIndex(int trackIndex)
@@ -186,11 +228,35 @@ void MixerViewComponent::setSelectedTrackIndex(int trackIndex)
     }
 }
 
+void MixerViewComponent::syncControlValuesFromEdit()
+{
+    for (auto& strip : trackStrips) {
+        if (strip != nullptr)
+            strip->refreshFromTrack();
+    }
+    if (masterStrip != nullptr)
+        masterStrip->refreshFromTrack();
+}
+
 void MixerViewComponent::setActiveFilter(TrackFilter filter)
 {
     activeFilter = filter;
     updateFilterButtonStates();
     refreshTracks();
+}
+
+void MixerViewComponent::updateDockTabStyles()
+{
+    const auto& t = laf.theme();
+
+    dockMixerTabBtn.setToggleState(true, juce::dontSendNotification);
+    dockMixerTabBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+    dockMixerTabBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    dockMixerTabBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+
+    dockPianoRollTabBtn.setToggleState(false, juce::dontSendNotification);
+    dockPianoRollTabBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    dockPianoRollTabBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
 }
 
 void MixerViewComponent::updateFilterButtonStates()
@@ -240,18 +306,7 @@ void MixerViewComponent::addAuxBusTrack()
     if (edit == nullptr)
         return;
 
-    std::set<int> usedBuses;
-    for (auto* track : te::getAudioTracks(*edit)) {
-        if (track == nullptr)
-            continue;
-        if (auto* ret = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>())
-            usedBuses.insert(ret->busNumber.get());
-    }
-
-    int nextBus = 0;
-    while (usedBuses.count(nextBus) > 0)
-        ++nextBus;
-
+    const int nextBus = projectController.allocateNextAuxBusNumber();
     if (auto* newBus = projectController.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus)) {
         const int idx = findAudioTrackIndex(newBus);
         if (idx >= 0) {
@@ -262,6 +317,8 @@ void MixerViewComponent::addAuxBusTrack()
     }
 
     refreshTracks();
+    if (mixerStateChangedCallback)
+        mixerStateChangedCallback(true);
 }
 
 void MixerViewComponent::refreshTracks()
@@ -306,7 +363,14 @@ void MixerViewComponent::refreshTracks()
                 openPluginEditorCallback(plugin);
         };
 
-        strip->onTrackStateChanged = [this] {
+        // Lightweight value change: keep existing strips alive during fader/pan/mute/solo drags
+        strip->onTrackValueChanged = [this] {
+            if (mixerStateChangedCallback)
+                mixerStateChangedCallback(false);
+        };
+
+        // Structural change: rebuild asynchronously if track count changed, else refresh in-place
+        strip->onTrackListChanged = [this] {
             if (edit == nullptr)
                 return;
             const int currentCount = te::getAudioTracks(*edit).size();
@@ -317,11 +381,10 @@ void MixerViewComponent::refreshTracks()
                         safeThis->refreshTracks();
                 });
             } else {
-                for (auto& s : trackStrips) {
-                    if (s != nullptr)
-                        s->refreshFromTrack();
-                }
+                syncControlValuesFromEdit();
             }
+            if (mixerStateChangedCallback)
+                mixerStateChangedCallback(true);
         };
 
         stripRack->addAndMakeVisible(*strip);
@@ -351,10 +414,10 @@ void MixerViewComponent::refreshTracks()
     repaint();
 }
 
-void MixerViewComponent::updateMeters(float inputPeak, float masterPeak)
+void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float masterPeakR)
 {
     if (masterStrip != nullptr)
-        masterStrip->setMeterLevels(masterPeak, masterPeak, 0.0f);
+        masterStrip->setMeterLevels(masterPeakL, masterPeakR, 0.0f);
 
     if (edit == nullptr)
         return;
@@ -375,6 +438,11 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeak)
         const float peak = receivesLiveInput ? inputPeak : 0.0f;
         strip->setMeterLevels(peak, peak, 0.0f);
     }
+}
+
+void MixerViewComponent::updateMeters(float inputPeak, float masterPeak)
+{
+    updateMeters(inputPeak, masterPeak, masterPeak);
 }
 
 void MixerViewComponent::layoutStripRack()
@@ -423,30 +491,48 @@ void MixerViewComponent::resized()
 
     auto area = getLocalBounds();
 
-    // Header bar
+    // Single unified 32px Header bar
     headerBounds = area.removeFromTop(rowH);
     auto bar = headerBounds.reduced(gap12, gap4);
 
-    filterAllBtn.setBounds(bar.removeFromLeft(px(norma::core::space::s48)).withSizeKeepingCentre(px(norma::core::space::s48), ctrlSm));
-    bar.removeFromLeft(gap4);
+    dockTabDividerBounds = {};
+    if (dockedTabBarVisible) {
+        const int mixerTabW = px(norma::core::space::s48 + norma::core::space::s8);
+        const int prTabW = px(norma::core::space::s48 + norma::core::space::s32);
+        dockMixerTabBtn.setBounds(bar.removeFromLeft(mixerTabW).withSizeKeepingCentre(mixerTabW, ctrlSm));
+        dockPianoRollTabBtn.setBounds(bar.removeFromLeft(prTabW).withSizeKeepingCentre(prTabW, ctrlSm));
+        bar.removeFromLeft(gap8);
+        dockTabDividerBounds = bar.removeFromLeft(dividerW).reduced(0, px(norma::core::space::s2));
+        bar.removeFromLeft(gap8);
+    }
 
-    const int audioW = px(norma::core::space::s48 + norma::core::space::s8);
-    filterAudioBtn.setBounds(bar.removeFromLeft(audioW).withSizeKeepingCentre(audioW, ctrlSm));
-    bar.removeFromLeft(gap4);
-
-    const int midiW = px(norma::core::space::s48 + norma::core::space::s4);
-    filterMidiBtn.setBounds(bar.removeFromLeft(midiW).withSizeKeepingCentre(midiW, ctrlSm));
-    bar.removeFromLeft(gap4);
-
-    const int bussesW = px(norma::core::space::s48 + norma::core::space::s16);
-    filterBussesBtn.setBounds(bar.removeFromLeft(bussesW).withSizeKeepingCentre(bussesW, ctrlSm));
-
-    const int popOutW = px(norma::core::space::s48 * 2.0f + norma::core::space::s24);
+    // Right actions: [+ Aux Bus] [Pop Out]
+    const int popOutW = px(norma::core::space::s48 + norma::core::space::s20);
     popOutBtn.setBounds(bar.removeFromRight(popOutW).withSizeKeepingCentre(popOutW, ctrlSm));
     bar.removeFromRight(gap8);
 
     const int auxW = px(norma::core::space::s48 + norma::core::space::s32);
     addAuxBusBtn.setBounds(bar.removeFromRight(auxW).withSizeKeepingCentre(auxW, ctrlSm));
+    bar.removeFromRight(gap8);
+
+    // Filter buttons: [All | Audio | MIDI | Busses] centered in middle when docked, else left-aligned
+    const int allW = px(norma::core::space::s48);
+    const int audioW = px(norma::core::space::s48 + norma::core::space::s8);
+    const int midiW = px(norma::core::space::s48 + norma::core::space::s4);
+    const int bussesW = px(norma::core::space::s48 + norma::core::space::s16);
+    const int filterGroupW = allW + audioW + midiW + bussesW + gap4 * 3;
+
+    auto filterArea = (dockedTabBarVisible && bar.getWidth() > filterGroupW)
+                          ? bar.withSizeKeepingCentre(filterGroupW, ctrlSm)
+                          : bar;
+
+    filterAllBtn.setBounds(filterArea.removeFromLeft(allW).withSizeKeepingCentre(allW, ctrlSm));
+    filterArea.removeFromLeft(gap4);
+    filterAudioBtn.setBounds(filterArea.removeFromLeft(audioW).withSizeKeepingCentre(audioW, ctrlSm));
+    filterArea.removeFromLeft(gap4);
+    filterMidiBtn.setBounds(filterArea.removeFromLeft(midiW).withSizeKeepingCentre(midiW, ctrlSm));
+    filterArea.removeFromLeft(gap4);
+    filterBussesBtn.setBounds(filterArea.removeFromLeft(bussesW).withSizeKeepingCentre(bussesW, ctrlSm));
 
     // Main mixer body
     auto body = area.reduced(gap12, gap8);
@@ -468,6 +554,12 @@ void MixerViewComponent::paint(juce::Graphics& g)
     const auto& t = laf.theme();
 
     g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+
+    // Optional vertical divider between dock tabs and filter controls
+    if (!dockTabDividerBounds.isEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(dockTabDividerBounds);
+    }
 
     // Header separator line
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
