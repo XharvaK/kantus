@@ -9,6 +9,7 @@
 #include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "ui/CommandRegistry.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1441,6 +1442,153 @@ void runCycleTakeSelfTests(AudioSession& session,
         }
         tempDir.deleteRecursively();
         check("Takes_TempoAndSignatureChangesAroundTakeFolder", ok);
+    }
+
+    // 28. Takes_SelectActiveTakeIsOneUndoStepWithLabel
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Select Take Undo");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4dSel_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("T1.wav");
+        const juce::File w2 = tempDir.getChildFile("T2.wav");
+        const juce::File w3 = tempDir.getChildFile("T3.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0)
+                            && writeTestSineWav(w2, 330.0f, 1.0)
+                            && writeTestSineWav(w3, 440.0f, 1.0);
+
+        bool ok = (track != nullptr && wavsOk);
+        if (ok) {
+            const juce::String fid = pc.addTakeToRegionFolder(
+                *track, {}, { "Take 1", w1, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(
+                *track, fid, { "Take 2", w2, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(
+                *track, fid, { "Take 3", w3, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+
+            auto playableMatchesFile = [&](const juce::File& expectedFile) {
+                int count = 0;
+                bool fileMatch = false;
+                for (auto* c : track->getClips()) {
+                    if (auto* wc = dynamic_cast<te::WaveAudioClip*>(c)) {
+                        if (static_cast<bool>(wc->state.getProperty("kantusTakeCompClip", false))) {
+                            ++count;
+                            fileMatch = (wc->getOriginalFile() == expectedFile);
+                        }
+                    }
+                }
+                return count == 1 && fileMatch;
+            };
+
+            edit.getUndoManager().clearUndoHistory();
+            const int undoBefore = SessionSafety::getUndoTransactionCount(edit);
+            const bool selected = pc.selectActiveTake(*track, fid, 0);
+            const int undoAfter = SessionSafety::getUndoTransactionCount(edit);
+            const juce::String undoDesc = pc.getUndoDescription();
+            const auto infoAfterSelect = pc.getTakeFolder(*track, fid);
+
+            const bool selOk = selected
+                               && undoAfter == undoBefore + 1
+                               && undoDesc == "Select Take 1"
+                               && infoAfterSelect.has_value()
+                               && infoAfterSelect->activeTakeIndex == 0
+                               && playableMatchesFile(w1);
+
+            edit.undo();
+            const auto infoAfterUndo = pc.getTakeFolder(*track, fid);
+            const bool undoOk = infoAfterUndo.has_value()
+                                && infoAfterUndo->activeTakeIndex == 2
+                                && playableMatchesFile(w3);
+
+            edit.redo();
+            const auto infoAfterRedo = pc.getTakeFolder(*track, fid);
+            const bool redoOk = infoAfterRedo.has_value()
+                                && infoAfterRedo->activeTakeIndex == 0
+                                && playableMatchesFile(w1);
+
+            ok = selOk && undoOk && redoOk;
+        }
+        tempDir.deleteRecursively();
+        check("Takes_SelectActiveTakeIsOneUndoStepWithLabel", ok);
+    }
+
+    // 29. Takes_SelectActiveTakeHeadlessCommand
+    {
+        session.getProjectController().resetToStarterDemo(session.getPluginHostManager());
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        auto* midiTrack = pc.addMidiTrack("W4d Headless MIDI");
+        const int trackIdx = midiTrack != nullptr ? te::getAudioTracks(edit).indexOf(midiTrack) : -1;
+
+        bool ok = (midiTrack != nullptr && trackIdx >= 0);
+        if (ok) {
+            auto makeMidi = [](int pitch) {
+                te::MidiList ml;
+                ml.addNote(pitch, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+                return ml.state.createCopy();
+            };
+
+            const juce::String fid = pc.addTakeToRegionFolder(
+                *midiTrack, {}, { "Take 1", {}, makeMidi(60), 1, 0.0, 4.0 }, ProjectController::TakeFolderKind::midi);
+            pc.addTakeToRegionFolder(
+                *midiTrack, fid, { "Take 2", {}, makeMidi(64), 1, 0.0, 4.0 }, ProjectController::TakeFolderKind::midi);
+            pc.addTakeToRegionFolder(
+                *midiTrack, fid, { "Take 3", {}, makeMidi(67), 1, 0.0, 4.0 }, ProjectController::TakeFolderKind::midi);
+
+            auto makeArgs = [&](int tIdx, const juce::String& folderId, int takeIdx = -1) {
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("trackIndex", tIdx);
+                obj->setProperty("folderId", folderId);
+                if (takeIdx >= 0)
+                    obj->setProperty("takeIndex", takeIdx);
+                return juce::var(obj.release());
+            };
+
+            const auto selRes = TakeController::applyCommand(session, "kantus.take.selectActive", makeArgs(trackIdx, fid, 0));
+            const auto nextRes = TakeController::applyCommand(session, "kantus.take.next", makeArgs(trackIdx, fid));
+            const auto afterNext = pc.getTakeFolder(*midiTrack, fid);
+            const auto prevRes = TakeController::applyCommand(session, "kantus.take.previous", makeArgs(trackIdx, fid));
+            const auto afterPrev = pc.getTakeFolder(*midiTrack, fid);
+
+            const auto expOnRes = TakeController::applyCommand(session, "kantus.take.toggleExpand", makeArgs(trackIdx, fid));
+            const bool expandedOn = pc.isTakeFolderExpanded(*midiTrack, fid);
+            const auto expOffRes = TakeController::applyCommand(session, "kantus.take.toggleExpand", makeArgs(trackIdx, fid));
+            const bool expandedOff = !pc.isTakeFolderExpanded(*midiTrack, fid);
+
+            const auto flatRes = TakeController::applyCommand(session, "kantus.take.flatten", makeArgs(trackIdx, fid));
+            const bool folderGone = pc.getTakeFolders(*midiTrack).empty();
+            bool hasPermMidiClip = false;
+            for (auto* c : midiTrack->getClips()) {
+                if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+                    if (!static_cast<bool>(mc->state.getProperty("kantusTakeCompClip", false)))
+                        hasPermMidiClip = true;
+                }
+            }
+
+            const auto catalogIds = kantus::commands::coreCommandIds();
+            bool registryHasAll = true;
+            for (const auto& cmdId : TakeController::getCommandIds()) {
+                if (std::find(catalogIds.begin(), catalogIds.end(), cmdId) == catalogIds.end()) {
+                    registryHasAll = false;
+                    break;
+                }
+            }
+            const auto described = TakeController::describeCommands();
+            const bool describedOk = described.isArray() && described.size() == 7;
+
+            ok = selRes.ok && selRes.activeTakeIndex == 0
+                 && nextRes.ok && afterNext.has_value() && afterNext->activeTakeIndex == 1
+                 && prevRes.ok && afterPrev.has_value() && afterPrev->activeTakeIndex == 0
+                 && expOnRes.ok && expandedOn
+                 && expOffRes.ok && expandedOff
+                 && flatRes.ok && folderGone && hasPermMidiClip
+                 && registryHasAll && describedOk;
+        }
+        check("Takes_SelectActiveTakeHeadlessCommand", ok);
     }
 
     // Leave session clean at the end of the suite.
