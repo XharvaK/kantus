@@ -761,6 +761,11 @@ void MainComponent::setupCommands()
          [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Insert Utility Tuner"); },
          selectedTrackEnabled);
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
+    bind("kantus.mix.setMasterVolume", [this] {
+        session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
+        session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
+        refreshAfterCommand();
+    });
 
     // View
     bind("kantus.view.toggleLibrary",
@@ -942,11 +947,11 @@ void MainComponent::setupControls()
     }
 
     replaceBtn.onClick = [this] {
-        session.toggleReplaceRecording();
+        commandRegistry.invoke("kantus.record.toggleReplace");
         syncFromSession();
     };
     punchBtn.onClick = [this] {
-        session.setPunchEnabled(!session.isPunchEnabled());
+        commandRegistry.invoke("kantus.punch.toggle");
         syncFromSession();
     };
     countInBtn.onClick = [this] {
@@ -997,8 +1002,7 @@ void MainComponent::setupControls()
     masterVolumeSlider.setTooltip("Master volume");
     masterVolumeSlider.setWantsKeyboardFocus(true);
     masterVolumeSlider.onDragEnd = [this] {
-        session.getProjectController().setMasterVolumeNormalized(
-            static_cast<float>(masterVolumeSlider.getValue()));
+        commandRegistry.invoke("kantus.mix.setMasterVolume");
         syncFromSession();
     };
     addAndMakeVisible(masterVolumeSlider);

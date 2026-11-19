@@ -411,6 +411,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Insert the built-in Channel Dynamics on the selected track."));
     add(makeCommand("kantus.mix.insertTuner", "Insert Utility Tuner", "Mix",
                     "Insert the built-in Utility Tuner on the selected track."));
+    add(makeCommand("kantus.mix.setMasterVolume", "Set Master Volume", "Mix",
+                    "Set the master fader to the value of the control bar master slider."));
     add(makeCommand("kantus.mix.scanVst3", "Scan VST3 Plugins", "Mix",
                     "Scan installed VST3 instruments and effects in the background."));
 

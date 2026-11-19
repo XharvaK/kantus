@@ -169,6 +169,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.mix.insertDynamics"),
         command("kantus.mix.insertTuner"),
         separator(),
+        command("kantus.mix.setMasterVolume"),
         command("kantus.mix.scanVst3")
     } });
 
