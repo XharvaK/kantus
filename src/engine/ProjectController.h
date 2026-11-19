@@ -55,14 +55,6 @@ public:
         std::vector<CompSegment> compSegments;
     };
 
-    struct LibraryPatchInfo {
-        juce::String id;
-        juce::String name;
-        juce::String category;
-        juce::String description;
-        bool isInstrument = false;
-    };
-
     struct MidiNoteData {
         int pitch = 60;
         double startBeat = 0.0;
@@ -123,10 +115,6 @@ public:
     // Track classification helpers
     static bool isAuxBusTrack(const te::AudioTrack& track);
     static bool isMidiTrack(const te::AudioTrack& track);
-
-    // Library patch catalog (undoable)
-    static std::vector<LibraryPatchInfo> getLibraryPatches();
-    bool applyLibraryPatch(te::AudioTrack& track, const juce::String& patchId, PluginHostManager& host);
 
     // Project save/load & WAV bounce
     bool saveProjectBundle(const juce::File& bundleDir);
