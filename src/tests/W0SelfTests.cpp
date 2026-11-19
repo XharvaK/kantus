@@ -218,6 +218,25 @@ bool fileContains(const juce::String& relativePath, const juce::String& needle)
     return file.existsAsFile() && file.loadFileAsString().contains(needle);
 }
 
+bool processMidiBlock(StarterInstrumentPlugin& instrument,
+                      const juce::MidiMessage& message,
+                      juce::AudioBuffer<float>* output = nullptr)
+{
+    constexpr int blockSize = 256;
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    buffer.clear();
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(message, 0.0, {});
+    const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                     te::TimePosition::fromSeconds(0.05));
+    te::PluginRenderContext context(&buffer, 0, blockSize, &midi, 0.0, range,
+                                    true, false, false, false);
+    instrument.applyToBuffer(context);
+    if (output != nullptr)
+        *output = std::move(buffer);
+    return true;
+}
+
 bool createToneClip(ProjectController& controller, te::Edit& edit, const juce::File& toneFile)
 {
     juce::ignoreUnused(edit);
@@ -625,6 +644,96 @@ void runW0SelfTests(AudioSession& session,
         if (starterPtr != nullptr)
             starterPtr->deleteFromParent();
     }
+
+    //==============================================================================
+    // Item 5: all velocity layers play, release triggers wait for note off, and
+    // note-on uses the precomputed key table instead of scanning every region.
+    {
+        const te::PluginInitialisationInfo initInfo {
+            te::TimePosition::fromSeconds(0.0), 48000.0, 256
+        };
+
+        const juce::File lowSample = testRoot.getChildFile("SfzLayerLow.wav");
+        const juce::File highSample = testRoot.getChildFile("SfzLayerHigh.wav");
+        const juce::File releaseSample = testRoot.getChildFile("SfzRelease.wav");
+        const bool samplesOk = writeTestToneWav(lowSample, 220.0f, 0.2)
+                               && writeTestToneWav(highSample, 440.0f, 0.2)
+                               && writeTestToneWav(releaseSample, 660.0f, 0.2);
+
+        auto makeInstrument = [&]() {
+            auto plugin = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+            auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+            if (starter != nullptr)
+                starter->baseClassInitialise(initInfo);
+            return starter;
+        };
+
+        auto makeSfz = [&](const juce::String& fileName, const juce::String& body) {
+            const auto file = testRoot.getChildFile(fileName);
+            file.replaceWithText(body);
+            return file;
+        };
+
+        bool velocityLayersOk = false;
+        if (samplesOk) {
+            const auto sfz = makeSfz("Layered.sfz",
+                "<control> default_path=.\n"
+                "<region> sample=SfzLayerLow.wav lokey=60 hikey=60 lovel=1 hivel=63\n"
+                "<region> sample=SfzLayerHigh.wav lokey=60 hikey=60 lovel=64 hivel=127\n");
+            if (auto* starter = makeInstrument()) {
+                const bool loaded = starter->loadSfzFile(sfz);
+                processMidiBlock(*starter, juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)));
+                velocityLayersOk = loaded && starter->getActiveVoiceCount() >= 2;
+                starter->baseClassDeinitialise();
+                starter->deleteFromParent();
+            }
+        }
+
+        bool releaseTriggerOk = false;
+        if (samplesOk) {
+            const auto sfz = makeSfz("Release.sfz",
+                "<control> default_path=.\n"
+                "<region> sample=SfzRelease.wav lokey=60 hikey=60 trigger=release\n");
+            if (auto* starter = makeInstrument()) {
+                const bool loaded = starter->loadSfzFile(sfz);
+                juce::AudioBuffer<float> noteOnOutput;
+                processMidiBlock(*starter, juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)),
+                                 &noteOnOutput);
+                const bool silentOnNoteOn = starter->getActiveVoiceCount() == 0
+                                            && noteOnOutput.getMagnitude(0, noteOnOutput.getNumSamples()) < 1.0e-6f;
+                processMidiBlock(*starter, juce::MidiMessage::noteOff(1, 60));
+                releaseTriggerOk = loaded && silentOnNoteOn && starter->getActiveVoiceCount() >= 1;
+                starter->baseClassDeinitialise();
+                starter->deleteFromParent();
+            }
+        }
+
+        bool lookupOk = false;
+        if (samplesOk) {
+            juce::String body("<control> default_path=.\n");
+            for (int key = 20; key <= 40; ++key)
+                body << "<region> sample=SfzLayerLow.wav lokey=" << key
+                     << " hikey=" << key << " lovel=1 hivel=127\n";
+            body << "<region> sample=SfzLayerLow.wav lokey=60 hikey=60 lovel=1 hivel=63\n";
+            body << "<region> sample=SfzLayerHigh.wav lokey=60 hikey=60 lovel=64 hivel=127\n";
+            const auto sfz = makeSfz("Lookup.sfz", body);
+            if (auto* starter = makeInstrument()) {
+                const bool loaded = starter->loadSfzFile(sfz);
+                processMidiBlock(*starter, juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)));
+                lookupOk = loaded && starter->getLastNoteOnRegionCandidates() == 2
+                           && starter->getActiveVoiceCount() >= 2;
+                starter->baseClassDeinitialise();
+                starter->deleteFromParent();
+            }
+        }
+
+        check("Sfz_VelocityLayersAllPlay", velocityLayersOk);
+        check("Sfz_ReleaseTriggerFiresOnNoteOff", releaseTriggerOk);
+        check("Sfz_NoteOnDoesNotScanRegions", lookupOk);
+    }
+
+    //==============================================================================
+    // Item 6: SFZ decoding runs off the message thread with progress.
 
     //==============================================================================
     // Item 14: export range, peak normalize and TPDF dither.

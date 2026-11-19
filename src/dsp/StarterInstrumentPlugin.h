@@ -55,6 +55,11 @@ public:
     juce::String getSfzPath() const;
     bool isSfzMissing() const;
 
+    /** Number of currently active voices (message-thread test and UI readout). */
+    int getActiveVoiceCount() const noexcept { return liveVoiceCount.load(std::memory_order_relaxed); }
+    /** Region candidates examined for the last SFZ note-on. */
+    int getLastNoteOnRegionCandidates() const noexcept { return lastNoteOnCandidates.load(std::memory_order_relaxed); }
+
     // te::Plugin overrides
     juce::String getName() const override;
     juce::String getPluginType() override { return xmlTypeName; }
@@ -125,6 +130,7 @@ private:
         float attackSec = 0.004f;
         float releaseSec = 0.25f;
         bool loopContinuous = false;
+        bool releaseTrigger = false;
         double sampleRate = 44100.0;
         juce::AudioBuffer<float> audioData;
     };
@@ -133,6 +139,7 @@ private:
         std::uint32_t generation = 0;
         juce::File sourceFile;
         std::vector<SfzRegion> regions;
+        std::array<std::vector<int>, 128> keyRegions;
     };
 
     struct Voice {
@@ -188,6 +195,13 @@ private:
                                int preset,
                                const SfzBank* bank) noexcept;
     void stopNoteAudioThread(int midiNote) noexcept;
+    void startSfzRegionVoiceAudioThread(int midiNote,
+                                        float velocity,
+                                        int regionIndex,
+                                        const SfzBank* bank) noexcept;
+    void startReleaseVoicesAudioThread(int midiNote, const SfzBank* bank) noexcept;
+    void markVoiceActive(Voice& voice) noexcept;
+    void deactivateVoice(Voice& voice) noexcept;
     int allocateVoiceIndex(int midiNote, VoiceMode mode) noexcept;
     void renderVoiceSample(Voice& voice,
                            const SfzBank* bank,
@@ -213,6 +227,9 @@ private:
     std::atomic<std::uint32_t> sfzGeneration { 0 };
     std::atomic<int> audioInFlight { 0 };
     std::atomic<bool> panicRequested { false };
+    std::atomic<int> liveVoiceCount { 0 };
+    std::atomic<int> lastNoteOnCandidates { 0 };
+    std::array<std::uint8_t, 128> lastNoteVelocity {};
 
     // Message-thread-only SFZ ownership (never locked on audio thread)
     mutable std::mutex sfzManageMutex;
