@@ -65,6 +65,8 @@ target_sources(Kantus
         src/ui/views/ChannelStripComponent.cpp
         src/ui/views/MixerViewComponent.h
         src/ui/views/MixerViewComponent.cpp
+        src/tests/UxSelfTests.h
+        src/tests/UxSelfTests.cpp
 )
 
 target_include_directories(Kantus
