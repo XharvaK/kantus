@@ -307,6 +307,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Start or stop recording.", { key('R') }));
     add(makeCommand("kantus.transport.toggleCycle", "Cycle", "Record",
                     "Enable or disable the cycle range.", { key('C') }));
+    add(makeCommand("kantus.cycle.setRange", "Set Cycle Range", "Record",
+                    "Set the cycle start and end beats. Arguments: startBeat, endBeat, enabled."));
+    add(makeCommand("kantus.cycle.move", "Move Cycle Range", "Record",
+                    "Move the cycle range by a beat delta. Arguments: deltaBeats."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
     add(makeCommand("kantus.transport.toggleLowLatency", "Low Latency Mode", "Record",

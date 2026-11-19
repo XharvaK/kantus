@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/CycleController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
@@ -365,12 +366,14 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
     lastSafetyTickMs = juce::Time::currentTimeMillis();
     updateWindowTitle();
+    session.addListener(this);
     startTimerHz(30);
 }
 
 MainComponent::~MainComponent()
 {
     stopTimer();
+    session.removeListener(this);
     tooltipWindow.reset();
     menuBar.setModel(nullptr);
     mixerPopOutWindow.reset();
@@ -602,7 +605,7 @@ void MainComponent::setupCommands()
          {},
          [this] { return session.isRecording(); });
     bind("kantus.transport.toggleCycle",
-         [this] { session.toggleCycle(); syncFromSession(); },
+         [this] { session.toggleCycle(); syncFromSession(); updateWindowTitle(); },
          {},
          [this] { return session.isCycleEnabled(); });
     bind("kantus.transport.toggleMetronome",
@@ -623,6 +626,16 @@ void MainComponent::setupCommands()
     for (const auto& id : TempoMapController::getCommandIds()) {
         bind(id, [this, id] {
             const auto result = TempoMapController::applyCommand(session.getEdit(), id, juce::var());
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+
+    // Cycle range commands are argument bearing. Registering them keeps them
+    // discoverable; callers dispatch them through CycleController::applyCommand.
+    for (const auto& id : CycleController::getCommandIds()) {
+        bind(id, [this, id] {
+            const auto result = CycleController::applyCommand(session, id, juce::var());
             if (result.ok)
                 refreshAfterCommand();
         });
@@ -795,6 +808,7 @@ void MainComponent::setupControls()
     cycleBtn.onClick = [this] {
         session.toggleCycle();
         syncFromSession();
+        updateWindowTitle();
     };
     clickBtn.onClick = [this] {
         session.toggleMetronome();
@@ -1658,7 +1672,21 @@ void MainComponent::syncFromSession()
     if (arrangeView != nullptr)
         arrangeView->setSelectedTrackIndex(selectedTrackIndex);
 
+    updateWindowTitle();
     repaint();
+}
+
+void MainComponent::onSessionMutated()
+{
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || !mm->isThisTheMessageThread())
+        return;
+
+    cycleBtn.setToggleState(session.isCycleEnabled(), juce::dontSendNotification);
+    updateWindowTitle();
+    repaint(controlBarBounds);
+    if (arrangeView != nullptr)
+        arrangeView->repaint();
 }
 
 void MainComponent::toggleLibraryPane()
@@ -2726,6 +2754,16 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showBottomPane = false;
         selectTrack(0);
         setMenuPreviewForScreenshot("File");
+    } else if (mode == "cycle") {
+        auto args = std::make_unique<juce::DynamicObject>();
+        args->setProperty("startBeat", 0.0);
+        args->setProperty("endBeat", 16.0);
+        args->setProperty("enabled", true);
+        CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(args.release()));
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
     } else {
         // Default "arrange" view
         showLibrary = false;

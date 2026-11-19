@@ -82,7 +82,9 @@ public:
     void setBpm(double bpm);
     void setTimeSignature(int numerator, int denominator);
     void setPositionBeats(double beats);
+    void setCycleEnabled(bool enabled);
     void setCycleRangeBeats(double startBeat, double endBeat);
+    void moveCycleRangeBeats(double deltaBeats);
 
     bool isPlaying() const;
     bool isRecording() const;

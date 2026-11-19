@@ -26,7 +26,8 @@ namespace kantus {
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
 class MainComponent final : public juce::Component,
                             private juce::KeyListener,
-                            private juce::Timer {
+                            private juce::Timer,
+                            private AudioSession::Listener {
 public:
     explicit MainComponent(AudioSession& session, Appearance appearance = Appearance::dark);
     ~MainComponent() override;
@@ -146,6 +147,7 @@ private:
     void commitLcdEdit(bool apply);
 
     void timerCallback() override;
+    void onSessionMutated() override;
 
     AudioSession& session;
     NormaLookAndFeel laf;

@@ -7,6 +7,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/SessionSafety.h"
 
@@ -148,6 +149,8 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     transportObj->setProperty("barsBeatsTicks", session.getBarsBeatsTicksString());
     transportObj->setProperty("cycleStartBeat", cycleStartBeat);
     transportObj->setProperty("cycleEndBeat", cycleEndBeat);
+    transportObj->setProperty("cycleStartBar", tempoGrid::barNumberForBeat(edit.tempoSequence, cycleStartBeat));
+    transportObj->setProperty("cycleEndBar", tempoGrid::barNumberForBeat(edit.tempoSequence, cycleEndBeat));
 
     auto audioObj = std::make_unique<juce::DynamicObject>();
     audioObj->setProperty("deviceSummary", session.getActiveDeviceSummary());

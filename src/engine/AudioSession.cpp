@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/CycleController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
@@ -744,8 +745,13 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
 void AudioSession::toggleCycle()
 {
+    if (edit == nullptr)
+        return;
+
     auto& transport = edit->getTransport();
     transport.looping = !transport.looping.get();
+    if (sessionSafety != nullptr)
+        sessionSafety->markEdited();
     notifySessionMutated();
 }
 
@@ -837,6 +843,17 @@ void AudioSession::setPositionBeats(double beats)
     edit->getTransport().setPosition(pos);
 }
 
+void AudioSession::setCycleEnabled(bool enabled)
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getTransport().looping = enabled;
+    if (sessionSafety != nullptr)
+        sessionSafety->markEdited();
+    notifySessionMutated();
+}
+
 void AudioSession::setCycleRangeBeats(double startBeat, double endBeat)
 {
     if (edit == nullptr)
@@ -846,11 +863,18 @@ void AudioSession::setCycleRangeBeats(double startBeat, double endBeat)
         std::swap(startBeat, endBeat);
 
     const double clampedStart = std::max(0.0, startBeat);
-    const double clampedEnd = std::max(clampedStart + 0.25, endBeat);
-    const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedStart));
-    const auto endTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedEnd));
-    edit->getTransport().setLoopRange({ startTime, endTime });
-    notifySessionMutated();
+    const double clampedEnd = std::max(clampedStart + CycleController::kMinRangeBeats, endBeat);
+    if (CycleController::setRange(*edit, sessionSafety.get(), clampedStart, clampedEnd).ok)
+        notifySessionMutated();
+}
+
+void AudioSession::moveCycleRangeBeats(double deltaBeats)
+{
+    if (edit == nullptr)
+        return;
+
+    if (CycleController::moveRange(*edit, sessionSafety.get(), deltaBeats).ok)
+        notifySessionMutated();
 }
 
 bool AudioSession::isPlaying() const
