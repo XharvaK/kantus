@@ -145,6 +145,31 @@ public:
     std::unique_ptr<te::Edit> loadProjectBundle(const juce::File& bundleDir);
     bool exportWav(const juce::File& outWav, std::optional<te::TimeRange> range = std::nullopt);
 
+    struct ExportOptions {
+        std::optional<te::TimeRange> range;
+        int bitDepth = 24;
+        bool normalize = false;
+        double normalizeCeilingDb = -1.0;
+        bool dither = false;
+    };
+
+    struct ExportResult {
+        bool success = false;
+        int bitDepth = 24;
+        bool normalized = false;
+        bool dithered = false;
+        float peakDb = -100.0f;
+        juce::String error;
+    };
+
+    /** Exports with range, peak normalize and TPDF dither options. */
+    ExportResult exportWav(const juce::File& outWav, const ExportOptions& options);
+
+    /** Cycle range when cycle is on, otherwise no range (the whole edit). */
+    std::optional<te::TimeRange> getDefaultExportRange() const;
+
+    ExportResult getLastExportResult() const { return lastExportResult; }
+
     // Undo / Redo
     bool undo();
     bool redo();
@@ -288,6 +313,8 @@ private:
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;
+
+    ExportResult lastExportResult;
 
     std::vector<CopiedClipEntry> clipClipboard;
     std::vector<MidiNoteData> midiNoteClipboard;

@@ -1595,6 +1595,20 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
     return outWav.existsAsFile() && outWav.getSize() > 0 && task.errorMessage.isEmpty();
 }
 
+std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const
+{
+    return std::nullopt;
+}
+
+ProjectController::ExportResult ProjectController::exportWav(const juce::File& outWav, const ExportOptions& options)
+{
+    ExportResult result;
+    result.bitDepth = options.bitDepth;
+    result.success = exportWav(outWav, options.range);
+    lastExportResult = result;
+    return result;
+}
+
 bool ProjectController::undo()
 {
     if (edit == nullptr || !edit->getUndoManager().canUndo())

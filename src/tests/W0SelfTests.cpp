@@ -139,6 +139,31 @@ bool anyPluginDisabled(const te::Edit& edit)
     return false;
 }
 
+float peakDb(const juce::AudioBuffer<float>& buffer)
+{
+    float peak = 0.0f;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        peak = std::max(peak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
+
+    return juce::Decibels::gainToDecibels(peak, -100.0f);
+}
+
+bool createToneClip(ProjectController& controller, te::Edit& edit, const juce::File& toneFile)
+{
+    juce::ignoreUnused(edit);
+    auto* track = controller.addAudioTrack("Tone Bed");
+    if (track == nullptr || !toneFile.existsAsFile())
+        return false;
+
+    track->insertWaveClip("Tone",
+                          toneFile,
+                          te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                               te::TimePosition::fromSeconds(0.5) },
+                                             {} },
+                          false);
+    return true;
+}
+
 } // namespace
 
 void runW0SelfTests(AudioSession& session,
@@ -280,6 +305,70 @@ void runW0SelfTests(AudioSession& session,
         check("LowLatency_LegacyProjectNotice",
               foundBoth && versionBefore && reEnabled && allEnabled && oneUndoStep
                   && undoRestoresDisabled && versionAfter && !secondScan.shouldShow());
+    }
+
+    //==============================================================================
+    // Item 14: export range, peak normalize and TPDF dither.
+    {
+        const juce::File tone = testRoot.getChildFile("ExportTone.wav");
+        const bool toneOk = writeTestToneWav(tone, 440.0f, 1.0);
+        const bool trackOk = toneOk && createToneClip(controller, edit, tone);
+
+        session.setCycleRangeBeats(4.0, 8.0);
+        session.setCycleEnabled(true);
+        const auto cycleRange = controller.getDefaultExportRange();
+        const auto loopRange = edit.getTransport().getLoopRange();
+        const bool cycleUsed = cycleRange.has_value()
+                               && std::abs(cycleRange->getStart().inSeconds()
+                                           - loopRange.getStart().inSeconds()) < 0.01
+                               && std::abs(cycleRange->getEnd().inSeconds()
+                                           - loopRange.getEnd().inSeconds()) < 0.01;
+
+        const auto shortRange = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                              te::TimePosition::fromSeconds(0.4));
+
+        ProjectController::ExportOptions normalizeOptions;
+        normalizeOptions.range = shortRange;
+        normalizeOptions.bitDepth = 24;
+        normalizeOptions.normalize = true;
+        normalizeOptions.normalizeCeilingDb = -1.0;
+        const juce::File normalizedFile = testRoot.getChildFile("ExportNormalized.wav");
+        const auto normalizeResult = controller.exportWav(normalizedFile, normalizeOptions);
+        float normalizedPeakDb = -100.0f;
+        if (auto buffer = readWav(normalizedFile))
+            normalizedPeakDb = peakDb(*buffer);
+
+        const bool normalizeHit = normalizeResult.success
+                                  && normalizeResult.normalized
+                                  && std::abs(normalizedPeakDb + 1.0f) <= 0.15f;
+
+        ProjectController::ExportOptions dither16Options;
+        dither16Options.range = shortRange;
+        dither16Options.bitDepth = 16;
+        dither16Options.dither = true;
+        const juce::File dither16File = testRoot.getChildFile("ExportDither16.wav");
+        const auto dither16Result = controller.exportWav(dither16File, dither16Options);
+
+        ProjectController::ExportOptions plain24Options;
+        plain24Options.range = shortRange;
+        plain24Options.bitDepth = 24;
+        plain24Options.dither = true;
+        const juce::File plain24File = testRoot.getChildFile("ExportPlain24.wav");
+        const auto plain24Result = controller.exportWav(plain24File, plain24Options);
+
+        bool ditherChanged = false;
+        if (auto a = readWav(dither16File)) {
+            if (auto b = readWav(plain24File))
+                ditherChanged = !buffersMatch(*a, *b);
+        }
+
+        const bool ditherOnly16 = dither16Result.success && dither16Result.dithered
+                                  && plain24Result.success && !plain24Result.dithered;
+
+        session.setCycleEnabled(false);
+        check("Export_UsesCycleRangeWhenSet", trackOk && cycleUsed);
+        check("Export_NormalizeHitsCeiling", normalizeHit);
+        check("Export_DitherOnlyWhenReducingBitDepth", ditherOnly16 && ditherChanged);
     }
 }
 
