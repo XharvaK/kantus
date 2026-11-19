@@ -452,6 +452,8 @@ public:
     {
         if (mainWindow != nullptr)
             if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent())) {
+                if (content->getCommandRegistry().invoke("kantus.file.quit"))
+                    return;
                 content->requestApplicationQuit();
                 return;
             }
@@ -486,6 +488,8 @@ public:
         {
             // The workspace owns the unsaved changes prompt (Save / Do not save / Cancel).
             if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent())) {
+                if (content->getCommandRegistry().invoke("kantus.file.quit"))
+                    return;
                 content->requestApplicationQuit();
                 return;
             }
