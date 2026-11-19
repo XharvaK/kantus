@@ -41,6 +41,8 @@ bool isKantusIconFilled(KantusIcon icon) noexcept
 {
     switch (icon) {
         case KantusIcon::rewind:
+        case KantusIcon::fastRewind:
+        case KantusIcon::fastForward:
         case KantusIcon::stop:
         case KantusIcon::play:
         case KantusIcon::pause:
@@ -138,6 +140,30 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             // Solid return-to-start bar + left-pointing triangle
             p.addRoundedRectangle(x + w * 0.18f, y + h * 0.20f, w * 0.14f, h * 0.60f, w * 0.04f);
             p.addTriangle(pt(0.82f, 0.20f), pt(0.82f, 0.80f), pt(0.34f, 0.50f));
+            break;
+        }
+
+        case KantusIcon::fastRewind: {
+            // Two left-pointing triangles, Logic's Rewind glyph
+            p.addTriangle(pt(0.50f, 0.26f), pt(0.50f, 0.74f), pt(0.14f, 0.50f));
+            p.addTriangle(pt(0.86f, 0.26f), pt(0.86f, 0.74f), pt(0.50f, 0.50f));
+            break;
+        }
+
+        case KantusIcon::fastForward: {
+            // Two right-pointing triangles, Logic's Forward glyph
+            p.addTriangle(pt(0.14f, 0.26f), pt(0.14f, 0.74f), pt(0.50f, 0.50f));
+            p.addTriangle(pt(0.50f, 0.26f), pt(0.50f, 0.74f), pt(0.86f, 0.50f));
+            break;
+        }
+
+        case KantusIcon::listEditors: {
+            // Three bullets with list lines
+            for (const float yy : { 0.28f, 0.50f, 0.72f }) {
+                p.addEllipse(x + w * 0.14f, y + h * (yy - 0.04f), w * 0.08f, h * 0.08f);
+                p.startNewSubPath(pt(0.32f, yy));
+                p.lineTo(pt(0.86f, yy));
+            }
             break;
         }
 

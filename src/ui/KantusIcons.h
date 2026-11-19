@@ -33,7 +33,10 @@ enum class KantusIcon {
     chevronDown,
     search,
     plus,
-    automation
+    automation,
+    fastRewind,
+    fastForward,
+    listEditors
 };
 
 /** Returns true if the icon is designed to be solid-filled by default rather than stroked. */

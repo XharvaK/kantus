@@ -156,6 +156,11 @@ private:
     void paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> area);
     void paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area);
 
+    juce::Rectangle<int> lcdFieldBounds(const juce::String& id) const;
+    void showLcdMenu();
+    void showControlBarContextMenu();
+    void showCustomizeControlBar();
+    void applyControlBarSegments();
     void beginLcdEdit(LcdEditTarget target);
     void commitLcdEdit(bool apply);
     void showLegacyLowLatencyNotice();
@@ -188,7 +193,7 @@ private:
     juce::Rectangle<int> lcdBounds;
     juce::Rectangle<int> lcdTempoBounds;
     juce::Rectangle<int> lcdSignatureBounds;
-    juce::Rectangle<int> devicePillBounds;
+    std::vector<ControlBarModel::LcdField> lcdFields;
     juce::Rectangle<int> libraryBounds;
     juce::Rectangle<int> librarySearchBounds;
     std::array<juce::Rectangle<int>, kNumLibraryPatches> libraryPatchRowBounds {};
@@ -207,7 +212,8 @@ private:
     VectorIconButton editorBtn { "Piano Roll", KantusIcon::pianoRoll, laf };
 
     // Transport
-    VectorIconButton rewindBtn { "Return to Start", KantusIcon::rewind, laf };
+    VectorIconButton rewindBtn { "Rewind", KantusIcon::fastRewind, laf };
+    VectorIconButton forwardBtn { "Forward", KantusIcon::fastForward, laf };
     VectorIconButton playBtn { "Play", KantusIcon::play, laf };
     VectorIconButton stopBtn { "Stop", KantusIcon::stop, laf };
     VectorIconButton recordBtn { "Record", KantusIcon::record, laf };
@@ -216,10 +222,10 @@ private:
     VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
     juce::TextButton replaceBtn { "Replace" };
     juce::TextButton punchBtn { "Punch" };
-    juce::TextButton countInBtn { "Count-in" };
-    juce::TextButton soloBtn { "Solo" };
+    juce::TextButton countInBtn { "1234" };
+    juce::TextButton soloBtn { "S" };
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
-    juce::TextButton settingsBtn { "Audio / MIDI" };
+    VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
 
@@ -250,6 +256,7 @@ private:
     std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
     std::unique_ptr<juce::DialogWindow> shortcutsWindow;
     std::unique_ptr<juce::DialogWindow> aboutWindow;
+    std::unique_ptr<juce::DialogWindow> customizeWindow;
     PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;
     std::unique_ptr<juce::DocumentWindow> pianoRollPopOutWindow;

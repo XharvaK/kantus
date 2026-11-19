@@ -362,6 +362,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     tooltipWindow = std::make_unique<juce::TooltipWindow>(this, 700);
     tooltipWindow->setLookAndFeel(&laf);
 
+    controlBarConfig = ControlBarModel::StateStore::read(session.getEdit().state);
     syncFromSession();
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
     lastSafetyTickMs = juce::Time::currentTimeMillis();
@@ -396,6 +397,9 @@ MainComponent::~MainComponent()
 void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
 {
     controlBarConfig = config;
+    ControlBarModel::StateStore::write(session.getEdit().state, controlBarConfig);
+    resized();
+    repaint(controlBarBounds);
 }
 
 juce::Rectangle<int> MainComponent::getControlBarItemBounds(const juce::String& id) const
@@ -888,30 +892,36 @@ void MainComponent::setupControls()
     configureControlBarToggle(libraryBtn, "Library browser (Y)");
     configureControlBarToggle(inspectorBtn, "Inspector (I)");
     configureControlBarToggle(mixerBtn, "Mixer (X)");
-    configureControlBarToggle(editorBtn, "Piano Roll editor (E)");
+    configureControlBarToggle(editorBtn, "Editors: Piano Roll (E)");
+    configureControlBarToggle(listEditorsBtn, "List Editors: Event, Marker, Tempo and Signature lists");
 
     libraryBtn.onClick = [this] { toggleLibraryPane(); };
     inspectorBtn.onClick = [this] { toggleInspectorPane(); };
     mixerBtn.onClick = [this] { toggleMixerPane(); };
     editorBtn.onClick = [this] { toggleEditorPane(); };
+    listEditorsBtn.onClick = [this] {
+        toggleRightPane();
+        updatePaneButtonStates();
+    };
 
     libraryBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     inspectorBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     mixerBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     editorBtn.setActiveColors(t.accent_fill, t.accent_onFill);
+    listEditorsBtn.setActiveColors(t.accent_fill, t.accent_onFill);
 
-    configureButton(rewindBtn, "Return to Start (Return)");
+    configureButton(rewindBtn, "Rewind one bar (,)");
+    configureButton(forwardBtn, "Forward one bar (.)");
     configureButton(playBtn, "Play / Stop (Space)");
     configureButton(stopBtn, "Stop (click again to return to project start)");
     configureButton(recordBtn, "Record (R)");
     configureButton(cycleBtn, "Cycle (C)");
     configureButton(clickBtn, "Metronome Click (K)");
     configureButton(lowLatencyBtn, "Low Latency Monitoring Mode: bypasses latency-heavy plugins while recording");
-    configureButton(settingsBtn, "Audio & MIDI Settings (Ctrl+,)");
     configureButton(replaceBtn, "Replace recording over the overlapped part of a region");
     configureButton(punchBtn, "Autopunch: record only inside the punch locators (independent of cycle)");
     configureButton(countInBtn, "Count-in before recording. Click for values, Shift-K toggles.");
-    configureButton(soloBtn, "Solo the selected track");
+    configureButton(soloBtn, "Solo the selected track (S)");
 
     playBtn.setActiveIcon(KantusIcon::pause);
     playBtn.setActiveColors(d.meterSafe, t.solid_onFill);
@@ -921,7 +931,11 @@ void MainComponent::setupControls()
     lowLatencyBtn.setActiveColors(d.monitor, t.solid_onFill);
 
     rewindBtn.onClick = [this] {
-        session.rewindToStart();
+        commandRegistry.invoke("kantus.navigate.previousBar");
+        syncFromSession();
+    };
+    forwardBtn.onClick = [this] {
+        commandRegistry.invoke("kantus.navigate.nextBar");
         syncFromSession();
     };
     playBtn.onClick = [this] {
@@ -950,13 +964,21 @@ void MainComponent::setupControls()
         session.toggleLowLatencyMode();
         syncFromSession();
     };
-    settingsBtn.onClick = [this] { openAudioMidiSettings(); };
 
     for (auto* btn : { &replaceBtn, &punchBtn, &countInBtn, &soloBtn }) {
         btn->setClickingTogglesState(false);
         btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
     }
+    soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
+    soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+
+    // Right-click anywhere on the bar, buttons included, opens the Customize menu as in Logic.
+    for (juce::Component* c : std::initializer_list<juce::Component*> {
+             &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn, &rewindBtn, &forwardBtn, &playBtn, &stopBtn,
+             &recordBtn, &cycleBtn, &lowLatencyBtn, &replaceBtn, &punchBtn, &countInBtn, &soloBtn,
+             &masterVolumeSlider, &listEditorsBtn })
+        c->addMouseListener(this, false);
 
     replaceBtn.onClick = [this] {
         commandRegistry.invoke("kantus.record.toggleReplace");
@@ -1820,6 +1842,9 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
     if (rightPane != nullptr)
         rightPane->setEdit(newEdit);
 
+    controlBarConfig = ControlBarModel::StateStore::read(newEdit.state);
+    resized();
+
     if (selectFirstTrack)
         selectTrack(0);
 
@@ -1894,6 +1919,8 @@ void MainComponent::updatePaneButtonStates()
                             juce::dontSendNotification);
     editorBtn.setToggleState((showBottomPane && activeBottomTab == BottomTab::editor) || pianoRollPopOutWindow != nullptr,
                              juce::dontSendNotification);
+    listEditorsBtn.setToggleState(rightPane != nullptr && rightPane->getActivePane() == RightPaneHost::Pane::lists,
+                                  juce::dontSendNotification);
 
     scanVst3Btn.setVisible(showLibrary);
     librarySearch.setVisible(showLibrary);
@@ -1944,10 +1971,12 @@ void MainComponent::syncFromSession()
 
     const auto countIn = session.getCountInMode();
     countInBtn.setToggleState(!countIn.isOff(), juce::dontSendNotification);
-    countInBtn.setButtonText(countIn.isOff() ? "Count-in"
-                                             : (countIn.kind == RecordController::CountInMode::Kind::bars
-                                                    ? juce::String(countIn.bars) + " bar"
-                                                    : juce::String(countIn.beats) + " beat"));
+    const juce::String countInState = countIn.isOff()
+                                          ? juce::String("off")
+                                          : (countIn.kind == RecordController::CountInMode::Kind::bars
+                                                 ? juce::String(countIn.bars) + (countIn.bars == 1 ? " bar" : " bars")
+                                                 : juce::String(countIn.beats) + (countIn.beats == 1 ? " beat" : " beats"));
+    countInBtn.setTooltip("Count-in: " + countInState + ". Click for values, Shift-K toggles.");
 
     const auto* selected = getSelectedTrack();
     soloBtn.setToggleState(selected != nullptr && selected->isSolo(false), juce::dontSendNotification);
@@ -2362,10 +2391,23 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    const auto pos = event.getPosition();
+    const auto pos = event.getEventRelativeTo(this).getPosition();
+
+    if (event.mods.isPopupMenu() && controlBarBounds.contains(pos)) {
+        showControlBarContextMenu();
+        return;
+    }
+
+    if (event.eventComponent != this)
+        return;
 
     if (lcdEditor != nullptr)
         commitLcdEdit(true);
+
+    if (lcdFieldBounds("menu").contains(pos)) {
+        showLcdMenu();
+        return;
+    }
 
     if (lcdTempoBounds.contains(pos)) {
         beginLcdEdit(LcdEditTarget::tempo);
@@ -2386,9 +2428,6 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
         }
     }
 
-    if (devicePillBounds.contains(pos)) {
-        openAudioMidiSettings();
-    }
 }
 
 void MainComponent::resized()
@@ -2404,19 +2443,25 @@ void MainComponent::resized()
     menuBarBounds = area.removeFromTop(px(norma::core::size::controlMd));
     menuBar.setBounds(menuBarBounds);
 
-    // Top Control Bar (44 px). ControlBarModel owns the width budget so the
-    // required Replace, Autopunch, Count-in and Metronome controls stay inside
-    // the bar at 1024 px.
-    const int controlBarH = px(norma::core::size::bar + norma::core::space::s4);
+    // Top Control Bar. ControlBarModel owns the layout: view buttons pinned to
+    // both edges, the transport, LCD and mode buttons as one cluster with the
+    // LCD centred on the window, collapsing in a fixed order at narrow widths.
+    const int controlBarH = px(norma::core::size::bar + norma::core::space::s12);
     controlBarBounds = area.removeFromTop(controlBarH);
-    auto bar = controlBarBounds.reduced(gap12, gap8);
+    auto bar = controlBarBounds.reduced(gap12, px(norma::core::space::s6));
 
-    const auto barLayout = ControlBarModel::layout(bar.getWidth(), bar.getHeight());
+    const auto barLayout = ControlBarModel::layout(bar.getWidth(), bar.getHeight(), controlBarConfig);
     controlBarSlots.clear();
     controlBarSlots.reserve(barLayout.slots.size());
     for (const auto& slot : barLayout.slots) {
         auto translated = slot;
-        translated.bounds = slot.bounds.translated(bar.getX(), bar.getY());
+        if (slot.visible) {
+            // Buttons keep the standard control height, centred in the taller bar.
+            translated.bounds = slot.bounds.translated(bar.getX(), bar.getY())
+                                    .withSizeKeepingCentre(slot.bounds.getWidth(), std::min(ctrlMd, bar.getHeight()));
+        } else {
+            translated.bounds = {};
+        }
         controlBarSlots.push_back(translated);
     }
 
@@ -2427,7 +2472,7 @@ void MainComponent::resized()
         }
         return juce::Rectangle<int>{};
     };
-    auto placeButton = [&slotBounds](juce::Button& button, const juce::String& id) {
+    auto placeButton = [&slotBounds](juce::Component& button, const juce::String& id) {
         const auto bounds = slotBounds(id);
         button.setVisible(!bounds.isEmpty());
         button.setBounds(bounds);
@@ -2435,44 +2480,32 @@ void MainComponent::resized()
 
     placeButton(libraryBtn, "library");
     placeButton(inspectorBtn, "inspector");
-    placeButton(mixerBtn, "mixer");
     placeButton(editorBtn, "editor");
+    placeButton(mixerBtn, "mixer");
     placeButton(rewindBtn, "rewind");
-    placeButton(playBtn, "play");
+    placeButton(forwardBtn, "forward");
     placeButton(stopBtn, "stop");
+    placeButton(playBtn, "play");
     placeButton(recordBtn, "record");
     placeButton(cycleBtn, "cycle");
     placeButton(replaceBtn, "replace");
     placeButton(punchBtn, "punch");
+    placeButton(lowLatencyBtn, "lowLatency");
+    placeButton(soloBtn, "solo");
     placeButton(countInBtn, "countIn");
     placeButton(clickBtn, "metronome");
-    placeButton(soloBtn, "solo");
-    placeButton(lowLatencyBtn, "lowLatency");
-    placeButton(settingsBtn, "settings");
-
-    const auto masterBounds = slotBounds("masterVolume");
-    masterVolumeSlider.setVisible(!masterBounds.isEmpty());
-    masterVolumeSlider.setBounds(masterBounds);
-
-    devicePillBounds = slotBounds("devicePill");
+    placeButton(masterVolumeSlider, "masterVolume");
+    placeButton(listEditorsBtn, "listEditors");
+    applyControlBarSegments();
 
     lcdBounds = barLayout.lcdBounds.translated(bar.getX(), bar.getY());
-    if (lcdBounds.getWidth() < px(norma::core::space::s48 * 2.5f))
-        lcdBounds = {};
+    lcdFields.clear();
+    for (const auto& field : barLayout.lcdFields)
+        lcdFields.push_back({ field.id, field.bounds.translated(bar.getX(), bar.getY()) });
 
     // LCD hit boxes belong to layout so click to edit works before the first paint.
-    if (!lcdBounds.isEmpty()) {
-        auto lcdInner = lcdBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s2));
-        lcdInner.removeFromLeft(lcdInner.getWidth() * 44 / 100);
-        lcdInner.removeFromLeft(px(norma::core::space::s8));
-        const auto lcdTempoBox = lcdInner.removeFromLeft(lcdInner.getWidth() * 52 / 100);
-        lcdTempoBounds = lcdTempoBox.withTrimmedRight(px(norma::core::space::s48));
-        lcdSignatureBounds = lcdTempoBox.withTrimmedLeft(lcdTempoBox.getWidth()
-                                                         - px(norma::core::space::s48));
-    } else {
-        lcdTempoBounds = {};
-        lcdSignatureBounds = {};
-    }
+    lcdTempoBounds = lcdFieldBounds("tempo");
+    lcdSignatureBounds = lcdFieldBounds("signature");
 
     // Leading collapsible Library pane
     if (showLibrary) {
@@ -2592,11 +2625,12 @@ void MainComponent::resized()
 
     // Predictable Tab order: control bar, Inspector, arrange canvas, dock.
     int focusOrder = 1;
-    for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn,
-                       &rewindBtn, &playBtn, &stopBtn, &recordBtn, &cycleBtn, &clickBtn,
-                       &lowLatencyBtn })
+    for (auto* btn : std::initializer_list<juce::Component*> {
+             &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
+             &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
+             &replaceBtn, &punchBtn, &lowLatencyBtn, &soloBtn, &countInBtn, &clickBtn,
+             &masterVolumeSlider, &listEditorsBtn })
         btn->setExplicitFocusOrder(focusOrder++);
-    settingsBtn.setExplicitFocusOrder(focusOrder++);
 
     if (inspectorTrackStrip != nullptr)
         inspectorTrackStrip->setExplicitFocusOrder(40);
@@ -2777,29 +2811,15 @@ void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area
                area.getWidth(), px(norma::core::border::width));
 
     paintLcdReadout(g, lcdBounds);
+}
 
-    // Device status pill
-    if (!devicePillBounds.isEmpty()) {
-        const auto pill = devicePillBounds.toFloat();
-        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-        g.fillRoundedRectangle(pill, norma::core::radius::sm);
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
-        g.drawRoundedRectangle(pill.reduced(px(norma::core::border::width) * 0.5f),
-                               norma::core::radius::sm, norma::core::border::width);
-
-        const float dotSize = norma::core::space::s6;
-        const float dotY = pill.getCentreY() - dotSize * 0.5f;
-        const float dotX = pill.getX() + norma::core::space::s8;
-        const bool hasDevice = session.getJuceDeviceManager().getCurrentAudioDevice() != nullptr;
-        g.setColour(NormaLookAndFeel::colour(hasDevice ? t.status_done : t.status_failed));
-        g.fillEllipse(dotX, dotY, dotSize, dotSize);
-
-        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::label));
-        auto textArea = devicePillBounds.withTrimmedLeft(px(norma::core::space::s20)).reduced(px(norma::core::space::s4), 0);
-        g.drawFittedText(hasDevice ? session.getActiveDeviceSummary() : "No audio device",
-                         textArea, juce::Justification::centredLeft, 1);
+juce::Rectangle<int> MainComponent::lcdFieldBounds(const juce::String& id) const
+{
+    for (const auto& field : lcdFields) {
+        if (field.id == id)
+            return field.bounds;
     }
+    return {};
 }
 
 void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area)
@@ -2807,63 +2827,389 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
     if (area.isEmpty())
         return;
 
+    using norma::core::TextRole;
+    namespace nc = norma::core;
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const auto rf = area.toFloat();
 
+    // Logic's LCD: a flat, near-black recessed well with light, regular-weight numerals.
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-    g.fillRoundedRectangle(rf, norma::core::radius::sm);
+    g.fillRoundedRectangle(rf, nc::radius::md);
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.drawRoundedRectangle(rf.reduced(0.5f), norma::core::radius::sm, norma::core::border::width);
+    g.drawRoundedRectangle(rf.reduced(nc::border::width * 0.5f), nc::radius::md, nc::border::width);
 
-    auto inner = area.reduced(px(norma::core::space::s8), px(norma::core::space::s2));
+    const auto bigFont = laf.makeFont(TextRole { nc::text::largeTitle.fontSize, nc::text::largeTitle.lineHeight,
+                                                 nc::font::weight::regular });
+    const auto valueFont = laf.makeFont(TextRole { nc::text::title.fontSize, nc::text::title.lineHeight,
+                                                   nc::font::weight::regular });
+    const auto labelFont = laf.makeFont(nc::text::meta).withExtraKerningFactor(0.08f);
+    const int labelH = px(nc::font::lineHeight::xs);
 
-    // Left: Bar Beat Div Tick
-    auto posBox = inner.removeFromLeft(inner.getWidth() * 44 / 100);
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::strong, true));
-    g.drawFittedText(session.getBarsBeatsTicksString(), posBox, juce::Justification::centredLeft, 1);
+    auto rows = [&](juce::Rectangle<int> field) {
+        auto inner = field.reduced(0, px(nc::space::s2));
+        auto label = inner.removeFromBottom(labelH);
+        return std::make_pair(inner, label);
+    };
 
-    // Subtle vertical divider
+    auto drawSimple = [&](const juce::String& id, const juce::String& value, const juce::String& label,
+                          bool editing) {
+        const auto field = lcdFieldBounds(id);
+        if (field.isEmpty())
+            return;
+        auto [valueRow, labelRow] = rows(field);
+        if (!editing) {
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(valueFont);
+            g.drawFittedText(value, valueRow, juce::Justification::centredBottom, 1, 1.0f);
+        }
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(labelFont);
+        g.drawFittedText(label, labelRow, juce::Justification::centred, 1, 1.0f);
+    };
+
+    // Dividers between fields (the menu field is set apart by its own chevron).
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(inner.getX(), inner.getY() + 4, 1, inner.getHeight() - 8);
-    inner.removeFromLeft(px(norma::core::space::s8));
-
-    // Middle: Tempo & Time Sig as two click-to-edit fields
-    int num = 4;
-    int den = 4;
-    session.getTimeSignature(num, den);
-
-    const auto bpmField = lcdTempoBounds;
-    const auto sigField = lcdSignatureBounds;
-    inner.removeFromLeft(inner.getWidth() * 52 / 100);
-
-    const bool tempoEditing = (lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo);
-    const bool sigEditing = (lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature);
-
-    if (!tempoEditing) {
-        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::label, true));
-        g.drawFittedText(juce::String(session.getBpm(), 1), bpmField, juce::Justification::centredRight, 1);
+    for (const auto& field : lcdFields) {
+        if (field.id == "menu" || field.bounds.getRight() >= lcdFieldBounds("menu").getX() - px(nc::space::s4))
+            continue;
+        g.fillRect(field.bounds.getRight(), field.bounds.getY() + px(nc::space::s6),
+                   px(nc::border::width), field.bounds.getHeight() - px(nc::space::s12));
     }
 
-    if (!sigEditing) {
-        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::label, true));
-        g.drawFittedText(juce::String(num) + "/" + juce::String(den),
-                         sigField.withTrimmedLeft(px(norma::core::space::s4)),
-                         juce::Justification::centredLeft, 1);
+    // Position: three-digit bar with dim leading zeros, as on Logic's LCD.
+    if (const auto field = lcdFieldBounds("position"); !field.isEmpty()) {
+        const auto parts = ControlBarModel::splitBeats(session.getBarsBeatsTicksString());
+        const bool full = controlBarConfig.lcdMode == ControlBarModel::LcdMode::beats;
+        struct Piece {
+            juce::String text;
+            std::uint32_t colour;
+            juce::String label;
+        };
+        std::vector<Piece> pieces {
+            { parts.barPadding, t.text_disabled, {} },
+            { parts.bar, t.text_primary, "BAR" },
+            { ".", t.text_tertiary, {} },
+            { parts.beat, t.text_primary, "BEAT" },
+        };
+        if (full) {
+            pieces.push_back({ ".", t.text_tertiary, {} });
+            pieces.push_back({ parts.division, t.text_primary, "DIV" });
+            pieces.push_back({ ".", t.text_tertiary, {} });
+            pieces.push_back({ parts.tick, t.text_primary, "TICK" });
+        }
+
+        auto [valueRow, labelRow] = rows(field);
+        float total = 0.0f;
+        for (const auto& piece : pieces)
+            total += juce::GlyphArrangement::getStringWidth(bigFont, piece.text);
+        float x = static_cast<float>(field.getCentreX()) - total * 0.5f;
+        for (std::size_t i = 0; i < pieces.size(); ++i) {
+            const auto& piece = pieces[i];
+            const float w = juce::GlyphArrangement::getStringWidth(bigFont, piece.text);
+            const auto box = juce::Rectangle<float>(x, static_cast<float>(valueRow.getY()),
+                                                    w, static_cast<float>(valueRow.getHeight()));
+            g.setFont(bigFont);
+            g.setColour(NormaLookAndFeel::colour(piece.colour));
+            g.drawText(piece.text, box, juce::Justification::centredBottom, false);
+            if (piece.label.isNotEmpty()) {
+                // The bar label spans the dim padding too, so it centres under all three digits.
+                auto labelBox = box;
+                if (piece.label == "BAR" && i > 0)
+                    labelBox = labelBox.withLeft(labelBox.getX()
+                                                 - juce::GlyphArrangement::getStringWidth(bigFont, pieces[i - 1].text));
+                labelBox = labelBox.withY(static_cast<float>(labelRow.getY()))
+                               .withHeight(static_cast<float>(labelRow.getHeight()))
+                               .expanded(static_cast<float>(px(nc::space::s8)), 0.0f);
+                g.setFont(labelFont);
+                g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+                g.drawText(piece.label, labelBox, juce::Justification::centred, false);
+            }
+            x += w;
+        }
     }
 
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(inner.getX(), inner.getY() + 4, 1, inner.getHeight() - 8);
-    inner.removeFromLeft(px(norma::core::space::s6));
+    // Time
+    drawSimple("time", ControlBarModel::formatTime(session.getPositionSeconds()), "TIME", false);
 
-    // Right: MIDI activity
-    const juce::String midi = session.getLastMidiActivity();
-    g.setColour(NormaLookAndFeel::colour(midi.isNotEmpty() ? d.track_midi : t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawFittedText(midi.isNotEmpty() ? midi : "MIDI --", inner, juce::Justification::centredRight, 1);
+    // Tempo: whole tempos read without decimals, as in Logic.
+    {
+        const double bpm = session.getBpm();
+        const bool whole = std::abs(bpm - std::round(bpm)) < 0.005;
+        const bool editing = lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo;
+        drawSimple("tempo", whole ? juce::String(juce::roundToInt(bpm)) : juce::String(bpm, 2), "TEMPO", editing);
+    }
+
+    // Time signature
+    {
+        int num = 4;
+        int den = 4;
+        session.getTimeSignature(num, den);
+        const bool editing = lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature;
+        drawSimple("signature", juce::String(num) + "/" + juce::String(den), "SIGNATURE", editing);
+    }
+
+    // MIDI activity (Custom mode)
+    if (const auto field = lcdFieldBounds("midi"); !field.isEmpty()) {
+        const juce::String midi = session.getLastMidiActivity();
+        auto [valueRow, labelRow] = rows(field);
+        g.setColour(NormaLookAndFeel::colour(midi.isNotEmpty() ? d.track_midi : t.text_disabled));
+        g.setFont(laf.makeFont(nc::text::label));
+        g.drawFittedText(midi.isNotEmpty() ? midi : "--", valueRow, juce::Justification::centredBottom, 1, 1.0f);
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(labelFont);
+        g.drawFittedText("MIDI IN", labelRow, juce::Justification::centred, 1, 1.0f);
+    }
+
+    // Display menu chevron
+    if (const auto field = lcdFieldBounds("menu"); !field.isEmpty()) {
+        const float icon = nc::size::iconSm;
+        const auto box = field.toFloat().withSizeKeepingCentre(icon, icon);
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.strokePath(makeKantusIconPath(KantusIcon::chevronDown, box),
+                     juce::PathStrokeType(nc::border::width * 1.5f, juce::PathStrokeType::curved,
+                                          juce::PathStrokeType::rounded));
+    }
+}
+
+void MainComponent::applyControlBarSegments()
+{
+    // Logic groups its buttons in capsules; neighbours in one capsule share edges.
+    std::vector<std::pair<juce::String, juce::Component*>> items {
+        { "library", &libraryBtn }, { "inspector", &inspectorBtn }, { "editor", &editorBtn }, { "mixer", &mixerBtn },
+        { "rewind", &rewindBtn }, { "forward", &forwardBtn }, { "stop", &stopBtn }, { "play", &playBtn },
+        { "record", &recordBtn }, { "cycle", &cycleBtn }, { "replace", &replaceBtn }, { "punch", &punchBtn },
+        { "lowLatency", &lowLatencyBtn }, { "solo", &soloBtn }, { "countIn", &countInBtn },
+        { "metronome", &clickBtn }, { "masterVolume", &masterVolumeSlider }, { "listEditors", &listEditorsBtn }
+    };
+
+    auto componentFor = [&items](const juce::String& id) -> juce::Component* {
+        for (auto& [itemId, comp] : items) {
+            if (itemId == id)
+                return comp;
+        }
+        return nullptr;
+    };
+
+    // Capsule index per visible item, in catalog order.
+    std::vector<std::pair<juce::String, int>> visibleOrder;
+    int capsule = -1;
+    auto lastGroup = ControlBarModel::Group::viewLeft;
+    bool first = true;
+    for (const auto& spec : ControlBarModel::catalog()) {
+        auto* comp = componentFor(spec.id);
+        if (comp == nullptr || !comp->isVisible())
+            continue;
+        if (first || spec.group != lastGroup || spec.capsuleBreakBefore)
+            ++capsule;
+        first = false;
+        lastGroup = spec.group;
+        visibleOrder.push_back({ spec.id, capsule });
+    }
+
+    for (std::size_t i = 0; i < visibleOrder.size(); ++i) {
+        const bool joinLeft = i > 0 && visibleOrder[i - 1].second == visibleOrder[i].second;
+        const bool joinRight = i + 1 < visibleOrder.size() && visibleOrder[i + 1].second == visibleOrder[i].second;
+        auto* comp = componentFor(visibleOrder[i].first);
+        if (auto* icon = dynamic_cast<VectorIconButton*>(comp)) {
+            using Seg = VectorIconButton::SegmentPos;
+            icon->setSegmentPosition(joinLeft && joinRight ? Seg::middle
+                                     : joinLeft             ? Seg::right
+                                     : joinRight            ? Seg::left
+                                                            : Seg::standalone);
+        } else if (auto* text = dynamic_cast<juce::TextButton*>(comp)) {
+            text->setConnectedEdges((joinLeft ? juce::Button::ConnectedOnLeft : 0)
+                                    | (joinRight ? juce::Button::ConnectedOnRight : 0));
+        }
+    }
+}
+
+void MainComponent::showLcdMenu()
+{
+    juce::PopupMenu menu;
+    const auto modes = ControlBarModel::allLcdModes();
+    for (std::size_t i = 0; i < modes.size(); ++i)
+        menu.addItem(static_cast<int>(i) + 1, ControlBarModel::lcdModeName(modes[i]), true,
+                     controlBarConfig.lcdMode == modes[i]);
+    menu.addSeparator();
+    menu.addItem(100, "Customize Control Bar and Display...");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(lcdFieldBounds("menu"))),
+                       [safeThis, modes](int result) {
+                           if (safeThis == nullptr || result == 0)
+                               return;
+                           if (result == 100) {
+                               safeThis->showCustomizeControlBar();
+                               return;
+                           }
+                           auto config = safeThis->controlBarConfig;
+                           config.lcdMode = modes[static_cast<std::size_t>(result - 1)];
+                           safeThis->setControlBarConfig(config);
+                       });
+}
+
+void MainComponent::showControlBarContextMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem(1, "Customize Control Bar and Display...");
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options(), [safeThis](int result) {
+        if (safeThis != nullptr && result == 1)
+            safeThis->showCustomizeControlBar();
+    });
+}
+
+namespace {
+
+/** Customize Control Bar and Display: Logic's four columns, applied live. */
+class CustomizeControlBarComponent final : public juce::Component {
+public:
+    CustomizeControlBarComponent(NormaLookAndFeel& lookAndFeel,
+                                 ControlBarModel::Config initial,
+                                 std::function<void(const ControlBarModel::Config&)> onChangeCallback)
+        : laf(lookAndFeel), original(std::move(initial)), current(original), onChange(std::move(onChangeCallback))
+    {
+        for (const auto& spec : ControlBarModel::catalog()) {
+            auto toggle = std::make_unique<juce::ToggleButton>(spec.label);
+            toggle->setComponentID(spec.id);
+            toggle->onClick = [this, raw = toggle.get()] {
+                current.setEnabled(raw->getComponentID(), raw->getToggleState());
+                push();
+            };
+            addAndMakeVisible(*toggle);
+            toggles.push_back({ spec.group, std::move(toggle) });
+        }
+
+        const auto modes = ControlBarModel::allLcdModes();
+        for (std::size_t i = 0; i < modes.size(); ++i)
+            lcdMode.addItem(ControlBarModel::lcdModeName(modes[i]), static_cast<int>(i) + 1);
+        lcdMode.onChange = [this, modes] {
+            const int index = lcdMode.getSelectedId() - 1;
+            if (index >= 0 && index < static_cast<int>(modes.size())) {
+                current.lcdMode = modes[static_cast<std::size_t>(index)];
+                push();
+            }
+        };
+        addAndMakeVisible(lcdMode);
+
+        applyDefaults.onClick = [this] {
+            current = ControlBarModel::Config::defaults();
+            refresh();
+            push();
+        };
+        revert.onClick = [this] {
+            current = original;
+            refresh();
+            push();
+        };
+        addAndMakeVisible(applyDefaults);
+        addAndMakeVisible(revert);
+
+        refresh();
+        setSize(px(norma::core::space::s48 * 13.0f), px(norma::core::space::s48 * 6.5f));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+        g.setFont(laf.makeFont(norma::core::text::strong));
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        for (std::size_t i = 0; i < headers.size(); ++i)
+            g.drawText(headers[i], headerBounds[i], juce::Justification::centredLeft, true);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s16));
+        auto footer = area.removeFromBottom(px(norma::core::size::controlMd));
+        revert.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.0f)));
+        footer.removeFromRight(px(norma::core::space::s8));
+        applyDefaults.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+        area.removeFromBottom(px(norma::core::space::s12));
+
+        const int columnW = area.getWidth() / 4;
+        const int rowH = px(norma::core::size::controlSm);
+        const ControlBarModel::Group order[] { ControlBarModel::Group::viewLeft, ControlBarModel::Group::transport,
+                                               ControlBarModel::Group::modes };
+        juce::Rectangle<int> columns[4];
+        for (int c = 0; c < 4; ++c) {
+            columns[c] = area.withX(area.getX() + columnW * c).withWidth(columnW - px(norma::core::space::s8));
+            headerBounds[static_cast<std::size_t>(c)] = columns[c].removeFromTop(rowH);
+            columns[c].removeFromTop(px(norma::core::space::s4));
+        }
+
+        // Column 1 View (left and right view buttons), 2 Transport, 3 Display, 4 Modes and Functions.
+        for (auto& [group, toggle] : toggles) {
+            int c = group == order[1] ? 1 : (group == order[2] ? 3 : 0);
+            toggle->setBounds(columns[c].removeFromTop(rowH));
+        }
+        lcdMode.setBounds(columns[2].removeFromTop(px(norma::core::size::controlMd)));
+    }
+
+private:
+    static int px(float value) { return static_cast<int>(std::lround(value)); }
+
+    void refresh()
+    {
+        for (auto& entry : toggles)
+            entry.second->setToggleState(current.isEnabled(entry.second->getComponentID()), juce::dontSendNotification);
+        const auto modes = ControlBarModel::allLcdModes();
+        for (std::size_t i = 0; i < modes.size(); ++i) {
+            if (modes[i] == current.lcdMode)
+                lcdMode.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
+        }
+    }
+
+    void push()
+    {
+        if (onChange)
+            onChange(current);
+    }
+
+    NormaLookAndFeel& laf;
+    ControlBarModel::Config original;
+    ControlBarModel::Config current;
+    std::function<void(const ControlBarModel::Config&)> onChange;
+    std::vector<std::pair<ControlBarModel::Group, std::unique_ptr<juce::ToggleButton>>> toggles;
+    juce::ComboBox lcdMode;
+    juce::TextButton applyDefaults { "Apply Defaults" };
+    juce::TextButton revert { "Revert" };
+    const std::array<juce::String, 4> headers { "View", "Transport", "Display", "Modes and Functions" };
+    std::array<juce::Rectangle<int>, 4> headerBounds {};
+};
+
+} // namespace
+
+void MainComponent::showCustomizeControlBar()
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("customizeControlBar");
+        return;
+    }
+    if (customizeWindow != nullptr) {
+        customizeWindow->toFront(true);
+        return;
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new CustomizeControlBarComponent(laf, controlBarConfig, [safeThis](const ControlBarModel::Config& c) {
+        if (safeThis != nullptr)
+            safeThis->setControlBarConfig(c);
+    });
+    content->setLookAndFeel(&laf);
+
+    customizeWindow = std::make_unique<InfoDialogWindow>(
+        "Customize Control Bar and Display",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { customizeWindow.reset(); });
+    customizeWindow->setLookAndFeel(&laf);
+    customizeWindow->setContentOwned(content, true);
+    customizeWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    customizeWindow->setResizable(false, false);
+    customizeWindow->setVisible(true);
+    enableDarkTitleBarOnWindow(*customizeWindow);
 }
 
 void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> area)
