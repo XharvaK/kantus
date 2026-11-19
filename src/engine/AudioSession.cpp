@@ -67,6 +67,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     pluginHost = std::make_unique<PluginHostManager>(*engine);
 
     edit = te::Edit::createSingleTrackEdit(*engine);
+    edit->getTransport().addListener(this);
     projectController = std::make_unique<ProjectController>(*engine, *edit);
 
     seedStarterProject();
@@ -102,8 +103,10 @@ AudioSession::~AudioSession()
     inputLevelMeter = nullptr;
     outputLevelMeter = nullptr;
 
-    if (edit != nullptr)
+    if (edit != nullptr) {
+        edit->getTransport().removeListener(this);
         edit->getTransport().stop(false, false);
+    }
 
     sessionSafety.reset();
     projectController.reset();
@@ -421,8 +424,10 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     if (pluginHost != nullptr && edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed))
         pluginHost->setLowLatencyMode(*edit, false);
 
-    if (edit != nullptr)
+    if (edit != nullptr) {
+        edit->getTransport().removeListener(this);
         edit->getTransport().stop(false, false);
+    }
 
     newEdit->playInStopEnabled = false;
     newEdit->clickTrackEnabled = false;
@@ -436,6 +441,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
         sessionSafety->setEdit(*newEdit);
 
     edit = std::move(newEdit);
+    edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
 
     if (hardwareDevicesOpened) {
@@ -652,63 +658,34 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
     auto& transport = edit->getTransport();
     if (transport.isRecording()) {
-        const bool wasLooping = transport.looping.get();
+        const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
         transport.stopRecording(false);
 
         if (wasLooping && projectController != nullptr) {
             for (auto* track : te::getAudioTracks(*edit)) {
                 if (track == nullptr
                     || ProjectController::isAuxBusTrack(*track)
-                    || ProjectController::isMidiTrack(*track)
                     || !projectController->isTrackArmed(*track)) {
                     continue;
                 }
 
-                // Collect existing take files so repeated recordings don't duplicate entries.
-                std::vector<juce::File> seenFiles;
-                for (const auto& t : projectController->getTakes(*track))
-                    seenFiles.push_back(t.audioFile);
-
-                auto hasTakeFile = [&](const juce::File& file) {
-                    return std::find(seenFiles.begin(), seenFiles.end(), file) != seenFiles.end();
-                };
-
-                // Snapshot wave clips before mutating track clips via addTakeToFolder.
-                std::vector<te::WaveAudioClip*> multiTakeClips;
+                juce::Array<te::Clip*> remainingMultiTakes;
                 for (auto* clip : track->getClips()) {
                     if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
                         if (waveClip->getTakes().size() > 1)
-                            multiTakeClips.push_back(waveClip);
+                            remainingMultiTakes.add(waveClip);
                     }
                 }
-
-                for (auto* waveClip : multiTakeClips) {
-                    const auto takes = waveClip->getTakes();
-                    const auto pos = waveClip->getPosition();
-                    const double startBeat = edit->tempoSequence.toBeats(pos.getStart()).inBeats();
-                    const double endBeat = edit->tempoSequence.toBeats(pos.getEnd()).inBeats();
-                    const double lengthBeats = std::max(0.25, endBeat - startBeat);
-
-                    for (int i = 0; i < takes.size(); ++i) {
-                        const juce::File takeFile = te::SourceFileReference::findFileFromString(
-                            *edit, takes.getUnchecked(i).toString());
-                        if (takeFile.existsAsFile() && !hasTakeFile(takeFile)) {
-                            seenFiles.push_back(takeFile);
-                            projectController->addTakeToFolder(
-                                *track,
-                                takeFile,
-                                startBeat,
-                                lengthBeats,
-                                "Take " + juce::String(projectController->getTakeCount(*track) + 1));
-                        }
-                    }
-                }
+                if (!remainingMultiTakes.isEmpty())
+                    projectController->ingestRecordedClips(*track, remainingMultiTakes, true);
             }
         }
 
         notifySessionMutated();
         return;
     }
+
+    wasLoopingOnRecordStart = transport.looping.get();
 
     // Starting recording: NEVER silently roll into the void. Ensure at least one track is armed.
     if (projectController != nullptr) {
@@ -1067,6 +1044,37 @@ void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiM
         lastMidiVelocity.store(message.getVelocity(), std::memory_order_relaxed);
         lastMidiTimestampMs.store(juce::Time::currentTimeMillis(), std::memory_order_relaxed);
     }
+}
+
+void AudioSession::recordingFinished(te::InputDeviceInstance&,
+                                     te::EditItemID targetID,
+                                     const juce::ReferenceCountedArray<te::Clip>& recordedClips)
+{
+    if (ingestingRecording || edit == nullptr || projectController == nullptr || recordedClips.isEmpty())
+        return;
+
+    auto* track = te::findAudioTrackForID(*edit, targetID);
+    if (track == nullptr || ProjectController::isAuxBusTrack(*track))
+        return;
+
+    juce::Array<te::Clip*> rawClips;
+    rawClips.ensureStorageAllocated(recordedClips.size());
+    for (auto* clip : recordedClips) {
+        if (clip != nullptr)
+            rawClips.add(clip);
+    }
+    if (rawClips.isEmpty())
+        return;
+
+    struct ScopedIngestGuard {
+        bool& flag;
+        ~ScopedIngestGuard() { flag = false; }
+    } guard { ingestingRecording };
+    ingestingRecording = true;
+
+    const bool cycleActive = wasLoopingOnRecordStart || edit->getTransport().looping.get();
+    if (projectController->ingestRecordedClips(*track, rawClips, cycleActive))
+        notifySessionMutated();
 }
 
 } // namespace kantus

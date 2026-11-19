@@ -17,7 +17,8 @@ class ProjectController;
 class SessionSafety;
 
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
-class AudioSession final : private juce::MidiInputCallback {
+class AudioSession final : private juce::MidiInputCallback,
+                           private te::TransportControl::Listener {
 public:
     class Listener {
     public:
@@ -134,6 +135,9 @@ private:
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
+    void recordingFinished(te::InputDeviceInstance& instance,
+                           te::EditItemID targetID,
+                           const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
 
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
@@ -146,6 +150,8 @@ private:
 
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
+    bool wasLoopingOnRecordStart = false;
+    bool ingestingRecording = false;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;
 

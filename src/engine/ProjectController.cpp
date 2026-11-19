@@ -2080,7 +2080,7 @@ void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, doubl
                 clip->setFadeOut(te::TimeDuration::fromSeconds(fadeLen));
                 clip->setAutoCrossfade(true);
             }
-            clip->state.setProperty(kTakeCompClipProp, true, nullptr);
+            clip->state.setProperty(kTakeCompClipProp, true, &edit->getUndoManager());
         }
     }
 }
@@ -2278,8 +2278,124 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                                             const juce::Array<te::Clip*>& recordedClips,
                                             bool wasCycleRecording)
 {
-    juce::ignoreUnused(track, recordedClips, wasCycleRecording);
-    return false;
+    if (edit == nullptr || isAuxBusTrack(track) || isMidiTrack(track))
+        return false;
+
+    juce::ignoreUnused(wasCycleRecording);
+
+    struct PendingWaveTake {
+        juce::File file;
+        double startBeat = 0.0;
+        double lengthBeats = 4.0;
+    };
+
+    std::vector<juce::File> seenFiles;
+    for (const auto& existingTake : getTakes(track))
+        seenFiles.push_back(existingTake.audioFile);
+
+    auto hasSeenFile = [&](const juce::File& f) {
+        return std::find(seenFiles.begin(), seenFiles.end(), f) != seenFiles.end();
+    };
+
+    std::vector<te::WaveAudioClip*> multiTakeClips;
+    for (auto* clip : recordedClips) {
+        if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
+            if (waveClip->getClipTrack() == &track && waveClip->getTakes().size() > 1)
+                multiTakeClips.push_back(waveClip);
+        }
+    }
+
+    if (multiTakeClips.empty())
+        return false;
+
+    std::vector<PendingWaveTake> pending;
+    for (auto* waveClip : multiTakeClips) {
+        const auto takes = waveClip->getTakes();
+        const auto pos = waveClip->getPosition();
+        const double startBeat = std::max(0.0, edit->tempoSequence.toBeats(pos.getStart()).inBeats());
+        const double endBeat = edit->tempoSequence.toBeats(pos.getEnd()).inBeats();
+        const double lengthBeats = std::max(0.25, endBeat - startBeat);
+
+        for (int i = 0; i < takes.size(); ++i) {
+            const juce::File takeFile = te::SourceFileReference::findFileFromString(
+                *edit, takes.getUnchecked(i).toString());
+            if (takeFile.existsAsFile() && !hasSeenFile(takeFile)) {
+                seenFiles.push_back(takeFile);
+                pending.push_back({ takeFile, startBeat, lengthBeats });
+            }
+        }
+    }
+
+    auto& um = edit->getUndoManager();
+    const int numNew = static_cast<int>(pending.size());
+    if (numNew == 0) {
+        um.beginNewTransaction("Clean Up Recorded Takes");
+        for (auto* waveClip : multiTakeClips) {
+            if (waveClip != nullptr)
+                waveClip->removeFromParent();
+        }
+        return false;
+    }
+
+    um.beginNewTransaction("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
+
+    auto folderTree = track.state.getOrCreateChildWithName(kTakeFolderNode, &um);
+    if (!folderTree.hasProperty(kExpandedProp))
+        folderTree.setProperty(kExpandedProp, false, &um);
+
+    auto takesTree = folderTree.getOrCreateChildWithName(kTakesListNode, &um);
+    const juce::File editFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+    const juce::File baseDir = editFile != juce::File{} ? editFile.getParentDirectory() : juce::File{};
+
+    int lastAddedIndex = -1;
+    double lastStartBeat = 0.0;
+    double lastLengthBeats = 4.0;
+    for (const auto& entry : pending) {
+        const int takeIdx = takesTree.getNumChildren();
+        juce::ValueTree takeNode(kTakeItemNode);
+        takeNode.setProperty(kTakeNameProp, "Take " + juce::String(takeIdx + 1), nullptr);
+        takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(entry.file, baseDir), nullptr);
+        takeNode.setProperty(kStartBeatProp, entry.startBeat, nullptr);
+        takeNode.setProperty(kLengthBeatsProp, entry.lengthBeats, nullptr);
+        takesTree.addChild(takeNode, -1, &um);
+
+        lastAddedIndex = takeIdx;
+        lastStartBeat = entry.startBeat;
+        lastLengthBeats = entry.lengthBeats;
+    }
+
+    if (lastAddedIndex >= 0) {
+        const double swipeStart = lastStartBeat;
+        const double swipeEnd = lastStartBeat + lastLengthBeats;
+        const auto existing = readCompSegments(folderTree);
+        std::vector<CompSegment> updated;
+        updated.reserve(existing.size() + 3);
+        for (const auto& seg : existing) {
+            if (seg.endBeat <= swipeStart + kBeatEpsilon || seg.startBeat >= swipeEnd - kBeatEpsilon) {
+                updated.push_back(seg);
+                continue;
+            }
+            if (seg.startBeat < swipeStart - kBeatEpsilon)
+                updated.push_back({ seg.takeIndex, seg.startBeat, swipeStart });
+            if (seg.endBeat > swipeEnd + kBeatEpsilon)
+                updated.push_back({ seg.takeIndex, swipeEnd, seg.endBeat });
+        }
+        updated.push_back({ lastAddedIndex, swipeStart, swipeEnd });
+        std::sort(updated.begin(), updated.end(), [](const CompSegment& a, const CompSegment& b) {
+            if (std::abs(a.startBeat - b.startBeat) > kBeatEpsilon)
+                return a.startBeat < b.startBeat;
+            return a.endBeat < b.endBeat;
+        });
+        writeCompSegments(folderTree, updated, &um);
+    }
+
+    for (auto* waveClip : multiTakeClips) {
+        if (waveClip != nullptr)
+            waveClip->removeFromParent();
+    }
+
+    syncTakeFolderPlayableClips(track, 0.010);
+    return true;
 }
 
 juce::File ProjectController::resolveTakeFilePath(const juce::String& storedPath) const
