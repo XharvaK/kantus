@@ -7,6 +7,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 
 #include <algorithm>
 
@@ -160,12 +161,19 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     undoObj->setProperty("canRedo", controller.canRedo());
     undoObj->setProperty("undoDescription", controller.getUndoDescription());
 
+    // Reading the undo history is logically const; Tracktion only exposes a mutable accessor.
+    auto& undoManager = const_cast<te::Edit&>(edit).getUndoManager();
+    undoObj->setProperty("redoDescription", undoManager.getRedoDescription());
+    undoObj->setProperty("undoHistorySize", undoManager.getUndoDescriptions().size());
+    undoObj->setProperty("redoHistorySize", undoManager.getRedoDescriptions().size());
+
     auto root = std::make_unique<juce::DynamicObject>();
     root->setProperty("schemaVersion", 1);
     root->setProperty("stateRevision", static_cast<juce::int64>(session.getStateRevision()));
     root->setProperty("transport", juce::var(transportObj.release()));
     root->setProperty("audio", juce::var(audioObj.release()));
     root->setProperty("undo", juce::var(undoObj.release()));
+    root->setProperty("session", session.getSessionSafety().toJson());
     root->setProperty("tracks", serializeTracks(edit, controller));
     root->setProperty("mixer", serializeMixer(edit, controller));
 

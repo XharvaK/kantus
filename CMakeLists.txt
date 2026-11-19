@@ -45,6 +45,10 @@ target_sources(Kantus
         src/engine/ProjectController.cpp
         src/engine/SessionStateSerializer.h
         src/engine/SessionStateSerializer.cpp
+        src/engine/SessionSafety.h
+        src/engine/SessionSafety.cpp
+        src/tests/SessionSafetySelfTests.h
+        src/tests/SessionSafetySelfTests.cpp
         src/ui/NormaLookAndFeel.h
         src/ui/NormaLookAndFeel.cpp
         src/ui/KantusIcons.h

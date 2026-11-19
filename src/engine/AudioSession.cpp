@@ -6,6 +6,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 
 #include <algorithm>
 #include <cmath>
@@ -94,7 +95,10 @@ AudioSession::AudioSession(bool openHardwareDevices)
         attachMasterLevelClient();
     }
 
+    // Session safety is created last so the seed and device setup do not count as
+    // unsaved work. It also applies the 100 action undo history limit.
     edit->getUndoManager().clearUndoHistory();
+    sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
 }
 
 AudioSession::~AudioSession()
@@ -113,6 +117,7 @@ AudioSession::~AudioSession()
     if (edit != nullptr)
         edit->getTransport().stop(false, false);
 
+    sessionSafety.reset();
     projectController.reset();
     pluginHost.reset();
     edit.reset();
@@ -136,6 +141,10 @@ void AudioSession::removeListener(Listener* listener)
 void AudioSession::notifySessionMutated()
 {
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
+
+    if (sessionSafety != nullptr)
+        sessionSafety->noteStateChanged();
+
     listeners.call([](Listener& l) { l.onSessionMutated(); });
 }
 
@@ -429,11 +438,17 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     newEdit->playInStopEnabled = false;
     newEdit->clickTrackEnabled = false;
+
+    // Re-point the helpers while both edits are alive: SessionSafety detaches its
+    // undo listener from the outgoing edit inside setEdit.
+    if (projectController != nullptr)
+        projectController->setEdit(*newEdit);
+
+    if (sessionSafety != nullptr)
+        sessionSafety->setEdit(*newEdit);
+
     edit = std::move(newEdit);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
-
-    if (projectController != nullptr)
-        projectController->setEdit(*edit);
 
     if (hardwareDevicesOpened) {
         auto& dm = engine->getDeviceManager();

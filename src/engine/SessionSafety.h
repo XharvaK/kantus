@@ -1,0 +1,220 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <cstdint>
+#include <functional>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+class ProjectController;
+
+/**
+    Stable ids for the session and project safety commands.
+
+    Every user facing action in this area is a named command. The ids are permanent:
+    the UI, a headless caller and (later) the agent/MCP layer all refer to the same id,
+    so a script and the keyboard run exactly the same code path.
+*/
+namespace SessionCommandIds {
+    inline constexpr const char* newProject           = "kantus.project.new";
+    inline constexpr const char* openProject          = "kantus.project.open";
+    inline constexpr const char* saveProject          = "kantus.project.save";
+    inline constexpr const char* saveProjectAs        = "kantus.project.saveAs";
+    inline constexpr const char* autosaveProject      = "kantus.project.autosave";
+    inline constexpr const char* recoverAutosave      = "kantus.project.recoverAutosave";
+    inline constexpr const char* dismissAutosave      = "kantus.project.dismissAutosave";
+    inline constexpr const char* setAutosaveInterval  = "kantus.session.setAutosaveInterval";
+    inline constexpr const char* undo                 = "kantus.edit.undo";
+    inline constexpr const char* redo                 = "kantus.edit.redo";
+}
+
+/**
+    Session safety for the message thread: dirty tracking, autosave copies, crash
+    recovery detection, atomic project writes and the undo history policy.
+
+    Autosave layout (documented, chosen once, never mixed):
+
+    - Bundle project "Foo.kantus" (or any project directory):
+      <projectParent>/Autosave/Foo.autosave.kantus
+    - Plain edit file "Song.tracktionedit":
+      <projectParent>/Song.autosave.tracktionedit
+    - Untitled session (never saved yet):
+      <userAppData>/Kantus/Autosave/Untitled.autosave.kantus
+
+    The original project is never touched by autosave. Manual saves keep writing the
+    main project file. Autosave always writes a separate copy.
+*/
+class SessionSafety final : private juce::ChangeListener {
+public:
+    struct Settings {
+        double autosaveIntervalSeconds = kDefaultAutosaveIntervalSeconds;
+        bool autosaveEnabled = true;
+        int undoHistoryActions = kUndoHistoryDepth;
+    };
+
+    /** A crash recovery candidate left behind by a previous session. */
+    struct RecoveryInfo {
+        /** Bundle directory or edit file to hand to ProjectController::loadProjectBundle. */
+        juce::File autosaveFile;
+        /** The edit file inside the copy; used for the timestamp comparison. */
+        juce::File autosaveStateFile;
+        juce::File projectFile;
+        juce::Time autosaveTime;
+        juce::Time projectTime;
+        bool hasProjectFile = false;
+
+        bool isValid() const noexcept { return autosaveStateFile.existsAsFile(); }
+    };
+
+    /** A named command exposed by this component. */
+    struct CommandSpec {
+        juce::String id;
+        juce::String label;
+        bool undoable = false;
+        bool mutatesProjectState = false;
+        juce::String description;
+    };
+
+    static constexpr double kDefaultAutosaveIntervalSeconds = 60.0;
+    static constexpr int kUndoHistoryDepth = 100;
+    static constexpr const char* kAutosaveFolderName = "Autosave";
+    static constexpr const char* kUntitledProjectName = "Untitled";
+
+    SessionSafety(ProjectController& controller, te::Edit& editToWatch);
+    ~SessionSafety() override;
+
+    SessionSafety(const SessionSafety&) = delete;
+    SessionSafety& operator=(const SessionSafety&) = delete;
+
+    /** Re-attaches the watcher after the session replaced its Edit. */
+    void setEdit(te::Edit& newEdit);
+
+    //==============================================================================
+    // Settings
+    void setAutosaveIntervalSeconds(double seconds);
+    double getAutosaveIntervalSeconds() const noexcept { return settings.autosaveIntervalSeconds; }
+    void setAutosaveEnabled(bool shouldBeEnabled) noexcept { settings.autosaveEnabled = shouldBeEnabled; }
+    bool isAutosaveEnabled() const noexcept { return settings.autosaveEnabled; }
+    void setUndoHistoryDepth(int maxActions);
+    int getUndoHistoryDepth() const noexcept { return settings.undoHistoryActions; }
+
+    //==============================================================================
+    // Project identity
+    void setProjectFile(const juce::File& file);
+    juce::File getProjectFile() const { return projectFile; }
+    bool hasProjectFile() const noexcept { return projectFile != juce::File{}; }
+
+    /** The autosave copy the current session writes to. Empty only if no rule applies. */
+    juce::File getAutosaveFile() const;
+
+    /** The autosave copy for any project path. An empty path means "untitled". */
+    static juce::File getAutosaveFileForProject(const juce::File& projectFile);
+
+    /** The edit file inside an autosave copy (project.tracktionedit for bundles). */
+    static juce::File getAutosaveStateFile(const juce::File& autosaveFile);
+
+    /** Root used for the untitled autosave copy: <userAppData>/Kantus/Autosave. */
+    static juce::File getDefaultAutosaveRoot();
+
+    juce::File getAutosaveDirectory() const;
+
+    //==============================================================================
+    // Dirty state and save points
+    /** True when the undo history no longer matches the last save or autosave point. */
+    bool isDirty() const;
+
+    /** Title for the window, e.g. "Kantus - Untitled" or "Kantus - Song *". */
+    juce::String getDocumentTitle() const;
+
+    /** Marks the current state as the clean baseline without touching any file. */
+    void markClean();
+
+    /** Called after a manual save: clean baseline plus the autosave copy is removed. */
+    void markSaved();
+
+    /** Marks the current state as changed (used after loading a recovered autosave). */
+    void markEdited();
+
+    /** Forgets the state without saving: clears the dirty marker and removes the autosave. */
+    void discardUnsavedChanges();
+
+    /** Bumps the change revision. Wired to AudioSession::notifySessionMutated. */
+    void noteStateChanged();
+
+    std::uint64_t getStateRevision() const noexcept { return revision; }
+
+    //==============================================================================
+    // Autosave
+    /** True when autosave is enabled, the project is dirty, it changed since the last
+        autosave and the configured interval has elapsed. */
+    bool autosaveDue(juce::int64 nowMs) const;
+
+    /** Writes the autosave copy when autosaveDue(). Returns true when a copy was written. */
+    bool runAutosave(juce::int64 nowMs);
+
+    juce::int64 getLastAutosaveTimeMs() const noexcept { return lastAutosaveMs; }
+
+    //==============================================================================
+    // Recovery
+    /** True when an autosave newer than the project exists for this project file. */
+    static RecoveryInfo findRecovery(const juce::File& projectFile);
+
+    /** Checks the untitled autosave left by a previous, unclean session. */
+    static RecoveryInfo findPendingStartupRecovery();
+
+    /** Removes the autosave copy of the current project. */
+    void deleteAutosave();
+
+    /** Called on a clean shutdown after the user saved or discarded the work. */
+    void markSessionClean();
+
+    //==============================================================================
+    // Undo policy
+    /** Applies the action based undo history limit to an Edit. */
+    static void applyUndoHistoryLimit(te::Edit& edit, int maxActions = kUndoHistoryDepth);
+    static int getUndoTransactionCount(const te::Edit& edit);
+
+    //==============================================================================
+    // Atomic file writes
+    /** Writes the XML to targetFile through a temp file, a disk flush and a rename.
+        The previous target content survives any failure. */
+    static bool writeXmlAtomically(const juce::File& targetFile, const juce::XmlElement& xml);
+    static bool flushFileToDisk(const juce::File& file);
+
+    //==============================================================================
+    // Agent ready state
+    /** Deterministic list of the commands this component owns. */
+    static juce::Array<CommandSpec> getCommandCatalog();
+
+    /** JSON description of the safety state (also embedded in SessionStateSerializer). */
+    juce::var toJson() const;
+
+private:
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    void attachToEdit();
+    void detachFromEdit();
+    static void deleteAutosaveCopy(const juce::File& autosaveFile);
+
+    /** Cheap, synchronous fingerprint of the undo history. */
+    juce::String makeChangeSignature() const;
+
+    ProjectController* controller = nullptr;
+    te::Edit* edit = nullptr;
+    Settings settings;
+    juce::File projectFile;
+
+    std::uint64_t revision = 0;
+    juce::String savedSignature;
+    juce::String autosavedSignature;
+    juce::int64 lastAutosaveMs = 0;
+    bool attached = false;
+    bool forceDirty = false;
+
+    JUCE_LEAK_DETECTOR(SessionSafety)
+};
+
+} // namespace kantus

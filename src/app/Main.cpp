@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "tests/SessionSafetySelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -332,6 +333,9 @@ int runHeadlessSelfTest()
         check("ProjectBundle (.kantus) save/load round-trip & offline WAV export",
               saved && bundleFileExists && reloadedOk && wavValid);
     }
+
+    // 6. Session safety: autosave, atomic writes, recovery, dirty state, undo depth
+    kantus::tests::runSessionSafetySelfTests(session, tempDir.getChildFile("SessionSafety"), check);
 
     tempDir.deleteRecursively();
 
