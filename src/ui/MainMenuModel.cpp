@@ -152,6 +152,8 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.record.settings"),
         separator(),
         command("kantus.transport.toggleMetronome"),
+        command("kantus.transport.toggleMetronomeEmphasis"),
+        command("kantus.transport.toggleMetronomeRecordingOnly"),
         separator(),
         command("kantus.transport.toggleLowLatency"),
         command("kantus.transport.panic"),

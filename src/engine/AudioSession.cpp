@@ -905,6 +905,32 @@ void AudioSession::toggleMetronome()
     notifySessionMutated();
 }
 
+void AudioSession::setMetronomeEmphasiseBars(bool enabled)
+{
+    if (edit == nullptr)
+        return;
+    edit->clickTrackEmphasiseBars = enabled;
+    notifySessionMutated();
+}
+
+bool AudioSession::isMetronomeEmphasisingBars() const
+{
+    return edit != nullptr && edit->clickTrackEmphasiseBars.get();
+}
+
+void AudioSession::setMetronomeRecordingOnly(bool enabled)
+{
+    if (edit == nullptr)
+        return;
+    edit->clickTrackRecordingOnly = enabled;
+    notifySessionMutated();
+}
+
+bool AudioSession::isMetronomeRecordingOnly() const
+{
+    return edit != nullptr && edit->clickTrackRecordingOnly.get();
+}
+
 void AudioSession::toggleCountIn()
 {
     if (edit == nullptr)

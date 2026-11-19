@@ -368,6 +368,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Enable or disable Autopunch explicitly. Arguments: enabled."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
+    add(makeCommand("kantus.transport.toggleMetronomeEmphasis", "Metronome Emphasise Bars", "Record",
+                    "Emphasise the first beat of each bar in the click."));
+    add(makeCommand("kantus.transport.toggleMetronomeRecordingOnly", "Metronome Only While Recording", "Record",
+                    "Play the click only while recording."));
     add(makeCommand("kantus.transport.toggleLowLatency", "Low Latency Mode", "Record",
                     "Bypass latency-heavy plugins while recording live input."));
     add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",

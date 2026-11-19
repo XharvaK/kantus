@@ -627,6 +627,14 @@ void MainComponent::setupCommands()
          [this] { session.toggleMetronome(); syncFromSession(); },
          {},
          [this] { return session.isMetronomeEnabled(); });
+    bind("kantus.transport.toggleMetronomeEmphasis",
+         [this] { session.setMetronomeEmphasiseBars(!session.isMetronomeEmphasisingBars()); syncFromSession(); },
+         {},
+         [this] { return session.isMetronomeEmphasisingBars(); });
+    bind("kantus.transport.toggleMetronomeRecordingOnly",
+         [this] { session.setMetronomeRecordingOnly(!session.isMetronomeRecordingOnly()); syncFromSession(); },
+         {},
+         [this] { return session.isMetronomeRecordingOnly(); });
     bind("kantus.transport.toggleLowLatency",
          [this] { session.toggleLowLatencyMode(); syncFromSession(); },
          {},
@@ -920,6 +928,7 @@ void MainComponent::setupControls()
         session.toggleMetronome();
         syncFromSession();
     };
+    clickBtn.addMouseListener(this, false);
     lowLatencyBtn.onClick = [this] {
         session.toggleLowLatencyMode();
         syncFromSession();
@@ -2261,6 +2270,23 @@ void MainComponent::installShortcutGuard(juce::Component& root)
 
 void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
+    if (event.eventComponent == &clickBtn && event.mods.isPopupMenu()) {
+        juce::PopupMenu menu;
+        menu.addItem(1, "Emphasise Bars", true, session.isMetronomeEmphasisingBars());
+        menu.addItem(2, "Only While Recording", true, session.isMetronomeRecordingOnly());
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&clickBtn),
+                           [safeThis](int result) {
+                               if (safeThis == nullptr || result == 0)
+                                   return;
+                               safeThis->commandRegistry.invoke(result == 1
+                                                                     ? "kantus.transport.toggleMetronomeEmphasis"
+                                                                     : "kantus.transport.toggleMetronomeRecordingOnly");
+                           });
+        return;
+    }
+
     const auto pos = event.getPosition();
 
     if (lcdEditor != nullptr)
@@ -3121,13 +3147,20 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
-    } else if (mode == "lists") {
+    } else if (mode == "lists" || mode.startsWith("lists-")) {
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
-        if (rightPane != nullptr)
+        if (rightPane != nullptr) {
             rightPane->openPane(RightPaneHost::Pane::lists);
+            if (mode == "lists-marker")
+                rightPane->showListTab(1);
+            else if (mode == "lists-tempo")
+                rightPane->showListTab(2);
+            else if (mode == "lists-signature")
+                rightPane->showListTab(3);
+        }
     } else if (mode == "markers") {
         showLibrary = false;
         showInspector = true;
@@ -3143,6 +3176,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             arrangeView->refreshFromEdit();
         if (rightPane != nullptr)
             rightPane->openPane(RightPaneHost::Pane::lists);
+        if (rightPane != nullptr)
+            rightPane->showListTab(1);
     } else if (mode == "library-empty") {
         showLibrary = true;
         showInspector = true;

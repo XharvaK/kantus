@@ -144,6 +144,8 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     transportObj->setProperty("recording", session.isRecording());
     transportObj->setProperty("cycleEnabled", session.isCycleEnabled());
     transportObj->setProperty("metronomeEnabled", session.isMetronomeEnabled());
+    transportObj->setProperty("metronomeEmphasiseBars", session.isMetronomeEmphasisingBars());
+    transportObj->setProperty("metronomeRecordingOnly", session.isMetronomeRecordingOnly());
     transportObj->setProperty("countInEnabled", session.isCountInEnabled());
     transportObj->setProperty("lowLatencyEnabled", session.isLowLatencyEnabled());
     transportObj->setProperty("bpm", session.getBpm());

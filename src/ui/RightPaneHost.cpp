@@ -145,6 +145,13 @@ public:
 
     void setEdit(te::Edit& newEdit) { edit = &newEdit; refresh(); }
 
+    void selectTabIndex(int index)
+    {
+        if (index < 0 || index > 3)
+            return;
+        selectTab(static_cast<Tab>(index));
+    }
+
     void refresh()
     {
         rows.clear();
@@ -502,6 +509,12 @@ void RightPaneHost::closePane()
     setVisible(false);
     if (onStateChanged)
         onStateChanged(state.active, state.width);
+}
+
+void RightPaneHost::showListTab(int tabIndex)
+{
+    if (listEditors != nullptr)
+        listEditors->selectTabIndex(tabIndex);
 }
 
 void RightPaneHost::paint(juce::Graphics& g)

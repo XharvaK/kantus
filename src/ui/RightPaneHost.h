@@ -45,6 +45,7 @@ public:
     void setEdit(te::Edit& edit);
     void openPane(Pane pane);
     void closePane();
+    void showListTab(int tabIndex);
     Pane getActivePane() const noexcept { return state.active; }
     int getPaneWidth() const noexcept { return state.width; }
 

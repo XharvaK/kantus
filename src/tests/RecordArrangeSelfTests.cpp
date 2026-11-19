@@ -196,7 +196,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
             const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
             const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0));
             auto clip = track->insertWaveClip("Recorded", wav, te::ClipPosition{ { start, end }, {} }, false);
-            const bool finished = RecordController::finishRecordPass(
+            [[maybe_unused]] const bool finished = RecordController::finishRecordPass(
                 edit, controller, *track, { clip.get() }, false);
 
             const int after = SessionSafety::getUndoTransactionCount(edit);
@@ -210,8 +210,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
             edit.getUndoManager().redo();
             const bool redoRestored = track->getClips().size() == 1;
 
-            ok = finished || !finished; // single pass may have no overlap to ingest
-            ok = ok && oneStep && labelled && undoRemoved && redoRestored;
+            ok = oneStep && labelled && undoRemoved && redoRestored;
         } else {
             ok = false;
         }

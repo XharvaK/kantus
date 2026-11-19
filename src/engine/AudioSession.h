@@ -109,6 +109,10 @@ public:
     bool isRecording() const;
     bool isCycleEnabled() const;
     bool isMetronomeEnabled() const;
+    void setMetronomeEmphasiseBars(bool enabled);
+    bool isMetronomeEmphasisingBars() const;
+    void setMetronomeRecordingOnly(bool enabled);
+    bool isMetronomeRecordingOnly() const;
     bool isCountInEnabled() const;
     bool isLowLatencyEnabled() const noexcept { return lowLatencyEnabled.load(std::memory_order_relaxed); }
 
