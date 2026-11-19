@@ -308,6 +308,14 @@ bool SessionSafety::autosaveDue(juce::int64 nowMs) const
 
 bool SessionSafety::runAutosave(juce::int64 nowMs)
 {
+    if (edit == nullptr || controller == nullptr)
+        return false;
+
+    // Never snapshot while recording: the take file is still being written, so the
+    // copy would contain a truncated asset.
+    if (edit->getTransport().isRecording())
+        return false;
+
     if (!autosaveDue(nowMs))
         return false;
 
