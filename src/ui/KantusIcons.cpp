@@ -466,7 +466,7 @@ juce::Image createKantusAppIcon(int sizePx)
         false);
     g.setGradientFill(armGrad);
     g.strokePath(kArms, juce::PathStrokeType(armStroke,
-                                             juce::PathStrokeType::rounded,
+                                             juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
 
     // Subtle precision waveform pulse accent dot at right apex

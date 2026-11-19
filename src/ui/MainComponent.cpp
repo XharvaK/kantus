@@ -463,7 +463,7 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
         return;
     }
 
-    session.getPluginHostManager().openPluginEditorWindow(plugin, &laf);
+    pluginEditorWindows.openPluginEditorWindow(plugin, laf);
 }
 
 void MainComponent::popOutMixerWindow()

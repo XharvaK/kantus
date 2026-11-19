@@ -65,7 +65,9 @@ bool applyWin32DwmAttributes(juce::TopLevelWindow& window,
 void applyKantusWindowChrome(juce::TopLevelWindow& window, const NormaLookAndFeel& laf)
 {
     window.setUsingNativeTitleBar(true);
-    window.setIcon(createKantusAppIcon());
+
+    if (auto* documentWindow = dynamic_cast<juce::DocumentWindow*>(&window))
+        documentWindow->setIcon(createKantusAppIcon());
 
 #if JUCE_WINDOWS
     const auto captionArgb = laf.theme().surface_chrome;

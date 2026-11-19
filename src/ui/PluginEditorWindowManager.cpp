@@ -147,10 +147,17 @@ private:
 
 //==============================================================================
 
+PluginEditorWindowManager::PluginEditorWindowManager() = default;
+
 PluginEditorWindowManager::~PluginEditorWindowManager()
 {
     aliveToken->store(false, std::memory_order_release);
     closeAllEditorWindows();
+}
+
+int PluginEditorWindowManager::getOpenWindowCount() const noexcept
+{
+    return static_cast<int>(windows.size());
 }
 
 bool PluginEditorWindowManager::openPluginEditorWindow(te::Plugin& plugin,

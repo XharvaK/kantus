@@ -43,8 +43,16 @@ target_sources(Kantus
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
         src/engine/ProjectController.cpp
+        src/engine/SessionStateSerializer.h
+        src/engine/SessionStateSerializer.cpp
         src/ui/NormaLookAndFeel.h
         src/ui/NormaLookAndFeel.cpp
+        src/ui/KantusIcons.h
+        src/ui/KantusIcons.cpp
+        src/ui/WindowChromeUtils.h
+        src/ui/WindowChromeUtils.cpp
+        src/ui/PluginEditorWindowManager.h
+        src/ui/PluginEditorWindowManager.cpp
         src/ui/MainComponent.h
         src/ui/MainComponent.cpp
         src/ui/views/ArrangeTimelineComponent.h

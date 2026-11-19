@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/PluginEditorWindowManager.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/BuiltInPluginViews.h"
 #include "ui/views/ChannelStripComponent.h"
@@ -123,6 +124,7 @@ private:
 
     std::unique_ptr<juce::DialogWindow> settingsWindow;
     std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
+    PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;
     std::unique_ptr<juce::DocumentWindow> pianoRollPopOutWindow;
     std::unique_ptr<juce::FileChooser> projectFileChooser;

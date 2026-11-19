@@ -21,7 +21,7 @@ namespace te = tracktion;
  */
 class PluginEditorWindowManager final {
 public:
-    PluginEditorWindowManager() = default;
+    PluginEditorWindowManager();
     ~PluginEditorWindowManager();
 
     PluginEditorWindowManager(const PluginEditorWindowManager&) = delete;
@@ -36,7 +36,7 @@ public:
     void closeAllEditorWindows();
 
     /** Returns the number of currently open floating plugin editor windows. */
-    int getOpenWindowCount() const noexcept { return static_cast<int>(windows.size()); }
+    int getOpenWindowCount() const noexcept;
 
 private:
     class HostedPluginWindow;
