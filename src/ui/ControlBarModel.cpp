@@ -210,7 +210,7 @@ int ControlBarModel::idealLcdWidth(LcdMode mode, int scale)
         case LcdMode::beatsAndTime: return px(s48 * 6.0f + s12, scale);
         case LcdMode::beats: return px(s48 * 5.0f, scale);
         case LcdMode::time: return px(s48 * 4.0f + s32, scale);
-        case LcdMode::custom: return px(s48 * 9.0f + s8, scale);
+        case LcdMode::custom: return px(s48 * 10.0f, scale);
     }
     return px(s48 * 6.0f, scale);
 }
@@ -284,7 +284,7 @@ std::vector<ControlBarModel::LcdField> ControlBarModel::layoutLcd(juce::Rectangl
         case LcdMode::beats: plan = { { "position", 100 } }; break;
         case LcdMode::time: plan = { { "time", 100 } }; break;
         case LcdMode::custom:
-            plan = { { "position", 25 }, { "time", 27 }, { "tempo", 15 }, { "signature", 15 }, { "midi", 18 } };
+            plan = { { "position", 24 }, { "time", 26 }, { "tempo", 14 }, { "signature", 18 }, { "midi", 18 } };
             break;
     }
 
@@ -452,9 +452,16 @@ ControlBarModel::BeatsReadout ControlBarModel::splitBeats(const juce::String& ba
     if (parts.size() > 3)
         readout.tick = parts[3];
 
-    const int digits = readout.bar.length();
-    if (digits > 0 && digits < 3 && !readout.bar.startsWithChar('-'))
-        readout.barPadding = juce::String::repeatedString("0", 3 - digits);
+    if (readout.bar.isNotEmpty() && !readout.bar.startsWithChar('-')) {
+        // The session already pads bars to three digits; Logic draws those zeros dim.
+        auto significant = readout.bar.trimCharactersAtStart("0");
+        if (significant.isEmpty())
+            significant = "0";
+        readout.bar = significant;
+        const int digits = significant.length();
+        if (digits < 3)
+            readout.barPadding = juce::String::repeatedString("0", 3 - digits);
+    }
     return readout;
 }
 

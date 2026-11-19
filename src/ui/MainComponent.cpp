@@ -797,6 +797,7 @@ void MainComponent::setupCommands()
          [this] { toggleEditorPane(); },
          {},
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
+    bind("kantus.view.customizeControlBar", [this] { showCustomizeControlBar(); });
     bind("kantus.view.toggleLists",
          [this] { toggleRightPane(); },
          {},
@@ -2754,7 +2755,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
     }
 
     if (debugTooltip) {
-        const auto anchor = lowLatencyBtn.getBounds();
+        const auto anchor = clickBtn.getBounds();
         const int tipW = px(norma::core::space::s48 * 7.0f);
         const int tipH = px(norma::core::space::s48);
         const int tipX = juce::jlimit(px(norma::core::space::s8),
@@ -2763,7 +2764,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
         const int tipY = controlBarBounds.getBottom() + px(norma::core::space::s8);
         g.saveState();
         g.addTransform(juce::AffineTransform::translation(static_cast<float>(tipX), static_cast<float>(tipY)));
-        laf.drawTooltip(g, lowLatencyBtn.getTooltip(), tipW, tipH);
+        laf.drawTooltip(g, clickBtn.getTooltip(), tipW, tipH);
         g.restoreState();
     }
 
@@ -2863,9 +2864,13 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
             g.setFont(valueFont);
             g.drawFittedText(value, valueRow, juce::Justification::centredBottom, 1, 1.0f);
         }
+        // Narrow fields fall back to the short label instead of an ellipsis.
+        auto shown = label;
+        if (juce::GlyphArrangement::getStringWidth(labelFont, label) > static_cast<float>(labelRow.getWidth()))
+            shown = label.substring(0, 3);
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(labelFont);
-        g.drawFittedText(label, labelRow, juce::Justification::centred, 1, 1.0f);
+        g.drawText(shown, labelRow, juce::Justification::centred, false);
     };
 
     // Dividers between fields (the menu field is set apart by its own chevron).
@@ -2900,9 +2905,11 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
         }
 
         auto [valueRow, labelRow] = rows(field);
+        // A little air after each dot keeps the BAR and BEAT labels apart, as on Logic's LCD.
+        const float dotGap = static_cast<float>(px(full ? nc::space::s12 : nc::space::s6));
         float total = 0.0f;
         for (const auto& piece : pieces)
-            total += juce::GlyphArrangement::getStringWidth(bigFont, piece.text);
+            total += juce::GlyphArrangement::getStringWidth(bigFont, piece.text) + (piece.text == "." ? dotGap : 0.0f);
         float x = static_cast<float>(field.getCentreX()) - total * 0.5f;
         for (std::size_t i = 0; i < pieces.size(); ++i) {
             const auto& piece = pieces[i];
@@ -2918,14 +2925,16 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
                 if (piece.label == "BAR" && i > 0)
                     labelBox = labelBox.withLeft(labelBox.getX()
                                                  - juce::GlyphArrangement::getStringWidth(bigFont, pieces[i - 1].text));
-                labelBox = labelBox.withY(static_cast<float>(labelRow.getY()))
-                               .withHeight(static_cast<float>(labelRow.getHeight()))
-                               .expanded(static_cast<float>(px(nc::space::s8)), 0.0f);
+                const float labelW = juce::GlyphArrangement::getStringWidth(labelFont, piece.label)
+                                     + static_cast<float>(px(nc::space::s4));
+                labelBox = juce::Rectangle<float>(labelBox.getCentreX() - labelW * 0.5f,
+                                                  static_cast<float>(labelRow.getY()),
+                                                  labelW, static_cast<float>(labelRow.getHeight()));
                 g.setFont(labelFont);
                 g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
                 g.drawText(piece.label, labelBox, juce::Justification::centred, false);
             }
-            x += w;
+            x += w + (piece.text == "." ? dotGap : 0.0f);
         }
     }
 
@@ -3627,6 +3636,28 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showBottomPane = false;
         selectTrack(0);
         debugTooltip = true;
+    } else if (mode == "customize" || mode.startsWith("lcd-") || mode == "controlbar-all") {
+        // Control bar demos: the Customize dialog, each LCD display mode, every item enabled.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        auto config = mode == "controlbar-all" ? ControlBarModel::Config::allEnabled()
+                                               : ControlBarModel::Config::defaults();
+        if (mode == "lcd-beatstime")
+            config.lcdMode = ControlBarModel::LcdMode::beatsAndTime;
+        else if (mode == "lcd-beats")
+            config.lcdMode = ControlBarModel::LcdMode::beats;
+        else if (mode == "lcd-time")
+            config.lcdMode = ControlBarModel::LcdMode::time;
+        else if (mode == "lcd-custom")
+            config.lcdMode = ControlBarModel::LcdMode::custom;
+        controlBarConfig = config;
+        if (mode == "customize") {
+            settingsPreview = std::make_unique<CustomizeControlBarComponent>(laf, controlBarConfig,
+                                                                             [](const ControlBarModel::Config&) {});
+            addAndMakeVisible(*settingsPreview);
+        }
     } else if (mode == "settings") {
         showLibrary = false;
         showInspector = true;
