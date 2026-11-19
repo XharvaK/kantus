@@ -5,6 +5,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/LowLatencyMigration.h"
+#include "engine/LibraryCatalog.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
@@ -548,6 +549,24 @@ void runW0SelfTests(AudioSession& session,
         const bool processes = renderAtRatio(0.75f) && renderAtRatio(1.25f);
         const bool hasProbe = sourceTreeContains("--flex-probe", "tests/");
         check("Stretch_BackendAvailable", rubberBand && signalsmith && processes && hasProbe);
+    }
+
+    //==============================================================================
+    // Item 2: the Library row must name what it really loads.
+    {
+        const auto presetNames = StarterInstrumentPlugin::getPresetNames();
+        const auto& catalog = getLibraryPatchCatalog();
+        bool everyInstrumentRowHonest = true;
+        for (const auto& entry : catalog) {
+            if (!entry.isInstrument)
+                continue;
+            if (entry.starterPreset < 0 || entry.starterPreset >= presetNames.size()
+                || juce::String(entry.name) != presetNames[entry.starterPreset]) {
+                everyInstrumentRowHonest = false;
+            }
+        }
+
+        check("Library_StudioGrandRowMatchesWhatLoads", everyInstrumentRowHonest);
     }
 
     //==============================================================================

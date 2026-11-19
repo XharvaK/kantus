@@ -47,6 +47,8 @@ target_sources(Kantus
         src/engine/CycleStripModel.cpp
         src/engine/LowLatencyMigration.h
         src/engine/LowLatencyMigration.cpp
+        src/engine/LibraryCatalog.h
+        src/engine/LibraryCatalog.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
