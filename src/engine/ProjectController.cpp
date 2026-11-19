@@ -73,8 +73,10 @@ void trimClipAwayRange(te::ClipTrack& track, te::Clip& clip, te::TimeRange range
         return;
     }
 
-    // Red state for M1b: replace removes the whole overlapped region.
-    clip.removeFromParent();
+    if (auto* right = track.splitClip(clip, range.getStart())) {
+        if (track.splitClip(*right, range.getEnd()) != nullptr)
+            right->removeFromParent();
+    }
 }
 
 void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,

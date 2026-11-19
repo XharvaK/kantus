@@ -184,9 +184,8 @@ RecordController::TargetResolution RecordController::resolveRecordTarget(const t
         }
     }
 
-    // Red state for M1a: the old silent fallback to track 0.
-    if (!tracks.isEmpty())
-        resolution.trackIndex = 0;
+    // Deliberately no fallback to track 0. Recording into a track the user did
+    // not select or arm is a silent data trap.
     return resolution;
 }
 
