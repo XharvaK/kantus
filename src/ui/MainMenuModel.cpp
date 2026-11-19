@@ -132,7 +132,12 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.navigate.zoomIn"),
         command("kantus.navigate.zoomOut"),
-        command("kantus.navigate.zoomToSelection")
+        command("kantus.navigate.zoomToSelection"),
+        separator(),
+        command("kantus.marker.add"),
+        command("kantus.marker.gotoNext"),
+        command("kantus.marker.gotoPrevious"),
+        command("kantus.marker.cycleToMarker")
     } });
 
     menus.push_back({ "Record", {
@@ -140,6 +145,12 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.transport.stop"),
         command("kantus.transport.toggleRecord"),
         command("kantus.transport.toggleCycle"),
+        separator(),
+        command("kantus.record.toggleReplace"),
+        command("kantus.punch.toggle"),
+        command("kantus.record.toggleCountIn"),
+        command("kantus.record.settings"),
+        separator(),
         command("kantus.transport.toggleMetronome"),
         separator(),
         command("kantus.transport.toggleLowLatency"),
@@ -164,6 +175,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.toggleInspector"),
         command("kantus.view.toggleMixer"),
         command("kantus.view.togglePianoRoll"),
+        command("kantus.view.toggleLists"),
         separator(),
         command("kantus.view.automation"),
         command("kantus.view.searchLibrary"),

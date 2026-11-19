@@ -43,6 +43,8 @@ target_sources(Kantus
         src/engine/CycleController.cpp
         src/engine/CycleStripModel.h
         src/engine/CycleStripModel.cpp
+        src/engine/MarkerController.h
+        src/engine/MarkerController.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
@@ -67,6 +69,8 @@ target_sources(Kantus
         src/tests/SessionSafetySelfTests.cpp
         src/ui/CommandRegistry.h
         src/ui/CommandRegistry.cpp
+        src/ui/ControlBarModel.h
+        src/ui/ControlBarModel.cpp
         src/ui/KantusKnob.h
         src/ui/KantusKnob.cpp
         src/ui/MainMenuModel.h
@@ -81,6 +85,8 @@ target_sources(Kantus
         src/ui/WindowChromeUtils.cpp
         src/ui/PluginEditorWindowManager.h
         src/ui/PluginEditorWindowManager.cpp
+        src/ui/RightPaneHost.h
+        src/ui/RightPaneHost.cpp
         src/ui/MainComponent.h
         src/ui/MainComponent.cpp
         src/ui/views/ArrangeTimelineComponent.h

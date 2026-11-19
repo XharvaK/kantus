@@ -92,9 +92,9 @@ void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
     param->attachToCurrentValue(cached);
 }
 
+
 int countMidiNotesInTree(const juce::ValueTree& seqTree)
-{
-    if (!seqTree.isValid())
+{    if (!seqTree.isValid())
         return 0;
 
     int count = 0;

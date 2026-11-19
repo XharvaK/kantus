@@ -5,11 +5,15 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
+#include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
+#include "engine/RecordController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/SessionSafety.h"
+#include "ui/RightPaneHost.h"
 
 #include <algorithm>
 
@@ -174,6 +178,16 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     auto recordObj = std::make_unique<juce::DynamicObject>();
     recordObj->setProperty("overlapAudio", ProjectController::overlapModeToString(controller.getOverlapAudioMode()));
     recordObj->setProperty("overlapMidi", ProjectController::overlapModeToString(controller.getOverlapMidiMode()));
+    recordObj->setProperty("replaceEnabled", RecordController::isReplaceEnabled(edit));
+    recordObj->setProperty("countIn", RecordController::getCountInMode(edit).toString());
+    recordObj->setProperty("autoInputMonitoring", RecordController::isAutoInputMonitoringEnabled(edit));
+
+    const auto punch = PunchController::getSettings(edit);
+    auto punchObj = std::make_unique<juce::DynamicObject>();
+    punchObj->setProperty("enabled", punch.enabled);
+    punchObj->setProperty("startBeat", punch.startBeat);
+    punchObj->setProperty("endBeat", punch.endBeat);
+    recordObj->setProperty("punch", juce::var(punchObj.release()));
 
     auto root = std::make_unique<juce::DynamicObject>();
     root->setProperty("schemaVersion", 2);
@@ -181,6 +195,8 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     root->setProperty("transport", juce::var(transportObj.release()));
     root->setProperty("tempoMap", serializeTempoMap(edit));
     root->setProperty("record", juce::var(recordObj.release()));
+    root->setProperty("markers", MarkerController::toJson(edit));
+    root->setProperty("rightPane", RightPaneHost::StateStore::toJson(edit));
     root->setProperty("audio", juce::var(audioObj.release()));
     root->setProperty("undo", juce::var(undoObj.release()));
     root->setProperty("session", session.getSessionSafety().toJson());
@@ -272,6 +288,15 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         trackObj->setProperty("kind", trackKindString(*track));
         trackObj->setProperty("armed", controller.isTrackArmed(*track));
         trackObj->setProperty("monitoring", controller.isTrackMonitoring(*track));
+
+        juce::Array<juce::var> inputRoutesArr;
+        for (const auto& route : controller.getTrackInputRoutes(*track)) {
+            auto routeObj = std::make_unique<juce::DynamicObject>();
+            routeObj->setProperty("device", route.deviceName);
+            routeObj->setProperty("channel", route.channelIndex);
+            inputRoutesArr.add(juce::var(routeObj.release()));
+        }
+        trackObj->setProperty("inputRoutes", inputRoutesArr);
         trackObj->setProperty("muted", track->isMuted(false));
         trackObj->setProperty("soloed", track->isSolo(false));
 

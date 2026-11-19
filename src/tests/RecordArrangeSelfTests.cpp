@@ -1,13 +1,17 @@
 #include "tests/RecordArrangeSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
+#include "engine/TempoMapController.h"
 #include "ui/CommandRegistry.h"
+#include "ui/ControlBarModel.h"
 #include "ui/MainComponent.h"
+#include "ui/RightPaneHost.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -398,6 +402,226 @@ void runRecordArrangeSelfTests(AudioSession& session,
 
         RecordController::setReplaceEnabled(fixture.get(), false);
         check("Replace_ReplacesOverlappedPart", ok);
+    }
+
+    // 11. Markers_CreateMoveRenameUndo
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+
+        edit.getUndoManager().clearUndoHistory();
+        const int before = SessionSafety::getUndoTransactionCount(edit);
+
+        const auto added = MarkerController::add(edit, "Verse", 8.0);
+        const bool addOk = added.ok
+                           && SessionSafety::getUndoTransactionCount(edit) == before + 1
+                           && edit.getUndoManager().getUndoDescription() == "Add Marker";
+        const auto markersAfterAdd = MarkerController::getMarkers(edit);
+        const bool storedOk = markersAfterAdd.size() == 1
+                              && markersAfterAdd.front().name == "Verse"
+                              && near(markersAfterAdd.front().startBeat, 8.0);
+
+        const int id = added.markerId;
+        const auto renamed = MarkerController::rename(edit, id, "Chorus");
+        const bool renameOk = renamed.ok && edit.getUndoManager().getUndoDescription() == "Rename Marker"
+                              && MarkerController::getMarkers(edit).front().name == "Chorus";
+
+        const auto moved = MarkerController::move(edit, id, 16.0);
+        const bool moveOk = moved.ok && edit.getUndoManager().getUndoDescription() == "Move Marker"
+                            && near(MarkerController::getMarkers(edit).front().startBeat, 16.0);
+
+        const auto removed = MarkerController::remove(edit, id);
+        const bool removeOk = removed.ok && edit.getUndoManager().getUndoDescription() == "Delete Marker"
+                              && MarkerController::getMarkers(edit).empty();
+
+        edit.getUndoManager().undo();
+        const bool undoDelete = MarkerController::getMarkers(edit).size() == 1;
+        edit.getUndoManager().undo();
+        const bool undoMove = near(MarkerController::getMarkers(edit).front().startBeat, 8.0);
+        edit.getUndoManager().undo();
+        const bool undoRename = MarkerController::getMarkers(edit).front().name == "Verse";
+
+        check("Markers_CreateMoveRenameUndo",
+              addOk && storedOk && renameOk && moveOk && removeOk && undoDelete && undoMove && undoRename);
+    }
+
+    // 12. Markers_KeepBeatsAcrossTempo
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+
+        const auto added = MarkerController::add(edit, "Bridge", 8.0);
+        auto* marker = MarkerController::findMarker(edit, added.markerId);
+        const bool beforeOk = marker != nullptr;
+
+        const auto tempoResult = TempoMapController(edit).setTempoAtIndex(0, 90.0);
+        const auto markers = MarkerController::getMarkers(edit);
+        const bool afterOk = tempoResult.ok && markers.size() == 1
+                             && near(markers.front().startBeat, 8.0);
+
+        check("Markers_KeepBeatsAcrossTempo",
+              beforeOk && afterOk && marker != nullptr
+                  && marker->getSyncType() == te::Clip::syncBarsBeats);
+    }
+
+    // 13. Markers_SerializerSection
+    {
+        auto& edit = session.getEdit();
+        edit.getUndoManager().clearUndoHistory();
+        const auto existing = MarkerController::getMarkers(edit);
+        for (const auto& marker : existing)
+            MarkerController::remove(edit, marker.markerId);
+
+        const auto added = MarkerController::add(edit, "Serializer Marker", 4.0);
+        const auto state = SessionStateSerializer::serializeSessionState(session);
+        const auto markerSection = state.getProperty("markers", juce::var());
+        const bool sectionOk = added.ok && markerSection.isObject()
+                               && static_cast<int>(markerSection.getProperty("count", 0)) >= 1
+                               && markerSection.getProperty("markerTrackPresent", false);
+
+        bool found = false;
+        if (const auto array = markerSection.getProperty("markers", juce::var()); array.isArray()) {
+            for (const auto& item : *array.getArray()) {
+                found = found
+                        || (item.getProperty("name", "").toString() == "Serializer Marker"
+                            && near(static_cast<double>(item.getProperty("startBeat", 0.0)), 4.0));
+            }
+        }
+
+        for (const auto& marker : MarkerController::getMarkers(edit))
+            MarkerController::remove(edit, marker.markerId);
+        edit.getUndoManager().clearUndoHistory();
+
+        check("Markers_SerializerSection", sectionOk && found);
+    }
+
+    // 14. ControlBar_FitsAt1024
+    {
+        MainComponent view(session);
+        view.setSize(1024, 680);
+        view.setHeadlessDialogMode(true);
+
+        const auto barBounds = view.getControlBarBounds();
+        const auto layout = ControlBarModel::layout(barBounds.getWidth(), barBounds.getHeight());
+
+        bool requiredVisible = true;
+        for (const auto* id : { "replace", "punch", "countIn", "metronome" }) {
+            const auto* slot = layout.find(id);
+            requiredVisible = requiredVisible && slot != nullptr && slot->visible && !slot->bounds.isEmpty();
+        }
+
+        bool noOverlap = true;
+        for (std::size_t i = 0; i < layout.slots.size(); ++i) {
+            if (!layout.slots[i].visible)
+                continue;
+            for (std::size_t j = i + 1; j < layout.slots.size(); ++j) {
+                if (!layout.slots[j].visible)
+                    continue;
+                if (layout.slots[i].bounds.intersects(layout.slots[j].bounds))
+                    noOverlap = false;
+            }
+        }
+
+        bool insideBar = true;
+        for (const auto* id : { "library", "inspector", "mixer", "editor",
+                                "rewind", "play", "stop", "record", "cycle",
+                                "replace", "punch", "countIn", "metronome", "settings" }) {
+            const auto bounds = view.getControlBarItemBounds(id);
+            insideBar = insideBar && !bounds.isEmpty() && barBounds.contains(bounds);
+        }
+
+        bool lcdInside = layout.lcdBounds.isEmpty() || barBounds.contains(
+            layout.lcdBounds.translated(barBounds.getX(), barBounds.getY()));
+
+        bool wideShowsExtras = false;
+        {
+            const auto wide = ControlBarModel::layout(1440, barBounds.getHeight());
+            const auto* solo = wide.find("solo");
+            const auto* master = wide.find("masterVolume");
+            wideShowsExtras = solo != nullptr && solo->visible
+                              && master != nullptr && master->visible
+                              && wide.fits;
+        }
+
+        check("ControlBar_FitsAt1024",
+              layout.fits && layout.usedWidth <= barBounds.getWidth()
+                  && requiredVisible && noOverlap && insideBar && lcdInside && wideShowsExtras);
+    }
+
+    // 15. RightPane_OneAtATimeAndWidthPersists
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+
+        const auto opened = RightPaneHost::StateStore::open(edit, RightPaneHost::Pane::lists, 360);
+        const auto readBack = RightPaneHost::StateStore::read(edit);
+        const auto switched = RightPaneHost::StateStore::open(edit, RightPaneHost::Pane::notes, 0);
+        const auto closed = RightPaneHost::StateStore::close(edit);
+        const auto reread = RightPaneHost::StateStore::read(edit);
+        const auto clamped = RightPaneHost::StateStore::setWidth(edit, 5000);
+
+        const bool oneAtATime = opened.active == RightPaneHost::Pane::lists
+                                && readBack.active == RightPaneHost::Pane::lists
+                                && switched.active == RightPaneHost::Pane::notes
+                                && closed.active == RightPaneHost::Pane::none;
+        const bool widthPersists = readBack.width == 360
+                                   && switched.width == 360
+                                   && reread.width == 360
+                                   && clamped.width == RightPaneHost::State::kMaxWidth;
+
+        check("RightPane_OneAtATimeAndWidthPersists", oneAtATime && widthPersists);
+    }
+
+    // 16. Lists_TempoEditRoundTrips
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+
+        const auto originalPoints = TempoMapController(edit).getTempoPoints();
+        const double originalBpm = originalPoints.empty() ? 120.0 : originalPoints.front().bpm;
+        edit.getUndoManager().clearUndoHistory();
+
+        auto bpmArgs = std::make_unique<juce::DynamicObject>();
+        bpmArgs->setProperty("index", 0);
+        bpmArgs->setProperty("bpm", 132.0);
+        const auto tempoResult = TempoMapController::applyCommand(edit, "kantus.tempo.setBpm",
+                                                                  juce::var(bpmArgs.release()));
+        const auto afterTempo = TempoMapController(edit).getTempoPoints();
+        const bool tempoOk = tempoResult.ok && !afterTempo.empty()
+                             && std::abs(afterTempo.front().bpm - 132.0) < 1.0e-6
+                             && edit.getUndoManager().getUndoDescription().containsIgnoreCase("tempo");
+
+        auto sigArgs = std::make_unique<juce::DynamicObject>();
+        sigArgs->setProperty("index", 0);
+        sigArgs->setProperty("numerator", 3);
+        sigArgs->setProperty("denominator", 4);
+        const auto sigResult = TempoMapController::applyCommand(edit, "kantus.timeSignature.set",
+                                                                juce::var(sigArgs.release()));
+        const auto afterSig = TempoMapController(edit).getSignaturePoints();
+        const bool sigOk = sigResult.ok && !afterSig.empty()
+                           && afterSig.front().numerator == 3 && afterSig.front().denominator == 4;
+
+        edit.getUndoManager().undo();
+        const auto afterUndoSig = TempoMapController(edit).getSignaturePoints();
+        edit.getUndoManager().undo();
+        const auto afterUndoTempo = TempoMapController(edit).getTempoPoints();
+        const bool undoOk = !afterUndoSig.empty() && afterUndoSig.front().numerator == 4
+                            && !afterUndoTempo.empty()
+                            && std::abs(afterUndoTempo.front().bpm - originalBpm) < 1.0e-6;
+
+        check("Lists_TempoEditRoundTrips", tempoOk && sigOk && undoOk);
+    }
+
+    // 17. Serializer_RightPaneSection
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        RightPaneHost::StateStore::open(edit, RightPaneHost::Pane::lists, 320);
+
+        const auto json = RightPaneHost::StateStore::toJson(edit);
+        const bool ok = json.getProperty("active", "").toString() == "lists"
+                        && static_cast<int>(json.getProperty("width", 0)) == 320;
+        check("Serializer_RightPaneSection", ok);
     }
 }
 
