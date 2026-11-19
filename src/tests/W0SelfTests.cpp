@@ -12,6 +12,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
+#include <array>
 #include <memory>
 
 namespace kantus::tests {
@@ -500,6 +501,53 @@ void runW0SelfTests(AudioSession& session,
                                  || sourceTreeContains("setFrozen(", "tests/");
         const bool guardPresent = sourceTreeContains("kantus-freeze-guard", "tests/");
         check("Freeze_NoSynchronousEngineFreezeCalls", !callsFreeze && guardPresent);
+    }
+
+    //==============================================================================
+    // Item 7: a real stretch backend and the --flex-probe CLI.
+    {
+        auto modes = te::TimeStretcher::getPossibleModes(session.getEngine(), true);
+        const bool rubberBand = modes.contains("RubberBand (Melodic)");
+        const bool signalsmith = modes.contains("Signalsmith (Default)");
+
+        auto renderAtRatio = [](float ratio) {
+            te::TimeStretcher stretcher;
+            stretcher.initialise(48000.0, 256, 2, te::TimeStretcher::rubberbandMelodic, {}, false);
+            if (!stretcher.isInitialised())
+                return false;
+
+            stretcher.setSpeedAndPitch(ratio, 0.0f);
+            std::array<float, 256> inLeft {};
+            std::array<float, 256> inRight {};
+            std::array<float, 256> outLeft {};
+            std::array<float, 256> outRight {};
+            float* inChannels[2] { inLeft.data(), inRight.data() };
+            float* outChannels[2] { outLeft.data(), outRight.data() };
+
+            double phase = 0.0;
+            float energy = 0.0f;
+            for (int block = 0; block < 96; ++block) {
+                for (int i = 0; i < 256; ++i) {
+                    const float value = 0.25f * static_cast<float>(
+                        std::sin(juce::MathConstants<double>::twoPi * 440.0 * phase / 48000.0));
+                    inLeft[static_cast<std::size_t>(i)] = value;
+                    inRight[static_cast<std::size_t>(i)] = value;
+                    phase += 1.0;
+                }
+
+                stretcher.processData(inChannels, 256, outChannels);
+                for (int i = 0; i < 256; ++i) {
+                    energy += std::abs(outLeft[static_cast<std::size_t>(i)]);
+                    energy += std::abs(outRight[static_cast<std::size_t>(i)]);
+                }
+            }
+
+            return energy > 1.0f;
+        };
+
+        const bool processes = renderAtRatio(0.75f) && renderAtRatio(1.25f);
+        const bool hasProbe = sourceTreeContains("--flex-probe", "tests/");
+        check("Stretch_BackendAvailable", rubberBand && signalsmith && processes && hasProbe);
     }
 
     //==============================================================================
