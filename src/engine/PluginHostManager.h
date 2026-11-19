@@ -63,6 +63,15 @@ public:
                                        const juce::PluginDescription& description,
                                        int insertIndex = -1);
 
+    /** Explicit marker used by resolveMasterInsertIndex so extra Channel Dynamics
+        plugins on the master can never move the pre-limiter insert point. */
+    static const juce::Identifier& getRoleProperty();
+    static juce::String getSafetyLimiterRole();
+    static bool isSafetyLimiter(const te::Plugin& plugin);
+    static void tagSafetyLimiter(te::Plugin& plugin, juce::UndoManager* um = nullptr);
+    /** Tags the last legacy Channel Dynamics safety limiter on the master. Returns the number tagged. */
+    static int tagLegacySafetyLimiter(te::Edit& edit);
+
     /** Enables or disables Low Latency Mode, temporarily bypassing plugins whose latency exceeds maxLatencySeconds.
         The bypass is runtime-only: the plugin state property is written with a null UndoManager and the
         project is never marked dirty by the mode. Writes, renders, exports and freezes must call

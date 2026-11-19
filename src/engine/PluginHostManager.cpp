@@ -336,6 +336,34 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
     return inserted;
 }
 
+const juce::Identifier& PluginHostManager::getRoleProperty()
+{
+    static const juce::Identifier property("kantusRole");
+    return property;
+}
+
+juce::String PluginHostManager::getSafetyLimiterRole()
+{
+    return "safetyLimiter";
+}
+
+bool PluginHostManager::isSafetyLimiter(const te::Plugin& plugin)
+{
+    juce::ignoreUnused(plugin);
+    return false;
+}
+
+void PluginHostManager::tagSafetyLimiter(te::Plugin& plugin, juce::UndoManager* um)
+{
+    juce::ignoreUnused(plugin, um);
+}
+
+int PluginHostManager::tagLegacySafetyLimiter(te::Edit& edit)
+{
+    juce::ignoreUnused(edit);
+    return 0;
+}
+
 void PluginHostManager::setPluginEnabledWithoutUndo(te::Plugin& plugin, bool enabled)
 {
     // Low Latency Mode is transport state, never document state. Writing the

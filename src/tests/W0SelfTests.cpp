@@ -1,6 +1,7 @@
 #include "tests/W0SelfTests.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/ChannelDynamicsProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
@@ -338,6 +339,43 @@ void runW0SelfTests(AudioSession& session,
 
         check("State_RevisionBumpsOnProjectControllerEdit",
               revisionTrack != nullptr && trackBumped && pluginBumped && undoBumped && redoBumped);
+    }
+
+    //==============================================================================
+    // Item 13: master insert resolves by the explicit safety limiter role.
+    {
+        auto localEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+        bool roleMigrationOk = false;
+        bool insertBeforeLimiter = false;
+
+        if (localEdit != nullptr) {
+            auto safety = host.insertBuiltInOnMaster(*localEdit, ChannelDynamicsPlugin::xmlTypeName);
+            if (safety != nullptr) {
+                PluginHostManager::tagSafetyLimiter(*safety);
+                auto& master = localEdit->getMasterPluginList();
+                const int safetyIndex = master.getPlugins().indexOf(safety.get());
+
+                auto extra = host.insertBuiltInOnMaster(*localEdit, ChannelDynamicsPlugin::xmlTypeName,
+                                                       safetyIndex + 1);
+                auto eq = host.insertBuiltInOnMaster(*localEdit, "kantusChannelEq");
+                const int eqIndex = (eq != nullptr) ? master.getPlugins().indexOf(eq.get()) : -1;
+
+                insertBeforeLimiter = safetyIndex >= 0 && extra != nullptr
+                                      && eqIndex == safetyIndex
+                                      && PluginHostManager::isSafetyLimiter(*safety);
+            }
+
+            auto legacyEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+            if (legacyEdit != nullptr) {
+                auto legacyDyn = host.insertBuiltInOnMaster(*legacyEdit, ChannelDynamicsPlugin::xmlTypeName);
+                const int tagged = PluginHostManager::tagLegacySafetyLimiter(*legacyEdit);
+                roleMigrationOk = legacyDyn != nullptr && tagged == 1
+                                  && PluginHostManager::isSafetyLimiter(*legacyDyn);
+            }
+        }
+
+        check("Master_InsertGoesBeforeSafetyLimiterEvenWithExtraDynamics", insertBeforeLimiter);
+        check("Master_LegacySafetyLimiterTagged", roleMigrationOk);
     }
 
     //==============================================================================
