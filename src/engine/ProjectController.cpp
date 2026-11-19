@@ -1338,12 +1338,34 @@ std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const
 
 ProjectController::ExportResult ProjectController::exportWav(const juce::File& outWav, const ExportOptions& options)
 {
+    auto result = performExport(outWav, options, nullptr, nullptr);
+    lastExportResult = result;
+    return result;
+}
+
+ProjectController::ExportResult ProjectController::performExport(const juce::File& outWav,
+                                                                 const ExportOptions& options,
+                                                                 std::atomic<float>* progressOut,
+                                                                 std::atomic<bool>* cancelFlag)
+{
     ExportResult result;
     result.bitDepth = std::clamp(options.bitDepth, 16, 32);
-    lastExportResult = result;
+
+    auto setProgress = [progressOut](float value) {
+        if (progressOut != nullptr)
+            progressOut->store(value, std::memory_order_release);
+    };
+    auto cancelled = [cancelFlag] {
+        return cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire);
+    };
 
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
         return result;
+
+    if (cancelled()) {
+        result.error = "Cancelled";
+        return result;
+    }
 
     const int targetBitDepth = std::clamp(options.bitDepth, 16, 32);
     const auto exportRange = options.range.has_value()
@@ -1356,10 +1378,17 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
                                                     + ".kantus-export-tmp.wav");
     intermediate.deleteFile();
 
+    setProgress(0.05f);
     if (!exportWav(intermediate, exportRange)) {
         intermediate.deleteFile();
-        result.error = "Render failed";
-        lastExportResult = result;
+        result.error = cancelled() ? "Cancelled" : "Render failed";
+        return result;
+    }
+    setProgress(0.85f);
+
+    if (cancelled()) {
+        intermediate.deleteFile();
+        result.error = "Cancelled";
         return result;
     }
 
@@ -1372,7 +1401,6 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
         if (reader == nullptr || reader->lengthInSamples <= 0) {
             intermediate.deleteFile();
             result.error = "Could not read the rendered audio";
-            lastExportResult = result;
             return result;
         }
 
@@ -1383,7 +1411,6 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
         if (!reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true)) {
             intermediate.deleteFile();
             result.error = "Could not read the rendered audio";
-            lastExportResult = result;
             return result;
         }
     }
@@ -1418,14 +1445,12 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
 
     if (outWav.existsAsFile() && !outWav.deleteFile()) {
         result.error = "Could not replace the target file";
-        lastExportResult = result;
         return result;
     }
 
     auto fileStream = outWav.createOutputStream();
     if (fileStream == nullptr || !fileStream->openedOk()) {
         result.error = "Could not open the target file";
-        lastExportResult = result;
         return result;
     }
 
@@ -1438,7 +1463,6 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
                                           .withBitsPerSample(targetBitDepth));
     if (writer == nullptr) {
         result.error = "Could not create the WAV writer";
-        lastExportResult = result;
         return result;
     }
 
@@ -1449,7 +1473,7 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
     if (!result.success)
         result.error = "Could not write the target file";
 
-    lastExportResult = result;
+    setProgress(1.0f);
     return result;
 }
 
@@ -1457,8 +1481,40 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
                                        const ExportOptions& options,
                                        std::function<void(const ExportResult&)> callback)
 {
-    juce::ignoreUnused(outWav, options, callback);
-    return false;
+    if (exportRunning.exchange(true, std::memory_order_acq_rel))
+        return false;
+
+    if (exportThread.joinable())
+        exportThread.join();
+
+    exportCancelRequested.store(false, std::memory_order_release);
+    exportProgress.store(0.0f, std::memory_order_release);
+    exportRanOffMessageThread.store(false, std::memory_order_release);
+
+    auto alive = exportAliveToken;
+    exportThread = std::thread([this, outWav, options, callback = std::move(callback), alive]() mutable {
+        exportRanOffMessageThread.store(
+            !juce::MessageManager::existsAndIsCurrentThread(), std::memory_order_release);
+
+        auto result = performExport(outWav, options, &exportProgress, &exportCancelRequested);
+
+        auto deliver = [this, alive, result, callback = std::move(callback)]() mutable {
+            if (!alive->load(std::memory_order_acquire))
+                return;
+
+            lastExportResult = result;
+            exportRunning.store(false, std::memory_order_release);
+            if (callback)
+                callback(result);
+        };
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+            juce::MessageManager::callAsync(std::move(deliver));
+        else
+            deliver();
+    });
+
+    return true;
 }
 
 void ProjectController::cancelExport()

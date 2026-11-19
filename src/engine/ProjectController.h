@@ -320,6 +320,10 @@ private:
     std::function<void()> durableStateChangeCallback;
 
     ExportResult lastExportResult;
+    ExportResult performExport(const juce::File& outWav,
+                               const ExportOptions& options,
+                               std::atomic<float>* progressOut,
+                               std::atomic<bool>* cancelFlag);
 
     std::atomic<bool> exportRunning { false };
     std::atomic<bool> exportCancelRequested { false };

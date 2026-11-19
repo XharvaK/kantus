@@ -1698,7 +1698,20 @@ void MainComponent::exportWavInteractive()
             auto& controller = safeThis->session.getProjectController();
             ProjectController::ExportOptions options;
             options.range = controller.getDefaultExportRange();
-            controller.exportWav(target, options);
+            juce::Component::SafePointer<MainComponent> asyncSafe(safeThis);
+            controller.exportWavAsync(target, options,
+                                     [asyncSafe](const ProjectController::ExportResult& result) {
+                                         if (asyncSafe == nullptr || result.success
+                                             || result.error == "Cancelled")
+                                             return;
+                                         juce::AlertWindow::showAsync(
+                                             juce::MessageBoxOptions()
+                                                 .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                 .withTitle("Export failed")
+                                                 .withMessage(result.error)
+                                                 .withButton("OK", 1),
+                                             nullptr);
+                                     });
         });
 }
 
@@ -3055,12 +3068,27 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 bool MainComponent::renderToPng(const juce::File& outFile, int width, int height, float scale)
 {
     const float safeScale = juce::jlimit(1.0f, 4.0f, scale);
-    const int imageWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(width) * safeScale)));
-    const int imageHeight = std::max(1, static_cast<int>(std::lround(static_cast<float>(height) * safeScale)));
+    const bool hasPeer = getPeer() != nullptr;
 
-    setBounds(0, 0, width, height);
-    resized();
-    syncFromSession();
+    const auto savedBounds = getBounds();
+    const bool savedShowLibrary = showLibrary;
+    const bool savedShowInspector = showInspector;
+    const bool savedShowBottomPane = showBottomPane;
+    const auto savedBottomTab = activeBottomTab;
+    const int savedSelectedTrack = selectedTrackIndex;
+
+    const int renderWidth = hasPeer ? getWidth() : width;
+    const int renderHeight = hasPeer ? getHeight() : height;
+    const int imageWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(renderWidth) * safeScale)));
+    const int imageHeight = std::max(1, static_cast<int>(std::lround(static_cast<float>(renderHeight) * safeScale)));
+
+    // Never resize a live window. The offscreen harness has no peer, so it can lay
+    // the component out at the requested size and restore it afterwards.
+    if (!hasPeer) {
+        setBounds(0, 0, renderWidth, renderHeight);
+        resized();
+        syncFromSession();
+    }
 
     juce::Image img(juce::Image::ARGB, imageWidth, imageHeight, true);
     {
@@ -3068,6 +3096,17 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
         if (safeScale != 1.0f)
             g.addTransform(juce::AffineTransform::scale(safeScale));
         paintEntireComponent(g, false);
+    }
+
+    if (!hasPeer) {
+        setBounds(savedBounds);
+        showLibrary = savedShowLibrary;
+        showInspector = savedShowInspector;
+        showBottomPane = savedShowBottomPane;
+        activeBottomTab = savedBottomTab;
+        selectedTrackIndex = savedSelectedTrack;
+        updatePaneButtonStates();
+        resized();
     }
 
     if (auto parent = outFile.getParentDirectory(); parent != juce::File{})
