@@ -332,6 +332,14 @@ ProjectController::ProjectController(te::Engine& engineRef, te::Edit& editRef)
 {
 }
 
+ProjectController::~ProjectController()
+{
+    exportAliveToken->store(false, std::memory_order_release);
+    exportCancelRequested.store(true, std::memory_order_release);
+    if (exportThread.joinable())
+        exportThread.join();
+}
+
 void ProjectController::setEdit(te::Edit& newEdit) noexcept
 {
     edit = &newEdit;
@@ -1443,6 +1451,19 @@ ProjectController::ExportResult ProjectController::exportWav(const juce::File& o
 
     lastExportResult = result;
     return result;
+}
+
+bool ProjectController::exportWavAsync(const juce::File& outWav,
+                                       const ExportOptions& options,
+                                       std::function<void(const ExportResult&)> callback)
+{
+    juce::ignoreUnused(outWav, options, callback);
+    return false;
+}
+
+void ProjectController::cancelExport()
+{
+    exportCancelRequested.store(true, std::memory_order_release);
 }
 
 bool ProjectController::undo()

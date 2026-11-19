@@ -6,6 +6,8 @@
 #include <memory>
 #include <optional>
 #include <functional>
+#include <atomic>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -64,7 +66,7 @@ public:
     };
 
     ProjectController(te::Engine& engine, te::Edit& edit);
-    ~ProjectController() = default;
+    ~ProjectController();
 
     ProjectController(const ProjectController&) = delete;
     ProjectController& operator=(const ProjectController&) = delete;
@@ -154,6 +156,18 @@ public:
 
     /** Exports with range, peak normalize and TPDF dither options. */
     ExportResult exportWav(const juce::File& outWav, const ExportOptions& options);
+
+    /** Runs an export on a background thread. The callback runs on the message thread. */
+    bool exportWavAsync(const juce::File& outWav,
+                        const ExportOptions& options,
+                        std::function<void(const ExportResult&)> callback = {});
+    void cancelExport();
+    bool isExportRunning() const noexcept { return exportRunning.load(std::memory_order_acquire); }
+    float getExportProgress() const noexcept { return exportProgress.load(std::memory_order_acquire); }
+    bool didLastExportRunOffMessageThread() const noexcept
+    {
+        return exportRanOffMessageThread.load(std::memory_order_acquire);
+    }
 
     /** Cycle range when cycle is on, otherwise no range (the whole edit). */
     std::optional<te::TimeRange> getDefaultExportRange() const;
@@ -306,6 +320,13 @@ private:
     std::function<void()> durableStateChangeCallback;
 
     ExportResult lastExportResult;
+
+    std::atomic<bool> exportRunning { false };
+    std::atomic<bool> exportCancelRequested { false };
+    std::atomic<float> exportProgress { 0.0f };
+    std::atomic<bool> exportRanOffMessageThread { false };
+    std::shared_ptr<std::atomic<bool>> exportAliveToken { std::make_shared<std::atomic<bool>>(true) };
+    std::thread exportThread;
 
     std::vector<CopiedClipEntry> clipClipboard;
     std::vector<MidiNoteData> midiNoteClipboard;

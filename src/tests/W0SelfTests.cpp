@@ -10,6 +10,7 @@
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
+#include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -774,6 +775,58 @@ void runW0SelfTests(AudioSession& session,
         check("Sfz_DecodeRunsOffMessageThread", asyncOk);
         if (plugin != nullptr)
             plugin->deleteFromParent();
+    }
+
+    //==============================================================================
+    // Item 11: screenshots keep the live window layout, export runs in the background.
+    {
+        MainComponent view(session);
+        view.setSize(1200, 800);
+        const auto shot = testRoot.getChildFile("BoundsShot.png");
+        const bool rendered = view.renderToPng(shot, 1440, 900, 1.0f);
+        const bool boundsKept = view.getWidth() == 1200 && view.getHeight() == 800;
+        check("Screenshot_DoesNotChangeWindowBounds", rendered && boundsKept && shot.existsAsFile());
+    }
+
+    {
+        const juce::File tone = testRoot.getChildFile("AsyncExportTone.wav");
+        const bool toneOk = writeTestToneWav(tone, 550.0f, 1.0);
+        if (toneOk) {
+            auto* track = controller.addAudioTrack("Async Export");
+            if (track != nullptr) {
+                track->insertWaveClip("Async Tone",
+                                      tone,
+                                      te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                                           te::TimePosition::fromSeconds(0.5) },
+                                                         {} },
+                                      false);
+            }
+        }
+
+        ProjectController::ExportOptions options;
+        options.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(0.4));
+        const juce::File output = testRoot.getChildFile("AsyncExport.wav");
+        bool callbackDone = false;
+        bool callbackOnMessageThread = false;
+        ProjectController::ExportResult asyncResult;
+        auto* mm = juce::MessageManager::getInstance();
+        const bool started = controller.exportWavAsync(output, options, [&](const ProjectController::ExportResult& result) {
+            callbackDone = true;
+            callbackOnMessageThread = mm != nullptr && mm->isThisTheMessageThread();
+            asyncResult = result;
+        });
+
+        const auto deadline = juce::Time::getMillisecondCounter() + 30000;
+        while (!callbackDone && juce::Time::getMillisecondCounter() < deadline)
+            mm->runDispatchLoopUntil(20);
+        while (controller.isExportRunning() && juce::Time::getMillisecondCounter() < deadline)
+            mm->runDispatchLoopUntil(20);
+
+        check("Export_RunsOffMessageThread",
+              toneOk && started && callbackDone && callbackOnMessageThread
+                  && asyncResult.success && output.existsAsFile()
+                  && controller.didLastExportRunOffMessageThread());
     }
 
     //==============================================================================
