@@ -6,6 +6,8 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
+#include "engine/TempoMapController.h"
 
 #include <algorithm>
 #include <cmath>
@@ -886,8 +888,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     }
 
     if (!mods.isAnyModifierKeyDown()) {
-        if (key == juce::KeyPress::spaceKey) {
-            session.togglePlay();
+        if (key == juce::KeyPress::spaceKey) {            session.togglePlay();
             syncFromSession();
             return true;
         }
@@ -927,6 +928,12 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
                 session.toggleMetronome();
                 syncFromSession();
                 return true;
+            case 't':
+                beginLcdEdit(LcdEditTarget::tempo);
+                return true;
+            case 'm':
+                beginLcdEdit(LcdEditTarget::signature);
+                return true;
             default:
                 break;
         }
@@ -938,6 +945,19 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
 void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
     const auto pos = event.getPosition();
+
+    if (lcdEditor != nullptr)
+        commitLcdEdit(true);
+
+    if (lcdTempoBounds.contains(pos)) {
+        beginLcdEdit(LcdEditTarget::tempo);
+        return;
+    }
+
+    if (lcdSignatureBounds.contains(pos)) {
+        beginLcdEdit(LcdEditTarget::signature);
+        return;
+    }
 
     if (showLibrary && libraryBounds.contains(pos)) {
         for (int i = 0; i < kNumLibraryPatches; ++i) {
@@ -1162,15 +1182,33 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
     g.fillRect(inner.getX(), inner.getY() + 4, 1, inner.getHeight() - 8);
     inner.removeFromLeft(px(norma::core::space::s8));
 
-    // Middle: Tempo & Time Sig
+    // Middle: Tempo & Time Sig as two click-to-edit fields
     auto tempoBox = inner.removeFromLeft(inner.getWidth() * 52 / 100);
     int num = 4;
     int den = 4;
     session.getTimeSignature(num, den);
-    const juce::String tempoStr = juce::String(session.getBpm(), 1) + "  " + juce::String(num) + "/" + juce::String(den);
-    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::label, true));
-    g.drawFittedText(tempoStr, tempoBox, juce::Justification::centred, 1);
+
+    auto bpmField = tempoBox.withTrimmedRight(px(norma::core::space::s48));
+    auto sigField = tempoBox.withTrimmedLeft(tempoBox.getWidth() - px(norma::core::space::s48));
+    lcdTempoBounds = bpmField;
+    lcdSignatureBounds = sigField;
+
+    const bool tempoEditing = (lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo);
+    const bool sigEditing = (lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature);
+
+    if (!tempoEditing) {
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
+        g.drawFittedText(juce::String(session.getBpm(), 1), bpmField, juce::Justification::centredRight, 1);
+    }
+
+    if (!sigEditing) {
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::label, true));
+        g.drawFittedText(juce::String(num) + "/" + juce::String(den),
+                         sigField.withTrimmedLeft(px(norma::core::space::s4)),
+                         juce::Justification::centredLeft, 1);
+    }
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(inner.getX(), inner.getY() + 4, 1, inner.getHeight() - 8);
@@ -1260,8 +1298,106 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
     g.fillRect(bar.getX(), bar.getBottom() - 1, bar.getWidth(), 1);
 }
 
-void MainComponent::timerCallback()
+void MainComponent::beginLcdEdit(LcdEditTarget target)
 {
+    if (target == LcdEditTarget::none)
+        return;
+
+    const auto& bounds = (target == LcdEditTarget::tempo) ? lcdTempoBounds : lcdSignatureBounds;
+    if (bounds.isEmpty())
+        return;
+
+    int num = 4;
+    int den = 4;
+    session.getTimeSignature(num, den);
+
+    const juce::String text = (target == LcdEditTarget::tempo)
+                                  ? juce::String(session.getBpm(), 2)
+                                  : juce::String(num) + "/" + juce::String(den);
+
+    lcdEditor = std::make_unique<juce::TextEditor>();
+    lcdEditor->setFont(laf.makeFont(norma::core::text::label, true));
+    lcdEditor->setJustification(juce::Justification::centred);
+    lcdEditor->setInputRestrictions(target == LcdEditTarget::tempo ? 6 : 5);
+    lcdEditor->setText(text, false);
+    lcdEditor->selectAll();
+    lcdEditor->setBounds(bounds.expanded(px(norma::core::space::s4), px(norma::core::space::s2)));
+    lcdEditor->setColour(juce::TextEditor::backgroundColourId,
+                         NormaLookAndFeel::colour(laf.theme().surface_raised));
+    lcdEditor->setColour(juce::TextEditor::textColourId,
+                         NormaLookAndFeel::colour(laf.theme().text_primary));
+    lcdEditor->setColour(juce::TextEditor::outlineColourId,
+                         NormaLookAndFeel::colour(laf.theme().line_edge));
+    lcdEditor->setColour(juce::TextEditor::focusedOutlineColourId,
+                         NormaLookAndFeel::colour(laf.theme().accent_fill));
+
+    lcdEditTarget = target;
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    lcdEditor->onReturnKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitLcdEdit(true);
+    };
+    lcdEditor->onEscapeKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitLcdEdit(false);
+    };
+
+    addAndMakeVisible(*lcdEditor);
+    lcdEditor->grabKeyboardFocus();
+    repaint(controlBarBounds);
+}
+
+void MainComponent::commitLcdEdit(bool apply)
+{
+    if (lcdEditor == nullptr)
+        return;
+
+    const auto target = lcdEditTarget;
+    const juce::String text = lcdEditor->getText().trim();
+    lcdEditor.reset();
+    lcdEditTarget = LcdEditTarget::none;
+
+    if (!apply || target == LcdEditTarget::none) {
+        repaint(controlBarBounds);
+        return;
+    }
+
+    auto& edit = session.getEdit();
+    TempoMapController map(edit);
+    const double beat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+
+    TempoMapController::Result result;
+    bool parsed = false;
+
+    if (target == LcdEditTarget::tempo) {
+        if (text.containsAnyOf("0123456789")) {
+            result = map.setTempoAtIndex(map.getGoverningTempoIndexAtBeat(beat), text.getDoubleValue());
+            parsed = true;
+        }
+    } else {
+        const auto parts = juce::StringArray::fromTokens(text, "/ xX", "");
+        if (parts.size() >= 2) {
+            result = map.setSignatureAtIndex(map.getGoverningSignatureIndexAtBeat(beat),
+                                             parts[0].getIntValue(),
+                                             parts[1].getIntValue());
+            parsed = true;
+        }
+    }
+
+    if (parsed && !result.ok)
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                               "Tempo / Time Signature", result.message);
+
+    if (arrangeView != nullptr)
+        arrangeView->refreshFromEdit();
+
+    session.notifySessionMutated();
+    syncFromSession();
+    repaint();
+}
+
+void MainComponent::timerCallback(){
     const float rawIn = session.consumeInputPeak();
     const float rawOut = session.getOutputPeak();
     smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
@@ -1289,7 +1425,26 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     const juce::String mode = viewMode.trim().toLowerCase();
     inlineEqOverlayView.reset();
 
-    if (mode == "mixer") {
+    if (mode == "tempo") {
+        // Screenshot demo: a short version of the example map from the tempo brief
+        // (meter first, then tempo, so bar numbers stay in reading order).
+        TempoMapController map(session.getEdit());
+        const int bar5 = static_cast<int>(map.getBeatForBarNumber(5));
+        map.setSignatureAtBeat(static_cast<double>(bar5), 3, 4);
+        const int bar9 = static_cast<int>(map.getBeatForBarNumber(9));
+        map.setSignatureAtBeat(static_cast<double>(bar9), 4, 4);
+        map.setTempoAtBeat(static_cast<double>(bar5), 100.0);
+        map.setTempoAtBeat(static_cast<double>(bar9), 128.0);
+        session.notifySessionMutated();
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+    } else if (mode == "mixer") {
         showLibrary = false;
         showInspector = true;
         showBottomPane = true;

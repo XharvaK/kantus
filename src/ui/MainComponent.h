@@ -48,6 +48,7 @@ public:
 
 private:
     enum class BottomTab { mixer, editor };
+    enum class LcdEditTarget { none, tempo, signature };
 
     static constexpr int kNumLibraryPatches = 5;
 
@@ -65,6 +66,9 @@ private:
     void paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> area);
     void paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area);
 
+    void beginLcdEdit(LcdEditTarget target);
+    void commitLcdEdit(bool apply);
+
     void timerCallback() override;
 
     AudioSession& session;
@@ -81,6 +85,8 @@ private:
     // Cached layout rectangles
     juce::Rectangle<int> controlBarBounds;
     juce::Rectangle<int> lcdBounds;
+    juce::Rectangle<int> lcdTempoBounds;
+    juce::Rectangle<int> lcdSignatureBounds;
     juce::Rectangle<int> devicePillBounds;
     juce::Rectangle<int> libraryBounds;
     std::array<juce::Rectangle<int>, kNumLibraryPatches> libraryPatchRowBounds {};
@@ -122,12 +128,13 @@ private:
     float smoothedInputPeak = 0.0f;
     float smoothedMasterPeak = 0.0f;
 
-    std::unique_ptr<juce::DialogWindow> settingsWindow;
-    std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
+    std::unique_ptr<juce::DialogWindow> settingsWindow;    std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
     PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;
     std::unique_ptr<juce::DocumentWindow> pianoRollPopOutWindow;
     std::unique_ptr<juce::FileChooser> projectFileChooser;
+    std::unique_ptr<juce::TextEditor> lcdEditor;
+    LcdEditTarget lcdEditTarget = LcdEditTarget::none;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

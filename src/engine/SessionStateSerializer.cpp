@@ -7,6 +7,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoMapController.h"
 
 #include <algorithm>
 
@@ -161,14 +162,76 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     undoObj->setProperty("undoDescription", controller.getUndoDescription());
 
     auto root = std::make_unique<juce::DynamicObject>();
-    root->setProperty("schemaVersion", 1);
+    root->setProperty("schemaVersion", 2);
     root->setProperty("stateRevision", static_cast<juce::int64>(session.getStateRevision()));
     root->setProperty("transport", juce::var(transportObj.release()));
+    root->setProperty("tempoMap", serializeTempoMap(edit));
     root->setProperty("audio", juce::var(audioObj.release()));
     root->setProperty("undo", juce::var(undoObj.release()));
     root->setProperty("tracks", serializeTracks(edit, controller));
     root->setProperty("mixer", serializeMixer(edit, controller));
 
+    return juce::var(root.release());
+}
+
+juce::var SessionStateSerializer::serializeTempoMap(const te::Edit& edit)
+{
+    const auto& sequence = edit.tempoSequence;
+    const bool denominatorDrivesBeat = edit.engine.getEngineBehaviour().lengthOfOneBeatDependsOnTimeSignature();
+
+    juce::Array<juce::var> tempoPoints;
+    for (int i = 0; i < sequence.getNumTempos(); ++i) {
+        auto* tempo = sequence.getTempo(i);
+        if (tempo == nullptr)
+            continue;
+
+        const double startBeat = tempo->getStartBeat().inBeats();
+        auto obj = std::make_unique<juce::DynamicObject>();
+        obj->setProperty("index", i);
+        obj->setProperty("startBeat", startBeat);
+        obj->setProperty("startSeconds", sequence.toTime(te::BeatPosition::fromBeats(startBeat)).inSeconds());
+        obj->setProperty("bar", sequence.toBarsAndBeats(sequence.toTime(te::BeatPosition::fromBeats(startBeat))).bars
+                                   + 1);
+        obj->setProperty("bpm", tempo->getBpm());
+        obj->setProperty("curve", static_cast<double>(tempo->getCurve()));
+        tempoPoints.add(juce::var(obj.release()));
+    }
+
+    juce::Array<juce::var> signaturePoints;
+    for (int i = 0; i < sequence.getNumTimeSigs(); ++i) {
+        auto* sig = sequence.getTimeSig(i);
+        if (sig == nullptr)
+            continue;
+
+        const double startBeat = sig->getStartBeat().inBeats();
+        auto obj = std::make_unique<juce::DynamicObject>();
+        obj->setProperty("index", i);
+        obj->setProperty("startBeat", startBeat);
+        obj->setProperty("bar", sequence.toBarsAndBeats(sequence.toTime(te::BeatPosition::fromBeats(startBeat))).bars
+                                   + 1);
+        obj->setProperty("numerator", sig->numerator.get());
+        obj->setProperty("denominator", sig->denominator.get());
+        signaturePoints.add(juce::var(obj.release()));
+    }
+
+    juce::Array<juce::var> denominators;
+    for (int value : TempoMapController::getSupportedDenominators())
+        denominators.add(value);
+
+    juce::Array<juce::var> bpmRange;
+    bpmRange.add(TempoMapController::kMinBpm);
+    bpmRange.add(TempoMapController::kMaxBpm);
+
+    auto root = std::make_unique<juce::DynamicObject>();
+    root->setProperty("tempoPointCount", sequence.getNumTempos());
+    root->setProperty("timeSignaturePointCount", sequence.getNumTimeSigs());
+    root->setProperty("tempoPoints", tempoPoints);
+    root->setProperty("timeSignaturePoints", signaturePoints);
+    root->setProperty("bpmRange", bpmRange);
+    root->setProperty("allowedDenominators", denominators);
+    root->setProperty("beatLengthDependsOnTimeSignature", denominatorDrivesBeat);
+    root->setProperty("musicalClipsKeepBeats", true);
+    root->setProperty("audioClipsKeepTimeUnlessAutoTempo", true);
     return juce::var(root.release());
 }
 

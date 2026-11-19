@@ -43,8 +43,14 @@ target_sources(Kantus
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
         src/engine/ProjectController.cpp
+        src/engine/TempoGrid.h
+        src/engine/TempoGrid.cpp
+        src/engine/TempoMapController.h
+        src/engine/TempoMapController.cpp
         src/engine/SessionStateSerializer.h
         src/engine/SessionStateSerializer.cpp
+        src/tests/TempoSelfTests.h
+        src/tests/TempoSelfTests.cpp
         src/ui/NormaLookAndFeel.h
         src/ui/NormaLookAndFeel.cpp
         src/ui/KantusIcons.h

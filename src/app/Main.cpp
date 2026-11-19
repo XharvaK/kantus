@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "tests/TempoSelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -334,6 +335,9 @@ int runHeadlessSelfTest()
     }
 
     tempDir.deleteRecursively();
+
+    // 6. Tempo and time signature map (new file: src/tests/TempoSelfTests.cpp)
+    kantus::tests::runTempoSelfTests(session.getEngine(), check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

@@ -1,5 +1,8 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
+#include "engine/TempoGrid.h"
+#include "engine/TempoMapController.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -36,8 +39,15 @@ constexpr float kFocusW = norma::core::focus::width;
 
 constexpr float kHeaderColW = kSpace48 * 5.0f + kSpace4;
 constexpr float kCycleStripH = kIconSm;                    // 14 px upper Cycle strip
-constexpr float kRulerH = kSpace32 + kSpace4;              // 36 px two-band ruler (14 px Cycle + 22 px Bar/Beat)
+constexpr float kTempoLaneH = kIconSm;                     // 14 px Tempo change lane
+constexpr float kSignatureLaneH = kIconSm;                 // 14 px Signature change lane
+constexpr float kRulerH = kSpace32 + kSpace4 + kTempoLaneH + kSignatureLaneH; // 64 px four-band ruler
 constexpr float kCycleBarH = kIconSm - kSpace4;            // 10 px Cycle pill inside upper strip
+constexpr float kLaneChipH = kIconSm - kSpace4;            // 10 px change chip inside a lane
+constexpr float kLaneChipPad = kSpace6;
+constexpr float kLaneChipMinW = kSpace32;
+constexpr float kLaneChipMaxW = kSpace48 + kSpace20;
+constexpr float kLaneLabelGap = kSpace48;
 constexpr float kDefaultTrackH = kSpace48 + kSpace32 + kSpace4;
 constexpr float kMinTrackH = kSpace48 + kSpace20;
 constexpr float kMaxTrackH = kSpace48 * 4.0f;
@@ -85,6 +95,7 @@ constexpr float kMinVisiblePeak = 0.005f;
 constexpr float kDefaultThumbVerticalZoom = 0.92f;
 
 constexpr double kMinTimelineBeats = 128.0;
+constexpr double kBeatsPerBarSnap = 4.0;   // snap division 4.0 means Bar (map aware)
 constexpr double kMinClipBeats = 0.25;
 constexpr double kBeatEpsilon = 1.0e-4;
 constexpr double kSplitEdgeMarginSec = 1.0e-3;
@@ -903,10 +914,11 @@ void ArrangeTimelineComponent::stepPlayheadByBars(int barDelta)
     if (edit == nullptr || barDelta == 0)
         return;
 
-    const double beatsPerBar = getTimeSigBeatsPerBar();
-    const double curBeat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
-    const double newBeat = std::max(0.0, curBeat + static_cast<double>(barDelta) * beatsPerBar);
-    edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newBeat)));
+    const auto& sequence = edit->tempoSequence;
+    const double curBeat = sequence.toBeats(edit->getTransport().getPosition()).inBeats();
+    const int currentBar = tempoGrid::barNumberForBeat(sequence, curBeat);
+    const double newBeat = std::max(0.0, tempoGrid::beatForBarNumber(sequence, currentBar + barDelta));
+    edit->getTransport().setPosition(sequence.toTime(te::BeatPosition::fromBeats(newBeat)));
 
     // Keep stepped playhead visible in viewport
     const double visibleBeats = std::max(1.0, static_cast<double>(timelineBounds.getWidth()) / std::max(1.0, pixelsPerBeat));
@@ -1010,7 +1022,11 @@ double ArrangeTimelineComponent::snapBeat(double beat, bool ignoreSnap) const no
     const double clamped = std::max(0.0, beat);
     if (ignoreSnap || snapDivisionBeats <= kBeatEpsilon)
         return clamped;
-    return std::max(0.0, std::round(clamped / snapDivisionBeats) * snapDivisionBeats);
+
+    if (edit != nullptr && snapDivisionBeats >= (kBeatsPerBarSnap - kBeatEpsilon))
+        return tempoGrid::snapToBar(edit->tempoSequence, clamped);
+
+    return tempoGrid::snapToDivision(clamped, snapDivisionBeats);
 }
 
 double ArrangeTimelineComponent::snapDeltaBeats(double delta, bool ignoreSnap) const noexcept
@@ -1557,7 +1573,8 @@ void ArrangeTimelineComponent::insertBlankMidiRegionOnTrack(te::AudioTrack& trac
         return;
 
     const double clampedBeat = std::max(0.0, startBeat);
-    const double regionBeats = getTimeSigBeatsPerBar() * 4.0;
+    const int startBar = tempoGrid::barNumberForBeat(edit->tempoSequence, clampedBeat);
+    const double regionBeats = tempoGrid::beatForBarNumber(edit->tempoSequence, startBar + 4) - clampedBeat;
     const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedBeat));
     const auto endTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(clampedBeat + regionBeats));
     edit->getUndoManager().beginNewTransaction("Insert MIDI Region");
@@ -2095,7 +2112,7 @@ void ArrangeTimelineComponent::resized()
     const int ctrlSm = px(kControlSm);
 
     auto topStrip = area.removeFromTop(rulerH);
-    headerToolbarBounds = topStrip.removeFromLeft(headerW);
+    headerToolbarBounds = topStrip.removeFromLeft(headerW).withHeight(px(kSpace32 + kSpace4));
     rulerBounds = topStrip.withTrimmedRight(scrollW);
 
     // Top-left toolbar buttons (>= 24x24 px each, centered vertically in 36 px bar)
@@ -2186,12 +2203,35 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     if (rulerBounds.isEmpty())
         return;
 
+    const int cycleStripH = px(kCycleStripH);
+    const int signatureLaneH = px(kSignatureLaneH);
+    const int tempoLaneH = px(kTempoLaneH);
+    auto laneArea = rulerBounds;
+    const auto sigLaneRect = laneArea.removeFromBottom(signatureLaneH);
+    const auto tempoLaneRect = laneArea.removeFromBottom(tempoLaneH);
+
+    // Lane labels sit in the track header column, outside the ruler clip region.
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    auto tempoLabel = juce::Rectangle<int>(px(kSpace8),
+                                           tempoLaneRect.getY(),
+                                           std::max(0, tempoLaneRect.getX() - px(kSpace16)),
+                                           tempoLaneRect.getHeight());
+    auto sigLabel = juce::Rectangle<int>(px(kSpace8),
+                                         sigLaneRect.getY(),
+                                         std::max(0, sigLaneRect.getX() - px(kSpace16)),
+                                         sigLaneRect.getHeight());
+    g.drawText("TEMPO", tempoLabel, juce::Justification::centredLeft);
+    g.drawText("SIGNATURE", sigLabel, juce::Justification::centredLeft);
+
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(0, sigLaneRect.getY(), rulerBounds.getX(), px(kBorderW));
+
     juce::Graphics::ScopedSaveState rulerClip(g);
     g.reduceClipRegion(rulerBounds);
 
-    const int cycleStripH = px(kCycleStripH);
-    const auto cycleStripRect = rulerBounds.withHeight(cycleStripH);
-    const auto barStripRect = rulerBounds.withTrimmedTop(cycleStripH);
+    const auto cycleStripRect = laneArea.withHeight(cycleStripH);
+    const auto barStripRect = laneArea.withTrimmedTop(cycleStripH);
 
     // Upper band: dedicated Cycle Strip background + separator
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
@@ -2234,31 +2274,31 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
         }
     }
 
-    // Lower band: adaptive bar / beat ticks & tabular bar numbers
-    const double beatsPerBar = getTimeSigBeatsPerBar();
-    const double startBeat = std::max(0.0, std::floor(scrollBeats));
-    const double endBeat = scrollBeats + static_cast<double>(barStripRect.getWidth()) / std::max(1.0, pixelsPerBeat) + beatsPerBar;
-    const int barLabelStep = (pixelsPerBeat * beatsPerBar < static_cast<double>(kSpace32))
+    // Lower band: adaptive bar / beat ticks & tabular bar numbers, driven by the
+    // tempo and signature map so mixed meters and tempo changes never drift.
+    const auto& sequence = edit->tempoSequence;
+    const double startBeat = std::max(0.0, scrollBeats);
+    const double endBeat = scrollBeats + static_cast<double>(barStripRect.getWidth()) / std::max(1.0, pixelsPerBeat);
+    const auto ticks = tempoGrid::buildTicks(sequence, startBeat, endBeat + 1.0, 1.0);
+    const double summaryBeatsPerBar = getTimeSigBeatsPerBar();
+    const int barLabelStep = (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace32))
                                  ? 4
-                                 : (pixelsPerBeat * beatsPerBar < static_cast<double>(kSpace48) ? 2 : 1);
+                                 : (pixelsPerBeat * summaryBeatsPerBar < static_cast<double>(kSpace48) ? 2 : 1);
 
     g.setFont(laf.makeFont(norma::core::text::meta, true));
-    for (int beat = static_cast<int>(startBeat); beat <= static_cast<int>(std::ceil(endBeat)); ++beat) {
-        const float x = beatToX(static_cast<double>(beat));
-        if (x < static_cast<float>(barStripRect.getX()) - kSpace16 || x > static_cast<float>(barStripRect.getRight()))
+    for (const auto& tick : ticks) {
+        const float x = beatToX(tick.beat);
+        if (x < static_cast<float>(barStripRect.getX()) - kSpace16
+            || x > static_cast<float>(barStripRect.getRight()))
             continue;
 
-        const int barLen = std::max(1, static_cast<int>(std::round(beatsPerBar)));
-        const bool isBar = (beat % barLen) == 0;
-        const int barNumber = (beat / barLen) + 1;
-
-        if (isBar) {
+        if (tick.isBarStart) {
             g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.6f));
             g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBarH, kBorderW, kTickBarH);
 
-            if (((barNumber - 1) % barLabelStep) == 0) {
+            if (((tick.barNumber - 1) % barLabelStep) == 0) {
                 g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-                g.drawText(juce::String(barNumber),
+                g.drawText(juce::String(tick.barNumber),
                            juce::Rectangle<int>(px(x + kSpace4),
                                                 barStripRect.getY() + px(kSpace2),
                                                 px(kSpace32),
@@ -2269,6 +2309,98 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
             g.setColour(NormaLookAndFeel::colour(t.line_divider));
             g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBeatH, kBorderW, kTickBeatH);
         }
+    }
+
+    paintTempoAndSignatureLanes(g, tempoLaneRect, sigLaneRect);
+}
+
+void ArrangeTimelineComponent::paintTempoAndSignatureLanes(juce::Graphics& g,
+                                                           juce::Rectangle<int> tempoLane,
+                                                           juce::Rectangle<int> signatureLane)
+{
+    if (edit == nullptr || tempoLane.isEmpty() || signatureLane.isEmpty())
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto& sequence = edit->tempoSequence;
+    TempoMapController map(*edit);
+
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRect(tempoLane);
+    g.fillRect(signatureLane);
+
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(tempoLane.getX(), tempoLane.getY(), tempoLane.getWidth(), px(kBorderW));
+    g.fillRect(signatureLane.getX(), signatureLane.getY(), signatureLane.getWidth(), px(kBorderW));
+
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+
+    const double startBeat = std::max(0.0, scrollBeats);
+    const double endBeat = scrollBeats + static_cast<double>(tempoLane.getWidth()) / std::max(1.0, pixelsPerBeat);
+
+    auto drawChip = [&](double beat, const juce::String& text, bool isTempo, bool selected) {
+        const float x = beatToX(beat);
+        if (x < static_cast<float>(tempoLane.getX()) - kLaneChipMaxW
+            || x > static_cast<float>(tempoLane.getRight()) + kLaneChipMaxW)
+            return;
+
+        auto lane = isTempo ? tempoLane : signatureLane;
+        const float textW = juce::GlyphArrangement::getStringWidth(laf.makeFont(norma::core::text::meta, true), text);
+        const float chipW = std::min(kLaneChipMaxW,
+                                     std::max(kLaneChipMinW, textW + kLaneChipPad * 2.0f));
+        auto chip = juce::Rectangle<float>(x,
+                                           static_cast<float>(lane.getY()) + (static_cast<float>(lane.getHeight()) - kLaneChipH) * 0.5f,
+                                           chipW,
+                                           kLaneChipH);
+
+        g.setColour(NormaLookAndFeel::colour(selected ? t.accent_fill
+                                                      : (isTempo ? d.track_audio : d.track_midi)));
+        g.fillRoundedRectangle(chip, kRadiusXs);
+        g.setColour(NormaLookAndFeel::colour(selected ? t.accent_onFill : t.text_primary));
+        g.drawFittedText(text, chip.toNearestInt().reduced(px(kSpace2), 0),
+                         juce::Justification::centredLeft, 1);
+
+        // Bar-line flag so a change is readable at a glance.
+        g.setColour(NormaLookAndFeel::colour(selected ? t.accent_text : t.text_tertiary));
+        g.fillRect(x - kFocusW * 0.5f, static_cast<float>(lane.getY()),
+                   kFocusW, static_cast<float>(lane.getHeight()));
+    };
+
+    const auto tempoPoints = map.getTempoPoints();
+    for (const auto& point : tempoPoints) {
+        if (point.startBeat < startBeat - kLaneLabelGap || point.startBeat > endBeat + kLaneLabelGap)
+            continue;
+        drawChip(point.startBeat,
+                 juce::String(point.bpm, (std::abs(point.bpm - std::round(point.bpm)) < 0.05 ? 0 : 1)),
+                 true,
+                 dragMode == DragMode::tempoLaneMove && dragMapPointIndex == point.index);
+    }
+
+    const auto signaturePoints = map.getSignaturePoints();
+    for (const auto& point : signaturePoints) {
+        if (point.startBeat < startBeat - kLaneLabelGap || point.startBeat > endBeat + kLaneLabelGap)
+            continue;
+        drawChip(point.startBeat,
+                 juce::String(point.numerator) + "/" + juce::String(point.denominator),
+                 false,
+                 dragMode == DragMode::signatureLaneMove && dragMapPointIndex == point.index);
+    }
+
+    // Drag ghost: where the change will land when the mouse is released.
+    if ((dragMode == DragMode::tempoLaneMove || dragMode == DragMode::signatureLaneMove)
+        && dragMapPointIndex >= 0) {
+        const float gx = beatToX(snapBeat(dragCurrentBeat, false));
+        const auto lane = (dragMode == DragMode::tempoLaneMove) ? tempoLane : signatureLane;
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.fillRect(gx - kFocusW * 0.5f, static_cast<float>(lane.getY()), kFocusW,
+                   static_cast<float>(lane.getHeight()));
+
+        const juce::String label = "Bar " + juce::String(tempoGrid::barNumberForBeat(sequence, dragCurrentBeat));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.drawText(label,
+                   juce::Rectangle<int>(px(gx + kSpace4), lane.getY(), px(kSpace48), lane.getHeight()),
+                   juce::Justification::centredLeft);
     }
 }
 
@@ -2439,33 +2571,40 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
     juce::Graphics::ScopedSaveState canvasClip(g);
     g.reduceClipRegion(timelineBounds);
 
-    // Subtle alternating bar shading + vertical bar/beat gridlines (no line_divider alpha-inversion)
-    const double beatsPerBar = getTimeSigBeatsPerBar();
-    const int barLen = std::max(1, static_cast<int>(std::round(beatsPerBar)));
-    const int firstBeat = std::max(0, static_cast<int>(std::floor(scrollBeats)));
-    const int lastBeat = static_cast<int>(std::ceil(scrollBeats + static_cast<double>(timelineBounds.getWidth()) / std::max(1.0, pixelsPerBeat))) + barLen;
+    // Subtle alternating bar shading + vertical bar/beat gridlines driven by the
+    // tempo and signature map (mixed meters keep correct bar widths).
+    if (edit != nullptr) {
+        const auto& sequence = edit->tempoSequence;
+        const double firstVisibleBeat = std::max(0.0, scrollBeats);
+        const double lastVisibleBeat = scrollBeats
+                                       + static_cast<double>(timelineBounds.getWidth())
+                                             / std::max(1.0, pixelsPerBeat);
+        const auto bars = tempoGrid::buildBars(sequence, firstVisibleBeat, lastVisibleBeat + 1.0);
 
-    for (int beat = (firstBeat / barLen) * barLen; beat <= lastBeat; beat += barLen) {
-        const int barIdx = beat / barLen;
-        if ((barIdx % 2) == 1) {
-            const float x1 = beatToX(static_cast<double>(beat));
-            const float x2 = beatToX(static_cast<double>(beat + barLen));
-            g.setColour(NormaLookAndFeel::colour(t.solid_fill).withAlpha(kAlphaBarTint));
-            g.fillRect(x1, static_cast<float>(timelineBounds.getY()), x2 - x1, static_cast<float>(timelineBounds.getHeight()));
+        for (const auto& bar : bars) {
+            if ((bar.barNumber % 2) == 0) {
+                const float x1 = beatToX(bar.startBeat);
+                const float x2 = beatToX(bar.endBeat);
+                g.setColour(NormaLookAndFeel::colour(t.solid_fill).withAlpha(kAlphaBarTint));
+                g.fillRect(x1, static_cast<float>(timelineBounds.getY()), x2 - x1,
+                           static_cast<float>(timelineBounds.getHeight()));
+            }
         }
-    }
 
-    for (int beat = firstBeat; beat <= lastBeat; ++beat) {
-        const float x = beatToX(static_cast<double>(beat));
-        if (x < static_cast<float>(timelineBounds.getX()) || x > static_cast<float>(timelineBounds.getRight()))
-            continue;
-        const bool isBar = (beat % barLen) == 0;
-        if (!isBar && pixelsPerBeat < static_cast<double>(kSpace16))
-            continue;
-        g.setColour(isBar
-                        ? NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarGrid)
-                        : NormaLookAndFeel::colour(t.line_divider));
-        g.fillRect(x, static_cast<float>(timelineBounds.getY()), kBorderW, static_cast<float>(timelineBounds.getHeight()));
+        const auto ticks = tempoGrid::buildTicks(sequence, firstVisibleBeat, lastVisibleBeat + 1.0, 1.0);
+        for (const auto& tick : ticks) {
+            const float x = beatToX(tick.beat);
+            if (x < static_cast<float>(timelineBounds.getX())
+                || x > static_cast<float>(timelineBounds.getRight()))
+                continue;
+            if (!tick.isBarStart && pixelsPerBeat < static_cast<double>(kSpace16))
+                continue;
+            g.setColour(tick.isBarStart
+                            ? NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarGrid)
+                            : NormaLookAndFeel::colour(t.line_divider));
+            g.fillRect(x, static_cast<float>(timelineBounds.getY()), kBorderW,
+                       static_cast<float>(timelineBounds.getHeight()));
+        }
     }
 
     if (edit == nullptr)
@@ -3579,6 +3718,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 {
     grabKeyboardFocus();
     commitInlineRename(true);
+    if (mapValueEditor != nullptr)
+        commitMapValueEdit(true);
 
     if (edit == nullptr)
         return;
@@ -3601,6 +3742,24 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
     // 0. Right-click isolation FIRST across ruler, take lanes, automation, clips & empty timeline
     if (event.mods.isPopupMenu()) {
+        if (getTempoLaneBounds().contains(pos)) {
+            const int index = hitTestTempoPoint(pos);
+            if (index >= 0)
+                showTempoPointMenu(index, event.getScreenPosition());
+            else
+                showMapLaneMenu(true, snapBeat(xToBeat(static_cast<float>(pos.x)), false),
+                                event.getScreenPosition());
+            return;
+        }
+        if (getSignatureLaneBounds().contains(pos)) {
+            const int index = hitTestSignaturePoint(pos);
+            if (index >= 0)
+                showSignaturePointMenu(index, event.getScreenPosition());
+            else
+                showMapLaneMenu(false, snapBeat(xToBeat(static_cast<float>(pos.x)), false),
+                                event.getScreenPosition());
+            return;
+        }
         if (rulerBounds.contains(pos)) {
             showRulerContextMenu(event.getScreenPosition());
             return;
@@ -3668,6 +3827,18 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     const bool ignoreSnap = event.mods.isShiftDown();
+
+    // 0b. Tempo / signature lanes: select and drag a change, or scrub on empty lane.
+    if (getTempoLaneBounds().contains(pos) || getSignatureLaneBounds().contains(pos)) {
+        if (handleTempoLaneMouseDown(event))
+            return;
+
+        const double targetBeat = snapBeat(dragStartBeat, ignoreSnap);
+        edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetBeat)));
+        dragMode = DragMode::scrubPlayhead;
+        repaint();
+        return;
+    }
 
     // 1. Two-Band Ruler interactions: upper Cycle Strip vs lower Bar/Beat Scrub Strip
     if (rulerBounds.contains(pos)) {
@@ -3993,6 +4164,14 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 
     const auto pos = event.getPosition();
     dragCurrentPos = pos;
+
+    // Tempo / signature change drag: preview only, commit on mouse up.
+    if (dragMode == DragMode::tempoLaneMove || dragMode == DragMode::signatureLaneMove) {
+        dragCurrentBeat = std::max(0.0, xToBeat(static_cast<float>(pos.x)));
+        dragDidMove = std::abs(pos.x - dragStartPos.x) > px(kSpace2);
+        repaint(rulerBounds);
+        return;
+    }
     if (event.getDistanceFromDragStart() >= px(kSpace2))
         dragDidMove = true;
 
@@ -4383,6 +4562,30 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
     dragIsAltDuplicate = false;
     altDuplicateCreated = false;
 
+    if (finishedMode == DragMode::tempoLaneMove || finishedMode == DragMode::signatureLaneMove) {
+        const int pointIndex = dragMapPointIndex;
+        dragMapPointIndex = -1;
+
+        if (pointIndex >= 0 && didMove) {
+            const double targetBeat = snapBeat(dragCurrentBeat, false);
+            TempoMapController map(*edit);
+            const auto result = (finishedMode == DragMode::tempoLaneMove)
+                                    ? map.moveTempoPoint(pointIndex, targetBeat)
+                                    : map.moveSignaturePoint(pointIndex, targetBeat);
+
+            if (!result.ok) {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                                       "Tempo / Time Signature",
+                                                       result.message);
+            } else {
+                if (onEditChanged)
+                    onEditChanged();
+            }
+        }
+        repaint();
+        return;
+    }
+
     if (finishedMode == DragMode::cycleMove && !didMove) {
         // Single-clicking Cycle bar without dragging toggles Cycle on/off
         edit->getTransport().looping = !edit->getTransport().looping.get();
@@ -4421,7 +4624,16 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
 
 void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
 {
-    if (edit == nullptr || event.mods.isPopupMenu() || !timelineBounds.contains(event.getPosition()))
+    if (edit == nullptr || event.mods.isPopupMenu())
+        return;
+
+    if (getTempoLaneBounds().contains(event.getPosition())
+        || getSignatureLaneBounds().contains(event.getPosition())) {
+        handleTempoLaneDoubleClick(event);
+        return;
+    }
+
+    if (!timelineBounds.contains(event.getPosition()))
         return;
 
     const auto pos = event.getPosition();
@@ -4829,6 +5041,375 @@ void ArrangeTimelineComponent::timerCallback()
         headerHost.repaint();
     if (needsRepaint)
         repaint();
+}
+
+//==================================================================================================
+// Tempo and time signature lanes
+//==================================================================================================
+juce::Rectangle<int> ArrangeTimelineComponent::getTempoLaneBounds() const
+{
+    if (rulerBounds.isEmpty())
+        return {};
+
+    auto area = rulerBounds;
+    area.removeFromBottom(px(kSignatureLaneH));
+    area.removeFromBottom(px(kTempoLaneH));
+    return area;
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getSignatureLaneBounds() const
+{
+    if (rulerBounds.isEmpty())
+        return {};
+
+    auto area = rulerBounds;
+    return area.removeFromBottom(px(kSignatureLaneH));
+}
+
+int ArrangeTimelineComponent::hitTestTempoPoint(juce::Point<int> pos) const
+{
+    if (edit == nullptr || !getTempoLaneBounds().contains(pos))
+        return -1;
+
+    TempoMapController map(*edit);
+    for (const auto& point : map.getTempoPoints())
+        if (std::abs(static_cast<float>(pos.x) - beatToX(point.startBeat)) <= kLaneChipMinW)
+            return point.index;
+
+    return -1;
+}
+
+int ArrangeTimelineComponent::hitTestSignaturePoint(juce::Point<int> pos) const
+{
+    if (edit == nullptr || !getSignatureLaneBounds().contains(pos))
+        return -1;
+
+    TempoMapController map(*edit);
+    for (const auto& point : map.getSignaturePoints())
+        if (std::abs(static_cast<float>(pos.x) - beatToX(point.startBeat)) <= kLaneChipMinW)
+            return point.index;
+
+    return -1;
+}
+
+bool ArrangeTimelineComponent::handleTempoLaneMouseDown(const juce::MouseEvent& event)
+{
+    const auto pos = event.getPosition();
+
+    if (const int tempoIndex = hitTestTempoPoint(pos); tempoIndex >= 0) {
+        dragMode = DragMode::tempoLaneMove;
+        dragMapPointIndex = tempoIndex;
+        dragDidMove = false;
+        dragCurrentBeat = xToBeat(static_cast<float>(pos.x));
+        repaint(rulerBounds);
+        return true;
+    }
+
+    if (const int signatureIndex = hitTestSignaturePoint(pos); signatureIndex >= 0) {
+        dragMode = DragMode::signatureLaneMove;
+        dragMapPointIndex = signatureIndex;
+        dragDidMove = false;
+        dragCurrentBeat = xToBeat(static_cast<float>(pos.x));
+        repaint(rulerBounds);
+        return true;
+    }
+
+    return false;
+}
+
+void ArrangeTimelineComponent::handleTempoLaneDoubleClick(const juce::MouseEvent& event)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto pos = event.getPosition();
+    const double beat = snapBeat(xToBeat(static_cast<float>(pos.x)), false);
+
+    if (getTempoLaneBounds().contains(pos)) {
+        if (const int index = hitTestTempoPoint(pos); index >= 0)
+            beginMapValueEdit(true, index, getTempoLaneBounds());
+        else
+            addTempoChangeAtBeat(beat);
+        return;
+    }
+
+    if (getSignatureLaneBounds().contains(pos)) {
+        if (const int index = hitTestSignaturePoint(pos); index >= 0)
+            beginMapValueEdit(false, index, getSignatureLaneBounds());
+        else
+            addSignatureChangeAtBeat(beat);
+    }
+}
+
+void ArrangeTimelineComponent::showTempoPointMenu(int index, juce::Point<int> screenPos)
+{
+    if (edit == nullptr || index < 0)
+        return;
+
+    TempoMapController map(*edit);
+    const auto points = map.getTempoPoints();
+    if (index >= static_cast<int>(points.size()))
+        return;
+
+    const auto& point = points[static_cast<std::size_t>(index)];
+    const juce::String title = "Tempo " + juce::String(point.bpm, 2) + " at bar "
+                               + juce::String(tempoGrid::barNumberForBeat(edit->tempoSequence, point.startBeat));
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader(title);
+    menu.addItem(1, "Edit BPM...");
+    menu.addItem(2, "Delete Tempo Change", index > 0);
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, 1, 1 }),
+                       [safeThis, index](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
+            return;
+
+        if (result == 1) {
+            safeThis->beginMapValueEdit(true, index, safeThis->getTempoLaneBounds());
+            return;
+        }
+
+        if (result == 2) {
+            TempoMapController map(*safeThis->edit);
+            const auto outcome = map.removeTempoPoint(index);
+            if (!outcome.ok)
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                                       "Tempo / Time Signature", outcome.message);
+            else if (safeThis->onEditChanged)
+                safeThis->onEditChanged();
+            safeThis->repaint();
+        }
+    });
+}
+
+void ArrangeTimelineComponent::showSignaturePointMenu(int index, juce::Point<int> screenPos)
+{
+    if (edit == nullptr || index < 0)
+        return;
+
+    TempoMapController map(*edit);
+    const auto points = map.getSignaturePoints();
+    if (index >= static_cast<int>(points.size()))
+        return;
+
+    const auto& point = points[static_cast<std::size_t>(index)];
+    const juce::String title = "Signature " + juce::String(point.numerator) + "/"
+                               + juce::String(point.denominator) + " at bar "
+                               + juce::String(tempoGrid::barNumberForBeat(edit->tempoSequence, point.startBeat));
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader(title);
+    menu.addItem(1, "Edit Signature...");
+    menu.addItem(2, "Delete Time Signature Change", index > 0);
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, 1, 1 }),
+                       [safeThis, index](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
+            return;
+
+        if (result == 1) {
+            safeThis->beginMapValueEdit(false, index, safeThis->getSignatureLaneBounds());
+            return;
+        }
+
+        if (result == 2) {
+            TempoMapController map(*safeThis->edit);
+            const auto outcome = map.removeSignaturePoint(index);
+            if (!outcome.ok)
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                                       "Tempo / Time Signature", outcome.message);
+            else if (safeThis->onEditChanged)
+                safeThis->onEditChanged();
+            safeThis->repaint();
+        }
+    });
+}
+
+void ArrangeTimelineComponent::showMapLaneMenu(bool tempoLane, double beat, juce::Point<int> screenPos)
+{
+    if (edit == nullptr)
+        return;
+
+    const int barNumber = tempoGrid::barNumberForBeat(edit->tempoSequence, beat);
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader("Bar " + juce::String(barNumber));
+    menu.addItem(1, tempoLane ? "Add Tempo Change Here" : "Add Time Signature Change Here");
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, 1, 1 }),
+                       [safeThis, tempoLane, beat](int result) {
+        if (safeThis == nullptr || result != 1)
+            return;
+
+        if (tempoLane)
+            safeThis->addTempoChangeAtBeat(beat);
+        else
+            safeThis->addSignatureChangeAtBeat(beat);
+    });
+}
+
+void ArrangeTimelineComponent::addTempoChangeAtBeat(double beat)
+{
+    if (edit == nullptr)
+        return;
+
+    TempoMapController map(*edit);
+    const double bpm = map.getBpmAtBeat(beat);
+    const auto result = map.setTempoAtBeat(beat, bpm);
+
+    if (!result.ok) {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                               "Tempo / Time Signature", result.message);
+        return;
+    }
+
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+
+    if (result.pointIndex >= 0)
+        beginMapValueEdit(true, result.pointIndex, getTempoLaneBounds());
+}
+
+void ArrangeTimelineComponent::addSignatureChangeAtBeat(double beat)
+{
+    if (edit == nullptr)
+        return;
+
+    TempoMapController map(*edit);
+    const auto current = map.getSignatureAtBeat(beat);
+    const auto result = map.setSignatureAtBeat(beat, current.numerator, current.denominator);
+
+    if (!result.ok) {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                               "Tempo / Time Signature", result.message);
+        return;
+    }
+
+    if (onEditChanged)
+        onEditChanged();
+    repaint();
+
+    if (result.pointIndex >= 0)
+        beginMapValueEdit(false, result.pointIndex, getSignatureLaneBounds());
+}
+
+void ArrangeTimelineComponent::addTempoChangeAtPlayhead()
+{
+    if (edit == nullptr)
+        return;
+
+    const double beat = snapBeat(edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats(), false);
+    addTempoChangeAtBeat(beat);
+}
+
+void ArrangeTimelineComponent::addSignatureChangeAtPlayhead()
+{
+    if (edit == nullptr)
+        return;
+
+    const double beat = snapBeat(edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats(), false);
+    addSignatureChangeAtBeat(beat);
+}
+
+void ArrangeTimelineComponent::beginMapValueEdit(bool tempo, int index, juce::Rectangle<int> laneBounds)
+{
+    if (edit == nullptr || index < 0)
+        return;
+
+    TempoMapController map(*edit);
+    juce::String text;
+
+    if (tempo) {
+        const auto points = map.getTempoPoints();
+        if (index >= static_cast<int>(points.size()))
+            return;
+        text = juce::String(points[static_cast<std::size_t>(index)].bpm, 2);
+    } else {
+        const auto points = map.getSignaturePoints();
+        if (index >= static_cast<int>(points.size()))
+            return;
+        text = juce::String(points[static_cast<std::size_t>(index)].numerator) + "/"
+               + juce::String(points[static_cast<std::size_t>(index)].denominator);
+    }
+
+    mapValueEditor = std::make_unique<juce::TextEditor>();
+    mapValueEditor->setFont(laf.makeFont(norma::core::text::label));
+    mapValueEditor->setJustification(juce::Justification::centredLeft);
+    mapValueEditor->setText(text, false);
+    mapValueEditor->selectAll();
+    mapValueEditor->setBounds(laneBounds.withHeight(laneBounds.getHeight()).reduced(0, px(kSpace2)));
+    mapValueEditor->setColour(juce::TextEditor::backgroundColourId,
+                              NormaLookAndFeel::colour(laf.theme().surface_raised));
+    mapValueEditor->setColour(juce::TextEditor::textColourId,
+                              NormaLookAndFeel::colour(laf.theme().text_primary));
+    mapValueEditor->setColour(juce::TextEditor::outlineColourId,
+                              NormaLookAndFeel::colour(laf.theme().line_edge));
+    mapValueEditor->setColour(juce::TextEditor::focusedOutlineColourId,
+                              NormaLookAndFeel::colour(laf.theme().accent_fill));
+
+    mapEditorIsTempo = tempo;
+    mapEditorPointIndex = index;
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    mapValueEditor->onReturnKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitMapValueEdit(true);
+    };
+    mapValueEditor->onEscapeKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitMapValueEdit(false);
+    };
+
+    addAndMakeVisible(*mapValueEditor);
+    mapValueEditor->grabKeyboardFocus();
+}
+
+void ArrangeTimelineComponent::commitMapValueEdit(bool apply)
+{
+    if (mapValueEditor == nullptr)
+        return;
+
+    const juce::String text = mapValueEditor->getText().trim();
+    const bool isTempo = mapEditorIsTempo;
+    const int index = mapEditorPointIndex;
+    mapValueEditor.reset();
+    mapEditorPointIndex = -1;
+
+    if (!apply || edit == nullptr || index < 0) {
+        repaint(rulerBounds);
+        return;
+    }
+
+    TempoMapController map(*edit);
+    TempoMapController::Result result;
+    bool parsed = false;
+
+    if (isTempo) {
+        if (text.isNotEmpty() && text.containsAnyOf("0123456789")) {
+            result = map.setTempoAtIndex(index, text.getDoubleValue());
+            parsed = true;
+        }
+    } else {
+        const auto parts = juce::StringArray::fromTokens(text, "/ xX", "");
+        if (parts.size() >= 2) {
+            result = map.setSignatureAtIndex(index, parts[0].getIntValue(), parts[1].getIntValue());
+            parsed = true;
+        }
+    }
+
+    if (parsed && !result.ok)
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                               "Tempo / Time Signature", result.message);
+
+    if (parsed && result.ok && onEditChanged)
+        onEditChanged();
+
+    repaint();
 }
 
 } // namespace kantus
