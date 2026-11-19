@@ -7,6 +7,7 @@
 #include "engine/CycleController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
@@ -636,6 +637,27 @@ void MainComponent::setupCommands()
     for (const auto& id : CycleController::getCommandIds()) {
         bind(id, [this, id] {
             const auto result = CycleController::applyCommand(session, id, juce::var());
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+
+    // Take folder and overlap recording commands (next/previous/toggleExpand/flatten
+    // operate on the selected track and folder; argument-bearing commands also bind cleanly).
+    for (const auto& id : TakeController::getCommandIds()) {
+        bind(id, [this, id] {
+            juce::var args;
+            if (id == "kantus.take.next"
+                || id == "kantus.take.previous"
+                || id == "kantus.take.toggleExpand"
+                || id == "kantus.take.flatten") {
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("trackIndex", selectedTrackIndex);
+                if (arrangeView != nullptr && arrangeView->getSelectedTakeFolderId().isNotEmpty())
+                    obj->setProperty("folderId", arrangeView->getSelectedTakeFolderId());
+                args = juce::var(obj.release());
+            }
+            const auto result = TakeController::applyCommand(session, id, args);
             if (result.ok)
                 refreshAfterCommand();
         });

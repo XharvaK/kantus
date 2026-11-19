@@ -45,6 +45,7 @@ public:
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
+    juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
     bool hasSelectedClips() const noexcept { return !selectedClipIds.empty(); }
 
     void setAutomationVisible(bool visible);
@@ -436,6 +437,7 @@ private:
     CycleStripModel::CycleState initialCycleState;
     te::EditItemID activeClipId;
     te::EditItemID activeTrackId;
+    juce::String selectedTakeFolderId;
     int activeTakeIndex = -1;
     int activeAutomationPointIndex = -1;
     float activeAutomationValue = 0.0f;

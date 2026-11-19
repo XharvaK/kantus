@@ -3159,7 +3159,7 @@ bool ProjectController::selectActiveTake(te::AudioTrack& track, const juce::Stri
     };
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Activate Take");
+    um.beginNewTransaction("Select Take " + juce::String(takeIndex + 1));
 
     writeCompSegments(folderTree, singleSeg, &um);
     folderTree.setProperty(kActiveTakeProp, takeIndex, &um);
@@ -3171,8 +3171,24 @@ bool ProjectController::selectActiveTake(te::AudioTrack& track, const juce::Stri
 
 bool ProjectController::selectAdjacentTake(te::AudioTrack& track, const juce::String& folderId, int delta)
 {
-    juce::ignoreUnused(track, folderId, delta);
-    return false;
+    std::optional<TakeFolderInfo> target;
+    if (folderId.isNotEmpty()) {
+        target = getTakeFolder(track, folderId);
+    } else {
+        const auto folders = getTakeFolders(track);
+        if (!folders.empty())
+            target = folders.front();
+    }
+
+    if (!target.has_value() || target->takes.empty())
+        return false;
+
+    const int n = static_cast<int>(target->takes.size());
+    int nextIndex = (delta >= 0) ? 0 : (n - 1);
+    if (target->activeTakeIndex >= 0 && target->activeTakeIndex < n)
+        nextIndex = ((target->activeTakeIndex + delta) % n + n) % n;
+
+    return selectActiveTake(track, target->id, nextIndex);
 }
 
 bool ProjectController::flattenTakeFolder(te::AudioTrack& track,

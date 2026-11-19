@@ -262,6 +262,20 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the cycle range to the selected regions.", { ctrlKey('U') }));
     add(makeCommand("kantus.edit.quantize", "Quantize", "Edit",
                     "Quantize the selected notes to the current grid.", { key('Q') }));
+    add(makeCommand("kantus.take.selectActive", "Select Active Take", "Edit",
+                    "Select a specific take inside a take folder. Arguments: trackIndex, folderId, takeIndex."));
+    add(makeCommand("kantus.take.next", "Select Next Take", "Edit",
+                    "Select the next take inside the active take folder.",
+                    { key(juce::KeyPress::downKey,
+                          static_cast<juce::ModifierKeys::Flags>(juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier)) }));
+    add(makeCommand("kantus.take.previous", "Select Previous Take", "Edit",
+                    "Select the previous take inside the active take folder.",
+                    { key(juce::KeyPress::upKey,
+                          static_cast<juce::ModifierKeys::Flags>(juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier)) }));
+    add(makeCommand("kantus.take.toggleExpand", "Toggle Take Folder Disclosure", "Edit",
+                    "Expand or collapse take lanes on the active take folder."));
+    add(makeCommand("kantus.take.flatten", "Flatten Take Folder", "Edit",
+                    "Flatten the active take folder into permanent clips."));
 
     // Track
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
@@ -311,6 +325,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the cycle start and end beats. Arguments: startBeat, endBeat, enabled."));
     add(makeCommand("kantus.cycle.move", "Move Cycle Range", "Record",
                     "Move the cycle range by a beat delta. Arguments: deltaBeats."));
+    add(makeCommand("kantus.record.setOverlapAudio", "Set Overlapping Audio Recording Mode", "Record",
+                    "Set the overlapping audio recording policy. Arguments: mode."));
+    add(makeCommand("kantus.record.setOverlapMidi", "Set Overlapping MIDI Recording Mode", "Record",
+                    "Set the overlapping MIDI recording policy. Arguments: mode."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
     add(makeCommand("kantus.transport.toggleLowLatency", "Low Latency Mode", "Record",
