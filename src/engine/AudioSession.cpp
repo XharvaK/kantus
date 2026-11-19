@@ -746,6 +746,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     }
 
     wasLoopingOnRecordStart = transport.looping.get();
+    const bool wasPlayingBefore = transport.isPlaying();
 
     ProjectController* controller = projectController.get();
     const auto resolution = RecordController::resolveRecordTarget(*edit, *controller, preferredTrackIndex);
@@ -786,11 +787,11 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
         }
     }
 
-    beginRecordAtPlayhead();
+    beginRecordAtPlayhead(wasPlayingBefore);
     notifySessionMutated();
 }
 
-void AudioSession::beginRecordAtPlayhead()
+void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 {
     if (edit == nullptr)
         return;
@@ -800,7 +801,7 @@ void AudioSession::beginRecordAtPlayhead()
     const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     constexpr double kEpsilon = 1.0e-4;
 
-    if (punch.enabled && beat < punch.startBeat - kEpsilon) {
+    if (punch.enabled && !quickPunch && beat < punch.startBeat - kEpsilon) {
         // Autopunch while stopped: roll playback now and let the gate punch in.
         punchGateActive = true;
         if (!transport.isPlaying())

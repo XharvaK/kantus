@@ -185,8 +185,14 @@ PunchController::Result PunchController::applyCommand(te::Edit& edit,
         if (!args.isObject() || !args.hasProperty("startBeat") || !args.hasProperty("endBeat"))
             return Result::failure(commandId, "missingRange", "setRange requires startBeat and endBeat.");
 
-        const double startBeat = static_cast<double>(args.getProperty("startBeat", 0.0));
-        const double endBeat = static_cast<double>(args.getProperty("endBeat", 0.0));
+        const auto startVar = args.getProperty("startBeat", juce::var());
+        const auto endVar = args.getProperty("endBeat", juce::var());
+        if (!(startVar.isDouble() || startVar.isInt() || startVar.isInt64())
+            || !(endVar.isDouble() || endVar.isInt() || endVar.isInt64()))
+            return Result::failure(commandId, "badRange", "Punch range must be numeric.");
+
+        const double startBeat = static_cast<double>(startVar);
+        const double endBeat = static_cast<double>(endVar);
         if (!std::isfinite(startBeat) || !std::isfinite(endBeat))
             return Result::failure(commandId, "badRange", "Punch range must be finite.");
 

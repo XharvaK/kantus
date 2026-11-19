@@ -622,6 +622,33 @@ void runRecordArrangeSelfTests(AudioSession& session,
                         && static_cast<int>(json.getProperty("width", 0)) == 320;
         check("Serializer_RightPaneSection", ok);
     }
+
+    // 18. Punch_CommandsHeadless
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+
+        auto rangeArgs = std::make_unique<juce::DynamicObject>();
+        rangeArgs->setProperty("startBeat", 4.0);
+        rangeArgs->setProperty("endBeat", 8.0);
+        const auto rangeResult = PunchController::applyCommand(edit, nullptr, "kantus.punch.setRange",
+                                                               juce::var(rangeArgs.release()));
+        const auto settings = PunchController::getSettings(edit);
+
+        const auto toggleOn = PunchController::applyCommand(edit, nullptr, "kantus.punch.toggle", juce::var());
+        const bool enabledOn = PunchController::getSettings(edit).enabled;
+        const auto toggleOff = PunchController::applyCommand(edit, nullptr, "kantus.punch.toggle", juce::var());
+        const bool enabledOff = PunchController::getSettings(edit).enabled;
+
+        auto badArgs = std::make_unique<juce::DynamicObject>();
+        badArgs->setProperty("startBeat", "nope");
+        const auto bad = PunchController::applyCommand(edit, nullptr, "kantus.punch.setRange",
+                                                       juce::var(badArgs.release()));
+
+        check("Punch_CommandsHeadless",
+              rangeResult.ok && near(settings.startBeat, 4.0) && near(settings.endBeat, 8.0)
+                  && toggleOn.ok && enabledOn && toggleOff.ok && !enabledOff && !bad.ok);
+    }
 }
 
 } // namespace kantus::tests

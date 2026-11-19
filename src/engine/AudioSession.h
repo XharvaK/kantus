@@ -155,7 +155,7 @@ private:
     void attachMasterLevelClient();
     void detachMasterLevelClient();
     void finishActiveRecording(bool stopPlayback);
-    void beginRecordAtPlayhead();
+    void beginRecordAtPlayhead(bool quickPunch = false);
     void cancelRecordGates();
     void timerCallback() override;
 
