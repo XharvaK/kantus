@@ -4,6 +4,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
 #include "engine/AudioSession.h"
+#include "engine/AudioDeviceSettings.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/PluginHostManager.h"
@@ -827,6 +828,51 @@ void runW0SelfTests(AudioSession& session,
               toneOk && started && callbackDone && callbackOnMessageThread
                   && asyncResult.success && output.existsAsFile()
                   && controller.didLastExportRunOffMessageThread());
+    }
+
+    //==============================================================================
+    // Item 9: audio device setup persists, falls back once and reports real values.
+    {
+        const juce::File settingsFile = testRoot.getChildFile("audio-settings.xml");
+        settingsFile.deleteFile();
+        AudioDeviceSettings settings(settingsFile);
+
+        AudioDeviceSnapshot saved;
+        saved.deviceType = "Windows Audio";
+        saved.inputDevice = "Microphone (USB)";
+        saved.outputDevice = "Speakers (USB)";
+        saved.sampleRate = 48000.0;
+        saved.bufferSize = 256;
+        const bool savedOk = settings.save(saved);
+
+        AudioDeviceSnapshot loaded;
+        const bool loadedOk = settings.load(loaded);
+        const bool roundTrip = loaded.deviceType == saved.deviceType
+                               && loaded.inputDevice == saved.inputDevice
+                               && loaded.outputDevice == saved.outputDevice
+                               && loaded.sampleRate == saved.sampleRate
+                               && loaded.bufferSize == saved.bufferSize;
+        check("Audio_StartsFromSavedSetup", savedOk && loadedOk && roundTrip);
+
+        AudioDeviceInventory present;
+        present.deviceTypes.add("Windows Audio");
+        present.inputNames.add("Microphone (USB)");
+        present.outputNames.add("Speakers (USB)");
+        AudioDeviceInventory missing;
+        missing.deviceTypes.add("Windows Audio");
+        missing.outputNames.add("System Default");
+
+        const bool presentOk = AudioDeviceSettings::unavailableReason(saved, present).isEmpty();
+        const bool missingFlagged = AudioDeviceSettings::unavailableReason(saved, missing).isNotEmpty();
+        const bool noticeOnce = settings.takeFallbackNoticeOnce()
+                                && !settings.takeFallbackNoticeOnce();
+        check("Audio_MissingDeviceFallsBackOnce",
+              presentOk && missingFlagged && noticeOnce && loaded.isValid());
+
+        const auto report = AudioDeviceSettings::formatRequestedVersusActual(128, 256, 44100.0, 48000.0);
+        check("Audio_RequestedVersusActualBufferReported",
+              report.contains("128") && report.contains("256")
+                  && report.contains("44100") && report.contains("48000"));
     }
 
     //==============================================================================
