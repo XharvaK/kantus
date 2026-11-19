@@ -332,17 +332,27 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
     return inserted;
 }
 
+void PluginHostManager::setPluginEnabledWithoutUndo(te::Plugin& plugin, bool enabled)
+{
+    // Low Latency Mode is transport state, never document state. Writing the
+    // property directly keeps it out of the edit UndoManager and out of the
+    // dirty signature. Saves always suspend the bypass first.
+    plugin.state.setProperty(te::IDs::enabled, enabled || !plugin.canBeDisabled(), nullptr);
+}
+
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)
 {
     if (!enabled) {
         restoreLowLatencyBypassedPlugins(edit);
+        bypassSuspended.store(false, std::memory_order_relaxed);
         lowLatencyModeEnabled.store(false, std::memory_order_relaxed);
         bypassedPluginCount.store(0, std::memory_order_relaxed);
         return;
     }
 
     // Re-applying LLM starts from a clean restored baseline so threshold changes or new plugins are handled accurately.
-    if (lowLatencyModeEnabled.load(std::memory_order_relaxed))
+    if (lowLatencyModeEnabled.load(std::memory_order_relaxed)
+        || !llmBypassedPlugins.empty())
         restoreLowLatencyBypassedPlugins(edit);
 
     const double thresholdSeconds = std::max(0.0, maxLatencySeconds);
@@ -359,12 +369,46 @@ void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double m
                 te::SafeSelectable<te::Edit>(&edit),
                 te::SafeSelectable<te::Plugin>(plugin)
             });
-            plugin->setEnabled(false);
+            setPluginEnabledWithoutUndo(*plugin, false);
         }
     }
 
+    bypassSuspended.store(false, std::memory_order_relaxed);
     lowLatencyModeEnabled.store(true, std::memory_order_relaxed);
     bypassedPluginCount.store(static_cast<int>(llmBypassedPlugins.size()), std::memory_order_relaxed);
+}
+
+void PluginHostManager::suspendLowLatencyBypass(te::Edit& edit)
+{
+    if (!lowLatencyModeEnabled.load(std::memory_order_relaxed)
+        || bypassSuspended.load(std::memory_order_relaxed))
+        return;
+
+    for (auto& entry : llmBypassedPlugins) {
+        te::Plugin* plugin = entry.pluginRef.get();
+        if (plugin == nullptr && entry.editRef.get() == &edit && entry.pluginId.isValid()) {
+            if (auto found = te::findPluginForID(edit, entry.pluginId))
+                plugin = found.get();
+        }
+
+        if (plugin != nullptr && &plugin->edit == &edit)
+            setPluginEnabledWithoutUndo(*plugin, true);
+    }
+
+    bypassSuspended.store(true, std::memory_order_relaxed);
+}
+
+void PluginHostManager::resumeLowLatencyBypass()
+{
+    if (!bypassSuspended.load(std::memory_order_relaxed))
+        return;
+
+    for (auto& entry : llmBypassedPlugins) {
+        if (auto* plugin = entry.pluginRef.get())
+            setPluginEnabledWithoutUndo(*plugin, false);
+    }
+
+    bypassSuspended.store(false, std::memory_order_relaxed);
 }
 
 void PluginHostManager::loadCacheFromDisk()
@@ -451,7 +495,7 @@ void PluginHostManager::restoreLowLatencyBypassedPlugins(te::Edit& edit)
         }
 
         if (plugin != nullptr && &plugin->edit == &edit)
-            plugin->setEnabled(true);
+            setPluginEnabledWithoutUndo(*plugin, true);
     }
 
     llmBypassedPlugins.clear();

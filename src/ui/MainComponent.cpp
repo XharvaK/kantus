@@ -1777,6 +1777,43 @@ void MainComponent::onSessionMutated()
         arrangeView->repaint();
 }
 
+void MainComponent::onEditReplaced(te::Edit&)
+{
+    syncFromSession();
+    showLegacyLowLatencyNotice();
+}
+
+void MainComponent::showLegacyLowLatencyNotice()
+{
+    if (!session.hasLegacyLowLatencyNotice() || headlessDialogMode)
+        return;
+
+    auto& notice = session.getLegacyLowLatencyNotice();
+    juce::StringArray names;
+    for (const auto& name : notice.pluginNames)
+        names.add(name);
+    const auto message = "These plugins were saved bypassed. Low Latency mode may have caused this.\n\n"
+                         + names.joinIntoString("\n")
+                         + "\n\nRe-enable All restores them as one undo step.";
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::AlertWindow::showAsync(
+        juce::MessageBoxOptions()
+            .withIconType(juce::MessageBoxIconType::WarningIcon)
+            .withTitle("Plugins saved bypassed")
+            .withMessage(message)
+            .withButton("Re-enable All", 1)
+            .withButton("Keep", 0),
+        [safeThis](int result) {
+            if (safeThis == nullptr)
+                return;
+            if (result == 1)
+                safeThis->session.reEnableLegacyLowLatencyPlugins();
+            else
+                safeThis->session.dismissLegacyLowLatencyNotice();
+        });
+}
+
 void MainComponent::toggleLibraryPane()
 {
     showLibrary = !showLibrary;

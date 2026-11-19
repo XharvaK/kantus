@@ -4,6 +4,8 @@
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "engine/LowLatencyMigration.h"
+
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -97,6 +99,14 @@ public:
     bool isCountInEnabled() const;
     bool isLowLatencyEnabled() const noexcept { return lowLatencyEnabled.load(std::memory_order_relaxed); }
 
+    /** A one-time migration notice for projects saved with Low Latency bypasses. */
+    const LowLatencyMigration::Notice& getLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice; }
+    bool hasLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice.shouldShow(); }
+    /** Re-enables every plugin in the migration notice as one undo step and marks the project fixed. */
+    bool reEnableLegacyLowLatencyPlugins();
+    /** Keeps the current plugin states and remembers that the notice was handled. */
+    void dismissLegacyLowLatencyNotice();
+
     double getBpm() const;
     void getTimeSignature(int& numerator, int& denominator) const;
     juce::String getBarsBeatsTicksString() const;
@@ -165,6 +175,7 @@ private:
     mutable std::atomic<float> lastMasterPeakR { 0.0f };
 
     std::atomic<bool> lowLatencyEnabled { false };
+    LowLatencyMigration::Notice legacyLowLatencyNotice;
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };

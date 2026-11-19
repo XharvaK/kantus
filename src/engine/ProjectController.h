@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <optional>
+#include <functional>
 #include <vector>
 
 namespace kantus {
@@ -129,6 +130,11 @@ public:
 
     // Project save/load & WAV bounce
     bool saveProjectBundle(const juce::File& bundleDir);
+    /** Installs runtime-only bypass hooks so every save, render and export writes a
+        project with every plugin at its saved enabled value and then restores the
+        runtime bypass. Called by AudioSession; tests may leave them empty. */
+    void setRuntimeBypassHooks(std::function<void()> suspendBypass,
+                               std::function<void()> resumeBypass);
     /** Writes a bundle to disk. markSaved == false is the autosave path: the edit's
         changed status and the clip references stay untouched. */
     bool writeProjectBundle(const juce::File& bundleDir, bool markSaved);
@@ -279,6 +285,9 @@ private:
 
     te::Engine* engine = nullptr;
     te::Edit* edit = nullptr;
+
+    std::function<void()> suspendRuntimeBypass;
+    std::function<void()> resumeRuntimeBypass;
 
     std::vector<CopiedClipEntry> clipClipboard;
     std::vector<MidiNoteData> midiNoteClipboard;

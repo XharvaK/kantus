@@ -5,6 +5,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
+#include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
@@ -69,6 +70,15 @@ AudioSession::AudioSession(bool openHardwareDevices)
     edit = te::Edit::createSingleTrackEdit(*engine);
     edit->getTransport().addListener(this);
     projectController = std::make_unique<ProjectController>(*engine, *edit);
+    projectController->setRuntimeBypassHooks(
+        [this] {
+            if (pluginHost != nullptr && edit != nullptr)
+                pluginHost->suspendLowLatencyBypass(*edit);
+        },
+        [this] {
+            if (pluginHost != nullptr)
+                pluginHost->resumeLowLatencyBypass();
+        });
 
     seedStarterProject();
 
@@ -443,6 +453,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     edit = std::move(newEdit);
     edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
+    legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
 
     if (hardwareDevicesOpened) {
         auto& dm = engine->getDeviceManager();
@@ -799,6 +810,28 @@ void AudioSession::toggleLowLatencyMode()
     lowLatencyEnabled.store(next, std::memory_order_relaxed);
     if (pluginHost != nullptr && edit != nullptr)
         pluginHost->setLowLatencyMode(*edit, next);
+    notifySessionMutated();
+}
+
+bool AudioSession::reEnableLegacyLowLatencyPlugins()
+{
+    if (edit == nullptr || !legacyLowLatencyNotice.shouldShow())
+        return false;
+
+    const bool changed = LowLatencyMigration::reEnableAll(*edit, legacyLowLatencyNotice);
+    LowLatencyMigration::markFixed(*edit);
+    legacyLowLatencyNotice = {};
+    notifySessionMutated();
+    return changed;
+}
+
+void AudioSession::dismissLegacyLowLatencyNotice()
+{
+    if (edit == nullptr)
+        return;
+
+    LowLatencyMigration::markFixed(*edit);
+    legacyLowLatencyNotice = {};
     notifySessionMutated();
 }
 

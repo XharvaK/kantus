@@ -5,6 +5,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
+#include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
 
 #include <algorithm>
@@ -48,6 +49,23 @@ constexpr int kDefaultFallbackBlockSize = 512;
 constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
+
+class ScopedRuntimeBypassGuard {
+public:
+    explicit ScopedRuntimeBypassGuard(const std::function<void()>& resumeFn)
+        : resume(resumeFn)
+    {
+    }
+
+    ~ScopedRuntimeBypassGuard()
+    {
+        if (resume)
+            resume();
+    }
+
+private:
+    std::function<void()> resume;
+};
 
 void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
                               juce::CachedValue<float>& cached)
@@ -1306,10 +1324,21 @@ bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
     return writeProjectBundle(bundleDir, true);
 }
 
+void ProjectController::setRuntimeBypassHooks(std::function<void()> suspendBypass,
+                                             std::function<void()> resumeBypass)
+{
+    suspendRuntimeBypass = std::move(suspendBypass);
+    resumeRuntimeBypass = std::move(resumeBypass);
+}
+
 bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool markSaved)
 {
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
+
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
     if (!bundleDir.exists() && !bundleDir.createDirectory().wasOk())
         return false;
@@ -1436,6 +1465,11 @@ bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
     if (edit == nullptr || targetFile == juce::File{})
         return false;
 
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
+
+    LowLatencyMigration::markFixed(*edit);
     edit->flushState();
 
     const auto xml = edit->state.createXml();
@@ -1495,6 +1529,10 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
 {
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
         return false;
+
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
     const juce::File parentDir = outWav.getParentDirectory();
     if (parentDir != juce::File{} && !parentDir.exists() && !parentDir.createDirectory().wasOk())
