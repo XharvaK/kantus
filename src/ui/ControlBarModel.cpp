@@ -16,7 +16,15 @@ const ControlBarModel::Slot* ControlBarModel::Layout::find(const juce::String& i
     return nullptr;
 }
 
-std::vector<ControlBarModel::ItemSpec> ControlBarModel::defaultItems()
+namespace {
+struct LegacySpec {
+    juce::String id;
+    int width = 28;
+    int priority = 0;
+    bool visible = true;
+};
+
+std::vector<LegacySpec> defaultItems()
 {
     using namespace norma::core;
     const int ctrl = static_cast<int>(std::lround(size::controlMd));
@@ -41,8 +49,36 @@ std::vector<ControlBarModel::ItemSpec> ControlBarModel::defaultItems()
         { "settings", static_cast<int>(std::lround(space::s48 * 2.0f)), 0, true }
     };
 }
+} // namespace
 
-ControlBarModel::Layout ControlBarModel::layout(int width, int height, int scale)
+// Red stubs for the rework API. The green commit replaces them.
+ControlBarModel::Config ControlBarModel::Config::defaults() { return {}; }
+ControlBarModel::Config ControlBarModel::Config::allEnabled() { return {}; }
+bool ControlBarModel::Config::isEnabled(const juce::String& id) const { return enabled.contains(id); }
+void ControlBarModel::Config::setEnabled(const juce::String&, bool) {}
+juce::String ControlBarModel::Config::toString() const { return {}; }
+ControlBarModel::Config ControlBarModel::Config::fromString(const juce::String&) { return {}; }
+bool ControlBarModel::Config::operator==(const Config&) const { return false; }
+ControlBarModel::Config ControlBarModel::StateStore::read(const juce::ValueTree&) { return {}; }
+void ControlBarModel::StateStore::write(juce::ValueTree&, const Config&) {}
+juce::Rectangle<int> ControlBarModel::Layout::fieldBounds(const juce::String&) const { return {}; }
+const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
+{
+    static const std::vector<ItemSpec> empty;
+    return empty;
+}
+const ControlBarModel::ItemSpec* ControlBarModel::findSpec(const juce::String&) { return nullptr; }
+std::vector<ControlBarModel::LcdField> ControlBarModel::layoutLcd(juce::Rectangle<int>, LcdMode, int) { return {}; }
+int ControlBarModel::idealLcdWidth(LcdMode, int) { return 0; }
+int ControlBarModel::minLcdWidth(LcdMode, int) { return 0; }
+juce::String ControlBarModel::lcdModeId(LcdMode) { return {}; }
+juce::String ControlBarModel::lcdModeName(LcdMode) { return {}; }
+ControlBarModel::LcdMode ControlBarModel::lcdModeFromId(const juce::String&) { return LcdMode::beatsAndProject; }
+std::vector<ControlBarModel::LcdMode> ControlBarModel::allLcdModes() { return {}; }
+ControlBarModel::BeatsReadout ControlBarModel::splitBeats(const juce::String&) { return {}; }
+juce::String ControlBarModel::formatTime(double) { return {}; }
+
+ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Config&, int scale)
 {
     using namespace norma::core;
     const int s = std::max(1, scale);

@@ -117,6 +117,8 @@ target_sources(Kantus
         src/tests/W0SelfTests.cpp
         src/tests/RecordArrangeSelfTests.h
         src/tests/RecordArrangeSelfTests.cpp
+        src/tests/ControlBarSelfTests.h
+        src/tests/ControlBarSelfTests.cpp
 )
 
 target_include_directories(Kantus

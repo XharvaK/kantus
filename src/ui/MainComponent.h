@@ -108,6 +108,10 @@ public:
     juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
     juce::Rectangle<int> getControlBarBounds() const noexcept { return controlBarBounds; }
     juce::Rectangle<int> getControlBarItemBounds(const juce::String& id) const;
+    juce::Rectangle<int> getLcdBounds() const noexcept { return lcdBounds; }
+    const ControlBarModel::Config& getControlBarConfig() const noexcept { return controlBarConfig; }
+    /** Applies a control bar configuration live and stores it in the project. */
+    void setControlBarConfig(const ControlBarModel::Config& config);
 
     /** KeyListener policy: Space always drives the transport while a button or slider has focus. */
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
@@ -217,6 +221,7 @@ private:
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     juce::TextButton settingsBtn { "Audio / MIDI" };
     std::vector<ControlBarModel::Slot> controlBarSlots;
+    ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
 
     // Library pane action button
     juce::TextButton scanVst3Btn { "Scan VST3 Plugins" };

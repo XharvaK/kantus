@@ -393,6 +393,11 @@ MainComponent::~MainComponent()
     setLookAndFeel(nullptr);
 }
 
+void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
+{
+    controlBarConfig = config;
+}
+
 juce::Rectangle<int> MainComponent::getControlBarItemBounds(const juce::String& id) const
 {
     for (const auto& slot : controlBarSlots) {
