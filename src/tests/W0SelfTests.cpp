@@ -211,6 +211,12 @@ bool sourceTreeContains(const juce::String& needle, const juce::String& skipRela
     return false;
 }
 
+bool fileContains(const juce::String& relativePath, const juce::String& needle)
+{
+    const auto file = findRepoFile(relativePath);
+    return file.existsAsFile() && file.loadFileAsString().contains(needle);
+}
+
 bool createToneClip(ProjectController& controller, te::Edit& edit, const juce::File& toneFile)
 {
     juce::ignoreUnused(edit);
@@ -567,6 +573,19 @@ void runW0SelfTests(AudioSession& session,
         }
 
         check("Library_StudioGrandRowMatchesWhatLoads", everyInstrumentRowHonest);
+    }
+
+    //==============================================================================
+    // Item 3: exactly one Library catalog, with no dead ProjectController copy.
+    {
+        const bool deadHeader = fileContains("src/engine/ProjectController.h", "LibraryPatchInfo")
+                                || fileContains("src/engine/ProjectController.h", "applyLibraryPatch")
+                                || fileContains("src/engine/ProjectController.h", "getLibraryPatches");
+        const bool deadSource = fileContains("src/engine/ProjectController.cpp", "LibraryPatchInfo")
+                                || fileContains("src/engine/ProjectController.cpp", "ProjectController::applyLibraryPatch")
+                                || fileContains("src/engine/ProjectController.cpp", "ProjectController::getLibraryPatches");
+        const bool uiUsesCatalog = fileContains("src/ui/MainComponent.cpp", "getLibraryPatchCatalog()");
+        check("Library_SinglePatchCatalog", !deadHeader && !deadSource && uiUsesCatalog);
     }
 
     //==============================================================================
