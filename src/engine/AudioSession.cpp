@@ -457,8 +457,27 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
         attachMasterLevelClient();
     }
 
+    applyRecordingOverlapPolicyToDevices();
+
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([this](Listener& l) { l.onEditReplaced(*edit); });
+}
+
+void AudioSession::applyRecordingOverlapPolicyToDevices()
+{
+    if (engine == nullptr || projectController == nullptr)
+        return;
+
+    const auto midiMode = projectController->getOverlapMidiMode();
+    const bool merge = (midiMode == ProjectController::OverlapRecordingMode::merge);
+    const bool replace = (midiMode == ProjectController::OverlapRecordingMode::replace);
+
+    for (const auto& midiDev : engine->getDeviceManager().getMidiInDevices()) {
+        if (midiDev != nullptr) {
+            midiDev->mergeRecordings = merge;
+            midiDev->replaceExistingClips = replace;
+        }
+    }
 }
 
 void AudioSession::configurePreferredHardware()
@@ -674,6 +693,9 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
                     if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
                         if (waveClip->getTakes().size() > 1)
                             remainingMultiTakes.add(waveClip);
+                    } else if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
+                        if (midiClip->hasAnyTakes() && midiClip->getNumTakes(true) > 1)
+                            remainingMultiTakes.add(midiClip);
                     }
                 }
                 if (!remainingMultiTakes.isEmpty())
@@ -716,6 +738,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
         }
     }
 
+    applyRecordingOverlapPolicyToDevices();
     transport.record(false, false);
     notifySessionMutated();
 }

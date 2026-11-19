@@ -171,11 +171,16 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     undoObj->setProperty("undoHistorySize", undoManager.getUndoDescriptions().size());
     undoObj->setProperty("redoHistorySize", undoManager.getRedoDescriptions().size());
 
+    auto recordObj = std::make_unique<juce::DynamicObject>();
+    recordObj->setProperty("overlapAudio", ProjectController::overlapModeToString(controller.getOverlapAudioMode()));
+    recordObj->setProperty("overlapMidi", ProjectController::overlapModeToString(controller.getOverlapMidiMode()));
+
     auto root = std::make_unique<juce::DynamicObject>();
     root->setProperty("schemaVersion", 2);
     root->setProperty("stateRevision", static_cast<juce::int64>(session.getStateRevision()));
     root->setProperty("transport", juce::var(transportObj.release()));
     root->setProperty("tempoMap", serializeTempoMap(edit));
+    root->setProperty("record", juce::var(recordObj.release()));
     root->setProperty("audio", juce::var(audioObj.release()));
     root->setProperty("undo", juce::var(undoObj.release()));
     root->setProperty("session", session.getSessionSafety().toJson());
@@ -307,20 +312,26 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         trackObj->setProperty("clipOrder", clipOrder);
         trackObj->setProperty("clips", juce::var(clipsById.release()));
 
-        // Take folder summary if present
-        const int takeCount = controller.getTakeCount(*track);
-        if (takeCount > 0) {
+        // Take folders array (per-region audio/MIDI) plus legacy takeFolder alias for folder 0
+        juce::Array<juce::var> takeFoldersArr;
+        const auto folders = controller.getTakeFolders(*track);
+        auto makeFolderJson = [](const ProjectController::TakeFolderInfo& f) {
             auto folderObj = std::make_unique<juce::DynamicObject>();
-            folderObj->setProperty("expanded", controller.isTakeFolderExpanded(*track));
+            folderObj->setProperty("id", f.id);
+            folderObj->setProperty("kind", f.kind == ProjectController::TakeFolderKind::midi ? "midi" : "audio");
+            folderObj->setProperty("startBeat", f.startBeat);
+            folderObj->setProperty("endBeat", f.endBeat);
+            folderObj->setProperty("expanded", f.expanded);
+            folderObj->setProperty("activeTakeIndex", f.activeTakeIndex);
 
             juce::Array<juce::var> takesArr;
-            const auto takes = controller.getTakes(*track);
-            for (int i = 0; i < static_cast<int>(takes.size()); ++i) {
-                const auto& t = takes[static_cast<std::size_t>(i)];
+            for (int i = 0; i < static_cast<int>(f.takes.size()); ++i) {
+                const auto& t = f.takes[static_cast<std::size_t>(i)];
                 auto tObj = std::make_unique<juce::DynamicObject>();
                 tObj->setProperty("index", i);
                 tObj->setProperty("name", t.name);
                 tObj->setProperty("file", t.audioFile.getFullPathName());
+                tObj->setProperty("midiNoteCount", t.midiNoteCount);
                 tObj->setProperty("startBeat", t.startBeat);
                 tObj->setProperty("lengthBeats", t.lengthBeats);
                 takesArr.add(juce::var(tObj.release()));
@@ -328,7 +339,7 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
             folderObj->setProperty("takes", takesArr);
 
             juce::Array<juce::var> segsArr;
-            for (const auto& seg : controller.getCompSegments(*track)) {
+            for (const auto& seg : f.compSegments) {
                 auto sObj = std::make_unique<juce::DynamicObject>();
                 sObj->setProperty("takeIndex", seg.takeIndex);
                 sObj->setProperty("startBeat", seg.startBeat);
@@ -336,8 +347,15 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
                 segsArr.add(juce::var(sObj.release()));
             }
             folderObj->setProperty("compSegments", segsArr);
-            trackObj->setProperty("takeFolder", juce::var(folderObj.release()));
-        }
+            return juce::var(folderObj.release());
+        };
+
+        for (const auto& folder : folders)
+            takeFoldersArr.add(makeFolderJson(folder));
+
+        trackObj->setProperty("takeFolders", takeFoldersArr);
+        if (!folders.empty())
+            trackObj->setProperty("takeFolder", makeFolderJson(folders.front()));
 
         tracksById->setProperty(trackId, juce::var(trackObj.release()));
     }

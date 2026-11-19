@@ -54,6 +54,9 @@ public:
     /** Replaces the active Edit (e.g. when loading a .kantus project bundle). */
     void replaceEdit(std::unique_ptr<te::Edit> newEdit);
 
+    /** Syncs Tracktion MIDI input device overlap flags to the active Edit policy. */
+    void applyRecordingOverlapPolicyToDevices();
+
     juce::AudioDeviceManager& getJuceDeviceManager() noexcept;
     const juce::AudioDeviceManager& getJuceDeviceManager() const noexcept;
 

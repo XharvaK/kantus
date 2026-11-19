@@ -1,6 +1,7 @@
 #include "engine/TakeController.h"
 
 #include "engine/AudioSession.h"
+#include "engine/SessionSafety.h"
 
 namespace kantus {
 
@@ -54,8 +55,15 @@ TakeController::Result TakeController::applyCommand(AudioSession& session,
                                                     const juce::String& commandId,
                                                     const juce::var& args)
 {
-    juce::ignoreUnused(session, args);
-    return Result::failure(commandId, "notImplemented", "Not implemented yet.");
+    const auto result = applyCommand(session.getEdit(), session.getProjectController(), commandId, args);
+    if (result.ok) {
+        if (commandId == "kantus.record.setOverlapAudio" || commandId == "kantus.record.setOverlapMidi") {
+            session.applyRecordingOverlapPolicyToDevices();
+            session.getSessionSafety().markEdited();
+        }
+        session.notifySessionMutated();
+    }
+    return result;
 }
 
 TakeController::Result TakeController::applyCommand(te::Edit& edit,
@@ -63,7 +71,29 @@ TakeController::Result TakeController::applyCommand(te::Edit& edit,
                                                     const juce::String& commandId,
                                                     const juce::var& args)
 {
-    juce::ignoreUnused(edit, controller, args);
+    juce::ignoreUnused(edit);
+
+    if (commandId == "kantus.record.setOverlapAudio" || commandId == "kantus.record.setOverlapMidi") {
+        const juce::String modeText = args.isObject()
+                                          ? args.getProperty("mode", "").toString().trim()
+                                          : juce::String{};
+        const auto parsed = ProjectController::overlapModeFromString(modeText);
+        if (!parsed.has_value())
+            return Result::failure(commandId, "invalidMode", "Unknown overlap recording mode: " + modeText);
+
+        if (commandId == "kantus.record.setOverlapAudio") {
+            if (!controller.setOverlapAudioMode(*parsed)) {
+                return Result::failure(commandId, "invalidMode",
+                                       "Overlap audio mode does not support: " + modeText);
+            }
+            return Result::success(commandId, "Audio overlap mode set to " + ProjectController::overlapModeToString(*parsed));
+        }
+
+        if (!controller.setOverlapMidiMode(*parsed))
+            return Result::failure(commandId, "invalidMode", "Failed to set MIDI overlap mode.");
+        return Result::success(commandId, "MIDI overlap mode set to " + ProjectController::overlapModeToString(*parsed));
+    }
+
     return Result::failure(commandId, "notImplemented", "Not implemented yet.");
 }
 
