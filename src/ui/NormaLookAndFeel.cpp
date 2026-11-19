@@ -17,6 +17,55 @@ int px(float v) noexcept
 
 } // namespace
 
+AppearancePalette paletteFor(Appearance appearance) noexcept
+{
+    switch (appearance) {
+        case Appearance::light:          return { norma::kantus::light::theme, norma::kantus::light::daw };
+        case Appearance::dark_standard:  return { norma::kantus::dark_standard::theme, norma::kantus::dark_standard::daw };
+        case Appearance::light_standard: return { norma::kantus::light_standard::theme, norma::kantus::light_standard::daw };
+        case Appearance::dark_high:      return { norma::kantus::dark_high::theme, norma::kantus::dark_high::daw };
+        case Appearance::light_high:     return { norma::kantus::light_high::theme, norma::kantus::light_high::daw };
+        case Appearance::dark:
+        default:                         return { norma::kantus::dark::theme, norma::kantus::dark::daw };
+    }
+}
+
+bool isDarkAppearance(Appearance appearance) noexcept
+{
+    return appearance == Appearance::dark
+           || appearance == Appearance::dark_standard
+           || appearance == Appearance::dark_high;
+}
+
+juce::String appearanceName(Appearance appearance)
+{
+    switch (appearance) {
+        case Appearance::light:          return "light";
+        case Appearance::dark_standard:  return "dark_standard";
+        case Appearance::light_standard: return "light_standard";
+        case Appearance::dark_high:      return "dark_high";
+        case Appearance::light_high:     return "light_high";
+        case Appearance::dark:
+        default:                         return "dark";
+    }
+}
+
+Appearance appearanceFromName(const juce::String& name) noexcept
+{
+    const auto value = name.trim().toLowerCase();
+    if (value == "light")
+        return Appearance::light;
+    if (value == "dark_standard" || value == "dark standard" || value == "standard_dark")
+        return Appearance::dark_standard;
+    if (value == "light_standard" || value == "light standard" || value == "standard_light")
+        return Appearance::light_standard;
+    if (value == "dark_high" || value == "dark high" || value == "high_dark")
+        return Appearance::dark_high;
+    if (value == "light_high" || value == "light high" || value == "high_light")
+        return Appearance::light_high;
+    return Appearance::dark;
+}
+
 NormaLookAndFeel::NormaLookAndFeel(const norma::kantus::ThemeColors& t,
                                    const norma::kantus::DawColors& d)
     : themeColors(t), dawColors(d)
@@ -30,6 +79,13 @@ void NormaLookAndFeel::setPalette(const norma::kantus::ThemeColors& newTheme,
     themeColors = newTheme;
     dawColors = newDaw;
     applyPaletteToColourIds();
+}
+
+void NormaLookAndFeel::setAppearance(Appearance newAppearance)
+{
+    appearance = newAppearance;
+    const auto palette = paletteFor(newAppearance);
+    setPalette(palette.theme, palette.daw);
 }
 
 void NormaLookAndFeel::applyPaletteToColourIds()

@@ -104,7 +104,9 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.edit.toggleMuteRegions"),
         command("kantus.edit.toggleLoopRegions"),
-        command("kantus.edit.cycleToSelection")
+        command("kantus.edit.cycleToSelection"),
+        separator(),
+        command("kantus.edit.quantize")
     } });
 
     menus.push_back({ "Track", {
@@ -157,6 +159,9 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.toggleInspector"),
         command("kantus.view.toggleMixer"),
         command("kantus.view.togglePianoRoll"),
+        separator(),
+        command("kantus.view.automation"),
+        command("kantus.view.searchLibrary"),
         separator(),
         command("kantus.view.fullScreen"),
         command("kantus.view.screensets")

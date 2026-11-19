@@ -384,11 +384,38 @@ public:
             if (viewIdx >= 0 && viewIdx + 1 < args.size())
                 viewMode = args[viewIdx + 1];
 
+            kantus::Appearance appearance = kantus::Appearance::dark;
+            const int appearanceIdx = args.indexOf("--appearance");
+            if (appearanceIdx >= 0 && appearanceIdx + 1 < args.size())
+                appearance = kantus::appearanceFromName(args[appearanceIdx + 1]);
+
+            float scale = 1.0f;
+            const int scaleIdx = args.indexOf("--scale");
+            if (scaleIdx >= 0 && scaleIdx + 1 < args.size())
+                scale = juce::jlimit(1.0f, 4.0f, args[scaleIdx + 1].getFloatValue());
+
+            int shotWidth = 1440;
+            int shotHeight = 900;
+            const int widthIdx = args.indexOf("--width");
+            if (widthIdx >= 0 && widthIdx + 1 < args.size())
+                shotWidth = juce::jmax(1024, args[widthIdx + 1].getIntValue());
+            const int heightIdx = args.indexOf("--height");
+            if (heightIdx >= 0 && heightIdx + 1 < args.size())
+                shotHeight = juce::jmax(680, args[heightIdx + 1].getIntValue());
+
             const juce::File outFile = juce::File::getCurrentWorkingDirectory().getChildFile(args[shotIndex + 1]);
             session = std::make_unique<kantus::AudioSession>(false);
-            auto view = std::make_unique<kantus::MainComponent>(*session);
+            auto view = std::make_unique<kantus::MainComponent>(*session, appearance);
             view->configureForScreenshotView(viewMode);
-            const bool ok = view->renderToPng(outFile, 1440, 900);
+
+            const int menuIdx = args.indexOf("--menu");
+            const juce::String menuName = (menuIdx >= 0 && menuIdx + 1 < args.size())
+                                              ? args[menuIdx + 1]
+                                              : juce::String("File");
+            if (viewMode.equalsIgnoreCase("menu"))
+                view->setMenuPreviewForScreenshot(menuName);
+
+            const bool ok = view->renderToPng(outFile, shotWidth, shotHeight, scale);
             view.reset();
             session.reset();
             writeConsoleLine(ok ? ("Wrote screenshot (" + viewMode + "): " + outFile.getFullPathName())
@@ -415,18 +442,22 @@ public:
 
     class MainWindow final : public juce::DocumentWindow {
     public:
-        MainWindow(const juce::String& name, kantus::AudioSession& session)
+        MainWindow(const juce::String& name,
+                   kantus::AudioSession& session,
+                   kantus::Appearance appearance = kantus::Appearance::dark)
             : DocumentWindow(name,
-                             kantus::NormaLookAndFeel::colour(norma::kantus::dark::surface_chrome),
+                             kantus::NormaLookAndFeel::colour(
+                                 kantus::paletteFor(appearance).theme.surface_chrome),
                              DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar(true);
-            setContentOwned(new kantus::MainComponent(session), true);
+            setContentOwned(new kantus::MainComponent(session, appearance), true);
             setResizable(true, true);
             setResizeLimits(1024, 680, 7680, 4320);
             centreWithSize(1440, 900);
             setVisible(true);
-            enableDarkTitleBar(*this);
+            if (kantus::isDarkAppearance(appearance))
+                enableDarkTitleBar(*this);
         }
 
         void closeButtonPressed() override

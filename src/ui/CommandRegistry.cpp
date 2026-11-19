@@ -112,12 +112,16 @@ bool CommandRegistry::invoke(const juce::String& id) const
     return true;
 }
 
-bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed, bool allowSingleKeyShortcuts) const
+bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed,
+                                     bool allowSingleKeyShortcuts,
+                                     const std::function<bool(const CommandSpec&)>& filter) const
 {
     if (!allowSingleKeyShortcuts && isSingleKeyShortcut(pressed))
         return false;
 
     for (const auto& spec : commandList) {
+        if (filter && !filter(spec))
+            continue;
         for (const auto& shortcut : spec.shortcuts) {
             if (shortcut == pressed && isEnabled(spec.id))
                 return invoke(spec.id);
@@ -173,6 +177,8 @@ juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
     else if (code == juce::KeyPress::F12Key)       keyName = "F12";
     else if (const auto ch = pressed.getTextCharacter(); ch != 0)
         keyName = juce::String::charToString(ch).toUpperCase();
+    else if (code >= 32 && code < 127)
+        keyName = juce::String::charToString(static_cast<juce::juce_wchar>(code)).toUpperCase();
     else
         keyName = "Key " + juce::String(code);
 
@@ -182,7 +188,8 @@ juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
 
 bool CommandRegistry::isSingleKeyShortcut(const juce::KeyPress& pressed)
 {
-    return !pressed.getModifiers().isAnyModifierKeyDown();
+    const auto mods = pressed.getModifiers();
+    return !mods.isCommandDown() && !mods.isAltDown();
 }
 
 void CommandRegistry::clear()
@@ -194,7 +201,6 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
 {
     using Flags = juce::ModifierKeys::Flags;
     constexpr auto ctrl = juce::ModifierKeys::commandModifier;
-    constexpr auto shift = juce::ModifierKeys::shiftModifier;
     constexpr auto ctrlShift = static_cast<Flags>(juce::ModifierKeys::commandModifier
                                                   | juce::ModifierKeys::shiftModifier);
 
@@ -251,6 +257,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Toggle looping for the selected regions.", { key('L') }));
     add(makeCommand("kantus.edit.cycleToSelection", "Cycle to Selection", "Edit",
                     "Set the cycle range to the selected regions.", { ctrlKey('U') }));
+    add(makeCommand("kantus.edit.quantize", "Quantize", "Edit",
+                    "Quantize the selected notes to the current grid.", { key('Q') }));
 
     // Track
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
@@ -326,6 +334,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the docked Mixer.", { key('X') }));
     add(makeCommand("kantus.view.togglePianoRoll", "Piano Roll", "View",
                     "Show or hide the docked Piano Roll editor.", { key('E') }));
+    add(makeCommand("kantus.view.automation", "Automation Lanes", "View",
+                    "Show or hide the automation lane.", { key('A') }));
+    add(makeCommand("kantus.view.searchLibrary", "Search Library", "View",
+                    "Put the keyboard in the Library search field.", { ctrlKey('F') }));
+    add(makeCommand("kantus.view.clearLibrarySearch", "Clear Library Search", "View",
+                    "Clear the Library search and show every patch."));
     add(makeCommand("kantus.view.fullScreen", "Full Screen", "View",
                     "Toggle full screen. Not available in this build."));
     add(makeCommand("kantus.view.screensets", "Screensets", "View",

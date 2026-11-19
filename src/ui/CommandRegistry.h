@@ -52,7 +52,9 @@ public:
      * Runs the first enabled command whose shortcut matches. Single-key shortcuts
      * are skipped unless allowSingleKeyShortcuts is true, so typing never fires them.
      */
-    bool handleKeyPress(const juce::KeyPress& key, bool allowSingleKeyShortcuts) const;
+    bool handleKeyPress(const juce::KeyPress& key,
+                        bool allowSingleKeyShortcuts,
+                        const std::function<bool(const CommandSpec&)>& filter = {}) const;
 
     juce::String shortcutText(const juce::String& id) const;
 

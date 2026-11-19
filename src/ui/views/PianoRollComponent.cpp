@@ -1430,6 +1430,24 @@ void PianoRollComponent::paint(juce::Graphics& g)
     paintPianoKeys(g, keyGutterBounds);
     paintNoteGrid(g, gridBounds);
 
+    if (targetClip.get() == nullptr && !gridBounds.isEmpty()) {
+        auto empty = gridBounds.reduced(px(norma::core::space::s32)).withSizeKeepingCentre(
+            std::min(gridBounds.getWidth() - px(norma::core::space::s32 * 2.0f),
+                     px(norma::core::space::s48 * 6.0f)),
+            px(norma::core::space::s48 + norma::core::space::s16));
+        g.setColour(NormaLookAndFeel::colour(theme.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.drawFittedText("Select a MIDI region to edit",
+                         empty.removeFromTop(px(norma::core::font::lineHeight::lg)),
+                         juce::Justification::centred, 1);
+        empty.removeFromTop(px(norma::core::space::s4));
+        g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+        g.drawFittedText("Double-click a MIDI region in the arrange area.",
+                         empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
+                         juce::Justification::centredTop, 2);
+    }
+
     if (showVelocityLane && !velocityLaneBounds.isEmpty())
         paintVelocityLane(g, velocityLaneBounds);
 
@@ -1486,7 +1504,7 @@ void PianoRollComponent::paintOverChildren(juce::Graphics& g)
     const auto& theme = laf.theme();
     if (hasKeyboardFocus(true)) {
         g.setColour(NormaLookAndFeel::colour(theme.line_ring));
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(px(norma::core::border::width)),
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
                                norma::core::radius::sm,
                                norma::core::focus::width);
     }
@@ -1930,8 +1948,8 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
-    // Restrained empty-state cue when no notes exist yet
-    if (!hasAnyNotes) {
+    // Restrained empty-state cue when the region exists but has no notes yet.
+    if (targetClip.get() != nullptr && !hasAnyNotes) {
         g.setFont(laf.makeFont(norma::core::text::meta));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
         const auto hintRect = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));

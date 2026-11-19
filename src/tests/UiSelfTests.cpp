@@ -168,6 +168,41 @@ void runUiSelfTests(const CheckFn& check)
     registry.add(direct);
     check("Command registry supports headless invocation by id", registry.invoke("test.direct") && directRuns == 1);
 
+    int viewRuns = 0;
+    int editRuns = 0;
+    commands::CommandSpec viewCommand;
+    viewCommand.id = "test.view";
+    viewCommand.label = "View command";
+    viewCommand.category = "View";
+    viewCommand.shortcuts = { juce::KeyPress('j') };
+    viewCommand.execute = [&viewRuns] { ++viewRuns; };
+    commands::CommandSpec editCommand;
+    editCommand.id = "test.edit";
+    editCommand.label = "Edit command";
+    editCommand.category = "Edit";
+    editCommand.shortcuts = { juce::KeyPress('j', juce::ModifierKeys::shiftModifier, 0) };
+    editCommand.execute = [&editRuns] { ++editRuns; };
+    registry.add(viewCommand);
+    registry.add(editCommand);
+    const bool filteredView = registry.handleKeyPress(
+        juce::KeyPress('j'), true,
+        [](const commands::CommandSpec& spec) { return spec.category != "Edit"; });
+    const bool filteredEdit = registry.handleKeyPress(
+        juce::KeyPress('j', juce::ModifierKeys::shiftModifier, 0), true,
+        [](const commands::CommandSpec& spec) { return spec.category != "Edit"; });
+    check("Command registry can scope keys to a view context",
+          filteredView && viewRuns == 1 && !filteredEdit && editRuns == 0);
+
+    check("Shortcut text renders modifiers and letters",
+          commands::CommandRegistry::keyPressToText(
+              juce::KeyPress('O', juce::ModifierKeys::commandModifier, 0)) == "Ctrl+O"
+          && commands::CommandRegistry::keyPressToText(
+              juce::KeyPress('E', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0))
+                 == "Ctrl+Shift+E");
+    check("Shift plus a letter still counts as a single-key shortcut",
+          commands::CommandRegistry::isSingleKeyShortcut(
+              juce::KeyPress('Y', juce::ModifierKeys::shiftModifier, 0)));
+
     commands::CommandSpec disabled;
     disabled.id = "test.disabled";
     disabled.label = "Disabled";

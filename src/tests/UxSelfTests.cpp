@@ -223,6 +223,34 @@ int runUxSelfTests(AudioSession& session,
         report("Commands: headless invocation toggles the Library", invoked && view.isLibraryVisible() != libraryBefore);
         registry.invoke("kantus.view.toggleLibrary");
 
+        const bool libraryBeforeKey = view.isLibraryVisible();
+        const bool keyHandled = registry.handleKeyPress(juce::KeyPress('Y'), true);
+        report("Keyboard: a single-key command goes through the registry",
+               keyHandled && view.isLibraryVisible() != libraryBeforeKey);
+        registry.handleKeyPress(juce::KeyPress('Y'), true);
+        report("Keyboard: a single-key shortcut is blocked while typing",
+               !registry.handleKeyPress(juce::KeyPress('Y'), false));
+
+        view.configureForScreenshotView("library");
+        const int allLibraryPatches = view.getVisibleLibraryPatchCount();
+        view.configureForScreenshotView("library-empty");
+        const int emptyLibraryPatches = view.getVisibleLibraryPatchCount();
+        report("Library: the search filters five patches down to none",
+               allLibraryPatches == 5 && emptyLibraryPatches == 0);
+        view.configureForScreenshotView("library");
+        view.configureForScreenshotView("arrange");
+
+        const juce::File shotFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                        .getChildFile("kantus_w3_scale_test.png");
+        const bool shotOk = view.renderToPng(shotFile, 320, 200, 1.5f);
+        const auto shotImage = shotOk ? juce::ImageFileFormat::loadFrom(shotFile) : juce::Image();
+        report("Screenshot harness: 150% scale renders a 480x300 image",
+               shotOk && shotImage.isValid()
+               && shotImage.getWidth() == 480 && shotImage.getHeight() == 300);
+        shotFile.deleteFile();
+        view.setSize(1440, 900);
+        view.configureForScreenshotView("arrange");
+
         report("Commands: placeholder commands refuse headless invocation",
                !registry.invoke("kantus.file.newProject"));
 
@@ -291,6 +319,28 @@ int runUxSelfTests(AudioSession& session,
         knob.setModulationAmount(-1.0f);
         const bool clampLow = std::abs(knob.getModulationAmount()) < 0.001f;
         report("Rotary: modulation ring amount clamps to 0..1", clampHigh && clampLow);
+    }
+
+    // 5. Six appearances resolve to their own palettes and round-trip by name.
+    {
+        const Appearance appearances[] = {
+            Appearance::dark, Appearance::light, Appearance::dark_standard,
+            Appearance::light_standard, Appearance::dark_high, Appearance::light_high
+        };
+        bool namesRoundTrip = true;
+        bool palettesDiffer = true;
+        std::uint32_t previous = 0;
+        for (auto appearance : appearances) {
+            namesRoundTrip = namesRoundTrip
+                             && appearanceFromName(appearanceName(appearance)) == appearance;
+            const auto palette = paletteFor(appearance);
+            palettesDiffer = palettesDiffer && palette.theme.text_primary != previous;
+            previous = palette.theme.text_primary;
+            if (isDarkAppearance(appearance))
+                palettesDiffer = palettesDiffer && palette.theme.surface_sunken != palette.theme.surface_raised;
+        }
+        report("Appearance: all six palettes resolve, round-trip and differ",
+               namesRoundTrip && palettesDiffer);
     }
 
     return failures;

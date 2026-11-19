@@ -697,7 +697,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     auto faderZone = body.reduced(gap2, 0);
     const int grW = px(norma::core::space::s6);
     const int meterW = px(norma::core::space::s12 + norma::core::space::s4);
-    const int scaleW = px(norma::core::space::s6);
+    const int scaleW = px(norma::core::space::s20);
 
     out.grBarRect = faderZone.removeFromRight(grW);
     faderZone.removeFromRight(gap2);
@@ -1297,25 +1297,40 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     g.drawFittedText(formatPanValue(static_cast<float>(panSlider.getValue())),
                      layout.panReadoutRect, juce::Justification::centredLeft, 1);
 
-    // Fader dB Scale Tick Marks (+6, 0, -6, -12, -24, -48) aligned with volumeSlider travel
+    // Fader dB scale: ticks and tabular labels (+6, 0, -6, -12, -24, -48).
     if (!layout.dbScaleRect.isEmpty() && !layout.faderRect.isEmpty()) {
         static constexpr std::array<float, 6> kScaleDbMarks { 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
         const float scaleX = static_cast<float>(layout.dbScaleRect.getX());
         const float scaleW = static_cast<float>(layout.dbScaleRect.getWidth());
+        const float tickW = norma::core::space::s4;
+        const float tickX = scaleX + scaleW - tickW;
+        const int labelH = px(norma::core::font::lineHeight::xs);
+        float lastLabelY = -1000.0f;
 
         for (const float db : kScaleDbMarks) {
             const float faderPos = std::clamp(te::decibelsToVolumeFaderPosition(db), 0.0f, 1.0f);
             const float tickY = static_cast<float>(layout.faderRect.getY())
                                 + volumeSlider.getPositionOfValue(static_cast<double>(faderPos));
             const bool isUnity = (std::abs(db) < 0.05f);
-            if (isUnity) {
-                g.setColour(NormaLookAndFeel::colour(t.line_edge));
-                g.fillRect(scaleX, tickY - norma::core::border::width * 0.5f, scaleW, norma::core::border::width);
-            } else {
-                const float minorW = std::max(norma::core::space::s2, scaleW - norma::core::space::s2);
-                g.setColour(NormaLookAndFeel::colour(t.line_divider));
-                g.fillRect(scaleX + (scaleW - minorW) * 0.5f, tickY, minorW, norma::core::border::width);
-            }
+
+            g.setColour(NormaLookAndFeel::colour(isUnity ? t.line_edge : t.line_divider));
+            g.fillRect(tickX,
+                       tickY - norma::core::border::width * 0.5f,
+                       tickW,
+                       norma::core::border::width);
+
+            if (std::abs(tickY - lastLabelY) < static_cast<float>(labelH + px(norma::core::space::s2)))
+                continue;
+
+            const juce::String label = (db > 0.0f ? "+" : "") + juce::String(static_cast<int>(db));
+            const auto labelRect = juce::Rectangle<int>(px(scaleX),
+                                                        px(tickY) - labelH / 2,
+                                                        px(std::max(0.0f, tickX - scaleX - norma::core::space::s2)),
+                                                        labelH);
+            g.setColour(NormaLookAndFeel::colour(isUnity ? t.text_secondary : t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.drawFittedText(label, labelRect, juce::Justification::centredRight, 1);
+            lastLabelY = tickY;
         }
     }
 

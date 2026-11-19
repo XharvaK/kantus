@@ -263,11 +263,87 @@ private:
     NormaLookAndFeel& laf;
 };
 
+/** Shared Audio and MIDI settings panel used by the dialog and the screenshot harness. */
+class SettingsPanelComponent final : public juce::Component {
+public:
+    SettingsPanelComponent(juce::AudioDeviceManager& manager, NormaLookAndFeel& lookAndFeel)
+        : laf(lookAndFeel),
+          deviceManager(manager),
+          selector(manager, 0, 32, 1, 32, true, true, true, false)
+    {
+        setLookAndFeel(&laf);
+        selector.setLookAndFeel(&laf);
+        addAndMakeVisible(selector);
+        setSize(px(norma::core::space::s48 * 12.0f), px(norma::core::space::s48 * 10.5f));
+    }
+
+    ~SettingsPanelComponent() override
+    {
+        selector.setLookAndFeel(nullptr);
+        setLookAndFeel(nullptr);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        const auto bounds = getLocalBounds().toFloat();
+        g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+        g.fillRoundedRectangle(bounds, norma::core::radius::md);
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::md, norma::core::border::width);
+
+        auto area = getLocalBounds().reduced(px(norma::core::space::s16));
+        auto header = area.removeFromTop(px(norma::core::space::s32));
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.drawText("Audio & MIDI Settings", header, juce::Justification::centredLeft);
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawText("Choose the device, buffer size and MIDI inputs. Changes apply at once.",
+                   area.removeFromTop(px(norma::core::font::lineHeight::xs)),
+                   juce::Justification::centredLeft);
+
+        const bool hasOutput = deviceManager.getCurrentAudioDevice() != nullptr;
+        auto statusRow = area.removeFromTop(px(norma::core::space::s24));
+        const float dotSize = norma::core::space::s6;
+        g.setColour(NormaLookAndFeel::colour(hasOutput ? t.status_done : t.status_failed));
+        g.fillEllipse(static_cast<float>(statusRow.getX()),
+                      static_cast<float>(statusRow.getCentreY()) - dotSize * 0.5f,
+                      dotSize, dotSize);
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawText(hasOutput ? "Audio output ready" : "No audio output. Choose an output above.",
+                   statusRow.withTrimmedLeft(px(norma::core::space::s12)),
+                   juce::Justification::centredLeft);
+
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.fillRect(area.getX(), area.getY() + px(norma::core::space::s2),
+                   area.getWidth(), px(norma::core::border::width));
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s16));
+        area.removeFromTop(px(norma::core::space::s32)
+                           + px(norma::core::font::lineHeight::xs)
+                           + px(norma::core::space::s24)
+                           + px(norma::core::space::s6));
+        selector.setBounds(area);
+    }
+
+private:
+    NormaLookAndFeel& laf;
+    juce::AudioDeviceManager& deviceManager;
+    juce::AudioDeviceSelectorComponent selector;
+};
+
 } // namespace
 
-MainComponent::MainComponent(AudioSession& audioSession)
+MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     : session(audioSession)
 {
+    laf.setAppearance(appearance);
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
     setupControls();
@@ -299,6 +375,7 @@ MainComponent::~MainComponent()
     shortcutsWindow.reset();
     aboutWindow.reset();
     settingsWindow.reset();
+    settingsPreview.reset();
     inlineEqOverlayView.reset();
     arrangeView.reset();
     inspectorTrackStrip.reset();
@@ -406,6 +483,12 @@ void MainComponent::setupCommands()
     bind("kantus.edit.toggleMuteRegions", [this] { arrangeView->toggleMuteSelection(); refreshAfterCommand(); }, selectionEnabled);
     bind("kantus.edit.toggleLoopRegions", [this] { arrangeView->toggleLoopSelection(); refreshAfterCommand(); }, selectionEnabled);
     bind("kantus.edit.cycleToSelection", [this] { arrangeView->setCycleToSelection(); refreshAfterCommand(); }, selectionEnabled);
+    bind("kantus.edit.quantize",
+         [this] {
+             if (pianoRollView != nullptr && showBottomPane && activeBottomTab == BottomTab::editor)
+                 pianoRollView->quantizeSelection();
+         },
+         [this] { return pianoRollView != nullptr && showBottomPane && activeBottomTab == BottomTab::editor; });
 
     // Track
     auto selectNewTrack = [this](te::AudioTrack* track) {
@@ -561,6 +644,18 @@ void MainComponent::setupCommands()
          [this] { toggleEditorPane(); },
          {},
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
+    bind("kantus.view.automation",
+         [this] {
+             if (arrangeView != nullptr)
+                 arrangeView->setAutomationVisible(!arrangeView->isAutomationVisible());
+         },
+         requireArrange,
+         [this] { return arrangeView != nullptr && arrangeView->isAutomationVisible(); });
+    bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });
+    bind("kantus.view.clearLibrarySearch", [this] {
+        librarySearch.clear();
+        updateLibraryFilter();
+    });
 
     // Window
     bind("kantus.window.mixerPopOut", [this] { popOutMixerWindow(); });
@@ -695,6 +790,38 @@ void MainComponent::setupControls()
     scanVst3Btn.setTooltip("Scan installed VST3 instruments and audio effects in background");
     scanVst3Btn.onClick = [this] { scanVst3Plugins(); };
     addChildComponent(scanVst3Btn);
+
+    // Real library search field. The painted well and magnifier stay behind it.
+    librarySearch.setWantsKeyboardFocus(true);
+    librarySearch.setTooltip("Filter patches by name (Ctrl+F)");
+    librarySearch.setFont(laf.makeFont(norma::core::text::body));
+    librarySearch.setTextToShowWhenEmpty("Search patches",
+                                         NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    librarySearch.setColour(juce::TextEditor::backgroundColourId, juce::Colour());
+    librarySearch.setColour(juce::TextEditor::outlineColourId, juce::Colour());
+    librarySearch.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colour());
+    librarySearch.setColour(juce::TextEditor::textColourId,
+                            NormaLookAndFeel::colour(laf.theme().text_primary));
+    librarySearch.setColour(juce::TextEditor::highlightColourId,
+                            NormaLookAndFeel::colour(laf.theme().accent_fill));
+    librarySearch.setColour(juce::TextEditor::highlightedTextColourId,
+                            NormaLookAndFeel::colour(laf.theme().accent_onFill));
+    librarySearch.onTextChange = [this] { updateLibraryFilter(); };
+    librarySearch.onEscapeKey = [this] {
+        librarySearch.clear();
+        updateLibraryFilter();
+    };
+    addChildComponent(librarySearch);
+
+    clearSearchBtn.setWantsKeyboardFocus(true);
+    clearSearchBtn.setTooltip("Show every patch again");
+    clearSearchBtn.onClick = [this] {
+        commandRegistry.invoke("kantus.view.clearLibrarySearch");
+        librarySearch.grabKeyboardFocus();
+    };
+    addChildComponent(clearSearchBtn);
+
+    updateLibraryFilter();
 
     // Bottom pane header controls
     for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPopOutBtn }) {
@@ -898,6 +1025,57 @@ void MainComponent::applyLibraryPatch(int patchIndex)
     repaint(libraryBounds);
 }
 
+void MainComponent::updateLibraryFilter()
+{
+    const auto query = librarySearch.getText().trim().toLowerCase();
+    visibleLibraryPatches.clear();
+
+    for (int i = 0; i < kNumLibraryPatches; ++i) {
+        const juce::String name(kLibraryPatchNames[i]);
+        if (query.isEmpty() || name.toLowerCase().contains(query))
+            visibleLibraryPatches.push_back(i);
+    }
+
+    if (visibleLibraryPatches.empty() && !query.isEmpty())
+        selectedPatchIndex = -1;
+    else if (selectedPatchIndex < 0 && !visibleLibraryPatches.empty())
+        selectedPatchIndex = visibleLibraryPatches.front();
+
+    clearSearchBtn.setVisible(showLibrary && !query.isEmpty() && visibleLibraryPatches.empty());
+    resized();
+    repaint();
+}
+
+void MainComponent::focusLibrarySearch()
+{
+    if (!showLibrary) {
+        showLibrary = true;
+        updatePaneButtonStates();
+        resized();
+    }
+
+    librarySearch.setVisible(true);
+    librarySearch.grabKeyboardFocus();
+    librarySearch.selectAll();
+}
+
+void MainComponent::setMenuPreviewForScreenshot(const juce::String& menuName)
+{
+    menuPreviewIndex = -1;
+    if (menuModel == nullptr)
+        return;
+
+    const auto names = menuModel->getMenuBarNames();
+    for (int i = 0; i < names.size(); ++i) {
+        if (names[i].equalsIgnoreCase(menuName)) {
+            menuPreviewIndex = i;
+            menuPreviewHighlight = (names[i] == "File") ? 2 : 1;
+            break;
+        }
+    }
+    repaint();
+}
+
 void MainComponent::openPluginEditor(te::Plugin& plugin)
 {
     if (inlineEqOverlayView != nullptr) {
@@ -1093,6 +1271,11 @@ void MainComponent::updatePaneButtonStates()
                              juce::dontSendNotification);
 
     scanVst3Btn.setVisible(showLibrary);
+    librarySearch.setVisible(showLibrary);
+    if (!showLibrary)
+        clearSearchBtn.setVisible(false);
+    else
+        clearSearchBtn.setVisible(librarySearch.getText().trim().isNotEmpty() && visibleLibraryPatches.empty());
 
     if (inspectorTrackStrip != nullptr)
         inspectorTrackStrip->setVisible(showInspector);
@@ -1207,16 +1390,8 @@ void MainComponent::openAudioMidiSettings()
         return;
     }
 
-    auto* selector = new juce::AudioDeviceSelectorComponent(
-        session.getJuceDeviceManager(),
-        0, 32,
-        1, 32,
-        true,
-        true,
-        true,
-        false);
-    selector->setLookAndFeel(&laf);
-    selector->setSize(px(norma::core::space::s48 * 11.0f), px(norma::core::space::s48 * 10.0f));
+    auto* panel = new SettingsPanelComponent(session.getJuceDeviceManager(), laf);
+    panel->setLookAndFeel(&laf);
 
     settingsWindow = std::make_unique<SettingsDialogWindow>(
         "Audio & MIDI Settings",
@@ -1227,17 +1402,17 @@ void MainComponent::openAudioMidiSettings()
         });
 
     settingsWindow->setLookAndFeel(&laf);
-    settingsWindow->setContentOwned(selector, true);
-    settingsWindow->centreAroundComponent(this, selector->getWidth(), selector->getHeight());
-    settingsWindow->setResizable(true, false);
+    settingsWindow->setContentOwned(panel, true);
+    settingsWindow->centreAroundComponent(this, panel->getWidth(), panel->getHeight());
+    settingsWindow->setResizable(true, true);
     settingsWindow->setVisible(true);
-    enableDarkTitleBarOnWindow(*settingsWindow);
+    if (laf.isDark())
+        enableDarkTitleBarOnWindow(*settingsWindow);
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
-    if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
-        return false;
+    const bool textEditing = dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr;
 
     if (key == juce::KeyPress::escapeKey) {
         if (inlineEqOverlayView != nullptr) {
@@ -1258,16 +1433,11 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     }
 
     const auto mods = key.getModifiers();
-    const juce::juce_wchar ch = juce::CharacterFunctions::toLowerCase(key.getTextCharacter());
     const int kc = key.getKeyCode();
 
     // Window menu bar: F10 focuses it, Alt plus the menu mnemonic opens a menu.
     if (kc == juce::KeyPress::F10Key && !mods.isCommandDown()) {
         menuBar.showMenu(0);
-        return true;
-    }
-    if (kc == juce::KeyPress::F1Key && !mods.isAnyModifierKeyDown()) {
-        showKeyboardShortcutsWindow();
         return true;
     }
     if (mods.isAltDown() && !mods.isCommandDown()) {
@@ -1279,112 +1449,9 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
         }
     }
 
-    if (mods.isCommandDown()) {
-        if (ch == ',' || kc == ',') {
-            openAudioMidiSettings();
-            return true;
-        }
-        if (ch == '2' || kc == '2') {
-            popOutMixerWindow();
-            return true;
-        }
-        if (ch == '4' || kc == '4') {
-            popOutPianoRollWindow();
-            return true;
-        }
-        if (ch == 't' || kc == 'T') {
-            if (arrangeView != nullptr)
-                arrangeView->splitAtPlayhead();
-            return true;
-        }
-        if (ch == 'z' || kc == 'Z') {
-            if (mods.isShiftDown())
-                session.getProjectController().redo();
-            else
-                session.getProjectController().undo();
-            if (arrangeView != nullptr)
-                arrangeView->refreshFromEdit();
-            if (mixerView != nullptr)
-                mixerView->refreshTracks();
-            if (pianoRollView != nullptr)
-                pianoRollView->refreshFromClip();
-            syncFromSession();
-            return true;
-        }
-        if (ch == 'y' || kc == 'Y') {
-            session.getProjectController().redo();
-            if (arrangeView != nullptr)
-                arrangeView->refreshFromEdit();
-            if (mixerView != nullptr)
-                mixerView->refreshTracks();
-            if (pianoRollView != nullptr)
-                pianoRollView->refreshFromClip();
-            syncFromSession();
-            return true;
-        }
-        if (ch == 's' || kc == 'S') {
-            saveProjectInteractive();
-            return true;
-        }
-        if (ch == 'o' || kc == 'O') {
-            openProjectInteractive();
-            return true;
-        }
-        if (mods.isShiftDown() && (ch == 'e' || kc == 'E')) {
-            exportWavInteractive();
-            return true;
-        }
-    }
-
-    if (!mods.isAnyModifierKeyDown()) {
-        if (key == juce::KeyPress::spaceKey) {
-            session.togglePlay();
-            syncFromSession();
-            return true;
-        }
-        if (key == juce::KeyPress::returnKey) {
-            session.rewindToStart();
-            syncFromSession();
-            return true;
-        }
-        switch (ch) {
-            case 'y': toggleLibraryPane(); return true;
-            case 'i': toggleInspectorPane(); return true;
-            case 'x': toggleMixerPane(); return true;
-            case 'e': toggleEditorPane(); return true;
-            case 'a':
-                if (arrangeView != nullptr)
-                    arrangeView->setAutomationVisible(!arrangeView->isAutomationVisible());
-                return true;
-            case 'z':
-                if (arrangeView != nullptr)
-                    arrangeView->zoomToSelection();
-                return true;
-            case 'q':
-                if (showBottomPane && activeBottomTab == BottomTab::editor && pianoRollView != nullptr) {
-                    pianoRollView->quantizeSelection();
-                    return true;
-                }
-                break;
-            case 'r':
-                session.toggleRecord();
-                syncFromSession();
-                return true;
-            case 'c':
-                session.toggleCycle();
-                syncFromSession();
-                return true;
-            case 'k':
-                session.toggleMetronome();
-                syncFromSession();
-                return true;
-            default:
-                break;
-        }
-    }
-
-    // Modified shortcuts that any focused control can reach (single keys stay with the focused view).
-    if (mods.isAnyModifierKeyDown() && commandRegistry.handleKeyPress(key, false))
+    // One dispatcher for every named command. While a text field owns the
+    // keyboard, printable single keys stay in the field (NRM-ACC-012).
+    if (commandRegistry.handleKeyPress(key, !textEditing))
         return true;
 
     return false;
@@ -1392,17 +1459,35 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
 
 bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent)
 {
-    // Space always drives the transport while a button or slider owns keyboard focus.
-    if (key.getKeyCode() == juce::KeyPress::spaceKey && !key.getModifiers().isAnyModifierKeyDown()) {
-        if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
-            return false;
+    if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
+        return false;
 
-        if (dynamic_cast<juce::Button*>(originatingComponent) != nullptr
-            || dynamic_cast<juce::Slider*>(originatingComponent) != nullptr) {
-            session.togglePlay();
-            syncFromSession();
+    const bool controlLike = dynamic_cast<juce::Button*>(originatingComponent) != nullptr
+                             || dynamic_cast<juce::Slider*>(originatingComponent) != nullptr
+                             || dynamic_cast<juce::ComboBox*>(originatingComponent) != nullptr;
+
+    // Enter belongs to the focused control; Escape and arrows stay in its field.
+    if (key == juce::KeyPress::returnKey && controlLike)
+        return false;
+
+    // Space always drives the transport, even while a button or slider owns focus.
+    if (key.getKeyCode() == juce::KeyPress::spaceKey && !key.getModifiers().isAnyModifierKeyDown()) {
+        commandRegistry.invoke("kantus.transport.togglePlay");
+        return true;
+    }
+
+    // In a view, global and navigation commands go through the registry first.
+    // Edit-category keys stay with the view so region and note editing keep
+    // their own context: Delete, Ctrl+C, L, U and the arrow keys.
+    const bool viewContext = dynamic_cast<ArrangeTimelineComponent*>(originatingComponent) != nullptr
+                             || dynamic_cast<PianoRollComponent*>(originatingComponent) != nullptr
+                             || dynamic_cast<MixerViewComponent*>(originatingComponent) != nullptr
+                             || dynamic_cast<ChannelStripComponent*>(originatingComponent) != nullptr;
+    if (viewContext) {
+        const bool handled = commandRegistry.handleKeyPress(
+            key, true, [](const commands::CommandSpec& spec) { return spec.category != "Edit"; });
+        if (handled)
             return true;
-        }
     }
 
     return false;
@@ -1414,9 +1499,16 @@ void MainComponent::installShortcutGuard(juce::Component& root)
         if (child == nullptr)
             continue;
 
-        if (dynamic_cast<juce::Button*>(child) != nullptr
+        const bool isView = dynamic_cast<ArrangeTimelineComponent*>(child) != nullptr
+                            || dynamic_cast<PianoRollComponent*>(child) != nullptr
+                            || dynamic_cast<MixerViewComponent*>(child) != nullptr
+                            || dynamic_cast<ChannelStripComponent*>(child) != nullptr;
+
+        if (isView
+            || dynamic_cast<juce::Button*>(child) != nullptr
             || dynamic_cast<juce::Slider*>(child) != nullptr
             || dynamic_cast<juce::ComboBox*>(child) != nullptr) {
+            child->removeKeyListener(this);
             child->addKeyListener(this);
         }
 
@@ -1448,7 +1540,6 @@ void MainComponent::resized()
     const int gap4 = px(norma::core::space::s4);
     const int gap8 = px(norma::core::space::s8);
     const int gap12 = px(norma::core::space::s12);
-    const int ctrlSm = px(norma::core::size::controlSm);
     const int ctrlMd = px(norma::core::size::controlMd);
     const int rowH = px(norma::core::size::row);
 
@@ -1506,18 +1597,41 @@ void MainComponent::resized()
 
         auto libInner = libraryBounds.reduced(gap12, gap8);
         libInner.removeFromTop(px(norma::core::space::s24)
-                               + px(norma::core::space::s6)
-                               + px(norma::core::space::s32)
-                               + px(norma::core::space::s8)
-                               + px(norma::core::font::lineHeight::xs)
+                               + px(norma::core::space::s6));
+        librarySearchBounds = libInner.removeFromTop(px(norma::core::space::s32));
+        librarySearch.setBounds(librarySearchBounds);
+        librarySearch.setIndents(px(norma::core::space::s24), 0);
+        libInner.removeFromTop(px(norma::core::space::s8));
+        libInner.removeFromTop(px(norma::core::font::lineHeight::xs)
                                + px(norma::core::space::s4));
-        for (int i = 0; i < kNumLibraryPatches; ++i)
-            libraryPatchRowBounds[static_cast<std::size_t>(i)] = libInner.removeFromTop(rowH);
+
+        for (auto& row : libraryPatchRowBounds)
+            row = {};
+
+        for (int visibleIndex = 0; visibleIndex < static_cast<int>(visibleLibraryPatches.size()); ++visibleIndex) {
+            if (libInner.getHeight() < rowH)
+                break;
+            const int patchIndex = visibleLibraryPatches[static_cast<std::size_t>(visibleIndex)];
+            libraryPatchRowBounds[static_cast<std::size_t>(patchIndex)] = libInner.removeFromTop(rowH);
+        }
+
+        if (visibleLibraryPatches.empty()) {
+            auto empty = libraryBounds.reduced(gap12, gap8);
+            empty.removeFromTop(px(norma::core::space::s48 * 3.0f));
+            clearSearchBtn.setBounds(empty.removeFromTop(ctrlMd).withSizeKeepingCentre(
+                px(norma::core::space::s48 * 2.0f), ctrlMd));
+        } else {
+            clearSearchBtn.setBounds({});
+        }
 
         auto scanBounds = libraryBounds.reduced(gap12, gap8).removeFromBottom(ctrlMd);
         scanVst3Btn.setBounds(scanBounds);
     } else {
         libraryBounds = {};
+        librarySearchBounds = {};
+        clearSearchBtn.setBounds({});
+        for (auto& row : libraryPatchRowBounds)
+            row = {};
     }
 
     // Leading collapsible Inspector pane (Dual ChannelStripComponent: Selected Track + Stereo Out)
@@ -1575,6 +1689,13 @@ void MainComponent::resized()
         inlineEqOverlayFrameBounds = {};
     }
 
+    if (settingsPreview != nullptr) {
+        const int panelW = std::min(px(norma::core::space::s48 * 12.0f), arrangeBounds.getWidth() - gap12 * 2);
+        const int panelH = std::min(px(norma::core::space::s48 * 10.5f), arrangeBounds.getHeight() - gap12 * 2);
+        settingsPreview->setBounds(arrangeBounds.withSizeKeepingCentre(panelW, panelH));
+        settingsPreview->toFront(false);
+    }
+
     // Predictable Tab order: control bar, Inspector, arrange canvas, dock.
     int focusOrder = 1;
     for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn,
@@ -1615,6 +1736,88 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
 {
     const auto& t = laf.theme();
 
+    // Open-menu preview for the screenshot harness. It paints through the same
+    // LookAndFeel methods as a real popup menu, so the row rhythm and colours match.
+    if (menuPreviewIndex >= 0 && menuModel != nullptr) {
+        const auto names = menuModel->getMenuBarNames();
+        if (menuPreviewIndex < names.size()) {
+            auto menu = menuModel->getMenuForIndex(menuPreviewIndex, names[menuPreviewIndex]);
+
+            struct PreviewRow {
+                juce::String text;
+                juce::String shortcut;
+                bool separator = false;
+                bool enabled = true;
+                bool ticked = false;
+                bool subMenu = false;
+                int height = 0;
+            };
+
+            std::vector<PreviewRow> rows;
+            int width = px(norma::core::space::s48 * 5.0f);
+            int height = px(norma::core::space::s8);
+            juce::PopupMenu::MenuItemIterator iterator(menu);
+            while (iterator.next()) {
+                const auto& item = iterator.getItem();
+                int idealWidth = 0;
+                int idealHeight = 0;
+                laf.getIdealPopupMenuItemSize(item.text,
+                                              item.isSeparator,
+                                              px(norma::core::size::controlMd),
+                                              idealWidth,
+                                              idealHeight);
+                PreviewRow row;
+                row.text = item.text;
+                row.shortcut = item.shortcutKeyDescription;
+                row.separator = item.isSeparator;
+                row.enabled = item.isEnabled;
+                row.ticked = item.isTicked;
+                row.subMenu = item.subMenu != nullptr;
+                row.height = idealHeight;
+                rows.push_back(row);
+                width = std::max(width, idealWidth);
+                height += idealHeight;
+            }
+
+            int x = menuBarBounds.getX();
+            for (int i = 0; i < menuPreviewIndex; ++i)
+                x += laf.getMenuBarItemWidth(menuBar, i, names[i]);
+            const int y = menuBarBounds.getBottom();
+
+            g.saveState();
+            g.addTransform(juce::AffineTransform::translation(static_cast<float>(x), static_cast<float>(y)));
+            laf.drawPopupMenuBackground(g, width, height);
+
+            int rowY = px(norma::core::space::s4);
+            int rowIndex = 0;
+            for (const auto& row : rows) {
+                const auto rowRect = juce::Rectangle<int>(px(norma::core::space::s4),
+                                                          rowY,
+                                                          width - px(norma::core::space::s8),
+                                                          row.height);
+                const bool highlighted = !row.separator
+                                         && row.enabled
+                                         && rowIndex == menuPreviewHighlight;
+                laf.drawPopupMenuItem(g,
+                                      rowRect,
+                                      row.separator,
+                                      row.enabled,
+                                      highlighted,
+                                      row.ticked,
+                                      row.subMenu,
+                                      row.text,
+                                      row.shortcut,
+                                      nullptr,
+                                      nullptr);
+                rowY += row.height;
+                if (!row.separator)
+                    ++rowIndex;
+            }
+
+            g.restoreState();
+        }
+    }
+
     if (inlineEqOverlayView != nullptr && !inlineEqOverlayFrameBounds.isEmpty()) {
         g.setColour(NormaLookAndFeel::colour(t.line_edge));
         g.drawRoundedRectangle(inlineEqOverlayFrameBounds.toFloat(),
@@ -1622,11 +1825,25 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
                                norma::core::focus::width);
     }
 
+    if (debugTooltip) {
+        const auto anchor = lowLatencyBtn.getBounds();
+        const int tipW = px(norma::core::space::s48 * 7.0f);
+        const int tipH = px(norma::core::space::s48);
+        const int tipX = juce::jlimit(px(norma::core::space::s8),
+                                      getWidth() - tipW - px(norma::core::space::s8),
+                                      anchor.getCentreX() - tipW / 2);
+        const int tipY = controlBarBounds.getBottom() + px(norma::core::space::s8);
+        g.saveState();
+        g.addTransform(juce::AffineTransform::translation(static_cast<float>(tipX), static_cast<float>(tipY)));
+        laf.drawTooltip(g, lowLatencyBtn.getTooltip(), tipW, tipH);
+        g.restoreState();
+    }
+
     // Region focus ring: the pane that owns keyboard focus is outlined once (NRM-ACC-003).
     auto* focused = juce::Component::getCurrentlyFocusedComponent();
     if (debugFocusRing) {
         g.setColour(NormaLookAndFeel::colour(t.line_ring));
-        g.drawRoundedRectangle(inspectorBounds.toFloat().reduced(px(norma::core::border::width)),
+        g.drawRoundedRectangle(inspectorBounds.toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
                                norma::core::radius::sm,
                                norma::core::focus::width);
         return;
@@ -1648,7 +1865,7 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
 
     if (!ring.isEmpty()) {
         g.setColour(NormaLookAndFeel::colour(t.line_ring));
-        g.drawRoundedRectangle(ring.toFloat().reduced(px(norma::core::border::width)),
+        g.drawRoundedRectangle(ring.toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
                                norma::core::radius::sm,
                                norma::core::focus::width);
     }
@@ -1749,37 +1966,43 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
 
     auto inner = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
 
-    // Header row: title plus patch count.
+    // Header row: title plus visible patch count.
     auto header = inner.removeFromTop(px(norma::core::space::s24));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::heading));
     g.drawText("Library", header.removeFromLeft(header.getWidth() * 3 / 5), juce::Justification::centredLeft);
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawText(juce::String(kNumLibraryPatches) + " patches", header, juce::Justification::centredRight);
+    const int visibleCount = static_cast<int>(visibleLibraryPatches.size());
+    const juce::String countText = (visibleCount == kNumLibraryPatches)
+                                       ? juce::String(kNumLibraryPatches) + " patches"
+                                       : juce::String(visibleCount) + " of " + juce::String(kNumLibraryPatches);
+    g.drawText(countText, header, juce::Justification::centredRight);
 
     inner.removeFromTop(px(norma::core::space::s6));
 
-    // Search field (presentational until the browser upgrade).
-    auto searchBox = inner.removeFromTop(px(norma::core::space::s32)).toFloat();
+    // Search well. The real TextEditor sits on top with a transparent background.
+    auto searchBox = (librarySearchBounds.isEmpty() ? inner.removeFromTop(px(norma::core::space::s32))
+                                                    : librarySearchBounds).toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(searchBox, norma::core::radius::sm);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.setColour(NormaLookAndFeel::colour(librarySearch.hasKeyboardFocus(true) ? t.line_ring : t.line_edge));
     g.drawRoundedRectangle(searchBox.reduced(px(norma::core::border::width) * 0.5f),
-                           norma::core::radius::sm, norma::core::border::width);
+                           norma::core::radius::sm,
+                           librarySearch.hasKeyboardFocus(true) ? norma::core::focus::width
+                                                                : norma::core::border::width);
 
-    const auto searchIcon = searchBox.withTrimmedLeft(norma::core::space::s8)
-                                     .withSizeKeepingCentre(norma::core::size::iconSm, norma::core::size::iconSm);
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    const auto searchIcon = juce::Rectangle<float>(searchBox.getX() + norma::core::space::s8,
+                                                   searchBox.getCentreY() - norma::core::size::iconSm * 0.5f,
+                                                   norma::core::size::iconSm,
+                                                   norma::core::size::iconSm);
+    g.setColour(NormaLookAndFeel::colour(librarySearch.hasKeyboardFocus(true) ? t.text_primary : t.text_tertiary));
     g.strokePath(makeKantusIconPath(KantusIcon::search, searchIcon),
                  juce::PathStrokeType(norma::core::border::width,
                                       juce::PathStrokeType::curved,
                                       juce::PathStrokeType::rounded));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText("Search patches",
-               searchBox.toNearestInt().withTrimmedLeft(px(norma::core::space::s20 + norma::core::space::s4)),
-               juce::Justification::centredLeft);
 
+    inner.removeFromTop(px(norma::core::space::s32));
     inner.removeFromTop(px(norma::core::space::s8));
 
     // Section label above the patch rows.
@@ -1791,12 +2014,26 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
 
     static constexpr bool kPatchIsInstrument[kNumLibraryPatches] = { false, false, false, true, true };
 
-    for (int i = 0; i < kNumLibraryPatches; ++i) {
-        const auto row = libraryPatchRowBounds[static_cast<std::size_t>(i)];
+    if (visibleLibraryPatches.empty()) {
+        auto empty = inner.reduced(px(norma::core::space::s4), 0);
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::strong));
+        g.drawFittedText("No patches match", empty.removeFromTop(px(norma::core::space::s24)),
+                         juce::Justification::centredLeft, 1);
+        empty.removeFromTop(px(norma::core::space::s4));
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+        g.drawFittedText("Clear the search field to see all 5 patches.",
+                         empty.removeFromTop(px(norma::core::space::s32)),
+                         juce::Justification::topLeft, 2);
+    }
+
+    for (int patchIndex : visibleLibraryPatches) {
+        const auto row = libraryPatchRowBounds[static_cast<std::size_t>(patchIndex)];
         if (row.isEmpty())
             continue;
 
-        const bool isSel = (i == selectedPatchIndex);
+        const bool isSel = (patchIndex == selectedPatchIndex);
         if (isSel) {
             g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
             g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
@@ -1804,10 +2041,10 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             g.drawRoundedRectangle(row.toFloat().reduced(px(norma::core::border::width) * 0.5f),
                                    norma::core::radius::sm, norma::core::border::width);
             g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-            g.fillRoundedRectangle(juce::Rectangle<float>(row.getX(),
-                                                          row.getY() + norma::core::space::s6,
+            g.fillRoundedRectangle(juce::Rectangle<float>(static_cast<float>(row.getX()),
+                                                          static_cast<float>(row.getY()) + norma::core::space::s6,
                                                           norma::core::focus::width,
-                                                          row.getHeight() - norma::core::space::s12),
+                                                          static_cast<float>(row.getHeight()) - norma::core::space::s12),
                                    norma::core::radius::xs);
         }
 
@@ -1815,19 +2052,19 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        g.setColour(NormaLookAndFeel::colour(kPatchIsInstrument[i] ? d.track_midi : d.track_audio));
+        g.setColour(NormaLookAndFeel::colour(kPatchIsInstrument[patchIndex] ? d.track_midi : d.track_audio));
         g.fillEllipse(dotRect);
 
         g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText(kLibraryPatchNames[i],
+        g.drawFittedText(kLibraryPatchNames[patchIndex],
                          row.reduced(px(norma::core::space::s20), 0),
                          juce::Justification::centredLeft,
                          1);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(kPatchIsInstrument[i] ? "INST" : "AUDIO",
+        g.drawText(kPatchIsInstrument[patchIndex] ? "INST" : "AUDIO",
                    row.reduced(px(norma::core::space::s8), 0),
                    juce::Justification::centredRight);
     }
@@ -1838,7 +2075,8 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     footer = footer.removeFromBottom(px(norma::core::font::lineHeight::xs));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::meta));
-    g.drawText(juce::String(kNumLibraryPatches) + " patches available",
+    g.drawText(visibleCount == 1 ? "1 patch available"
+                                 : juce::String(visibleCount) + " patches available",
                footer, juce::Justification::centredLeft);
 }
 
@@ -1914,7 +2152,10 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 {
     const juce::String mode = viewMode.trim().toLowerCase();
     inlineEqOverlayView.reset();
+    settingsPreview.reset();
     debugFocusRing = false;
+    debugTooltip = false;
+    menuPreviewIndex = -1;
 
     if (mode == "mixer") {
         showLibrary = false;
@@ -1944,12 +2185,54 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+    } else if (mode == "library-empty") {
+        showLibrary = true;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        librarySearch.setText("no such patch");
+        updateLibraryFilter();
     } else if (mode == "focus") {
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
         debugFocusRing = true;
+    } else if (mode == "tooltip") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        debugTooltip = true;
+    } else if (mode == "settings") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        settingsPreview = std::make_unique<SettingsPanelComponent>(session.getJuceDeviceManager(), laf);
+        addAndMakeVisible(*settingsPreview);
+    } else if (mode == "empty" || mode == "pianoroll-empty") {
+        auto& edit = session.getEdit();
+        juce::Array<te::Track*> toDelete;
+        for (auto* track : te::getAllTracks(edit)) {
+            if (track != nullptr && !te::TrackList::isFixedTrack(track->state))
+                toDelete.add(track);
+        }
+        for (int i = toDelete.size() - 1; i >= 0; --i)
+            edit.deleteTrack(toDelete.getUnchecked(i));
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = (mode == "pianoroll-empty");
+        activeBottomTab = BottomTab::editor;
+        selectedTrackIndex = 0;
+        refreshAfterCommand();
+    } else if (mode == "menu") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        setMenuPreviewForScreenshot("File");
     } else {
         // Default "arrange" view
         showLibrary = false;
@@ -1963,15 +2246,21 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     syncFromSession();
 }
 
-bool MainComponent::renderToPng(const juce::File& outFile, int width, int height)
+bool MainComponent::renderToPng(const juce::File& outFile, int width, int height, float scale)
 {
+    const float safeScale = juce::jlimit(1.0f, 4.0f, scale);
+    const int imageWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(width) * safeScale)));
+    const int imageHeight = std::max(1, static_cast<int>(std::lround(static_cast<float>(height) * safeScale)));
+
     setBounds(0, 0, width, height);
     resized();
     syncFromSession();
 
-    juce::Image img(juce::Image::ARGB, width, height, true);
+    juce::Image img(juce::Image::ARGB, imageWidth, imageHeight, true);
     {
         juce::Graphics g(img);
+        if (safeScale != 1.0f)
+            g.addTransform(juce::AffineTransform::scale(safeScale));
         paintEntireComponent(g, false);
     }
 
