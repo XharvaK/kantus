@@ -678,7 +678,7 @@ void runW0SelfTests(AudioSession& session,
         if (samplesOk) {
             const auto sfz = makeSfz("Layered.sfz",
                 "<control> default_path=.\n"
-                "<region> sample=SfzLayerLow.wav lokey=60 hikey=60 lovel=1 hivel=63\n"
+                "<region> sample=SfzLayerLow.wav lokey=60 hikey=60 lovel=1 hivel=127\n"
                 "<region> sample=SfzLayerHigh.wav lokey=60 hikey=60 lovel=64 hivel=127\n");
             if (auto* starter = makeInstrument()) {
                 const bool loaded = starter->loadSfzFile(sfz);
@@ -714,7 +714,7 @@ void runW0SelfTests(AudioSession& session,
             for (int key = 20; key <= 40; ++key)
                 body << "<region> sample=SfzLayerLow.wav lokey=" << key
                      << " hikey=" << key << " lovel=1 hivel=127\n";
-            body << "<region> sample=SfzLayerLow.wav lokey=60 hikey=60 lovel=1 hivel=63\n";
+            body << "<region> sample=SfzLayerLow.wav lokey=60 hikey=60 lovel=1 hivel=127\n";
             body << "<region> sample=SfzLayerHigh.wav lokey=60 hikey=60 lovel=64 hivel=127\n";
             const auto sfz = makeSfz("Lookup.sfz", body);
             if (auto* starter = makeInstrument()) {

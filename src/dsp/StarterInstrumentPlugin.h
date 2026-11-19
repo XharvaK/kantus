@@ -194,7 +194,7 @@ private:
                                float velocity,
                                int preset,
                                const SfzBank* bank) noexcept;
-    void stopNoteAudioThread(int midiNote) noexcept;
+    void stopNoteAudioThread(int midiNote, const SfzBank* bank = nullptr) noexcept;
     void startSfzRegionVoiceAudioThread(int midiNote,
                                         float velocity,
                                         int regionIndex,
