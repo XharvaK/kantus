@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -38,6 +39,16 @@ public:
 
     // Lightweight SFZ sample loader (off-audio-thread load, lock-free swap onto audio thread)
     bool loadSfzFile(const juce::File& sfzFile);
+    /** Decodes an SFZ bank on a background thread, then publishes it on the message
+        thread. The callback runs on the message thread with the load result. */
+    bool loadSfzFileAsync(const juce::File& sfzFile, std::function<void(bool)> callback = {});
+    bool isSfzLoadInProgress() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
+    float getSfzLoadProgress() const noexcept { return sfzLoadProgress.load(std::memory_order_acquire); }
+    /** True when the last decode actually ran off the message thread. */
+    bool getLastSfzDecodeRanOffMessageThread() const noexcept
+    {
+        return sfzDecodeOffMessageThread.load(std::memory_order_acquire);
+    }
     void clearSfz();
     bool isSfzLoaded() const noexcept;
     juce::File getLoadedSfzFile() const;
@@ -229,6 +240,9 @@ private:
     std::atomic<bool> panicRequested { false };
     std::atomic<int> liveVoiceCount { 0 };
     std::atomic<int> lastNoteOnCandidates { 0 };
+    std::atomic<bool> sfzLoadInProgress { false };
+    std::atomic<float> sfzLoadProgress { 0.0f };
+    std::atomic<bool> sfzDecodeOffMessageThread { false };
     std::array<std::uint8_t, 128> lastNoteVelocity {};
 
     // Message-thread-only SFZ ownership (never locked on audio thread)

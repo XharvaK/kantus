@@ -598,6 +598,12 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
     return true;
 }
 
+bool StarterInstrumentPlugin::loadSfzFileAsync(const juce::File& sfzFile, std::function<void(bool)> callback)
+{
+    juce::ignoreUnused(sfzFile, callback);
+    return false;
+}
+
 void StarterInstrumentPlugin::clearSfz()
 {
     sfzActive.store(false, std::memory_order_seq_cst);

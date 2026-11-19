@@ -736,6 +736,50 @@ void runW0SelfTests(AudioSession& session,
     // Item 6: SFZ decoding runs off the message thread with progress.
 
     //==============================================================================
+    // Item 6: SFZ decoding runs off the message thread with progress.
+    {
+        const juce::File sample = testRoot.getChildFile("SfzAsync.wav");
+        const bool sampleOk = writeTestToneWav(sample, 330.0f, 0.5);
+        juce::String body("<control> default_path=.\n");
+        for (int key = 30; key < 80; ++key)
+            body << "<region> sample=SfzAsync.wav lokey=" << key
+                 << " hikey=" << key << " lovel=1 hivel=127\n";
+        const auto sfz = testRoot.getChildFile("Async.sfz");
+        sfz.replaceWithText(body);
+
+        auto plugin = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+        bool asyncOk = false;
+        if (starter != nullptr && sampleOk) {
+            starter->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), 48000.0, 256 });
+
+            bool done = false;
+            bool callbackOk = false;
+            bool success = false;
+            auto* mm = juce::MessageManager::getInstance();
+            const bool started = starter->loadSfzFileAsync(sfz, [&](bool loaded) {
+                done = true;
+                success = loaded;
+                callbackOk = mm != nullptr && mm->isThisTheMessageThread();
+            });
+
+            const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+            while (!done && juce::Time::getMillisecondCounter() < deadline)
+                mm->runDispatchLoopUntil(20);
+
+            asyncOk = started && done && success && callbackOk
+                      && starter->getLastSfzDecodeRanOffMessageThread()
+                      && starter->isSfzLoaded()
+                      && starter->getSfzLoadProgress() >= 1.0f;
+            starter->baseClassDeinitialise();
+        }
+
+        check("Sfz_DecodeRunsOffMessageThread", asyncOk);
+        if (plugin != nullptr)
+            plugin->deleteFromParent();
+    }
+
+    //==============================================================================
     // Item 14: export range, peak normalize and TPDF dither.
     {
         const juce::File tone = testRoot.getChildFile("ExportTone.wav");
