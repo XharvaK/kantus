@@ -11,6 +11,7 @@ namespace {
 
 const juce::Identifier kPresetIndexProp { "presetIndex" };
 const juce::Identifier kSfzFilePathProp { "sfzFilePath" };
+const juce::Identifier kSfzMissingProp { "sfzMissing" };
 
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
@@ -167,6 +168,7 @@ struct SfzOpcodeScope {
     float attackSec = 0.004f;
     float releaseSec = 0.28f;
     bool loopContinuous = false;
+    bool releaseTrigger = false;
     juce::String sampleRelPath;
 };
 
@@ -210,6 +212,8 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     } else if (keyLower == "loop_mode") {
         const auto lm = valueTrimmed.toLowerCase();
         scope.loopContinuous = (lm == "loop_continuous" || lm == "loop_sustain");
+    } else if (keyLower == "trigger") {
+        scope.releaseTrigger = valueTrimmed.toLowerCase() == "release";
     }
 }
 
@@ -363,8 +367,14 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
     const auto persistedSfz = sfzPathValue.get();
     if (persistedSfz.isNotEmpty()) {
         const juce::File sfzFile(persistedSfz);
-        if (sfzFile.existsAsFile())
+        if (sfzFile.existsAsFile()) {
             loadSfzFile(sfzFile);
+        } else {
+            lastSfzError = "Missing SFZ file: " + sfzFile.getFullPathName();
+            sfzMissing = true;
+            if (!static_cast<bool>(state.getProperty(kSfzMissingProp)))
+                state.setProperty(kSfzMissingProp, true, nullptr);
+        }
     }
 }
 
@@ -372,6 +382,9 @@ StarterInstrumentPlugin::~StarterInstrumentPlugin()
 {
     activeSfzBank.store(nullptr, std::memory_order_seq_cst);
     sfzActive.store(false, std::memory_order_seq_cst);
+    sfzAliveToken->store(false, std::memory_order_release);
+    if (sfzLoadThread.joinable())
+        sfzLoadThread.join();
     notifyListenersOfDeletion();
 
     std::lock_guard<std::mutex> lock(sfzManageMutex);
@@ -383,6 +396,7 @@ StarterInstrumentPlugin::~StarterInstrumentPlugin()
 void StarterInstrumentPlugin::setPreset(int presetIndex)
 {
     const int clamped = std::clamp(presetIndex, 0, kNumBuiltInPresets - 1);
+    sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel);
     activePreset.store(clamped, std::memory_order_release);
     sfzActive.store(false, std::memory_order_release);
 
@@ -410,16 +424,27 @@ juce::StringArray StarterInstrumentPlugin::getPresetNames()
 }
 
 //==============================================================================
-bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
+bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
+                                            std::shared_ptr<SfzBank>& outBank,
+                                            juce::String& error,
+                                            std::atomic<float>* progress)
 {
-    if (!sfzFile.existsAsFile())
+    outBank.reset();
+
+    if (!sfzFile.existsAsFile()) {
+        error = "Missing SFZ file: " + sfzFile.getFullPathName();
         return false;
+    }
 
     const juce::String rawContent = sfzFile.loadFileAsString();
-    if (rawContent.isEmpty())
+    if (rawContent.isEmpty()) {
+        error = "SFZ file is empty: " + sfzFile.getFullPathName();
         return false;
+    }
 
-    // Strip '//' comments line by line
+    if (progress != nullptr)
+        progress->store(0.1f, std::memory_order_release);
+
     juce::StringArray lines;
     lines.addLines(rawContent);
     juce::String cleaned;
@@ -432,7 +457,6 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
             cleaned << line << "\n";
     }
 
-    // Split on section headers: <control>, <global>, <group>, <region>
     struct SectionSlice {
         juce::String header;
         juce::String body;
@@ -478,8 +502,13 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
         }
     }
 
-    if (parsedRegions.empty())
+    if (parsedRegions.empty()) {
+        error = "SFZ file has no regions: " + sfzFile.getFullPathName();
         return false;
+    }
+
+    if (progress != nullptr)
+        progress->store(0.2f, std::memory_order_release);
 
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
@@ -491,10 +520,12 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
     };
     std::map<juce::String, DecodedSample> sampleCache;
 
-    auto newBank = std::make_unique<SfzBank>();
+    auto newBank = std::make_shared<SfzBank>();
     newBank->sourceFile = sfzFile;
     newBank->regions.reserve(parsedRegions.size());
 
+    int decodedRegions = 0;
+    const int totalRegions = static_cast<int>(parsedRegions.size());
     for (const auto& rs : parsedRegions) {
         juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
         if (defaultPath.isNotEmpty()) {
@@ -505,63 +536,191 @@ bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
         }
 
         const juce::File sampleFile = baseDir.getChildFile(relPath);
-        if (!sampleFile.existsAsFile())
-            continue;
+        if (sampleFile.existsAsFile()) {
+            const juce::String cacheKey = sampleFile.getFullPathName();
+            auto cacheIt = sampleCache.find(cacheKey);
+            if (cacheIt == sampleCache.end()) {
+                std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(sampleFile));
+                if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0) {
+                    const int numSamples = static_cast<int>(
+                        std::min<juce::int64>(reader->lengthInSamples,
+                                              static_cast<juce::int64>(kMaxSfzSampleFrames)));
+                    const int numCh = std::min<int>(static_cast<int>(reader->numChannels), 2);
+                    if (numSamples > 0 && numCh > 0) {
+                        DecodedSample decoded;
+                        decoded.sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+                        decoded.buffer.setSize(numCh, numSamples, false, true, false);
+                        if (reader->read(&decoded.buffer, 0, numSamples, 0, true, numCh > 1))
+                            cacheIt = sampleCache.emplace(cacheKey, std::move(decoded)).first;
+                    }
+                }
+            }
 
-        const juce::String cacheKey = sampleFile.getFullPathName();
-        auto cacheIt = sampleCache.find(cacheKey);
-        if (cacheIt == sampleCache.end()) {
-            std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(sampleFile));
-            if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
-                continue;
-
-            const int numSamples = static_cast<int>(
-                std::min<juce::int64>(reader->lengthInSamples, static_cast<juce::int64>(kMaxSfzSampleFrames)));
-            const int numCh = std::min<int>(static_cast<int>(reader->numChannels), 2);
-            if (numSamples <= 0 || numCh <= 0)
-                continue;
-
-            DecodedSample decoded;
-            decoded.sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
-            decoded.buffer.setSize(numCh, numSamples, false, true, false);
-            if (!reader->read(&decoded.buffer, 0, numSamples, 0, true, numCh > 1))
-                continue;
-
-            cacheIt = sampleCache.emplace(cacheKey, std::move(decoded)).first;
+            if (cacheIt != sampleCache.end()) {
+                SfzRegion region;
+                region.loKey = std::min(rs.loKey, rs.hiKey);
+                region.hiKey = std::max(rs.loKey, rs.hiKey);
+                region.pitchKeycenter = (rs.pitchKeycenter >= 0)
+                                            ? rs.pitchKeycenter
+                                            : ((region.loKey == region.hiKey) ? region.loKey : 60);
+                region.loVel = std::min(rs.loVel, rs.hiVel);
+                region.hiVel = std::max(rs.loVel, rs.hiVel);
+                region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb);
+                region.pan = rs.pan;
+                region.attackSec = rs.attackSec;
+                region.releaseSec = rs.releaseSec;
+                region.loopContinuous = rs.loopContinuous;
+                region.releaseTrigger = rs.releaseTrigger;
+                region.sampleRate = cacheIt->second.sampleRate;
+                region.audioData.makeCopyOf(cacheIt->second.buffer);
+                newBank->regions.push_back(std::move(region));
+            }
         }
 
-        SfzRegion region;
-        region.loKey = std::min(rs.loKey, rs.hiKey);
-        region.hiKey = std::max(rs.loKey, rs.hiKey);
-        region.pitchKeycenter = (rs.pitchKeycenter >= 0)
-                                    ? rs.pitchKeycenter
-                                    : ((region.loKey == region.hiKey) ? region.loKey : 60);
-        region.loVel = std::min(rs.loVel, rs.hiVel);
-        region.hiVel = std::max(rs.loVel, rs.hiVel);
-        region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb);
-        region.pan = rs.pan;
-        region.attackSec = rs.attackSec;
-        region.releaseSec = rs.releaseSec;
-        region.loopContinuous = rs.loopContinuous;
-        region.sampleRate = cacheIt->second.sampleRate;
-        region.audioData.makeCopyOf(cacheIt->second.buffer);
-        newBank->regions.push_back(std::move(region));
+        ++decodedRegions;
+        if (progress != nullptr && totalRegions > 0) {
+            const float fraction = static_cast<float>(decodedRegions) / static_cast<float>(totalRegions);
+            progress->store(0.2f + 0.7f * fraction, std::memory_order_release);
+        }
     }
 
-    if (newBank->regions.empty())
+    if (newBank->regions.empty()) {
+        error = "SFZ samples could not be decoded: " + sfzFile.getFullPathName();
         return false;
+    }
 
+    for (int regionIndex = 0; regionIndex < static_cast<int>(newBank->regions.size()); ++regionIndex) {
+        const auto& region = newBank->regions[static_cast<std::size_t>(regionIndex)];
+        const int firstKey = std::clamp(region.loKey, 0, 127);
+        const int lastKey = std::clamp(region.hiKey, 0, 127);
+        for (int key = firstKey; key <= lastKey; ++key)
+            newBank->keyRegions[static_cast<std::size_t>(key)].push_back(regionIndex);
+    }
+
+    if (progress != nullptr)
+        progress->store(0.95f, std::memory_order_release);
+
+    outBank = std::move(newBank);
+    return true;
+}
+
+bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
+{
+    // A synchronous load supersedes any async decode still running.
+    sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel);
+
+    std::shared_ptr<SfzBank> newBank;
+    juce::String error;
+    if (!decodeSfzBank(sfzFile, newBank, error, nullptr))
+        return recordSfzFailure(sfzFile, error);
+
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        lastSfzError.clear();
+        sfzMissing = false;
+    }
     publishSfzBank(std::move(newBank));
     sfzActive.store(true, std::memory_order_seq_cst);
+    state.setProperty(kSfzMissingProp, false, nullptr);
     sfzPathValue = sfzFile.getFullPathName();
     changed();
     return true;
 }
 
+bool StarterInstrumentPlugin::loadSfzFileAsync(const juce::File& sfzFile, std::function<void(bool)> callback)
+{
+    // Publisher runs on the message thread, so async loads require one.
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || !mm->isThisTheMessageThread())
+        return false;
+
+    if (sfzLoadInProgress.exchange(true, std::memory_order_acq_rel))
+        return false;
+
+    const std::uint32_t requestId = sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel) + 1u;
+    sfzLoadProgress.store(0.0f, std::memory_order_release);
+    sfzDecodeOffMessageThread.store(false, std::memory_order_release);
+
+    auto alive = sfzAliveToken;
+    if (sfzLoadThread.joinable())
+        sfzLoadThread.join();
+
+    try {
+        sfzLoadThread = std::thread([this, sfzFile, callback = std::move(callback), alive, requestId]() mutable {
+            sfzDecodeOffMessageThread.store(true, std::memory_order_release);
+
+            std::shared_ptr<SfzBank> bank;
+            juce::String error;
+            const bool decoded = decodeSfzBank(sfzFile, bank, error, &sfzLoadProgress);
+
+            auto publish = [this, sfzFile, error, decoded, bank = std::move(bank),
+                            callback = std::move(callback), alive, requestId]() mutable {
+                if (!alive->load(std::memory_order_acquire))
+                    return;
+
+                const bool current = sfzLoadRequestId.load(std::memory_order_acquire) == requestId;
+                if (current) {
+                    if (decoded) {
+                        {
+                            std::lock_guard<std::mutex> lock(sfzManageMutex);
+                            lastSfzError.clear();
+                            sfzMissing = false;
+                        }
+                        publishSfzBank(std::move(bank));
+                        sfzActive.store(true, std::memory_order_seq_cst);
+                        state.setProperty(kSfzMissingProp, false, nullptr);
+                        sfzPathValue = sfzFile.getFullPathName();
+                        changed();
+                    } else {
+                        recordSfzFailure(sfzFile, error);
+                    }
+                }
+
+                sfzLoadProgress.store(1.0f, std::memory_order_release);
+                sfzLoadInProgress.store(false, std::memory_order_release);
+
+                if (callback)
+                    callback(current && decoded);
+            };
+
+            juce::MessageManager::callAsync(std::move(publish));
+        });
+    } catch (...) {
+        sfzLoadInProgress.store(false, std::memory_order_release);
+        sfzLoadProgress.store(0.0f, std::memory_order_release);
+        return false;
+    }
+
+    return true;
+}
+
+bool StarterInstrumentPlugin::recordSfzFailure(const juce::File& sfzFile, const juce::String& message)
+{
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        lastSfzError = message;
+        sfzMissing = true;
+    }
+
+    state.setProperty(kSfzFilePathProp, sfzFile.getFullPathName(), nullptr);
+    state.setProperty(kSfzMissingProp, true, nullptr);
+    sfzPathValue.forceUpdateOfCachedValue();
+    changed();
+    return false;
+}
+
 void StarterInstrumentPlugin::clearSfz()
 {
+    // Invalidate any async decode so it cannot publish after the clear.
+    sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel);
     sfzActive.store(false, std::memory_order_seq_cst);
     publishSfzBank(nullptr);
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        lastSfzError.clear();
+        sfzMissing = false;
+    }
+    state.setProperty(kSfzMissingProp, false, nullptr);
     if (sfzPathValue.get().isNotEmpty())
         sfzPathValue = juce::String {};
     changed();
@@ -581,7 +740,30 @@ juce::File StarterInstrumentPlugin::getLoadedSfzFile() const
     return {};
 }
 
-void StarterInstrumentPlugin::publishSfzBank(std::unique_ptr<SfzBank> newBank)
+StarterInstrumentPlugin::SfzLoadStatus StarterInstrumentPlugin::getLastSfzLoadStatus() const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    SfzLoadStatus status;
+    status.success = sfzActive.load(std::memory_order_acquire)
+                     && activeSfzBank.load(std::memory_order_acquire) != nullptr;
+    status.missing = sfzMissing;
+    status.error = lastSfzError;
+    status.path = sfzPathValue.get();
+    return status;
+}
+
+juce::String StarterInstrumentPlugin::getSfzPath() const
+{
+    return sfzPathValue.get();
+}
+
+bool StarterInstrumentPlugin::isSfzMissing() const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    return sfzMissing;
+}
+
+void StarterInstrumentPlugin::publishSfzBank(std::shared_ptr<SfzBank> newBank)
 {
     std::lock_guard<std::mutex> lock(sfzManageMutex);
 
@@ -724,6 +906,7 @@ void StarterInstrumentPlugin::resetVoicesAudioThread() noexcept
     for (auto& voice : voices)
         voice.clear();
 
+    liveVoiceCount.store(0, std::memory_order_relaxed);
     sustainPedalDown = false;
     pitchBendTarget = 0.0f;
     pitchBendSmoothed = 0.0f;
@@ -796,39 +979,23 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
 
     // Check SFZ bank first when active
     if (bank != nullptr && !bank->regions.empty()) {
-        int matchedRegion = -1;
-        for (int i = 0; i < static_cast<int>(bank->regions.size()); ++i) {
-            const auto& reg = bank->regions[static_cast<std::size_t>(i)];
-            if (clampedNote >= reg.loKey && clampedNote <= reg.hiKey
-                && vel7 >= reg.loVel && vel7 <= reg.hiVel
-                && reg.audioData.getNumSamples() > 0) {
-                matchedRegion = i;
-                break;
+        const auto& candidates = bank->keyRegions[static_cast<std::size_t>(clampedNote)];
+        lastNoteOnCandidates.store(static_cast<int>(candidates.size()), std::memory_order_relaxed);
+
+        for (const int regionIndex : candidates) {
+            if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
+                continue;
+
+            const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
+            if (reg.releaseTrigger)
+                continue;
+
+            if (vel7 >= reg.loVel && vel7 <= reg.hiVel && reg.audioData.getNumSamples() > 0) {
+                startSfzRegionVoiceAudioThread(clampedNote, clampedVel, regionIndex, bank);
             }
         }
-        if (matchedRegion >= 0) {
-            const int idx = allocateVoiceIndex(clampedNote, VoiceMode::sfzSample);
-            auto& v = voices[static_cast<std::size_t>(idx)];
-            const auto& reg = bank->regions[static_cast<std::size_t>(matchedRegion)];
 
-            v.clear();
-            v.active = true;
-            v.mode = VoiceMode::sfzSample;
-            v.midiNote = clampedNote;
-            v.velocity = clampedVel;
-            v.age = ++voiceAgeCounter;
-            v.sfzBankGen = bank->generation;
-            v.sfzRegionIndex = matchedRegion;
-            v.envStage = EnvStage::attack;
-            v.envLevel = 0.0f;
-            v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
-            v.decayCoeff = 1.0f;
-            v.sustainLevel = 1.0f;
-            v.releaseCoeff = expDecayCoeff(static_cast<double>(reg.releaseSec), currentSampleRate);
-            v.panLeft = computePanLeft(reg.pan);
-            v.panRight = computePanRight(reg.pan);
-            return;
-        }
+        return;
     }
 
     const auto mode = static_cast<VoiceMode>(std::clamp(preset, 0, kNumBuiltInPresets - 1));
@@ -850,9 +1017,12 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
     const int idx = allocateVoiceIndex(clampedNote, mode);
     auto& v = voices[static_cast<std::size_t>(idx)];
     const float prevEnv = v.active ? v.envLevel : 0.0f;
+    const bool wasActive = v.active;
 
     v.clear();
     v.active = true;
+    if (!wasActive)
+        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
     v.mode = mode;
     v.midiNote = clampedNote;
     v.velocity = clampedVel;
@@ -964,7 +1134,78 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
     }
 }
 
-void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote) noexcept
+void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
+                                                             float velocity,
+                                                             int regionIndex,
+                                                             const SfzBank* bank) noexcept
+{
+    if (bank == nullptr || regionIndex < 0
+        || regionIndex >= static_cast<int>(bank->regions.size()))
+        return;
+
+    const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
+    if (reg.audioData.getNumSamples() <= 0)
+        return;
+
+    const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
+    const int idx = allocateVoiceIndex(midiNote, VoiceMode::sfzSample);
+    auto& v = voices[static_cast<std::size_t>(idx)];
+    const bool wasActive = v.active;
+
+    v.clear();
+    v.active = true;
+    v.mode = VoiceMode::sfzSample;
+    v.midiNote = midiNote;
+    v.velocity = clampedVel;
+    v.age = ++voiceAgeCounter;
+    v.sfzBankGen = bank->generation;
+    v.sfzRegionIndex = regionIndex;
+    v.oneShot = reg.releaseTrigger;
+    v.envStage = EnvStage::attack;
+    v.envLevel = 0.0f;
+    v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
+    v.decayCoeff = 1.0f;
+    v.sustainLevel = 1.0f;
+    v.releaseCoeff = expDecayCoeff(static_cast<double>(reg.releaseSec), currentSampleRate);
+    v.panLeft = computePanLeft(reg.pan);
+    v.panRight = computePanRight(reg.pan);
+
+    if (!wasActive)
+        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+}
+
+void StarterInstrumentPlugin::startReleaseVoicesAudioThread(int midiNote, const SfzBank* bank) noexcept
+{
+    if (bank == nullptr || midiNote < 0 || midiNote > 127)
+        return;
+
+    const int vel7 = std::clamp(static_cast<int>(lastNoteVelocity[static_cast<std::size_t>(midiNote)]), 1, 127);
+    const float velocity = static_cast<float>(vel7) * (1.0f / 127.0f);
+    for (const int regionIndex : bank->keyRegions[static_cast<std::size_t>(midiNote)]) {
+        if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
+            continue;
+
+        const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
+        if (reg.releaseTrigger && vel7 >= reg.loVel && vel7 <= reg.hiVel)
+            startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
+    }
+}
+
+void StarterInstrumentPlugin::markVoiceActive(Voice& voice) noexcept
+{
+    if (!voice.active)
+        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+}
+
+void StarterInstrumentPlugin::deactivateVoice(Voice& voice) noexcept
+{
+    if (voice.active) {
+        voice.active = false;
+        liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
+    }
+}
+
+void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* bank) noexcept
 {
     for (auto& v : voices) {
         if (!v.active || v.midiNote != midiNote || v.oneShot)
@@ -977,6 +1218,9 @@ void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote) noexcept
             v.envStage = EnvStage::release;
         }
     }
+
+    if (!sustainPedalDown)
+        startReleaseVoicesAudioThread(midiNote, bank);
 }
 
 void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& msg,
@@ -984,9 +1228,12 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
                                                            const SfzBank* bank) noexcept
 {
     if (msg.isNoteOn()) {
+        lastNoteVelocity[static_cast<std::size_t>(std::clamp(msg.getNoteNumber(), 0, 127))]
+            = static_cast<std::uint8_t>(std::clamp(
+                static_cast<int>(std::lround(msg.getFloatVelocity() * 127.0f)), 1, 127));
         startVoiceAudioThread(msg.getNoteNumber(), msg.getFloatVelocity(), preset, bank);
     } else if (msg.isNoteOff()) {
-        stopNoteAudioThread(msg.getNoteNumber());
+        stopNoteAudioThread(msg.getNoteNumber(), bank);
     } else if (msg.isPitchWheel()) {
         const float norm = (static_cast<float>(msg.getPitchWheelValue()) - 8192.0f) * (1.0f / 8192.0f);
         pitchBendTarget = std::clamp(norm, -1.0f, 1.0f) * 2.0f;
@@ -1033,7 +1280,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
     // Advance ADSR envelope
     switch (v.envStage) {
         case EnvStage::idle:
-            v.active = false;
+            deactivateVoice(v);
             return;
         case EnvStage::attack:
             v.envLevel += v.attackRate;
@@ -1048,7 +1295,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 if (v.envLevel < 1.0e-4f) {
                     v.envLevel = 0.0f;
                     v.envStage = EnvStage::idle;
-                    v.active = false;
+                    deactivateVoice(v);
                     return;
                 }
             } else if (std::abs(v.envLevel - v.sustainLevel) < 1.0e-4f) {
@@ -1060,7 +1307,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             if (v.sustainLevel <= 1.0e-5f) {
                 v.envLevel = 0.0f;
                 v.envStage = EnvStage::idle;
-                v.active = false;
+                deactivateVoice(v);
                 return;
             }
             break;
@@ -1069,7 +1316,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             if (v.envLevel < 1.0e-5f) {
                 v.envLevel = 0.0f;
                 v.envStage = EnvStage::idle;
-                v.active = false;
+                deactivateVoice(v);
                 return;
             }
             break;
@@ -1340,14 +1587,14 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 || v.sfzBankGen != bank->generation
                 || v.sfzRegionIndex < 0
                 || v.sfzRegionIndex >= static_cast<int>(bank->regions.size())) {
-                v.active = false;
+                deactivateVoice(v);
                 return;
             }
 
             const auto& reg = bank->regions[static_cast<std::size_t>(v.sfzRegionIndex)];
             const int totalFrames = reg.audioData.getNumSamples();
             if (totalFrames <= 1) {
-                v.active = false;
+                deactivateVoice(v);
                 return;
             }
 
@@ -1355,7 +1602,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 if (reg.loopContinuous) {
                     v.samplePos = std::fmod(v.samplePos, static_cast<double>(totalFrames - 1));
                 } else {
-                    v.active = false;
+                    deactivateVoice(v);
                     return;
                 }
             }

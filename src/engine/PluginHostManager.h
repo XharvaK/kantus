@@ -63,8 +63,28 @@ public:
                                        const juce::PluginDescription& description,
                                        int insertIndex = -1);
 
-    /** Enables or disables Low Latency Mode, temporarily bypassing plugins whose latency exceeds maxLatencySeconds. */
+    /** Explicit marker used by resolveMasterInsertIndex so extra Channel Dynamics
+        plugins on the master can never move the pre-limiter insert point. */
+    static const juce::Identifier& getRoleProperty();
+    static juce::String getSafetyLimiterRole();
+    static bool isSafetyLimiter(const te::Plugin& plugin);
+    static void tagSafetyLimiter(te::Plugin& plugin, juce::UndoManager* um = nullptr);
+    /** Tags the last legacy Channel Dynamics safety limiter on the master. Returns the number tagged. */
+    static int tagLegacySafetyLimiter(te::Edit& edit);
+
+    /** Enables or disables Low Latency Mode, temporarily bypassing plugins whose latency exceeds maxLatencySeconds.
+        The bypass is runtime-only: the plugin state property is written with a null UndoManager and the
+        project is never marked dirty by the mode. Writes, renders, exports and freezes must call
+        suspendLowLatencyBypass first and resumeLowLatencyBypass afterwards. */
     void setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds = 0.005);
+
+    /** Temporarily re-enables every plugin bypassed by Low Latency Mode before a save or render. */
+    void suspendLowLatencyBypass(te::Edit& edit);
+
+    /** Re-applies the runtime bypass after a save or render. */
+    void resumeLowLatencyBypass();
+
+    bool isLowLatencyBypassSuspended() const noexcept { return bypassSuspended.load(std::memory_order_relaxed); }
 
     bool isLowLatencyModeEnabled() const noexcept { return lowLatencyModeEnabled.load(std::memory_order_relaxed); }
     int getBypassedPluginCount() const noexcept { return bypassedPluginCount.load(std::memory_order_relaxed); }
@@ -84,6 +104,7 @@ private:
     int resolveInsertIndex(te::AudioTrack& track, int requestedIndex, bool isInstrument) const;
     int resolveMasterInsertIndex(const te::Edit& edit, int requestedIndex) const;
     void restoreLowLatencyBypassedPlugins(te::Edit& edit);
+    static void setPluginEnabledWithoutUndo(te::Plugin& plugin, bool enabled);
 
     te::Engine& engine;
 
@@ -95,6 +116,7 @@ private:
     std::unique_ptr<ScannerThread> scannerThread;
 
     std::atomic<bool> lowLatencyModeEnabled { false };
+    std::atomic<bool> bypassSuspended { false };
     std::atomic<int> bypassedPluginCount { 0 };
     std::vector<BypassedPluginEntry> llmBypassedPlugins;
 };

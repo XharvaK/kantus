@@ -145,9 +145,11 @@ private:
 
     void beginLcdEdit(LcdEditTarget target);
     void commitLcdEdit(bool apply);
+    void showLegacyLowLatencyNotice();
 
     void timerCallback() override;
     void onSessionMutated() override;
+    void onEditReplaced(te::Edit&) override;
 
     AudioSession& session;
     NormaLookAndFeel laf;

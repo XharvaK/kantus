@@ -11,12 +11,14 @@
 #include "tests/CycleTakeSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
+#include "tests/W0SelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cmath>
+#include <array>
 #include <cstdio>
 #include <cstring>
 
@@ -133,6 +135,68 @@ bool isBufferExactSilence(const juce::AudioBuffer<float>& buf) noexcept
         }
     }
     return true;
+}
+
+int runFlexProbe()
+{
+    writeConsoleLine("Kantus Flex Probe");
+    writeConsoleLine("=================");
+
+    te::Engine engine("Kantus Flex Probe");
+    const auto modes = te::TimeStretcher::getPossibleModes(engine, true);
+    writeConsoleLine("Available modes: " + juce::String(modes.size()));
+    for (const auto& mode : modes)
+        writeConsoleLine("  " + mode);
+
+    const auto defaultName = te::TimeStretcher::getNameOfMode(te::TimeStretcher::defaultMode);
+    writeConsoleLine("Default mode: " + defaultName);
+
+    bool allRendered = true;
+    for (const float ratio : { 0.75f, 1.25f }) {
+        te::TimeStretcher stretcher;
+        stretcher.initialise(48000.0, 256, 2, te::TimeStretcher::defaultMode, {}, false);
+        if (!stretcher.isInitialised()) {
+            writeConsoleLine("  ratio " + juce::String(ratio, 2) + ": backend unavailable");
+            allRendered = false;
+            continue;
+        }
+
+        stretcher.setSpeedAndPitch(ratio, 0.0f);
+        std::array<float, 256> inLeft {};
+        std::array<float, 256> inRight {};
+        std::array<float, 256> outLeft {};
+        std::array<float, 256> outRight {};
+        float* inChannels[2] { inLeft.data(), inRight.data() };
+        float* outChannels[2] { outLeft.data(), outRight.data() };
+
+        double phase = 0.0;
+        double energy = 0.0;
+        for (int block = 0; block < 96; ++block) {
+            for (int i = 0; i < 256; ++i) {
+                const float value = 0.25f * static_cast<float>(
+                    std::sin(juce::MathConstants<double>::twoPi * 440.0 * phase / 48000.0));
+                inLeft[static_cast<std::size_t>(i)] = value;
+                inRight[static_cast<std::size_t>(i)] = value;
+                phase += 1.0;
+            }
+
+            stretcher.processData(inChannels, 256, outChannels);
+            for (int i = 0; i < 256; ++i)
+                energy += std::abs(outLeft[static_cast<std::size_t>(i)])
+                          + std::abs(outRight[static_cast<std::size_t>(i)]);
+        }
+
+        const int latency = stretcher.getLatencySamples();
+        const bool ok = energy > 1.0;
+        if (!ok)
+            allRendered = false;
+        writeConsoleLine("  ratio " + juce::String(ratio, 2)
+                         + ": latency " + juce::String(latency) + " samples, energy "
+                         + juce::String(energy, 2) + (ok ? " (ok)" : " (silent)"));
+    }
+
+    writeConsoleLine(allRendered ? "Flex probe passed." : "Flex probe failed.");
+    return allRendered ? 0 : 1;
 }
 
 int runHeadlessSelfTest()
@@ -342,6 +406,9 @@ int runHeadlessSelfTest()
     // 6. Session safety: autosave, atomic writes, recovery, dirty state, undo depth
     kantus::tests::runSessionSafetySelfTests(session, tempDir.getChildFile("SessionSafety"), check);
 
+    // 6b. W0 hotfix wave suite
+    kantus::tests::runW0SelfTests(session, tempDir.getChildFile("W0"), check);
+
     tempDir.deleteRecursively();
 
     // 7. Tempo and time signature map (new file: src/tests/TempoSelfTests.cpp)
@@ -383,6 +450,13 @@ public:
 
         if (args.contains("--self-test")) {
             const int code = runHeadlessSelfTest();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--flex-probe")) {
+            const int code = runFlexProbe();
             setApplicationReturnValue(code);
             quit();
             return;

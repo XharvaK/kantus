@@ -4,6 +4,9 @@
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "engine/LowLatencyMigration.h"
+#include "engine/AudioDeviceSettings.h"
+
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -18,7 +21,8 @@ class SessionSafety;
 
 /** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback,
-                           private te::TransportControl::Listener {
+                           private te::TransportControl::Listener,
+                           private juce::ChangeListener {
 public:
     class Listener {
     public:
@@ -66,6 +70,20 @@ public:
     /** Enumerates all audio/MIDI devices without opening any live audio stream. */
     static juce::String probeDevicesSilently();
 
+    /** Consumes the one-time notice that the saved audio device was unavailable. */
+    bool consumeAudioFallbackNotice() noexcept
+    {
+        return audioFallbackNoticePending.exchange(false, std::memory_order_acq_rel);
+    }
+
+    /** Requested versus actual buffer and sample rate from the last device open. */
+    juce::String getAudioDeviceReport() const { return audioDeviceReport; }
+
+    /** Argument-bearing audio commands used by agents and tests. */
+    bool applyAudioCommand(const juce::String& commandId,
+                           const juce::StringPairArray& arguments,
+                           juce::String* error = nullptr);
+
     /** Concise single-line hardware status for the Control Bar pill. */
     juce::String getActiveDeviceSummary() const;
 
@@ -96,6 +114,14 @@ public:
     bool isMetronomeEnabled() const;
     bool isCountInEnabled() const;
     bool isLowLatencyEnabled() const noexcept { return lowLatencyEnabled.load(std::memory_order_relaxed); }
+
+    /** A one-time migration notice for projects saved with Low Latency bypasses. */
+    const LowLatencyMigration::Notice& getLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice; }
+    bool hasLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice.shouldShow(); }
+    /** Re-enables every plugin in the migration notice as one undo step and marks the project fixed. */
+    bool reEnableLegacyLowLatencyPlugins();
+    /** Keeps the current plugin states and remembers that the notice was handled. */
+    void dismissLegacyLowLatencyNotice();
 
     double getBpm() const;
     void getTimeSignature(int& numerator, int& denominator) const;
@@ -132,6 +158,8 @@ public:
 private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
+    bool applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error);
+    void persistAudioDeviceSetup();
     void seedStarterProject();
     void attachMasterLevelClient();
     void detachMasterLevelClient();
@@ -142,6 +170,11 @@ private:
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
+
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    void attachUndoRevisionListener();
+    void detachUndoRevisionListener();
+    juce::String makeUndoSignature() const;
 
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
@@ -154,6 +187,7 @@ private:
 
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
+    bool deviceManagerListenerRegistered = false;
     bool wasLoopingOnRecordStart = false;
     bool ingestingRecording = false;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
@@ -165,6 +199,10 @@ private:
     mutable std::atomic<float> lastMasterPeakR { 0.0f };
 
     std::atomic<bool> lowLatencyEnabled { false };
+    LowLatencyMigration::Notice legacyLowLatencyNotice;
+    juce::String lastUndoSignature;
+    juce::String audioDeviceReport;
+    std::atomic<bool> audioFallbackNoticePending { false };
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };

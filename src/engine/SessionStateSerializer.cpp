@@ -2,6 +2,7 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
@@ -37,6 +38,9 @@ juce::var serializePluginSummary(te::Plugin& plugin, int slotIndex)
     obj->setProperty("enabled", plugin.isEnabled());
     obj->setProperty("isSynth", plugin.isSynth());
     obj->setProperty("latencySeconds", plugin.getLatencySeconds());
+    const auto role = plugin.state.getProperty(PluginHostManager::getRoleProperty()).toString();
+    if (role.isNotEmpty())
+        obj->setProperty("role", role);
 
     if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(&plugin)) {
         const int presetIdx = starter->getPreset();
@@ -45,12 +49,19 @@ juce::var serializePluginSummary(te::Plugin& plugin, int slotIndex)
         if (presetIdx >= 0 && presetIdx < presetNames.size())
             obj->setProperty("presetName", presetNames[presetIdx]);
         obj->setProperty("sfzLoaded", starter->isSfzLoaded());
+        obj->setProperty("sfzPath", starter->getSfzPath());
+        obj->setProperty("sfzMissing", starter->isSfzMissing());
     } else if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin)) {
         obj->setProperty("gateEnabled", dyn->isGateEnabled());
         obj->setProperty("compEnabled", dyn->isCompEnabled());
         obj->setProperty("limiterEnabled", dyn->isLimiterEnabled());
         obj->setProperty("ceilingDb", static_cast<double>(dyn->getCeilingDb()));
         obj->setProperty("gainReductionDb", static_cast<double>(dyn->getGainReductionDb()));
+    } else if (auto* limiter = dynamic_cast<MasterLimiterPlugin*>(&plugin)) {
+        obj->setProperty("ceilingDb", static_cast<double>(limiter->getCeilingDb()));
+        obj->setProperty("lookaheadMs", static_cast<double>(limiter->getLookaheadMs()));
+        obj->setProperty("releaseMs", static_cast<double>(limiter->getReleaseMs()));
+        obj->setProperty("gainReductionDb", static_cast<double>(limiter->getGainReductionDb()));
     } else if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin)) {
         obj->setProperty("gainDb", static_cast<double>(util->getGainDb()));
         obj->setProperty("width", static_cast<double>(util->getWidth()));

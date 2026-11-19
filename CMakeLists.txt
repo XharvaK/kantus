@@ -33,16 +33,24 @@ target_sources(Kantus
         src/dsp/ChannelEqProcessor.cpp
         src/dsp/ChannelDynamicsProcessor.h
         src/dsp/ChannelDynamicsProcessor.cpp
+        src/dsp/MasterLimiterProcessor.h
+        src/dsp/MasterLimiterProcessor.cpp
         src/dsp/UtilityTunerProcessor.h
         src/dsp/UtilityTunerProcessor.cpp
         src/dsp/StarterInstrumentPlugin.h
         src/dsp/StarterInstrumentPlugin.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
+        src/engine/AudioDeviceSettings.h
+        src/engine/AudioDeviceSettings.cpp
         src/engine/CycleController.h
         src/engine/CycleController.cpp
         src/engine/CycleStripModel.h
         src/engine/CycleStripModel.cpp
+        src/engine/LowLatencyMigration.h
+        src/engine/LowLatencyMigration.cpp
+        src/engine/LibraryCatalog.h
+        src/engine/LibraryCatalog.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
@@ -95,11 +103,14 @@ target_sources(Kantus
         src/tests/CommandWiringSelfTests.cpp
         src/tests/CycleTakeSelfTests.h
         src/tests/CycleTakeSelfTests.cpp
+        src/tests/W0SelfTests.h
+        src/tests/W0SelfTests.cpp
 )
 
 target_include_directories(Kantus
     PRIVATE
         src
+        third_party
         third_party/asio/common
 )
 
@@ -107,6 +118,9 @@ target_compile_features(Kantus PRIVATE cxx_std_20)
 
 target_compile_definitions(Kantus
     PRIVATE
+        TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1
+        TRACKTION_BUILD_RUBBERBAND=1
+        TRACKTION_ENABLE_TIMESTRETCH_SIGNALSMITH=1
         JUCE_DIRECT2D=1
         JUCE_ASIO=1
         JUCE_ASIO_USE_EXTERNAL_SDK=1

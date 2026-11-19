@@ -370,6 +370,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Insert the built-in Channel EQ on the selected track."));
     add(makeCommand("kantus.mix.insertDynamics", "Insert Channel Dynamics", "Mix",
                     "Insert the built-in Channel Dynamics on the selected track."));
+    add(makeCommand("kantus.mix.insertMasterLimiter", "Insert Master Limiter", "Mix",
+                    "Insert the built-in lookahead Master Limiter on the master bus."));
     add(makeCommand("kantus.mix.insertTuner", "Insert Utility Tuner", "Mix",
                     "Insert the built-in Utility Tuner on the selected track."));
     add(makeCommand("kantus.mix.scanVst3", "Scan VST3 Plugins", "Mix",
@@ -402,6 +404,15 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Detach the Piano Roll into its own window.", { ctrlKey('4') }));
     add(makeCommand("kantus.window.audioMidiSettings", "Audio & MIDI Settings", "Window",
                     "Open the audio device and MIDI input settings.", { ctrlKey(',') }));
+
+    // Audio device. Argument bearing commands also run headless through
+    // AudioSession::applyAudioCommand.
+    add(makeCommand("kantus.audio.setDevice", "Set Audio Device", "Audio",
+                    "Select an audio device type, input and output. Arguments: type, input, output."));
+    add(makeCommand("kantus.audio.setSampleRate", "Set Sample Rate", "Audio",
+                    "Set the audio sample rate. Arguments: sampleRate."));
+    add(makeCommand("kantus.audio.setBufferSize", "Set Buffer Size", "Audio",
+                    "Set the audio buffer size in samples. Arguments: bufferSize."));
 
     // Help
     add(makeCommand("kantus.help.keyboardShortcuts", "Keyboard Shortcuts", "Help",

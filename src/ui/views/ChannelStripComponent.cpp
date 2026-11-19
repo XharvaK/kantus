@@ -3,6 +3,7 @@
 #include "ui/KantusKnob.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
@@ -1776,19 +1777,51 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                            const auto file = chooser.getResult();
                                            if (!file.existsAsFile() || cbTrack == nullptr)
                                                return;
-                                           safeThis->edit->getUndoManager().beginNewTransaction("Load SFZ Instrument");
+
                                            auto* cur = safeThis->findTrackInstrument();
                                            auto* starterInst = dynamic_cast<StarterInstrumentPlugin*>(cur);
+                                           bool insertedInstrument = false;
                                            if (starterInst == nullptr) {
                                                if (cur != nullptr)
                                                    cur->deleteFromParent();
                                                auto inserted = safeThis->pluginHost.insertBuiltInOnTrack(*cbTrack, StarterInstrumentPlugin::xmlTypeName, 0);
                                                starterInst = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
+                                               insertedInstrument = starterInst != nullptr;
                                            }
-                                           if (starterInst != nullptr)
-                                               starterInst->loadSfzFile(file);
-                                           safeThis->refreshFromTrack();
-                                           safeThis->notifyListChanged();
+
+                                           if (starterInst != nullptr) {
+                                               juce::Component::SafePointer<ChannelStripComponent> asyncSafe(safeThis);
+                                               const bool started = starterInst->loadSfzFileAsync(
+                                                   file,
+                                                   [asyncSafe, insertedInstrument](bool loaded) {
+                                                       if (asyncSafe == nullptr)
+                                                           return;
+
+                                                       if (!loaded) {
+                                                           juce::String error = "The SFZ instrument could not be loaded.";
+                                                           if (auto* inst = dynamic_cast<StarterInstrumentPlugin*>(asyncSafe->findTrackInstrument()))
+                                                               error = inst->getLastSfzLoadStatus().error;
+                                                           if (insertedInstrument) {
+                                                               if (auto* inst = asyncSafe->findTrackInstrument())
+                                                                   inst->deleteFromParent();
+                                                           }
+                                                           juce::AlertWindow::showAsync(
+                                                               juce::MessageBoxOptions()
+                                                                   .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                                   .withTitle("Missing content")
+                                                                   .withMessage(error)
+                                                                   .withButton("OK", 1),
+                                                               nullptr);
+                                                       }
+
+                                                       asyncSafe->refreshFromTrack();
+                                                       asyncSafe->notifyListChanged();
+                                                   });
+                                               juce::ignoreUnused(started);
+                                           } else {
+                                               safeThis->refreshFromTrack();
+                                               safeThis->notifyListChanged();
+                                           }
                                        });
                                    return;
                                }
@@ -1923,12 +1956,16 @@ void ChannelStripComponent::showAddFxMenu()
     menu.addItem(10, existingEq != nullptr ? "Channel EQ (Open)" : "Channel EQ", true, existingEq != nullptr);
     menu.addItem(11, existingDyn != nullptr ? "Compressor / Gate (Open)" : "Compressor / Gate", true, existingDyn != nullptr);
     menu.addItem(12, existingUtil != nullptr ? "Utility & Tuner (Open)" : "Utility & Tuner", true, existingUtil != nullptr);
+    if (masterStrip)
+        menu.addItem(13, "Master Limiter", true, false);
 
     if (existingEq != nullptr || existingDyn != nullptr || existingUtil != nullptr) {
         juce::PopupMenu anotherMenu;
         anotherMenu.addItem(20, "Channel EQ");
         anotherMenu.addItem(21, "Compressor / Gate");
         anotherMenu.addItem(22, "Utility & Tuner");
+        if (masterStrip)
+            anotherMenu.addItem(23, "Master Limiter");
         menu.addSubMenu("Add Another...", anotherMenu);
     }
 
@@ -2020,6 +2057,8 @@ void ChannelStripComponent::showAddFxMenu()
                                insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
                            else if (result == 12 || result == 22)
                                insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
+                           else if (result == 13 || result == 23)
+                               insertBuiltIn(MasterLimiterPlugin::xmlTypeName);
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                if (safeThis->masterStrip) {
@@ -2028,6 +2067,11 @@ void ChannelStripComponent::showAddFxMenu()
                                    inserted = safeThis->pluginHost.insertVst3OnTrack(
                                        *safeTrack, desc, safeThis->getPreFaderInsertIndex()).get();
                                }
+                           }
+
+                           if (inserted != nullptr && safeThis->masterStrip
+                               && dynamic_cast<MasterLimiterPlugin*>(inserted) != nullptr) {
+                               PluginHostManager::tagSafetyLimiter(*inserted);
                            }
 
                            safeThis->refreshFromTrack();
@@ -2429,6 +2473,10 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
             if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(inst)) {
                 if (starter->isSfzLoaded())
                     return starter->getLoadedSfzFile().getFileNameWithoutExtension();
+                if (starter->isSfzMissing()) {
+                    const juce::File missing(starter->getSfzPath());
+                    return "Missing: " + missing.getFileName();
+                }
                 const auto presets = StarterInstrumentPlugin::getPresetNames();
                 const int idx = starter->getPreset();
                 if (idx >= 0 && idx < presets.size())

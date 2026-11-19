@@ -2,9 +2,11 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
+#include "engine/LibraryCatalog.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TakeController.h"
@@ -36,14 +38,6 @@ int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
 }
-
-constexpr const char* kLibraryPatchNames[5] = {
-    "Bright Vocal (PodMic)",
-    "Warm Lead Vocal",
-    "Podcast Dry Chain",
-    "Classic Electric Piano",
-    "Studio Grand (SFZ)"
-};
 
 void enableDarkTitleBarOnWindow(juce::Component& window)
 {
@@ -261,7 +255,7 @@ public:
         area.removeFromTop(px(norma::core::space::s8));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText("Windows vocal and MIDI workstation\nBuilt on JUCE 8, Tracktion Engine and the Norma design system",
+        g.drawFittedText("Windows vocal and MIDI workstation\nBuilt on JUCE 9.0.5, Tracktion Engine and the Norma design system",
                          area, juce::Justification::topLeft, 3);
     }
 
@@ -690,6 +684,16 @@ void MainComponent::setupCommands()
     bind("kantus.mix.insertTuner",
          [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Insert Utility Tuner"); },
          selectedTrackEnabled);
+    bind("kantus.mix.insertMasterLimiter",
+         [this] {
+             auto& edit = session.getEdit();
+             auto inserted = session.getPluginHostManager().insertBuiltInOnMaster(
+                 edit, MasterLimiterPlugin::xmlTypeName);
+             if (inserted != nullptr)
+                 PluginHostManager::tagSafetyLimiter(*inserted);
+             syncFromSession();
+             repaint();
+         });
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
 
     // View
@@ -726,6 +730,9 @@ void MainComponent::setupCommands()
     bind("kantus.window.mixerPopOut", [this] { popOutMixerWindow(); });
     bind("kantus.window.pianoRollPopOut", [this] { popOutPianoRollWindow(); });
     bind("kantus.window.audioMidiSettings", [this] { openAudioMidiSettings(); });
+    bind("kantus.audio.setDevice", [this] { openAudioMidiSettings(); });
+    bind("kantus.audio.setSampleRate", [this] { openAudioMidiSettings(); });
+    bind("kantus.audio.setBufferSize", [this] { openAudioMidiSettings(); });
 
     // Help
     bind("kantus.help.keyboardShortcuts", [this] { showKeyboardShortcutsWindow(); });
@@ -1141,7 +1148,12 @@ void MainComponent::applyLibraryPatch(int patchIndex)
         }
         if (starter != nullptr) {
             starter->clearSfz();
-            starter->setPreset(selectedPatchIndex == 3 ? 0 : 1);
+            const auto& catalog = getLibraryPatchCatalog();
+            const int preset = (selectedPatchIndex >= 0
+                                && selectedPatchIndex < static_cast<int>(catalog.size()))
+                                   ? catalog[static_cast<std::size_t>(selectedPatchIndex)].starterPreset
+                                   : 1;
+            starter->setPreset(preset);
         }
     }
 
@@ -1155,7 +1167,7 @@ void MainComponent::updateLibraryFilter()
     visibleLibraryPatches.clear();
 
     for (int i = 0; i < kNumLibraryPatches; ++i) {
-        const juce::String name(kLibraryPatchNames[i]);
+        const juce::String name(getLibraryPatchCatalog()[static_cast<std::size_t>(i)].name);
         if (query.isEmpty() || name.toLowerCase().contains(query))
             visibleLibraryPatches.push_back(i);
     }
@@ -1685,7 +1697,24 @@ void MainComponent::exportWavInteractive()
                 return;
             if (!target.hasFileExtension(".wav"))
                 target = target.withFileExtension(".wav");
-            safeThis->session.getProjectController().exportWav(target);
+
+            auto& controller = safeThis->session.getProjectController();
+            ProjectController::ExportOptions options;
+            options.range = controller.getDefaultExportRange();
+            juce::Component::SafePointer<MainComponent> asyncSafe(safeThis);
+            controller.exportWavAsync(target, options,
+                                     [asyncSafe](const ProjectController::ExportResult& result) {
+                                         if (asyncSafe == nullptr || result.success
+                                             || result.error == "Cancelled")
+                                             return;
+                                         juce::AlertWindow::showAsync(
+                                             juce::MessageBoxOptions()
+                                                 .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                 .withTitle("Export failed")
+                                                 .withMessage(result.error)
+                                                 .withButton("OK", 1),
+                                             nullptr);
+                                     });
         });
 }
 
@@ -1775,6 +1804,43 @@ void MainComponent::onSessionMutated()
     repaint(controlBarBounds);
     if (arrangeView != nullptr)
         arrangeView->repaint();
+}
+
+void MainComponent::onEditReplaced(te::Edit&)
+{
+    syncFromSession();
+    showLegacyLowLatencyNotice();
+}
+
+void MainComponent::showLegacyLowLatencyNotice()
+{
+    if (!session.hasLegacyLowLatencyNotice() || headlessDialogMode)
+        return;
+
+    auto& notice = session.getLegacyLowLatencyNotice();
+    juce::StringArray names;
+    for (const auto& name : notice.pluginNames)
+        names.add(name);
+    const auto message = "These plugins were saved bypassed. Low Latency mode may have caused this.\n\n"
+                         + names.joinIntoString("\n")
+                         + "\n\nRe-enable All restores them as one undo step.";
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::AlertWindow::showAsync(
+        juce::MessageBoxOptions()
+            .withIconType(juce::MessageBoxIconType::WarningIcon)
+            .withTitle("Plugins saved bypassed")
+            .withMessage(message)
+            .withButton("Re-enable All", 1)
+            .withButton("Keep", 0),
+        [safeThis](int result) {
+            if (safeThis == nullptr)
+                return;
+            if (result == 1)
+                safeThis->session.reEnableLegacyLowLatencyPlugins();
+            else
+                safeThis->session.dismissLegacyLowLatencyNotice();
+        });
 }
 
 void MainComponent::toggleLibraryPane()
@@ -2498,8 +2564,6 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     g.drawText("CHANNEL & SYNTH PATCHES", section, juce::Justification::centredLeft);
     inner.removeFromTop(px(norma::core::space::s4));
 
-    static constexpr bool kPatchIsInstrument[kNumLibraryPatches] = { false, false, false, true, true };
-
     if (visibleLibraryPatches.empty()) {
         auto empty = inner.reduced(px(norma::core::space::s4), 0);
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -2538,19 +2602,20 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        g.setColour(NormaLookAndFeel::colour(kPatchIsInstrument[patchIndex] ? d.track_midi : d.track_audio));
+        const bool patchIsInstrument = getLibraryPatchCatalog()[static_cast<std::size_t>(patchIndex)].isInstrument;
+        g.setColour(NormaLookAndFeel::colour(patchIsInstrument ? d.track_midi : d.track_audio));
         g.fillEllipse(dotRect);
 
         g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText(kLibraryPatchNames[patchIndex],
+        g.drawFittedText(getLibraryPatchCatalog()[static_cast<std::size_t>(patchIndex)].name,
                          row.reduced(px(norma::core::space::s20), 0),
                          juce::Justification::centredLeft,
                          1);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(kPatchIsInstrument[patchIndex] ? "INST" : "AUDIO",
+        g.drawText(patchIsInstrument ? "INST" : "AUDIO",
                    row.reduced(px(norma::core::space::s8), 0),
                    juce::Justification::centredRight);
     }
@@ -2710,6 +2775,16 @@ void MainComponent::commitLcdEdit(bool apply)
 }
 
 void MainComponent::timerCallback(){
+    if (!headlessDialogMode && session.consumeAudioFallbackNotice()) {
+        juce::AlertWindow::showAsync(
+            juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::WarningIcon)
+                .withTitle("Audio device")
+                .withMessage("The saved audio device was unavailable. Kantus fell back to the system default.")
+                .withButton("OK", 1),
+            nullptr);
+    }
+
     // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
     const auto nowMs = juce::Time::currentTimeMillis();
     if (nowMs - lastSafetyTickMs >= 1000) {
@@ -3006,12 +3081,27 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 bool MainComponent::renderToPng(const juce::File& outFile, int width, int height, float scale)
 {
     const float safeScale = juce::jlimit(1.0f, 4.0f, scale);
-    const int imageWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(width) * safeScale)));
-    const int imageHeight = std::max(1, static_cast<int>(std::lround(static_cast<float>(height) * safeScale)));
+    const bool hasPeer = getPeer() != nullptr;
 
-    setBounds(0, 0, width, height);
-    resized();
-    syncFromSession();
+    const auto savedBounds = getBounds();
+    const bool savedShowLibrary = showLibrary;
+    const bool savedShowInspector = showInspector;
+    const bool savedShowBottomPane = showBottomPane;
+    const auto savedBottomTab = activeBottomTab;
+    const int savedSelectedTrack = selectedTrackIndex;
+
+    const int renderWidth = hasPeer ? getWidth() : width;
+    const int renderHeight = hasPeer ? getHeight() : height;
+    const int imageWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(renderWidth) * safeScale)));
+    const int imageHeight = std::max(1, static_cast<int>(std::lround(static_cast<float>(renderHeight) * safeScale)));
+
+    // Never resize a live window. The offscreen harness has no peer, so it can lay
+    // the component out at the requested size and restore it afterwards.
+    if (!hasPeer) {
+        setBounds(0, 0, renderWidth, renderHeight);
+        resized();
+        syncFromSession();
+    }
 
     juce::Image img(juce::Image::ARGB, imageWidth, imageHeight, true);
     {
@@ -3019,6 +3109,17 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
         if (safeScale != 1.0f)
             g.addTransform(juce::AffineTransform::scale(safeScale));
         paintEntireComponent(g, false);
+    }
+
+    if (!hasPeer) {
+        setBounds(savedBounds);
+        showLibrary = savedShowLibrary;
+        showInspector = savedShowInspector;
+        showBottomPane = savedShowBottomPane;
+        activeBottomTab = savedBottomTab;
+        selectedTrackIndex = savedSelectedTrack;
+        updatePaneButtonStates();
+        resized();
     }
 
     if (auto parent = outFile.getParentDirectory(); parent != juce::File{})

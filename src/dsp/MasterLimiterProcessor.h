@@ -1,0 +1,99 @@
+#pragma once
+
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <atomic>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/** Kantus master bus limiter: lookahead, 4x true-peak estimate, release and
+    reported latency so Tracktion's delay compensation stays aligned. */
+class MasterLimiterPlugin final : public te::Plugin {
+public:
+    struct Params {
+        float ceilingDb = -1.0f;
+        float lookaheadMs = 2.0f;
+        float releaseMs = 80.0f;
+    };
+
+    explicit MasterLimiterPlugin(te::PluginCreationInfo info);
+    ~MasterLimiterPlugin() override;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Master Limiter"; }
+
+    juce::String getName() const override { return "Master Limiter"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "Limit"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Master Limiter Plugin"; }
+
+    int getNumOutputChannelsGivenInputs(int numInputChannels) override
+    {
+        return juce::jlimit(1, 2, numInputChannels);
+    }
+
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+
+    void initialise(const te::PluginInitialisationInfo& info) override;
+    void deinitialise() override;
+    void reset() override;
+    void applyToBuffer(const te::PluginRenderContext& fc) override;
+    double getLatencySeconds() override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    Params getParams() const noexcept;
+    void setParams(const Params& params);
+
+    float getCeilingDb() const noexcept { return ceilingDb.load(std::memory_order_relaxed); }
+    void setCeilingDb(float db);
+    float getLookaheadMs() const noexcept { return lookaheadMs.load(std::memory_order_relaxed); }
+    void setLookaheadMs(float ms);
+    float getReleaseMs() const noexcept { return releaseMs.load(std::memory_order_relaxed); }
+    void setReleaseMs(float ms);
+
+    float getGainReductionDb() const noexcept { return gainReductionDb.load(std::memory_order_relaxed); }
+
+    /** Estimates the 4x oversampled peak of an interleaved-free stereo block.
+        Public so the headless tests can verify the ceiling the same way the DSP does. */
+    static float estimateTruePeak4x(const float* left, const float* right, int numSamples);
+
+protected:
+    void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop) override;
+
+private:
+    void writeAllToValueTree(juce::UndoManager* um);
+    void loadFromValueTree(const juce::ValueTree& sourceTree);
+    void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
+    void updateLatency();
+    void clearAudioState() noexcept;
+
+    std::atomic<float> ceilingDb { -1.0f };
+    std::atomic<float> lookaheadMs { 2.0f };
+    std::atomic<float> releaseMs { 80.0f };
+    std::atomic<float> gainReductionDb { 0.0f };
+
+    double audioSampleRate = 48000.0;
+    int lookaheadSamples = 0;
+    int delayWritePos = 0;
+    float currentGain = 1.0f;
+    float releaseCoeff = 0.0f;
+
+    std::vector<float> delayLeft;
+    std::vector<float> delayRight;
+    std::vector<float> requiredGainHistory;
+    int requiredGainWritePos = 0;
+    float previousLeft = 0.0f;
+    float previousRight = 0.0f;
+
+    juce::UndoManager* undoManager = nullptr;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MasterLimiterPlugin)
+};
+
+} // namespace kantus

@@ -5,6 +5,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
+#include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
@@ -69,6 +70,19 @@ AudioSession::AudioSession(bool openHardwareDevices)
     edit = te::Edit::createSingleTrackEdit(*engine);
     edit->getTransport().addListener(this);
     projectController = std::make_unique<ProjectController>(*engine, *edit);
+    projectController->setRuntimeBypassHooks(
+        [this] {
+            if (pluginHost != nullptr && edit != nullptr)
+                pluginHost->suspendLowLatencyBypass(*edit);
+        },
+        [this] {
+            if (pluginHost != nullptr)
+                pluginHost->resumeLowLatencyBypass();
+        });
+    projectController->setDurableStateChangeCallback([this] {
+        stateRevision.fetch_add(1, std::memory_order_acq_rel);
+        listeners.call([](Listener& l) { l.onSessionMutated(); });
+    });
 
     seedStarterProject();
 
@@ -79,6 +93,8 @@ AudioSession::AudioSession(bool openHardwareDevices)
         outputLevelMeter = juceDm.getOutputLevelGetter();
         juceDm.addMidiInputDeviceCallback({}, this);
         midiCallbackRegistered = true;
+        juceDm.addChangeListener(this);
+        deviceManagerListenerRegistered = true;
 
         bindDefaultHardwareInputs();
         attachMasterLevelClient();
@@ -88,6 +104,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     // unsaved work. It also applies the 100 action undo history limit.
     edit->getUndoManager().clearUndoHistory();
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
+    attachUndoRevisionListener();
 }
 
 AudioSession::~AudioSession()
@@ -98,10 +115,14 @@ AudioSession::~AudioSession()
         auto& juceDm = getJuceDeviceManager();
         if (midiCallbackRegistered)
             juceDm.removeMidiInputDeviceCallback({}, this);
+        if (deviceManagerListenerRegistered)
+            juceDm.removeChangeListener(this);
     }
 
     inputLevelMeter = nullptr;
     outputLevelMeter = nullptr;
+
+    detachUndoRevisionListener();
 
     if (edit != nullptr) {
         edit->getTransport().removeListener(this);
@@ -136,6 +157,49 @@ void AudioSession::notifySessionMutated()
     if (sessionSafety != nullptr)
         sessionSafety->noteStateChanged();
 
+    listeners.call([](Listener& l) { l.onSessionMutated(); });
+}
+
+juce::String AudioSession::makeUndoSignature() const
+{
+    if (edit == nullptr)
+        return {};
+
+    return edit->getUndoManager().getUndoDescriptions().joinIntoString("|");
+}
+
+void AudioSession::attachUndoRevisionListener()
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getUndoManager().addChangeListener(this);
+    lastUndoSignature = makeUndoSignature();
+}
+
+void AudioSession::detachUndoRevisionListener()
+{
+    if (edit != nullptr)
+        edit->getUndoManager().removeChangeListener(this);
+
+    lastUndoSignature.clear();
+}
+
+void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
+{
+    if (source != nullptr && engine != nullptr && source == &getJuceDeviceManager()) {
+        persistAudioDeviceSetup();
+        return;
+    }
+
+    // One bump per committed undo transaction. The undo history is the document
+    // model, so undo and redo both change this signature exactly once.
+    const auto signature = makeUndoSignature();
+    if (signature == lastUndoSignature)
+        return;
+
+    lastUndoSignature = signature;
+    stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([](Listener& l) { l.onSessionMutated(); });
 }
 
@@ -409,6 +473,7 @@ void AudioSession::seedStarterProject()
                 dyn->setCompEnabled(false);
                 dyn->setLimiterEnabled(true);
                 dyn->setCeilingDb(-0.3f);
+                PluginHostManager::tagSafetyLimiter(*dyn);
             }
         }
     }
@@ -423,6 +488,8 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     if (pluginHost != nullptr && edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed))
         pluginHost->setLowLatencyMode(*edit, false);
+
+    detachUndoRevisionListener();
 
     if (edit != nullptr) {
         edit->getTransport().removeListener(this);
@@ -443,6 +510,8 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     edit = std::move(newEdit);
     edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
+    legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
+    attachUndoRevisionListener();
 
     if (hardwareDevicesOpened) {
         auto& dm = engine->getDeviceManager();
@@ -483,42 +552,45 @@ void AudioSession::applyRecordingOverlapPolicyToDevices()
 void AudioSession::configurePreferredHardware()
 {
     auto& juceDm = getJuceDeviceManager();
-    const auto& types = juceDm.getAvailableDeviceTypes();
+    const auto inventory = AudioDeviceSettings::inventoryFromManager(juceDm);
+    AudioDeviceSettings store(AudioDeviceSettings::getDefaultFile());
 
-    // Prefer ASIO when a MOTU interface is attached, falling back safely to active WASAPI/default.
-    for (auto* type : types) {
-        if (type == nullptr)
-            continue;
-        if (!type->getTypeName().containsIgnoreCase("ASIO"))
-            continue;
-
-        type->scanForDevices();
-        const auto devices = type->getDeviceNames(false);
-        for (const auto& name : devices) {
-            if (!name.containsIgnoreCase("MOTU"))
-                continue;
-
-            juceDm.setCurrentAudioDeviceType(type->getTypeName(), true);
-            auto setup = juceDm.getAudioDeviceSetup();
-            setup.inputDeviceName = name;
-            setup.outputDeviceName = name;
-            setup.useDefaultInputChannels = true;
-            setup.useDefaultOutputChannels = true;
-            setup.sampleRate = 48000.0;
-            setup.bufferSize = 64;
-
-            const auto err = juceDm.setAudioDeviceSetup(setup, true);
-            if (err.isNotEmpty()) {
-                // Retry with driver's default buffer/rate before falling back.
-                setup.sampleRate = 0.0;
-                setup.bufferSize = 0;
-                if (juceDm.setAudioDeviceSetup(setup, true).isNotEmpty()) {
-                    juceDm.setCurrentAudioDeviceType("Windows Audio", true);
-                }
-            }
-            break;
+    AudioDeviceSnapshot desired;
+    bool usedSavedSetup = false;
+    AudioDeviceSnapshot saved;
+    if (store.load(saved)) {
+        const auto reason = AudioDeviceSettings::unavailableReason(saved, inventory);
+        if (reason.isEmpty()) {
+            desired = saved;
+            usedSavedSetup = true;
+        } else {
+            audioFallbackNoticePending.store(true, std::memory_order_release);
         }
-        break;
+    } else if (AudioDeviceSettings::hasMotuDevice(inventory)) {
+        desired = AudioDeviceSettings::motuQuickPreset(inventory);
+    }
+
+    if (desired.isValid()) {
+        juce::String error;
+        if (!applyAudioDeviceSnapshot(desired, &error)) {
+            // Restore the previous system setup once, then stay on it.
+            const auto previous = juceDm.getAudioDeviceSetup();
+            const auto previousType = juceDm.getCurrentAudioDeviceType();
+            if (previousType.isNotEmpty())
+                juceDm.setCurrentAudioDeviceType(previousType, true);
+            juceDm.setAudioDeviceSetup(previous, true);
+            audioFallbackNoticePending.store(true, std::memory_order_release);
+            audioDeviceReport = error;
+        }
+    }
+
+    if (juceDm.getCurrentAudioDevice() != nullptr) {
+        const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+        if (actual.isValid())
+            store.save(actual);
+        if (!usedSavedSetup)
+            audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
+                desired.bufferSize, actual.bufferSize, desired.sampleRate, actual.sampleRate);
     }
 
     // Enable available MIDI inputs, prioritizing Launchkey/Novation.
@@ -527,9 +599,107 @@ void AudioSession::configurePreferredHardware()
         if (info.name.containsIgnoreCase("Launchkey") || info.name.containsIgnoreCase("Novation"))
             juceDm.setMidiInputDeviceEnabled(info.identifier, true);
     }
-    for (const auto& info : midiInputs) {
+    for (const auto& info : midiInputs)
         juceDm.setMidiInputDeviceEnabled(info.identifier, true);
+}
+
+bool AudioSession::applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot, juce::String* error)
+{
+    auto& juceDm = getJuceDeviceManager();
+
+    if (snapshot.deviceType.isNotEmpty())
+        juceDm.setCurrentAudioDeviceType(snapshot.deviceType, true);
+
+    auto setup = juceDm.getAudioDeviceSetup();
+    if (snapshot.inputDevice.isNotEmpty())
+        setup.inputDeviceName = snapshot.inputDevice;
+    if (snapshot.outputDevice.isNotEmpty())
+        setup.outputDeviceName = snapshot.outputDevice;
+    setup.useDefaultInputChannels = true;
+    setup.useDefaultOutputChannels = true;
+    if (snapshot.sampleRate > 0.0)
+        setup.sampleRate = snapshot.sampleRate;
+    if (snapshot.bufferSize > 0)
+        setup.bufferSize = snapshot.bufferSize;
+
+    const auto setupError = juceDm.setAudioDeviceSetup(setup, true);
+    if (setupError.isNotEmpty() || juceDm.getCurrentAudioDevice() == nullptr) {
+        if (error != nullptr)
+            *error = setupError.isNotEmpty() ? setupError : "Audio device could not be opened";
+        return false;
     }
+
+    const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+    audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
+        setup.bufferSize, actual.bufferSize, setup.sampleRate, actual.sampleRate);
+    AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+    return true;
+}
+
+void AudioSession::persistAudioDeviceSetup()
+{
+    if (!hardwareDevicesOpened || engine == nullptr)
+        return;
+
+    auto& juceDm = getJuceDeviceManager();
+    if (juceDm.getCurrentAudioDevice() == nullptr)
+        return;
+
+    const auto actual = AudioDeviceSettings::snapshotFromManager(juceDm);
+    if (actual.isValid())
+        AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+}
+
+bool AudioSession::applyAudioCommand(const juce::String& commandId,
+                                     const juce::StringPairArray& arguments,
+                                     juce::String* error)
+{
+    if (!hardwareDevicesOpened || engine == nullptr) {
+        if (error != nullptr)
+            *error = "Audio hardware is not open";
+        return false;
+    }
+
+    auto& juceDm = getJuceDeviceManager();
+    auto setup = juceDm.getAudioDeviceSetup();
+
+    if (commandId == "kantus.audio.setDevice") {
+        const auto type = arguments.getValue("type", {});
+        const auto input = arguments.getValue("input", {});
+        const auto output = arguments.getValue("output", {});
+        if (type.isNotEmpty()) {
+            juceDm.setCurrentAudioDeviceType(type, true);
+            setup = juceDm.getAudioDeviceSetup();
+        }
+        if (input.isNotEmpty())
+            setup.inputDeviceName = input;
+        if (output.isNotEmpty())
+            setup.outputDeviceName = output;
+    } else if (commandId == "kantus.audio.setSampleRate") {
+        const double rate = arguments.getValue("sampleRate", "0").getDoubleValue();
+        if (rate > 0.0)
+            setup.sampleRate = rate;
+    } else if (commandId == "kantus.audio.setBufferSize") {
+        const int size = arguments.getValue("bufferSize", "0").getIntValue();
+        if (size > 0)
+            setup.bufferSize = size;
+    } else {
+        if (error != nullptr)
+            *error = "Unknown audio command";
+        return false;
+    }
+
+    const auto setupError = juceDm.setAudioDeviceSetup(setup, true);
+    if (setupError.isNotEmpty()) {
+        if (error != nullptr)
+            *error = setupError;
+        audioFallbackNoticePending.store(true, std::memory_order_release);
+        return false;
+    }
+
+    persistAudioDeviceSetup();
+    notifySessionMutated();
+    return true;
 }
 
 juce::AudioDeviceManager& AudioSession::getJuceDeviceManager() noexcept
@@ -795,10 +965,36 @@ void AudioSession::toggleCountIn()
 
 void AudioSession::toggleLowLatencyMode()
 {
+    // kantus-freeze-guard: never call te::AudioTrack::freezeTrackAsync or
+    // te::Track::setFrozen from Kantus code. Tracktion's freeze renders
+    // synchronously on the message thread and its frozen state has a null undo
+    // manager. The real freeze lands in M2 on EditRenderer with a background job.
     const bool next = !lowLatencyEnabled.load(std::memory_order_relaxed);
     lowLatencyEnabled.store(next, std::memory_order_relaxed);
     if (pluginHost != nullptr && edit != nullptr)
         pluginHost->setLowLatencyMode(*edit, next);
+    notifySessionMutated();
+}
+
+bool AudioSession::reEnableLegacyLowLatencyPlugins()
+{
+    if (edit == nullptr || !legacyLowLatencyNotice.shouldShow())
+        return false;
+
+    const bool changed = LowLatencyMigration::reEnableAll(*edit, legacyLowLatencyNotice);
+    LowLatencyMigration::markFixed(*edit);
+    legacyLowLatencyNotice = {};
+    notifySessionMutated();
+    return changed;
+}
+
+void AudioSession::dismissLegacyLowLatencyNotice()
+{
+    if (edit == nullptr)
+        return;
+
+    LowLatencyMigration::markFixed(*edit);
+    legacyLowLatencyNotice = {};
     notifySessionMutated();
 }
 

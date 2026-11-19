@@ -5,6 +5,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
+#include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
 
 #include <algorithm>
@@ -48,6 +49,23 @@ constexpr int kDefaultFallbackBlockSize = 512;
 constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
+
+class ScopedRuntimeBypassGuard {
+public:
+    explicit ScopedRuntimeBypassGuard(const std::function<void()>& resumeFn)
+        : resume(resumeFn)
+    {
+    }
+
+    ~ScopedRuntimeBypassGuard()
+    {
+        if (resume)
+            resume();
+    }
+
+private:
+    std::function<void()> resume;
+};
 
 void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
                               juce::CachedValue<float>& cached)
@@ -312,6 +330,14 @@ void seedStarterMidiClip(te::Edit& edit, te::AudioTrack& midiTrack)
 ProjectController::ProjectController(te::Engine& engineRef, te::Edit& editRef)
     : engine(&engineRef), edit(&editRef)
 {
+}
+
+ProjectController::~ProjectController()
+{
+    exportAliveToken->store(false, std::memory_order_release);
+    exportCancelRequested.store(true, std::memory_order_release);
+    if (exportThread.joinable())
+        exportThread.join();
 }
 
 void ProjectController::setEdit(te::Edit& newEdit) noexcept
@@ -691,6 +717,7 @@ void ProjectController::resetToEmptyProject(PluginHostManager& host)
                 dyn->setCompEnabled(false);
                 dyn->setLimiterEnabled(true);
                 dyn->setCeilingDb(-0.3f);
+                PluginHostManager::tagSafetyLimiter(*dyn);
             }
         }
     }
@@ -1011,305 +1038,31 @@ bool ProjectController::isMidiTrack(const te::AudioTrack& track)
     return lower.contains("midi") || lower.contains("inst") || lower.contains("synth") || lower.contains("keys");
 }
 
-std::vector<ProjectController::LibraryPatchInfo> ProjectController::getLibraryPatches()
-{
-    return {
-        {
-            "bright-vocal-podmic",
-            "Bright Vocal (PodMic)",
-            "Vocal Chains",
-            "PodMic 95 Hz high-pass, 260 Hz mud carve, 3.5 kHz presence & 10 kHz air shelf with 3:1 compression.",
-            false
-        },
-        {
-            "warm-lead-vocal",
-            "Warm Lead Vocal",
-            "Vocal Chains",
-            "Smooth 75 Hz roll-off, rich 210 Hz body warmth, gentle 3:1 leveling and brickwall safety ceiling.",
-            false
-        },
-        {
-            "podcast-dry-chain",
-            "Podcast Dry Chain",
-            "Vocal Chains",
-            "Tight 110 Hz rumble filter, -44 dB noise gate, firm 4:1 broadcast leveling and -1.0 dB limiter.",
-            false
-        },
-        {
-            "airy-backing-vox",
-            "Airy Backing Vox",
-            "Vocal Chains",
-            "150 Hz high-pass, tucked 480 Hz pocket, shimmering 11 kHz air lift and widened stereo polish.",
-            false
-        },
-        {
-            "warm-electric-piano",
-            "Warm Electric Piano",
-            "Instruments",
-            "Classic tine electric piano with warm 140 Hz low shelf and 3.2 kHz bell articulation.",
-            true
-        },
-        {
-            "acoustic-keys",
-            "Acoustic Keys",
-            "Instruments",
-            "Balanced acoustic keys with clear upper midrange focus and controlled low-end weight.",
-            true
-        },
-        {
-            "analog-synth-pad",
-            "Analog Synth Pad",
-            "Instruments",
-            "Lush detuned analog synth pad with 100 Hz sub cleanup and silky 9 kHz top shimmer.",
-            true
-        },
-        {
-            "studio-drum-kit",
-            "Studio Drum Kit",
-            "Drum Kits",
-            "Punchy synthesized studio drum kit with 65 Hz kick weight, 4.5 kHz snap and tight bus glue.",
-            true
-        }
-    };
-}
-
-bool ProjectController::applyLibraryPatch(te::AudioTrack& track,
-                                          const juce::String& patchId,
-                                          PluginHostManager& host)
-{
-    if (edit == nullptr)
-        return false;
-
-    const auto patches = getLibraryPatches();
-    const LibraryPatchInfo* matched = nullptr;
-    for (const auto& p : patches) {
-        if (p.id.equalsIgnoreCase(patchId) || p.name.equalsIgnoreCase(patchId)) {
-            matched = &p;
-            break;
-        }
-    }
-
-    if (matched == nullptr)
-        return false;
-
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Apply Patch: " + matched->name);
-
-    auto ensureEq = [&]() -> ChannelEqPlugin* {
-        if (auto* existing = track.pluginList.findFirstPluginOfType<ChannelEqPlugin>())
-            return existing;
-        if (auto inserted = host.insertBuiltInOnTrack(track, ChannelEqPlugin::xmlTypeName))
-            return dynamic_cast<ChannelEqPlugin*>(inserted.get());
-        return nullptr;
-    };
-
-    auto ensureDyn = [&]() -> ChannelDynamicsPlugin* {
-        if (auto* existing = track.pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>())
-            return existing;
-        if (auto inserted = host.insertBuiltInOnTrack(track, ChannelDynamicsPlugin::xmlTypeName))
-            return dynamic_cast<ChannelDynamicsPlugin*>(inserted.get());
-        return nullptr;
-    };
-
-    auto ensureUtil = [&]() -> UtilityTunerPlugin* {
-        if (auto* existing = track.pluginList.findFirstPluginOfType<UtilityTunerPlugin>())
-            return existing;
-        if (auto inserted = host.insertBuiltInOnTrack(track, UtilityTunerPlugin::xmlTypeName))
-            return dynamic_cast<UtilityTunerPlugin*>(inserted.get());
-        return nullptr;
-    };
-
-    if (!matched->isInstrument) {
-        auto* eq = ensureEq();
-        auto* dyn = ensureDyn();
-        auto* util = ensureUtil();
-
-        if (matched->id == "bright-vocal-podmic") {
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 95.0f, 0.0f, 0.707f));
-                eq->setBand(2, makeBand(ChannelEqPlugin::Peak, 260.0f, -2.5f, 1.4f));
-                eq->setBand(5, makeBand(ChannelEqPlugin::Peak, 3500.0f, 2.4f, 1.1f));
-                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 10000.0f, 3.2f, 0.707f));
-            }
-            if (dyn != nullptr) {
-                ChannelDynamicsPlugin::Params p;
-                p.gateEnabled = false;
-                p.gateThresholdDb = -48.0f;
-                p.compEnabled = true;
-                p.thresholdDb = -18.0f;
-                p.ratio = 3.0f;
-                p.attackMs = 8.0f;
-                p.releaseMs = 110.0f;
-                p.makeupDb = 2.0f;
-                p.limiterEnabled = true;
-                p.ceilingDb = -1.0f;
-                dyn->setParams(p);
-            }
-            if (util != nullptr) {
-                util->setGainDb(0.0f);
-                util->setWidth(1.0f);
-                util->setMonoSum(false);
-            }
-        } else if (matched->id == "warm-lead-vocal") {
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 75.0f, 0.0f, 0.707f));
-                eq->setBand(1, makeBand(ChannelEqPlugin::Peak, 210.0f, 1.8f, 1.1f));
-                eq->setBand(4, makeBand(ChannelEqPlugin::Peak, 2400.0f, -1.0f, 1.5f));
-                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9500.0f, 1.4f, 0.707f));
-            }
-            if (dyn != nullptr) {
-                ChannelDynamicsPlugin::Params p;
-                p.gateEnabled = false;
-                p.compEnabled = true;
-                p.thresholdDb = -19.0f;
-                p.ratio = 2.8f;
-                p.attackMs = 14.0f;
-                p.releaseMs = 150.0f;
-                p.makeupDb = 1.8f;
-                p.limiterEnabled = true;
-                p.ceilingDb = -1.0f;
-                dyn->setParams(p);
-            }
-            if (util != nullptr) {
-                util->setGainDb(0.0f);
-                util->setWidth(1.0f);
-                util->setMonoSum(false);
-            }
-        } else if (matched->id == "podcast-dry-chain") {
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 110.0f, 0.0f, 0.707f));
-                eq->setBand(2, makeBand(ChannelEqPlugin::Peak, 320.0f, -2.0f, 1.4f));
-                eq->setBand(5, makeBand(ChannelEqPlugin::Peak, 3000.0f, 1.8f, 1.2f));
-                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9500.0f, 0.8f, 0.707f));
-            }
-            if (dyn != nullptr) {
-                ChannelDynamicsPlugin::Params p;
-                p.gateEnabled = true;
-                p.gateThresholdDb = -44.0f;
-                p.compEnabled = true;
-                p.thresholdDb = -22.0f;
-                p.ratio = 4.0f;
-                p.attackMs = 6.0f;
-                p.releaseMs = 95.0f;
-                p.makeupDb = 3.0f;
-                p.limiterEnabled = true;
-                p.ceilingDb = -1.0f;
-                dyn->setParams(p);
-            }
-            if (util != nullptr) {
-                util->setGainDb(0.0f);
-                util->setWidth(1.0f);
-                util->setMonoSum(true);
-            }
-        } else if (matched->id == "airy-backing-vox") {
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 150.0f, 0.0f, 0.707f));
-                eq->setBand(3, makeBand(ChannelEqPlugin::Peak, 480.0f, -2.4f, 1.3f));
-                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 11000.0f, 3.8f, 0.707f));
-            }
-            if (dyn != nullptr) {
-                ChannelDynamicsPlugin::Params p;
-                p.gateEnabled = false;
-                p.compEnabled = true;
-                p.thresholdDb = -20.0f;
-                p.ratio = 3.5f;
-                p.attackMs = 5.0f;
-                p.releaseMs = 100.0f;
-                p.makeupDb = 1.5f;
-                p.limiterEnabled = true;
-                p.ceilingDb = -1.0f;
-                dyn->setParams(p);
-            }
-            if (util != nullptr) {
-                util->setGainDb(-1.5f);
-                util->setWidth(1.35f);
-                util->setMonoSum(false);
-            }
-        }
-    } else {
-        if (!isAuxBusTrack(track))
-            track.state.setProperty(kTrackKindProp, "midi", &um);
-
-        auto* starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
-        if (starter == nullptr) {
-            if (auto inserted = host.insertBuiltInOnTrack(track, StarterInstrumentPlugin::xmlTypeName, 0))
-                starter = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
-        }
-
-        auto* eq = ensureEq();
-
-        if (matched->id == "warm-electric-piano") {
-            if (starter != nullptr) {
-                starter->clearSfz();
-                starter->setPreset(0);
-            }
-            if (eq != nullptr)
-                seedStarterKeysEq(*eq);
-        } else if (matched->id == "acoustic-keys") {
-            if (starter != nullptr) {
-                starter->clearSfz();
-                starter->setPreset(1);
-            }
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 55.0f, 0.0f, 0.707f));
-                eq->setBand(4, makeBand(ChannelEqPlugin::Peak, 2600.0f, 1.6f, 1.1f));
-                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 10500.0f, 1.2f, 0.707f));
-            }
-        } else if (matched->id == "analog-synth-pad") {
-            if (starter != nullptr) {
-                starter->clearSfz();
-                starter->setPreset(2);
-            }
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(0, makeBand(ChannelEqPlugin::LowCut, 100.0f, 0.0f, 0.707f));
-                eq->setBand(3, makeBand(ChannelEqPlugin::Peak, 650.0f, -1.5f, 1.2f));
-                eq->setBand(7, makeBand(ChannelEqPlugin::HighShelf, 9000.0f, 2.2f, 0.707f));
-            }
-        } else if (matched->id == "studio-drum-kit") {
-            if (starter != nullptr) {
-                starter->clearSfz();
-                starter->setPreset(3);
-            }
-            if (eq != nullptr) {
-                eq->resetBands();
-                eq->setBand(1, makeBand(ChannelEqPlugin::Peak, 65.0f, 2.5f, 1.1f));
-                eq->setBand(3, makeBand(ChannelEqPlugin::Peak, 420.0f, -2.0f, 1.4f));
-                eq->setBand(6, makeBand(ChannelEqPlugin::Peak, 4500.0f, 2.2f, 1.1f));
-            }
-            if (auto* dyn = ensureDyn()) {
-                ChannelDynamicsPlugin::Params p;
-                p.gateEnabled = false;
-                p.compEnabled = true;
-                p.thresholdDb = -16.0f;
-                p.ratio = 4.0f;
-                p.attackMs = 15.0f;
-                p.releaseMs = 80.0f;
-                p.makeupDb = 2.0f;
-                p.limiterEnabled = true;
-                p.ceilingDb = -0.8f;
-                dyn->setParams(p);
-            }
-        }
-    }
-
-    return true;
-}
-
 bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
 {
     return writeProjectBundle(bundleDir, true);
+}
+
+void ProjectController::setRuntimeBypassHooks(std::function<void()> suspendBypass,
+                                             std::function<void()> resumeBypass)
+{
+    suspendRuntimeBypass = std::move(suspendBypass);
+    resumeRuntimeBypass = std::move(resumeBypass);
+}
+
+void ProjectController::setDurableStateChangeCallback(std::function<void()> callback)
+{
+    durableStateChangeCallback = std::move(callback);
 }
 
 bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool markSaved)
 {
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
+
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
     if (!bundleDir.exists() && !bundleDir.createDirectory().wasOk())
         return false;
@@ -1436,6 +1189,11 @@ bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
     if (edit == nullptr || targetFile == juce::File{})
         return false;
 
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
+
+    LowLatencyMigration::markFixed(*edit);
     edit->flushState();
 
     const auto xml = edit->state.createXml();
@@ -1488,6 +1246,7 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     // Never auto-enable live monitoring on project load.
     loaded->playInStopEnabled = false;
     migrateLegacyTakeFolders(*loaded);
+    PluginHostManager::tagLegacySafetyLimiter(*loaded);
     return loaded;
 }
 
@@ -1495,6 +1254,10 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
 {
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
         return false;
+
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+    ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
     const juce::File parentDir = outWav.getParentDirectory();
     if (parentDir != juce::File{} && !parentDir.exists() && !parentDir.createDirectory().wasOk())
@@ -1555,6 +1318,208 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
     }
 
     return outWav.existsAsFile() && outWav.getSize() > 0 && task.errorMessage.isEmpty();
+}
+
+std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const
+{
+    if (edit == nullptr)
+        return std::nullopt;
+
+    const auto& transport = edit->getTransport();
+    if (!transport.looping.get())
+        return std::nullopt;
+
+    const auto loopRange = transport.getLoopRange();
+    if (loopRange.getLength() <= te::TimeDuration::fromSeconds(0.0))
+        return std::nullopt;
+
+    return loopRange;
+}
+
+ProjectController::ExportResult ProjectController::exportWav(const juce::File& outWav, const ExportOptions& options)
+{
+    auto result = performExport(outWav, options, nullptr, nullptr);
+    lastExportResult = result;
+    return result;
+}
+
+ProjectController::ExportResult ProjectController::performExport(const juce::File& outWav,
+                                                                 const ExportOptions& options,
+                                                                 std::atomic<float>* progressOut,
+                                                                 std::atomic<bool>* cancelFlag)
+{
+    ExportResult result;
+    result.bitDepth = std::clamp(options.bitDepth, 16, 32);
+
+    auto setProgress = [progressOut](float value) {
+        if (progressOut != nullptr)
+            progressOut->store(value, std::memory_order_release);
+    };
+    auto cancelled = [cancelFlag] {
+        return cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire);
+    };
+
+    if (engine == nullptr || edit == nullptr || outWav == juce::File{})
+        return result;
+
+    if (cancelled()) {
+        result.error = "Cancelled";
+        return result;
+    }
+
+    const int targetBitDepth = std::clamp(options.bitDepth, 16, 32);
+    const auto exportRange = options.range.has_value()
+                                 ? options.range
+                                 : getDefaultExportRange();
+
+    // Render a lossless intermediate, then apply gain and quantization once. This
+    // keeps normalize and dither independent of the engine's built-in 24-bit path.
+    const auto intermediate = outWav.getSiblingFile(outWav.getFileNameWithoutExtension()
+                                                    + ".kantus-export-tmp.wav");
+    intermediate.deleteFile();
+
+    setProgress(0.05f);
+    if (!exportWav(intermediate, exportRange)) {
+        intermediate.deleteFile();
+        result.error = cancelled() ? "Cancelled" : "Render failed";
+        return result;
+    }
+    setProgress(0.85f);
+
+    if (cancelled()) {
+        intermediate.deleteFile();
+        result.error = "Cancelled";
+        return result;
+    }
+
+    auto buffer = juce::AudioBuffer<float>();
+    double sourceSampleRate = 44100.0;
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(intermediate));
+        if (reader == nullptr || reader->lengthInSamples <= 0) {
+            intermediate.deleteFile();
+            result.error = "Could not read the rendered audio";
+            return result;
+        }
+
+        sourceSampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+        buffer.setSize(static_cast<int>(reader->numChannels),
+                       static_cast<int>(reader->lengthInSamples),
+                       false, true, false);
+        if (!reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true)) {
+            intermediate.deleteFile();
+            result.error = "Could not read the rendered audio";
+            return result;
+        }
+    }
+
+    intermediate.deleteFile();
+
+    const float peakBefore = buffer.getMagnitude(0, buffer.getNumSamples());
+    if (options.normalize && peakBefore > 1.0e-6f) {
+        const float ceilingDb = static_cast<float>(std::clamp(options.normalizeCeilingDb, -30.0, 0.0));
+        const float ceiling = juce::Decibels::decibelsToGain(ceilingDb);
+        const float gain = ceiling / peakBefore;
+        buffer.applyGain(gain);
+        result.normalized = true;
+    }
+
+    // TPDF dither only matters when quantising down to 16 bit PCM.
+    const bool reducedTo16 = targetBitDepth <= 16;
+    if (options.dither && reducedTo16) {
+        juce::Random random(0x4b616e74);
+        constexpr float lsb = 1.0f / 32768.0f;
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
+            auto* samples = buffer.getWritePointer(ch);
+            for (int i = 0; i < buffer.getNumSamples(); ++i) {
+                const float noise = (random.nextFloat() - random.nextFloat()) * lsb;
+                samples[i] = std::clamp(samples[i] + noise, -1.0f, 1.0f);
+            }
+        }
+        result.dithered = true;
+    }
+
+    result.peakDb = juce::Decibels::gainToDecibels(buffer.getMagnitude(0, buffer.getNumSamples()), -100.0f);
+
+    if (outWav.existsAsFile() && !outWav.deleteFile()) {
+        result.error = "Could not replace the target file";
+        return result;
+    }
+
+    auto fileStream = outWav.createOutputStream();
+    if (fileStream == nullptr || !fileStream->openedOk()) {
+        result.error = "Could not open the target file";
+        return result;
+    }
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor(stream,
+                                      juce::AudioFormatWriterOptions()
+                                          .withSampleRate(sourceSampleRate)
+                                          .withNumChannels(buffer.getNumChannels())
+                                          .withBitsPerSample(targetBitDepth));
+    if (writer == nullptr) {
+        result.error = "Could not create the WAV writer";
+        return result;
+    }
+
+    const bool written = writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+    writer.reset();
+
+    result.success = written && outWav.existsAsFile() && outWav.getSize() > 0;
+    if (!result.success)
+        result.error = "Could not write the target file";
+
+    setProgress(1.0f);
+    return result;
+}
+
+bool ProjectController::exportWavAsync(const juce::File& outWav,
+                                       const ExportOptions& options,
+                                       std::function<void(const ExportResult&)> callback)
+{
+    if (exportRunning.exchange(true, std::memory_order_acq_rel))
+        return false;
+
+    if (exportThread.joinable())
+        exportThread.join();
+
+    exportCancelRequested.store(false, std::memory_order_release);
+    exportProgress.store(0.0f, std::memory_order_release);
+    exportRanOffMessageThread.store(false, std::memory_order_release);
+
+    auto alive = exportAliveToken;
+    exportThread = std::thread([this, outWav, options, callback = std::move(callback), alive]() mutable {
+        exportRanOffMessageThread.store(
+            !juce::MessageManager::existsAndIsCurrentThread(), std::memory_order_release);
+
+        auto result = performExport(outWav, options, &exportProgress, &exportCancelRequested);
+
+        auto deliver = [this, alive, result, callback = std::move(callback)]() mutable {
+            if (!alive->load(std::memory_order_acquire))
+                return;
+
+            lastExportResult = result;
+            exportRunning.store(false, std::memory_order_release);
+            if (callback)
+                callback(result);
+        };
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+            juce::MessageManager::callAsync(std::move(deliver));
+        else
+            deliver();
+    });
+
+    return true;
+}
+
+void ProjectController::cancelExport()
+{
+    exportCancelRequested.store(true, std::memory_order_release);
 }
 
 bool ProjectController::undo()
@@ -2859,6 +2824,8 @@ bool ProjectController::setOverlapAudioMode(OverlapRecordingMode mode)
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
     settings.setProperty(kOverlapAudioProp, overlapModeToString(mode), nullptr);
+    if (durableStateChangeCallback)
+        durableStateChangeCallback();
     return true;
 }
 
@@ -2884,6 +2851,8 @@ bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
     settings.setProperty(kOverlapMidiProp, overlapModeToString(mode), nullptr);
+    if (durableStateChangeCallback)
+        durableStateChangeCallback();
     return true;
 }
 

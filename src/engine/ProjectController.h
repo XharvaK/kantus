@@ -5,6 +5,9 @@
 
 #include <memory>
 #include <optional>
+#include <functional>
+#include <atomic>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -54,14 +57,6 @@ public:
         std::vector<CompSegment> compSegments;
     };
 
-    struct LibraryPatchInfo {
-        juce::String id;
-        juce::String name;
-        juce::String category;
-        juce::String description;
-        bool isInstrument = false;
-    };
-
     struct MidiNoteData {
         int pitch = 60;
         double startBeat = 0.0;
@@ -71,7 +66,7 @@ public:
     };
 
     ProjectController(te::Engine& engine, te::Edit& edit);
-    ~ProjectController() = default;
+    ~ProjectController();
 
     ProjectController(const ProjectController&) = delete;
     ProjectController& operator=(const ProjectController&) = delete;
@@ -123,12 +118,15 @@ public:
     static bool isAuxBusTrack(const te::AudioTrack& track);
     static bool isMidiTrack(const te::AudioTrack& track);
 
-    // Library patch catalog (undoable)
-    static std::vector<LibraryPatchInfo> getLibraryPatches();
-    bool applyLibraryPatch(te::AudioTrack& track, const juce::String& patchId, PluginHostManager& host);
-
     // Project save/load & WAV bounce
     bool saveProjectBundle(const juce::File& bundleDir);
+    /** Installs runtime-only bypass hooks so every save, render and export writes a
+        project with every plugin at its saved enabled value and then restores the
+        runtime bypass. Called by AudioSession; tests may leave them empty. */
+    void setRuntimeBypassHooks(std::function<void()> suspendBypass,
+                               std::function<void()> resumeBypass);
+    /** Called after a durable but non-undoable change, so the session revision moves. */
+    void setDurableStateChangeCallback(std::function<void()> callback);
     /** Writes a bundle to disk. markSaved == false is the autosave path: the edit's
         changed status and the clip references stay untouched. */
     bool writeProjectBundle(const juce::File& bundleDir, bool markSaved);
@@ -138,6 +136,43 @@ public:
     bool writeEditStateAtomically(const juce::File& targetFile);
     std::unique_ptr<te::Edit> loadProjectBundle(const juce::File& bundleDir);
     bool exportWav(const juce::File& outWav, std::optional<te::TimeRange> range = std::nullopt);
+
+    struct ExportOptions {
+        std::optional<te::TimeRange> range;
+        int bitDepth = 24;
+        bool normalize = false;
+        double normalizeCeilingDb = -1.0;
+        bool dither = false;
+    };
+
+    struct ExportResult {
+        bool success = false;
+        int bitDepth = 24;
+        bool normalized = false;
+        bool dithered = false;
+        float peakDb = -100.0f;
+        juce::String error;
+    };
+
+    /** Exports with range, peak normalize and TPDF dither options. */
+    ExportResult exportWav(const juce::File& outWav, const ExportOptions& options);
+
+    /** Runs an export on a background thread. The callback runs on the message thread. */
+    bool exportWavAsync(const juce::File& outWav,
+                        const ExportOptions& options,
+                        std::function<void(const ExportResult&)> callback = {});
+    void cancelExport();
+    bool isExportRunning() const noexcept { return exportRunning.load(std::memory_order_acquire); }
+    float getExportProgress() const noexcept { return exportProgress.load(std::memory_order_acquire); }
+    bool didLastExportRunOffMessageThread() const noexcept
+    {
+        return exportRanOffMessageThread.load(std::memory_order_acquire);
+    }
+
+    /** Cycle range when cycle is on, otherwise no range (the whole edit). */
+    std::optional<te::TimeRange> getDefaultExportRange() const;
+
+    ExportResult getLastExportResult() const { return lastExportResult; }
 
     // Undo / Redo
     bool undo();
@@ -279,6 +314,23 @@ private:
 
     te::Engine* engine = nullptr;
     te::Edit* edit = nullptr;
+
+    std::function<void()> suspendRuntimeBypass;
+    std::function<void()> resumeRuntimeBypass;
+    std::function<void()> durableStateChangeCallback;
+
+    ExportResult lastExportResult;
+    ExportResult performExport(const juce::File& outWav,
+                               const ExportOptions& options,
+                               std::atomic<float>* progressOut,
+                               std::atomic<bool>* cancelFlag);
+
+    std::atomic<bool> exportRunning { false };
+    std::atomic<bool> exportCancelRequested { false };
+    std::atomic<float> exportProgress { 0.0f };
+    std::atomic<bool> exportRanOffMessageThread { false };
+    std::shared_ptr<std::atomic<bool>> exportAliveToken { std::make_shared<std::atomic<bool>>(true) };
+    std::thread exportThread;
 
     std::vector<CopiedClipEntry> clipClipboard;
     std::vector<MidiNoteData> midiNoteClipboard;

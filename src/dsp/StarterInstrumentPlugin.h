@@ -7,8 +7,10 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 namespace kantus {
@@ -38,9 +40,37 @@ public:
 
     // Lightweight SFZ sample loader (off-audio-thread load, lock-free swap onto audio thread)
     bool loadSfzFile(const juce::File& sfzFile);
+    /** Decodes an SFZ bank on a background thread, then publishes it on the message
+        thread. The callback runs on the message thread with the load result. */
+    bool loadSfzFileAsync(const juce::File& sfzFile, std::function<void(bool)> callback = {});
+    bool isSfzLoadInProgress() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
+    float getSfzLoadProgress() const noexcept { return sfzLoadProgress.load(std::memory_order_acquire); }
+    /** True when the last decode actually ran off the message thread. */
+    bool getLastSfzDecodeRanOffMessageThread() const noexcept
+    {
+        return sfzDecodeOffMessageThread.load(std::memory_order_acquire);
+    }
     void clearSfz();
     bool isSfzLoaded() const noexcept;
     juce::File getLoadedSfzFile() const;
+
+    struct SfzLoadStatus {
+        bool success = false;
+        bool missing = false;
+        juce::String error;
+        juce::String path;
+    };
+
+    /** Result of the last load attempt, including a missing-content flag. */
+    SfzLoadStatus getLastSfzLoadStatus() const;
+    /** The remembered SFZ path, kept even when the file is missing. */
+    juce::String getSfzPath() const;
+    bool isSfzMissing() const;
+
+    /** Number of currently active voices (message-thread test and UI readout). */
+    int getActiveVoiceCount() const noexcept { return liveVoiceCount.load(std::memory_order_relaxed); }
+    /** Region candidates examined for the last SFZ note-on. */
+    int getLastNoteOnRegionCandidates() const noexcept { return lastNoteOnCandidates.load(std::memory_order_relaxed); }
 
     // te::Plugin overrides
     juce::String getName() const override;
@@ -112,6 +142,7 @@ private:
         float attackSec = 0.004f;
         float releaseSec = 0.25f;
         bool loopContinuous = false;
+        bool releaseTrigger = false;
         double sampleRate = 44100.0;
         juce::AudioBuffer<float> audioData;
     };
@@ -120,6 +151,7 @@ private:
         std::uint32_t generation = 0;
         juce::File sourceFile;
         std::vector<SfzRegion> regions;
+        std::array<std::vector<int>, 128> keyRegions;
     };
 
     struct Voice {
@@ -174,7 +206,14 @@ private:
                                float velocity,
                                int preset,
                                const SfzBank* bank) noexcept;
-    void stopNoteAudioThread(int midiNote) noexcept;
+    void stopNoteAudioThread(int midiNote, const SfzBank* bank = nullptr) noexcept;
+    void startSfzRegionVoiceAudioThread(int midiNote,
+                                        float velocity,
+                                        int regionIndex,
+                                        const SfzBank* bank) noexcept;
+    void startReleaseVoicesAudioThread(int midiNote, const SfzBank* bank) noexcept;
+    void markVoiceActive(Voice& voice) noexcept;
+    void deactivateVoice(Voice& voice) noexcept;
     int allocateVoiceIndex(int midiNote, VoiceMode mode) noexcept;
     void renderVoiceSample(Voice& voice,
                            const SfzBank* bank,
@@ -186,7 +225,12 @@ private:
                            float& outR) noexcept;
 
     // Message-thread SFZ bank lifecycle
-    void publishSfzBank(std::unique_ptr<SfzBank> newBank);
+    bool decodeSfzBank(const juce::File& sfzFile,
+                       std::shared_ptr<SfzBank>& outBank,
+                       juce::String& error,
+                       std::atomic<float>* progress);
+    bool recordSfzFailure(const juce::File& sfzFile, const juce::String& message);
+    void publishSfzBank(std::shared_ptr<SfzBank> newBank);
     void reclaimRetiredSfzBanks();
 
     // Persistent ValueTree state
@@ -200,11 +244,22 @@ private:
     std::atomic<std::uint32_t> sfzGeneration { 0 };
     std::atomic<int> audioInFlight { 0 };
     std::atomic<bool> panicRequested { false };
+    std::atomic<int> liveVoiceCount { 0 };
+    std::atomic<int> lastNoteOnCandidates { 0 };
+    std::atomic<bool> sfzLoadInProgress { false };
+    std::atomic<float> sfzLoadProgress { 0.0f };
+    std::atomic<bool> sfzDecodeOffMessageThread { false };
+    std::atomic<std::uint32_t> sfzLoadRequestId { 0 };
+    std::array<std::uint8_t, 128> lastNoteVelocity {};
 
     // Message-thread-only SFZ ownership (never locked on audio thread)
     mutable std::mutex sfzManageMutex;
-    std::unique_ptr<SfzBank> ownedCurrentBank;
-    std::vector<std::unique_ptr<SfzBank>> retiredBanks;
+    std::shared_ptr<SfzBank> ownedCurrentBank;
+    std::vector<std::shared_ptr<SfzBank>> retiredBanks;
+    juce::String lastSfzError;
+    bool sfzMissing = false;
+    std::thread sfzLoadThread;
+    std::shared_ptr<std::atomic<bool>> sfzAliveToken { std::make_shared<std::atomic<bool>>(true) };
 
     // Audio-thread synthesis state
     std::array<Voice, kMaxVoices> voices {};

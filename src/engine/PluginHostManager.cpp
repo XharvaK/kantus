@@ -2,6 +2,7 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 
 #include <algorithm>
@@ -162,6 +163,7 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     auto& pm = eng.getPluginManager();
     pm.createBuiltInType<ChannelEqPlugin>();
     pm.createBuiltInType<ChannelDynamicsPlugin>();
+    pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
 }
 
@@ -254,6 +256,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
     // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
+    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -276,6 +279,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
+    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -299,6 +303,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
+    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -325,6 +330,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
+    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -332,17 +338,73 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
     return inserted;
 }
 
+const juce::Identifier& PluginHostManager::getRoleProperty()
+{
+    static const juce::Identifier property("kantusRole");
+    return property;
+}
+
+juce::String PluginHostManager::getSafetyLimiterRole()
+{
+    return "safetyLimiter";
+}
+
+bool PluginHostManager::isSafetyLimiter(const te::Plugin& plugin)
+{
+    return plugin.state.getProperty(getRoleProperty()).toString() == getSafetyLimiterRole();
+}
+
+void PluginHostManager::tagSafetyLimiter(te::Plugin& plugin, juce::UndoManager* um)
+{
+    // Exactly one plugin owns the safety limiter role.
+    for (auto* other : plugin.edit.getMasterPluginList().getPlugins()) {
+        if (other != nullptr && other != &plugin && isSafetyLimiter(*other))
+            other->state.removeProperty(getRoleProperty(), nullptr);
+    }
+
+    plugin.state.setProperty(getRoleProperty(), getSafetyLimiterRole(), um);
+}
+
+int PluginHostManager::tagLegacySafetyLimiter(te::Edit& edit)
+{
+    auto& masterList = edit.getMasterPluginList();
+    for (auto* plugin : masterList.getPlugins())
+        if (plugin != nullptr && isSafetyLimiter(*plugin))
+            return 0;
+
+    for (int i = masterList.size() - 1; i >= 0; --i) {
+        if (auto* plugin = masterList[i]) {
+            if (dynamic_cast<ChannelDynamicsPlugin*>(plugin) != nullptr) {
+                tagSafetyLimiter(*plugin, nullptr);
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+void PluginHostManager::setPluginEnabledWithoutUndo(te::Plugin& plugin, bool enabled)
+{
+    // Low Latency Mode is transport state, never document state. Writing the
+    // property directly keeps it out of the edit UndoManager and out of the
+    // dirty signature. Saves always suspend the bypass first.
+    plugin.state.setProperty(te::IDs::enabled, enabled || !plugin.canBeDisabled(), nullptr);
+}
+
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)
 {
     if (!enabled) {
         restoreLowLatencyBypassedPlugins(edit);
+        bypassSuspended.store(false, std::memory_order_relaxed);
         lowLatencyModeEnabled.store(false, std::memory_order_relaxed);
         bypassedPluginCount.store(0, std::memory_order_relaxed);
         return;
     }
 
     // Re-applying LLM starts from a clean restored baseline so threshold changes or new plugins are handled accurately.
-    if (lowLatencyModeEnabled.load(std::memory_order_relaxed))
+    if (lowLatencyModeEnabled.load(std::memory_order_relaxed)
+        || !llmBypassedPlugins.empty())
         restoreLowLatencyBypassedPlugins(edit);
 
     const double thresholdSeconds = std::max(0.0, maxLatencySeconds);
@@ -359,12 +421,46 @@ void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double m
                 te::SafeSelectable<te::Edit>(&edit),
                 te::SafeSelectable<te::Plugin>(plugin)
             });
-            plugin->setEnabled(false);
+            setPluginEnabledWithoutUndo(*plugin, false);
         }
     }
 
+    bypassSuspended.store(false, std::memory_order_relaxed);
     lowLatencyModeEnabled.store(true, std::memory_order_relaxed);
     bypassedPluginCount.store(static_cast<int>(llmBypassedPlugins.size()), std::memory_order_relaxed);
+}
+
+void PluginHostManager::suspendLowLatencyBypass(te::Edit& edit)
+{
+    if (!lowLatencyModeEnabled.load(std::memory_order_relaxed)
+        || bypassSuspended.load(std::memory_order_relaxed))
+        return;
+
+    for (auto& entry : llmBypassedPlugins) {
+        te::Plugin* plugin = entry.pluginRef.get();
+        if (plugin == nullptr && entry.editRef.get() == &edit && entry.pluginId.isValid()) {
+            if (auto found = te::findPluginForID(edit, entry.pluginId))
+                plugin = found.get();
+        }
+
+        if (plugin != nullptr && &plugin->edit == &edit)
+            setPluginEnabledWithoutUndo(*plugin, true);
+    }
+
+    bypassSuspended.store(true, std::memory_order_relaxed);
+}
+
+void PluginHostManager::resumeLowLatencyBypass()
+{
+    if (!bypassSuspended.load(std::memory_order_relaxed))
+        return;
+
+    for (auto& entry : llmBypassedPlugins) {
+        if (auto* plugin = entry.pluginRef.get())
+            setPluginEnabledWithoutUndo(*plugin, false);
+    }
+
+    bypassSuspended.store(false, std::memory_order_relaxed);
 }
 
 void PluginHostManager::loadCacheFromDisk()
@@ -432,7 +528,16 @@ int PluginHostManager::resolveMasterInsertIndex(const te::Edit& edit, int reques
     if (requestedIndex >= 0)
         return std::clamp(requestedIndex, 0, count);
 
-    // Insert before the last ChannelDynamicsPlugin (brickwall safety limiter) so master FX never sit post-limiter.
+    // Explicit role first: extra Channel Dynamics plugins on the master must never
+    // move the insert point away from the real safety limiter.
+    for (int i = count - 1; i >= 0; --i) {
+        if (auto* plugin = masterList[i]) {
+            if (isSafetyLimiter(*plugin))
+                return i;
+        }
+    }
+
+    // Legacy projects: the last Channel Dynamics was the safety limiter.
     for (int i = count - 1; i >= 0; --i) {
         if (dynamic_cast<ChannelDynamicsPlugin*>(masterList[i]) != nullptr)
             return i;
@@ -451,7 +556,7 @@ void PluginHostManager::restoreLowLatencyBypassedPlugins(te::Edit& edit)
         }
 
         if (plugin != nullptr && &plugin->edit == &edit)
-            plugin->setEnabled(true);
+            setPluginEnabledWithoutUndo(*plugin, true);
     }
 
     llmBypassedPlugins.clear();

@@ -3,7 +3,7 @@
 ## Stack & Licensing
 - **Language:** C++20 (MSVC Build Tools / Ninja / CMake)
 - **Audio & DAW Engine:** `Tracktion/tracktion_engine` (GPLv3+)
-- **UI & Audio/Plugin Host Framework:** JUCE 8 Direct2D backend (AGPLv3)
+- **UI & Audio/Plugin Host Framework:** JUCE 9.0.5 Direct2D backend (AGPLv3)
 - **Low-Latency Audio Driver SDK:** Steinberg ASIO SDK (`audiosdk/asio`, GPLv3)
 - **Target OS & Hardware Baseline:** Windows 11 x64, MOTU M2 (ASIO / WASAPI), RØDE PodMic, Novation Launchkey Mini Mk3
 
