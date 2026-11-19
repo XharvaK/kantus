@@ -745,6 +745,14 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
         return;
     }
 
+    // A pending count-in or punch-in is cancelled by pressing Record again.
+    if (manualCountInActive || punchGateActive) {
+        cancelRecordGates();
+        transport.stop(false, false);
+        notifySessionMutated();
+        return;
+    }
+
     wasLoopingOnRecordStart = transport.looping.get();
     const bool wasPlayingBefore = transport.isPlaying();
 
