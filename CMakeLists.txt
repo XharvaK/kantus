@@ -106,6 +106,7 @@ target_sources(Kantus
 target_include_directories(Kantus
     PRIVATE
         src
+        third_party
         third_party/asio/common
 )
 
@@ -113,6 +114,9 @@ target_compile_features(Kantus PRIVATE cxx_std_20)
 
 target_compile_definitions(Kantus
     PRIVATE
+        TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1
+        TRACKTION_BUILD_RUBBERBAND=1
+        TRACKTION_ENABLE_TIMESTRETCH_SIGNALSMITH=1
         JUCE_DIRECT2D=1
         JUCE_ASIO=1
         JUCE_ASIO_USE_EXTERNAL_SDK=1
