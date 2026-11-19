@@ -1,0 +1,1396 @@
+#include "ui/views/BuiltInPluginViews.h"
+
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/UtilityTunerProcessor.h"
+
+#include <algorithm>
+#include <cmath>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+ #include <dwmapi.h>
+#endif
+
+namespace kantus {
+
+namespace {
+
+int px(float v) noexcept
+{
+    return static_cast<int>(std::lround(v));
+}
+
+constexpr float kMinFreqHz = 20.0f;
+constexpr float kMaxFreqHz = 20000.0f;
+constexpr float kMinGainDb = -18.0f;
+constexpr float kMaxGainDb = 18.0f;
+constexpr float kMinSpectrumDb = -90.0f;
+constexpr float kMaxSpectrumDb = 0.0f;
+constexpr float kMaxGrDb = 24.0f;
+constexpr float kMaxTunerCents = 50.0f;
+constexpr float kInTuneThresholdCents = 5.0f;
+constexpr float kNearTuneThresholdCents = 20.0f;
+constexpr int kUiRefreshHz = 30;
+
+juce::String formatFrequencyHz(float hz)
+{
+    if (hz >= 1000.0f)
+        return juce::String(hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz";
+    return juce::String(hz, hz < 100.0f ? 1 : 0) + " Hz";
+}
+
+juce::String formatSignedDb(float db)
+{
+    if (std::abs(db) < 0.05f)
+        return "0.0 dB";
+    return (db > 0.0f ? "+" : "") + juce::String(db, 1) + " dB";
+}
+
+void styleTogglePill(juce::TextButton& button,
+                     const NormaLookAndFeel& laf,
+                     bool isActive,
+                     std::uint32_t activeBg,
+                     std::uint32_t activeFg)
+{
+    const auto& t = laf.theme();
+    button.setToggleState(isActive, juce::dontSendNotification);
+    button.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(activeBg));
+    button.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(activeFg));
+    button.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+}
+
+void applyDarkTitleBar(juce::Component& window)
+{
+#if JUCE_WINDOWS
+    if (auto* peer = window.getPeer()) {
+        if (auto hwnd = reinterpret_cast<HWND>(peer->getNativeHandle())) {
+            const BOOL dark = TRUE;
+            constexpr DWORD kDwmwaImmersiveDarkMode = 20;
+            constexpr DWORD kDwmwaImmersiveDarkModeLegacy = 19;
+            if (FAILED(DwmSetWindowAttribute(hwnd, kDwmwaImmersiveDarkMode, &dark, sizeof(dark))))
+                DwmSetWindowAttribute(hwnd, kDwmwaImmersiveDarkModeLegacy, &dark, sizeof(dark));
+        }
+    }
+#else
+    juce::ignoreUnused(window);
+#endif
+}
+
+class BuiltInPluginDialogWindow final : public juce::DialogWindow {
+public:
+    BuiltInPluginDialogWindow(const juce::String& title,
+                              juce::Colour background,
+                              std::function<void()> onCloseCallback)
+        : juce::DialogWindow(title, background, true, true),
+          onClose(std::move(onCloseCallback))
+    {
+    }
+
+    void closeButtonPressed() override
+    {
+        if (onClose)
+            onClose();
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::escapeKey) {
+            closeButtonPressed();
+            return true;
+        }
+        return juce::DialogWindow::keyPressed(key);
+    }
+
+private:
+    std::function<void()> onClose;
+};
+
+} // namespace
+
+//==============================================================================
+// ChannelEqEditorView
+//==============================================================================
+
+ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFeel& lookAndFeel)
+    : eqPlugin(plugin), laf(lookAndFeel)
+{
+    setLookAndFeel(&laf);
+    smoothedSpectrumDb.fill(kMinSpectrumDb);
+
+    bypassButton.setClickingTogglesState(true);
+    bypassButton.setWantsKeyboardFocus(false);
+    bypassButton.setTooltip("Enable or bypass Channel EQ");
+    bypassButton.onClick = [this] {
+        eqPlugin.setEnabled(bypassButton.getToggleState());
+        syncControlsFromSelectedBand();
+        repaint();
+    };
+    addAndMakeVisible(bypassButton);
+
+    resetButton.setWantsKeyboardFocus(false);
+    resetButton.setTooltip("Reset all 8 EQ bands to flat");
+    resetButton.onClick = [this] {
+        eqPlugin.resetBands();
+        syncControlsFromSelectedBand();
+        repaint();
+    };
+    addAndMakeVisible(resetButton);
+
+    for (int i = 0; i < kNumBands; ++i) {
+        auto& btn = bandButtons[static_cast<std::size_t>(i)];
+        btn.setButtonText(juce::String(i + 1));
+        btn.setClickingTogglesState(false);
+        btn.setWantsKeyboardFocus(false);
+        btn.setTooltip("Select EQ Band " + juce::String(i + 1));
+        btn.onClick = [this, i] { selectBand(i); };
+        addAndMakeVisible(btn);
+    }
+
+    bandEnableButton.setClickingTogglesState(true);
+    bandEnableButton.setWantsKeyboardFocus(false);
+    bandEnableButton.setTooltip("Toggle selected band on or off");
+    bandEnableButton.onClick = [this] { applyControlsToSelectedBand(); };
+    addAndMakeVisible(bandEnableButton);
+
+    bandTypeBox.addItem("Peak", 1);
+    bandTypeBox.addItem("Low Cut", 2);
+    bandTypeBox.addItem("High Cut", 3);
+    bandTypeBox.addItem("Low Shelf", 4);
+    bandTypeBox.addItem("High Shelf", 5);
+    bandTypeBox.setWantsKeyboardFocus(false);
+    bandTypeBox.setTooltip("Filter curve type");
+    bandTypeBox.onChange = [this] { applyControlsToSelectedBand(); };
+    addAndMakeVisible(bandTypeBox);
+
+    auto configureSlider = [this](juce::Slider& s,
+                                  double minVal,
+                                  double maxVal,
+                                  double step,
+                                  double defaultVal,
+                                  double skewMid,
+                                  const juce::String& tip) {
+        s.setSliderStyle(juce::Slider::LinearHorizontal);
+        s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        s.setRange(minVal, maxVal, step);
+        if (skewMid > minVal && skewMid < maxVal)
+            s.setSkewFactorFromMidPoint(skewMid);
+        s.setDoubleClickReturnValue(true, defaultVal);
+        s.setWantsKeyboardFocus(false);
+        s.setTooltip(tip);
+        s.onValueChange = [this] { applyControlsToSelectedBand(); };
+        addAndMakeVisible(s);
+    };
+
+    configureSlider(freqSlider, kMinFreqHz, kMaxFreqHz, 0.5, 1000.0, 1000.0, "Band center or cutoff frequency (Hz)");
+    configureSlider(gainSlider, kMinGainDb, kMaxGainDb, 0.1, 0.0, 0.0, "Band boost or cut (dB)");
+    configureSlider(qSlider, 0.25, 12.0, 0.01, 1.0, 1.4, "Band Q factor (scroll wheel on graph also adjusts Q)");
+
+    syncControlsFromSelectedBand();
+    setSize(px(norma::core::space::s48 * 14.0f), px(norma::core::space::s48 * 9.0f));
+    startTimerHz(kUiRefreshHz);
+}
+
+ChannelEqEditorView::~ChannelEqEditorView()
+{
+    stopTimer();
+    setLookAndFeel(nullptr);
+}
+
+void ChannelEqEditorView::selectBand(int bandIndex)
+{
+    selectedBand = std::clamp(bandIndex, 0, kNumBands - 1);
+    syncControlsFromSelectedBand();
+    repaint();
+}
+
+void ChannelEqEditorView::syncControlsFromSelectedBand()
+{
+    updatingControls = true;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    const bool eqEnabled = eqPlugin.isEnabled();
+    bypassButton.setButtonText(eqEnabled ? "Active" : "Bypassed");
+    styleTogglePill(bypassButton, laf, eqEnabled, d.meterSafe, t.solid_onFill);
+
+    for (int i = 0; i < kNumBands; ++i) {
+        auto& btn = bandButtons[static_cast<std::size_t>(i)];
+        const bool isSel = (i == selectedBand);
+        const auto band = eqPlugin.getBand(i);
+        btn.setToggleState(isSel, juce::dontSendNotification);
+        btn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+        btn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+        btn.setColour(juce::TextButton::textColourOffId,
+                      NormaLookAndFeel::colour(band.enabled ? t.text_primary : t.text_disabled));
+    }
+
+    const auto band = eqPlugin.getBand(selectedBand);
+    bandEnableButton.setButtonText(band.enabled ? "Band On" : "Band Off");
+    styleTogglePill(bandEnableButton, laf, band.enabled, t.accent_fill, t.accent_onFill);
+
+    bandTypeBox.setSelectedId(std::clamp(band.type, 0, 4) + 1, juce::dontSendNotification);
+    freqSlider.setValue(std::clamp(band.freqHz, kMinFreqHz, kMaxFreqHz), juce::dontSendNotification);
+    gainSlider.setValue(std::clamp(band.gainDb, kMinGainDb, kMaxGainDb), juce::dontSendNotification);
+    qSlider.setValue(std::clamp(band.q, 0.25f, 12.0f), juce::dontSendNotification);
+
+    const bool isCutFilter = (band.type == 1 || band.type == 2);
+    gainSlider.setEnabled(!isCutFilter);
+
+    updatingControls = false;
+}
+
+void ChannelEqEditorView::applyControlsToSelectedBand()
+{
+    if (updatingControls)
+        return;
+
+    auto band = eqPlugin.getBand(selectedBand);
+    band.enabled = bandEnableButton.getToggleState();
+    band.type = std::clamp(bandTypeBox.getSelectedId() - 1, 0, 4);
+    band.freqHz = std::clamp(static_cast<float>(freqSlider.getValue()), kMinFreqHz, kMaxFreqHz);
+    band.gainDb = std::clamp(static_cast<float>(gainSlider.getValue()), kMinGainDb, kMaxGainDb);
+    band.q = std::clamp(static_cast<float>(qSlider.getValue()), 0.25f, 12.0f);
+
+    eqPlugin.setBand(selectedBand, band);
+    syncControlsFromSelectedBand();
+    repaint();
+}
+
+float ChannelEqEditorView::freqToX(float freqHz) const noexcept
+{
+    const float clamped = std::clamp(freqHz, kMinFreqHz, kMaxFreqHz);
+    const float norm = std::log10(clamped / kMinFreqHz) / std::log10(kMaxFreqHz / kMinFreqHz);
+    const float inset = norma::core::space::s12;
+    const float left = static_cast<float>(graphBounds.getX()) + inset;
+    const float width = std::max(1.0f, static_cast<float>(graphBounds.getWidth()) - inset * 2.0f);
+    return left + norm * width;
+}
+
+float ChannelEqEditorView::xToFreq(float x) const noexcept
+{
+    const float inset = norma::core::space::s12;
+    const float left = static_cast<float>(graphBounds.getX()) + inset;
+    const float width = std::max(1.0f, static_cast<float>(graphBounds.getWidth()) - inset * 2.0f);
+    const float norm = std::clamp((x - left) / width, 0.0f, 1.0f);
+    return kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, norm);
+}
+
+float ChannelEqEditorView::dbToY(float db) const noexcept
+{
+    const float clamped = std::clamp(db, kMinGainDb, kMaxGainDb);
+    const float norm = (clamped - kMinGainDb) / (kMaxGainDb - kMinGainDb);
+    const float topInset = norma::core::space::s12;
+    const float bottomInset = norma::core::space::s20;
+    const float top = static_cast<float>(graphBounds.getY()) + topInset;
+    const float height = std::max(1.0f, static_cast<float>(graphBounds.getHeight()) - topInset - bottomInset);
+    return top + (1.0f - norm) * height;
+}
+
+float ChannelEqEditorView::yToDb(float y) const noexcept
+{
+    const float topInset = norma::core::space::s12;
+    const float bottomInset = norma::core::space::s20;
+    const float top = static_cast<float>(graphBounds.getY()) + topInset;
+    const float height = std::max(1.0f, static_cast<float>(graphBounds.getHeight()) - topInset - bottomInset);
+    const float norm = 1.0f - std::clamp((y - top) / height, 0.0f, 1.0f);
+    return kMinGainDb + norm * (kMaxGainDb - kMinGainDb);
+}
+
+int ChannelEqEditorView::hitTestBandNode(juce::Point<float> pos) const noexcept
+{
+    const float hitRadius = norma::core::size::controlSm * 0.5f;
+    int closestBand = -1;
+    float closestDistSq = hitRadius * hitRadius;
+
+    for (int i = 0; i < kNumBands; ++i) {
+        const auto band = eqPlugin.getBand(i);
+        const bool isCut = (band.type == 1 || band.type == 2);
+        const float nx = freqToX(band.freqHz);
+        const float ny = dbToY(isCut ? 0.0f : band.gainDb);
+        const float dx = pos.x - nx;
+        const float dy = pos.y - ny;
+        const float distSq = dx * dx + dy * dy;
+        if (distSq <= closestDistSq) {
+            closestDistSq = distSq;
+            closestBand = i;
+        }
+    }
+    return closestBand;
+}
+
+void ChannelEqEditorView::resized()
+{
+    const int pad12 = px(norma::core::space::s12);
+    const int gap8 = px(norma::core::space::s8);
+    const int gap6 = px(norma::core::space::s6);
+    const int gap4 = px(norma::core::space::s4);
+    const int ctrlSm = px(norma::core::size::controlSm);
+    const int rowH = px(norma::core::size::row);
+
+    auto area = getLocalBounds().reduced(pad12, gap8);
+
+    headerBounds = area.removeFromTop(rowH);
+    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
+    bypassButton.setBounds(headerBounds.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
+    headerBounds.removeFromRight(gap6);
+    const int resetW = px(norma::core::space::s48 + norma::core::space::s8);
+    resetButton.setBounds(headerBounds.removeFromRight(resetW).withSizeKeepingCentre(resetW, ctrlSm));
+
+    area.removeFromTop(gap8);
+
+    const int inspectorH = ctrlSm * 2 + gap8 * 3 + gap4;
+    inspectorCardBounds = area.removeFromBottom(inspectorH);
+    area.removeFromBottom(gap8);
+    graphBounds = area;
+
+    // Band Inspector card layout
+    auto insp = inspectorCardBounds.reduced(gap8, gap8);
+
+    auto bandRow = insp.removeFromTop(ctrlSm);
+    const int bandBtnW = std::max(ctrlSm, (bandRow.getWidth() - gap4 * (kNumBands - 1)) / kNumBands);
+    for (int i = 0; i < kNumBands; ++i) {
+        bandButtons[static_cast<std::size_t>(i)].setBounds(bandRow.removeFromLeft(bandBtnW));
+        if (i + 1 < kNumBands)
+            bandRow.removeFromLeft(gap4);
+    }
+
+    insp.removeFromTop(gap8);
+    auto paramRow = insp.removeFromTop(ctrlSm);
+
+    const int enableW = px(norma::core::space::s48 + norma::core::space::s24);
+    bandEnableButton.setBounds(paramRow.removeFromLeft(enableW));
+    paramRow.removeFromLeft(gap6);
+
+    const int typeW = px(norma::core::space::s48 * 2.0f + norma::core::space::s8);
+    bandTypeBox.setBounds(paramRow.removeFromLeft(typeW));
+    paramRow.removeFromLeft(gap8);
+
+    const int readoutW = px(norma::core::space::s48 + norma::core::space::s16);
+    const int remaining = std::max(0, paramRow.getWidth() - gap8 * 2);
+    const int colW = remaining / 3;
+
+    auto freqCol = paramRow.removeFromLeft(colW);
+    freqReadoutBounds = freqCol.removeFromRight(readoutW);
+    freqSlider.setBounds(freqCol);
+    paramRow.removeFromLeft(gap8);
+
+    auto gainCol = paramRow.removeFromLeft(colW);
+    gainReadoutBounds = gainCol.removeFromRight(readoutW);
+    gainSlider.setBounds(gainCol);
+    paramRow.removeFromLeft(gap8);
+
+    auto qCol = paramRow;
+    qReadoutBounds = qCol.removeFromRight(px(norma::core::space::s48));
+    qSlider.setBounds(qCol);
+}
+
+void ChannelEqEditorView::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+
+    // Header
+    auto titleArea = headerBounds;
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.drawText("Channel EQ", titleArea.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s16)),
+               juce::Justification::centredLeft);
+
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::label));
+    g.drawText(juce::String::fromUTF8("8-Band Parametric \xc2\xb7 Scroll node for Q"),
+               titleArea, juce::Justification::centredLeft);
+
+    // Graph Surface
+    const auto gf = graphBounds.toFloat();
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRoundedRectangle(gf, norma::core::radius::md);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.drawRoundedRectangle(gf.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::md, norma::core::border::width);
+
+    {
+        juce::Graphics::ScopedSaveState clipState(g);
+        g.reduceClipRegion(graphBounds.reduced(px(norma::core::border::width)));
+
+        // Frequency grid lines
+        static constexpr float kGridFreqs[] = { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f };
+        static constexpr const char* kGridLabels[] = { "50", "100", "200", "500", "1k", "2k", "5k", "10k" };
+
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        for (int i = 0; i < 8; ++i) {
+            const float x = freqToX(kGridFreqs[i]);
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+            g.fillRect(x, gf.getY() + norma::core::space::s4, norma::core::border::width,
+                       gf.getHeight() - norma::core::space::s20);
+
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            const auto lblRect = juce::Rectangle<int>(
+                px(x - norma::core::space::s16),
+                graphBounds.getBottom() - px(norma::core::font::lineHeight::xs + norma::core::space::s4),
+                px(norma::core::space::s32),
+                px(norma::core::font::lineHeight::xs));
+            g.drawFittedText(kGridLabels[i], lblRect, juce::Justification::centred, 1);
+        }
+
+        // Gain dB grid lines
+        static constexpr float kGridDbs[] = { 12.0f, 6.0f, 0.0f, -6.0f, -12.0f };
+        for (float db : kGridDbs) {
+            const float y = dbToY(db);
+            const bool isZero = (std::abs(db) < 0.01f);
+            g.setColour(isZero ? NormaLookAndFeel::colour(t.line_edge).withAlpha(0.45f)
+                               : NormaLookAndFeel::colour(t.line_divider));
+            g.fillRect(gf.getX() + norma::core::space::s4, y,
+                       gf.getWidth() - norma::core::space::s8, norma::core::border::width);
+
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            const auto dbLbl = juce::Rectangle<int>(
+                graphBounds.getX() + px(norma::core::space::s4),
+                px(y - norma::core::font::lineHeight::xs * 0.5f),
+                px(norma::core::space::s32),
+                px(norma::core::font::lineHeight::xs));
+            g.drawFittedText((db > 0.0f ? "+" : "") + juce::String(static_cast<int>(db)),
+                             dbLbl, juce::Justification::centredLeft, 1);
+        }
+
+        // 64-bin FFT spectrum analyzer
+        const float specBottomY = gf.getBottom() - norma::core::space::s16;
+        const float specTopY = gf.getY() + norma::core::space::s8;
+        const float specH = std::max(1.0f, specBottomY - specTopY);
+
+        juce::Path specFill;
+        juce::Path specStroke;
+        bool hasVisibleSpectrum = false;
+
+        for (int bin = 0; bin < kNumSpectrumBins; ++bin) {
+            const float frac = static_cast<float>(bin) / static_cast<float>(kNumSpectrumBins - 1);
+            const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+            const float x = freqToX(hz);
+            const float db = std::clamp(smoothedSpectrumDb[static_cast<std::size_t>(bin)], kMinSpectrumDb, kMaxSpectrumDb);
+            if (db > kMinSpectrumDb + 1.0f)
+                hasVisibleSpectrum = true;
+            const float norm = (db - kMinSpectrumDb) / (kMaxSpectrumDb - kMinSpectrumDb);
+            const float y = specBottomY - norm * specH;
+
+            if (bin == 0) {
+                specFill.startNewSubPath(x, specBottomY);
+                specFill.lineTo(x, y);
+                specStroke.startNewSubPath(x, y);
+            } else {
+                specFill.lineTo(x, y);
+                specStroke.lineTo(x, y);
+            }
+        }
+
+        if (hasVisibleSpectrum) {
+            specFill.lineTo(freqToX(kMaxFreqHz), specBottomY);
+            specFill.closeSubPath();
+            g.setColour(NormaLookAndFeel::colour(t.accent_text).withAlpha(0.14f));
+            g.fillPath(specFill);
+            g.setColour(NormaLookAndFeel::colour(t.accent_text).withAlpha(0.35f));
+            g.strokePath(specStroke, juce::PathStrokeType(norma::core::border::width));
+        }
+
+        const bool eqActive = eqPlugin.isEnabled();
+        const float zeroY = dbToY(0.0f);
+        const int numSamples = std::max(48, graphBounds.getWidth() / 3);
+
+        // Selected band individual curve highlight
+        if (eqActive && eqPlugin.getBand(selectedBand).enabled) {
+            juce::Path bandPath;
+            for (int s = 0; s <= numSamples; ++s) {
+                const float frac = static_cast<float>(s) / static_cast<float>(numSamples);
+                const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+                const float x = freqToX(hz);
+                const float y = dbToY(eqPlugin.evaluateBandMagnitudeDb(selectedBand, hz));
+                if (s == 0)
+                    bandPath.startNewSubPath(x, y);
+                else
+                    bandPath.lineTo(x, y);
+            }
+            g.setColour(NormaLookAndFeel::colour(t.line_ring).withAlpha(0.45f));
+            g.strokePath(bandPath, juce::PathStrokeType(norma::core::border::width));
+        }
+
+        // Combined EQ response curve
+
+        juce::Path curvePath;
+        juce::Path curveFill;
+        for (int s = 0; s <= numSamples; ++s) {
+            const float frac = static_cast<float>(s) / static_cast<float>(numSamples);
+            const float hz = kMinFreqHz * std::pow(kMaxFreqHz / kMinFreqHz, frac);
+            const float x = freqToX(hz);
+            const float magDb = eqActive ? eqPlugin.evaluateMagnitudeDb(hz) : 0.0f;
+            const float y = dbToY(magDb);
+
+            if (s == 0) {
+                curvePath.startNewSubPath(x, y);
+                curveFill.startNewSubPath(x, zeroY);
+                curveFill.lineTo(x, y);
+            } else {
+                curvePath.lineTo(x, y);
+                curveFill.lineTo(x, y);
+            }
+        }
+        curveFill.lineTo(freqToX(kMaxFreqHz), zeroY);
+        curveFill.closeSubPath();
+
+        const auto curveCol = NormaLookAndFeel::colour(eqActive ? t.accent_text : t.text_disabled);
+        g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_fill : t.text_disabled).withAlpha(0.20f));
+        g.fillPath(curveFill);
+        g.setColour(curveCol);
+        g.strokePath(curvePath, juce::PathStrokeType(norma::core::focus::width,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+
+        // Draggable 8-band nodes
+        const float nodeDia = norma::core::size::iconLg;
+        const float nodeRadius = nodeDia * 0.5f;
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+
+        for (int i = 0; i < kNumBands; ++i) {
+            const auto band = eqPlugin.getBand(i);
+            const bool isSel = (i == selectedBand);
+            const bool isCut = (band.type == 1 || band.type == 2);
+            const float nx = freqToX(band.freqHz);
+            const float ny = dbToY(isCut ? 0.0f : band.gainDb);
+
+            const auto nodeRect = juce::Rectangle<float>(nx - nodeRadius, ny - nodeRadius, nodeDia, nodeDia);
+
+            if (isSel) {
+                const auto ringRect = nodeRect.expanded(norma::core::space::s2);
+                g.setColour(NormaLookAndFeel::colour(t.line_ring).withAlpha(0.45f));
+                g.drawEllipse(ringRect, norma::core::focus::width);
+            }
+
+            const std::uint32_t fillToken = !band.enabled
+                                                ? t.surface_sunken
+                                                : (isSel ? t.accent_fill : t.surface_raised);
+            const std::uint32_t edgeToken = !band.enabled
+                                                ? t.line_edge
+                                                : (isSel ? t.accent_text : (eqActive ? d.track_audio : t.line_edge));
+            const std::uint32_t textToken = !band.enabled
+                                                ? t.text_disabled
+                                                : (isSel ? t.accent_onFill : t.text_primary);
+
+            g.setColour(NormaLookAndFeel::colour(fillToken));
+            g.fillEllipse(nodeRect);
+            g.setColour(NormaLookAndFeel::colour(edgeToken));
+            g.drawEllipse(nodeRect, isSel ? norma::core::focus::width : norma::core::border::width);
+
+            g.setColour(NormaLookAndFeel::colour(textToken));
+            g.drawFittedText(juce::String(i + 1), nodeRect.toNearestInt(), juce::Justification::centred, 1);
+        }
+    }
+
+    // Bottom Inspector Card
+    const auto cardF = inspectorCardBounds.toFloat();
+    g.setColour(NormaLookAndFeel::colour(t.surface_base));
+    g.fillRoundedRectangle(cardF, norma::core::radius::md);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.drawRoundedRectangle(cardF.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::md, norma::core::border::width);
+
+    // Tabular readouts for selected band
+    const auto band = eqPlugin.getBand(selectedBand);
+    const bool isCut = (band.type == 1 || band.type == 2);
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.drawFittedText(formatFrequencyHz(band.freqHz), freqReadoutBounds, juce::Justification::centredRight, 1);
+
+    g.setColour(NormaLookAndFeel::colour(isCut ? t.text_disabled : t.text_primary));
+    g.drawFittedText(isCut ? juce::String::fromUTF8("\xe2\x80\x94") : formatSignedDb(band.gainDb),
+                     gainReadoutBounds, juce::Justification::centredRight, 1);
+
+    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+    g.drawFittedText("Q " + juce::String(band.q, 2), qReadoutBounds, juce::Justification::centredRight, 1);
+}
+
+void ChannelEqEditorView::mouseDown(const juce::MouseEvent& event)
+{
+    if (!graphBounds.contains(event.getPosition()))
+        return;
+
+    const int hit = hitTestBandNode(event.position);
+    if (hit >= 0) {
+        selectBand(hit);
+        draggingBand = hit;
+        if (event.mods.isRightButtonDown()) {
+            auto band = eqPlugin.getBand(hit);
+            band.enabled = !band.enabled;
+            eqPlugin.setBand(hit, band);
+            syncControlsFromSelectedBand();
+            draggingBand = -1;
+            repaint();
+        }
+        return;
+    }
+
+    // Clicking empty graph area moves currently selected band smoothly
+    draggingBand = selectedBand;
+    mouseDrag(event);
+}
+
+void ChannelEqEditorView::mouseDrag(const juce::MouseEvent& event)
+{
+    if (draggingBand < 0)
+        return;
+
+    auto band = eqPlugin.getBand(draggingBand);
+    band.enabled = true;
+    band.freqHz = std::clamp(xToFreq(event.position.x), kMinFreqHz, kMaxFreqHz);
+    if (band.type != 1 && band.type != 2)
+        band.gainDb = std::clamp(yToDb(event.position.y), kMinGainDb, kMaxGainDb);
+
+    eqPlugin.setBand(draggingBand, band);
+    syncControlsFromSelectedBand();
+    repaint();
+}
+
+void ChannelEqEditorView::mouseUp(const juce::MouseEvent&)
+{
+    draggingBand = -1;
+}
+
+void ChannelEqEditorView::mouseDoubleClick(const juce::MouseEvent& event)
+{
+    if (!graphBounds.contains(event.getPosition()))
+        return;
+
+    const int hit = hitTestBandNode(event.position);
+    const int target = (hit >= 0) ? hit : selectedBand;
+    selectBand(target);
+
+    auto band = eqPlugin.getBand(target);
+    if (band.type == 1 || band.type == 2)
+        band.enabled = !band.enabled;
+    else
+        band.gainDb = 0.0f;
+
+    eqPlugin.setBand(target, band);
+    syncControlsFromSelectedBand();
+    repaint();
+}
+
+void ChannelEqEditorView::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
+{
+    if (!graphBounds.contains(event.getPosition()))
+        return;
+
+    const int hit = hitTestBandNode(event.position);
+    const int target = (hit >= 0) ? hit : selectedBand;
+    selectBand(target);
+
+    auto band = eqPlugin.getBand(target);
+    const float factor = std::pow(1.18f, wheel.deltaY * 4.0f);
+    band.q = std::clamp(band.q * factor, 0.25f, 12.0f);
+    eqPlugin.setBand(target, band);
+    syncControlsFromSelectedBand();
+    repaint();
+}
+
+void ChannelEqEditorView::timerCallback()
+{
+    std::array<float, kNumSpectrumBins> fresh {};
+    fresh.fill(kMinSpectrumDb);
+    eqPlugin.getSpectrumDb(fresh.data(), kNumSpectrumBins);
+
+    for (std::size_t i = 0; i < kNumSpectrumBins; ++i) {
+        const float clamped = std::clamp(fresh[i], kMinSpectrumDb, kMaxSpectrumDb);
+        if (clamped >= smoothedSpectrumDb[i])
+            smoothedSpectrumDb[i] = clamped;
+        else
+            smoothedSpectrumDb[i] = std::max(kMinSpectrumDb, smoothedSpectrumDb[i] - 2.4f);
+    }
+
+    repaint(graphBounds);
+}
+
+//==============================================================================
+// ChannelDynamicsEditorView
+//==============================================================================
+
+ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plugin, NormaLookAndFeel& lookAndFeel)
+    : dynamicsPlugin(plugin), laf(lookAndFeel)
+{
+    setLookAndFeel(&laf);
+
+    auto setupToggle = [this](juce::TextButton& btn, const juce::String& tip, std::function<void()> onClick) {
+        btn.setClickingTogglesState(true);
+        btn.setWantsKeyboardFocus(false);
+        btn.setTooltip(tip);
+        btn.onClick = std::move(onClick);
+        addAndMakeVisible(btn);
+    };
+
+    setupToggle(bypassButton, "Enable or bypass Channel Dynamics", [this] {
+        dynamicsPlugin.setEnabled(bypassButton.getToggleState());
+        syncFromPlugin();
+    });
+    setupToggle(gateEnableButton, "Enable or bypass Noise Gate", [this] {
+        dynamicsPlugin.setGateEnabled(gateEnableButton.getToggleState());
+        syncFromPlugin();
+    });
+    setupToggle(compEnableButton, "Enable or bypass Compressor", [this] {
+        dynamicsPlugin.setCompEnabled(compEnableButton.getToggleState());
+        syncFromPlugin();
+    });
+    setupToggle(limiterEnableButton, "Enable or bypass Safety Limiter", [this] {
+        dynamicsPlugin.setLimiterEnabled(limiterEnableButton.getToggleState());
+        syncFromPlugin();
+    });
+
+    configureRow(gateThresholdRow, "Threshold", -80.0, 0.0, 0.5, -50.0, [this](double v) {
+        dynamicsPlugin.setGateThresholdDb(static_cast<float>(v));
+    });
+    configureRow(compThresholdRow, "Threshold", -60.0, 0.0, 0.5, -18.0, [this](double v) {
+        dynamicsPlugin.setThresholdDb(static_cast<float>(v));
+    });
+    configureRow(compRatioRow, "Ratio", 1.0, 20.0, 0.1, 3.0, [this](double v) {
+        dynamicsPlugin.setRatio(static_cast<float>(v));
+    });
+    configureRow(compAttackRow, "Attack", 0.5, 100.0, 0.5, 10.0, [this](double v) {
+        dynamicsPlugin.setAttackMs(static_cast<float>(v));
+    });
+    configureRow(compReleaseRow, "Release", 10.0, 1000.0, 1.0, 120.0, [this](double v) {
+        dynamicsPlugin.setReleaseMs(static_cast<float>(v));
+    });
+    configureRow(compMakeupRow, "Makeup", 0.0, 24.0, 0.1, 0.0, [this](double v) {
+        dynamicsPlugin.setMakeupDb(static_cast<float>(v));
+    });
+    configureRow(limiterCeilingRow, "Ceiling", -12.0, 0.0, 0.1, -0.5, [this](double v) {
+        dynamicsPlugin.setCeilingDb(static_cast<float>(v));
+    });
+
+    syncFromPlugin();
+    setSize(px(norma::core::space::s48 * 12.0f), px(norma::core::space::s48 * 7.0f));
+    startTimerHz(kUiRefreshHz);
+}
+
+ChannelDynamicsEditorView::~ChannelDynamicsEditorView()
+{
+    stopTimer();
+    setLookAndFeel(nullptr);
+}
+
+void ChannelDynamicsEditorView::configureRow(ParamRow& row,
+                                             const juce::String& labelText,
+                                             double minVal,
+                                             double maxVal,
+                                             double step,
+                                             double defaultVal,
+                                             std::function<void(double)> onChange)
+{
+    row.label = labelText;
+    row.slider.setSliderStyle(juce::Slider::LinearHorizontal);
+    row.slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    row.slider.setRange(minVal, maxVal, step);
+    row.slider.setDoubleClickReturnValue(true, defaultVal);
+    row.slider.setWantsKeyboardFocus(false);
+    row.slider.onValueChange = [this, &row, cb = std::move(onChange)] {
+        if (updatingControls)
+            return;
+        cb(row.slider.getValue());
+        repaint();
+    };
+    addAndMakeVisible(row.slider);
+}
+
+void ChannelDynamicsEditorView::syncFromPlugin()
+{
+    updatingControls = true;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    const bool active = dynamicsPlugin.isEnabled();
+    bypassButton.setButtonText(active ? "Active" : "Bypassed");
+    styleTogglePill(bypassButton, laf, active, d.meterSafe, t.solid_onFill);
+
+    const bool gateOn = dynamicsPlugin.isGateEnabled();
+    gateEnableButton.setButtonText(gateOn ? "Gate On" : "Gate Off");
+    styleTogglePill(gateEnableButton, laf, gateOn, t.accent_fill, t.accent_onFill);
+
+    const bool compOn = dynamicsPlugin.isCompEnabled();
+    compEnableButton.setButtonText(compOn ? "Comp On" : "Comp Off");
+    styleTogglePill(compEnableButton, laf, compOn, t.accent_fill, t.accent_onFill);
+
+    const bool limOn = dynamicsPlugin.isLimiterEnabled();
+    limiterEnableButton.setButtonText(limOn ? "Limiter On" : "Limiter Off");
+    styleTogglePill(limiterEnableButton, laf, limOn, d.monitor, t.solid_onFill);
+
+    gateThresholdRow.slider.setValue(dynamicsPlugin.getGateThresholdDb(), juce::dontSendNotification);
+    compThresholdRow.slider.setValue(dynamicsPlugin.getThresholdDb(), juce::dontSendNotification);
+    compRatioRow.slider.setValue(dynamicsPlugin.getRatio(), juce::dontSendNotification);
+    compAttackRow.slider.setValue(dynamicsPlugin.getAttackMs(), juce::dontSendNotification);
+    compReleaseRow.slider.setValue(dynamicsPlugin.getReleaseMs(), juce::dontSendNotification);
+    compMakeupRow.slider.setValue(dynamicsPlugin.getMakeupDb(), juce::dontSendNotification);
+    limiterCeilingRow.slider.setValue(dynamicsPlugin.getCeilingDb(), juce::dontSendNotification);
+
+    gateThresholdRow.slider.setEnabled(gateOn);
+    compThresholdRow.slider.setEnabled(compOn);
+    compRatioRow.slider.setEnabled(compOn);
+    compAttackRow.slider.setEnabled(compOn);
+    compReleaseRow.slider.setEnabled(compOn);
+    compMakeupRow.slider.setEnabled(compOn);
+    limiterCeilingRow.slider.setEnabled(limOn);
+
+    updatingControls = false;
+    repaint();
+}
+
+void ChannelDynamicsEditorView::resized()
+{
+    const int pad12 = px(norma::core::space::s12);
+    const int gap8 = px(norma::core::space::s8);
+    const int gap6 = px(norma::core::space::s6);
+    const int gap4 = px(norma::core::space::s4);
+    const int ctrlSm = px(norma::core::size::controlSm);
+    const int rowH = px(norma::core::size::row);
+
+    auto area = getLocalBounds().reduced(pad12, gap8);
+    headerBounds = area.removeFromTop(rowH);
+    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
+    bypassButton.setBounds(headerBounds.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
+
+    area.removeFromTop(gap8);
+
+    // Right-hand Gain Reduction Meter card
+    const int meterCardW = px(norma::core::space::s48 + norma::core::space::s32);
+    meterCardBounds = area.removeFromRight(meterCardW);
+    area.removeFromRight(gap8);
+
+    // Left column: Gate (top) + Limiter (bottom); Right column: Compressor
+    const int leftColW = (area.getWidth() - gap8) * 44 / 100;
+    auto leftCol = area.removeFromLeft(leftColW);
+    area.removeFromLeft(gap8);
+    compCardBounds = area;
+
+    gateCardBounds = leftCol.removeFromTop((leftCol.getHeight() - gap8) / 2);
+    leftCol.removeFromTop(gap8);
+    limiterCardBounds = leftCol;
+
+    auto layoutParamRow = [&](juce::Rectangle<int> rowBounds, ParamRow& row) {
+        const int labelW = px(norma::core::space::s48 + norma::core::space::s16);
+        const int valueW = px(norma::core::space::s48 + norma::core::space::s12);
+        row.labelRect = rowBounds.removeFromLeft(labelW);
+        rowBounds.removeFromLeft(gap4);
+        row.valueRect = rowBounds.removeFromRight(valueW);
+        rowBounds.removeFromRight(gap4);
+        row.slider.setBounds(rowBounds);
+    };
+
+    // Gate card
+    {
+        auto inner = gateCardBounds.reduced(gap8, gap8);
+        auto hdr = inner.removeFromTop(ctrlSm);
+        gateEnableButton.setBounds(hdr.removeFromRight(px(norma::core::space::s48 + norma::core::space::s24)));
+        inner.removeFromTop(gap8);
+        layoutParamRow(inner.removeFromTop(ctrlSm), gateThresholdRow);
+    }
+
+    // Limiter card
+    {
+        auto inner = limiterCardBounds.reduced(gap8, gap8);
+        auto hdr = inner.removeFromTop(ctrlSm);
+        limiterEnableButton.setBounds(hdr.removeFromRight(px(norma::core::space::s48 + norma::core::space::s32)));
+        inner.removeFromTop(gap8);
+        layoutParamRow(inner.removeFromTop(ctrlSm), limiterCeilingRow);
+    }
+
+    // Compressor card
+    {
+        auto inner = compCardBounds.reduced(gap8, gap8);
+        auto hdr = inner.removeFromTop(ctrlSm);
+        compEnableButton.setBounds(hdr.removeFromRight(px(norma::core::space::s48 + norma::core::space::s24)));
+        inner.removeFromTop(gap8);
+
+        ParamRow* compRows[5] = {
+            &compThresholdRow, &compRatioRow, &compAttackRow, &compReleaseRow, &compMakeupRow
+        };
+        for (int i = 0; i < 5; ++i) {
+            layoutParamRow(inner.removeFromTop(ctrlSm), *compRows[i]);
+            if (i < 4)
+                inner.removeFromTop(gap6);
+        }
+    }
+
+    // Meter card
+    {
+        auto inner = meterCardBounds.reduced(gap8, gap8);
+        inner.removeFromTop(px(norma::core::font::lineHeight::md) + gap4);
+        grValueBounds = inner.removeFromBottom(px(norma::core::font::lineHeight::md));
+        inner.removeFromBottom(gap4);
+        grWellBounds = inner.withSizeKeepingCentre(px(norma::core::space::s20), inner.getHeight());
+    }
+}
+
+void ChannelDynamicsEditorView::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+
+    // Header
+    auto titleArea = headerBounds;
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.drawText("Channel Dynamics", titleArea.removeFromLeft(px(norma::core::space::s48 * 3.0f)),
+               juce::Justification::centredLeft);
+
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::label));
+    g.drawText(juce::String::fromUTF8("Gate \xc2\xb7 Compressor \xc2\xb7 Safety Limiter"),
+               titleArea, juce::Justification::centredLeft);
+
+    auto paintCard = [&](juce::Rectangle<int> bounds, const juce::String& heading) {
+        const auto rf = bounds.toFloat();
+        g.setColour(NormaLookAndFeel::colour(t.surface_base));
+        g.fillRoundedRectangle(rf, norma::core::radius::md);
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::md, norma::core::border::width);
+
+        auto hdr = bounds.reduced(px(norma::core::space::s8), px(norma::core::space::s8))
+                         .removeFromTop(px(norma::core::size::controlSm));
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::strong));
+        g.drawText(heading, hdr, juce::Justification::centredLeft);
+    };
+
+    paintCard(gateCardBounds, "Noise Gate");
+    paintCard(limiterCardBounds, "Safety Limiter");
+    paintCard(compCardBounds, "Compressor");
+    paintCard(meterCardBounds, "GR dB");
+
+    auto paintParamRow = [&](const ParamRow& row, const juce::String& valueText, bool enabled) {
+        g.setColour(NormaLookAndFeel::colour(enabled ? t.text_secondary : t.text_disabled));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawFittedText(row.label, row.labelRect, juce::Justification::centredLeft, 1);
+
+        g.setColour(NormaLookAndFeel::colour(enabled ? t.text_primary : t.text_disabled));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.drawFittedText(valueText, row.valueRect, juce::Justification::centredRight, 1);
+    };
+
+    const bool gateOn = dynamicsPlugin.isGateEnabled();
+    const bool compOn = dynamicsPlugin.isCompEnabled();
+    const bool limOn = dynamicsPlugin.isLimiterEnabled();
+
+    paintParamRow(gateThresholdRow, formatSignedDb(static_cast<float>(gateThresholdRow.slider.getValue())), gateOn);
+    paintParamRow(compThresholdRow, formatSignedDb(static_cast<float>(compThresholdRow.slider.getValue())), compOn);
+    paintParamRow(compRatioRow, juce::String(compRatioRow.slider.getValue(), 1) + ":1", compOn);
+    paintParamRow(compAttackRow, juce::String(compAttackRow.slider.getValue(), 1) + " ms", compOn);
+    paintParamRow(compReleaseRow, juce::String(static_cast<int>(std::lround(compReleaseRow.slider.getValue()))) + " ms", compOn);
+    paintParamRow(compMakeupRow, formatSignedDb(static_cast<float>(compMakeupRow.slider.getValue())), compOn);
+    paintParamRow(limiterCeilingRow, formatSignedDb(static_cast<float>(limiterCeilingRow.slider.getValue())), limOn);
+
+    // Gain Reduction Meter Well (top-down amber reduction bar)
+    const auto wellF = grWellBounds.toFloat();
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRoundedRectangle(wellF, norma::core::radius::xs);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.drawRoundedRectangle(wellF.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::xs, norma::core::border::width);
+
+    const float grMagnitude = std::clamp(std::abs(smoothedGainReductionDb), 0.0f, kMaxGrDb);
+    const float grNorm = grMagnitude / kMaxGrDb;
+    if (grNorm > 0.004f) {
+        const auto barCol = NormaLookAndFeel::colour(grMagnitude > 12.0f ? d.meterClip : d.meterWarn);
+        const auto inner = wellF.reduced(norma::core::border::width);
+        g.setColour(barCol);
+        g.fillRoundedRectangle(inner.withHeight(inner.getHeight() * grNorm), norma::core::radius::xs);
+    }
+
+    // Subtle dB ticks along meter well
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    for (int step = 1; step < 4; ++step) {
+        const float y = wellF.getY() + wellF.getHeight() * (static_cast<float>(step) / 4.0f);
+        g.fillRect(wellF.getX(), y, wellF.getWidth(), norma::core::border::width);
+    }
+
+    // Tabular GR readout
+    g.setColour(NormaLookAndFeel::colour(grMagnitude > 0.1f ? d.meterWarn : t.text_secondary));
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    const juce::String grText = (grMagnitude < 0.05f)
+                                    ? "0.0 dB"
+                                    : ("-" + juce::String(grMagnitude, 1) + " dB");
+    g.drawFittedText(grText, grValueBounds, juce::Justification::centred, 1);
+}
+
+void ChannelDynamicsEditorView::timerCallback()
+{
+    const float rawGr = std::abs(dynamicsPlugin.getGainReductionDb());
+    smoothedGainReductionDb = std::max(rawGr, smoothedGainReductionDb * 0.80f);
+    if (smoothedGainReductionDb < 0.02f)
+        smoothedGainReductionDb = 0.0f;
+    repaint(meterCardBounds);
+}
+
+//==============================================================================
+// UtilityTunerEditorView
+//==============================================================================
+
+UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
+    : utilityPlugin(plugin), laf(lookAndFeel)
+{
+    setLookAndFeel(&laf);
+
+    bypassButton.setClickingTogglesState(true);
+    bypassButton.setWantsKeyboardFocus(false);
+    bypassButton.setTooltip("Enable or bypass Utility & Vocal Tuner");
+    bypassButton.onClick = [this] {
+        utilityPlugin.setEnabled(bypassButton.getToggleState());
+        syncFromPlugin();
+    };
+    addAndMakeVisible(bypassButton);
+
+    polarityButton.setClickingTogglesState(true);
+    polarityButton.setWantsKeyboardFocus(false);
+    polarityButton.setTooltip("Invert signal polarity (180 degrees)");
+    polarityButton.onClick = [this] {
+        utilityPlugin.setPolarityInvert(polarityButton.getToggleState());
+        syncFromPlugin();
+    };
+    addAndMakeVisible(polarityButton);
+
+    monoButton.setClickingTogglesState(true);
+    monoButton.setWantsKeyboardFocus(false);
+    monoButton.setTooltip("Sum left and right channels to mono");
+    monoButton.onClick = [this] {
+        utilityPlugin.setMonoSum(monoButton.getToggleState());
+        syncFromPlugin();
+    };
+    addAndMakeVisible(monoButton);
+
+    gainSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    gainSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    gainSlider.setRange(-36.0, 24.0, 0.1);
+    gainSlider.setDoubleClickReturnValue(true, 0.0);
+    gainSlider.setWantsKeyboardFocus(false);
+    gainSlider.setTooltip("Output trim gain (-36 to +24 dB)");
+    gainSlider.onValueChange = [this] {
+        if (updatingControls)
+            return;
+        utilityPlugin.setGainDb(static_cast<float>(gainSlider.getValue()));
+        repaint(controlsCardBounds);
+    };
+    addAndMakeVisible(gainSlider);
+
+    widthSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    widthSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    widthSlider.setRange(0.0, 2.0, 0.01);
+    widthSlider.setDoubleClickReturnValue(true, 1.0);
+    widthSlider.setWantsKeyboardFocus(false);
+    widthSlider.setTooltip("Stereo image width (0% mono to 200% wide)");
+    widthSlider.onValueChange = [this] {
+        if (updatingControls)
+            return;
+        utilityPlugin.setWidth(static_cast<float>(widthSlider.getValue()));
+        repaint(controlsCardBounds);
+    };
+    addAndMakeVisible(widthSlider);
+
+    syncFromPlugin();
+    setSize(px(norma::core::space::s48 * 10.0f), px(norma::core::space::s48 * 7.0f));
+    startTimerHz(kUiRefreshHz);
+}
+
+UtilityTunerEditorView::~UtilityTunerEditorView()
+{
+    stopTimer();
+    setLookAndFeel(nullptr);
+}
+
+void UtilityTunerEditorView::syncFromPlugin()
+{
+    updatingControls = true;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    const bool active = utilityPlugin.isEnabled();
+    bypassButton.setButtonText(active ? "Active" : "Bypassed");
+    styleTogglePill(bypassButton, laf, active, d.meterSafe, t.solid_onFill);
+
+    const bool inverted = utilityPlugin.getPolarityInvert();
+    polarityButton.setButtonText(inverted
+                                     ? juce::String::fromUTF8("\xc3\x98" " Inverted")
+                                     : juce::String::fromUTF8("\xc3\x98" " Normal"));
+    styleTogglePill(polarityButton, laf, inverted, d.monitor, t.solid_onFill);
+
+    const bool mono = utilityPlugin.getMonoSum();
+    monoButton.setButtonText(mono ? "Mono Sum" : "Stereo");
+    styleTogglePill(monoButton, laf, mono, t.accent_fill, t.accent_onFill);
+
+    gainSlider.setValue(utilityPlugin.getGainDb(), juce::dontSendNotification);
+    widthSlider.setValue(utilityPlugin.getWidth(), juce::dontSendNotification);
+    widthSlider.setEnabled(!mono);
+
+    updatingControls = false;
+    repaint();
+}
+
+void UtilityTunerEditorView::resized()
+{
+    const int pad12 = px(norma::core::space::s12);
+    const int gap8 = px(norma::core::space::s8);
+    const int gap6 = px(norma::core::space::s6);
+    const int gap4 = px(norma::core::space::s4);
+    const int ctrlSm = px(norma::core::size::controlSm);
+    const int rowH = px(norma::core::size::row);
+
+    auto area = getLocalBounds().reduced(pad12, gap8);
+    headerBounds = area.removeFromTop(rowH);
+    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
+    bypassButton.setBounds(headerBounds.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
+
+    area.removeFromTop(gap8);
+
+    const int controlsH = ctrlSm * 3 + gap8 * 2 + gap6 * 2;
+    controlsCardBounds = area.removeFromBottom(controlsH);
+    area.removeFromBottom(gap8);
+    tunerPanelBounds = area;
+
+    // Controls card
+    auto ctrl = controlsCardBounds.reduced(gap8, gap8);
+    const int labelW = px(norma::core::space::s48 + norma::core::space::s32);
+    const int valueW = px(norma::core::space::s48 + norma::core::space::s16);
+
+    auto gainRow = ctrl.removeFromTop(ctrlSm);
+    gainLabelBounds = gainRow.removeFromLeft(labelW);
+    gainRow.removeFromLeft(gap4);
+    gainValueBounds = gainRow.removeFromRight(valueW);
+    gainRow.removeFromRight(gap4);
+    gainSlider.setBounds(gainRow);
+
+    ctrl.removeFromTop(gap6);
+
+    auto widthRow = ctrl.removeFromTop(ctrlSm);
+    widthLabelBounds = widthRow.removeFromLeft(labelW);
+    widthRow.removeFromLeft(gap4);
+    widthValueBounds = widthRow.removeFromRight(valueW);
+    widthRow.removeFromRight(gap4);
+    widthSlider.setBounds(widthRow);
+
+    ctrl.removeFromTop(gap6);
+
+    auto toggleRow = ctrl.removeFromTop(ctrlSm);
+    const int halfW = (toggleRow.getWidth() - gap8) / 2;
+    polarityButton.setBounds(toggleRow.removeFromLeft(halfW));
+    toggleRow.removeFromLeft(gap8);
+    monoButton.setBounds(toggleRow);
+}
+
+void UtilityTunerEditorView::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+
+    // Header
+    auto titleArea = headerBounds;
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.drawText("Utility & Vocal Tuner", titleArea, juce::Justification::centredLeft);
+
+    // Vocal Tuner Display Panel
+    const auto tunerF = tunerPanelBounds.toFloat();
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRoundedRectangle(tunerF, norma::core::radius::md);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.drawRoundedRectangle(tunerF.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::md, norma::core::border::width);
+
+    auto inner = tunerPanelBounds.reduced(px(norma::core::space::s16), px(norma::core::space::s12));
+
+    const bool inTune = tunerValid && (std::abs(smoothedCents) <= kInTuneThresholdCents);
+    const bool nearTune = tunerValid && (std::abs(smoothedCents) <= kNearTuneThresholdCents);
+
+    const std::uint32_t tuneStateColor = !tunerValid
+                                             ? t.text_tertiary
+                                             : (inTune ? d.meterSafe : (nearTune ? d.meterWarn : d.meterClip));
+
+    const juce::String tuneWord = !tunerValid
+                                      ? "Listening"
+                                      : (inTune ? "In Tune" : (smoothedCents < 0.0f ? "Flat" : "Sharp"));
+
+    // Status row: word + color indicator (NRM-COL-002)
+    auto statusRow = inner.removeFromTop(px(norma::core::font::lineHeight::md));
+    g.setColour(NormaLookAndFeel::colour(tuneStateColor));
+    g.setFont(laf.makeFont(norma::core::text::label));
+    g.drawFittedText(tuneWord, statusRow, juce::Justification::centred, 1);
+
+    // Large Note Readout
+    auto noteRow = inner.removeFromTop(px(norma::core::font::lineHeight::size3xl + norma::core::space::s6));
+    g.setColour(NormaLookAndFeel::colour(tunerValid ? (inTune ? d.meterSafe : t.text_primary) : t.text_disabled));
+    g.setFont(laf.makeFont(norma::core::text::display));
+    const juce::String noteStr = tunerValid
+                                     ? UtilityTunerPlugin::midiNoteToName(tunerMidiNote)
+                                     : juce::String::fromUTF8("\xe2\x80\x94\xe2\x80\x94");
+    g.drawFittedText(noteStr, noteRow, juce::Justification::centred, 1);
+
+    // Frequency & Cents tabular readout
+    auto readoutRow = inner.removeFromTop(px(norma::core::font::lineHeight::md));
+    g.setColour(NormaLookAndFeel::colour(tunerValid ? t.text_secondary : t.text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::strong, true));
+    const juce::String sep = juce::String::fromUTF8("  \xc2\xb7  ");
+    const juce::String centsStr = tunerValid
+                                      ? ((smoothedCents >= 0.0f ? "+" : "") + juce::String(smoothedCents, 1) + " ct")
+                                      : juce::String::fromUTF8("\xc2\xb1" "0.0 ct");
+    const juce::String freqStr = tunerValid
+                                     ? (juce::String(tunerFreqHz, 1) + " Hz")
+                                     : (juce::String::fromUTF8("\xe2\x80\x94\xe2\x80\x94\xe2\x80\x94") + " Hz");
+    g.drawFittedText(freqStr + sep + centsStr, readoutRow, juce::Justification::centred, 1);
+
+    inner.removeFromTop(px(norma::core::space::s8));
+
+    // Centered -50 .. +50 cents gauge bar
+    auto gaugeTrack = inner.removeFromTop(px(norma::core::space::s12)).toFloat();
+    g.setColour(NormaLookAndFeel::colour(t.surface_base));
+    g.fillRoundedRectangle(gaugeTrack, norma::core::radius::xs);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.drawRoundedRectangle(gaugeTrack.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::xs, norma::core::border::width);
+
+    // In-tune center zone hint
+    const float centerX = gaugeTrack.getCentreX();
+    const float halfTrackW = gaugeTrack.getWidth() * 0.5f;
+    const float safeZoneHalfW = halfTrackW * (kInTuneThresholdCents / kMaxTunerCents);
+    g.setColour(NormaLookAndFeel::colour(d.meterSafe).withAlpha(0.18f));
+    g.fillRect(centerX - safeZoneHalfW, gaugeTrack.getY() + norma::core::border::width,
+               safeZoneHalfW * 2.0f, gaugeTrack.getHeight() - norma::core::border::width * 2.0f);
+
+    // Live cents bar
+    if (tunerValid) {
+        const float normCents = std::clamp(smoothedCents / kMaxTunerCents, -1.0f, 1.0f);
+        const float offsetPx = normCents * (halfTrackW - norma::core::space::s2);
+        const float barLeft = std::min(centerX, centerX + offsetPx);
+        const float barWidth = std::max(norma::core::space::s4, std::abs(offsetPx));
+        g.setColour(NormaLookAndFeel::colour(tuneStateColor));
+        g.fillRoundedRectangle(barLeft, gaugeTrack.getY() + norma::core::space::s2,
+                               barWidth, gaugeTrack.getHeight() - norma::core::space::s4,
+                               norma::core::radius::xs);
+    }
+
+    // Center 0-cent hairline
+    g.setColour(NormaLookAndFeel::colour(inTune ? d.meterSafe : t.line_edge));
+    g.fillRect(centerX - norma::core::border::width * 0.5f,
+               gaugeTrack.getY() - norma::core::space::s2,
+               norma::core::border::width,
+               gaugeTrack.getHeight() + norma::core::space::s4);
+
+    // Scale labels (-50, -25, 0, +25, +50)
+    auto scaleRow = inner.removeFromTop(px(norma::core::font::lineHeight::xs + norma::core::space::s4));
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    g.drawFittedText("-50", scaleRow, juce::Justification::centredLeft, 1);
+    g.drawFittedText("0", scaleRow, juce::Justification::centred, 1);
+    g.drawFittedText("+50", scaleRow, juce::Justification::centredRight, 1);
+
+    // Controls card
+    const auto cardF = controlsCardBounds.toFloat();
+    g.setColour(NormaLookAndFeel::colour(t.surface_base));
+    g.fillRoundedRectangle(cardF, norma::core::radius::md);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.drawRoundedRectangle(cardF.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::md, norma::core::border::width);
+
+    g.setFont(laf.makeFont(norma::core::text::label));
+    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+    g.drawFittedText("Output Gain", gainLabelBounds, juce::Justification::centredLeft, 1);
+    g.setColour(NormaLookAndFeel::colour(utilityPlugin.getMonoSum() ? t.text_disabled : t.text_secondary));
+    g.drawFittedText("Stereo Width", widthLabelBounds, juce::Justification::centredLeft, 1);
+
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.drawFittedText(formatSignedDb(static_cast<float>(gainSlider.getValue())),
+                     gainValueBounds, juce::Justification::centredRight, 1);
+
+    const int widthPct = static_cast<int>(std::lround(widthSlider.getValue() * 100.0));
+    g.setColour(NormaLookAndFeel::colour(utilityPlugin.getMonoSum() ? t.text_disabled : t.text_primary));
+    g.drawFittedText(juce::String(widthPct) + "%", widthValueBounds, juce::Justification::centredRight, 1);
+}
+
+void UtilityTunerEditorView::timerCallback()
+{
+    const auto reading = utilityPlugin.getTunerReading();
+    tunerValid = reading.valid;
+    if (reading.valid) {
+        tunerFreqHz = reading.freqHz;
+        tunerMidiNote = reading.midiNote;
+        const float targetCents = std::clamp(reading.centsOffset, -kMaxTunerCents, kMaxTunerCents);
+        smoothedCents = smoothedCents * 0.65f + targetCents * 0.35f;
+    } else {
+        tunerFreqHz = 0.0f;
+        smoothedCents *= 0.75f;
+    }
+
+    repaint(tunerPanelBounds);
+}
+
+//==============================================================================
+// createBuiltInEditorWindow
+//==============================================================================
+
+std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
+    te::Plugin& plugin,
+    NormaLookAndFeel& laf,
+    juce::Component* anchor,
+    std::function<void()> onClose)
+{
+    std::unique_ptr<juce::Component> content;
+    juce::String title;
+
+    if (auto* eq = dynamic_cast<ChannelEqPlugin*>(&plugin)) {
+        content = std::make_unique<ChannelEqEditorView>(*eq, laf);
+        title = "Channel EQ";
+    } else if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin)) {
+        content = std::make_unique<ChannelDynamicsEditorView>(*dyn, laf);
+        title = "Channel Dynamics";
+    } else if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin)) {
+        content = std::make_unique<UtilityTunerEditorView>(*util, laf);
+        title = "Utility & Vocal Tuner";
+    } else {
+        return nullptr;
+    }
+
+    if (auto* ownerTrack = plugin.getOwnerTrack())
+        title += juce::String::fromUTF8(" \xc2\xb7 ") + ownerTrack->getName();
+
+    auto window = std::make_unique<BuiltInPluginDialogWindow>(
+        title,
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        std::move(onClose));
+
+    window->setLookAndFeel(&laf);
+    window->setUsingNativeTitleBar(true);
+    const int contentW = content->getWidth();
+    const int contentH = content->getHeight();
+    window->setContentOwned(content.release(), true);
+    window->setResizable(true, false);
+
+    if (anchor != nullptr)
+        window->centreAroundComponent(anchor, contentW, contentH);
+    else
+        window->centreWithSize(contentW, contentH);
+
+    window->setVisible(true);
+    applyDarkTitleBar(*window);
+    return window;
+}
+
+} // namespace kantus

@@ -1,0 +1,1549 @@
+#include "dsp/StarterInstrumentPlugin.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <map>
+
+namespace kantus {
+
+namespace {
+
+const juce::Identifier kPresetIndexProp { "presetIndex" };
+const juce::Identifier kSfzFilePathProp { "sfzFilePath" };
+
+constexpr double kTwoPi = 6.28318530717958647692;
+constexpr float kPiFloat = 3.14159265358979323846f;
+constexpr int kMaxEventsPerBlock = 256;
+constexpr int kMaxSfzSampleFrames = 48000 * 60;
+
+enum DrumType : int {
+    kDrumKick = 0,
+    kDrumSnare = 1,
+    kDrumClap = 2,
+    kDrumClosedHat = 3,
+    kDrumOpenHat = 4,
+    kDrumCrash = 5,
+    kDrumRim = 6,
+    kDrumLowTom = 7,
+    kDrumMidTom = 8,
+    kDrumHighTom = 9,
+    kDrumRide = 10
+};
+
+int mapMidiNoteToDrumType(int note) noexcept
+{
+    switch (note) {
+        case 35:
+        case 36: return kDrumKick;
+        case 37: return kDrumRim;
+        case 38:
+        case 40: return kDrumSnare;
+        case 39: return kDrumClap;
+        case 41:
+        case 43: return kDrumLowTom;
+        case 42:
+        case 44: return kDrumClosedHat;
+        case 45:
+        case 47: return kDrumMidTom;
+        case 46: return kDrumOpenHat;
+        case 48:
+        case 50: return kDrumHighTom;
+        case 49:
+        case 57: return kDrumCrash;
+        case 51:
+        case 53:
+        case 59: return kDrumRide;
+        default: return kDrumMidTom;
+    }
+}
+
+double midiNoteToHz(double midiNote) noexcept
+{
+    return 440.0 * std::pow(2.0, (midiNote - 69.0) / 12.0);
+}
+
+float expDecayCoeff(double timeSeconds, double sampleRate) noexcept
+{
+    const double safeSr = std::max(8000.0, sampleRate);
+    const double safeTime = std::max(0.001, timeSeconds);
+    // Decays to ~e^-6.9 (~0.001) over safeTime seconds
+    return static_cast<float>(std::exp(-6.907755278982137 / (safeTime * safeSr)));
+}
+
+float polyBlep(double t, double dt) noexcept
+{
+    if (dt <= 0.0)
+        return 0.0f;
+    if (t < dt) {
+        const double x = t / dt;
+        return static_cast<float>(x + x - x * x - 1.0);
+    }
+    if (t > 1.0 - dt) {
+        const double x = (t - 1.0) / dt;
+        return static_cast<float>(x * x + x + x + 1.0);
+    }
+    return 0.0f;
+}
+
+float computePanLeft(float pan) noexcept
+{
+    const float clamped = std::clamp(pan, -1.0f, 1.0f);
+    const float angle = (clamped + 1.0f) * (kPiFloat * 0.25f);
+    return std::cos(angle);
+}
+
+float computePanRight(float pan) noexcept
+{
+    const float clamped = std::clamp(pan, -1.0f, 1.0f);
+    const float angle = (clamped + 1.0f) * (kPiFloat * 0.25f);
+    return std::sin(angle);
+}
+
+int parseSfzNoteToken(const juce::String& rawToken, int fallback)
+{
+    const auto tok = rawToken.trim().toLowerCase();
+    if (tok.isEmpty())
+        return fallback;
+
+    bool allDigits = true;
+    for (int i = 0; i < tok.length(); ++i) {
+        const auto ch = tok[i];
+        if (i == 0 && (ch == '-' || ch == '+'))
+            continue;
+        if (!juce::CharacterFunctions::isDigit(ch)) {
+            allDigits = false;
+            break;
+        }
+    }
+    if (allDigits)
+        return std::clamp(tok.getIntValue(), 0, 127);
+
+    // Note name such as c4, f#1, bb3, c-1 (SFZ convention: c4 = 60, c-1 = 0)
+    int semitone = -1;
+    switch (tok[0]) {
+        case 'c': semitone = 0; break;
+        case 'd': semitone = 2; break;
+        case 'e': semitone = 4; break;
+        case 'f': semitone = 5; break;
+        case 'g': semitone = 7; break;
+        case 'a': semitone = 9; break;
+        case 'b': semitone = 11; break;
+        default: return fallback;
+    }
+
+    int idx = 1;
+    if (idx < tok.length()) {
+        if (tok[idx] == '#') {
+            semitone += 1;
+            ++idx;
+        } else if (tok[idx] == 'b') {
+            semitone -= 1;
+            ++idx;
+        }
+    }
+
+    if (idx >= tok.length())
+        return fallback;
+
+    const int octave = tok.substring(idx).getIntValue();
+    return std::clamp((octave + 1) * 12 + semitone, 0, 127);
+}
+
+bool isValidOpcodeChar(juce::juce_wchar ch) noexcept
+{
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+           || (ch >= '0' && ch <= '9') || ch == '_';
+}
+
+struct SfzOpcodeScope {
+    int loKey = 0;
+    int hiKey = 127;
+    int pitchKeycenter = -1;
+    int loVel = 0;
+    int hiVel = 127;
+    float volumeDb = 0.0f;
+    float pan = 0.0f;
+    float attackSec = 0.004f;
+    float releaseSec = 0.28f;
+    bool loopContinuous = false;
+    juce::String sampleRelPath;
+};
+
+void applyOpcodeToScope(SfzOpcodeScope& scope,
+                        juce::String& defaultPath,
+                        bool inControlSection,
+                        const juce::String& keyLower,
+                        const juce::String& valueTrimmed)
+{
+    if (inControlSection) {
+        if (keyLower == "default_path")
+            defaultPath = valueTrimmed;
+        return;
+    }
+
+    if (keyLower == "sample") {
+        scope.sampleRelPath = valueTrimmed;
+    } else if (keyLower == "key") {
+        const int note = parseSfzNoteToken(valueTrimmed, 60);
+        scope.loKey = note;
+        scope.hiKey = note;
+        scope.pitchKeycenter = note;
+    } else if (keyLower == "lokey") {
+        scope.loKey = parseSfzNoteToken(valueTrimmed, scope.loKey);
+    } else if (keyLower == "hikey") {
+        scope.hiKey = parseSfzNoteToken(valueTrimmed, scope.hiKey);
+    } else if (keyLower == "pitch_keycenter") {
+        scope.pitchKeycenter = parseSfzNoteToken(valueTrimmed, 60);
+    } else if (keyLower == "lovel") {
+        scope.loVel = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (keyLower == "hivel") {
+        scope.hiVel = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (keyLower == "volume") {
+        scope.volumeDb = std::clamp(valueTrimmed.getFloatValue(), -60.0f, 18.0f);
+    } else if (keyLower == "pan") {
+        scope.pan = std::clamp(valueTrimmed.getFloatValue() * 0.01f, -1.0f, 1.0f);
+    } else if (keyLower == "ampeg_attack") {
+        scope.attackSec = std::clamp(valueTrimmed.getFloatValue(), 0.001f, 5.0f);
+    } else if (keyLower == "ampeg_release") {
+        scope.releaseSec = std::clamp(valueTrimmed.getFloatValue(), 0.005f, 10.0f);
+    } else if (keyLower == "loop_mode") {
+        const auto lm = valueTrimmed.toLowerCase();
+        scope.loopContinuous = (lm == "loop_continuous" || lm == "loop_sustain");
+    }
+}
+
+void parseOpcodesFromText(const juce::String& text,
+                          SfzOpcodeScope& scope,
+                          juce::String& defaultPath,
+                          bool inControlSection)
+{
+    struct TokenPos {
+        int keyStart = 0;
+        int eqPos = 0;
+        juce::String keyLower;
+    };
+
+    std::vector<TokenPos> opcodes;
+    const int len = text.length();
+    for (int i = 0; i < len; ++i) {
+        if (text[i] != '=')
+            continue;
+        int start = i - 1;
+        while (start >= 0 && isValidOpcodeChar(text[start]))
+            --start;
+        ++start;
+        if (start >= i)
+            continue;
+        // Must be at start of string or preceded by whitespace
+        if (start > 0 && !juce::CharacterFunctions::isWhitespace(text[start - 1]))
+            continue;
+        opcodes.push_back({ start, i, text.substring(start, i).toLowerCase() });
+    }
+
+    for (std::size_t idx = 0; idx < opcodes.size(); ++idx) {
+        const int valStart = opcodes[idx].eqPos + 1;
+        const int valEnd = (idx + 1 < opcodes.size()) ? opcodes[idx + 1].keyStart : len;
+        const auto val = text.substring(valStart, valEnd).trim();
+        applyOpcodeToScope(scope, defaultPath, inControlSection, opcodes[idx].keyLower, val);
+    }
+}
+
+struct ScopedAudioFlight {
+    std::atomic<int>& counter;
+    explicit ScopedAudioFlight(std::atomic<int>& c) noexcept : counter(c)
+    {
+        counter.fetch_add(1, std::memory_order_seq_cst);
+    }
+    ~ScopedAudioFlight() noexcept
+    {
+        counter.fetch_sub(1, std::memory_order_seq_cst);
+    }
+};
+
+} // namespace
+
+//==============================================================================
+const char* StarterInstrumentPlugin::xmlTypeName = "kantusStarterInstrument";
+
+juce::ValueTree StarterInstrumentPlugin::create()
+{
+    juce::ValueTree v(te::IDs::PLUGIN);
+    v.setProperty(te::IDs::type, xmlTypeName, nullptr);
+    return v;
+}
+
+//==============================================================================
+void StarterInstrumentPlugin::TptSvf::process(float input,
+                                              float cutoffHz,
+                                              float q,
+                                              float sr,
+                                              float& outLow,
+                                              float& outBand,
+                                              float& outHigh) noexcept
+{
+    const float safeSr = std::max(8000.0f, sr);
+    const float safeCutoff = std::clamp(cutoffHz, 25.0f, safeSr * 0.40f);
+    const float safeQ = std::clamp(q, 0.35f, 8.0f);
+
+    const float g = std::tan(kPiFloat * (safeCutoff / safeSr));
+    const float k = 1.0f / safeQ;
+    const float a1 = 1.0f / (1.0f + g * (g + k));
+    const float a2 = g * a1;
+    const float a3 = g * a2;
+
+    const float v3 = input - ic2eq;
+    const float v1 = a1 * ic1eq + a2 * v3;
+    const float v2 = ic2eq + a2 * ic1eq + a3 * v3;
+
+    ic1eq = 2.0f * v1 - ic1eq;
+    ic2eq = 2.0f * v2 - ic2eq;
+
+    if (!std::isfinite(ic1eq))
+        ic1eq = 0.0f;
+    if (!std::isfinite(ic2eq))
+        ic2eq = 0.0f;
+
+    outLow = v2;
+    outBand = v1;
+    outHigh = input - k * v1 - v2;
+}
+
+void StarterInstrumentPlugin::Voice::clear() noexcept
+{
+    active = false;
+    sustainedByPedal = false;
+    oneShot = false;
+    envStage = EnvStage::idle;
+    velocity = 0.0f;
+    phase1 = 0.0;
+    phase2 = 0.0;
+    phase3 = 0.0;
+    phase4 = 0.0;
+    phase5 = 0.0;
+    phase6 = 0.0;
+    samplePos = 0.0;
+    elapsedSeconds = 0.0;
+    envLevel = 0.0f;
+    filterEnv = 0.0f;
+    sfzRegionIndex = -1;
+    filterL.reset();
+    filterR.reset();
+}
+
+float StarterInstrumentPlugin::Voice::nextNoise() noexcept
+{
+    std::uint32_t x = rngState;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    rngState = (x != 0u) ? x : 0x9e3779b9u;
+    // Map upper 24 bits to [-1.0, +1.0]
+    const float normalized = static_cast<float>(rngState >> 8) * (1.0f / 8388608.0f) - 1.0f;
+    return normalized;
+}
+
+//==============================================================================
+StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
+    : te::Plugin(info)
+{
+    auto* um = getUndoManager();
+    presetIndexValue.referTo(state, kPresetIndexProp, um, 0);
+    sfzPathValue.referTo(state, kSfzFilePathProp, um, juce::String {});
+
+    const int initialPreset = std::clamp(presetIndexValue.get(), 0, kNumBuiltInPresets - 1);
+    activePreset.store(initialPreset, std::memory_order_release);
+    lastAudioPreset = initialPreset;
+
+    for (std::size_t i = 0; i < voices.size(); ++i) {
+        voices[i].clear();
+        voices[i].rngState = 0x13579bdfu ^ static_cast<std::uint32_t>((i + 1u) * 0x9e3779b9u);
+    }
+
+    const auto persistedSfz = sfzPathValue.get();
+    if (persistedSfz.isNotEmpty()) {
+        const juce::File sfzFile(persistedSfz);
+        if (sfzFile.existsAsFile())
+            loadSfzFile(sfzFile);
+    }
+}
+
+StarterInstrumentPlugin::~StarterInstrumentPlugin()
+{
+    activeSfzBank.store(nullptr, std::memory_order_seq_cst);
+    sfzActive.store(false, std::memory_order_seq_cst);
+    notifyListenersOfDeletion();
+
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    ownedCurrentBank.reset();
+    retiredBanks.clear();
+}
+
+//==============================================================================
+void StarterInstrumentPlugin::setPreset(int presetIndex)
+{
+    const int clamped = std::clamp(presetIndex, 0, kNumBuiltInPresets - 1);
+    activePreset.store(clamped, std::memory_order_release);
+    sfzActive.store(false, std::memory_order_release);
+
+    if (presetIndexValue.get() != clamped)
+        presetIndexValue = clamped;
+    if (sfzPathValue.get().isNotEmpty())
+        sfzPathValue = juce::String {};
+
+    changed();
+}
+
+int StarterInstrumentPlugin::getPreset() const noexcept
+{
+    return std::clamp(activePreset.load(std::memory_order_acquire), 0, kNumBuiltInPresets - 1);
+}
+
+juce::StringArray StarterInstrumentPlugin::getPresetNames()
+{
+    return {
+        "Warm Electric Piano",
+        "Acoustic Keys",
+        "Analog Synth Pad",
+        "Studio Drum Kit"
+    };
+}
+
+//==============================================================================
+bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
+{
+    if (!sfzFile.existsAsFile())
+        return false;
+
+    const juce::String rawContent = sfzFile.loadFileAsString();
+    if (rawContent.isEmpty())
+        return false;
+
+    // Strip '//' comments line by line
+    juce::StringArray lines;
+    lines.addLines(rawContent);
+    juce::String cleaned;
+    cleaned.preallocateBytes(static_cast<std::size_t>(rawContent.length() + 16));
+    for (const auto& line : lines) {
+        const int commentIdx = line.indexOf("//");
+        if (commentIdx >= 0)
+            cleaned << line.substring(0, commentIdx) << "\n";
+        else
+            cleaned << line << "\n";
+    }
+
+    // Split on section headers: <control>, <global>, <group>, <region>
+    struct SectionSlice {
+        juce::String header;
+        juce::String body;
+    };
+    std::vector<SectionSlice> sections;
+    int pos = 0;
+    const int len = cleaned.length();
+    while (pos < len) {
+        const int openBracket = cleaned.indexOfChar(pos, '<');
+        if (openBracket < 0)
+            break;
+        const int closeBracket = cleaned.indexOfChar(openBracket + 1, '>');
+        if (closeBracket < 0)
+            break;
+        const auto headerName = cleaned.substring(openBracket + 1, closeBracket).trim().toLowerCase();
+        const int nextOpen = cleaned.indexOfChar(closeBracket + 1, '<');
+        const int bodyEnd = (nextOpen >= 0) ? nextOpen : len;
+        sections.push_back({ headerName, cleaned.substring(closeBracket + 1, bodyEnd) });
+        pos = bodyEnd;
+    }
+
+    juce::String defaultPath;
+    SfzOpcodeScope globalScope;
+    SfzOpcodeScope groupScope;
+    std::vector<SfzOpcodeScope> parsedRegions;
+
+    for (const auto& sec : sections) {
+        if (sec.header == "control") {
+            SfzOpcodeScope unused;
+            parseOpcodesFromText(sec.body, unused, defaultPath, true);
+        } else if (sec.header == "global") {
+            globalScope = SfzOpcodeScope {};
+            parseOpcodesFromText(sec.body, globalScope, defaultPath, false);
+            groupScope = globalScope;
+        } else if (sec.header == "group") {
+            groupScope = globalScope;
+            parseOpcodesFromText(sec.body, groupScope, defaultPath, false);
+        } else if (sec.header == "region") {
+            SfzOpcodeScope regionScope = groupScope;
+            parseOpcodesFromText(sec.body, regionScope, defaultPath, false);
+            if (regionScope.sampleRelPath.isNotEmpty())
+                parsedRegions.push_back(std::move(regionScope));
+        }
+    }
+
+    if (parsedRegions.empty())
+        return false;
+
+    juce::AudioFormatManager formatManager;
+    formatManager.registerBasicFormats();
+
+    const juce::File baseDir = sfzFile.getParentDirectory();
+    struct DecodedSample {
+        double sampleRate = 44100.0;
+        juce::AudioBuffer<float> buffer;
+    };
+    std::map<juce::String, DecodedSample> sampleCache;
+
+    auto newBank = std::make_unique<SfzBank>();
+    newBank->sourceFile = sfzFile;
+    newBank->regions.reserve(parsedRegions.size());
+
+    for (const auto& rs : parsedRegions) {
+        juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
+        if (defaultPath.isNotEmpty()) {
+            juce::String normDefault = defaultPath.replaceCharacter('\\', '/');
+            if (!normDefault.endsWithChar('/'))
+                normDefault += "/";
+            relPath = normDefault + relPath;
+        }
+
+        const juce::File sampleFile = baseDir.getChildFile(relPath);
+        if (!sampleFile.existsAsFile())
+            continue;
+
+        const juce::String cacheKey = sampleFile.getFullPathName();
+        auto cacheIt = sampleCache.find(cacheKey);
+        if (cacheIt == sampleCache.end()) {
+            std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(sampleFile));
+            if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
+                continue;
+
+            const int numSamples = static_cast<int>(
+                std::min<juce::int64>(reader->lengthInSamples, static_cast<juce::int64>(kMaxSfzSampleFrames)));
+            const int numCh = std::min<int>(static_cast<int>(reader->numChannels), 2);
+            if (numSamples <= 0 || numCh <= 0)
+                continue;
+
+            DecodedSample decoded;
+            decoded.sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+            decoded.buffer.setSize(numCh, numSamples, false, true, false);
+            if (!reader->read(&decoded.buffer, 0, numSamples, 0, true, numCh > 1))
+                continue;
+
+            cacheIt = sampleCache.emplace(cacheKey, std::move(decoded)).first;
+        }
+
+        SfzRegion region;
+        region.loKey = std::min(rs.loKey, rs.hiKey);
+        region.hiKey = std::max(rs.loKey, rs.hiKey);
+        region.pitchKeycenter = (rs.pitchKeycenter >= 0)
+                                    ? rs.pitchKeycenter
+                                    : ((region.loKey == region.hiKey) ? region.loKey : 60);
+        region.loVel = std::min(rs.loVel, rs.hiVel);
+        region.hiVel = std::max(rs.loVel, rs.hiVel);
+        region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb);
+        region.pan = rs.pan;
+        region.attackSec = rs.attackSec;
+        region.releaseSec = rs.releaseSec;
+        region.loopContinuous = rs.loopContinuous;
+        region.sampleRate = cacheIt->second.sampleRate;
+        region.audioData.makeCopyOf(cacheIt->second.buffer);
+        newBank->regions.push_back(std::move(region));
+    }
+
+    if (newBank->regions.empty())
+        return false;
+
+    publishSfzBank(std::move(newBank));
+    sfzActive.store(true, std::memory_order_seq_cst);
+    sfzPathValue = sfzFile.getFullPathName();
+    changed();
+    return true;
+}
+
+void StarterInstrumentPlugin::clearSfz()
+{
+    sfzActive.store(false, std::memory_order_seq_cst);
+    publishSfzBank(nullptr);
+    if (sfzPathValue.get().isNotEmpty())
+        sfzPathValue = juce::String {};
+    changed();
+}
+
+bool StarterInstrumentPlugin::isSfzLoaded() const noexcept
+{
+    return sfzActive.load(std::memory_order_acquire)
+           && activeSfzBank.load(std::memory_order_acquire) != nullptr;
+}
+
+juce::File StarterInstrumentPlugin::getLoadedSfzFile() const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    if (ownedCurrentBank != nullptr && sfzActive.load(std::memory_order_acquire))
+        return ownedCurrentBank->sourceFile;
+    return {};
+}
+
+void StarterInstrumentPlugin::publishSfzBank(std::unique_ptr<SfzBank> newBank)
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+
+    const std::uint32_t nextGen = sfzGeneration.fetch_add(1u, std::memory_order_acq_rel) + 1u;
+    const SfzBank* rawPtr = nullptr;
+    if (newBank != nullptr) {
+        newBank->generation = nextGen;
+        rawPtr = newBank.get();
+    }
+
+    if (ownedCurrentBank != nullptr)
+        retiredBanks.push_back(std::move(ownedCurrentBank));
+
+    ownedCurrentBank = std::move(newBank);
+    activeSfzBank.store(rawPtr, std::memory_order_seq_cst);
+
+    reclaimRetiredSfzBanks();
+}
+
+void StarterInstrumentPlugin::reclaimRetiredSfzBanks()
+{
+    // Safe to reclaim once no audio thread is inside applyToBuffer after activeSfzBank was updated.
+    if (audioInFlight.load(std::memory_order_seq_cst) == 0)
+        retiredBanks.clear();
+}
+
+//==============================================================================
+juce::String StarterInstrumentPlugin::getName() const
+{
+    return getPluginName();
+}
+
+juce::String StarterInstrumentPlugin::getShortName(int suggestedLength)
+{
+    if (suggestedLength <= 6)
+        return "Instr";
+    return "Starter";
+}
+
+int StarterInstrumentPlugin::getNumOutputChannelsGivenInputs(int)
+{
+    return 2;
+}
+
+te::Plugin::BusLayout StarterInstrumentPlugin::getBusses() const
+{
+    return BusLayout::singleStereoInOut();
+}
+
+void StarterInstrumentPlugin::initialise(const te::PluginInitialisationInfo& info)
+{
+    currentSampleRate = (info.sampleRate > 0.0) ? info.sampleRate : 48000.0;
+    sampleRate = currentSampleRate;
+    blockSizeSamples = (info.blockSizeSamples > 0) ? info.blockSizeSamples : 512;
+    resetVoicesAudioThread();
+}
+
+void StarterInstrumentPlugin::deinitialise()
+{
+    resetVoicesAudioThread();
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    reclaimRetiredSfzBanks();
+}
+
+void StarterInstrumentPlugin::reset()
+{
+    panicRequested.store(true, std::memory_order_release);
+}
+
+void StarterInstrumentPlugin::midiPanic()
+{
+    panicRequested.store(true, std::memory_order_release);
+}
+
+void StarterInstrumentPlugin::flushPluginStateToValueTree()
+{
+    presetIndexValue = getPreset();
+    te::Plugin::flushPluginStateToValueTree();
+}
+
+void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    if (v.hasProperty(kPresetIndexProp)) {
+        const int p = std::clamp(static_cast<int>(v.getProperty(kPresetIndexProp)), 0, kNumBuiltInPresets - 1);
+        presetIndexValue = p;
+        activePreset.store(p, std::memory_order_release);
+    }
+
+    if (v.hasProperty(kSfzFilePathProp)) {
+        const juce::String path = v.getProperty(kSfzFilePathProp).toString();
+        sfzPathValue = path;
+        if (path.isNotEmpty() && juce::File(path).existsAsFile())
+            loadSfzFile(juce::File(path));
+        else
+            sfzActive.store(false, std::memory_order_release);
+    }
+}
+
+bool StarterInstrumentPlugin::hasNameForMidiNoteNumber(int note, int /*midiChannel*/, juce::String& name)
+{
+    if (isSfzLoaded() || getPreset() != 3)
+        return false;
+
+    switch (note) {
+        case 35: name = "Acoustic Kick"; return true;
+        case 36: name = "Kick"; return true;
+        case 37: name = "Rimshot"; return true;
+        case 38: name = "Snare"; return true;
+        case 39: name = "Clap"; return true;
+        case 40: name = "Electric Snare"; return true;
+        case 41:
+        case 43: name = "Low Tom"; return true;
+        case 42: name = "Closed Hat"; return true;
+        case 44: name = "Pedal Hat"; return true;
+        case 45:
+        case 47: name = "Mid Tom"; return true;
+        case 46: name = "Open Hat"; return true;
+        case 48:
+        case 50: name = "High Tom"; return true;
+        case 49: name = "Crash"; return true;
+        case 51: name = "Ride"; return true;
+        default: return false;
+    }
+}
+
+void StarterInstrumentPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
+{
+    if (tree == state && property == kPresetIndexProp) {
+        const int clamped = std::clamp(static_cast<int>(state.getProperty(kPresetIndexProp, 0)),
+                                       0,
+                                       kNumBuiltInPresets - 1);
+        activePreset.store(clamped, std::memory_order_release);
+    }
+    te::Plugin::valueTreePropertyChanged(tree, property);
+}
+
+//==============================================================================
+void StarterInstrumentPlugin::resetVoicesAudioThread() noexcept
+{
+    for (auto& voice : voices)
+        voice.clear();
+
+    sustainPedalDown = false;
+    pitchBendTarget = 0.0f;
+    pitchBendSmoothed = 0.0f;
+    modWheelTarget = 0.0f;
+    modWheelSmoothed = 0.0f;
+    lfoPhase = 0.0;
+}
+
+void StarterInstrumentPlugin::releaseAllVoicesAudioThread(bool fastRelease) noexcept
+{
+    const float fastCoeff = expDecayCoeff(0.015, currentSampleRate);
+    for (auto& voice : voices) {
+        if (!voice.active)
+            continue;
+        voice.sustainedByPedal = false;
+        voice.envStage = EnvStage::release;
+        if (fastRelease)
+            voice.releaseCoeff = fastCoeff;
+    }
+}
+
+int StarterInstrumentPlugin::allocateVoiceIndex(int midiNote, VoiceMode mode) noexcept
+{
+    // 1. Prefer an inactive voice
+    for (int i = 0; i < kMaxVoices; ++i) {
+        if (!voices[static_cast<std::size_t>(i)].active)
+            return i;
+    }
+
+    // 2. Retrigger an already-releasing voice playing the same note
+    for (int i = 0; i < kMaxVoices; ++i) {
+        const auto& v = voices[static_cast<std::size_t>(i)];
+        if (v.midiNote == midiNote && v.mode == mode && v.envStage == EnvStage::release)
+            return i;
+    }
+
+    // 3. Steal quietest releasing voice
+    int bestReleaseIdx = -1;
+    float lowestReleaseEnv = 2.0f;
+    for (int i = 0; i < kMaxVoices; ++i) {
+        const auto& v = voices[static_cast<std::size_t>(i)];
+        if (v.envStage == EnvStage::release && v.envLevel < lowestReleaseEnv) {
+            lowestReleaseEnv = v.envLevel;
+            bestReleaseIdx = i;
+        }
+    }
+    if (bestReleaseIdx >= 0)
+        return bestReleaseIdx;
+
+    // 4. Steal oldest active voice
+    int oldestIdx = 0;
+    std::uint64_t oldestAge = voices[0].age;
+    for (int i = 1; i < kMaxVoices; ++i) {
+        if (voices[static_cast<std::size_t>(i)].age < oldestAge) {
+            oldestAge = voices[static_cast<std::size_t>(i)].age;
+            oldestIdx = i;
+        }
+    }
+    return oldestIdx;
+}
+
+void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
+                                                    float velocity,
+                                                    int preset,
+                                                    const SfzBank* bank) noexcept
+{
+    const int clampedNote = std::clamp(midiNote, 0, 127);
+    const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
+    const int vel7 = std::clamp(static_cast<int>(std::lround(clampedVel * 127.0f)), 1, 127);
+
+    // Check SFZ bank first when active
+    if (bank != nullptr && !bank->regions.empty()) {
+        int matchedRegion = -1;
+        for (int i = 0; i < static_cast<int>(bank->regions.size()); ++i) {
+            const auto& reg = bank->regions[static_cast<std::size_t>(i)];
+            if (clampedNote >= reg.loKey && clampedNote <= reg.hiKey
+                && vel7 >= reg.loVel && vel7 <= reg.hiVel
+                && reg.audioData.getNumSamples() > 0) {
+                matchedRegion = i;
+                break;
+            }
+        }
+        if (matchedRegion >= 0) {
+            const int idx = allocateVoiceIndex(clampedNote, VoiceMode::sfzSample);
+            auto& v = voices[static_cast<std::size_t>(idx)];
+            const auto& reg = bank->regions[static_cast<std::size_t>(matchedRegion)];
+
+            v.clear();
+            v.active = true;
+            v.mode = VoiceMode::sfzSample;
+            v.midiNote = clampedNote;
+            v.velocity = clampedVel;
+            v.age = ++voiceAgeCounter;
+            v.sfzBankGen = bank->generation;
+            v.sfzRegionIndex = matchedRegion;
+            v.envStage = EnvStage::attack;
+            v.envLevel = 0.0f;
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
+            v.decayCoeff = 1.0f;
+            v.sustainLevel = 1.0f;
+            v.releaseCoeff = expDecayCoeff(static_cast<double>(reg.releaseSec), currentSampleRate);
+            v.panLeft = computePanLeft(reg.pan);
+            v.panRight = computePanRight(reg.pan);
+            return;
+        }
+    }
+
+    const auto mode = static_cast<VoiceMode>(std::clamp(preset, 0, kNumBuiltInPresets - 1));
+
+    // In Studio Drum Kit, Closed Hat chokes any ringing Open Hat cleanly
+    if (mode == VoiceMode::drumKit) {
+        const int drumType = mapMidiNoteToDrumType(clampedNote);
+        if (drumType == kDrumClosedHat) {
+            const float chokeCoeff = expDecayCoeff(0.015, currentSampleRate);
+            for (auto& existing : voices) {
+                if (existing.active && existing.mode == VoiceMode::drumKit && existing.drumType == kDrumOpenHat) {
+                    existing.envStage = EnvStage::release;
+                    existing.releaseCoeff = chokeCoeff;
+                }
+            }
+        }
+    }
+
+    const int idx = allocateVoiceIndex(clampedNote, mode);
+    auto& v = voices[static_cast<std::size_t>(idx)];
+    const float prevEnv = v.active ? v.envLevel : 0.0f;
+
+    v.clear();
+    v.active = true;
+    v.mode = mode;
+    v.midiNote = clampedNote;
+    v.velocity = clampedVel;
+    v.age = ++voiceAgeCounter;
+    v.envStage = EnvStage::attack;
+    v.envLevel = std::min(prevEnv * 0.25f, 0.15f);
+    v.filterEnv = 1.0f;
+
+    const float keyPan = std::clamp(static_cast<float>(clampedNote - 60) * 0.012f, -0.35f, 0.35f);
+    v.panLeft = computePanLeft(keyPan);
+    v.panRight = computePanRight(keyPan);
+
+    switch (mode) {
+        case VoiceMode::electricPiano: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.003 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(2.1, currentSampleRate);
+            v.sustainLevel = 0.10f;
+            v.releaseCoeff = expDecayCoeff(0.28, currentSampleRate);
+            break;
+        }
+        case VoiceMode::acousticKeys: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.004 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(2.4, currentSampleRate);
+            v.sustainLevel = 0.07f;
+            v.releaseCoeff = expDecayCoeff(0.32, currentSampleRate);
+            break;
+        }
+        case VoiceMode::analogPad: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.22 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.65, currentSampleRate);
+            v.sustainLevel = 0.78f;
+            v.releaseCoeff = expDecayCoeff(0.85, currentSampleRate);
+            v.phase2 = 0.31; // offset second oscillator phase to avoid initial cancellation
+            break;
+        }
+        case VoiceMode::drumKit: {
+            v.oneShot = true;
+            v.drumType = mapMidiNoteToDrumType(clampedNote);
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.0012 * currentSampleRate));
+            v.sustainLevel = 0.0f;
+            v.panLeft = 0.7071f;
+            v.panRight = 0.7071f;
+
+            switch (v.drumType) {
+                case kDrumKick:
+                    v.decayCoeff = expDecayCoeff(0.30, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.08, currentSampleRate);
+                    break;
+                case kDrumSnare:
+                    v.decayCoeff = expDecayCoeff(0.19, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.06, currentSampleRate);
+                    break;
+                case kDrumClap:
+                    v.decayCoeff = expDecayCoeff(0.18, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.06, currentSampleRate);
+                    break;
+                case kDrumClosedHat:
+                    v.decayCoeff = expDecayCoeff(0.055, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.02, currentSampleRate);
+                    v.panLeft = computePanLeft(-0.18f);
+                    v.panRight = computePanRight(-0.18f);
+                    break;
+                case kDrumOpenHat:
+                    v.decayCoeff = expDecayCoeff(0.42, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.04, currentSampleRate);
+                    v.panLeft = computePanLeft(-0.18f);
+                    v.panRight = computePanRight(-0.18f);
+                    break;
+                case kDrumCrash:
+                    v.decayCoeff = expDecayCoeff(1.45, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.25, currentSampleRate);
+                    v.panLeft = computePanLeft(0.22f);
+                    v.panRight = computePanRight(0.22f);
+                    break;
+                case kDrumRide:
+                    v.decayCoeff = expDecayCoeff(0.95, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.20, currentSampleRate);
+                    v.panLeft = computePanLeft(0.25f);
+                    v.panRight = computePanRight(0.25f);
+                    break;
+                case kDrumRim:
+                    v.decayCoeff = expDecayCoeff(0.045, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.02, currentSampleRate);
+                    break;
+                case kDrumLowTom:
+                    v.decayCoeff = expDecayCoeff(0.34, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.08, currentSampleRate);
+                    v.panLeft = computePanLeft(0.25f);
+                    v.panRight = computePanRight(0.25f);
+                    break;
+                case kDrumMidTom:
+                    v.decayCoeff = expDecayCoeff(0.28, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.08, currentSampleRate);
+                    v.panLeft = computePanLeft(0.05f);
+                    v.panRight = computePanRight(0.05f);
+                    break;
+                case kDrumHighTom:
+                default:
+                    v.decayCoeff = expDecayCoeff(0.24, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.08, currentSampleRate);
+                    v.panLeft = computePanLeft(-0.22f);
+                    v.panRight = computePanRight(-0.22f);
+                    break;
+            }
+            break;
+        }
+        case VoiceMode::sfzSample:
+            break;
+    }
+}
+
+void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote) noexcept
+{
+    for (auto& v : voices) {
+        if (!v.active || v.midiNote != midiNote || v.oneShot)
+            continue;
+
+        if (sustainPedalDown) {
+            v.sustainedByPedal = true;
+        } else {
+            v.sustainedByPedal = false;
+            v.envStage = EnvStage::release;
+        }
+    }
+}
+
+void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& msg,
+                                                           int preset,
+                                                           const SfzBank* bank) noexcept
+{
+    if (msg.isNoteOn()) {
+        startVoiceAudioThread(msg.getNoteNumber(), msg.getFloatVelocity(), preset, bank);
+    } else if (msg.isNoteOff()) {
+        stopNoteAudioThread(msg.getNoteNumber());
+    } else if (msg.isPitchWheel()) {
+        const float norm = (static_cast<float>(msg.getPitchWheelValue()) - 8192.0f) * (1.0f / 8192.0f);
+        pitchBendTarget = std::clamp(norm, -1.0f, 1.0f) * 2.0f;
+    } else if (msg.isController()) {
+        const int cc = msg.getControllerNumber();
+        const int val = msg.getControllerValue();
+        if (cc == 64) {
+            const bool down = (val >= 64);
+            if (sustainPedalDown && !down) {
+                for (auto& v : voices) {
+                    if (v.active && v.sustainedByPedal) {
+                        v.sustainedByPedal = false;
+                        v.envStage = EnvStage::release;
+                    }
+                }
+            }
+            sustainPedalDown = down;
+        } else if (cc == 1) {
+            modWheelTarget = std::clamp(static_cast<float>(val) * (1.0f / 127.0f), 0.0f, 1.0f);
+        } else if (cc == 120) {
+            resetVoicesAudioThread();
+        } else if (cc == 123) {
+            releaseAllVoicesAudioThread(false);
+        }
+    } else if (msg.isAllNotesOff()) {
+        releaseAllVoicesAudioThread(false);
+    } else if (msg.isAllSoundOff()) {
+        resetVoicesAudioThread();
+    }
+}
+
+void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
+                                                const SfzBank* bank,
+                                                float pitchBendRatio,
+                                                float modWheelAmount,
+                                                float vibratoSin,
+                                                float tremoloLfo,
+                                                float& outL,
+                                                float& outR) noexcept
+{
+    const double invSr = 1.0 / currentSampleRate;
+    v.elapsedSeconds += invSr;
+
+    // Advance ADSR envelope
+    switch (v.envStage) {
+        case EnvStage::idle:
+            v.active = false;
+            return;
+        case EnvStage::attack:
+            v.envLevel += v.attackRate;
+            if (v.envLevel >= 1.0f) {
+                v.envLevel = 1.0f;
+                v.envStage = EnvStage::decay;
+            }
+            break;
+        case EnvStage::decay:
+            v.envLevel = v.sustainLevel + (v.envLevel - v.sustainLevel) * v.decayCoeff;
+            if (v.oneShot) {
+                if (v.envLevel < 1.0e-4f) {
+                    v.envLevel = 0.0f;
+                    v.envStage = EnvStage::idle;
+                    v.active = false;
+                    return;
+                }
+            } else if (std::abs(v.envLevel - v.sustainLevel) < 1.0e-4f) {
+                v.envLevel = v.sustainLevel;
+                v.envStage = EnvStage::sustain;
+            }
+            break;
+        case EnvStage::sustain:
+            if (v.sustainLevel <= 1.0e-5f) {
+                v.envLevel = 0.0f;
+                v.envStage = EnvStage::idle;
+                v.active = false;
+                return;
+            }
+            break;
+        case EnvStage::release:
+            v.envLevel *= v.releaseCoeff;
+            if (v.envLevel < 1.0e-5f) {
+                v.envLevel = 0.0f;
+                v.envStage = EnvStage::idle;
+                v.active = false;
+                return;
+            }
+            break;
+    }
+
+    const float srF = static_cast<float>(currentSampleRate);
+    float sampleL = 0.0f;
+    float sampleR = 0.0f;
+
+    switch (v.mode) {
+        case VoiceMode::electricPiano: {
+            const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * modWheelAmount * 0.008f);
+            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double inc = freq * invSr;
+            v.phase1 += inc;
+            if (v.phase1 >= 1.0)
+                v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc * 7.0; // Rhodes tine bell partial
+            if (v.phase2 >= 1.0)
+                v.phase2 -= std::floor(v.phase2);
+            v.phase3 += inc * 2.0; // Warm 2nd harmonic body
+            if (v.phase3 >= 1.0)
+                v.phase3 -= std::floor(v.phase3);
+
+            const float tineEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 11.5));
+            const float bodyModEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 2.2));
+            const float velBright = v.velocity * v.velocity;
+            const float tineMod = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * (0.20f + 1.15f * velBright) * tineEnv;
+            const float bodyMod = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.18f + 0.55f * v.velocity) * bodyModEnv;
+
+            const float carrier = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(tineMod + bodyMod)));
+            const float tineClick = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.14f * velBright * tineEnv;
+            const float tremolo = 1.0f - (0.35f * modWheelAmount * (0.5f - 0.5f * tremoloLfo));
+            const float amp = v.envLevel * (0.20f + 0.80f * v.velocity) * 0.42f * tremolo;
+
+            const float mono = (carrier + tineClick) * amp;
+            sampleL = mono * v.panLeft;
+            sampleR = mono * v.panRight;
+            break;
+        }
+
+        case VoiceMode::acousticKeys: {
+            const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * modWheelAmount * 0.010f);
+            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double inc1 = baseFreq * invSr;
+            const double inc2 = (baseFreq * 1.00045) * invSr; // subtle unison string warmth
+
+            v.phase1 += inc1;
+            if (v.phase1 >= 1.0)
+                v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc2;
+            if (v.phase2 >= 1.0)
+                v.phase2 -= std::floor(v.phase2);
+
+            const double p1 = v.phase1 * kTwoPi;
+            const double p2 = v.phase2 * kTwoPi;
+
+            // Warm harmonic series with natural high-partial rolloff
+            const float str1 = static_cast<float>(
+                std::sin(p1) * 0.58
+                + std::sin(2.0 * p1) * 0.27
+                + std::sin(3.0 * p1) * 0.12
+                + std::sin(4.0 * p1) * 0.05);
+            const float str2 = static_cast<float>(
+                std::sin(p2) * 0.52
+                + std::sin(2.0 * p2) * 0.22
+                + std::sin(3.0 * p2) * 0.08);
+
+            // Soft wooden hammer attack burst
+            const float hammerEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 140.0));
+            const float hammer = v.nextNoise() * hammerEnv * (0.06f + 0.16f * v.velocity);
+
+            const float raw = (str1 * 0.60f + str2 * 0.40f + hammer);
+            const float cutoffDecay = static_cast<float>(std::exp(-v.elapsedSeconds * 1.65));
+            const float keyTrack = static_cast<float>(std::min(baseFreq * 2.5, 4500.0));
+            const float cutoffHz = 550.0f + keyTrack + (1200.0f + 5600.0f * v.velocity * v.velocity) * cutoffDecay;
+
+            float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+            v.filterL.process(raw, cutoffHz, 0.72f, srF, lp, bp, hp);
+
+            const float amp = v.envLevel * (0.22f + 0.78f * v.velocity) * 0.44f;
+            sampleL = lp * amp * v.panLeft;
+            sampleR = lp * amp * v.panRight;
+            break;
+        }
+
+        case VoiceMode::analogPad: {
+            const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * (0.002f + modWheelAmount * 0.012f));
+            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+
+            // Symmetrically detuned dual oscillators (+7 / -7 cents) + sub octave
+            const double inc1 = (baseFreq * 1.00405) * invSr;
+            const double inc2 = (baseFreq * 0.99596) * invSr;
+            const double incSub = (baseFreq * 0.5) * invSr;
+
+            v.phase1 += inc1;
+            if (v.phase1 >= 1.0)
+                v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc2;
+            if (v.phase2 >= 1.0)
+                v.phase2 -= std::floor(v.phase2);
+            v.phase3 += incSub;
+            if (v.phase3 >= 1.0)
+                v.phase3 -= std::floor(v.phase3);
+
+            const float saw1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
+            const float saw2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
+            const float tri1 = 1.0f - 4.0f * std::abs(static_cast<float>(v.phase1) - 0.5f);
+            const float tri2 = 1.0f - 4.0f * std::abs(static_cast<float>(v.phase2) - 0.5f);
+            const float sub = static_cast<float>(std::sin(v.phase3 * kTwoPi)) * 0.24f;
+
+            const float oscL = (saw1 * 0.65f + tri1 * 0.35f) * 0.55f + (saw2 * 0.65f + tri2 * 0.35f) * 0.25f + sub;
+            const float oscR = (saw2 * 0.65f + tri2 * 0.35f) * 0.55f + (saw1 * 0.65f + tri1 * 0.35f) * 0.25f + sub;
+
+            const float filterOpen = 420.0f
+                                     + 1750.0f * v.envLevel * (0.45f + 0.55f * v.velocity)
+                                     + 2600.0f * modWheelAmount
+                                     + 180.0f * tremoloLfo;
+            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+            v.filterL.process(oscL, filterOpen, 1.15f, srF, lpL, bpL, hpL);
+            v.filterR.process(oscR, filterOpen, 1.15f, srF, lpR, bpR, hpR);
+
+            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.34f;
+            sampleL = lpL * amp;
+            sampleR = lpR * amp;
+            break;
+        }
+
+        case VoiceMode::drumKit: {
+            const float t = static_cast<float>(v.elapsedSeconds);
+            const float velGain = 0.25f + 0.75f * v.velocity;
+            float drumMono = 0.0f;
+
+            switch (v.drumType) {
+                case kDrumKick: {
+                    const double sweepHz = 46.0 + 135.0 * std::exp(-v.elapsedSeconds * 48.0);
+                    v.phase1 += sweepHz * invSr;
+                    if (v.phase1 >= 1.0)
+                        v.phase1 -= std::floor(v.phase1);
+                    const float body = static_cast<float>(std::sin(v.phase1 * kTwoPi));
+                    const float click = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 420.0)) * 0.25f;
+                    drumMono = std::tanh((body * 1.35f + click) * v.envLevel) * 0.72f * velGain;
+                    break;
+                }
+                case kDrumSnare: {
+                    const double shellHz = 148.0 + 62.0 * std::exp(-v.elapsedSeconds * 55.0);
+                    v.phase1 += shellHz * invSr;
+                    if (v.phase1 >= 1.0)
+                        v.phase1 -= std::floor(v.phase1);
+                    const float shellGate = std::min(1.0f, v.envLevel * 20.0f);
+                    const float shell = static_cast<float>(std::sin(v.phase1 * kTwoPi))
+                                        * static_cast<float>(std::exp(-v.elapsedSeconds * 26.0))
+                                        * 0.65f * shellGate;
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(v.nextNoise(), 2400.0f, 0.9f, srF, lp, bp, hp);
+                    const float wires = (bp * 0.75f + hp * 0.45f) * v.envLevel;
+                    drumMono = (shell + wires) * 0.65f * velGain;
+                    break;
+                }
+                case kDrumClap: {
+                    // 3 staggered micro-bursts + resonant noise tail
+                    float burst = 0.0f;
+                    if (t < 0.036f) {
+                        const float b1 = std::exp(-std::abs(t - 0.002f) * 340.0f);
+                        const float b2 = std::exp(-std::abs(t - 0.012f) * 340.0f);
+                        const float b3 = std::exp(-std::abs(t - 0.023f) * 300.0f);
+                        burst = std::max(b1, std::max(b2, b3));
+                    }
+                    const float tail = (t >= 0.020f) ? v.envLevel * 0.75f : 0.0f;
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(v.nextNoise(), 1250.0f, 1.5f, srF, lp, bp, hp);
+                    drumMono = bp * (burst + tail) * 0.75f * velGain;
+                    break;
+                }
+                case kDrumClosedHat:
+                case kDrumOpenHat: {
+                    // 6-partial metallic square cluster + crisp high-passed noise
+                    static constexpr double kHatFreqs[6] = { 296.0, 412.0, 563.0, 748.0, 991.0, 1340.0 };
+                    v.phase1 += kHatFreqs[0] * invSr;
+                    v.phase2 += kHatFreqs[1] * invSr;
+                    v.phase3 += kHatFreqs[2] * invSr;
+                    v.phase4 += kHatFreqs[3] * invSr;
+                    v.phase5 += kHatFreqs[4] * invSr;
+                    v.phase6 += kHatFreqs[5] * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    if (v.phase2 >= 1.0) v.phase2 -= 1.0;
+                    if (v.phase3 >= 1.0) v.phase3 -= 1.0;
+                    if (v.phase4 >= 1.0) v.phase4 -= 1.0;
+                    if (v.phase5 >= 1.0) v.phase5 -= 1.0;
+                    if (v.phase6 >= 1.0) v.phase6 -= 1.0;
+
+                    float metal = 0.0f;
+                    metal += (v.phase1 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase2 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase3 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase4 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase5 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase6 < 0.5) ? 1.0f : -1.0f;
+                    metal *= (1.0f / 6.0f);
+
+                    const float rawHat = metal * 0.45f + v.nextNoise() * 0.55f;
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    const float hpFreq = (v.drumType == kDrumClosedHat) ? 7200.0f : 6200.0f;
+                    v.filterL.process(rawHat, hpFreq, 0.9f, srF, lp, bp, hp);
+                    drumMono = hp * v.envLevel * 0.55f * velGain;
+                    break;
+                }
+                case kDrumCrash:
+                case kDrumRide: {
+                    static constexpr double kCymFreqs[6] = { 340.0, 513.0, 687.0, 922.0, 1277.0, 1791.0 };
+                    const double scale = (v.drumType == kDrumRide) ? 1.25 : 1.0;
+                    v.phase1 += (kCymFreqs[0] * scale) * invSr;
+                    v.phase2 += (kCymFreqs[1] * scale) * invSr;
+                    v.phase3 += (kCymFreqs[2] * scale) * invSr;
+                    v.phase4 += (kCymFreqs[3] * scale) * invSr;
+                    v.phase5 += (kCymFreqs[4] * scale) * invSr;
+                    v.phase6 += (kCymFreqs[5] * scale) * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    if (v.phase2 >= 1.0) v.phase2 -= 1.0;
+                    if (v.phase3 >= 1.0) v.phase3 -= 1.0;
+                    if (v.phase4 >= 1.0) v.phase4 -= 1.0;
+                    if (v.phase5 >= 1.0) v.phase5 -= 1.0;
+                    if (v.phase6 >= 1.0) v.phase6 -= 1.0;
+
+                    float metal = 0.0f;
+                    metal += (v.phase1 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase2 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase3 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase4 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase5 < 0.5) ? 1.0f : -1.0f;
+                    metal += (v.phase6 < 0.5) ? 1.0f : -1.0f;
+                    metal *= (1.0f / 6.0f);
+
+                    const float rawCym = metal * 0.42f + v.nextNoise() * 0.58f;
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(rawCym, 4200.0f, 0.85f, srF, lp, bp, hp);
+                    drumMono = (hp * 0.72f + bp * 0.28f) * v.envLevel * 0.52f * velGain;
+                    break;
+                }
+                case kDrumRim: {
+                    v.phase1 += 820.0 * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    drumMono = (static_cast<float>(std::sin(v.phase1 * kTwoPi)) * 0.65f + v.nextNoise() * 0.35f)
+                               * v.envLevel * 0.55f * velGain;
+                    break;
+                }
+                case kDrumLowTom:
+                case kDrumMidTom:
+                case kDrumHighTom:
+                default: {
+                    const double endHz = (v.drumType == kDrumLowTom) ? 74.0 : (v.drumType == kDrumMidTom ? 108.0 : 148.0);
+                    const double tomHz = endHz + endHz * 0.65 * std::exp(-v.elapsedSeconds * 32.0);
+                    v.phase1 += tomHz * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    drumMono = static_cast<float>(std::sin(v.phase1 * kTwoPi)) * v.envLevel * 0.62f * velGain;
+                    break;
+                }
+            }
+
+            sampleL = drumMono * v.panLeft;
+            sampleR = drumMono * v.panRight;
+            break;
+        }
+
+        case VoiceMode::sfzSample: {
+            if (bank == nullptr
+                || v.sfzBankGen != bank->generation
+                || v.sfzRegionIndex < 0
+                || v.sfzRegionIndex >= static_cast<int>(bank->regions.size())) {
+                v.active = false;
+                return;
+            }
+
+            const auto& reg = bank->regions[static_cast<std::size_t>(v.sfzRegionIndex)];
+            const int totalFrames = reg.audioData.getNumSamples();
+            if (totalFrames <= 1) {
+                v.active = false;
+                return;
+            }
+
+            if (v.samplePos >= static_cast<double>(totalFrames - 1)) {
+                if (reg.loopContinuous) {
+                    v.samplePos = std::fmod(v.samplePos, static_cast<double>(totalFrames - 1));
+                } else {
+                    v.active = false;
+                    return;
+                }
+            }
+
+            const int i0 = static_cast<int>(v.samplePos);
+            const int i1 = std::min(i0 + 1, totalFrames - 1);
+            const float frac = static_cast<float>(v.samplePos - static_cast<double>(i0));
+
+            const float* ch0 = reg.audioData.getReadPointer(0);
+            const float s0 = ch0[i0] + frac * (ch0[i1] - ch0[i0]);
+            float s1 = s0;
+            if (reg.audioData.getNumChannels() > 1) {
+                const float* ch1 = reg.audioData.getReadPointer(1);
+                s1 = ch1[i0] + frac * (ch1[i1] - ch1[i0]);
+            }
+
+            const float gain = v.envLevel * v.velocity * reg.gainLinear * 0.72f;
+            sampleL = s0 * gain * v.panLeft * 1.41421356f;
+            sampleR = s1 * gain * v.panRight * 1.41421356f;
+
+            const double semitoneShift = static_cast<double>(v.midiNote - reg.pitchKeycenter);
+            const double rate = (reg.sampleRate * invSr)
+                                * std::pow(2.0, semitoneShift / 12.0)
+                                * static_cast<double>(pitchBendRatio);
+            v.samplePos += std::max(0.01, rate);
+            break;
+        }
+    }
+
+    if (std::isfinite(sampleL))
+        outL += sampleL;
+    if (std::isfinite(sampleR))
+        outR += sampleR;
+}
+
+//==============================================================================
+void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)
+        return;
+
+    const int bufTotal = fc.destBuffer->getNumSamples();
+    const int startSample = std::clamp(fc.bufferStartSample, 0, bufTotal);
+    const int numSamples = std::clamp(fc.bufferNumSamples, 0, bufTotal - startSample);
+    if (numSamples <= 0)
+        return;
+
+    const int numChannels = fc.destBuffer->getNumChannels();
+    for (int ch = 0; ch < numChannels; ++ch)
+        fc.destBuffer->clear(ch, startSample, numSamples);
+
+    if (!isEnabled() || numChannels <= 0)
+        return;
+
+    ScopedAudioFlight flightGuard(audioInFlight);
+
+    if (panicRequested.exchange(false, std::memory_order_acq_rel))
+        resetVoicesAudioThread();
+
+    const int preset = std::clamp(activePreset.load(std::memory_order_acquire), 0, kNumBuiltInPresets - 1);
+    const SfzBank* bank = sfzActive.load(std::memory_order_seq_cst)
+                              ? activeSfzBank.load(std::memory_order_seq_cst)
+                              : nullptr;
+
+    if (preset != lastAudioPreset) {
+        releaseAllVoicesAudioThread(true);
+        lastAudioPreset = preset;
+    }
+
+    if (bank != lastAudioSfzBank) {
+        for (auto& v : voices) {
+            if (v.active && v.mode == VoiceMode::sfzSample)
+                v.clear();
+        }
+        lastAudioSfzBank = bank;
+    }
+
+    struct TimedEvent {
+        int sampleOffset = 0;
+        int msgIndex = 0;
+    };
+
+    std::array<TimedEvent, kMaxEventsPerBlock> timedEvents {};
+    int eventCount = 0;
+
+    if (fc.bufferForMidiMessages != nullptr) {
+        if (fc.bufferForMidiMessages->isAllNotesOff)
+            releaseAllVoicesAudioThread(false);
+
+        const int totalMsgs = fc.bufferForMidiMessages->size();
+        for (int i = 0; i < totalMsgs; ++i) {
+            const auto& msg = (*fc.bufferForMidiMessages)[i];
+            const int offset = std::clamp(
+                juce::roundToInt(msg.getTimeStamp() * currentSampleRate),
+                0,
+                numSamples - 1);
+
+            if (eventCount < kMaxEventsPerBlock) {
+                timedEvents[static_cast<std::size_t>(eventCount++)] = { offset, i };
+            } else {
+                handleMidiMessageAudioThread(msg, preset, bank);
+            }
+        }
+
+        // Stable insertion sort on stack array (zero heap allocation)
+        for (int i = 1; i < eventCount; ++i) {
+            const auto key = timedEvents[static_cast<std::size_t>(i)];
+            int j = i - 1;
+            while (j >= 0 && timedEvents[static_cast<std::size_t>(j)].sampleOffset > key.sampleOffset) {
+                timedEvents[static_cast<std::size_t>(j + 1)] = timedEvents[static_cast<std::size_t>(j)];
+                --j;
+            }
+            timedEvents[static_cast<std::size_t>(j + 1)] = key;
+        }
+    }
+
+    float* outL = fc.destBuffer->getWritePointer(0, startSample);
+    float* outR = (numChannels > 1) ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
+
+    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.008 * currentSampleRate)));
+    const double lfoInc = 5.2 / std::max(8000.0, currentSampleRate);
+
+    int cursor = 0;
+    int nextEventIdx = 0;
+
+    while (cursor < numSamples) {
+        while (nextEventIdx < eventCount
+               && timedEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset <= cursor) {
+            const int msgIdx = timedEvents[static_cast<std::size_t>(nextEventIdx)].msgIndex;
+            handleMidiMessageAudioThread((*fc.bufferForMidiMessages)[msgIdx], preset, bank);
+            ++nextEventIdx;
+        }
+
+        const int segmentEnd = (nextEventIdx < eventCount)
+                                   ? std::min(numSamples, timedEvents[static_cast<std::size_t>(nextEventIdx)].sampleOffset)
+                                   : numSamples;
+
+        bool anyVoiceActive = false;
+        for (const auto& v : voices) {
+            if (v.active) {
+                anyVoiceActive = true;
+                break;
+            }
+        }
+
+        if (!anyVoiceActive) {
+            // Buffer is already cleared to exact 0.0f: advance cursor with zero CPU work.
+            cursor = segmentEnd;
+            continue;
+        }
+
+        for (int s = cursor; s < segmentEnd; ++s) {
+            pitchBendSmoothed += (pitchBendTarget - pitchBendSmoothed) * smoothAlpha;
+            modWheelSmoothed += (modWheelTarget - modWheelSmoothed) * smoothAlpha;
+
+            lfoPhase += lfoInc;
+            if (lfoPhase >= 1.0)
+                lfoPhase -= 1.0;
+
+            const float vibratoSin = static_cast<float>(std::sin(lfoPhase * kTwoPi));
+            const float tremoloLfo = static_cast<float>(std::sin(lfoPhase * kTwoPi * 0.72));
+            const float pitchBendRatio = (std::abs(pitchBendSmoothed) > 1.0e-5f)
+                                             ? static_cast<float>(std::pow(2.0, static_cast<double>(pitchBendSmoothed) / 12.0))
+                                             : 1.0f;
+
+            float sumL = 0.0f;
+            float sumR = 0.0f;
+
+            for (auto& v : voices) {
+                if (v.active)
+                    renderVoiceSample(v, bank, pitchBendRatio, modWheelSmoothed, vibratoSin, tremoloLfo, sumL, sumR);
+            }
+
+            const float finalL = std::isfinite(sumL) ? std::tanh(sumL * 0.92f) : 0.0f;
+            const float finalR = std::isfinite(sumR) ? std::tanh(sumR * 0.92f) : 0.0f;
+
+            if (outR != nullptr) {
+                outL[s] = finalL;
+                outR[s] = finalR;
+            } else {
+                outL[s] = 0.5f * (finalL + finalR);
+            }
+        }
+
+        cursor = segmentEnd;
+    }
+}
+
+} // namespace kantus

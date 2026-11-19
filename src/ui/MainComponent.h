@@ -2,10 +2,16 @@
 
 #include "engine/AudioSession.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/BuiltInPluginViews.h"
+#include "ui/views/ChannelStripComponent.h"
+#include "ui/views/MixerViewComponent.h"
+#include "ui/views/PianoRollComponent.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <memory>
 
 namespace kantus {
@@ -17,6 +23,7 @@ public:
     explicit MainComponent(AudioSession& session);
     ~MainComponent() override;
 
+    void configureForScreenshotView(const juce::String& viewMode);
     bool renderToPng(const juce::File& outFile, int width = 1440, int height = 900);
 
     void paint(juce::Graphics& g) override;
@@ -30,39 +37,32 @@ public:
     void toggleMixerPane();
     void toggleEditorPane();
     void openAudioMidiSettings();
+    void popOutMixerWindow();
+    void popOutPianoRollWindow();
+    void openPluginEditor(te::Plugin& plugin);
+
+    void saveProjectInteractive();
+    void openProjectInteractive();
+    void exportWavInteractive();
 
 private:
     enum class BottomTab { mixer, editor };
 
-    struct TrackRowWidgets {
-        juce::TextButton recordBtn { "R" };
-        juce::TextButton monitorBtn { "I" };
-        juce::TextButton muteBtn { "M" };
-        juce::TextButton soloBtn { "S" };
-        juce::Slider volumeSlider;
-    };
+    static constexpr int kNumLibraryPatches = 5;
 
     void setupControls();
+    void setupSubViews();
     void syncFromSession();
     void updatePaneButtonStates();
-    void updateTrackButtonVisuals(int trackIndex, TrackRowWidgets& widgets);
+    void selectTrack(int trackIndex);
+    void applyLibraryPatch(int patchIndex);
+    te::AudioTrack* getTrackAt(int trackIndex) const;
 
     void paintControlBar(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> area);
     void paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> area);
-    void paintChannelStripCard(juce::Graphics& g,
-                               juce::Rectangle<int> area,
-                               const juce::String& title,
-                               const juce::String& inputLabel,
-                               const juce::String& outputLabel,
-                               float peakLevel,
-                               float faderNorm,
-                               bool isMaster,
-                               int trackIndex);
-    void paintArrangeWorkspace(juce::Graphics& g, juce::Rectangle<int> area);
     void paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area);
-    void paintMeterWell(juce::Graphics& g, juce::Rectangle<int> area, float peakLevel, bool horizontal);
 
     void timerCallback() override;
 
@@ -75,22 +75,18 @@ private:
     bool showBottomPane = false;
     BottomTab activeBottomTab = BottomTab::mixer;
     int selectedTrackIndex = 0;
+    int selectedPatchIndex = 0;
 
-    // Cached layout rectangles for custom painting & hit testing
+    // Cached layout rectangles
     juce::Rectangle<int> controlBarBounds;
     juce::Rectangle<int> lcdBounds;
     juce::Rectangle<int> devicePillBounds;
     juce::Rectangle<int> libraryBounds;
+    std::array<juce::Rectangle<int>, kNumLibraryPatches> libraryPatchRowBounds {};
     juce::Rectangle<int> inspectorBounds;
     juce::Rectangle<int> bottomPaneBounds;
     juce::Rectangle<int> arrangeBounds;
-    juce::Rectangle<int> rulerBounds;
-    juce::Rectangle<int> trackHeaderColumnBounds;
-    juce::Rectangle<int> timelineBounds;
-    juce::Rectangle<int> trackHeaderRowBounds[2];
-    juce::Rectangle<int> trackLaneBounds[2];
-    juce::Rectangle<int> trackMeterBounds[2];
-    juce::Rectangle<int> inspectorStripMeterBounds[2];
+    juce::Rectangle<int> inlineEqOverlayFrameBounds;
 
     // Control bar widgets
     juce::TextButton libraryBtn { "Y" };
@@ -106,18 +102,30 @@ private:
     juce::TextButton lowLatencyBtn { "LLM" };
     juce::TextButton settingsBtn { "Audio / MIDI" };
 
-    // Bottom pane header buttons
+    // Library pane action button
+    juce::TextButton scanVst3Btn { "Scan VST3 Plugins" };
+
+    // Bottom pane header tab buttons
     juce::TextButton bottomMixerTabBtn { "Mixer (X)" };
     juce::TextButton bottomEditorTabBtn { "Piano Roll (E)" };
     juce::TextButton bottomPopOutBtn { "Pop Out" };
 
-    // Inspector & Track header R/I/M/S + volume controls
-    TrackRowWidgets trackWidgets[2];
-    TrackRowWidgets inspectorWidgets;
+    // Real Wave 1 views
+    std::unique_ptr<ArrangeTimelineComponent> arrangeView;
+    std::unique_ptr<ChannelStripComponent> inspectorTrackStrip;
+    std::unique_ptr<ChannelStripComponent> inspectorMasterStrip;
+    std::unique_ptr<MixerViewComponent> mixerView;
+    std::unique_ptr<PianoRollComponent> pianoRollView;
+    std::unique_ptr<ChannelEqEditorView> inlineEqOverlayView;
 
     float smoothedInputPeak = 0.0f;
     float smoothedMasterPeak = 0.0f;
+
     std::unique_ptr<juce::DialogWindow> settingsWindow;
+    std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
+    std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;
+    std::unique_ptr<juce::DocumentWindow> pianoRollPopOutWindow;
+    std::unique_ptr<juce::FileChooser> projectFileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

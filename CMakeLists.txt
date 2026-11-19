@@ -29,12 +29,34 @@ juce_add_gui_app(Kantus
 target_sources(Kantus
     PRIVATE
         src/app/Main.cpp
+        src/dsp/ChannelEqProcessor.h
+        src/dsp/ChannelEqProcessor.cpp
+        src/dsp/ChannelDynamicsProcessor.h
+        src/dsp/ChannelDynamicsProcessor.cpp
+        src/dsp/UtilityTunerProcessor.h
+        src/dsp/UtilityTunerProcessor.cpp
+        src/dsp/StarterInstrumentPlugin.h
+        src/dsp/StarterInstrumentPlugin.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
+        src/engine/PluginHostManager.h
+        src/engine/PluginHostManager.cpp
+        src/engine/ProjectController.h
+        src/engine/ProjectController.cpp
         src/ui/NormaLookAndFeel.h
         src/ui/NormaLookAndFeel.cpp
         src/ui/MainComponent.h
         src/ui/MainComponent.cpp
+        src/ui/views/ArrangeTimelineComponent.h
+        src/ui/views/ArrangeTimelineComponent.cpp
+        src/ui/views/PianoRollComponent.h
+        src/ui/views/PianoRollComponent.cpp
+        src/ui/views/BuiltInPluginViews.h
+        src/ui/views/BuiltInPluginViews.cpp
+        src/ui/views/ChannelStripComponent.h
+        src/ui/views/ChannelStripComponent.cpp
+        src/ui/views/MixerViewComponent.h
+        src/ui/views/MixerViewComponent.cpp
 )
 
 target_include_directories(Kantus
@@ -73,6 +95,7 @@ target_link_libraries(Kantus
         juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_audio_utils
+        juce::juce_dsp
         juce::juce_gui_basics
         juce::juce_gui_extra
         juce::juce_recommended_config_flags

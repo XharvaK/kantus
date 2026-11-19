@@ -1,5 +1,12 @@
 #include "engine/AudioSession.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -31,6 +38,7 @@ const te::AudioTrack* audioTrackAt(const te::Edit& edit, int index)
 } // namespace
 
 AudioSession::AudioSession(bool openHardwareDevices)
+    : hardwareDevicesOpened(openHardwareDevices)
 {
     if (openHardwareDevices) {
         engine = std::make_unique<te::Engine>("Kantus");
@@ -41,21 +49,15 @@ AudioSession::AudioSession(bool openHardwareDevices)
             std::make_unique<HeadlessDeviceEngineBehaviour>());
     }
 
+    PluginHostManager::registerBuiltInPluginTypes(*engine);
+    engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
+
+    pluginHost = std::make_unique<PluginHostManager>(*engine);
+
     edit = te::Edit::createSingleTrackEdit(*engine);
-    edit->ensureNumberOfAudioTracks(2);
+    projectController = std::make_unique<ProjectController>(*engine, *edit);
 
-    if (auto* vocalTrack = audioTrackAt(*edit, 0))
-        vocalTrack->setName("Audio 1 - Vocals");
-    if (auto* midiTrack = audioTrackAt(*edit, 1))
-        midiTrack->setName("Inst 1 - MIDI");
-
-    if (auto* tempoSetting = edit->tempoSequence.getTempo(0))
-        tempoSetting->setBpm(120.0);
-
-    const auto loopStart = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 0, te::BeatDuration::fromBeats(0.0) });
-    const auto loopEnd = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 4, te::BeatDuration::fromBeats(0.0) });
-    edit->getTransport().setLoopRange({ loopStart, loopEnd });
-    edit->clickTrackEnabled = false;
+    seedStarterProject();
 
     if (openHardwareDevices) {
         configurePreferredHardware();
@@ -93,10 +95,15 @@ AudioSession::AudioSession(bool openHardwareDevices)
             }
         }
     }
+
+    edit->getUndoManager().clearUndoHistory();
 }
 
 AudioSession::~AudioSession()
 {
+    if (pluginHost != nullptr)
+        pluginHost->closeAllEditorWindows();
+
     if (engine != nullptr) {
         auto& juceDm = getJuceDeviceManager();
         if (midiCallbackRegistered)
@@ -109,10 +116,238 @@ AudioSession::~AudioSession()
     if (edit != nullptr)
         edit->getTransport().stop(false, false);
 
+    projectController.reset();
+    pluginHost.reset();
     edit.reset();
     if (engine != nullptr)
         engine->getTemporaryFileManager().getTempDirectory().deleteRecursively();
     engine.reset();
+}
+
+void AudioSession::seedStarterProject()
+{
+    if (edit == nullptr || pluginHost == nullptr)
+        return;
+
+    edit->ensureNumberOfAudioTracks(2);
+
+    if (auto* tempoSetting = edit->tempoSequence.getTempo(0))
+        tempoSetting->setBpm(120.0);
+
+    const auto loopStart = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 0, te::BeatDuration::fromBeats(0.0) });
+    const auto loopEnd = edit->tempoSequence.toTime(te::tempo::BarsAndBeats{ 4, te::BeatDuration::fromBeats(0.0) });
+    edit->getTransport().setLoopRange({ loopStart, loopEnd });
+    edit->clickTrackEnabled = false;
+    edit->playInStopEnabled = false;
+
+    // Track 0: Lead Vocal Audio Track with Channel EQ, Dynamics, and Utility/Tuner
+    if (auto* vocalTrack = audioTrackAt(*edit, 0)) {
+        vocalTrack->setName("Audio 1 - Vocals");
+        vocalTrack->state.setProperty("kantusTrackKind", "audio", nullptr);
+
+        if (auto eqPtr = pluginHost->insertBuiltInOnTrack(*vocalTrack, ChannelEqPlugin::xmlTypeName)) {
+            if (auto* eq = dynamic_cast<ChannelEqPlugin*>(eqPtr.get())) {
+                ChannelEqPlugin::Band lowCut;
+                lowCut.enabled = true;
+                lowCut.type = ChannelEqPlugin::LowCut;
+                lowCut.freqHz = 85.0f;
+                lowCut.gainDb = 0.0f;
+                lowCut.q = 0.707f;
+                eq->setBand(0, lowCut);
+
+                ChannelEqPlugin::Band mudDip;
+                mudDip.enabled = true;
+                mudDip.type = ChannelEqPlugin::Peak;
+                mudDip.freqHz = 260.0f;
+                mudDip.gainDb = -2.2f;
+                mudDip.q = 1.4f;
+                eq->setBand(2, mudDip);
+
+                ChannelEqPlugin::Band presence;
+                presence.enabled = true;
+                presence.type = ChannelEqPlugin::Peak;
+                presence.freqHz = 3400.0f;
+                presence.gainDb = 2.0f;
+                presence.q = 1.1f;
+                eq->setBand(5, presence);
+
+                ChannelEqPlugin::Band airShelf;
+                airShelf.enabled = true;
+                airShelf.type = ChannelEqPlugin::HighShelf;
+                airShelf.freqHz = 9800.0f;
+                airShelf.gainDb = 2.6f;
+                airShelf.q = 0.707f;
+                eq->setBand(7, airShelf);
+            }
+        }
+
+        pluginHost->insertBuiltInOnTrack(*vocalTrack, ChannelDynamicsPlugin::xmlTypeName);
+        pluginHost->insertBuiltInOnTrack(*vocalTrack, UtilityTunerPlugin::xmlTypeName);
+
+        if (projectController != nullptr && projectController->getTakeCount(*vocalTrack) == 0) {
+            projectController->addTakeToFolder(
+                *vocalTrack,
+                juce::File{},
+                0.0,
+                16.0,
+                juce::String::fromUTF8("Take 1 \xc2\xb7 R\xc3\x98" "DE PodMic"));
+            projectController->addTakeToFolder(
+                *vocalTrack,
+                juce::File{},
+                0.0,
+                16.0,
+                juce::String::fromUTF8("Take 2 \xc2\xb7 Vocal Double"));
+            projectController->applyQuickSwipeComp(*vocalTrack, 0, 0.0, 8.0);
+            projectController->applyQuickSwipeComp(*vocalTrack, 1, 8.0, 16.0);
+            projectController->setTakeFolderExpanded(*vocalTrack, false);
+        }
+    }
+
+    // Track 1: Starter Instrument MIDI Track with 4-bar chord & melody clip
+    if (auto* midiTrack = audioTrackAt(*edit, 1)) {
+        midiTrack->setName("Inst 1 - MIDI");
+        midiTrack->state.setProperty("kantusTrackKind", "midi", nullptr);
+
+        if (auto instPtr = pluginHost->insertBuiltInOnTrack(*midiTrack, StarterInstrumentPlugin::xmlTypeName, 0)) {
+            if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(instPtr.get()))
+                starter->setPreset(0); // Warm Electric Piano
+        }
+
+        if (auto eqPtr = pluginHost->insertBuiltInOnTrack(*midiTrack, ChannelEqPlugin::xmlTypeName)) {
+            if (auto* eq = dynamic_cast<ChannelEqPlugin*>(eqPtr.get())) {
+                ChannelEqPlugin::Band warmShelf;
+                warmShelf.enabled = true;
+                warmShelf.type = ChannelEqPlugin::LowShelf;
+                warmShelf.freqHz = 140.0f;
+                warmShelf.gainDb = 1.5f;
+                warmShelf.q = 0.707f;
+                eq->setBand(1, warmShelf);
+
+                ChannelEqPlugin::Band tineBell;
+                tineBell.enabled = true;
+                tineBell.type = ChannelEqPlugin::Peak;
+                tineBell.freqHz = 3200.0f;
+                tineBell.gainDb = 1.4f;
+                tineBell.q = 1.2f;
+                eq->setBand(5, tineBell);
+            }
+        }
+
+        if (midiTrack->getClips().isEmpty()) {
+            const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto endTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(16.0));
+            if (auto clip = midiTrack->insertMIDIClip("Electric Piano Chords",
+                                                      te::TimeRange(startTime, endTime),
+                                                      nullptr)) {
+                auto& seq = clip->getSequence();
+                struct StarterNote {
+                    int pitch;
+                    double startBeat;
+                    double lengthBeats;
+                    int velocity;
+                };
+                // Cmaj9 -> Am9 -> Fmaj7 -> G13 progression + top voice motion
+                static constexpr StarterNote kNotes[] = {
+                    // Bar 1: Cmaj9
+                    { 48, 0.0,  3.75, 92 },
+                    { 55, 0.0,  3.75, 84 },
+                    { 59, 0.0,  3.75, 88 },
+                    { 62, 0.0,  1.75, 94 },
+                    { 64, 0.5,  3.25, 98 },
+                    { 67, 2.0,  1.75, 104 },
+                    // Bar 2: Am9
+                    { 45, 4.0,  3.75, 90 },
+                    { 52, 4.0,  3.75, 82 },
+                    { 55, 4.0,  3.75, 86 },
+                    { 59, 4.0,  3.75, 92 },
+                    { 60, 4.5,  1.50, 96 },
+                    { 64, 6.0,  1.75, 102 },
+                    // Bar 3: Fmaj7
+                    { 41, 8.0,  3.75, 94 },
+                    { 48, 8.0,  3.75, 84 },
+                    { 53, 8.0,  3.75, 88 },
+                    { 57, 8.0,  3.75, 90 },
+                    { 60, 8.5,  1.50, 98 },
+                    { 65, 10.0, 1.75, 106 },
+                    // Bar 4: G13
+                    { 43, 12.0, 3.75, 96 },
+                    { 50, 12.0, 3.75, 84 },
+                    { 53, 12.0, 3.75, 88 },
+                    { 57, 12.0, 1.75, 92 },
+                    { 59, 12.0, 3.75, 94 },
+                    { 64, 12.5, 1.50, 102 },
+                    { 62, 14.0, 1.75, 96 }
+                };
+
+                for (const auto& n : kNotes) {
+                    seq.addNote(n.pitch,
+                                te::BeatPosition::fromBeats(n.startBeat),
+                                te::BeatDuration::fromBeats(n.lengthBeats),
+                                n.velocity,
+                                0,
+                                nullptr);
+                }
+            }
+        }
+    }
+
+    // Master Bus: Channel EQ + Safety Limiter
+    auto& masterList = edit->getMasterPluginList();
+    if (masterList.findFirstPluginOfType<ChannelEqPlugin>() == nullptr) {
+        if (auto masterEq = edit->getPluginCache().createNewPlugin(ChannelEqPlugin::xmlTypeName, {})) {
+            if (auto* eq = dynamic_cast<ChannelEqPlugin*>(masterEq.get())) {
+                ChannelEqPlugin::Band masterAir;
+                masterAir.enabled = true;
+                masterAir.type = ChannelEqPlugin::HighShelf;
+                masterAir.freqHz = 11500.0f;
+                masterAir.gainDb = 1.0f;
+                masterAir.q = 0.707f;
+                eq->setBand(7, masterAir);
+            }
+            masterList.insertPlugin(masterEq, -1, nullptr);
+        }
+    }
+    if (masterList.findFirstPluginOfType<ChannelDynamicsPlugin>() == nullptr) {
+        if (auto masterDyn = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {})) {
+            if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(masterDyn.get())) {
+                dyn->setGateEnabled(false);
+                dyn->setCompEnabled(false);
+                dyn->setLimiterEnabled(true);
+                dyn->setCeilingDb(-0.3f);
+            }
+            masterList.insertPlugin(masterDyn, -1, nullptr);
+        }
+    }
+}
+
+void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
+{
+    if (newEdit == nullptr)
+        return;
+
+    if (pluginHost != nullptr) {
+        if (edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed))
+            pluginHost->setLowLatencyMode(*edit, false);
+        pluginHost->closeAllEditorWindows();
+    }
+
+    if (edit != nullptr)
+        edit->getTransport().stop(false, false);
+
+    newEdit->playInStopEnabled = false;
+    newEdit->clickTrackEnabled = false;
+    edit = std::move(newEdit);
+    lowLatencyEnabled.store(false, std::memory_order_relaxed);
+
+    if (projectController != nullptr)
+        projectController->setEdit(*edit);
+
+    if (hardwareDevicesOpened) {
+        auto& dm = engine->getDeviceManager();
+        if (auto* wip = dm.getWaveInDevice(0))
+            wip->setMonitorMode(te::InputDevice::MonitorMode::off);
+        edit->getTransport().ensureContextAllocated();
+    }
 }
 
 void AudioSession::configurePreferredHardware()
@@ -327,7 +562,10 @@ void AudioSession::toggleMetronome()
 
 void AudioSession::toggleLowLatencyMode()
 {
-    lowLatencyEnabled.store(!lowLatencyEnabled.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    const bool next = !lowLatencyEnabled.load(std::memory_order_relaxed);
+    lowLatencyEnabled.store(next, std::memory_order_relaxed);
+    if (pluginHost != nullptr && edit != nullptr)
+        pluginHost->setLowLatencyMode(*edit, next);
 }
 
 bool AudioSession::isPlaying() const

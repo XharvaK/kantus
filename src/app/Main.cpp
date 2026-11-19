@@ -1,8 +1,16 @@
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
 #include "ui/MainComponent.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -18,6 +26,8 @@
 #endif
 
 namespace {
+
+namespace te = tracktion;
 
 void writeConsoleLine(const juce::String& text)
 {
@@ -64,6 +74,272 @@ void enableDarkTitleBar(juce::Component& window)
 #endif
 }
 
+bool writeTestSineWav(const juce::File& file, float freqHz, double durationSec = 1.0)
+{
+    constexpr double kSampleRate = 48000.0;
+    const int numSamples = static_cast<int>(kSampleRate * durationSec);
+    juce::AudioBuffer<float> buf(2, numSamples);
+    const double twoPi = juce::MathConstants<double>::twoPi;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const float sample = 0.25f * static_cast<float>(std::sin(twoPi * static_cast<double>(freqHz) * static_cast<double>(i) / kSampleRate));
+        buf.setSample(0, i, sample);
+        buf.setSample(1, i, sample);
+    }
+
+    file.deleteFile();
+    auto fileStream = file.createOutputStream();
+    if (fileStream == nullptr || !fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    const auto writerOptions = juce::AudioFormatWriterOptions()
+                                   .withSampleRate(kSampleRate)
+                                   .withNumChannels(2)
+                                   .withBitsPerSample(16);
+    auto writer = wav.createWriterFor(stream, writerOptions);
+    if (writer == nullptr)
+        return false;
+
+    return writer->writeFromAudioSampleBuffer(buf, 0, numSamples);
+}
+
+bool isBufferFinite(const juce::AudioBuffer<float>& buf) noexcept
+{
+    for (int ch = 0; ch < buf.getNumChannels(); ++ch) {
+        const float* data = buf.getReadPointer(ch);
+        for (int i = 0; i < buf.getNumSamples(); ++i) {
+            if (!std::isfinite(data[i]))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool isBufferExactSilence(const juce::AudioBuffer<float>& buf) noexcept
+{
+    for (int ch = 0; ch < buf.getNumChannels(); ++ch) {
+        const float* data = buf.getReadPointer(ch);
+        for (int i = 0; i < buf.getNumSamples(); ++i) {
+            if (data[i] != 0.0f)
+                return false;
+        }
+    }
+    return true;
+}
+
+int runHeadlessSelfTest()
+{
+    writeConsoleLine("Kantus Headless Self-Test Suite (Silent / No Live Audio Opened)");
+    writeConsoleLine("===============================================================");
+
+    int passed = 0;
+    int failed = 0;
+
+    auto check = [&](const juce::String& name, bool ok) {
+        if (ok) {
+            ++passed;
+            writeConsoleLine("  [PASS] " + name);
+        } else {
+            ++failed;
+            writeConsoleLine("  [FAIL] " + name);
+        }
+    };
+
+    kantus::AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+
+    check("Headless AudioSession initialized with playInStopEnabled == false",
+          !edit.playInStopEnabled.get());
+
+    // 1. Built-in DSP & StarterInstrumentPlugin audio/MIDI processing + idle exact silence
+    {
+        constexpr int kBlockSize = 256;
+        constexpr double kSampleRate = 48000.0;
+        const te::PluginInitialisationInfo initInfo {
+            te::TimePosition::fromSeconds(0.0), kSampleRate, kBlockSize
+        };
+        const te::TimeRange editRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(static_cast<double>(kBlockSize) / kSampleRate));
+
+        auto testEffectPlugin = [&](const char* xmlType, const juce::String& label) {
+            auto plugin = edit.getPluginCache().createNewPlugin(xmlType, {});
+            if (plugin == nullptr) {
+                check(label + " instantiation", false);
+                return;
+            }
+            plugin->baseClassInitialise(initInfo);
+
+            // Silent input -> must emit exact 0.0f silence
+            juce::AudioBuffer<float> silentBuf(2, kBlockSize);
+            silentBuf.clear();
+            te::MidiMessageArray emptyMidi;
+            te::PluginRenderContext silentCtx(&silentBuf, 0, kBlockSize, &emptyMidi, 0.0, editRange, true, false, false, false);
+            plugin->applyToBuffer(silentCtx);
+            const bool silentOk = isBufferFinite(silentBuf) && isBufferExactSilence(silentBuf);
+
+            // Active 440 Hz sine input -> finite non-zero output
+            juce::AudioBuffer<float> activeBuf(2, kBlockSize);
+            for (int i = 0; i < kBlockSize; ++i) {
+                const float s = 0.35f * std::sin(2.0f * juce::MathConstants<float>::pi * 440.0f * static_cast<float>(i) / static_cast<float>(kSampleRate));
+                activeBuf.setSample(0, i, s);
+                activeBuf.setSample(1, i, s);
+            }
+            te::PluginRenderContext activeCtx(&activeBuf, 0, kBlockSize, &emptyMidi, 0.0, editRange, true, false, false, false);
+            plugin->applyToBuffer(activeCtx);
+            const bool activeOk = isBufferFinite(activeBuf) && activeBuf.getMagnitude(0, kBlockSize) > 1.0e-4f;
+
+            plugin->baseClassDeinitialise();
+            check(label + " exact silence on idle + finite active processing", silentOk && activeOk);
+        };
+
+        testEffectPlugin(kantus::ChannelEqPlugin::xmlTypeName, "ChannelEqPlugin");
+        testEffectPlugin(kantus::ChannelDynamicsPlugin::xmlTypeName, "ChannelDynamicsPlugin");
+        testEffectPlugin(kantus::UtilityTunerPlugin::xmlTypeName, "UtilityTunerPlugin");
+
+        // StarterInstrumentPlugin: idle exact silence, then NoteOn -> finite audio across all 4 presets
+        auto synthPtr = edit.getPluginCache().createNewPlugin(kantus::StarterInstrumentPlugin::xmlTypeName, {});
+        auto* synth = dynamic_cast<kantus::StarterInstrumentPlugin*>(synthPtr.get());
+        if (synth != nullptr) {
+            synth->baseClassInitialise(initInfo);
+
+            juce::AudioBuffer<float> idleBuf(2, kBlockSize);
+            idleBuf.clear();
+            te::MidiMessageArray idleMidi;
+            te::PluginRenderContext idleCtx(&idleBuf, 0, kBlockSize, &idleMidi, 0.0, editRange, true, false, false, false);
+            synth->applyToBuffer(idleCtx);
+            const bool idleSilent = isBufferFinite(idleBuf) && isBufferExactSilence(idleBuf);
+
+            bool allPresetsActive = true;
+            for (int p = 0; p < kantus::StarterInstrumentPlugin::kNumBuiltInPresets; ++p) {
+                synth->setPreset(p);
+                synth->reset();
+                juce::AudioBuffer<float> noteBuf(2, kBlockSize);
+                noteBuf.clear();
+                te::MidiMessageArray noteMidi;
+                const int testNote = (p == 3) ? 36 : 60; // C1 kick for Drum Kit, C4 for melodic presets
+                noteMidi.addMidiMessage(juce::MidiMessage::noteOn(1, testNote, static_cast<juce::uint8>(100)), 0.0, {});
+                te::PluginRenderContext noteCtx(&noteBuf, 0, kBlockSize, &noteMidi, 0.0, editRange, true, false, false, false);
+                synth->applyToBuffer(noteCtx);
+                if (!isBufferFinite(noteBuf) || noteBuf.getMagnitude(0, kBlockSize) <= 1.0e-4f)
+                    allPresetsActive = false;
+            }
+            synth->baseClassDeinitialise();
+            check("StarterInstrumentPlugin exact idle silence + 4 presets synthesis", idleSilent && allPresetsActive);
+        } else {
+            check("StarterInstrumentPlugin instantiation", false);
+        }
+    }
+
+    // 2. ProjectController Track CRUD + Undo/Redo
+    {
+        const int initialCount = te::getAudioTracks(edit).size();
+        auto* addedAudio = controller.addAudioTrack("Vox Double");
+        auto* addedMidi = controller.addMidiTrack("Lead Synth");
+        auto* addedBus = controller.addAuxBusTrack("Bus 1 - Hall", 0);
+
+        const bool crudAdded = (addedAudio != nullptr && addedMidi != nullptr && addedBus != nullptr)
+                               && kantus::ProjectController::isMidiTrack(*addedMidi)
+                               && kantus::ProjectController::isAuxBusTrack(*addedBus)
+                               && (te::getAudioTracks(edit).size() == initialCount + 3);
+
+        juce::Array<te::Track*> stackMembers;
+        stackMembers.add(addedAudio);
+        auto* stack = controller.createTrackStack(stackMembers, true, "Vocal Stack");
+        const bool stackOk = (stack != nullptr && stack->isSubmixFolder());
+
+        const bool undoOk = controller.canUndo() && controller.undo();
+        const bool redoOk = controller.canRedo() && controller.redo();
+        check("ProjectController Track CRUD (Audio/MIDI/AuxBus/Stack) + Undo/Redo",
+              crudAdded && stackOk && undoOk && redoOk);
+    }
+
+    // 3. Vocal Take Folder creation, Quick Swipe Comping, and Flatten
+    juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile("KantusSelfTest_" + juce::String(juce::Time::currentTimeMillis()));
+    tempDir.createDirectory();
+    {
+        const juce::File take1Wav = tempDir.getChildFile("Take1.wav");
+        const juce::File take2Wav = tempDir.getChildFile("Take2.wav");
+        const bool wavsCreated = writeTestSineWav(take1Wav, 220.0f, 2.0)
+                                 && writeTestSineWav(take2Wav, 440.0f, 2.0);
+
+        auto* compTestTrack = controller.addAudioTrack("Comp Test Vocal");
+        if (compTestTrack != nullptr && wavsCreated) {
+            controller.addTakeToFolder(*compTestTrack, take1Wav, 0.0, 4.0, "Take 1");
+            controller.addTakeToFolder(*compTestTrack, take2Wav, 0.0, 4.0, "Take 2");
+            controller.applyQuickSwipeComp(*compTestTrack, 0, 0.0, 2.0);
+            controller.applyQuickSwipeComp(*compTestTrack, 1, 2.0, 4.0);
+
+            const int takeCount = controller.getTakeCount(*compTestTrack);
+            const auto segs = controller.getCompSegments(*compTestTrack);
+            const bool compOk = (takeCount == 2 && segs.size() >= 2);
+            const bool flattenOk = controller.flattenTakeFolder(*compTestTrack, 0.010)
+                                   && !compTestTrack->getClips().isEmpty();
+            check("Vocal Take Folder + Quick Swipe Comping + Flatten with crossfades",
+                  compOk && flattenOk);
+        } else {
+            check("Vocal Take Folder setup", false);
+        }
+    }
+
+    // 4. PluginHostManager Low Latency Mode bypass & restore
+    {
+        session.getEngine().getPluginManager().createBuiltInType<te::LatencyPlugin>();
+        auto* vocalTrack = te::getAudioTracks(edit).getFirst();
+        auto latPtr = (vocalTrack != nullptr)
+                          ? host.insertBuiltInOnTrack(*vocalTrack, te::LatencyPlugin::xmlTypeName)
+                          : te::Plugin::Ptr{};
+        auto* latPlugin = dynamic_cast<te::LatencyPlugin*>(latPtr.get());
+        if (latPlugin != nullptr)
+            latPlugin->latencyTimeSeconds = 0.025f; // 25 ms > 5 ms LLM threshold
+
+        host.setLowLatencyMode(edit, true, 0.005);
+        const bool llmOn = host.isLowLatencyModeEnabled()
+                           && (host.getBypassedPluginCount() == 1)
+                           && (latPlugin != nullptr && !latPlugin->isEnabled());
+
+        host.setLowLatencyMode(edit, false);
+        const bool llmOff = !host.isLowLatencyModeEnabled()
+                            && (host.getBypassedPluginCount() == 0)
+                            && (latPlugin != nullptr && latPlugin->isEnabled());
+
+        if (latPlugin != nullptr)
+            latPlugin->deleteFromParent();
+
+        check("PluginHostManager Low Latency Mode (>5ms bypass and restore)", llmOn && llmOff);
+    }
+
+    // 5. Project Bundle (.kantus) Save/Load Round-Trip & Offline WAV Export
+    {
+        const juce::File bundleDir = tempDir.getChildFile("TestSession.kantus");
+        const bool saved = controller.saveProjectBundle(bundleDir);
+        const bool bundleFileExists = bundleDir.getChildFile("project.tracktionedit").existsAsFile();
+
+        auto reloadedEdit = controller.loadProjectBundle(bundleDir);
+        const bool reloadedOk = (reloadedEdit != nullptr)
+                                && (te::getAudioTracks(*reloadedEdit).size() == te::getAudioTracks(edit).size());
+
+        const juce::File outWav = tempDir.getChildFile("Bounce.wav");
+        const auto bounceRange = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                               te::TimePosition::fromSeconds(1.0));
+        const bool exported = controller.exportWav(outWav, bounceRange);
+        const bool wavValid = exported && outWav.existsAsFile() && (outWav.getSize() > 1024);
+
+        check("ProjectBundle (.kantus) save/load round-trip & offline WAV export",
+              saved && bundleFileExists && reloadedOk && wavValid);
+    }
+
+    tempDir.deleteRecursively();
+
+    writeConsoleLine("---------------------------------------------------------------");
+    writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
+    return (failed == 0) ? 0 : 1;
+}
+
 } // namespace
 
 class KantusApplication final : public juce::JUCEApplication {
@@ -83,6 +359,13 @@ public:
             return;
         }
 
+        if (args.contains("--self-test")) {
+            const int code = runHeadlessSelfTest();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
         const int shotIndex = args.indexOf("--screenshot");
         if (shotIndex >= 0) {
             if (shotIndex + 1 >= args.size()) {
@@ -91,13 +374,19 @@ public:
                 quit();
                 return;
             }
+            juce::String viewMode = "arrange";
+            const int viewIdx = args.indexOf("--view");
+            if (viewIdx >= 0 && viewIdx + 1 < args.size())
+                viewMode = args[viewIdx + 1];
+
             const juce::File outFile = juce::File::getCurrentWorkingDirectory().getChildFile(args[shotIndex + 1]);
             session = std::make_unique<kantus::AudioSession>(false);
             auto view = std::make_unique<kantus::MainComponent>(*session);
+            view->configureForScreenshotView(viewMode);
             const bool ok = view->renderToPng(outFile, 1440, 900);
             view.reset();
             session.reset();
-            writeConsoleLine(ok ? ("Wrote screenshot: " + outFile.getFullPathName())
+            writeConsoleLine(ok ? ("Wrote screenshot (" + viewMode + "): " + outFile.getFullPathName())
                                 : ("Failed to write screenshot: " + outFile.getFullPathName()));
             setApplicationReturnValue(ok ? 0 : 1);
             quit();

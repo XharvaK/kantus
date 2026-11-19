@@ -11,7 +11,10 @@ namespace kantus {
 
 namespace te = tracktion;
 
-/** Owns the Tracktion Engine, active Edit, device selection, and live telemetry. */
+class PluginHostManager;
+class ProjectController;
+
+/** Owns the Tracktion Engine, active Edit, PluginHostManager, ProjectController, device selection, and live telemetry. */
 class AudioSession final : private juce::MidiInputCallback {
 public:
     explicit AudioSession(bool openHardwareDevices = true);
@@ -23,6 +26,16 @@ public:
     te::Engine& getEngine() noexcept { return *engine; }
     te::Edit& getEdit() noexcept { return *edit; }
     const te::Edit& getEdit() const noexcept { return *edit; }
+
+    PluginHostManager& getPluginHostManager() noexcept { return *pluginHost; }
+    const PluginHostManager& getPluginHostManager() const noexcept { return *pluginHost; }
+
+    ProjectController& getProjectController() noexcept { return *projectController; }
+    const ProjectController& getProjectController() const noexcept { return *projectController; }
+
+    /** Replaces the active Edit (e.g. when loading a .kantus project bundle). */
+    void replaceEdit(std::unique_ptr<te::Edit> newEdit);
+
     juce::AudioDeviceManager& getJuceDeviceManager() noexcept;
     const juce::AudioDeviceManager& getJuceDeviceManager() const noexcept;
 
@@ -57,7 +70,7 @@ public:
     void getTimeSignature(int& numerator, int& denominator) const;
     juce::String getBarsBeatsTicksString() const;
 
-    // Track state helpers for starter tracks
+    // Track state helpers
     bool isTrackArmed(int trackIndex) const;
     void setTrackArmed(int trackIndex, bool armed);
     bool isTrackMonitoring(int trackIndex) const;
@@ -81,12 +94,17 @@ public:
 
 private:
     void configurePreferredHardware();
+    void seedStarterProject();
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
 
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
+    std::unique_ptr<PluginHostManager> pluginHost;
+    std::unique_ptr<ProjectController> projectController;
+
+    bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
     juce::AudioDeviceManager::LevelMeter::Ptr inputLevelMeter;
     juce::AudioDeviceManager::LevelMeter::Ptr outputLevelMeter;

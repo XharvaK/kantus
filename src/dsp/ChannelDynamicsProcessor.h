@@ -1,0 +1,135 @@
+#pragma once
+
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <atomic>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/** Built-in Channel Dynamics Tracktion Engine plugin: Noise Gate + Soft-Knee Compressor + Brickwall Safety Limiter. */
+class ChannelDynamicsPlugin final : public te::Plugin {
+public:
+    struct Params {
+        bool gateEnabled = false;
+        float gateThresholdDb = -48.0f;
+
+        bool compEnabled = true;
+        float thresholdDb = -18.0f;
+        float ratio = 3.0f;
+        float attackMs = 10.0f;
+        float releaseMs = 120.0f;
+        float makeupDb = 0.0f;
+
+        bool limiterEnabled = true;
+        float ceilingDb = -1.0f;
+    };
+
+    explicit ChannelDynamicsPlugin(te::PluginCreationInfo info);
+    ~ChannelDynamicsPlugin() override;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Channel Dynamics"; }
+
+    // te::Plugin overrides
+    juce::String getName() const override { return "Channel Dynamics"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "Dyn"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Channel Dynamics Plugin"; }
+
+    int getNumOutputChannelsGivenInputs(int numInputChannels) override
+    {
+        return juce::jlimit(1, 2, numInputChannels);
+    }
+
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+
+    void initialise(const te::PluginInitialisationInfo& info) override;
+    void deinitialise() override;
+    void reset() override;
+    void applyToBuffer(const te::PluginRenderContext& fc) override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    // Thread-safe parameter accessors
+    Params getParams() const noexcept;
+    void setParams(const Params& params);
+
+    bool getGateEnabled() const noexcept { return gateEnabled.load(std::memory_order_relaxed); }
+    bool isGateEnabled() const noexcept { return getGateEnabled(); }
+    void setGateEnabled(bool shouldEnable);
+
+    float getGateThresholdDb() const noexcept { return gateThresholdDb.load(std::memory_order_relaxed); }
+    void setGateThresholdDb(float db);
+
+    bool getCompEnabled() const noexcept { return compEnabled.load(std::memory_order_relaxed); }
+    bool isCompEnabled() const noexcept { return getCompEnabled(); }
+    void setCompEnabled(bool shouldEnable);
+
+    float getThresholdDb() const noexcept { return thresholdDb.load(std::memory_order_relaxed); }
+    void setThresholdDb(float db);
+
+    float getRatio() const noexcept { return ratio.load(std::memory_order_relaxed); }
+    void setRatio(float r);
+
+    float getAttackMs() const noexcept { return attackMs.load(std::memory_order_relaxed); }
+    void setAttackMs(float ms);
+
+    float getReleaseMs() const noexcept { return releaseMs.load(std::memory_order_relaxed); }
+    void setReleaseMs(float ms);
+
+    float getMakeupDb() const noexcept { return makeupDb.load(std::memory_order_relaxed); }
+    void setMakeupDb(float db);
+
+    bool getLimiterEnabled() const noexcept { return limiterEnabled.load(std::memory_order_relaxed); }
+    bool isLimiterEnabled() const noexcept { return getLimiterEnabled(); }
+    void setLimiterEnabled(bool shouldEnable);
+
+    float getCeilingDb() const noexcept { return ceilingDb.load(std::memory_order_relaxed); }
+    void setCeilingDb(float db);
+
+    /** Returns current combined compressor + limiter gain reduction in dB (>= 0.0f; e.g. 6.0f = 6 dB reduction). */
+    float getGainReductionDb() const noexcept { return gainReductionDb.load(std::memory_order_relaxed); }
+
+protected:
+    void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop) override;
+
+private:
+    void writeAllToValueTree(juce::UndoManager* um);
+    void loadFromValueTree(const juce::ValueTree& sourceTree);
+    void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
+
+    // Atomic parameters
+    std::atomic<bool> gateEnabled { false };
+    std::atomic<float> gateThresholdDb { -48.0f };
+
+    std::atomic<bool> compEnabled { true };
+    std::atomic<float> thresholdDb { -18.0f };
+    std::atomic<float> ratio { 3.0f };
+    std::atomic<float> attackMs { 10.0f };
+    std::atomic<float> releaseMs { 120.0f };
+    std::atomic<float> makeupDb { 0.0f };
+
+    std::atomic<bool> limiterEnabled { true };
+    std::atomic<float> ceilingDb { -1.0f };
+
+    std::atomic<float> gainReductionDb { 0.0f };
+
+    // Audio-thread DSP state (never accessed from other threads while processing)
+    double audioSampleRate = 48000.0;
+    float gateGain = 1.0f;
+    bool gateIsOpen = false;
+    int gateHoldCounter = 0;
+
+    float compGrDb = 0.0f;
+    float limiterEnv = 0.0f;
+
+    bool updatingValueTree = false;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChannelDynamicsPlugin)
+};
+
+} // namespace kantus

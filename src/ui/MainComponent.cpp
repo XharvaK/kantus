@@ -1,7 +1,25 @@
 #include "ui/MainComponent.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
+
 #include <algorithm>
 #include <cmath>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+ #include <dwmapi.h>
+#endif
 
 namespace kantus {
 
@@ -12,59 +30,29 @@ int px(float v) noexcept
     return static_cast<int>(std::lround(v));
 }
 
-juce::String formatDb(float normalized)
-{
-    if (normalized <= 0.001f)
-        return "-inf dB";
-    const float db = te::volumeFaderPositionToDB(normalized);
-    if (db <= -95.0f)
-        return "-inf dB";
-    if (std::abs(db) < 0.05f)
-        return "0.0 dB";
-    return (db > 0.0f ? "+" : "") + juce::String(db, 1) + " dB";
-}
-
-struct ChannelStripLayout {
-    juce::Rectangle<int> titleRect;
-    juce::Rectangle<int> eqRect;
-    juce::Rectangle<int> slotRects[5];
-    juce::Rectangle<int> rimsRect;
-    juce::Rectangle<int> faderRect;
-    juce::Rectangle<int> meterRect;
-    juce::Rectangle<int> dbRect;
+constexpr const char* kLibraryPatchNames[5] = {
+    "Bright Vocal (PodMic)",
+    "Warm Lead Vocal",
+    "Podcast Dry Chain",
+    "Classic Electric Piano",
+    "Studio Grand (SFZ)"
 };
 
-ChannelStripLayout computeChannelStripLayout(juce::Rectangle<int> stripArea)
+void enableDarkTitleBarOnWindow(juce::Component& window)
 {
-    ChannelStripLayout out;
-    const int gap4 = px(norma::core::space::s4);
-    const int gap8 = px(norma::core::space::s8);
-    const int ctrlSm = px(norma::core::size::controlSm);
-
-    auto body = stripArea.reduced(gap4, gap4);
-    body.removeFromTop(gap4); // stripe breathing room
-
-    out.titleRect = body.removeFromTop(18);
-    body.removeFromTop(gap4);
-    out.eqRect = body.removeFromTop(42);
-
-    for (int i = 0; i < 5; ++i) {
-        body.removeFromTop(gap4);
-        out.slotRects[i] = body.removeFromTop(20);
+#if JUCE_WINDOWS
+    if (auto* peer = window.getPeer()) {
+        if (auto hwnd = reinterpret_cast<HWND>(peer->getNativeHandle())) {
+            const BOOL dark = TRUE;
+            constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
+            constexpr DWORD kDwmwaUseImmersiveDarkModeLegacy = 19;
+            if (FAILED(DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &dark, sizeof(dark))))
+                DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkModeLegacy, &dark, sizeof(dark));
+        }
     }
-
-    body.removeFromTop(gap8);
-    out.rimsRect = body.removeFromTop(ctrlSm);
-    body.removeFromTop(gap8);
-
-    out.dbRect = body.removeFromBottom(18);
-    body.removeFromBottom(gap4);
-
-    auto meterAndFader = body.reduced(gap4, 0);
-    out.meterRect = meterAndFader.removeFromRight(14);
-    meterAndFader.removeFromRight(gap4);
-    out.faderRect = meterAndFader;
-    return out;
+#else
+    juce::ignoreUnused(window);
+#endif
 }
 
 class SettingsDialogWindow final : public juce::DialogWindow {
@@ -83,6 +71,58 @@ public:
             onClose();
     }
 
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::escapeKey) {
+            closeButtonPressed();
+            return true;
+        }
+        return juce::DialogWindow::keyPressed(key);
+    }
+
+private:
+    std::function<void()> onClose;
+};
+
+class DetachedPaneWindow final : public juce::DocumentWindow {
+public:
+    DetachedPaneWindow(const juce::String& title,
+                       juce::Colour bg,
+                       juce::Component& nonOwnedContent,
+                       int defaultW,
+                       int defaultH,
+                       std::function<void()> onCloseCallback)
+        : juce::DocumentWindow(title, bg, juce::DocumentWindow::allButtons),
+          onClose(std::move(onCloseCallback))
+    {
+        setUsingNativeTitleBar(true);
+        setContentNonOwned(&nonOwnedContent, false);
+        setResizable(true, true);
+        centreWithSize(defaultW, defaultH);
+        setVisible(true);
+        enableDarkTitleBarOnWindow(*this);
+    }
+
+    ~DetachedPaneWindow() override
+    {
+        clearContentComponent();
+    }
+
+    void closeButtonPressed() override
+    {
+        if (onClose)
+            onClose();
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::escapeKey) {
+            closeButtonPressed();
+            return true;
+        }
+        return juce::DocumentWindow::keyPressed(key);
+    }
+
 private:
     std::function<void()> onClose;
 };
@@ -95,16 +135,34 @@ MainComponent::MainComponent(AudioSession& audioSession)
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
     setupControls();
+    setupSubViews();
     syncFromSession();
-    setSize(1440, 900);
+    setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
     startTimerHz(30);
 }
 
 MainComponent::~MainComponent()
 {
     stopTimer();
+    mixerPopOutWindow.reset();
+    pianoRollPopOutWindow.reset();
+    builtInPluginWindow.reset();
     settingsWindow.reset();
+    inlineEqOverlayView.reset();
+    arrangeView.reset();
+    inspectorTrackStrip.reset();
+    inspectorMasterStrip.reset();
+    mixerView.reset();
+    pianoRollView.reset();
     setLookAndFeel(nullptr);
+}
+
+te::AudioTrack* MainComponent::getTrackAt(int trackIndex) const
+{
+    const auto tracks = te::getAudioTracks(session.getEdit());
+    if (trackIndex >= 0 && trackIndex < tracks.size())
+        return tracks.getUnchecked(trackIndex);
+    return nullptr;
 }
 
 void MainComponent::setupControls()
@@ -119,7 +177,7 @@ void MainComponent::setupControls()
     configureControlBarToggle(libraryBtn, "Library (Y)");
     configureControlBarToggle(inspectorBtn, "Inspector (I)");
     configureControlBarToggle(mixerBtn, "Mixer (X)");
-    configureControlBarToggle(editorBtn, "Editor (E)");
+    configureControlBarToggle(editorBtn, "Piano Roll Editor (E)");
 
     libraryBtn.onClick = [this] { toggleLibraryPane(); };
     inspectorBtn.onClick = [this] { toggleInspectorPane(); };
@@ -165,6 +223,27 @@ void MainComponent::setupControls()
     };
     settingsBtn.onClick = [this] { openAudioMidiSettings(); };
 
+    // Library VST3 scan action button
+    scanVst3Btn.setWantsKeyboardFocus(false);
+    scanVst3Btn.setTooltip("Scan installed VST3 instruments and audio effects in background");
+    scanVst3Btn.onClick = [this] {
+        if (session.getPluginHostManager().isScanning())
+            return;
+        scanVst3Btn.setButtonText("Scanning VST3...");
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        session.getPluginHostManager().startAsyncScan([safeThis](int count, bool done) {
+            if (safeThis == nullptr)
+                return;
+            if (done) {
+                safeThis->scanVst3Btn.setButtonText("VST3 Ready (" + juce::String(count) + ")");
+                safeThis->syncFromSession();
+            } else {
+                safeThis->scanVst3Btn.setButtonText("Scanning (" + juce::String(count) + ")...");
+            }
+        });
+    };
+    addChildComponent(scanVst3Btn);
+
     // Bottom pane header controls
     for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn, &bottomPopOutBtn }) {
         btn->setWantsKeyboardFocus(false);
@@ -173,128 +252,381 @@ void MainComponent::setupControls()
     bottomMixerTabBtn.onClick = [this] {
         activeBottomTab = BottomTab::mixer;
         updatePaneButtonStates();
+        resized();
         repaint();
     };
     bottomEditorTabBtn.onClick = [this] {
         activeBottomTab = BottomTab::editor;
         updatePaneButtonStates();
+        resized();
         repaint();
     };
-    bottomPopOutBtn.setTooltip("Pop out pane window (Ctrl+2 Mixer / Ctrl+4 Piano Roll)");
+    bottomPopOutBtn.setTooltip("Pop out active dock window (Ctrl+2 Mixer / Ctrl+4 Piano Roll)");
+    bottomPopOutBtn.onClick = [this] {
+        if (activeBottomTab == BottomTab::mixer)
+            popOutMixerWindow();
+        else
+            popOutPianoRollWindow();
+    };
+}
 
-    // Track header rows
-    for (int i = 0; i < 2; ++i) {
-        auto& w = trackWidgets[i];
-        auto setupTrackBtn = [this](juce::TextButton& b, const juce::String& tip) {
-            b.setClickingTogglesState(true);
-            b.setTooltip(tip);
-            b.setWantsKeyboardFocus(false);
-            addAndMakeVisible(b);
-        };
-        setupTrackBtn(w.recordBtn, "Record Arm");
-        setupTrackBtn(w.monitorBtn, "Input Monitoring");
-        setupTrackBtn(w.muteBtn, "Mute");
-        setupTrackBtn(w.soloBtn, "Solo");
+void MainComponent::setupSubViews()
+{
+    auto& edit = session.getEdit();
+    auto& host = session.getPluginHostManager();
+    auto& controller = session.getProjectController();
 
-        w.recordBtn.onClick = [this, i] {
-            session.setTrackArmed(i, trackWidgets[i].recordBtn.getToggleState());
-            syncFromSession();
-        };
-        w.monitorBtn.onClick = [this, i] {
-            session.setTrackMonitoring(i, trackWidgets[i].monitorBtn.getToggleState());
-            syncFromSession();
-        };
-        w.muteBtn.onClick = [this, i] {
-            session.setTrackMuted(i, trackWidgets[i].muteBtn.getToggleState());
-            syncFromSession();
-        };
-        w.soloBtn.onClick = [this, i] {
-            session.setTrackSoloed(i, trackWidgets[i].soloBtn.getToggleState());
-            syncFromSession();
-        };
-
-        w.volumeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-        w.volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        w.volumeSlider.setRange(0.0, 1.0, 0.005);
-        w.volumeSlider.setWantsKeyboardFocus(false);
-        w.volumeSlider.onValueChange = [this, i] {
-            session.setTrackVolumeNormalized(i, static_cast<float>(trackWidgets[i].volumeSlider.getValue()));
-            inspectorWidgets.volumeSlider.setValue(trackWidgets[selectedTrackIndex].volumeSlider.getValue(), juce::dontSendNotification);
+    // Arrange Timeline View
+    arrangeView = std::make_unique<ArrangeTimelineComponent>(edit, controller, laf);
+    arrangeView->onTrackSelected = [this](int trackIdx) {
+        selectTrack(trackIdx);
+    };
+    arrangeView->onClipDoubleClicked = [this](te::Clip* clip) {
+        if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
+            if (pianoRollView != nullptr)
+                pianoRollView->setTargetClip(midiClip);
+            showBottomPane = true;
+            activeBottomTab = BottomTab::editor;
+            updatePaneButtonStates();
+            resized();
             repaint();
-        };
-        addAndMakeVisible(w.volumeSlider);
-    }
+        }
+    };
+    arrangeView->onEditChanged = [this] {
+        syncFromSession();
+    };
+    addAndMakeVisible(*arrangeView);
 
-    // Inspector selected track strip controls
-    auto setupInspectorBtn = [this](juce::TextButton& b, const juce::String& tip) {
-        b.setClickingTogglesState(true);
-        b.setTooltip(tip);
-        b.setWantsKeyboardFocus(false);
-        addAndMakeVisible(b);
+    // Inspector Dual Channel Strips (Selected Track + Stereo Out)
+    inspectorTrackStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, false);
+    inspectorTrackStrip->setTrack(getTrackAt(selectedTrackIndex));
+    inspectorTrackStrip->setSelected(true);
+    inspectorTrackStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
+        openPluginEditor(plugin);
     };
-    setupInspectorBtn(inspectorWidgets.recordBtn, "Record Arm");
-    setupInspectorBtn(inspectorWidgets.monitorBtn, "Input Monitoring");
-    setupInspectorBtn(inspectorWidgets.muteBtn, "Mute");
-    setupInspectorBtn(inspectorWidgets.soloBtn, "Solo");
+    inspectorTrackStrip->onTrackStateChanged = [this] {
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+        if (mixerView != nullptr)
+            mixerView->refreshTracks();
+        syncFromSession();
+    };
+    addAndMakeVisible(*inspectorTrackStrip);
 
-    inspectorWidgets.recordBtn.onClick = [this] {
-        session.setTrackArmed(selectedTrackIndex, inspectorWidgets.recordBtn.getToggleState());
+    inspectorMasterStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, true);
+    inspectorMasterStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
+        openPluginEditor(plugin);
+    };
+    inspectorMasterStrip->onTrackStateChanged = [this] {
+        if (mixerView != nullptr)
+            mixerView->refreshTracks();
         syncFromSession();
     };
-    inspectorWidgets.monitorBtn.onClick = [this] {
-        session.setTrackMonitoring(selectedTrackIndex, inspectorWidgets.monitorBtn.getToggleState());
-        syncFromSession();
-    };
-    inspectorWidgets.muteBtn.onClick = [this] {
-        session.setTrackMuted(selectedTrackIndex, inspectorWidgets.muteBtn.getToggleState());
-        syncFromSession();
-    };
-    inspectorWidgets.soloBtn.onClick = [this] {
-        session.setTrackSoloed(selectedTrackIndex, inspectorWidgets.soloBtn.getToggleState());
-        syncFromSession();
-    };
+    addAndMakeVisible(*inspectorMasterStrip);
 
-    inspectorWidgets.volumeSlider.setSliderStyle(juce::Slider::LinearVertical);
-    inspectorWidgets.volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-    inspectorWidgets.volumeSlider.setRange(0.0, 1.0, 0.005);
-    inspectorWidgets.volumeSlider.setWantsKeyboardFocus(false);
-    inspectorWidgets.volumeSlider.onValueChange = [this] {
-        const float val = static_cast<float>(inspectorWidgets.volumeSlider.getValue());
-        session.setTrackVolumeNormalized(selectedTrackIndex, val);
-        trackWidgets[selectedTrackIndex].volumeSlider.setValue(val, juce::dontSendNotification);
-        repaint();
-    };
-    addAndMakeVisible(inspectorWidgets.volumeSlider);
+    // Docked / Pop-out Mixer View
+    mixerView = std::make_unique<MixerViewComponent>(edit, host, controller, laf);
+    mixerView->setTrackSelectedCallback([this](int trackIdx) {
+        selectTrack(trackIdx);
+    });
+    mixerView->setOpenPluginEditorCallback([this](te::Plugin& plugin) {
+        openPluginEditor(plugin);
+    });
+    mixerView->setPopOutCallback([this] {
+        popOutMixerWindow();
+    });
+    addChildComponent(*mixerView);
+
+    // Docked / Pop-out Piano Roll View
+    pianoRollView = std::make_unique<PianoRollComponent>(edit, laf);
+    pianoRollView->setPopOutCallback([this] {
+        popOutPianoRollWindow();
+    });
+    pianoRollView->setPreviewNoteCallback([this](int midiNote, int velocity) {
+        if (auto* t = getTrackAt(selectedTrackIndex)) {
+            if (velocity > 0)
+                t->playGuideNote(midiNote, te::MidiChannel(1), velocity, true, false, true);
+            else
+                t->turnOffGuideNotes();
+        }
+    });
+    addChildComponent(*pianoRollView);
 
     updatePaneButtonStates();
 }
 
-void MainComponent::updateTrackButtonVisuals(int trackIndex, TrackRowWidgets& w)
+void MainComponent::selectTrack(int trackIndex)
 {
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
+    const auto tracks = te::getAudioTracks(session.getEdit());
+    if (tracks.isEmpty())
+        return;
 
-    const bool armed = session.isTrackArmed(trackIndex);
-    const bool mon = session.isTrackMonitoring(trackIndex);
-    const bool muted = session.isTrackMuted(trackIndex);
-    const bool soloed = session.isTrackSoloed(trackIndex);
+    selectedTrackIndex = std::clamp(trackIndex, 0, tracks.size() - 1);
+    auto* track = tracks.getUnchecked(selectedTrackIndex);
 
-    w.recordBtn.setToggleState(armed, juce::dontSendNotification);
-    w.monitorBtn.setToggleState(mon, juce::dontSendNotification);
-    w.muteBtn.setToggleState(muted, juce::dontSendNotification);
-    w.soloBtn.setToggleState(soloed, juce::dontSendNotification);
+    if (inspectorTrackStrip != nullptr) {
+        inspectorTrackStrip->setTrack(track);
+        inspectorTrackStrip->setSelected(true);
+    }
+    if (arrangeView != nullptr && arrangeView->getSelectedTrackIndex() != selectedTrackIndex) {
+        arrangeView->setSelectedTrackIndex(selectedTrackIndex);
+    }
+    if (mixerView != nullptr) {
+        mixerView->setSelectedTrackIndex(selectedTrackIndex);
+    }
+    if (pianoRollView != nullptr && track != nullptr) {
+        if (ProjectController::isMidiTrack(*track))
+            pianoRollView->setTargetTrack(track);
+    }
 
-    w.recordBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.record));
-    w.recordBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    repaint(inspectorBounds);
+}
 
-    w.monitorBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
-    w.monitorBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+void MainComponent::applyLibraryPatch(int patchIndex)
+{
+    selectedPatchIndex = std::clamp(patchIndex, 0, kNumLibraryPatches - 1);
+    auto* track = getTrackAt(selectedTrackIndex);
+    if (track == nullptr)
+        return;
 
-    w.muteBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.mute));
-    w.muteBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    auto& host = session.getPluginHostManager();
 
-    w.soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
-    w.soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+    if (selectedPatchIndex <= 2) {
+        // Vocal audio chain patches
+        auto* eq = track->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
+        if (eq == nullptr) {
+            if (auto p = host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName))
+                eq = dynamic_cast<ChannelEqPlugin*>(p.get());
+        }
+        auto* dyn = track->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>();
+        if (dyn == nullptr) {
+            if (auto p = host.insertBuiltInOnTrack(*track, ChannelDynamicsPlugin::xmlTypeName))
+                dyn = dynamic_cast<ChannelDynamicsPlugin*>(p.get());
+        }
+
+        if (eq != nullptr) {
+            eq->resetBands();
+            ChannelEqPlugin::Band lowCut;
+            lowCut.enabled = true;
+            lowCut.type = ChannelEqPlugin::LowCut;
+            lowCut.freqHz = (selectedPatchIndex == 0) ? 95.0f : (selectedPatchIndex == 1 ? 75.0f : 110.0f);
+            lowCut.q = 0.707f;
+            eq->setBand(0, lowCut);
+
+            ChannelEqPlugin::Band air;
+            air.enabled = true;
+            air.type = ChannelEqPlugin::HighShelf;
+            air.freqHz = 9500.0f;
+            air.gainDb = (selectedPatchIndex == 0) ? 3.2f : (selectedPatchIndex == 1 ? 1.4f : 0.8f);
+            air.q = 0.707f;
+            eq->setBand(7, air);
+        }
+
+        if (dyn != nullptr) {
+            dyn->setGateEnabled(selectedPatchIndex == 2);
+            dyn->setCompEnabled(true);
+            dyn->setThresholdDb(selectedPatchIndex == 2 ? -22.0f : -18.0f);
+            dyn->setRatio(selectedPatchIndex == 2 ? 4.0f : 3.0f);
+            dyn->setLimiterEnabled(true);
+        }
+    } else {
+        // MIDI Instrument patches
+        auto* starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+        if (starter == nullptr) {
+            if (auto p = host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0))
+                starter = dynamic_cast<StarterInstrumentPlugin*>(p.get());
+        }
+        if (starter != nullptr) {
+            starter->clearSfz();
+            starter->setPreset(selectedPatchIndex == 3 ? 0 : 1);
+        }
+    }
+
+    syncFromSession();
+    repaint(libraryBounds);
+}
+
+void MainComponent::openPluginEditor(te::Plugin& plugin)
+{
+    if (inlineEqOverlayView != nullptr) {
+        inlineEqOverlayView.reset();
+        resized();
+        repaint();
+    }
+
+    builtInPluginWindow.reset();
+    if (auto win = createBuiltInEditorWindow(plugin, laf, this, [this] {
+            builtInPluginWindow.reset();
+            syncFromSession();
+        })) {
+        builtInPluginWindow = std::move(win);
+        return;
+    }
+
+    session.getPluginHostManager().openPluginEditorWindow(plugin, &laf);
+}
+
+void MainComponent::popOutMixerWindow()
+{
+    if (mixerView == nullptr)
+        return;
+
+    if (mixerPopOutWindow != nullptr) {
+        mixerPopOutWindow->toFront(true);
+        return;
+    }
+
+    removeChildComponent(mixerView.get());
+    mixerView->setVisible(true);
+
+    const int winW = px(norma::core::space::s48 * 18.0f);
+    const int winH = px(norma::core::space::s48 * 11.5f);
+
+    mixerPopOutWindow = std::make_unique<DetachedPaneWindow>(
+        juce::String::fromUTF8("Kantus \xc2\xb7 Mixer"),
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        *mixerView,
+        winW,
+        winH,
+        [this] {
+            if (mixerPopOutWindow != nullptr)
+                mixerPopOutWindow->clearContentComponent();
+            mixerPopOutWindow.reset();
+            if (mixerView != nullptr)
+                addChildComponent(*mixerView);
+            updatePaneButtonStates();
+            resized();
+            repaint();
+        });
+
+    if (showBottomPane && activeBottomTab == BottomTab::mixer)
+        showBottomPane = false;
+
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+void MainComponent::popOutPianoRollWindow()
+{
+    if (pianoRollView == nullptr)
+        return;
+
+    if (pianoRollPopOutWindow != nullptr) {
+        pianoRollPopOutWindow->toFront(true);
+        return;
+    }
+
+    removeChildComponent(pianoRollView.get());
+    pianoRollView->setVisible(true);
+
+    const int winW = px(norma::core::space::s48 * 20.0f);
+    const int winH = px(norma::core::space::s48 * 12.0f);
+
+    pianoRollPopOutWindow = std::make_unique<DetachedPaneWindow>(
+        juce::String::fromUTF8("Kantus \xc2\xb7 Piano Roll"),
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        *pianoRollView,
+        winW,
+        winH,
+        [this] {
+            if (pianoRollPopOutWindow != nullptr)
+                pianoRollPopOutWindow->clearContentComponent();
+            pianoRollPopOutWindow.reset();
+            if (pianoRollView != nullptr)
+                addChildComponent(*pianoRollView);
+            updatePaneButtonStates();
+            resized();
+            repaint();
+        });
+
+    if (showBottomPane && activeBottomTab == BottomTab::editor)
+        showBottomPane = false;
+
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+void MainComponent::saveProjectInteractive()
+{
+    projectFileChooser = std::make_unique<juce::FileChooser>(
+        "Save Kantus Project Bundle (.kantus)",
+        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Session.kantus"),
+        "*.kantus");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    projectFileChooser->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories,
+        [safeThis](const juce::FileChooser& chooser) {
+            if (safeThis == nullptr)
+                return;
+            auto target = chooser.getResult();
+            if (target == juce::File{})
+                return;
+            if (!target.getFileName().endsWithIgnoreCase(".kantus"))
+                target = target.withFileExtension(".kantus");
+            safeThis->session.getProjectController().saveProjectBundle(target);
+        });
+}
+
+void MainComponent::openProjectInteractive()
+{
+    projectFileChooser = std::make_unique<juce::FileChooser>(
+        "Open Kantus Project Bundle (.kantus)",
+        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+        "*.kantus;*.tracktionedit");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    projectFileChooser->launchAsync(
+        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectDirectories,
+        [safeThis](const juce::FileChooser& chooser) {
+            if (safeThis == nullptr)
+                return;
+            const auto target = chooser.getResult();
+            if (target == juce::File{})
+                return;
+            if (auto loaded = safeThis->session.getProjectController().loadProjectBundle(target)) {
+                safeThis->builtInPluginWindow.reset();
+                safeThis->inlineEqOverlayView.reset();
+                safeThis->session.replaceEdit(std::move(loaded));
+                auto& newEdit = safeThis->session.getEdit();
+                if (safeThis->arrangeView != nullptr)
+                    safeThis->arrangeView->setEdit(newEdit);
+                if (safeThis->inspectorTrackStrip != nullptr)
+                    safeThis->inspectorTrackStrip->setEdit(newEdit);
+                if (safeThis->inspectorMasterStrip != nullptr)
+                    safeThis->inspectorMasterStrip->setEdit(newEdit);
+                if (safeThis->mixerView != nullptr)
+                    safeThis->mixerView->setEdit(newEdit);
+                if (safeThis->pianoRollView != nullptr)
+                    safeThis->pianoRollView->setEdit(newEdit);
+                safeThis->selectTrack(0);
+                safeThis->syncFromSession();
+            }
+        });
+}
+
+void MainComponent::exportWavInteractive()
+{
+    projectFileChooser = std::make_unique<juce::FileChooser>(
+        "Bounce & Export Stereo WAV",
+        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Kantus-Bounce.wav"),
+        "*.wav");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    projectFileChooser->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+        [safeThis](const juce::FileChooser& chooser) {
+            if (safeThis == nullptr)
+                return;
+            auto target = chooser.getResult();
+            if (target == juce::File{})
+                return;
+            if (!target.hasFileExtension(".wav"))
+                target = target.withFileExtension(".wav");
+            safeThis->session.getProjectController().exportWav(target);
+        });
 }
 
 void MainComponent::updatePaneButtonStates()
@@ -303,29 +635,35 @@ void MainComponent::updatePaneButtonStates()
 
     libraryBtn.setToggleState(showLibrary, juce::dontSendNotification);
     inspectorBtn.setToggleState(showInspector, juce::dontSendNotification);
-    mixerBtn.setToggleState(showBottomPane && activeBottomTab == BottomTab::mixer, juce::dontSendNotification);
-    editorBtn.setToggleState(showBottomPane && activeBottomTab == BottomTab::editor, juce::dontSendNotification);
+    mixerBtn.setToggleState((showBottomPane && activeBottomTab == BottomTab::mixer) || mixerPopOutWindow != nullptr,
+                            juce::dontSendNotification);
+    editorBtn.setToggleState((showBottomPane && activeBottomTab == BottomTab::editor) || pianoRollPopOutWindow != nullptr,
+                             juce::dontSendNotification);
 
     for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn }) {
         btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
     }
 
-    for (juce::Component* c : { static_cast<juce::Component*>(&inspectorWidgets.recordBtn),
-                                static_cast<juce::Component*>(&inspectorWidgets.monitorBtn),
-                                static_cast<juce::Component*>(&inspectorWidgets.muteBtn),
-                                static_cast<juce::Component*>(&inspectorWidgets.soloBtn),
-                                static_cast<juce::Component*>(&inspectorWidgets.volumeSlider) }) {
-        c->setVisible(showInspector);
-    }
+    scanVst3Btn.setVisible(showLibrary);
+
+    if (inspectorTrackStrip != nullptr)
+        inspectorTrackStrip->setVisible(showInspector);
+    if (inspectorMasterStrip != nullptr)
+        inspectorMasterStrip->setVisible(showInspector);
 
     bottomMixerTabBtn.setVisible(showBottomPane);
     bottomEditorTabBtn.setVisible(showBottomPane);
-    bottomPopOutBtn.setVisible(showBottomPane);
+    bottomPopOutBtn.setVisible(false);
     bottomMixerTabBtn.setToggleState(activeBottomTab == BottomTab::mixer, juce::dontSendNotification);
     bottomEditorTabBtn.setToggleState(activeBottomTab == BottomTab::editor, juce::dontSendNotification);
     bottomMixerTabBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
     bottomEditorTabBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+
+    if (mixerView != nullptr && mixerPopOutWindow == nullptr)
+        mixerView->setVisible(showBottomPane && activeBottomTab == BottomTab::mixer);
+    if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr)
+        pianoRollView->setVisible(showBottomPane && activeBottomTab == BottomTab::editor);
 }
 
 void MainComponent::syncFromSession()
@@ -360,13 +698,21 @@ void MainComponent::syncFromSession()
     lowLatencyBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
     lowLatencyBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
 
-    for (int i = 0; i < 2; ++i) {
-        updateTrackButtonVisuals(i, trackWidgets[i]);
-        trackWidgets[i].volumeSlider.setValue(session.getTrackVolumeNormalized(i), juce::dontSendNotification);
+    const auto tracks = te::getAudioTracks(session.getEdit());
+    if (!tracks.isEmpty()) {
+        selectedTrackIndex = std::clamp(selectedTrackIndex, 0, tracks.size() - 1);
     }
 
-    updateTrackButtonVisuals(selectedTrackIndex, inspectorWidgets);
-    inspectorWidgets.volumeSlider.setValue(session.getTrackVolumeNormalized(selectedTrackIndex), juce::dontSendNotification);
+    if (inspectorTrackStrip != nullptr) {
+        inspectorTrackStrip->setTrack(getTrackAt(selectedTrackIndex));
+        inspectorTrackStrip->refreshFromTrack();
+    }
+    if (inspectorMasterStrip != nullptr)
+        inspectorMasterStrip->refreshFromTrack();
+    if (mixerView != nullptr)
+        mixerView->setSelectedTrackIndex(selectedTrackIndex);
+    if (arrangeView != nullptr)
+        arrangeView->setSelectedTrackIndex(selectedTrackIndex);
 
     repaint();
 }
@@ -389,7 +735,11 @@ void MainComponent::toggleInspectorPane()
 
 void MainComponent::toggleMixerPane()
 {
-    if (showBottomPane && activeBottomTab == BottomTab::mixer) {
+    if (mixerPopOutWindow != nullptr) {
+        mixerPopOutWindow->closeButtonPressed();
+        showBottomPane = true;
+        activeBottomTab = BottomTab::mixer;
+    } else if (showBottomPane && activeBottomTab == BottomTab::mixer) {
         showBottomPane = false;
     } else {
         showBottomPane = true;
@@ -402,7 +752,11 @@ void MainComponent::toggleMixerPane()
 
 void MainComponent::toggleEditorPane()
 {
-    if (showBottomPane && activeBottomTab == BottomTab::editor) {
+    if (pianoRollPopOutWindow != nullptr) {
+        pianoRollPopOutWindow->closeButtonPressed();
+        showBottomPane = true;
+        activeBottomTab = BottomTab::editor;
+    } else if (showBottomPane && activeBottomTab == BottomTab::editor) {
         showBottomPane = false;
     } else {
         showBottomPane = true;
@@ -429,7 +783,7 @@ void MainComponent::openAudioMidiSettings()
         true,
         false);
     selector->setLookAndFeel(&laf);
-    selector->setSize(520, 480);
+    selector->setSize(px(norma::core::space::s48 * 11.0f), px(norma::core::space::s48 * 10.0f));
 
     settingsWindow = std::make_unique<SettingsDialogWindow>(
         "Audio & MIDI Settings",
@@ -444,6 +798,7 @@ void MainComponent::openAudioMidiSettings()
     settingsWindow->centreAroundComponent(this, selector->getWidth(), selector->getHeight());
     settingsWindow->setResizable(true, false);
     settingsWindow->setVisible(true);
+    enableDarkTitleBarOnWindow(*settingsWindow);
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
@@ -451,12 +806,83 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
         return false;
 
+    if (key == juce::KeyPress::escapeKey) {
+        if (inlineEqOverlayView != nullptr) {
+            inlineEqOverlayView.reset();
+            resized();
+            repaint();
+            return true;
+        }
+        if (builtInPluginWindow != nullptr) {
+            builtInPluginWindow.reset();
+            return true;
+        }
+        if (settingsWindow != nullptr) {
+            settingsWindow.reset();
+            return true;
+        }
+        return false;
+    }
+
     const auto mods = key.getModifiers();
     const juce::juce_wchar ch = juce::CharacterFunctions::toLowerCase(key.getTextCharacter());
+    const int kc = key.getKeyCode();
 
-    if (mods.isCommandDown() && ch == ',') {
-        openAudioMidiSettings();
-        return true;
+    if (mods.isCommandDown()) {
+        if (ch == ',' || kc == ',') {
+            openAudioMidiSettings();
+            return true;
+        }
+        if (ch == '2' || kc == '2') {
+            popOutMixerWindow();
+            return true;
+        }
+        if (ch == '4' || kc == '4') {
+            popOutPianoRollWindow();
+            return true;
+        }
+        if (ch == 't' || kc == 'T') {
+            if (arrangeView != nullptr)
+                arrangeView->splitAtPlayhead();
+            return true;
+        }
+        if (ch == 'z' || kc == 'Z') {
+            if (mods.isShiftDown())
+                session.getProjectController().redo();
+            else
+                session.getProjectController().undo();
+            if (arrangeView != nullptr)
+                arrangeView->refreshFromEdit();
+            if (mixerView != nullptr)
+                mixerView->refreshTracks();
+            if (pianoRollView != nullptr)
+                pianoRollView->refreshFromClip();
+            syncFromSession();
+            return true;
+        }
+        if (ch == 'y' || kc == 'Y') {
+            session.getProjectController().redo();
+            if (arrangeView != nullptr)
+                arrangeView->refreshFromEdit();
+            if (mixerView != nullptr)
+                mixerView->refreshTracks();
+            if (pianoRollView != nullptr)
+                pianoRollView->refreshFromClip();
+            syncFromSession();
+            return true;
+        }
+        if (ch == 's' || kc == 'S') {
+            saveProjectInteractive();
+            return true;
+        }
+        if (ch == 'o' || kc == 'O') {
+            openProjectInteractive();
+            return true;
+        }
+        if (mods.isShiftDown() && (ch == 'e' || kc == 'E')) {
+            exportWavInteractive();
+            return true;
+        }
     }
 
     if (!mods.isAnyModifierKeyDown()) {
@@ -475,6 +901,20 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
             case 'i': toggleInspectorPane(); return true;
             case 'x': toggleMixerPane(); return true;
             case 'e': toggleEditorPane(); return true;
+            case 'a':
+                if (arrangeView != nullptr)
+                    arrangeView->setAutomationVisible(!arrangeView->isAutomationVisible());
+                return true;
+            case 'z':
+                if (arrangeView != nullptr)
+                    arrangeView->zoomToSelection();
+                return true;
+            case 'q':
+                if (showBottomPane && activeBottomTab == BottomTab::editor && pianoRollView != nullptr) {
+                    pianoRollView->quantizeSelection();
+                    return true;
+                }
+                break;
             case 'r':
                 session.toggleRecord();
                 syncFromSession();
@@ -487,7 +927,8 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
                 session.toggleMetronome();
                 syncFromSession();
                 return true;
-            default: break;
+            default:
+                break;
         }
     }
 
@@ -497,15 +938,16 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
 void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
     const auto pos = event.getPosition();
-    for (int i = 0; i < 2; ++i) {
-        if (trackHeaderRowBounds[i].contains(pos) || trackLaneBounds[i].contains(pos)) {
-            if (selectedTrackIndex != i) {
-                selectedTrackIndex = i;
-                syncFromSession();
+
+    if (showLibrary && libraryBounds.contains(pos)) {
+        for (int i = 0; i < kNumLibraryPatches; ++i) {
+            if (libraryPatchRowBounds[static_cast<std::size_t>(i)].contains(pos)) {
+                applyLibraryPatch(i);
+                return;
             }
-            return;
         }
     }
+
     if (devicePillBounds.contains(pos)) {
         openAudioMidiSettings();
     }
@@ -519,6 +961,7 @@ void MainComponent::resized()
     const int gap12 = px(norma::core::space::s12);
     const int ctrlSm = px(norma::core::size::controlSm);
     const int ctrlMd = px(norma::core::size::controlMd);
+    const int rowH = px(norma::core::size::row);
 
     // Top Control Bar (44 px)
     const int controlBarH = px(norma::core::size::bar + norma::core::space::s4);
@@ -526,8 +969,10 @@ void MainComponent::resized()
     auto bar = controlBarBounds.reduced(gap12, gap8);
 
     // Leading pane toggles (Y, I, X, E)
-    for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn })
-        btn->setBounds(bar.removeFromLeft(ctrlMd)), bar.removeFromLeft(gap4);
+    for (auto* btn : { &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn }) {
+        btn->setBounds(bar.removeFromLeft(ctrlMd));
+        bar.removeFromLeft(gap4);
+    }
 
     bar.removeFromLeft(gap8);
 
@@ -541,108 +986,95 @@ void MainComponent::resized()
     cycleBtn.setBounds(bar.removeFromLeft(ctrlMd));
 
     // Trailing hardware pill + Audio/MIDI settings
-    const int settingsW = 96;
+    const int settingsW = px(norma::core::space::s48 * 2.0f);
     settingsBtn.setBounds(bar.removeFromRight(settingsW));
     bar.removeFromRight(gap8);
-    const int pillW = std::min(256, std::max(140, bar.getWidth() / 3));
+    const int pillW = std::min(px(norma::core::space::s48 * 5.0f + norma::core::space::s16),
+                               std::max(px(norma::core::space::s48 * 3.0f), bar.getWidth() / 3));
     devicePillBounds = bar.removeFromRight(pillW);
     bar.removeFromRight(gap12);
 
     // Metronome + Low Latency Mode to the left of the hardware section
-    const int llmW = 42;
+    const int llmW = px(norma::core::size::bar + norma::core::space::s2);
     lowLatencyBtn.setBounds(bar.removeFromRight(llmW));
     bar.removeFromRight(gap4);
     clickBtn.setBounds(bar.removeFromRight(ctrlMd));
     bar.removeFromRight(gap12);
 
-    // Centered recessed LCD in remaining space (same 28 px centerline as Control Bar buttons)
-    const int lcdTargetW = std::min(340, std::max(180, bar.getWidth() - gap12));
+    // Centered recessed LCD in remaining space
+    const int lcdTargetW = std::min(px(norma::core::space::s48 * 7.0f + norma::core::space::s4),
+                                    std::max(px(norma::core::space::s48 * 3.75f), bar.getWidth() - gap12));
     lcdBounds = bar.withSizeKeepingCentre(lcdTargetW, ctrlMd);
 
     // Leading collapsible Library pane
     if (showLibrary) {
-        libraryBounds = area.removeFromLeft(220);
+        const int libW = px(norma::core::space::s48 * 4.5f + norma::core::space::s4);
+        libraryBounds = area.removeFromLeft(libW);
+
+        auto libInner = libraryBounds.reduced(gap12, gap8);
+        libInner.removeFromTop(ctrlSm + px(norma::core::space::s6) + ctrlMd + gap8);
+        for (int i = 0; i < kNumLibraryPatches; ++i)
+            libraryPatchRowBounds[static_cast<std::size_t>(i)] = libInner.removeFromTop(rowH);
+
+        auto scanBounds = libraryBounds.reduced(gap12, gap8).removeFromBottom(ctrlMd);
+        scanVst3Btn.setBounds(scanBounds);
     } else {
         libraryBounds = {};
     }
 
-    // Leading collapsible Inspector pane
+    // Leading collapsible Inspector pane (Dual ChannelStripComponent: Selected Track + Stereo Out)
     if (showInspector) {
-        inspectorBounds = area.removeFromLeft(256);
+        const int inspW = px(norma::core::space::s48 * 5.5f + norma::core::space::s8);
+        inspectorBounds = area.removeFromLeft(inspW);
 
         auto insp = inspectorBounds.reduced(gap8, gap8);
-        insp.removeFromTop(38); // header area
-        auto leftStrip = insp.removeFromLeft((insp.getWidth() - gap8) / 2);
+        insp.removeFromTop(px(norma::core::font::lineHeight::size3xl + norma::core::space::s4));
+        const int halfW = (insp.getWidth() - gap8) / 2;
+        auto leftStrip = insp.removeFromLeft(halfW);
         auto rightStrip = insp.withTrimmedLeft(gap8);
 
-        const auto leftLayout = computeChannelStripLayout(leftStrip);
-        const int btnGap = px(norma::core::space::s2);
-        auto rimsRow = leftLayout.rimsRect;
-        const int btnW = (rimsRow.getWidth() - btnGap * 3) / 4;
-        inspectorWidgets.recordBtn.setBounds(rimsRow.removeFromLeft(btnW));
-        rimsRow.removeFromLeft(btnGap);
-        inspectorWidgets.monitorBtn.setBounds(rimsRow.removeFromLeft(btnW));
-        rimsRow.removeFromLeft(btnGap);
-        inspectorWidgets.muteBtn.setBounds(rimsRow.removeFromLeft(btnW));
-        rimsRow.removeFromLeft(btnGap);
-        inspectorWidgets.soloBtn.setBounds(rimsRow);
-
-        inspectorStripMeterBounds[0] = leftLayout.meterRect;
-        inspectorWidgets.volumeSlider.setBounds(leftLayout.faderRect);
-
-        const auto rightLayout = computeChannelStripLayout(rightStrip);
-        inspectorStripMeterBounds[1] = rightLayout.meterRect;
+        if (inspectorTrackStrip != nullptr)
+            inspectorTrackStrip->setBounds(leftStrip);
+        if (inspectorMasterStrip != nullptr)
+            inspectorMasterStrip->setBounds(rightStrip);
     } else {
         inspectorBounds = {};
     }
 
-    // Collapsible Bottom Pane (Mixer / Editor)
+    // Collapsible Bottom Pane (Mixer / Piano Roll Editor)
     if (showBottomPane) {
-        bottomPaneBounds = area.removeFromBottom(224);
-        auto bottomBar = bottomPaneBounds.withHeight(px(norma::core::size::row)).reduced(gap12, gap4);
-        bottomMixerTabBtn.setBounds(bottomBar.removeFromLeft(88));
+        const int bottomH = px(norma::core::space::s48 * 7.5f + norma::core::space::s16);
+        bottomPaneBounds = area.removeFromBottom(bottomH);
+
+        auto bottomBar = bottomPaneBounds.withHeight(rowH).reduced(gap12, gap4);
+        bottomMixerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s8)));
         bottomBar.removeFromLeft(gap4);
-        bottomEditorTabBtn.setBounds(bottomBar.removeFromLeft(112));
-        bottomPopOutBtn.setBounds(bottomBar.removeFromRight(76));
+        bottomEditorTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s16)));
+
+        auto dockContent = bottomPaneBounds.withTrimmedTop(rowH);
+        if (mixerView != nullptr && mixerPopOutWindow == nullptr)
+            mixerView->setBounds(dockContent);
+        if (pianoRollView != nullptr && pianoRollPopOutWindow == nullptr)
+            pianoRollView->setBounds(dockContent);
     } else {
         bottomPaneBounds = {};
     }
 
     // Center Arrange Workspace
     arrangeBounds = area;
-    const int headerColW = 244;
-    const int rulerH = ctrlMd;
+    if (arrangeView != nullptr)
+        arrangeView->setBounds(arrangeBounds);
 
-    auto topStrip = area.removeFromTop(rulerH);
-    topStrip.removeFromLeft(headerColW);
-    rulerBounds = topStrip;
-
-    trackHeaderColumnBounds = area.removeFromLeft(headerColW);
-    timelineBounds = area;
-
-    const int trackH = 84;
-    for (int i = 0; i < 2; ++i) {
-        trackHeaderRowBounds[i] = trackHeaderColumnBounds.withHeight(trackH).withY(trackHeaderColumnBounds.getY() + i * trackH);
-        trackLaneBounds[i] = timelineBounds.withHeight(trackH).withY(timelineBounds.getY() + i * trackH);
-
-        auto row = trackHeaderRowBounds[i].reduced(gap12, gap8);
-        row.removeFromLeft(gap4); // accent stripe breathing room
-        row.removeFromTop(24);    // track title line
-
-        auto controlsLine = row.removeFromTop(ctrlSm);
-        auto& w = trackWidgets[i];
-        w.recordBtn.setBounds(controlsLine.removeFromLeft(ctrlSm));
-        controlsLine.removeFromLeft(gap4);
-        w.monitorBtn.setBounds(controlsLine.removeFromLeft(ctrlSm));
-        controlsLine.removeFromLeft(gap4);
-        w.muteBtn.setBounds(controlsLine.removeFromLeft(ctrlSm));
-        controlsLine.removeFromLeft(gap4);
-        w.soloBtn.setBounds(controlsLine.removeFromLeft(ctrlSm));
-        controlsLine.removeFromLeft(gap8);
-        w.volumeSlider.setBounds(controlsLine);
-
-        row.removeFromTop(gap4);
-        trackMeterBounds[i] = row.removeFromTop(px(norma::core::space::s6));
+    // Optional inline EQ editor overlay card (used by --view eq and quick inline inspect)
+    if (inlineEqOverlayView != nullptr) {
+        const int eqW = std::min(px(norma::core::space::s48 * 14.0f), arrangeBounds.getWidth() - gap12 * 2);
+        const int eqH = std::min(px(norma::core::space::s48 * 9.0f), arrangeBounds.getHeight() - gap12 * 2);
+        const auto overlayBox = arrangeBounds.withSizeKeepingCentre(eqW, eqH);
+        inlineEqOverlayFrameBounds = overlayBox.expanded(px(norma::core::space::s2));
+        inlineEqOverlayView->setBounds(overlayBox);
+        inlineEqOverlayView->toFront(false);
+    } else {
+        inlineEqOverlayFrameBounds = {};
     }
 }
 
@@ -656,32 +1088,18 @@ void MainComponent::paint(juce::Graphics& g)
         paintLibraryPane(g, libraryBounds);
     if (showInspector)
         paintInspectorPane(g, inspectorBounds);
-    paintArrangeWorkspace(g, arrangeBounds);
     if (showBottomPane)
         paintBottomPane(g, bottomPaneBounds);
 }
 
 void MainComponent::paintOverChildren(juce::Graphics& g)
 {
-    const auto& d = laf.daw();
-    if (!timelineBounds.isEmpty()) {
-        // Draw playhead across ruler and arrange lanes above grid lines
-        const double posBeats = session.getEdit().tempoSequence.toBeats(
-            session.getEdit().getTransport().getPosition()).inBeats();
-        const float pxPerBeat = 24.0f;
-        const float playheadX = static_cast<float>(timelineBounds.getX()) + static_cast<float>(posBeats) * pxPerBeat;
-
-        if (playheadX >= static_cast<float>(timelineBounds.getX()) && playheadX <= static_cast<float>(timelineBounds.getRight())) {
-            g.setColour(NormaLookAndFeel::colour(d.playhead));
-            g.fillRect(playheadX - 0.75f, static_cast<float>(rulerBounds.getY()), 1.5f,
-                       static_cast<float>(rulerBounds.getHeight() + timelineBounds.getHeight()));
-
-            juce::Path cap;
-            cap.addTriangle(playheadX - 5.0f, static_cast<float>(rulerBounds.getY() + 1),
-                            playheadX + 5.0f, static_cast<float>(rulerBounds.getY() + 1),
-                            playheadX, static_cast<float>(rulerBounds.getY() + 9));
-            g.fillPath(cap);
-        }
+    if (inlineEqOverlayView != nullptr && !inlineEqOverlayFrameBounds.isEmpty()) {
+        const auto& t = laf.theme();
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(inlineEqOverlayFrameBounds.toFloat(),
+                               norma::core::radius::md,
+                               norma::core::focus::width);
     }
 }
 
@@ -776,7 +1194,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     auto inner = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::strong));
-    g.drawText("Library", inner.removeFromTop(24), juce::Justification::centredLeft);
+    g.drawText("Library", inner.removeFromTop(px(norma::core::size::controlSm)), juce::Justification::centredLeft);
 
     inner.removeFromTop(px(norma::core::space::s6));
     auto searchBox = inner.removeFromTop(px(norma::core::size::controlMd)).toFloat();
@@ -786,25 +1204,23 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     g.drawRoundedRectangle(searchBox.reduced(0.5f), norma::core::radius::sm, norma::core::border::width);
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText("Filter patches...", searchBox.toNearestInt().reduced(px(norma::core::space::s8), 0), juce::Justification::centredLeft);
+    g.drawText("Channel & synth patches",
+               searchBox.toNearestInt().reduced(px(norma::core::space::s8), 0),
+               juce::Justification::centredLeft);
 
-    inner.removeFromTop(px(norma::core::space::s8));
-    const char* patches[] = {
-        "Bright Vocal (PodMic)",
-        "Warm Lead Vocal",
-        "Podcast Dry Chain",
-        "Classic Electric Piano",
-        "Studio Grand (SFZ)"
-    };
-    for (int i = 0; i < 5; ++i) {
-        auto row = inner.removeFromTop(px(norma::core::size::row));
-        if (i == 0) {
+    for (int i = 0; i < kNumLibraryPatches; ++i) {
+        const auto row = libraryPatchRowBounds[static_cast<std::size_t>(i)];
+        const bool isSel = (i == selectedPatchIndex);
+        if (isSel) {
             g.setColour(NormaLookAndFeel::colour(t.state_selected));
             g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
         }
-        g.setColour(NormaLookAndFeel::colour(i == 0 ? t.text_primary : t.text_secondary));
+        g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText(patches[i], row.reduced(px(norma::core::space::s8), 0), juce::Justification::centredLeft, 1);
+        g.drawFittedText(kLibraryPatchNames[i],
+                         row.reduced(px(norma::core::space::s8), 0),
+                         juce::Justification::centredLeft,
+                         1);
     }
 }
 
@@ -817,298 +1233,23 @@ void MainComponent::paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> a
     g.fillRect(area.getRight() - 1, area.getY(), 1, area.getHeight());
 
     auto insp = area.reduced(px(norma::core::space::s8), px(norma::core::space::s8));
-    auto header = insp.removeFromTop(34);
+    auto header = insp.removeFromTop(px(norma::core::font::lineHeight::size3xl));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::strong));
-    g.drawText("Inspector", header.removeFromTop(18), juce::Justification::centredLeft);
+    g.drawText("Inspector", header.removeFromTop(px(norma::core::font::lineHeight::md)), juce::Justification::centredLeft);
+
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::meta));
-    g.drawText(session.getTrackName(selectedTrackIndex), header, juce::Justification::centredLeft);
-
-    insp.removeFromTop(px(norma::core::space::s4));
-    const int gap8 = px(norma::core::space::s8);
-    auto leftStrip = insp.removeFromLeft((insp.getWidth() - gap8) / 2);
-    auto rightStrip = insp.withTrimmedLeft(gap8);
-
-    const bool isMidi = (selectedTrackIndex == 1);
-    paintChannelStripCard(g,
-                          leftStrip,
-                          isMidi ? "Inst 1" : "Audio 1",
-                          isMidi ? "Launchkey" : "MOTU In 1",
-                          "Stereo Out",
-                          isMidi ? 0.0f : smoothedInputPeak,
-                          session.getTrackVolumeNormalized(selectedTrackIndex),
-                          false,
-                          selectedTrackIndex);
-
-    paintChannelStripCard(g,
-                          rightStrip,
-                          "Stereo Out",
-                          "Bus 1-2",
-                          "Out 1-2",
-                          smoothedMasterPeak,
-                          te::decibelsToVolumeFaderPosition(0.0f),
-                          true,
-                          -1);
-}
-
-void MainComponent::paintChannelStripCard(juce::Graphics& g,
-                                          juce::Rectangle<int> area,
-                                          const juce::String& title,
-                                          const juce::String& inputLabel,
-                                          const juce::String& outputLabel,
-                                          float peakLevel,
-                                          float faderNorm,
-                                          bool isMaster,
-                                          int trackIndex)
-{
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-    const auto card = area.toFloat();
-    const auto layout = computeChannelStripLayout(area);
-
-    g.setColour(NormaLookAndFeel::colour(t.surface_base));
-    g.fillRoundedRectangle(card, norma::core::radius::md);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.drawRoundedRectangle(card.reduced(0.5f), norma::core::radius::md, norma::core::border::width);
-
-    // Top classification bar
-    const std::uint32_t stripeColor = isMaster
-                                          ? d.track_bus
-                                          : (trackIndex == 1 ? d.track_midi : d.track_audio);
-    g.setColour(NormaLookAndFeel::colour(stripeColor));
-    g.fillRoundedRectangle(card.getX() + 1.0f, card.getY() + 1.0f, card.getWidth() - 2.0f, 3.0f, 1.5f);
-
-    // Strip name
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(title, layout.titleRect, juce::Justification::centred, 1);
-
-    // Inline EQ thumbnail
-    const auto eqBox = layout.eqRect.toFloat();
-    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-    g.fillRoundedRectangle(eqBox, norma::core::radius::xs);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.drawRoundedRectangle(eqBox.reduced(0.5f), norma::core::radius::xs, norma::core::border::width);
-    g.drawHorizontalLine(px(eqBox.getCentreY()), eqBox.getX() + 3.0f, eqBox.getRight() - 3.0f);
-
-    juce::Path eqCurve;
-    eqCurve.startNewSubPath(eqBox.getX() + 4.0f, eqBox.getBottom() - 8.0f);
-    eqCurve.quadraticTo(eqBox.getX() + eqBox.getWidth() * 0.22f, eqBox.getCentreY() - 2.0f,
-                        eqBox.getCentreX(), eqBox.getCentreY() - 3.0f);
-    eqCurve.quadraticTo(eqBox.getX() + eqBox.getWidth() * 0.78f, eqBox.getCentreY() - 6.0f,
-                        eqBox.getRight() - 4.0f, eqBox.getCentreY() - 1.0f);
-    g.setColour(NormaLookAndFeel::colour(t.accent_text));
-    g.strokePath(eqCurve, juce::PathStrokeType(1.4f));
-
-    // Slots helper
-    auto drawSlot = [&](juce::Rectangle<int> rect, const juce::String& label, bool active) {
-        const auto slot = rect.toFloat();
-        g.setColour(NormaLookAndFeel::colour(active ? t.surface_raised : t.surface_sunken));
-        g.fillRoundedRectangle(slot, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.drawRoundedRectangle(slot.reduced(0.5f), norma::core::radius::xs, norma::core::border::width);
-        g.setColour(NormaLookAndFeel::colour(active ? t.text_secondary : t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(label, rect.reduced(px(norma::core::space::s4), 0), juce::Justification::centredLeft, 1);
-    };
-
-    if (isMaster) {
-        drawSlot(layout.slotRects[0], inputLabel, false);
-        drawSlot(layout.slotRects[1], "Channel EQ", true);
-        drawSlot(layout.slotRects[2], "Limiter", true);
-        drawSlot(layout.slotRects[3], "+ Master FX", false);
-        drawSlot(layout.slotRects[4], outputLabel, false);
-
-        const auto badge = layout.rimsRect.toFloat();
-        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-        g.fillRoundedRectangle(badge, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.drawRoundedRectangle(badge.reduced(0.5f), norma::core::radius::xs, norma::core::border::width);
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText("Master", layout.rimsRect, juce::Justification::centred, 1);
-    } else {
-        drawSlot(layout.slotRects[0], inputLabel, false);
-        drawSlot(layout.slotRects[1], "Channel EQ", true);
-        drawSlot(layout.slotRects[2], "Compressor", true);
-        drawSlot(layout.slotRects[3], juce::String::fromUTF8("Bus 1 \xc2\xb7 Verb"), false);
-        drawSlot(layout.slotRects[4], outputLabel, false);
-    }
-
-    // Bottom dB label
-    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawFittedText(formatDb(faderNorm), layout.dbRect, juce::Justification::centred, 1);
-
-    // Meter well
-    paintMeterWell(g, layout.meterRect, peakLevel, false);
-
-    // Master passive fader track on right strip matching NormaLookAndFeel::drawLinearSlider geometry
-    if (isMaster) {
-        const auto faderArea = layout.faderRect.toFloat();
-        const float trackW = norma::core::space::s4;
-        const auto track = juce::Rectangle<float>(faderArea.getCentreX() - trackW * 0.5f,
-                                                  faderArea.getY(),
-                                                  trackW,
-                                                  faderArea.getHeight());
-        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-        g.fillRoundedRectangle(track, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.45f));
-        g.drawRoundedRectangle(track, norma::core::radius::xs, norma::core::border::width);
-
-        const float rawY = track.getBottom() - std::clamp(faderNorm, 0.0f, 1.0f) * track.getHeight();
-        const float thumbY = std::clamp(rawY, track.getY() + norma::core::space::s4, track.getBottom() - norma::core::space::s4);
-        g.setColour(NormaLookAndFeel::colour(t.accent_fill));
-        g.fillRoundedRectangle(track.withTop(thumbY), norma::core::radius::xs);
-
-        const auto cap = juce::Rectangle<float>(faderArea.getCentreX() - norma::core::space::s12 * 0.7f,
-                                                thumbY - norma::core::space::s4,
-                                                norma::core::space::s12 * 1.4f,
-                                                norma::core::space::s8);
-        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
-        g.fillRoundedRectangle(cap, norma::core::radius::xs);
-        g.setColour(NormaLookAndFeel::colour(t.line_edge));
-        g.drawRoundedRectangle(cap, norma::core::radius::xs, norma::core::border::width);
-        g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.fillRect(cap.getX() + norma::core::space::s2, cap.getCentreY() - 0.5f, cap.getWidth() - norma::core::space::s4, 1.0f);
-    }
-}
-
-void MainComponent::paintArrangeWorkspace(juce::Graphics& g, juce::Rectangle<int> area)
-{
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-
-    // Top ruler + track header toolbar
-    auto topBar = area.withHeight(rulerBounds.getHeight());
-    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
-    g.fillRect(topBar);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(topBar.getX(), topBar.getBottom() - 1, topBar.getWidth(), 1);
-
-    auto headerToolbar = topBar.withWidth(trackHeaderColumnBounds.getWidth());
-    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText("Tracks", headerToolbar.reduced(px(norma::core::space::s12), 0), juce::Justification::centredLeft);
-
-    // Cycle locator band (bars 1..5 -> beats 0..16)
-    const float pxPerBeat = 24.0f;
-    const int numBeatsVisible = (rulerBounds.getWidth() / px(pxPerBeat)) + 2;
-    if (session.isCycleEnabled()) {
-        const auto cycleRect = juce::Rectangle<float>(static_cast<float>(rulerBounds.getX()),
-                                                      static_cast<float>(rulerBounds.getY() + 2),
-                                                      16.0f * pxPerBeat,
-                                                      6.0f);
-        g.setColour(NormaLookAndFeel::colour(d.cycle));
-        g.fillRoundedRectangle(cycleRect, 2.0f);
-    }
-
-    // Ruler bar numbers & vertical grid lines
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    for (int beat = 0; beat <= numBeatsVisible; ++beat) {
-        const float x = static_cast<float>(rulerBounds.getX()) + static_cast<float>(beat) * pxPerBeat;
-        if (x > static_cast<float>(rulerBounds.getRight()))
-            break;
-
-        const bool isBar = (beat % 4) == 0;
-        g.setColour(NormaLookAndFeel::colour(t.line_divider).withAlpha(isBar ? 0.16f : 0.06f));
-        g.fillRect(x, static_cast<float>(timelineBounds.getY()), 1.0f, static_cast<float>(timelineBounds.getHeight()));
-
-        if (isBar) {
-            g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.55f));
-            g.fillRect(x, static_cast<float>(rulerBounds.getBottom() - 8), 1.0f, 8.0f);
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.drawText(juce::String((beat / 4) + 1),
-                       juce::Rectangle<int>(px(x) + 4, rulerBounds.getY() + 8, 32, 18),
-                       juce::Justification::centredLeft);
-        } else {
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.fillRect(x, static_cast<float>(rulerBounds.getBottom() - 4), 1.0f, 4.0f);
-        }
-    }
-
-    // Track header column backdrop
-    g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
-    g.fillRect(trackHeaderColumnBounds);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(trackHeaderColumnBounds.getRight() - 1, trackHeaderColumnBounds.getY(), 1, trackHeaderColumnBounds.getHeight());
-
-    // Render starter tracks
-    for (int i = 0; i < 2; ++i) {
-        const bool isSelected = (selectedTrackIndex == i);
-        const std::uint32_t trackColor = (i == 0) ? d.track_audio : d.track_midi;
-
-        auto row = trackHeaderRowBounds[i];
-        if (isSelected) {
-            g.setColour(NormaLookAndFeel::colour(t.state_selected));
-            g.fillRect(row);
-        }
-
-        // Track accent stripe
-        g.setColour(NormaLookAndFeel::colour(trackColor));
-        g.fillRect(row.getX(), row.getY(), px(norma::core::space::s4), row.getHeight());
-
-        // Track name & index
-        auto titleArea = row.reduced(px(norma::core::space::s12), px(norma::core::space::s8)).withTrimmedLeft(px(norma::core::space::s4)).withHeight(20);
-        g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::strong));
-        g.drawFittedText(juce::String(i + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + session.getTrackName(i),
-                         titleArea, juce::Justification::centredLeft, 1);
-
-        // Live track mini meter
-        paintMeterWell(g, trackMeterBounds[i], i == 0 ? smoothedInputPeak : 0.0f, true);
-
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.fillRect(row.getX(), row.getBottom() - 1, row.getWidth(), 1);
-        g.fillRect(trackLaneBounds[i].getX(), trackLaneBounds[i].getBottom() - 1, trackLaneBounds[i].getWidth(), 1);
-
-        // Clean starter placeholder region card so timeline reads as a DAW workspace
-        auto clipArea = trackLaneBounds[i].withX(trackLaneBounds[i].getX() + px(pxPerBeat * 0.0f) + 2)
-                                          .withWidth(px(pxPerBeat * 16.0f) - 4)
-                                          .reduced(0, px(norma::core::space::s6));
-        const auto clipF = clipArea.toFloat();
-        g.setColour(NormaLookAndFeel::colour(trackColor).withAlpha(0.22f));
-        g.fillRoundedRectangle(clipF, norma::core::radius::sm);
-        g.setColour(NormaLookAndFeel::colour(trackColor).withAlpha(0.75f));
-        g.drawRoundedRectangle(clipF.reduced(0.5f), norma::core::radius::sm, norma::core::border::width);
-
-        // Clip header strip
-        auto clipHdr = clipF.withHeight(20.0f);
-        g.setColour(NormaLookAndFeel::colour(trackColor).withAlpha(0.45f));
-        g.fillRoundedRectangle(clipHdr, norma::core::radius::sm);
-        g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(juce::String::fromUTF8(i == 0 ? "Take Folder \xc2\xb7 R\xc3\x98" "DE PodMic" : "Chords \xc2\xb7 Launchkey Mini Mk3"),
-                         clipHdr.toNearestInt().reduced(px(norma::core::space::s8), 0),
-                         juce::Justification::centredLeft, 1);
-
-        // Subtle waveform / MIDI note preview inside placeholder clip
-        auto body = clipArea.withTrimmedTop(22).reduced(px(norma::core::space::s8), px(norma::core::space::s6));
-        if (i == 0) {
-            g.setColour(NormaLookAndFeel::colour(trackColor).withAlpha(0.85f));
-            const float cy = static_cast<float>(body.getCentreY());
-            for (int x = body.getX(); x < body.getRight(); x += 4) {
-                const float phase = static_cast<float>(x - body.getX()) * 0.07f;
-                const float amp = (0.2f + 0.65f * std::abs(std::sin(phase) * std::cos(phase * 0.37f))) * (static_cast<float>(body.getHeight()) * 0.45f);
-                g.fillRect(static_cast<float>(x), cy - amp, 2.0f, amp * 2.0f);
-            }
-        } else {
-            g.setColour(NormaLookAndFeel::colour(trackColor).withAlpha(0.9f));
-            for (int n = 0; n < 8; ++n) {
-                const int nx = body.getX() + n * (body.getWidth() / 8);
-                const int ny = body.getY() + ((n * 7) % 3) * 10 + 4;
-                g.fillRoundedRectangle(static_cast<float>(nx), static_cast<float>(ny),
-                                       static_cast<float>(body.getWidth() / 8 - 6), 6.0f, 2.0f);
-            }
-        }
-    }
+    const juce::String trackName = session.getTrackName(selectedTrackIndex);
+    g.drawFittedText(trackName.isNotEmpty() ? trackName : "Track",
+                     header,
+                     juce::Justification::centredLeft,
+                     1);
 }
 
 void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area)
 {
     const auto& t = laf.theme();
-    const auto& d = laf.daw();
 
     g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRect(area);
@@ -1117,77 +1258,6 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
 
     auto bar = area.removeFromTop(px(norma::core::size::row));
     g.fillRect(bar.getX(), bar.getBottom() - 1, bar.getWidth(), 1);
-
-    auto content = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
-    if (activeBottomTab == BottomTab::mixer) {
-        const char* names[] = { "Audio 1 - Vocals", "Inst 1 - MIDI", "Bus 1 - Reverb", "Stereo Out" };
-        const std::uint32_t colors[] = { d.track_audio, d.track_midi, d.track_bus, d.track_stack };
-        for (int i = 0; i < 4; ++i) {
-            auto strip = content.removeFromLeft(112);
-            content.removeFromLeft(px(norma::core::space::s8));
-            g.setColour(NormaLookAndFeel::colour(t.surface_base));
-            g.fillRoundedRectangle(strip.toFloat(), norma::core::radius::md);
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.drawRoundedRectangle(strip.toFloat().reduced(0.5f), norma::core::radius::md, norma::core::border::width);
-            g.setColour(NormaLookAndFeel::colour(colors[i]));
-            g.fillRect(strip.getX() + 2, strip.getY() + 2, strip.getWidth() - 4, 3);
-            g.setColour(NormaLookAndFeel::colour(t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::label));
-            g.drawFittedText(names[i], strip.reduced(px(norma::core::space::s6), px(norma::core::space::s8)).withHeight(20),
-                             juce::Justification::centred, 1);
-
-            auto mWell = strip.reduced(px(norma::core::space::s16), px(norma::core::space::s12)).withTrimmedTop(24);
-            paintMeterWell(g, mWell.removeFromRight(12), i == 0 ? smoothedInputPeak : 0.0f, false);
-        }
-    } else {
-        auto pianoArea = content;
-        g.setColour(NormaLookAndFeel::colour(t.surface_base));
-        g.fillRoundedRectangle(pianoArea.toFloat(), norma::core::radius::md);
-        auto keysGutter = pianoArea.removeFromLeft(56);
-        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
-        g.fillRect(keysGutter);
-        for (int r = 0; r < 10; ++r) {
-            const int y = pianoArea.getY() + r * (pianoArea.getHeight() / 10);
-            g.setColour(NormaLookAndFeel::colour(t.line_divider));
-            g.fillRect(pianoArea.getX(), y, pianoArea.getWidth(), 1);
-            g.fillRect(keysGutter.getX(), y, keysGutter.getWidth(), 1);
-        }
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
-        g.drawText("C3", keysGutter.withHeight(18).withY(keysGutter.getCentreY() - 9).reduced(6, 0), juce::Justification::centredRight);
-    }
-}
-
-void MainComponent::paintMeterWell(juce::Graphics& g, juce::Rectangle<int> area, float peakLevel, bool horizontal)
-{
-    if (area.isEmpty())
-        return;
-
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-    const auto rf = area.toFloat();
-
-    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-    g.fillRoundedRectangle(rf, norma::core::radius::xs);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.drawRoundedRectangle(rf.reduced(0.5f), norma::core::radius::xs, norma::core::border::width);
-
-    const float clamped = std::clamp(peakLevel, 0.0f, 1.0f);
-    if (clamped <= 0.005f)
-        return;
-
-    const auto fillCol = clamped > 0.88f
-                             ? NormaLookAndFeel::colour(d.meterClip)
-                             : (clamped > 0.65f ? NormaLookAndFeel::colour(d.meterWarn) : NormaLookAndFeel::colour(d.meterSafe));
-
-    g.setColour(fillCol);
-    if (horizontal) {
-        const float w = rf.getWidth() * clamped;
-        g.fillRoundedRectangle(rf.withWidth(w).reduced(1.0f), norma::core::radius::xs);
-    } else {
-        const float h = rf.getHeight() * clamped;
-        g.fillRoundedRectangle(rf.withTop(rf.getBottom() - h).reduced(1.0f), norma::core::radius::xs);
-    }
 }
 
 void MainComponent::timerCallback()
@@ -1196,7 +1266,68 @@ void MainComponent::timerCallback()
     const float rawOut = session.getOutputPeak();
     smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
     smoothedMasterPeak = std::max(rawOut, smoothedMasterPeak * 0.82f);
-    repaint();
+
+    if (inspectorTrackStrip != nullptr) {
+        const float trackPeak = (selectedTrackIndex == 0) ? smoothedInputPeak : 0.0f;
+        inspectorTrackStrip->setMeterLevels(trackPeak, trackPeak, 0.0f);
+    }
+    if (inspectorMasterStrip != nullptr) {
+        inspectorMasterStrip->setMeterLevels(smoothedMasterPeak, smoothedMasterPeak, 0.0f);
+    }
+    if (mixerView != nullptr && mixerView->isVisible()) {
+        mixerView->updateMeters(smoothedInputPeak, smoothedMasterPeak);
+    }
+    if (arrangeView != nullptr) {
+        arrangeView->setTrackInputPeak(0, smoothedInputPeak);
+    }
+
+    repaint(controlBarBounds);
+}
+
+void MainComponent::configureForScreenshotView(const juce::String& viewMode)
+{
+    const juce::String mode = viewMode.trim().toLowerCase();
+    inlineEqOverlayView.reset();
+
+    if (mode == "mixer") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        activeBottomTab = BottomTab::mixer;
+        selectTrack(0);
+    } else if (mode == "pianoroll" || mode == "editor") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        activeBottomTab = BottomTab::editor;
+        selectTrack(1);
+    } else if (mode == "eq") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        if (auto* vocalTrack = getTrackAt(0)) {
+            if (auto* eq = vocalTrack->pluginList.findFirstPluginOfType<ChannelEqPlugin>()) {
+                inlineEqOverlayView = std::make_unique<ChannelEqEditorView>(*eq, laf);
+                addAndMakeVisible(*inlineEqOverlayView);
+            }
+        }
+    } else if (mode == "library") {
+        showLibrary = true;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+    } else {
+        // Default "arrange" view
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+    }
+
+    updatePaneButtonStates();
+    resized();
+    syncFromSession();
 }
 
 bool MainComponent::renderToPng(const juce::File& outFile, int width, int height)
