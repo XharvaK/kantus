@@ -138,7 +138,10 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.transport.toggleMetronome"),
         separator(),
         command("kantus.transport.toggleLowLatency"),
-        command("kantus.transport.panic")
+        command("kantus.transport.panic"),
+        separator(),
+        command("kantus.transport.setTempo"),
+        command("kantus.transport.setTimeSignature")
     } });
 
     menus.push_back({ "Mix", {

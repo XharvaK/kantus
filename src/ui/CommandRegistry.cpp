@@ -302,6 +302,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Bypass latency-heavy plugins while recording live input."));
     add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",
                     "Stop all sounding notes and clear stuck MIDI."));
+    add(makeCommand("kantus.transport.setTempo", "Set Tempo...", "Record",
+                    "Edit the project tempo. Not available in this build."));
+    add(makeCommand("kantus.transport.setTimeSignature", "Time Signature...", "Record",
+                    "Edit the project time signature. Not available in this build."));
 
     // Mix
     add(makeCommand("kantus.mix.insertEq", "Insert Channel EQ", "Mix",
