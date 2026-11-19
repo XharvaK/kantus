@@ -22,11 +22,36 @@ public:
         double endBeat = 0.0;
     };
 
+    enum class TakeFolderKind {
+        audio,
+        midi
+    };
+
+    enum class OverlapRecordingMode {
+        takeFolder,
+        merge,
+        replace,
+        newTrack
+    };
+
     struct TakeInfo {
         juce::String name;
         juce::File audioFile;
+        juce::ValueTree midiSequence;
+        int midiNoteCount = 0;
         double startBeat = 0.0;
         double lengthBeats = 4.0;
+    };
+
+    struct TakeFolderInfo {
+        juce::String id;
+        TakeFolderKind kind = TakeFolderKind::audio;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+        bool expanded = false;
+        int activeTakeIndex = -1;
+        std::vector<TakeInfo> takes;
+        std::vector<CompSegment> compSegments;
     };
 
     struct LibraryPatchInfo {
@@ -158,6 +183,42 @@ public:
     bool ingestRecordedClips(te::AudioTrack& track,
                              const juce::Array<te::Clip*>& recordedClips,
                              bool wasCycleRecording);
+
+    // Per-region Take Folders (audio + MIDI), migration, and overlap recording policy
+    static void migrateLegacyTakeFolders(te::Edit& targetEdit);
+    static juce::String overlapModeToString(OverlapRecordingMode mode);
+    static std::optional<OverlapRecordingMode> overlapModeFromString(const juce::String& text);
+
+    OverlapRecordingMode getOverlapAudioMode() const;
+    bool setOverlapAudioMode(OverlapRecordingMode mode);
+    OverlapRecordingMode getOverlapMidiMode() const;
+    bool setOverlapMidiMode(OverlapRecordingMode mode);
+
+    std::vector<TakeFolderInfo> getTakeFolders(const te::AudioTrack& track) const;
+    std::optional<TakeFolderInfo> getTakeFolder(const te::AudioTrack& track, const juce::String& folderId) const;
+    juce::String findOverlappingTakeFolderId(const te::AudioTrack& track,
+                                             double startBeat,
+                                             double endBeat,
+                                             std::optional<TakeFolderKind> kindFilter = std::nullopt) const;
+    juce::String addTakeToRegionFolder(te::AudioTrack& track,
+                                       const juce::String& folderId,
+                                       const TakeInfo& take,
+                                       TakeFolderKind kind,
+                                       bool openTransaction = true,
+                                       bool activateAndSync = true);
+    bool isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const;
+    void setTakeFolderExpanded(te::AudioTrack& track, const juce::String& folderId, bool expanded);
+    void applyQuickSwipeComp(te::AudioTrack& track,
+                             const juce::String& folderId,
+                             int takeIndex,
+                             double startBeat,
+                             double endBeat,
+                             bool openTransaction = true);
+    bool selectActiveTake(te::AudioTrack& track, const juce::String& folderId, int takeIndex);
+    bool selectAdjacentTake(te::AudioTrack& track, const juce::String& folderId, int delta);
+    bool flattenTakeFolder(te::AudioTrack& track,
+                           const juce::String& folderId,
+                           double crossfadeSeconds = 0.010);
 
 private:
     struct CopiedClipEntry {

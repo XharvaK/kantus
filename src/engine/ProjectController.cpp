@@ -2398,6 +2398,128 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
     return true;
 }
 
+void ProjectController::migrateLegacyTakeFolders(te::Edit& targetEdit)
+{
+    juce::ignoreUnused(targetEdit);
+}
+
+juce::String ProjectController::overlapModeToString(OverlapRecordingMode mode)
+{
+    switch (mode) {
+        case OverlapRecordingMode::takeFolder: return "takeFolder";
+        case OverlapRecordingMode::merge:      return "merge";
+        case OverlapRecordingMode::replace:    return "replace";
+        case OverlapRecordingMode::newTrack:   return "newTrack";
+    }
+    return "takeFolder";
+}
+
+std::optional<ProjectController::OverlapRecordingMode> ProjectController::overlapModeFromString(const juce::String& text)
+{
+    const auto trimmed = text.trim();
+    if (trimmed == "takeFolder") return OverlapRecordingMode::takeFolder;
+    if (trimmed == "merge")      return OverlapRecordingMode::merge;
+    if (trimmed == "replace")    return OverlapRecordingMode::replace;
+    if (trimmed == "newTrack")   return OverlapRecordingMode::newTrack;
+    return std::nullopt;
+}
+
+ProjectController::OverlapRecordingMode ProjectController::getOverlapAudioMode() const
+{
+    return OverlapRecordingMode::takeFolder;
+}
+
+bool ProjectController::setOverlapAudioMode(OverlapRecordingMode mode)
+{
+    juce::ignoreUnused(mode);
+    return false;
+}
+
+ProjectController::OverlapRecordingMode ProjectController::getOverlapMidiMode() const
+{
+    return OverlapRecordingMode::takeFolder;
+}
+
+bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
+{
+    juce::ignoreUnused(mode);
+    return false;
+}
+
+std::vector<ProjectController::TakeFolderInfo> ProjectController::getTakeFolders(const te::AudioTrack& track) const
+{
+    juce::ignoreUnused(track);
+    return {};
+}
+
+std::optional<ProjectController::TakeFolderInfo> ProjectController::getTakeFolder(const te::AudioTrack& track,
+                                                                                  const juce::String& folderId) const
+{
+    juce::ignoreUnused(track, folderId);
+    return std::nullopt;
+}
+
+juce::String ProjectController::findOverlappingTakeFolderId(const te::AudioTrack& track,
+                                                            double startBeat,
+                                                            double endBeat,
+                                                            std::optional<TakeFolderKind> kindFilter) const
+{
+    juce::ignoreUnused(track, startBeat, endBeat, kindFilter);
+    return {};
+}
+
+juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
+                                                      const juce::String& folderId,
+                                                      const TakeInfo& take,
+                                                      TakeFolderKind kind,
+                                                      bool openTransaction,
+                                                      bool activateAndSync)
+{
+    juce::ignoreUnused(track, folderId, take, kind, openTransaction, activateAndSync);
+    return {};
+}
+
+bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track, const juce::String& folderId) const
+{
+    juce::ignoreUnused(track, folderId);
+    return false;
+}
+
+void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, const juce::String& folderId, bool expanded)
+{
+    juce::ignoreUnused(track, folderId, expanded);
+}
+
+void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
+                                            const juce::String& folderId,
+                                            int takeIndex,
+                                            double startBeat,
+                                            double endBeat,
+                                            bool openTransaction)
+{
+    juce::ignoreUnused(track, folderId, takeIndex, startBeat, endBeat, openTransaction);
+}
+
+bool ProjectController::selectActiveTake(te::AudioTrack& track, const juce::String& folderId, int takeIndex)
+{
+    juce::ignoreUnused(track, folderId, takeIndex);
+    return false;
+}
+
+bool ProjectController::selectAdjacentTake(te::AudioTrack& track, const juce::String& folderId, int delta)
+{
+    juce::ignoreUnused(track, folderId, delta);
+    return false;
+}
+
+bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
+                                          const juce::String& folderId,
+                                          double crossfadeSeconds)
+{
+    juce::ignoreUnused(track, folderId, crossfadeSeconds);
+    return false;
+}
+
 juce::File ProjectController::resolveTakeFilePath(const juce::String& storedPath) const
 {
     if (storedPath.isEmpty())

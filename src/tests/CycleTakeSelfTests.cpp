@@ -6,6 +6,7 @@
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
+#include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "ui/MainComponent.h"
@@ -926,6 +927,520 @@ void runCycleTakeSelfTests(AudioSession& session,
                             && nearBeat(wrapTimeToBeat(endSec + 2.1), 6.5);
 
         check("Takes_CycleWrapWithTempoAndSignatureInEngine", wrapOk);
+    }
+
+    // 20. Takes_OverlapWithCycleOffCreatesFolderAudio
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Audio Overlap");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4cAudOvl_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("Pass1.wav");
+        const juce::File w2 = tempDir.getChildFile("Pass2.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0) && writeTestSineWav(w2, 440.0f, 1.0);
+
+        bool ok = (track != nullptr && wavsOk);
+        if (ok) {
+            const auto tStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            const auto tEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0));
+            auto clip1 = track->insertWaveClip("Pass 1", w1, te::ClipPosition{ { tStart, tEnd }, {} }, false);
+            auto clip2 = track->insertWaveClip("Pass 2", w2, te::ClipPosition{ { tStart, tEnd }, {} }, false);
+
+            edit.getUndoManager().clearUndoHistory();
+            const bool ingested = (clip1 != nullptr && clip2 != nullptr)
+                                  && pc.ingestRecordedClips(*track, { clip2.get() }, false);
+            const auto folders = pc.getTakeFolders(*track);
+            int compCount = 0;
+            bool hasPass2Comp = false;
+            for (auto* c : track->getClips()) {
+                if (auto* wc = dynamic_cast<te::WaveAudioClip*>(c)) {
+                    if (static_cast<bool>(wc->state.getProperty("kantusTakeCompClip", false))) {
+                        ++compCount;
+                        if (wc->getOriginalFile() == w2)
+                            hasPass2Comp = true;
+                    }
+                }
+            }
+
+            const bool folderOk = ingested && folders.size() == 1
+                                  && folders[0].kind == ProjectController::TakeFolderKind::audio
+                                  && folders[0].takes.size() == 2
+                                  && folders[0].activeTakeIndex == 1
+                                  && compCount == 1
+                                  && hasPass2Comp;
+
+            edit.undo();
+            const bool undoOk = pc.getTakeFolders(*track).empty() && track->getClips().size() == 2;
+            ok = folderOk && undoOk;
+        }
+        tempDir.deleteRecursively();
+        check("Takes_OverlapWithCycleOffCreatesFolderAudio", ok);
+    }
+
+    // 21. Takes_OverlapWithCycleOffCreatesFolderMidi
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addMidiTrack("MIDI Overlap");
+
+        bool ok = (track != nullptr);
+        if (ok) {
+            const auto tStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto tEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            auto clip1 = track->insertMIDIClip("MIDI 1", { tStart, tEnd }, nullptr);
+            auto clip2 = track->insertMIDIClip("MIDI 2", { tStart, tEnd }, nullptr);
+            if (clip1 != nullptr)
+                clip1->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+            if (clip2 != nullptr)
+                clip2->getSequence().addNote(64, te::BeatPosition::fromBeats(0.5), te::BeatDuration::fromBeats(1.0), 110, 0, nullptr);
+
+            edit.getUndoManager().clearUndoHistory();
+            const bool ingested = (clip1 != nullptr && clip2 != nullptr)
+                                  && pc.ingestRecordedClips(*track, { clip2.get() }, false);
+            const auto folders = pc.getTakeFolders(*track);
+            int compNotes = 0;
+            int firstPitch = -1;
+            int compCount = 0;
+            for (auto* c : track->getClips()) {
+                if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+                    if (static_cast<bool>(mc->state.getProperty("kantusTakeCompClip", false))) {
+                        ++compCount;
+                        compNotes = mc->getSequence().getNumNotes();
+                        if (compNotes > 0)
+                            firstPitch = mc->getSequence().getNote(0)->getNoteNumber();
+                    }
+                }
+            }
+
+            const bool folderOk = ingested && folders.size() == 1
+                                  && folders[0].kind == ProjectController::TakeFolderKind::midi
+                                  && folders[0].takes.size() == 2
+                                  && folders[0].activeTakeIndex == 1
+                                  && compCount == 1
+                                  && compNotes == 1
+                                  && firstPitch == 64;
+
+            edit.undo();
+            const bool undoOk = pc.getTakeFolders(*track).empty() && track->getClips().size() == 2;
+            ok = folderOk && undoOk;
+        }
+        check("Takes_OverlapWithCycleOffCreatesFolderMidi", ok);
+    }
+
+    // 22. Takes_MidiCyclePassesCreateMidiTakes
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addMidiTrack("MIDI Cycle");
+
+        bool ok = (track != nullptr);
+        if (ok) {
+            const auto tStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            const auto tEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0));
+            auto midiClip = track->insertMIDIClip("MIDI MultiTake", { tStart, tEnd }, nullptr);
+            if (midiClip != nullptr) {
+                midiClip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+
+                juce::MidiMessageSequence seq2;
+                seq2.addEvent(juce::MidiMessage::noteOn(1, 64, static_cast<juce::uint8>(100)), tStart.inSeconds());
+                seq2.addEvent(juce::MidiMessage::noteOff(1, 64), tStart.inSeconds() + 0.5);
+                seq2.updateMatchedPairs();
+                midiClip->addTake(seq2, te::MidiList::NoteAutomationType::none);
+
+                juce::MidiMessageSequence seq3;
+                seq3.addEvent(juce::MidiMessage::noteOn(1, 67, static_cast<juce::uint8>(100)), tStart.inSeconds());
+                seq3.addEvent(juce::MidiMessage::noteOff(1, 67), tStart.inSeconds() + 0.5);
+                seq3.updateMatchedPairs();
+                midiClip->addTake(seq3, te::MidiList::NoteAutomationType::none);
+            }
+
+            const te::EditItemID rawId = midiClip != nullptr ? midiClip->itemID : te::EditItemID{};
+            edit.getUndoManager().clearUndoHistory();
+            const int undoBefore = SessionSafety::getUndoTransactionCount(edit);
+            const bool ingested = midiClip != nullptr
+                                  && pc.ingestRecordedClips(*track, { midiClip.get() }, true);
+            const int undoAfter = SessionSafety::getUndoTransactionCount(edit);
+            const auto folders = pc.getTakeFolders(*track);
+
+            bool rawGone = true;
+            int playablePitch = -1;
+            int playableCount = 0;
+            for (auto* c : track->getClips()) {
+                if (c != nullptr && c->itemID == rawId)
+                    rawGone = false;
+                if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+                    if (static_cast<bool>(mc->state.getProperty("kantusTakeCompClip", false))) {
+                        ++playableCount;
+                        if (mc->getSequence().getNumNotes() > 0)
+                            playablePitch = mc->getSequence().getNote(0)->getNoteNumber();
+                    }
+                }
+            }
+
+            ok = ingested && rawGone && undoAfter == undoBefore + 1
+                 && folders.size() == 1
+                 && folders[0].kind == ProjectController::TakeFolderKind::midi
+                 && folders[0].takes.size() == 3
+                 && folders[0].activeTakeIndex == 2
+                 && folders[0].takes[0].midiNoteCount == 1
+                 && folders[0].takes[1].midiNoteCount == 1
+                 && folders[0].takes[2].midiNoteCount == 1
+                 && playableCount == 1
+                 && playablePitch == 67;
+        }
+        check("Takes_MidiCyclePassesCreateMidiTakes", ok);
+    }
+
+    // 23. Takes_TwoFoldersOnOneTrackAreIndependent
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Dual Folder Track");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4cDual_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("A1.wav");
+        const juce::File w2 = tempDir.getChildFile("A2.wav");
+        const juce::File w3 = tempDir.getChildFile("B1.wav");
+        const juce::File w4 = tempDir.getChildFile("B2.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0)
+                            && writeTestSineWav(w2, 330.0f, 1.0)
+                            && writeTestSineWav(w3, 440.0f, 1.0)
+                            && writeTestSineWav(w4, 550.0f, 1.0);
+
+        bool ok = (track != nullptr && wavsOk);
+        if (ok) {
+            ProjectController::TakeInfo a1 { "Take 1", w1, {}, 0, 0.0, 4.0 };
+            ProjectController::TakeInfo a2 { "Take 2", w2, {}, 0, 0.0, 4.0 };
+            ProjectController::TakeInfo b1 { "Take 1", w3, {}, 0, 16.0, 4.0 };
+            ProjectController::TakeInfo b2 { "Take 2", w4, {}, 0, 16.0, 4.0 };
+
+            const juce::String fA = pc.addTakeToRegionFolder(*track, {}, a1, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(*track, fA, a2, ProjectController::TakeFolderKind::audio);
+            const juce::String fB = pc.addTakeToRegionFolder(*track, {}, b1, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(*track, fB, b2, ProjectController::TakeFolderKind::audio);
+
+            const bool twoDistinct = fA.isNotEmpty() && fB.isNotEmpty() && fA != fB
+                                     && pc.getTakeFolders(*track).size() == 2;
+
+            pc.setTakeFolderExpanded(*track, fA, true);
+            const bool expandIndependent = pc.isTakeFolderExpanded(*track, fA)
+                                           && !pc.isTakeFolderExpanded(*track, fB);
+
+            const bool selectedA = pc.selectActiveTake(*track, fA, 0);
+            const auto infoA = pc.getTakeFolder(*track, fA);
+            const auto infoB = pc.getTakeFolder(*track, fB);
+            const bool selectIndependent = selectedA && infoA.has_value() && infoB.has_value()
+                                           && infoA->activeTakeIndex == 0
+                                           && infoB->activeTakeIndex == 1;
+
+            const bool flatA = pc.flattenTakeFolder(*track, fA, 0.010);
+            const auto remaining = pc.getTakeFolders(*track);
+            const bool flattenIndependent = flatA && remaining.size() == 1
+                                            && remaining[0].id == fB
+                                            && remaining[0].takes.size() == 2;
+
+            ok = twoDistinct && expandIndependent && selectIndependent && flattenIndependent;
+        }
+        tempDir.deleteRecursively();
+        check("Takes_TwoFoldersOnOneTrackAreIndependent", ok);
+    }
+
+    // 24. Takes_OldPerTrackFolderMigratesOnLoad
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Legacy Take Track");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4cMigrate_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("Legacy1.wav");
+        const juce::File w2 = tempDir.getChildFile("Legacy2.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0) && writeTestSineWav(w2, 440.0f, 1.0);
+
+        bool ok = (track != nullptr && wavsOk);
+        if (ok) {
+            // Manually write pre-W4 direct KANTUS_TAKE_FOLDER schema onto track.state
+            juce::ValueTree legacyFolder("KANTUS_TAKE_FOLDER");
+            legacyFolder.setProperty("expanded", true, nullptr);
+            juce::ValueTree takes("TAKES");
+            juce::ValueTree t1("TAKE");
+            t1.setProperty("name", "Take 1", nullptr);
+            t1.setProperty("file", w1.getFullPathName(), nullptr);
+            t1.setProperty("startBeat", 2.0, nullptr);
+            t1.setProperty("lengthBeats", 4.0, nullptr);
+            juce::ValueTree t2("TAKE");
+            t2.setProperty("name", "Take 2", nullptr);
+            t2.setProperty("file", w2.getFullPathName(), nullptr);
+            t2.setProperty("startBeat", 2.0, nullptr);
+            t2.setProperty("lengthBeats", 4.0, nullptr);
+            takes.addChild(t1, -1, nullptr);
+            takes.addChild(t2, -1, nullptr);
+            legacyFolder.addChild(takes, -1, nullptr);
+
+            juce::ValueTree comps("COMP_SEGMENTS");
+            juce::ValueTree seg("SEGMENT");
+            seg.setProperty("takeIndex", 0, nullptr);
+            seg.setProperty("startBeat", 2.0, nullptr);
+            seg.setProperty("endBeat", 6.0, nullptr);
+            comps.addChild(seg, -1, nullptr);
+            legacyFolder.addChild(comps, -1, nullptr);
+            track->state.addChild(legacyFolder, -1, nullptr);
+
+            const juce::File bundleDir = tempDir.getChildFile("Legacy.kantus");
+            const bool saved = pc.saveProjectBundle(bundleDir);
+            auto reloaded = pc.loadProjectBundle(bundleDir);
+            if (saved && reloaded != nullptr) {
+                ProjectController reloadedPc(session.getEngine(), *reloaded);
+                const auto tracks = te::getAudioTracks(*reloaded);
+                te::AudioTrack* migratedTrack = nullptr;
+                for (auto* tr : tracks) {
+                    if (tr != nullptr && tr->getName() == "Legacy Take Track")
+                        migratedTrack = tr;
+                }
+                if (migratedTrack != nullptr) {
+                    const auto folders = reloadedPc.getTakeFolders(*migratedTrack);
+                    ok = !migratedTrack->state.getChildWithName("KANTUS_TAKE_FOLDER").isValid()
+                         && folders.size() == 1
+                         && folders[0].id.isNotEmpty()
+                         && folders[0].kind == ProjectController::TakeFolderKind::audio
+                         && folders[0].expanded
+                         && folders[0].activeTakeIndex == 0
+                         && folders[0].takes.size() == 2
+                         && folders[0].compSegments.size() == 1
+                         && folders[0].takes[0].audioFile.existsAsFile()
+                         && folders[0].takes[1].audioFile.existsAsFile();
+                } else {
+                    ok = false;
+                }
+            } else {
+                ok = false;
+            }
+        }
+        tempDir.deleteRecursively();
+        check("Takes_OldPerTrackFolderMigratesOnLoad", ok);
+    }
+
+    // 25. Takes_SaveLoadRoundTripKeepsActiveTakeAndComps
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        auto* audioTrack = pc.addAudioTrack("RoundTrip Audio");
+        auto* midiTrack = pc.addMidiTrack("RoundTrip MIDI");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4cRT_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("R1.wav");
+        const juce::File w2 = tempDir.getChildFile("R2.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0) && writeTestSineWav(w2, 440.0f, 1.0);
+
+        bool ok = (audioTrack != nullptr && midiTrack != nullptr && wavsOk);
+        if (ok) {
+            const juce::String af = pc.addTakeToRegionFolder(
+                *audioTrack, {}, { "Take 1", w1, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(
+                *audioTrack, af, { "Take 2", w2, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+            pc.applyQuickSwipeComp(*audioTrack, af, 0, 0.0, 2.0);
+            pc.applyQuickSwipeComp(*audioTrack, af, 1, 2.0, 4.0);
+
+            te::MidiList ml1;
+            ml1.addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+            te::MidiList ml2;
+            ml2.addNote(65, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+            const juce::String mf = pc.addTakeToRegionFolder(
+                *midiTrack, {}, { "Take 1", {}, ml1.state.createCopy(), 1, 0.0, 4.0 },
+                ProjectController::TakeFolderKind::midi);
+            pc.addTakeToRegionFolder(
+                *midiTrack, mf, { "Take 2", {}, ml2.state.createCopy(), 1, 0.0, 4.0 },
+                ProjectController::TakeFolderKind::midi);
+            pc.selectActiveTake(*midiTrack, mf, 0);
+
+            const juce::File bundleDir = tempDir.getChildFile("TakesRoundTrip.kantus");
+            const bool saved = pc.saveProjectBundle(bundleDir);
+            auto reloaded = pc.loadProjectBundle(bundleDir);
+            if (saved && reloaded != nullptr) {
+                ProjectController rpc(session.getEngine(), *reloaded);
+                te::AudioTrack* rAud = nullptr;
+                te::AudioTrack* rMid = nullptr;
+                for (auto* tr : te::getAudioTracks(*reloaded)) {
+                    if (tr == nullptr)
+                        continue;
+                    if (tr->getName() == "RoundTrip Audio") rAud = tr;
+                    if (tr->getName() == "RoundTrip MIDI") rMid = tr;
+                }
+                if (rAud != nullptr && rMid != nullptr) {
+                    const auto afs = rpc.getTakeFolders(*rAud);
+                    const auto mfs = rpc.getTakeFolders(*rMid);
+                    ok = afs.size() == 1 && afs[0].takes.size() == 2
+                         && afs[0].compSegments.size() == 2 && afs[0].activeTakeIndex == -1
+                         && mfs.size() == 1 && mfs[0].kind == ProjectController::TakeFolderKind::midi
+                         && mfs[0].takes.size() == 2 && mfs[0].activeTakeIndex == 0
+                         && mfs[0].takes[0].midiNoteCount == 1 && mfs[0].takes[1].midiNoteCount == 1;
+                } else {
+                    ok = false;
+                }
+            } else {
+                ok = false;
+            }
+        }
+        tempDir.deleteRecursively();
+        check("Takes_SaveLoadRoundTripKeepsActiveTakeAndComps", ok);
+    }
+
+    // 26. Serializer_TakeFoldersExposed
+    {
+        session.getProjectController().resetToStarterDemo(session.getPluginHostManager());
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        auto tracks = te::getAudioTracks(edit);
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4cSer_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("S1.wav");
+        const juce::File w2 = tempDir.getChildFile("S2.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 1.0) && writeTestSineWav(w2, 330.0f, 1.0);
+
+        bool ok = (tracks.size() >= 2 && wavsOk);
+        if (ok) {
+            auto* audTrack = tracks.getUnchecked(0);
+            const juce::String fid = pc.addTakeToRegionFolder(
+                *audTrack, {}, { "Take 1", w1, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(
+                *audTrack, fid, { "Take 2", w2, {}, 0, 0.0, 4.0 }, ProjectController::TakeFolderKind::audio);
+
+            auto makeModeArgs = [](const juce::String& mode) {
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("mode", mode);
+                return juce::var(obj.release());
+            };
+            const auto audioReject = TakeController::applyCommand(session, "kantus.record.setOverlapAudio", makeModeArgs("merge"));
+            const auto audioSet = TakeController::applyCommand(session, "kantus.record.setOverlapAudio", makeModeArgs("takeFolder"));
+            const auto midiSet = TakeController::applyCommand(session, "kantus.record.setOverlapMidi", makeModeArgs("merge"));
+
+            const auto state = SessionStateSerializer::serializeSessionState(session);
+            const auto rec = state.getProperty("record", juce::var());
+            const auto tracksObj = state.getProperty("tracks", juce::var());
+            const auto byId = tracksObj.getProperty("byId", juce::var());
+            const auto trJson = byId.getProperty(audTrack->itemID.toString(), juce::var());
+            const auto foldersArr = trJson.getProperty("takeFolders", juce::var());
+
+            ok = !audioReject.ok && audioSet.ok && midiSet.ok
+                 && rec.isObject()
+                 && rec.getProperty("overlapAudio", "").toString() == "takeFolder"
+                 && rec.getProperty("overlapMidi", "").toString() == "merge"
+                 && foldersArr.isArray() && foldersArr.size() == 1
+                 && foldersArr[0].getProperty("id", "").toString() == fid
+                 && foldersArr[0].getProperty("kind", "").toString() == "audio"
+                 && static_cast<int>(foldersArr[0].getProperty("activeTakeIndex", -1)) == 1
+                 && foldersArr[0].getProperty("takes", juce::var()).size() == 2;
+        }
+        tempDir.deleteRecursively();
+        check("Serializer_TakeFoldersExposed", ok);
+    }
+
+    // 27. Takes_TempoAndSignatureChangesAroundTakeFolder
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        ProjectController pc(session.getEngine(), edit);
+        TempoMapController map(edit);
+        auto* audTrack = pc.addAudioTrack("Tempo Audio Folder");
+        auto* midTrack = pc.addMidiTrack("Tempo MIDI Folder");
+
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("KantusW4cTempo_" + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const juce::File w1 = tempDir.getChildFile("TA1.wav");
+        const juce::File w2 = tempDir.getChildFile("TA2.wav");
+        const bool wavsOk = writeTestSineWav(w1, 220.0f, 8.0) && writeTestSineWav(w2, 440.0f, 8.0);
+
+        bool ok = (audTrack != nullptr && midTrack != nullptr && wavsOk);
+        if (ok) {
+            const juce::String af = pc.addTakeToRegionFolder(
+                *audTrack, {}, { "Take 1", w1, {}, 0, 8.0, 16.0 }, ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(
+                *audTrack, af, { "Take 2", w2, {}, 0, 8.0, 16.0 }, ProjectController::TakeFolderKind::audio);
+
+            te::MidiList ml1;
+            ml1.addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(2.0), 100, 0, nullptr);
+            te::MidiList ml2;
+            ml2.addNote(67, te::BeatPosition::fromBeats(4.0), te::BeatDuration::fromBeats(2.0), 100, 0, nullptr);
+            const juce::String mf = pc.addTakeToRegionFolder(
+                *midTrack, {}, { "Take 1", {}, ml1.state.createCopy(), 1, 8.0, 16.0 },
+                ProjectController::TakeFolderKind::midi);
+            pc.addTakeToRegionFolder(
+                *midTrack, mf, { "Take 2", {}, ml2.state.createCopy(), 1, 8.0, 16.0 },
+                ProjectController::TakeFolderKind::midi);
+
+            auto checkFolders = [&]() {
+                const auto aInfo = pc.getTakeFolder(*audTrack, af);
+                const auto mInfo = pc.getTakeFolder(*midTrack, mf);
+                if (!aInfo.has_value() || !mInfo.has_value())
+                    return false;
+                if (!nearBeat(aInfo->startBeat, 8.0) || !nearBeat(aInfo->endBeat, 24.0))
+                    return false;
+                if (!nearBeat(mInfo->startBeat, 8.0) || !nearBeat(mInfo->endBeat, 24.0))
+                    return false;
+                for (auto* c : midTrack->getClips()) {
+                    if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+                        if (static_cast<bool>(mc->state.getProperty("kantusTakeCompClip", false))) {
+                            const auto r = mc->getEditBeatRange();
+                            if (!nearBeat(r.getStart().inBeats(), 8.0) || !nearBeat(r.getEnd().inBeats(), 24.0))
+                                return false;
+                        }
+                    }
+                }
+                return true;
+            };
+
+            ok = checkFolders()
+                 && map.setSignatureAtIndex(0, 3, 4).ok && checkFolders()
+                 && map.setSignatureAtBeat(12.0, 7, 8).ok && checkFolders()
+                 && map.setSignatureAtBeat(26.0, 4, 4).ok && checkFolders()
+                 && map.setTempoAtIndex(0, 110.0).ok && checkFolders()
+                 && map.setTempoAtBeat(8.0, 95.0).ok && checkFolders()
+                 && map.setTempoAtBeat(12.25, 135.0).ok && checkFolders()
+                 && map.setTempoAtBeat(24.0, 150.0).ok && checkFolders();
+
+            for (int i = 0; i < 7; ++i) {
+                edit.undo();
+                ok = ok && checkFolders();
+            }
+            for (int i = 0; i < 7; ++i) {
+                edit.redo();
+                ok = ok && checkFolders();
+            }
+
+            const juce::File bundleDir = tempDir.getChildFile("TempoTakeFolder.kantus");
+            ok = ok && pc.saveProjectBundle(bundleDir);
+            auto reloaded = pc.loadProjectBundle(bundleDir);
+            if (reloaded != nullptr) {
+                ProjectController rpc(session.getEngine(), *reloaded);
+                for (auto* tr : te::getAudioTracks(*reloaded)) {
+                    if (tr != nullptr && tr->getName() == "Tempo MIDI Folder") {
+                        const auto fs = rpc.getTakeFolders(*tr);
+                        ok = ok && fs.size() == 1 && nearBeat(fs[0].startBeat, 8.0) && nearBeat(fs[0].endBeat, 24.0);
+                    }
+                }
+            } else {
+                ok = false;
+            }
+        }
+        tempDir.deleteRecursively();
+        check("Takes_TempoAndSignatureChangesAroundTakeFolder", ok);
     }
 
     // Leave session clean at the end of the suite.

@@ -47,6 +47,8 @@ target_sources(Kantus
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
         src/engine/ProjectController.cpp
+        src/engine/TakeController.h
+        src/engine/TakeController.cpp
         src/engine/TempoGrid.h
         src/engine/TempoGrid.cpp
         src/engine/TempoMapController.h
