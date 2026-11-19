@@ -6,6 +6,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoMapController.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,21 +35,6 @@ const te::AudioTrack* audioTrackAt(const te::Edit& edit, int index)
     if (index >= 0 && index < tracks.size())
         return tracks.getUnchecked(index);
     return nullptr;
-}
-
-int sanitizeTimeSigDenominator(int denominator) noexcept
-{
-    switch (denominator) {
-        case 1:
-        case 2:
-        case 4:
-        case 8:
-        case 16:
-        case 32:
-            return denominator;
-        default:
-            return 4;
-    }
 }
 
 float levelDbToLinear(float db) noexcept
@@ -810,10 +796,8 @@ void AudioSession::setBpm(double bpm)
     if (edit == nullptr)
         return;
 
-    const double clamped = std::clamp(bpm, 20.0, 300.0);
-    edit->getUndoManager().beginNewTransaction("Change Tempo");
-    if (auto* tempoSetting = edit->tempoSequence.getTempo(0))
-        tempoSetting->setBpm(clamped);
+    TempoMapController map(*edit);
+    map.setTempoAtIndex(0, bpm);
     notifySessionMutated();
 }
 
@@ -822,14 +806,8 @@ void AudioSession::setTimeSignature(int numerator, int denominator)
     if (edit == nullptr)
         return;
 
-    const int clampedNum = std::clamp(numerator, 1, 32);
-    const int validDenom = sanitizeTimeSigDenominator(denominator);
-
-    edit->getUndoManager().beginNewTransaction("Change Time Signature");
-    if (auto* ts = edit->tempoSequence.getTimeSig(0)) {
-        ts->numerator = clampedNum;
-        ts->denominator = validDenom;
-    }
+    TempoMapController map(*edit);
+    map.setSignatureAtIndex(0, numerator, denominator);
     notifySessionMutated();
 }
 

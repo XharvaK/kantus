@@ -25,6 +25,9 @@ public:
     static juce::var serializeTrackMidi(const te::AudioTrack& track);
     static juce::var serializeAvailablePlugins(const PluginHostManager& host);
 
+    /** Tempo map (tempo points, time signature points, limits) for agent access. */
+    static juce::var serializeTempoMap(const te::Edit& edit);
+
     static juce::String toJsonString(const juce::var& data, bool pretty = true);
 };
 
