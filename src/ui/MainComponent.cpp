@@ -1634,9 +1634,9 @@ void MainComponent::resized()
             row = {};
     }
 
-    // Leading collapsible Inspector pane (Dual ChannelStripComponent: Selected Track + Stereo Out)
+    // Leading collapsible Inspector pane (224 px contract, dual ChannelStripComponent)
     if (showInspector) {
-        const int inspW = px(norma::core::space::s48 * 5.5f + norma::core::space::s8);
+        const int inspW = px(norma::core::space::s48 * 4.0f + norma::core::space::s32);
         inspectorBounds = area.removeFromLeft(inspW);
 
         auto insp = inspectorBounds.reduced(gap8, gap8);
