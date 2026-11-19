@@ -5,12 +5,46 @@
 #include <algorithm>
 #include <cmath>
 
-// RED stage stub: the public contract exists, the behaviour does not.
-// Every mutating command reports notImplemented and the map reports no points,
-// so src/tests/TempoSelfTests.cpp fails. The GREEN commit replaces this file.
-
 namespace kantus {
 
+namespace {
+
+using BeatPosition = te::BeatPosition;
+using TimePosition = te::TimePosition;
+using BeatDuration = te::BeatDuration;
+
+BeatPosition toBeat(double beats) noexcept
+{
+    return BeatPosition::fromBeats(beats);
+}
+
+/** True when the clip should follow the beat grid instead of absolute time. */
+bool clipFollowsBeats(te::Clip& clip)
+{
+    if (clip.getSyncType() == te::Clip::syncAbsolute)
+        return false;
+
+    // Audio keeps absolute time unless the auto tempo (follow tempo) flag is set.
+    if (auto* audio = dynamic_cast<te::AudioClipBase*>(&clip))
+        return audio->getAutoTempo();
+
+    // MIDI, step, marker and other musical items follow the beat grid.
+    return true;
+}
+
+juce::String tempoLabel(bool merged)
+{
+    return merged ? juce::String("Edit Tempo") : juce::String("Add Tempo Change");
+}
+
+juce::String signatureLabel(bool merged)
+{
+    return merged ? juce::String("Edit Time Signature") : juce::String("Add Time Signature Change");
+}
+
+} // namespace
+
+//==============================================================================
 TempoMapController::Result TempoMapController::Result::success(const juce::String& id,
                                                                const juce::String& text,
                                                                bool didMerge,
@@ -37,10 +71,12 @@ TempoMapController::Result TempoMapController::Result::failure(const juce::Strin
     return r;
 }
 
+//==============================================================================
 TempoMapController::TempoMapController(te::Edit& e) : edit(e)
 {
 }
 
+//==============================================================================
 bool TempoMapController::isValidBpm(double bpm) noexcept
 {
     return std::isfinite(bpm) && bpm >= kMinBpm && bpm <= kMaxBpm;
@@ -83,115 +119,509 @@ juce::Array<int> TempoMapController::getSupportedDenominators()
     return { 1, 2, 4, 8, 16, 32 };
 }
 
+//==============================================================================
 std::vector<TempoMapController::TempoPoint> TempoMapController::getTempoPoints() const
 {
-    return {};
+    std::vector<TempoPoint> points;
+    const int count = edit.tempoSequence.getNumTempos();
+    points.reserve(static_cast<std::size_t>(std::max(0, count)));
+
+    for (int i = 0; i < count; ++i) {
+        if (auto* tempo = edit.tempoSequence.getTempo(i)) {
+            TempoPoint p;
+            p.index = i;
+            p.startBeat = tempo->getStartBeat().inBeats();
+            p.bpm = tempo->getBpm();
+            p.curve = tempo->getCurve();
+            points.push_back(p);
+        }
+    }
+
+    return points;
 }
 
 std::vector<TempoMapController::SignaturePoint> TempoMapController::getSignaturePoints() const
 {
-    return {};
+    std::vector<SignaturePoint> points;
+    const int count = edit.tempoSequence.getNumTimeSigs();
+    points.reserve(static_cast<std::size_t>(std::max(0, count)));
+
+    for (int i = 0; i < count; ++i) {
+        if (auto* sig = edit.tempoSequence.getTimeSig(i)) {
+            SignaturePoint p;
+            p.index = i;
+            p.startBeat = sig->getStartBeat().inBeats();
+            p.numerator = sig->numerator.get();
+            p.denominator = sig->denominator.get();
+            points.push_back(p);
+        }
+    }
+
+    return points;
 }
 
 int TempoMapController::getNumTempoPoints() const
 {
-    return 0;
+    return edit.tempoSequence.getNumTempos();
 }
 
 int TempoMapController::getNumSignaturePoints() const
 {
-    return 0;
+    return edit.tempoSequence.getNumTimeSigs();
 }
 
-double TempoMapController::getBpmAtBeat(double) const
+double TempoMapController::getBpmAtBeat(double beat) const
 {
-    return 0.0;
+    return edit.tempoSequence.getBpmAt(edit.tempoSequence.toTime(toBeat(std::max(0.0, beat))));
 }
 
-double TempoMapController::getBpmAtTime(te::TimePosition) const
+double TempoMapController::getBpmAtTime(te::TimePosition time) const
 {
-    return 0.0;
+    return edit.tempoSequence.getBpmAt(time);
 }
 
-TempoMapController::SignaturePoint TempoMapController::getSignatureAtBeat(double) const
+TempoMapController::SignaturePoint TempoMapController::getSignatureAtBeat(double beat) const
 {
-    return {};
+    const auto& sig = edit.tempoSequence.getTimeSigAt(toBeat(std::max(0.0, beat)));
+    SignaturePoint p;
+    p.startBeat = sig.getStartBeat().inBeats();
+    p.numerator = sig.numerator.get();
+    p.denominator = sig.denominator.get();
+    p.index = edit.tempoSequence.indexOfTimeSig(&sig);
+    return p;
 }
 
-TempoMapController::SignaturePoint TempoMapController::getSignatureAtTime(te::TimePosition) const
+TempoMapController::SignaturePoint TempoMapController::getSignatureAtTime(te::TimePosition time) const
 {
-    return {};
+    return getSignatureAtBeat(edit.tempoSequence.toBeats(time).inBeats());
 }
 
-int TempoMapController::getBarNumberForBeat(double) const
+int TempoMapController::getBarNumberForBeat(double beat) const
 {
-    return 0;
+    return tempoGrid::barNumberForBeat(edit.tempoSequence, beat);
 }
 
-double TempoMapController::getBeatForBarNumber(int) const
+double TempoMapController::getBeatForBarNumber(int barNumber) const
 {
-    return -1.0;
+    return tempoGrid::beatForBarNumber(edit.tempoSequence, barNumber);
 }
 
-double TempoMapController::getBarStartBeatForBeat(double) const
+double TempoMapController::getBarStartBeatForBeat(double beat) const
 {
-    return -1.0;
+    return tempoGrid::barStartBeatForBeat(edit.tempoSequence, beat);
 }
 
-int TempoMapController::findTempoIndexAtBeat(double) const
+int TempoMapController::findTempoIndexAtBeat(double beat) const
 {
+    return findTempoIndexAtBeatInternal(beat);
+}
+
+int TempoMapController::findSignatureIndexAtBeat(double beat) const
+{
+    return findSignatureIndexAtBeatInternal(beat);
+}
+
+int TempoMapController::findTempoIndexAtBeatInternal(double beat) const
+{
+    const int count = edit.tempoSequence.getNumTempos();
+    for (int i = 0; i < count; ++i)
+        if (auto* tempo = edit.tempoSequence.getTempo(i))
+            if (std::abs(tempo->getStartBeat().inBeats() - beat) <= kBeatEpsilon)
+                return i;
     return -1;
 }
 
-int TempoMapController::findSignatureIndexAtBeat(double) const
+int TempoMapController::findSignatureIndexAtBeatInternal(double beat) const
 {
+    const int count = edit.tempoSequence.getNumTimeSigs();
+    for (int i = 0; i < count; ++i)
+        if (auto* sig = edit.tempoSequence.getTimeSig(i))
+            if (std::abs(sig->getStartBeat().inBeats() - beat) <= kBeatEpsilon)
+                return i;
     return -1;
 }
 
-TempoMapController::Result TempoMapController::setTempoAtBeat(double, double, float)
+//==============================================================================
+TempoMapController::MusicalSnapshot TempoMapController::captureMusicalPositions() const
 {
-    return Result::failure("kantus.tempo.add", "notImplemented", "Tempo map editing is not implemented yet.");
+    MusicalSnapshot snapshot;
+
+    for (auto* track : te::getAllTracks(edit)) {
+        auto* clipTrack = dynamic_cast<te::ClipTrack*>(track);
+        if (clipTrack == nullptr)
+            continue;
+
+        for (auto* clip : clipTrack->getClips()) {
+            if (clip == nullptr || !clipFollowsBeats(*clip))
+                continue;
+
+            MusicalSnapshotEntry entry;
+            entry.itemId = clip->itemID;
+            const auto position = clip->getPosition();
+            entry.startBeat = edit.tempoSequence.toBeats(position.getStart()).inBeats();
+            entry.endBeat = edit.tempoSequence.toBeats(position.getEnd()).inBeats();
+            entry.contentStartBeat = edit.tempoSequence.toBeats(position.getStartOfSource()).inBeats();
+            snapshot.clips.push_back(entry);
+        }
+    }
+
+    const auto loopRange = edit.getTransport().getLoopRange();
+    snapshot.loopStartBeat = edit.tempoSequence.toBeats(loopRange.getStart()).inBeats();
+    snapshot.loopEndBeat = edit.tempoSequence.toBeats(loopRange.getEnd()).inBeats();
+    snapshot.playheadBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+    snapshot.startPositionBeat = edit.tempoSequence.toBeats(edit.getTransport().startPosition.get()).inBeats();
+    snapshot.valid = true;
+    return snapshot;
 }
 
-TempoMapController::Result TempoMapController::setTempoAtIndex(int, double, float)
+void TempoMapController::restoreMusicalPositions(const MusicalSnapshot& snapshot)
 {
-    return Result::failure("kantus.tempo.setBpm", "notImplemented", "Tempo map editing is not implemented yet.");
+    if (!snapshot.valid)
+        return;
+
+    auto& tempoSequence = edit.tempoSequence;
+    auto& transport = edit.getTransport();
+
+    for (const auto& entry : snapshot.clips) {
+        auto* clip = te::findClipForID(edit, entry.itemId);
+        if (clip == nullptr || !clipFollowsBeats(*clip))
+            continue;
+
+        const auto newStart = tempoSequence.toTime(toBeat(entry.startBeat));
+        const auto newEnd = tempoSequence.toTime(toBeat(entry.endBeat));
+        const auto newOffset = newStart - tempoSequence.toTime(toBeat(entry.contentStartBeat));
+
+        const auto current = clip->getPosition();
+        const double deltaSeconds = std::abs((current.getStart() - newStart).inSeconds())
+                                    + std::abs((current.getEnd() - newEnd).inSeconds())
+                                    + std::abs((current.getOffset() - newOffset).inSeconds());
+        if (deltaSeconds <= 0.0005)
+            continue;
+
+        clip->setPosition({ { newStart, newEnd }, newOffset });
+    }
+
+    transport.setLoopRange({ tempoSequence.toTime(toBeat(snapshot.loopStartBeat)),
+                             tempoSequence.toTime(toBeat(snapshot.loopEndBeat)) });
+    transport.startPosition = tempoSequence.toTime(toBeat(snapshot.startPositionBeat));
+    transport.setPosition(tempoSequence.toTime(toBeat(snapshot.playheadBeat)));
 }
 
-TempoMapController::Result TempoMapController::moveTempoPoint(int, double)
+void TempoMapController::normaliseOrder()
 {
-    return Result::failure("kantus.tempo.move", "notImplemented", "Tempo map editing is not implemented yet.");
+    // The engine keeps the value tree sorted on insert; this only repairs a
+    // sequence that arrived unsorted from a hand edited project file.
+    auto& sequence = edit.tempoSequence;
+    for (int i = 1; i < sequence.getNumTempos(); ++i) {
+        auto* previous = sequence.getTempo(i - 1);
+        auto* current = sequence.getTempo(i);
+        if (previous != nullptr && current != nullptr
+            && current->getStartBeat() < previous->getStartBeat()) {
+            current->startBeatNumber = previous->getStartBeat();
+        }
+    }
+
+    for (int i = 1; i < sequence.getNumTimeSigs(); ++i) {
+        auto* previous = sequence.getTimeSig(i - 1);
+        auto* current = sequence.getTimeSig(i);
+        if (previous != nullptr && current != nullptr
+            && current->getStartBeat() < previous->getStartBeat() + BeatDuration::fromBeats(1.0)) {
+            current->startBeatNumber = previous->getStartBeat() + BeatDuration::fromBeats(1.0);
+        }
+    }
 }
 
-TempoMapController::Result TempoMapController::removeTempoPoint(int)
+//==============================================================================
+TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, double bpm, float curve)
 {
-    return Result::failure("kantus.tempo.remove", "notImplemented", "Tempo map editing is not implemented yet.");
+    const juce::String id("kantus.tempo.add");
+
+    if (!std::isfinite(beat) || beat < 0.0)
+        return Result::failure(id, "beatOutOfRange", "Tempo position must be a finite beat at or after beat 0.");
+
+    if (!std::isfinite(bpm))
+        return Result::failure(id, "bpmNotFinite", "Tempo must be a finite number.");
+
+    const double clampedBpm = clampBpm(bpm);
+    const float clampedCurve = std::clamp(curve, -1.0f, 1.0f);
+    const bool wasClamped = std::abs(clampedBpm - bpm) > 0.0001;
+
+    const int existingIndex = findTempoIndexAtBeatInternal(beat);
+    const bool merged = existingIndex >= 0;
+    const auto snapshot = captureMusicalPositions();
+
+    if (merged) {
+        auto* tempo = edit.tempoSequence.getTempo(existingIndex);
+        if (tempo == nullptr)
+            return Result::failure(id, "pointMissing", "Tempo point no longer exists.");
+
+        edit.getUndoManager().beginNewTransaction(tempoLabel(true));
+        tempo->set(toBeat(beat), clampedBpm, clampedCurve, false);
+    } else {
+        edit.getUndoManager().beginNewTransaction(tempoLabel(false));
+        edit.tempoSequence.insertTempo(toBeat(beat), clampedBpm, clampedCurve);
+    }
+
+    normaliseOrder();
+    restoreMusicalPositions(snapshot);
+
+    const int index = findTempoIndexAtBeatInternal(beat);
+    juce::String message = (merged ? "Tempo updated at beat " : "Tempo change added at beat ")
+                          + juce::String(beat, 3) + " (" + juce::String(clampedBpm, 2) + " BPM).";
+    if (wasClamped)
+        message += " Value was clamped into the supported " + juce::String(kMinBpm, 0) + " to "
+                   + juce::String(kMaxBpm, 0) + " BPM range.";
+
+    return Result::success(id, message, merged, index);
 }
 
-TempoMapController::Result TempoMapController::setSignatureAtBeat(double, int, int)
+TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double bpm, float curve)
 {
-    return Result::failure("kantus.timeSignature.add", "notImplemented",
-                           "Tempo map editing is not implemented yet.");
+    const juce::String id("kantus.tempo.setBpm");
+
+    auto* tempo = edit.tempoSequence.getTempo(index);
+    if (tempo == nullptr)
+        return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
+
+    if (!std::isfinite(bpm))
+        return Result::failure(id, "bpmNotFinite", "Tempo must be a finite number.");
+
+    const double clampedBpm = clampBpm(bpm);
+    const float clampedCurve = std::clamp(curve, -1.0f, 1.0f);
+    const bool wasClamped = std::abs(clampedBpm - bpm) > 0.0001;
+
+    const auto snapshot = captureMusicalPositions();
+    edit.getUndoManager().beginNewTransaction("Edit Tempo");
+    tempo->set(tempo->getStartBeat(), clampedBpm, clampedCurve, false);
+    restoreMusicalPositions(snapshot);
+
+    juce::String message = "Tempo point " + juce::String(index) + " set to "
+                          + juce::String(clampedBpm, 2) + " BPM.";
+    if (wasClamped)
+        message += " Value was clamped into the supported " + juce::String(kMinBpm, 0) + " to "
+                   + juce::String(kMaxBpm, 0) + " BPM range.";
+
+    return Result::success(id, message, true, index);
 }
 
-TempoMapController::Result TempoMapController::setSignatureAtIndex(int, int, int)
+TempoMapController::Result TempoMapController::moveTempoPoint(int index, double newStartBeat)
 {
-    return Result::failure("kantus.timeSignature.set", "notImplemented",
-                           "Tempo map editing is not implemented yet.");
+    const juce::String id("kantus.tempo.move");
+
+    if (index <= 0)
+        return Result::failure(id, "firstPointLocked",
+                               "The tempo at beat 0 stays at beat 0. Edit its value instead.");
+
+    auto* tempo = edit.tempoSequence.getTempo(index);
+    if (tempo == nullptr)
+        return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
+
+    if (!std::isfinite(newStartBeat) || newStartBeat < 0.0)
+        return Result::failure(id, "beatOutOfRange", "Tempo position must be a finite beat at or after beat 0.");
+
+    const int otherIndex = findTempoIndexAtBeatInternal(newStartBeat);
+    if (otherIndex >= 0 && otherIndex != index)
+        return Result::failure(id, "positionOccupied",
+                               "Another tempo change already sits at beat " + juce::String(newStartBeat, 3) + ".");
+
+    const auto points = getTempoPoints();
+    const double lowerBound = points[static_cast<std::size_t>(index - 1)].startBeat + kBeatEpsilon;
+    const double upperBound = (index + 1 < static_cast<int>(points.size()))
+                                  ? points[static_cast<std::size_t>(index + 1)].startBeat - kBeatEpsilon
+                                  : 1.0e9;
+
+    if (newStartBeat <= lowerBound || newStartBeat >= upperBound)
+        return Result::failure(id, "noRoom",
+                               "The new position would cross a neighbouring tempo change.");
+
+    const auto snapshot = captureMusicalPositions();
+    edit.getUndoManager().beginNewTransaction("Move Tempo Change");
+    tempo->set(toBeat(newStartBeat), tempo->getBpm(), tempo->getCurve(), false);
+    normaliseOrder();
+    restoreMusicalPositions(snapshot);
+
+    return Result::success(id,
+                           "Tempo change moved to beat " + juce::String(newStartBeat, 3) + ".",
+                           false,
+                           findTempoIndexAtBeatInternal(newStartBeat));
 }
 
-TempoMapController::Result TempoMapController::moveSignaturePoint(int, double)
+TempoMapController::Result TempoMapController::removeTempoPoint(int index)
 {
-    return Result::failure("kantus.timeSignature.move", "notImplemented",
-                           "Tempo map editing is not implemented yet.");
+    const juce::String id("kantus.tempo.remove");
+
+    if (index <= 0)
+        return Result::failure(id, "firstPointLocked",
+                               "The tempo at beat 0 is required and cannot be deleted.");
+
+    auto* tempo = edit.tempoSequence.getTempo(index);
+    if (tempo == nullptr)
+        return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
+
+    const double removedBeat = tempo->getStartBeat().inBeats();
+    const auto snapshot = captureMusicalPositions();
+    edit.getUndoManager().beginNewTransaction("Delete Tempo Change");
+    edit.tempoSequence.removeTempo(index, false);
+    restoreMusicalPositions(snapshot);
+
+    return Result::success(id,
+                           "Tempo change at beat " + juce::String(removedBeat, 3) + " deleted.",
+                           false,
+                           -1);
 }
 
-TempoMapController::Result TempoMapController::removeSignaturePoint(int)
+//==============================================================================
+TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, int numerator, int denominator)
 {
-    return Result::failure("kantus.timeSignature.remove", "notImplemented",
-                           "Tempo map editing is not implemented yet.");
+    const juce::String id("kantus.timeSignature.add");
+
+    if (!std::isfinite(beat) || beat < 0.0)
+        return Result::failure(id, "beatOutOfRange",
+                               "Time signature position must be a finite beat at or after beat 0.");
+
+    if (!isValidDenominator(denominator))
+        return Result::failure(id, "denominatorNotSupported",
+                               "Time signature denominator must be one of 1, 2, 4, 8, 16 or 32.");
+
+    const int clampedNumerator = clampNumerator(numerator);
+    const bool wasClamped = clampedNumerator != numerator;
+    const double snappedBeat = std::round(beat);
+    const bool wasSnapped = std::abs(snappedBeat - beat) > kBeatEpsilon;
+
+    const int existingIndex = findSignatureIndexAtBeatInternal(snappedBeat);
+    const bool merged = existingIndex >= 0;
+    const auto snapshot = captureMusicalPositions();
+
+    if (merged) {
+        auto* sig = edit.tempoSequence.getTimeSig(existingIndex);
+        if (sig == nullptr)
+            return Result::failure(id, "pointMissing", "Time signature point no longer exists.");
+
+        edit.getUndoManager().beginNewTransaction(signatureLabel(true));
+        sig->numerator = clampedNumerator;
+        sig->denominator = denominator;
+    } else {
+        edit.getUndoManager().beginNewTransaction(signatureLabel(false));
+        auto inserted = edit.tempoSequence.insertTimeSig(toBeat(snappedBeat));
+        if (inserted == nullptr)
+            return Result::failure(id, "insertFailed", "The engine refused the time signature change.");
+
+        inserted->numerator = clampedNumerator;
+        inserted->denominator = denominator;
+    }
+
+    normaliseOrder();
+    restoreMusicalPositions(snapshot);
+
+    juce::String message = (merged ? "Time signature updated to " : "Time signature change added: ")
+                          + juce::String(clampedNumerator) + "/" + juce::String(denominator)
+                          + " at beat " + juce::String(snappedBeat, 3) + ".";
+    if (wasSnapped)
+        message += " The position was snapped to the nearest whole beat.";
+    if (wasClamped)
+        message += " Numerator was clamped into the supported 1 to 32 range.";
+
+    return Result::success(id, message, merged, findSignatureIndexAtBeatInternal(snappedBeat));
 }
 
+TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, int numerator, int denominator)
+{
+    const juce::String id("kantus.timeSignature.set");
+
+    auto* sig = edit.tempoSequence.getTimeSig(index);
+    if (sig == nullptr)
+        return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
+
+    if (!isValidDenominator(denominator))
+        return Result::failure(id, "denominatorNotSupported",
+                               "Time signature denominator must be one of 1, 2, 4, 8, 16 or 32.");
+
+    const int clampedNumerator = clampNumerator(numerator);
+    const bool wasClamped = clampedNumerator != numerator;
+
+    const auto snapshot = captureMusicalPositions();
+    edit.getUndoManager().beginNewTransaction("Edit Time Signature");
+    sig->numerator = clampedNumerator;
+    sig->denominator = denominator;
+    restoreMusicalPositions(snapshot);
+
+    juce::String message = "Time signature point " + juce::String(index) + " set to "
+                          + juce::String(clampedNumerator) + "/" + juce::String(denominator) + ".";
+    if (wasClamped)
+        message += " Numerator was clamped into the supported 1 to 32 range.";
+
+    return Result::success(id, message, true, index);
+}
+
+TempoMapController::Result TempoMapController::moveSignaturePoint(int index, double newStartBeat)
+{
+    const juce::String id("kantus.timeSignature.move");
+
+    if (index <= 0)
+        return Result::failure(id, "firstPointLocked",
+                               "The time signature at beat 0 stays at beat 0. Edit its value instead.");
+
+    auto* sig = edit.tempoSequence.getTimeSig(index);
+    if (sig == nullptr)
+        return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
+
+    if (!std::isfinite(newStartBeat) || newStartBeat < 0.0)
+        return Result::failure(id, "beatOutOfRange",
+                               "Time signature position must be a finite beat at or after beat 0.");
+
+    const double target = std::round(newStartBeat);
+    const int otherIndex = findSignatureIndexAtBeatInternal(target);
+    if (otherIndex >= 0 && otherIndex != index)
+        return Result::failure(id, "positionOccupied",
+                               "Another time signature change already sits at beat " + juce::String(target, 0) + ".");
+
+    const auto points = getSignaturePoints();
+    const double lowerBound = points[static_cast<std::size_t>(index - 1)].startBeat + 1.0;
+    const double upperBound = (index + 1 < static_cast<int>(points.size()))
+                                  ? points[static_cast<std::size_t>(index + 1)].startBeat - 1.0
+                                  : 1.0e9;
+
+    if (target < lowerBound || target > upperBound)
+        return Result::failure(id, "noRoom",
+                               "The new position would cross a neighbouring time signature change.");
+
+    const auto snapshot = captureMusicalPositions();
+    edit.getUndoManager().beginNewTransaction("Move Time Signature Change");
+    sig->startBeatNumber = toBeat(target);
+    normaliseOrder();
+    restoreMusicalPositions(snapshot);
+
+    return Result::success(id,
+                           "Time signature change moved to beat " + juce::String(target, 0) + ".",
+                           false,
+                           findSignatureIndexAtBeatInternal(target));
+}
+
+TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
+{
+    const juce::String id("kantus.timeSignature.remove");
+
+    if (index <= 0)
+        return Result::failure(id, "firstPointLocked",
+                               "The time signature at beat 0 is required and cannot be deleted.");
+
+    auto* sig = edit.tempoSequence.getTimeSig(index);
+    if (sig == nullptr)
+        return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
+
+    const double removedBeat = sig->getStartBeat().inBeats();
+    const auto snapshot = captureMusicalPositions();
+    edit.getUndoManager().beginNewTransaction("Delete Time Signature Change");
+    edit.tempoSequence.removeTimeSig(index);
+    restoreMusicalPositions(snapshot);
+
+    return Result::success(id,
+                           "Time signature change at beat " + juce::String(removedBeat, 3) + " deleted.",
+                           false,
+                           -1);
+}
+
+//==============================================================================
 juce::StringArray TempoMapController::getCommandIds()
 {
     return { "kantus.tempo.add",
@@ -206,38 +636,157 @@ juce::StringArray TempoMapController::getCommandIds()
 
 juce::var TempoMapController::describeCommands()
 {
+    auto makeCommand = [](const juce::String& id,
+                          const juce::String& label,
+                          const juce::StringArray& arguments) {
+        auto obj = std::make_unique<juce::DynamicObject>();
+        obj->setProperty("id", id);
+        obj->setProperty("label", label);
+
+        juce::Array<juce::var> argArray;
+        for (const auto& argument : arguments)
+            argArray.add(argument);
+        obj->setProperty("arguments", argArray);
+        return juce::var(obj.release());
+    };
+
+    juce::Array<juce::var> commands;
+    commands.add(makeCommand("kantus.tempo.add", "Add or update a tempo change at a beat",
+                             { "beat", "bpm", "curve" }));
+    commands.add(makeCommand("kantus.tempo.setBpm", "Set the BPM of a tempo point by index",
+                             { "index", "bpm", "curve" }));
+    commands.add(makeCommand("kantus.tempo.move", "Move a tempo change to a beat",
+                             { "index", "beat" }));
+    commands.add(makeCommand("kantus.tempo.remove", "Delete a tempo change by index",
+                             { "index" }));
+    commands.add(makeCommand("kantus.timeSignature.add", "Add or update a time signature at a beat",
+                             { "beat", "numerator", "denominator" }));
+    commands.add(makeCommand("kantus.timeSignature.set", "Set a time signature by index",
+                             { "index", "numerator", "denominator" }));
+    commands.add(makeCommand("kantus.timeSignature.move", "Move a time signature change to a beat",
+                             { "index", "beat" }));
+    commands.add(makeCommand("kantus.timeSignature.remove", "Delete a time signature change by index",
+                             { "index" }));
+
     auto root = std::make_unique<juce::DynamicObject>();
-    root->setProperty("commands", juce::Array<juce::var>());
+    root->setProperty("commands", commands);
+    root->setProperty("bpmRange", juce::var(juce::Array<juce::var>{ kMinBpm, kMaxBpm }));
+
+    juce::Array<juce::var> denominators;
+    for (int value : getSupportedDenominators())
+        denominators.add(value);
+    root->setProperty("allowedDenominators", denominators);
     return juce::var(root.release());
 }
 
-TempoMapController::Result TempoMapController::applyCommand(te::Edit&, const juce::String& commandId,
-                                                            const juce::var&)
+TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
+                                                            const juce::String& commandId,
+                                                            const juce::var& args)
 {
-    return Result::failure(commandId, "notImplemented", "Tempo map commands are not implemented yet.");
-}
+    if (!getCommandIds().contains(commandId))
+        return Result::failure(commandId, "unknownCommand", "No tempo map command named " + commandId + ".");
 
-TempoMapController::MusicalSnapshot TempoMapController::captureMusicalPositions() const
-{
-    return {};
-}
+    if (!args.isObject())
+        return Result::failure(commandId, "missingArguments", "Command " + commandId + " expects an object argument.");
 
-void TempoMapController::restoreMusicalPositions(const MusicalSnapshot&)
-{
-}
+    auto getNumber = [&args](const juce::String& name, bool& found) {
+        const juce::var value = args.getProperty(name, juce::var());
+        found = !value.isVoid();
+        return static_cast<double>(value);
+    };
 
-int TempoMapController::findTempoIndexAtBeatInternal(double) const
-{
-    return -1;
-}
+    auto getInt = [&args](const juce::String& name) {
+        return static_cast<int>(static_cast<double>(args.getProperty(name, juce::var())));
+    };
 
-int TempoMapController::findSignatureIndexAtBeatInternal(double) const
-{
-    return -1;
-}
+    auto missing = [&commandId](const juce::String& name) {
+        return Result::failure(commandId, "missingArgument", "Command " + commandId
+                                                            + " requires the argument " + name + ".");
+    };
 
-void TempoMapController::normaliseOrder()
-{
+    TempoMapController controller(edit);
+
+    if (commandId == "kantus.tempo.add") {
+        bool hasBeat = false;
+        bool hasBpm = false;
+        const double beat = getNumber("beat", hasBeat);
+        const double bpm = getNumber("bpm", hasBpm);
+        if (!hasBeat)
+            return missing("beat");
+        if (!hasBpm)
+            return missing("bpm");
+
+        bool hasCurve = false;
+        const double curve = getNumber("curve", hasCurve);
+        return controller.setTempoAtBeat(beat, bpm, hasCurve ? static_cast<float>(curve) : kStepCurve);
+    }
+
+    if (commandId == "kantus.tempo.setBpm") {
+        const juce::var indexVar = args.getProperty("index", juce::var());
+        if (indexVar.isVoid())
+            return missing("index");
+        const juce::var bpmVar = args.getProperty("bpm", juce::var());
+        if (bpmVar.isVoid())
+            return missing("bpm");
+
+        const double bpm = static_cast<double>(bpmVar);
+        const juce::var curveVar = args.getProperty("curve", juce::var());
+        const float curve = curveVar.isVoid() ? kStepCurve : static_cast<float>(static_cast<double>(curveVar));
+        return controller.setTempoAtIndex(getInt("index"), bpm, curve);
+    }
+
+    if (commandId == "kantus.tempo.move") {
+        bool hasBeat = false;
+        const double beat = getNumber("beat", hasBeat);
+        if (!hasBeat)
+            return missing("beat");
+        if (args.getProperty("index", juce::var()).isVoid())
+            return missing("index");
+        return controller.moveTempoPoint(getInt("index"), beat);
+    }
+
+    if (commandId == "kantus.tempo.remove") {
+        if (args.getProperty("index", juce::var()).isVoid())
+            return missing("index");
+        return controller.removeTempoPoint(getInt("index"));
+    }
+
+    if (commandId == "kantus.timeSignature.add") {
+        bool hasBeat = false;
+        const double beat = getNumber("beat", hasBeat);
+        if (!hasBeat)
+            return missing("beat");
+        if (args.getProperty("numerator", juce::var()).isVoid())
+            return missing("numerator");
+        if (args.getProperty("denominator", juce::var()).isVoid())
+            return missing("denominator");
+        return controller.setSignatureAtBeat(beat, getInt("numerator"), getInt("denominator"));
+    }
+
+    if (commandId == "kantus.timeSignature.set") {
+        if (args.getProperty("index", juce::var()).isVoid())
+            return missing("index");
+        if (args.getProperty("numerator", juce::var()).isVoid())
+            return missing("numerator");
+        if (args.getProperty("denominator", juce::var()).isVoid())
+            return missing("denominator");
+        return controller.setSignatureAtIndex(getInt("index"), getInt("numerator"), getInt("denominator"));
+    }
+
+    if (commandId == "kantus.timeSignature.move") {
+        bool hasBeat = false;
+        const double beat = getNumber("beat", hasBeat);
+        if (!hasBeat)
+            return missing("beat");
+        if (args.getProperty("index", juce::var()).isVoid())
+            return missing("index");
+        return controller.moveSignaturePoint(getInt("index"), beat);
+    }
+
+    // kantus.timeSignature.remove
+    if (args.getProperty("index", juce::var()).isVoid())
+        return missing("index");
+    return controller.removeSignaturePoint(getInt("index"));
 }
 
 } // namespace kantus
