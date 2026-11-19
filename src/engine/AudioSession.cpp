@@ -667,8 +667,10 @@ bool AudioSession::applyAudioCommand(const juce::String& commandId,
         const auto type = arguments.getValue("type", {});
         const auto input = arguments.getValue("input", {});
         const auto output = arguments.getValue("output", {});
-        if (type.isNotEmpty())
+        if (type.isNotEmpty()) {
             juceDm.setCurrentAudioDeviceType(type, true);
+            setup = juceDm.getAudioDeviceSetup();
+        }
         if (input.isNotEmpty())
             setup.inputDeviceName = input;
         if (output.isNotEmpty())
