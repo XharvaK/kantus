@@ -12,6 +12,8 @@
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -945,6 +947,32 @@ void MainComponent::setupSubViews()
             args->setProperty("enabled", *enabled);
         CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(args.release()));
         syncFromSession();
+    };
+    arrangeView->onTakeSelectRequested = [this](int trackIdx, const juce::String& folderId, int takeIndex) {
+        auto args = std::make_unique<juce::DynamicObject>();
+        args->setProperty("trackIndex", trackIdx);
+        args->setProperty("folderId", folderId);
+        args->setProperty("takeIndex", takeIndex);
+        const auto result = TakeController::applyCommand(session, "kantus.take.selectActive", juce::var(args.release()));
+        if (result.ok)
+            refreshAfterCommand();
+    };
+    arrangeView->onTakeFolderExpandRequested = [this](int trackIdx, const juce::String& folderId, bool expanded) {
+        auto args = std::make_unique<juce::DynamicObject>();
+        args->setProperty("trackIndex", trackIdx);
+        args->setProperty("folderId", folderId);
+        args->setProperty("expanded", expanded);
+        const auto result = TakeController::applyCommand(session, "kantus.take.toggleExpand", juce::var(args.release()));
+        if (result.ok)
+            refreshAfterCommand();
+    };
+    arrangeView->onTakeFolderFlattenRequested = [this](int trackIdx, const juce::String& folderId) {
+        auto args = std::make_unique<juce::DynamicObject>();
+        args->setProperty("trackIndex", trackIdx);
+        args->setProperty("folderId", folderId);
+        const auto result = TakeController::applyCommand(session, "kantus.take.flatten", juce::var(args.release()));
+        if (result.ok)
+            refreshAfterCommand();
     };
     addAndMakeVisible(*arrangeView);
 
@@ -2800,6 +2828,142 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+    } else if (mode == "takes" || mode == "takes-expanded" || mode == "takes-menu") {
+        auto& edit = session.getEdit();
+        auto& pc = session.getProjectController();
+        te::AudioTrack* audTrack = nullptr;
+        te::AudioTrack* midiTrack = nullptr;
+        for (auto* tr : te::getAudioTracks(edit)) {
+            if (tr == nullptr || ProjectController::isAuxBusTrack(*tr))
+                continue;
+            if (ProjectController::isMidiTrack(*tr) && midiTrack == nullptr)
+                midiTrack = tr;
+            else if (!ProjectController::isMidiTrack(*tr) && audTrack == nullptr)
+                audTrack = tr;
+        }
+        if (audTrack == nullptr)
+            audTrack = pc.addAudioTrack("Audio 1 - Vocals");
+        if (midiTrack == nullptr)
+            midiTrack = pc.addMidiTrack("MIDI 2 - Synth");
+
+        auto clearTrackClips = [](te::AudioTrack* tr) {
+            if (tr == nullptr)
+                return;
+            juce::Array<te::Clip::Ptr> toRemove;
+            for (auto* c : tr->getClips()) {
+                if (c != nullptr)
+                    toRemove.add(te::Clip::Ptr(c));
+            }
+            for (auto& c : toRemove)
+                c->removeFromParent();
+        };
+        clearTrackClips(audTrack);
+        clearTrackClips(midiTrack);
+
+        const auto tempDir = session.getEngine().getTemporaryFileManager().getTempDirectory()
+                                 .getChildFile("KantusScreenshotTakes");
+        tempDir.createDirectory();
+
+        auto writeSineWav = [](const juce::File& file, float freqHz, double seconds) {
+            constexpr double sr = 48000.0;
+            const int samples = static_cast<int>(sr * seconds);
+            juce::AudioBuffer<float> buf(1, samples);
+            auto* dst = buf.getWritePointer(0);
+            for (int i = 0; i < samples; ++i) {
+                const double env = 0.45 + 0.45 * std::sin(2.0 * juce::MathConstants<double>::pi * 1.5 * static_cast<double>(i) / sr);
+                dst[i] = static_cast<float>(0.35 * env * std::sin(2.0 * juce::MathConstants<double>::pi * static_cast<double>(freqHz) * static_cast<double>(i) / sr));
+            }
+            juce::WavAudioFormat wav;
+            file.deleteFile();
+            std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
+            if (out != nullptr) {
+                const auto opts = juce::AudioFormatWriterOptions()
+                                      .withSampleRate(sr)
+                                      .withNumChannels(1)
+                                      .withBitsPerSample(16);
+                if (auto writer = wav.createWriterFor(out, opts))
+                    writer->writeFromAudioSampleBuffer(buf, 0, samples);
+            }
+        };
+
+        juce::String f1;
+        if (audTrack != nullptr) {
+            const juce::File w1 = tempDir.getChildFile("Take1.wav");
+            const juce::File w2 = tempDir.getChildFile("Take2.wav");
+            const juce::File w3 = tempDir.getChildFile("Take3.wav");
+            const juce::File w4 = tempDir.getChildFile("Chorus1.wav");
+            const juce::File w5 = tempDir.getChildFile("Chorus2.wav");
+            writeSineWav(w1, 220.0f, 8.0);
+            writeSineWav(w2, 330.0f, 8.0);
+            writeSineWav(w3, 440.0f, 8.0);
+            writeSineWav(w4, 293.0f, 4.0);
+            writeSineWav(w5, 523.0f, 4.0);
+
+            f1 = pc.addTakeToRegionFolder(*audTrack, {}, { "Take 1", w1, {}, 0, 0.0, 16.0 },
+                                          ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(*audTrack, f1, { "Take 2", w2, {}, 0, 0.0, 16.0 },
+                                     ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(*audTrack, f1, { "Take 3", w3, {}, 0, 0.0, 16.0 },
+                                     ProjectController::TakeFolderKind::audio);
+
+            if (mode == "takes-menu") {
+                pc.selectActiveTake(*audTrack, f1, 1);
+            } else {
+                pc.applyQuickSwipeComp(*audTrack, f1, 0, 0.0, 6.0);
+                pc.applyQuickSwipeComp(*audTrack, f1, 1, 6.0, 12.0);
+                pc.applyQuickSwipeComp(*audTrack, f1, 2, 12.0, 16.0);
+            }
+            if (mode == "takes-expanded")
+                pc.setTakeFolderExpanded(*audTrack, f1, true);
+
+            const juce::String f2 = pc.addTakeToRegionFolder(*audTrack, {}, { "Take 1", w4, {}, 0, 20.0, 8.0 },
+                                                             ProjectController::TakeFolderKind::audio);
+            pc.addTakeToRegionFolder(*audTrack, f2, { "Take 2", w5, {}, 0, 20.0, 8.0 },
+                                     ProjectController::TakeFolderKind::audio);
+        }
+
+        if (midiTrack != nullptr) {
+            auto makePhrase = [](std::initializer_list<int> pitches) {
+                te::MidiList ml;
+                double beat = 0.5;
+                for (int p : pitches) {
+                    ml.addNote(p, te::BeatPosition::fromBeats(beat),
+                               te::BeatDuration::fromBeats(1.25), 100, 0, nullptr);
+                    beat += 2.0;
+                }
+                return ml.state.createCopy();
+            };
+            const juce::String mf = pc.addTakeToRegionFolder(
+                *midiTrack, {}, { "Take 1", {}, makePhrase({ 60, 64, 67, 72, 71, 67, 64, 60 }), 8, 0.0, 16.0 },
+                ProjectController::TakeFolderKind::midi);
+            pc.addTakeToRegionFolder(
+                *midiTrack, mf, { "Take 2", {}, makePhrase({ 62, 65, 69, 74, 72, 69, 65, 62 }), 8, 0.0, 16.0 },
+                ProjectController::TakeFolderKind::midi);
+            pc.addTakeToRegionFolder(
+                *midiTrack, mf, { "Take 3", {}, makePhrase({ 64, 67, 71, 76, 74, 71, 67, 64 }), 8, 0.0, 16.0 },
+                ProjectController::TakeFolderKind::midi);
+            pc.selectActiveTake(*midiTrack, mf, 1);
+        }
+
+        auto cycleArgs = std::make_unique<juce::DynamicObject>();
+        cycleArgs->setProperty("startBeat", 0.0);
+        cycleArgs->setProperty("endBeat", 16.0);
+        cycleArgs->setProperty("enabled", true);
+        CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(cycleArgs.release()));
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        refreshAfterCommand();
+        if (arrangeView != nullptr) {
+            arrangeView->prewarmTakeThumbnailsSync();
+            arrangeView->setSelectedTakeFolderId(audTrack != nullptr ? audTrack->itemID : te::EditItemID{}, f1);
+            if (mode == "takes-menu" && audTrack != nullptr && f1.isNotEmpty())
+                arrangeView->setTakeMenuPreviewFolderId(audTrack->itemID, f1);
+            else
+                arrangeView->setTakeMenuPreviewFolderId({}, {});
+        }
     } else {
         // Default "arrange" view
         showLibrary = false;

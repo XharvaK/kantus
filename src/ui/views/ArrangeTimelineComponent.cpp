@@ -1127,19 +1127,24 @@ void ArrangeTimelineComponent::rebuildRows()
             displayRows.push_back(row);
             cursorY += row.height;
 
-            if (controller != nullptr && controller->isTakeFolderExpanded(*audioTrack)) {
-                const int takeCount = controller->getTakeCount(*audioTrack);
-                for (int tIdx = 0; tIdx < takeCount; ++tIdx) {
-                    DisplayRow takeRow;
-                    takeRow.kind = RowKind::takeLane;
-                    takeRow.trackId = audioTrack->itemID;
-                    takeRow.audioTrackIndex = row.audioTrackIndex;
-                    takeRow.takeIndex = tIdx;
-                    takeRow.depth = depth + 1;
-                    takeRow.yTop = cursorY;
-                    takeRow.height = px(kTakeLaneH);
-                    displayRows.push_back(takeRow);
-                    cursorY += takeRow.height;
+            if (controller != nullptr) {
+                for (const auto& folder : controller->getTakeFolders(*audioTrack)) {
+                    if (!folder.expanded)
+                        continue;
+                    const int takeCount = static_cast<int>(folder.takes.size());
+                    for (int tIdx = 0; tIdx < takeCount; ++tIdx) {
+                        DisplayRow takeRow;
+                        takeRow.kind = RowKind::takeLane;
+                        takeRow.trackId = audioTrack->itemID;
+                        takeRow.takeFolderId = folder.id;
+                        takeRow.audioTrackIndex = row.audioTrackIndex;
+                        takeRow.takeIndex = tIdx;
+                        takeRow.depth = depth + 1;
+                        takeRow.yTop = cursorY;
+                        takeRow.height = px(kTakeLaneH);
+                        displayRows.push_back(takeRow);
+                        cursorY += takeRow.height;
+                    }
                 }
             }
         }
@@ -1301,24 +1306,40 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             };
             headerHost.addAndMakeVisible(w->volumeSlider);
 
-            w->discloseBtn->setTooltip("Expand / Collapse Vocal Take Folder");
+            w->discloseBtn->setTooltip("Expand / Collapse Take Folder");
             w->discloseBtn->onClick = [this, tid] {
                 if (edit == nullptr || controller == nullptr)
                     return;
                 if (auto* at = te::findAudioTrackForID(*edit, tid)) {
-                    const bool expanded = controller->isTakeFolderExpanded(*at);
-                    controller->setTakeFolderExpanded(*at, !expanded);
-                    refreshFromEdit();
+                    const juce::String folderId = resolveTargetFolderIdForTrack(*at);
+                    if (folderId.isEmpty())
+                        return;
+                    selectedTakeFolderTrackId = tid;
+                    selectedTakeFolderId = folderId;
+                    const bool expanded = controller->isTakeFolderExpanded(*at, folderId);
+                    const int tIdx = te::getAudioTracks(*edit).indexOf(at);
+                    if (onTakeFolderExpandRequested && tIdx >= 0) {
+                        onTakeFolderExpandRequested(tIdx, folderId, !expanded);
+                    } else {
+                        controller->setTakeFolderExpanded(*at, folderId, !expanded);
+                        refreshFromEdit();
+                    }
                 }
             };
 
-            w->flattenBtn.setTooltip("Flatten Vocal Take Folder into Crossfaded Audio Clips");
+            w->flattenBtn.setTooltip("Flatten Take Folder into Permanent Clips");
             w->flattenBtn.setWantsKeyboardFocus(true);
             w->flattenBtn.onClick = [this, tid] {
                 if (edit == nullptr || controller == nullptr)
                     return;
                 if (auto* at = te::findAudioTrackForID(*edit, tid)) {
-                    if (controller->flattenTakeFolder(*at)) {
+                    const juce::String folderId = resolveTargetFolderIdForTrack(*at);
+                    if (folderId.isEmpty())
+                        return;
+                    const int tIdx = te::getAudioTracks(*edit).indexOf(at);
+                    if (onTakeFolderFlattenRequested && tIdx >= 0) {
+                        onTakeFolderFlattenRequested(tIdx, folderId);
+                    } else if (controller->flattenTakeFolder(*at, folderId)) {
                         refreshFromEdit();
                         if (onEditChanged)
                             onEditChanged();
@@ -1368,7 +1389,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             w->volumeSlider.setBounds(ctrlLine);
         } else {
             auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
-            const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->getTakeCount(*audioTrack) > 0);
+            const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
 
             auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
             auto topLine = inner.removeFromTop(ctrlSm);
@@ -1463,8 +1484,13 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
                 w->cachedMonitoring = monitoring;
             }
 
-            const bool hasTakes = (controller != nullptr && controller->getTakeCount(*audioTrack) > 0);
-            const bool expanded = hasTakes && controller->isTakeFolderExpanded(*audioTrack);
+            const auto folders = controller != nullptr
+                                       ? controller->getTakeFolders(*audioTrack)
+                                       : std::vector<ProjectController::TakeFolderInfo>{};
+            const bool hasTakes = !folders.empty();
+            const juce::String targetId = hasTakes ? resolveTargetFolderIdForTrack(*audioTrack) : juce::String{};
+            const bool expanded = hasTakes && targetId.isNotEmpty()
+                                  && controller->isTakeFolderExpanded(*audioTrack, targetId);
             if (firstSync || hasTakes != w->cachedHasTakes || expanded != w->cachedExpanded) {
                 if (hasTakes) {
                     w->discloseBtn->setExpanded(expanded);
@@ -1728,7 +1754,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track);
     const bool isAudioTrack = (audioTrack != nullptr);
     const bool isBus = (audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack));
-    const bool hasTakes = (audioTrack != nullptr && controller->getTakeCount(*audioTrack) > 0);
+    const bool hasTakes = (audioTrack != nullptr && !controller->getTakeFolders(*audioTrack).empty());
     const bool deletable = canDeleteTrack(track);
 
     juce::PopupMenu menu;
@@ -1789,7 +1815,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
                 self.onEditChanged();
         } else if (result == 6) {
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
-                if (self.controller->flattenTakeFolder(*at)) {
+                const juce::String folderId = self.resolveTargetFolderIdForTrack(*at);
+                if (folderId.isNotEmpty() && self.controller->flattenTakeFolder(*at, folderId)) {
                     self.refreshFromEdit();
                     if (self.onEditChanged)
                         self.onEditChanged();
@@ -2046,7 +2073,7 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTrackTitleRect(const DisplayRo
         topLine.removeFromRight(px(kBadgeW) + gap4);
     } else if (edit != nullptr) {
         auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
-        const bool hasTakes = (audioTrack != nullptr && controller != nullptr && controller->getTakeCount(*audioTrack) > 0);
+        const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
         if (hasTakes)
             topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
         else
@@ -2213,6 +2240,102 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
                         playheadX + kPlayheadCapHalfW, lowerBandTop,
                         playheadX, lowerBandTop + kPlayheadCapH);
         g.fillPath(cap);
+    }
+
+    // Static take folder dropdown chooser preview overlay (--view takes-menu)
+    if (previewMenuTrackId.isValid() && previewMenuFolderId.isNotEmpty() && controller != nullptr) {
+        if (auto* menuTrack = te::findAudioTrackForID(*edit, previewMenuTrackId)) {
+            if (const auto folderOpt = controller->getTakeFolder(*menuTrack, previewMenuFolderId)) {
+                const int scrollY = px(static_cast<float>(verticalScrollPx));
+                for (const auto& row : displayRows) {
+                    if (row.kind != RowKind::audioTrack || row.trackId != previewMenuTrackId)
+                        continue;
+
+                    const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                                               timelineBounds.getY() + row.yTop - scrollY,
+                                                               timelineBounds.getWidth(),
+                                                               row.height);
+                    const auto folderRect = getTakeFolderRect(*folderOpt, laneRect);
+                    const auto headerRect = getTakeFolderHeaderRect(folderRect);
+                    const auto chooserRect = getTakeFolderChooserRect(headerRect, *folderOpt);
+
+                    struct PreviewMenuRow {
+                        juce::String label;
+                        bool isSelected = false;
+                        bool isDivider = false;
+                    };
+                    std::vector<PreviewMenuRow> items;
+                    for (int i = 0; i < static_cast<int>(folderOpt->takes.size()); ++i) {
+                        const auto& tk = folderOpt->takes[static_cast<std::size_t>(i)];
+                        const juce::String name = tk.name.isNotEmpty() ? tk.name : ("Take " + juce::String(i + 1));
+                        items.push_back({ name, folderOpt->activeTakeIndex == i, false });
+                    }
+                    items.push_back({ {}, false, true });
+                    items.push_back({ folderOpt->expanded ? "Collapse Take Folder" : "Expand Take Folder", false, false });
+                    items.push_back({ "Flatten Take Folder", false, false });
+
+                    const int rowH = px(kSpace24);
+                    const int divH = px(kSpace8);
+                    const int padV = px(kSpace4);
+                    const int padH = px(kSpace8);
+                    const int menuW = px(kSpace48 * 3.0f + kSpace24);
+                    int menuH = padV * 2;
+                    for (const auto& item : items)
+                        menuH += item.isDivider ? divH : rowH;
+
+                    int menuX = std::clamp(chooserRect.getX(),
+                                           timelineBounds.getX() + px(kSpace4),
+                                           std::max(timelineBounds.getX() + px(kSpace4),
+                                                    timelineBounds.getRight() - menuW - px(kSpace4)));
+                    int menuY = std::min(chooserRect.getBottom() + px(kSpace2),
+                                         getHeight() - menuH - px(kSpace4));
+                    const auto menuBounds = juce::Rectangle<int>(menuX, menuY, menuW, menuH);
+
+                    g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+                    g.fillRoundedRectangle(menuBounds.toFloat(), kRadiusSm);
+                    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+                    g.drawRoundedRectangle(menuBounds.toFloat().reduced(kBorderW * 0.5f), kRadiusSm, kBorderW);
+
+                    int itemY = menuBounds.getY() + padV;
+                    g.setFont(laf.makeFont(norma::core::text::label));
+                    for (const auto& item : items) {
+                        if (item.isDivider) {
+                            const int lineY = itemY + divH / 2;
+                            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+                            g.fillRect(menuBounds.getX() + padH, lineY, menuBounds.getWidth() - padH * 2, px(kBorderW));
+                            itemY += divH;
+                            continue;
+                        }
+
+                        const auto itemRect = juce::Rectangle<int>(menuBounds.getX() + px(kSpace4),
+                                                                   itemY,
+                                                                   menuBounds.getWidth() - px(kSpace8),
+                                                                   rowH);
+                        if (item.isSelected) {
+                            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+                            g.fillRoundedRectangle(itemRect.toFloat(), kRadiusXs);
+                        }
+
+                        g.setColour(NormaLookAndFeel::colour(item.isSelected ? t.accent_onFill : t.text_primary));
+                        if (item.isSelected) {
+                            const float cx = static_cast<float>(itemRect.getX() + padH);
+                            const float cy = static_cast<float>(itemRect.getCentreY());
+                            juce::Path checkMark;
+                            checkMark.startNewSubPath(cx, cy);
+                            checkMark.lineTo(cx + kSpace2 + 1.0f, cy + kSpace4 - 1.0f);
+                            checkMark.lineTo(cx + kSpace8, cy - kSpace4 + 1.0f);
+                            g.strokePath(checkMark, juce::PathStrokeType(kFocusW * 0.75f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                        }
+                        g.drawFittedText(item.label,
+                                         itemRect.withTrimmedLeft(padH + px(kSpace12)).withTrimmedRight(padH),
+                                         juce::Justification::centredLeft,
+                                         1);
+                        itemY += rowH;
+                    }
+                    break;
+                }
+            }
+        }
     }
 }
 
@@ -2476,22 +2599,30 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.fillRect(rowRect);
 
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
-            const auto takes = (audioTrack != nullptr && controller != nullptr)
-                                   ? controller->getTakes(*audioTrack)
+            const auto folderOpt = (audioTrack != nullptr && controller != nullptr)
+                                       ? controller->getTakeFolder(*audioTrack, row.takeFolderId)
+                                       : std::nullopt;
+            const auto takes = folderOpt.has_value()
+                                   ? folderOpt->takes
                                    : std::vector<ProjectController::TakeInfo>{};
-            const auto segs = (audioTrack != nullptr && controller != nullptr)
-                                  ? controller->getCompSegments(*audioTrack)
+            const auto segs = folderOpt.has_value()
+                                  ? folderOpt->compSegments
                                   : std::vector<ProjectController::CompSegment>{};
 
-            bool isActiveInComp = false;
-            for (const auto& seg : segs) {
-                if (seg.takeIndex == row.takeIndex) {
-                    isActiveInComp = true;
-                    break;
+            bool isActiveInComp = (folderOpt.has_value() && folderOpt->activeTakeIndex == row.takeIndex);
+            if (!isActiveInComp) {
+                for (const auto& seg : segs) {
+                    if (seg.takeIndex == row.takeIndex) {
+                        isActiveInComp = true;
+                        break;
+                    }
                 }
             }
 
-            g.setColour(NormaLookAndFeel::colour(isActiveInComp ? d.track_audio : t.line_edge));
+            const std::uint32_t laneAccent = (folderOpt.has_value() && folderOpt->kind == ProjectController::TakeFolderKind::midi)
+                                                 ? d.track_midi
+                                                 : d.track_audio;
+            g.setColour(NormaLookAndFeel::colour(isActiveInComp ? laneAccent : t.line_edge));
             g.fillRect(indent, yLocal, gap2, row.height);
 
             auto inner = rowRect.withTrimmedLeft(indent + gap8).reduced(gap4, gap4);
@@ -2545,10 +2676,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.drawFittedText(track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
         } else {
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
-            const int takeCount = (audioTrack != nullptr && controller != nullptr)
-                                      ? controller->getTakeCount(*audioTrack)
-                                      : 0;
-            if (takeCount > 0) {
+            const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
+            if (hasTakes) {
                 topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
             } else {
                 auto badgeBox = topLine.removeFromRight(px(kBadgeW)).withSizeKeepingCentre(px(kBadgeW), px(kIconLg));
@@ -2668,7 +2797,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
 
         if (row.kind == RowKind::takeLane) {
             if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
-                paintTakeLane(g, *audioTrack, row.takeIndex, laneRect);
+                paintTakeLane(g, *audioTrack, row.takeFolderId, row.takeIndex, laneRect);
             continue;
         }
 
@@ -2681,7 +2810,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track)) {
             const std::uint32_t col = trackAccentColor(*audioTrack, d);
             for (auto* clip : audioTrack->getClips()) {
-                if (clip == nullptr)
+                if (clip == nullptr || static_cast<bool>(clip->state.getProperty("kantusTakeCompClip", false)))
                     continue;
                 const bool sel = isClipSelected(clip->itemID);
                 if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip))
@@ -2690,7 +2819,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
                     paintMidiClip(g, *midiClip, laneRect, col, sel);
             }
 
-            if (controller != nullptr && controller->getTakeCount(*audioTrack) > 0)
+            if (controller != nullptr && !controller->getTakeFolders(*audioTrack).empty())
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
             paintLiveRecordingClip(g, *audioTrack, laneRect);
@@ -3100,6 +3229,235 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
     }
 }
 
+void ArrangeTimelineComponent::setSelectedTakeFolderId(te::EditItemID trackId, const juce::String& folderId)
+{
+    selectedTakeFolderTrackId = trackId;
+    selectedTakeFolderId = folderId;
+    repaint();
+    headerHost.repaint();
+}
+
+void ArrangeTimelineComponent::setTakeMenuPreviewFolderId(te::EditItemID trackId, const juce::String& folderId)
+{
+    previewMenuTrackId = trackId;
+    previewMenuFolderId = folderId;
+    if (folderId.isNotEmpty()) {
+        selectedTakeFolderTrackId = trackId;
+        selectedTakeFolderId = folderId;
+    }
+    repaint();
+}
+
+void ArrangeTimelineComponent::prewarmTakeThumbnailsSync()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+        for (const auto& folder : controller->getTakeFolders(*track)) {
+            if (folder.kind != ProjectController::TakeFolderKind::audio)
+                continue;
+            for (const auto& tk : folder.takes) {
+                auto* thumb = getOrCreateThumbnail(tk.audioFile);
+                if (thumb == nullptr || thumb->isFullyLoaded())
+                    continue;
+                if (auto reader = std::unique_ptr<juce::AudioFormatReader>(
+                        formatManager.createReaderFor(tk.audioFile))) {
+                    const auto numChannels = static_cast<int>(reader->numChannels);
+                    const auto totalSamples = reader->lengthInSamples;
+                    thumb->reset(numChannels, reader->sampleRate, totalSamples);
+                    constexpr int kChunk = 8192;
+                    juce::AudioBuffer<float> buf(std::max(1, numChannels), kChunk);
+                    for (juce::int64 pos = 0; pos < totalSamples; pos += kChunk) {
+                        const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, totalSamples - pos));
+                        buf.clear();
+                        reader->read(&buf, 0, toRead, pos, true, true);
+                        thumb->addBlock(pos, buf, 0, toRead);
+                    }
+                }
+            }
+        }
+    }
+    repaint();
+}
+
+juce::String ArrangeTimelineComponent::resolveTargetFolderIdForTrack(const te::AudioTrack& track) const
+{
+    if (controller == nullptr)
+        return {};
+
+    const auto folders = controller->getTakeFolders(track);
+    if (folders.empty())
+        return {};
+
+    if (selectedTakeFolderTrackId == track.itemID && selectedTakeFolderId.isNotEmpty()) {
+        for (const auto& folder : folders) {
+            if (folder.id == selectedTakeFolderId)
+                return folder.id;
+        }
+    }
+    return folders.front().id;
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderRect(const ProjectController::TakeFolderInfo& folder,
+                                                                 juce::Rectangle<int> laneRect) const
+{
+    const float x1 = beatToX(folder.startBeat);
+    const float x2 = beatToX(folder.endBeat);
+    return juce::Rectangle<int>(px(x1),
+                                laneRect.getY() + px(kSpace4),
+                                std::max(px(kMinClipPx), px(x2 - x1)),
+                                std::max(px(kSpace24), laneRect.getHeight() - px(kSpace8)));
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderHeaderRect(juce::Rectangle<int> folderRect) const
+{
+    return folderRect.withHeight(std::min(px(kClipHeaderH), folderRect.getHeight()));
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderDisclosureRect(juce::Rectangle<int> headerRect) const
+{
+    return juce::Rectangle<int>(headerRect.getX(),
+                                headerRect.getY(),
+                                std::min(headerRect.getWidth(), px(kSpace20)),
+                                headerRect.getHeight());
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderChooserRect(juce::Rectangle<int> headerRect,
+                                                                        const ProjectController::TakeFolderInfo& folder) const
+{
+    juce::ignoreUnused(folder);
+    const int availW = headerRect.getWidth() - px(kSpace24);
+    if (availW < px(kSpace24))
+        return {};
+
+    const int pillW = std::min(availW, px(kSpace48 + kSpace24));
+    return juce::Rectangle<int>(headerRect.getX() + px(kSpace20),
+                                headerRect.getY() + px(kSpace2),
+                                pillW,
+                                std::max(1, headerRect.getHeight() - px(kSpace4)));
+}
+
+void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
+                                                           const ProjectController::TakeFolderInfo& folder,
+                                                           juce::Point<int> screenPos)
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const te::EditItemID tid = track.itemID;
+    const juce::String fid = folder.id;
+
+    juce::PopupMenu menu;
+    for (int i = 0; i < static_cast<int>(folder.takes.size()); ++i) {
+        const auto& tk = folder.takes[static_cast<std::size_t>(i)];
+        const juce::String label = tk.name.isNotEmpty() ? tk.name : ("Take " + juce::String(i + 1));
+        menu.addItem(i + 1, label, true, folder.activeTakeIndex == i);
+    }
+    menu.addSeparator();
+    menu.addItem(1001, folder.expanded ? "Collapse Take Folder" : "Expand Take Folder");
+    menu.addItem(1002, "Flatten Take Folder");
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+                       [safeThis, tid, fid](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || safeThis->controller == nullptr || result == 0)
+            return;
+
+        auto& self = *safeThis;
+        auto* at = te::findAudioTrackForID(*self.edit, tid);
+        if (at == nullptr)
+            return;
+
+        const int tIdx = te::getAudioTracks(*self.edit).indexOf(at);
+        if (result >= 1 && result < 1000) {
+            const int takeIdx = result - 1;
+            if (self.onTakeSelectRequested && tIdx >= 0) {
+                self.onTakeSelectRequested(tIdx, fid, takeIdx);
+            } else if (self.controller->selectActiveTake(*at, fid, takeIdx)) {
+                self.refreshFromEdit();
+                if (self.onEditChanged)
+                    self.onEditChanged();
+            }
+        } else if (result == 1001) {
+            const bool nextExp = !self.controller->isTakeFolderExpanded(*at, fid);
+            if (self.onTakeFolderExpandRequested && tIdx >= 0) {
+                self.onTakeFolderExpandRequested(tIdx, fid, nextExp);
+            } else {
+                self.controller->setTakeFolderExpanded(*at, fid, nextExp);
+                self.refreshFromEdit();
+            }
+        } else if (result == 1002) {
+            if (self.onTakeFolderFlattenRequested && tIdx >= 0) {
+                self.onTakeFolderFlattenRequested(tIdx, fid);
+            } else if (self.controller->flattenTakeFolder(*at, fid)) {
+                self.refreshFromEdit();
+                if (self.onEditChanged)
+                    self.onEditChanged();
+            }
+        }
+    });
+}
+
+void ArrangeTimelineComponent::paintMidiSequenceBars(juce::Graphics& g,
+                                                     const te::MidiList& list,
+                                                     double seqOriginBeat,
+                                                     double visibleStartBeat,
+                                                     double visibleEndBeat,
+                                                     juce::Rectangle<int> body,
+                                                     juce::Colour noteCol) const
+{
+    if (body.isEmpty() || visibleEndBeat <= visibleStartBeat + kBeatEpsilon)
+        return;
+
+    const auto& notes = list.getNotes();
+    if (notes.isEmpty())
+        return;
+
+    int minNote = 127;
+    int maxNote = 0;
+    for (const auto* n : notes) {
+        if (n == nullptr)
+            continue;
+        minNote = std::min(minNote, n->getNoteNumber());
+        maxNote = std::max(maxNote, n->getNoteNumber());
+    }
+    if (maxNote - minNote < 12) {
+        const int mid = (minNote + maxNote) / 2;
+        minNote = std::max(0, mid - 6);
+        maxNote = std::min(127, mid + 6);
+    }
+
+    const float noteH = std::max(kSpace2, std::min(kSpace6,
+        static_cast<float>(body.getHeight()) / static_cast<float>(maxNote - minNote + 2)));
+
+    juce::Graphics::ScopedSaveState bodyClip(g);
+    g.reduceClipRegion(body);
+    g.setColour(noteCol);
+
+    for (const auto* n : notes) {
+        if (n == nullptr || n->isMute())
+            continue;
+
+        const double absStart = seqOriginBeat + n->getStartBeat().inBeats();
+        const double absEnd = absStart + std::max(0.05, n->getLengthBeats().inBeats());
+        if (absEnd <= visibleStartBeat + kBeatEpsilon || absStart >= visibleEndBeat - kBeatEpsilon)
+            continue;
+
+        const double visStart = std::max(visibleStartBeat, absStart);
+        const double visEnd = std::min(visibleEndBeat, absEnd);
+        const float nx1 = beatToX(visStart);
+        const float nx2 = std::max(nx1 + kSpace2, beatToX(visEnd));
+        const float pitchNorm = static_cast<float>(n->getNoteNumber() - minNote)
+                                / static_cast<float>(std::max(1, maxNote - minNote));
+        const float ny = static_cast<float>(body.getBottom()) - noteH
+                         - pitchNorm * (static_cast<float>(body.getHeight()) - noteH);
+        g.fillRect(nx1, ny, nx2 - nx1, noteH);
+    }
+}
+
 void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                                                         te::AudioTrack& track,
                                                         juce::Rectangle<int> laneRect)
@@ -3107,119 +3465,161 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
     if (controller == nullptr)
         return;
 
-    const auto takes = controller->getTakes(track);
-    const auto segments = controller->getCompSegments(track);
-    if (takes.empty())
-        return;
-
-    double minBeat = std::numeric_limits<double>::max();
-    double maxBeat = 0.0;
-    for (const auto& tk : takes) {
-        minBeat = std::min(minBeat, tk.startBeat);
-        maxBeat = std::max(maxBeat, tk.startBeat + tk.lengthBeats);
-    }
-    if (maxBeat <= minBeat + kBeatEpsilon)
-        return;
-
-    const float x1 = beatToX(minBeat);
-    const float x2 = beatToX(maxBeat);
-    auto folderRect = juce::Rectangle<int>(px(x1),
-                                           laneRect.getY() + px(kSpace4),
-                                           std::max(px(kMinClipPx), px(x2 - x1)),
-                                           std::max(px(kSpace24), laneRect.getHeight() - px(kSpace8)));
-    if (folderRect.getRight() < timelineBounds.getX() || folderRect.getX() > timelineBounds.getRight())
-        return;
-
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-    const auto col = NormaLookAndFeel::colour(d.track_audio);
-    const auto folderF = folderRect.toFloat();
 
-    g.setColour(col.withAlpha(kAlphaClipFill));
-    g.fillRoundedRectangle(folderF, kRadiusSm);
+    for (const auto& folder : controller->getTakeFolders(track)) {
+        if (folder.takes.empty() || folder.endBeat <= folder.startBeat + kBeatEpsilon)
+            continue;
 
-    const auto headerF = folderF.withHeight(std::min(kClipHeaderH, folderF.getHeight()));
-    const bool hoveredHeader = (hoverTarget == HoverTarget::takeFolderHeader && hoverTrackId == track.itemID);
-    g.setColour(col.withAlpha(hoveredHeader ? kAlphaClipHeader * 1.45f : kAlphaClipHeader * 1.2f));
-    g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
+        const auto folderRect = getTakeFolderRect(folder, laneRect);
+        if (folderRect.getRight() < timelineBounds.getX() || folderRect.getX() > timelineBounds.getRight())
+            continue;
 
-    const bool expanded = controller->isTakeFolderExpanded(track);
-    const auto chevRect = juce::Rectangle<float>(headerF.getX() + kSpace6,
-                                                 headerF.getCentreY() - kSpace4,
-                                                 kSpace8,
-                                                 kSpace8);
-    paintDisclosureGlyph(g, chevRect, expanded, NormaLookAndFeel::colour(t.text_primary));
+        const auto col = NormaLookAndFeel::colour(
+            folder.kind == ProjectController::TakeFolderKind::midi ? d.track_midi : d.track_audio);
+        const auto folderF = folderRect.toFloat();
 
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
-    const juce::String label = "Take Folder" + middotSep() + juce::String(static_cast<int>(takes.size()))
-                               + (takes.size() == 1 ? " Take" : " Takes");
-    g.drawFittedText(label,
-                     headerF.toNearestInt().withTrimmedLeft(px(kSpace20)).reduced(px(kSpace4), 0),
-                     juce::Justification::centredLeft,
-                     1);
+        g.setColour(col.withAlpha(kAlphaClipFill));
+        g.fillRoundedRectangle(folderF, kRadiusSm);
 
-    auto body = folderRect.withTrimmedTop(px(kClipHeaderH)).reduced(px(kSpace2), px(kSpace4));
-    if (!body.isEmpty() && edit != nullptr) {
-        juce::Graphics::ScopedSaveState bodyClip(g);
-        g.reduceClipRegion(body);
+        const auto headerRect = getTakeFolderHeaderRect(folderRect);
+        const auto headerF = headerRect.toFloat();
+        const bool hoveredHeader = ((hoverTarget == HoverTarget::takeFolderHeader || hoverTarget == HoverTarget::takeFolderChooser)
+                                    && hoverTrackId == track.itemID
+                                    && hoverTakeFolderId == folder.id);
+        g.setColour(col.withAlpha(hoveredHeader ? kAlphaClipHeader * 1.45f : kAlphaClipHeader * 1.2f));
+        g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
 
-        for (const auto& seg : segments) {
-            if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(takes.size()))
-                continue;
-            const auto& take = takes[static_cast<std::size_t>(seg.takeIndex)];
-            const int sx1 = px(beatToX(seg.startBeat));
-            const int sx2 = px(beatToX(seg.endBeat));
-            auto segRect = juce::Rectangle<int>(sx1, body.getY(), std::max(1, sx2 - sx1), body.getHeight());
+        const auto discRect = getTakeFolderDisclosureRect(headerRect).toFloat().withSizeKeepingCentre(kSpace8, kSpace8);
+        paintDisclosureGlyph(g, discRect, folder.expanded, NormaLookAndFeel::colour(t.text_primary));
 
-            if (auto* thumb = getOrCreateThumbnail(take.audioFile); thumb != nullptr && thumb->getTotalLength() > 0.0) {
-                const auto originT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
-                const auto segStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(seg.startBeat));
-                const auto segEndT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(seg.endBeat));
-                const double srcStart = std::max(0.0, (segStartT - originT).inSeconds());
-                const double srcEnd = std::max(srcStart + 0.001, (segEndT - originT).inSeconds());
-                g.setColour(col.withAlpha(kAlphaWaveform));
-                thumb->drawChannels(g, segRect, srcStart, srcEnd, kDefaultThumbVerticalZoom);
-            } else {
-                g.setColour(col.withAlpha(kAlphaWaveform));
-                const float cy = static_cast<float>(segRect.getCentreY());
-                const int stepPx = px(kSpace4);
-                const float barW = kSpace2;
-                for (int x = segRect.getX(); x < segRect.getRight(); x += stepPx) {
-                    const float phase = static_cast<float>(x - folderRect.getX()) * 0.07f
-                                        + static_cast<float>(seg.takeIndex) * 1.1f;
-                    const float amp = (0.20f + 0.65f * std::abs(std::sin(phase) * std::cos(phase * 0.37f)))
-                                      * (static_cast<float>(segRect.getHeight()) * 0.44f);
-                    g.fillRect(static_cast<float>(x), cy - amp, barW, amp * 2.0f);
-                }
+        const auto chooserRect = getTakeFolderChooserRect(headerRect, folder);
+        int textLeft = headerRect.getX() + px(kSpace24);
+        if (!chooserRect.isEmpty()) {
+            const bool chooserHovered = (hoverTarget == HoverTarget::takeFolderChooser
+                                         && hoverTrackId == track.itemID
+                                         && hoverTakeFolderId == folder.id)
+                                        || (previewMenuTrackId == track.itemID && previewMenuFolderId == folder.id);
+            g.setColour(NormaLookAndFeel::colour(chooserHovered ? t.surface_overlay : t.surface_raised));
+            g.fillRoundedRectangle(chooserRect.toFloat(), kRadiusXs);
+            g.setColour(NormaLookAndFeel::colour(t.line_edge));
+            g.drawRoundedRectangle(chooserRect.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
+
+            juce::String pillLabel = "Comp";
+            if (folder.activeTakeIndex >= 0 && folder.activeTakeIndex < static_cast<int>(folder.takes.size())) {
+                const auto& actTake = folder.takes[static_cast<std::size_t>(folder.activeTakeIndex)];
+                pillLabel = actTake.name.isNotEmpty() ? actTake.name : ("Take " + juce::String(folder.activeTakeIndex + 1));
             }
 
-            g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(0.6f));
-            g.fillRect(sx1, body.getY(), px(kBorderW), body.getHeight());
-        }
-    }
+            const auto dropBox = juce::Rectangle<float>(static_cast<float>(chooserRect.getRight()) - kSpace12,
+                                                        static_cast<float>(chooserRect.getCentreY()) - kSpace2,
+                                                        kSpace6,
+                                                        kSpace4);
+            juce::Path dropTri;
+            dropTri.addTriangle(dropBox.getX(), dropBox.getY(),
+                                dropBox.getRight(), dropBox.getY(),
+                                dropBox.getCentreX(), dropBox.getBottom());
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.fillPath(dropTri);
 
-    g.setColour(col.withAlpha(kAlphaClipBorder));
-    g.drawRoundedRectangle(folderF.reduced(kBorderW * 0.5f), kRadiusSm, kBorderW);
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.drawFittedText(pillLabel,
+                             chooserRect.withTrimmedLeft(px(kSpace4)).withTrimmedRight(px(kSpace12)),
+                             juce::Justification::centredLeft,
+                             1);
+            textLeft = chooserRect.getRight() + px(kSpace6);
+        }
+
+        const int remainW = headerRect.getRight() - textLeft - px(kSpace4);
+        if (remainW >= px(kSpace32)) {
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            const juce::String metaLabel = juce::String(static_cast<int>(folder.takes.size()))
+                                           + (folder.takes.size() == 1 ? " Take" : " Takes");
+            g.drawFittedText(metaLabel,
+                             juce::Rectangle<int>(textLeft, headerRect.getY(), remainW, headerRect.getHeight()),
+                             juce::Justification::centredLeft,
+                             1);
+        }
+
+        auto body = folderRect.withTrimmedTop(px(kClipHeaderH)).reduced(px(kSpace2), px(kSpace4));
+        if (!body.isEmpty() && edit != nullptr) {
+            juce::Graphics::ScopedSaveState bodyClip(g);
+            g.reduceClipRegion(body);
+
+            for (const auto& seg : folder.compSegments) {
+                if (seg.takeIndex < 0 || seg.takeIndex >= static_cast<int>(folder.takes.size()))
+                    continue;
+                const auto& take = folder.takes[static_cast<std::size_t>(seg.takeIndex)];
+                const int sx1 = px(beatToX(seg.startBeat));
+                const int sx2 = px(beatToX(seg.endBeat));
+                auto segRect = juce::Rectangle<int>(sx1, body.getY(), std::max(1, sx2 - sx1), body.getHeight());
+
+                if (folder.kind == ProjectController::TakeFolderKind::midi) {
+                    if (take.midiSequence.isValid()) {
+                        const te::MidiList ml(take.midiSequence, nullptr);
+                        paintMidiSequenceBars(g, ml, take.startBeat, seg.startBeat, seg.endBeat,
+                                              segRect, col.withAlpha(kAlphaWaveform));
+                    }
+                } else if (auto* thumb = getOrCreateThumbnail(take.audioFile);
+                           thumb != nullptr && thumb->isFullyLoaded() && thumb->getTotalLength() > 0.0) {
+                    const auto originT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
+                    const auto segStartT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(seg.startBeat));
+                    const auto segEndT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(seg.endBeat));
+                    const double srcStart = std::max(0.0, (segStartT - originT).inSeconds());
+                    const double srcEnd = std::max(srcStart + 0.001, (segEndT - originT).inSeconds());
+                    g.setColour(col.withAlpha(kAlphaWaveform));
+                    thumb->drawChannels(g, segRect, srcStart, srcEnd, kDefaultThumbVerticalZoom);
+                } else {
+                    g.setColour(col.withAlpha(kAlphaWaveform));
+                    const float cy = static_cast<float>(segRect.getCentreY());
+                    const int stepPx = px(kSpace4);
+                    const float barW = kSpace2;
+                    for (int x = segRect.getX(); x < segRect.getRight(); x += stepPx) {
+                        const float phase = static_cast<float>(x - folderRect.getX()) * 0.07f
+                                            + static_cast<float>(seg.takeIndex) * 1.1f;
+                        const float amp = (0.20f + 0.65f * std::abs(std::sin(phase) * std::cos(phase * 0.37f)))
+                                          * (static_cast<float>(segRect.getHeight()) * 0.44f);
+                        g.fillRect(static_cast<float>(x), cy - amp, barW, amp * 2.0f);
+                    }
+                }
+
+                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(0.6f));
+                g.fillRect(sx1, body.getY(), px(kBorderW), body.getHeight());
+            }
+        }
+
+        const bool isFolderSelected = (selectedTakeFolderTrackId == track.itemID && selectedTakeFolderId == folder.id);
+        g.setColour(isFolderSelected ? NormaLookAndFeel::colour(t.line_ring) : col.withAlpha(kAlphaClipBorder));
+        g.drawRoundedRectangle(folderF.reduced(kBorderW * 0.5f), kRadiusSm, isFolderSelected ? kFocusW : kBorderW);
+    }
 }
 
 void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
                                              te::AudioTrack& track,
+                                             const juce::String& folderId,
                                              int takeIndex,
                                              juce::Rectangle<int> laneRect)
 {
     if (controller == nullptr || edit == nullptr)
         return;
 
-    const auto takes = controller->getTakes(track);
+    const auto folderOpt = controller->getTakeFolder(track, folderId);
+    if (!folderOpt.has_value())
+        return;
+
+    const auto& takes = folderOpt->takes;
     if (takeIndex < 0 || takeIndex >= static_cast<int>(takes.size()))
         return;
 
     const auto& take = takes[static_cast<std::size_t>(takeIndex)];
-    const auto segments = controller->getCompSegments(track);
+    const auto& segments = folderOpt->compSegments;
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-    const auto col = NormaLookAndFeel::colour(d.track_audio);
+    const auto col = NormaLookAndFeel::colour(
+        folderOpt->kind == ProjectController::TakeFolderKind::midi ? d.track_midi : d.track_audio);
 
     const int tx1 = px(beatToX(take.startBeat));
     const int tx2 = px(beatToX(take.startBeat + take.lengthBeats));
@@ -3245,7 +3645,10 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
         g.drawRoundedRectangle(activeRect.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
     }
 
-    if (dragMode == DragMode::quickSwipeComp && activeTrackId == track.itemID && activeTakeIndex == takeIndex) {
+    if (dragMode == DragMode::quickSwipeComp
+        && activeTrackId == track.itemID
+        && activeTakeFolderId == folderOpt->id
+        && activeTakeIndex == takeIndex) {
         const double swStart = std::min(dragStartBeat, dragCurrentBeat);
         const double swEnd = std::max(dragStartBeat, dragCurrentBeat);
         if (swEnd > swStart + kBeatEpsilon) {
@@ -3260,7 +3663,14 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
     }
 
     auto waveBox = takeRect.reduced(px(kSpace2), px(kSpace4));
-    if (auto* thumb = getOrCreateThumbnail(take.audioFile); thumb != nullptr && thumb->getTotalLength() > 0.0) {
+    if (folderOpt->kind == ProjectController::TakeFolderKind::midi) {
+        if (take.midiSequence.isValid()) {
+            const te::MidiList ml(take.midiSequence, nullptr);
+            paintMidiSequenceBars(g, ml, take.startBeat, take.startBeat, take.startBeat + take.lengthBeats,
+                                  waveBox, col.withAlpha(0.8f));
+        }
+    } else if (auto* thumb = getOrCreateThumbnail(take.audioFile);
+               thumb != nullptr && thumb->isFullyLoaded() && thumb->getTotalLength() > 0.0) {
         const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
         const auto endT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat + take.lengthBeats));
         g.setColour(col.withAlpha(0.75f));
@@ -3540,7 +3950,7 @@ te::Clip* ArrangeTimelineComponent::findClipAt(juce::Point<int> pos,
     const auto& clips = track->getClips();
     for (int i = clips.size(); --i >= 0;) {
         auto* clip = clips.getUnchecked(i);
-        if (clip == nullptr)
+        if (clip == nullptr || static_cast<bool>(clip->state.getProperty("kantusTakeCompClip", false)))
             continue;
         const auto rect = getClipRect(*clip, laneRect);
         if (rect.contains(pos)) {
@@ -3675,10 +4085,12 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
         if (event.mods.isPopupMenu())
             return;
         if (auto* audioTrack = te::findAudioTrackForID(*edit, row->trackId); audioTrack != nullptr && controller != nullptr) {
-            const auto takes = controller->getTakes(*audioTrack);
-            if (row->takeIndex >= 0 && row->takeIndex < static_cast<int>(takes.size())) {
-                const auto& tk = takes[static_cast<std::size_t>(row->takeIndex)];
-                controller->applyQuickSwipeComp(*audioTrack, row->takeIndex, tk.startBeat, tk.startBeat + tk.lengthBeats);
+            selectedTakeFolderTrackId = row->trackId;
+            selectedTakeFolderId = row->takeFolderId;
+            const int tIdx = te::getAudioTracks(*edit).indexOf(audioTrack);
+            if (onTakeSelectRequested && tIdx >= 0) {
+                onTakeSelectRequested(tIdx, row->takeFolderId, row->takeIndex);
+            } else if (controller->selectActiveTake(*audioTrack, row->takeFolderId, row->takeIndex)) {
                 if (onEditChanged)
                     onEditChanged();
                 headerHost.repaint();
@@ -3980,6 +4392,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     if (row->kind == RowKind::takeLane) {
         dragMode = DragMode::quickSwipeComp;
         activeTrackId = row->trackId;
+        activeTakeFolderId = row->takeFolderId;
+        selectedTakeFolderTrackId = row->trackId;
+        selectedTakeFolderId = row->takeFolderId;
         activeTakeIndex = row->takeIndex;
         dragStartBeat = snapBeat(dragStartBeat, ignoreSnap);
         dragCurrentBeat = dragStartBeat;
@@ -4040,24 +4455,47 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
     }
 
-    // 4. Take folder composite disclosure toggle click
+    // 4. Take folder composite disclosure toggle or Logic-style chooser pill click
     if (row->kind == RowKind::audioTrack && controller != nullptr) {
-        if (auto* at = te::findAudioTrackForID(*edit, row->trackId); at != nullptr && controller->getTakeCount(*at) > 0) {
-            const auto takes = controller->getTakes(*at);
-            double minBeat = std::numeric_limits<double>::max();
-            double maxBeat = 0.0;
-            for (const auto& tk : takes) {
-                minBeat = std::min(minBeat, tk.startBeat);
-                maxBeat = std::max(maxBeat, tk.startBeat + tk.lengthBeats);
-            }
-            const auto headerBox = juce::Rectangle<int>(px(beatToX(minBeat)),
-                                                        laneRect.getY() + px(kSpace4),
-                                                        std::max(px(kControlSm), px(beatToX(maxBeat) - beatToX(minBeat))),
-                                                        px(kClipHeaderH));
-            if (headerBox.contains(pos)) {
-                controller->setTakeFolderExpanded(*at, !controller->isTakeFolderExpanded(*at));
-                refreshFromEdit();
-                return;
+        if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
+            const auto folders = controller->getTakeFolders(*at);
+            for (int fIdx = static_cast<int>(folders.size()) - 1; fIdx >= 0; --fIdx) {
+                const auto& folder = folders[static_cast<std::size_t>(fIdx)];
+                const auto folderRect = getTakeFolderRect(folder, laneRect);
+                const auto headerBox = getTakeFolderHeaderRect(folderRect);
+                const auto chooserBox = getTakeFolderChooserRect(headerBox, folder);
+
+                if (!chooserBox.isEmpty() && chooserBox.contains(pos)) {
+                    selectedTakeFolderTrackId = row->trackId;
+                    selectedTakeFolderId = folder.id;
+                    showTakeFolderChooserMenu(*at, folder, event.getScreenPosition());
+                    repaint();
+                    return;
+                }
+
+                if (headerBox.contains(pos)) {
+                    selectedTakeFolderTrackId = row->trackId;
+                    selectedTakeFolderId = folder.id;
+                    const int tIdx = te::getAudioTracks(*edit).indexOf(at);
+                    if (event.mods.isPopupMenu()) {
+                        showTakeFolderChooserMenu(*at, folder, event.getScreenPosition());
+                        repaint();
+                        return;
+                    }
+                    if (onTakeFolderExpandRequested && tIdx >= 0) {
+                        onTakeFolderExpandRequested(tIdx, folder.id, !folder.expanded);
+                    } else {
+                        controller->setTakeFolderExpanded(*at, folder.id, !folder.expanded);
+                        refreshFromEdit();
+                    }
+                    return;
+                }
+
+                if (folderRect.contains(pos)) {
+                    selectedTakeFolderTrackId = row->trackId;
+                    selectedTakeFolderId = folder.id;
+                    break;
+                }
             }
         }
     }
@@ -4690,7 +5128,7 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                 const double slice = (snapDivisionBeats > kBeatEpsilon) ? snapDivisionBeats : 1.0;
                 swEnd = swStart + slice;
             }
-            controller->applyQuickSwipeComp(*audioTrack, activeTakeIndex, swStart, swEnd);
+            controller->applyQuickSwipeComp(*audioTrack, activeTakeFolderId, activeTakeIndex, swStart, swEnd);
             if (onEditChanged)
                 onEditChanged();
             headerHost.repaint();
@@ -4733,6 +5171,23 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     const auto* row = findRowAtTimelineY(pos.y);
     if (row == nullptr)
         return;
+
+    if (row->kind == RowKind::takeLane && controller != nullptr) {
+        if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
+            selectedTakeFolderTrackId = row->trackId;
+            selectedTakeFolderId = row->takeFolderId;
+            const int tIdx = te::getAudioTracks(*edit).indexOf(at);
+            if (onTakeSelectRequested && tIdx >= 0) {
+                onTakeSelectRequested(tIdx, row->takeFolderId, row->takeIndex);
+            } else if (controller->selectActiveTake(*at, row->takeFolderId, row->takeIndex)) {
+                if (onEditChanged)
+                    onEditChanged();
+                headerHost.repaint();
+                repaint();
+            }
+        }
+        return;
+    }
 
     // Double-click existing automation node removes it cleanly
     if (automationVisible) {
@@ -4867,23 +5322,31 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                 }
 
                 if (!handled && row->kind == RowKind::audioTrack && controller != nullptr) {
-                    if (auto* at = te::findAudioTrackForID(*edit, row->trackId); at != nullptr && controller->getTakeCount(*at) > 0) {
-                        const auto takes = controller->getTakes(*at);
-                        double minBeat = std::numeric_limits<double>::max();
-                        double maxBeat = 0.0;
-                        for (const auto& tk : takes) {
-                            minBeat = std::min(minBeat, tk.startBeat);
-                            maxBeat = std::max(maxBeat, tk.startBeat + tk.lengthBeats);
-                        }
-                        const auto headerBox = juce::Rectangle<int>(px(beatToX(minBeat)),
-                                                                    laneRect.getY() + px(kSpace4),
-                                                                    std::max(px(kControlSm), px(beatToX(maxBeat) - beatToX(minBeat))),
-                                                                    px(kClipHeaderH));
-                        if (headerBox.contains(pos)) {
-                            hoverTarget = HoverTarget::takeFolderHeader;
-                            hoverTrackId = row->trackId;
-                            cursor = juce::MouseCursor::PointingHandCursor;
-                            handled = true;
+                    if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
+                        const auto folders = controller->getTakeFolders(*at);
+                        for (int fIdx = static_cast<int>(folders.size()) - 1; fIdx >= 0; --fIdx) {
+                            const auto& folder = folders[static_cast<std::size_t>(fIdx)];
+                            const auto folderRect = getTakeFolderRect(folder, laneRect);
+                            const auto headerBox = getTakeFolderHeaderRect(folderRect);
+                            const auto chooserBox = getTakeFolderChooserRect(headerBox, folder);
+
+                            if (!chooserBox.isEmpty() && chooserBox.contains(pos)) {
+                                hoverTarget = HoverTarget::takeFolderChooser;
+                                hoverTrackId = row->trackId;
+                                hoverTakeFolderId = folder.id;
+                                cursor = juce::MouseCursor::PointingHandCursor;
+                                handled = true;
+                                break;
+                            }
+
+                            if (headerBox.contains(pos)) {
+                                hoverTarget = HoverTarget::takeFolderHeader;
+                                hoverTrackId = row->trackId;
+                                hoverTakeFolderId = folder.id;
+                                cursor = juce::MouseCursor::PointingHandCursor;
+                                handled = true;
+                                break;
+                            }
                         }
                     }
                 }

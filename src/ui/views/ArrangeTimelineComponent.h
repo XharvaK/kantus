@@ -41,11 +41,17 @@ public:
     std::function<void()> onTrackValueChanged;
     std::function<void()> onCycleToggleRequested;
     std::function<void(double startBeat, double endBeat, std::optional<bool> enabled)> onCycleRangeChanged;
+    std::function<void(int trackIndex, const juce::String& folderId, int takeIndex)> onTakeSelectRequested;
+    std::function<void(int trackIndex, const juce::String& folderId, bool expanded)> onTakeFolderExpandRequested;
+    std::function<void(int trackIndex, const juce::String& folderId)> onTakeFolderFlattenRequested;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
+    void setSelectedTakeFolderId(te::EditItemID trackId, const juce::String& folderId);
+    void setTakeMenuPreviewFolderId(te::EditItemID trackId, const juce::String& folderId);
+    void prewarmTakeThumbnailsSync();
     bool hasSelectedClips() const noexcept { return !selectedClipIds.empty(); }
 
     void setAutomationVisible(bool visible);
@@ -108,6 +114,7 @@ private:
     struct DisplayRow {
         RowKind kind = RowKind::audioTrack;
         te::EditItemID trackId;
+        juce::String takeFolderId;
         int audioTrackIndex = -1;
         int takeIndex = -1;
         int depth = 0;
@@ -194,6 +201,7 @@ private:
         clipFadeOut,
         clipLoop,
         takeFolderHeader,
+        takeFolderChooser,
         takeLane,
         automationNode,
         automationLine,
@@ -289,8 +297,26 @@ private:
                                   juce::Rectangle<int> laneRect);
     void paintTakeLane(juce::Graphics& g,
                        te::AudioTrack& track,
+                       const juce::String& folderId,
                        int takeIndex,
                        juce::Rectangle<int> laneRect);
+    void paintMidiSequenceBars(juce::Graphics& g,
+                               const te::MidiList& list,
+                               double seqOriginBeat,
+                               double visibleStartBeat,
+                               double visibleEndBeat,
+                               juce::Rectangle<int> body,
+                               juce::Colour noteCol) const;
+    juce::String resolveTargetFolderIdForTrack(const te::AudioTrack& track) const;
+    juce::Rectangle<int> getTakeFolderRect(const ProjectController::TakeFolderInfo& folder,
+                                           juce::Rectangle<int> laneRect) const;
+    juce::Rectangle<int> getTakeFolderHeaderRect(juce::Rectangle<int> folderRect) const;
+    juce::Rectangle<int> getTakeFolderDisclosureRect(juce::Rectangle<int> headerRect) const;
+    juce::Rectangle<int> getTakeFolderChooserRect(juce::Rectangle<int> headerRect,
+                                                  const ProjectController::TakeFolderInfo& folder) const;
+    void showTakeFolderChooserMenu(te::AudioTrack& track,
+                                   const ProjectController::TakeFolderInfo& folder,
+                                   juce::Point<int> screenPos);
     void paintLiveRecordingClip(juce::Graphics& g,
                                 te::AudioTrack& track,
                                 juce::Rectangle<int> laneRect);
@@ -421,6 +447,7 @@ private:
     HoverTarget hoverTarget = HoverTarget::none;
     te::EditItemID hoverClipId;
     te::EditItemID hoverTrackId;
+    juce::String hoverTakeFolderId;
     int hoverAutoPointIndex = -1;
     double hoverSnapBeat = 0.0;
 
@@ -437,8 +464,12 @@ private:
     CycleStripModel::CycleState initialCycleState;
     te::EditItemID activeClipId;
     te::EditItemID activeTrackId;
+    te::EditItemID selectedTakeFolderTrackId;
     juce::String selectedTakeFolderId;
+    juce::String activeTakeFolderId;
     int activeTakeIndex = -1;
+    te::EditItemID previewMenuTrackId;
+    juce::String previewMenuFolderId;
     int activeAutomationPointIndex = -1;
     float activeAutomationValue = 0.0f;
     std::vector<InitialClipDragState> initialClipStates;
