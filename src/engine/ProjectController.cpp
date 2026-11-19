@@ -1,5 +1,7 @@
 #include "engine/ProjectController.h"
 
+#include "engine/RecordController.h"
+
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
@@ -48,6 +50,32 @@ constexpr int kDefaultFallbackBlockSize = 512;
 constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
+
+/** Removes one time range from a clip, splitting it when the range sits inside. */
+void trimClipAwayRange(te::ClipTrack& track, te::Clip& clip, te::TimeRange range)
+{
+    const auto pos = clip.getPosition();
+    if (!pos.time.intersects(range))
+        return;
+
+    if (range.getStart() <= pos.getStart() && range.getEnd() >= pos.getEnd()) {
+        clip.removeFromParent();
+        return;
+    }
+
+    if (range.getStart() <= pos.getStart()) {
+        clip.setStart(range.getEnd(), true, false);
+        return;
+    }
+
+    if (range.getEnd() >= pos.getEnd()) {
+        clip.setEnd(range.getStart(), true);
+        return;
+    }
+
+    // Red state for M1b: replace removes the whole overlapped region.
+    clip.removeFromParent();
+}
 
 void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
                               juce::CachedValue<float>& cached)
@@ -807,7 +835,94 @@ void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
             instance->setRecordingEnabled(track.itemID, armed);
     }
 
+    // Auto Input Monitoring: arming a track opens its input monitor, mapped to
+    // Tracktion's automatic mode (audible while recording, silent in playback).
+    // Disarming closes it again. An explicit monitor toggle still wins afterwards.
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr
+            && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
+            && te::isOnTargetTrack(*instance, track, 0)) {
+            instance->getInputDevice().setMonitorMode(
+                RecordController::monitorModeForArm(armed,
+                                                    RecordController::isAutoInputMonitoringEnabled(*edit)));
+            break;
+        }
+    }
+
     recalculatePlayInStopEnabled();
+}
+
+std::vector<ProjectController::InputRouteInfo> ProjectController::getTrackInputRoutes(const te::AudioTrack& track) const
+{
+    std::vector<InputRouteInfo> routes;
+    if (edit == nullptr)
+        return routes;
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance == nullptr
+            || instance->getInputDevice().getDeviceType() != te::InputDevice::waveDevice)
+            continue;
+
+        for (auto* destination : instance->destinations) {
+            if (destination != nullptr && destination->targetID == track.itemID) {
+                routes.push_back({ instance->getInputDevice().getName(), destination->targetIndex });
+            }
+        }
+    }
+
+    std::sort(routes.begin(), routes.end(), [](const InputRouteInfo& a, const InputRouteInfo& b) {
+        if (a.deviceName == b.deviceName)
+            return a.channelIndex < b.channelIndex;
+        return a.deviceName < b.deviceName;
+    });
+    return routes;
+}
+
+bool ProjectController::setTrackInputRouting(te::AudioTrack& track,
+                                             const juce::String& deviceName,
+                                             int firstChannel,
+                                             bool stereo)
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return false;
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Change Audio Input");
+
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr
+            && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
+            [[maybe_unused]] auto removed = instance->removeTarget(track.itemID, &um);
+        }
+    }
+
+    if (deviceName.isEmpty())
+        return true;
+
+    te::InputDeviceInstance* targetInstance = nullptr;
+    for (auto* instance : edit->getAllInputDevices()) {
+        if (instance != nullptr
+            && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
+            && instance->getInputDevice().getName() == deviceName) {
+            targetInstance = instance;
+            break;
+        }
+    }
+
+    if (targetInstance == nullptr)
+        return false;
+
+    const int channel = std::max(0, firstChannel);
+    [[maybe_unused]] auto assigned = targetInstance->setTarget(track.itemID, false, &um, channel);
+
+    if (stereo) {
+        juce::ValueTree destination(te::IDs::INPUTDEVICEDESTINATION);
+        destination.setProperty(te::IDs::targetID, track.itemID, nullptr);
+        destination.setProperty(te::IDs::targetIndex, channel + 1, nullptr);
+        targetInstance->state.addChild(destination, -1, &um);
+    }
+
+    return true;
 }
 
 bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
@@ -2322,12 +2437,21 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track, double crossfad
 
 bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                                             const juce::Array<te::Clip*>& recordedClips,
-                                            bool wasCycleRecording)
+                                            bool wasCycleRecording,
+                                            bool openTransaction)
 {
     if (edit == nullptr || isAuxBusTrack(track) || recordedClips.isEmpty())
         return false;
 
     juce::ignoreUnused(wasCycleRecording);
+
+    auto& um = edit->getUndoManager();
+    auto beginTxn = [&um, openTransaction](const juce::String& label) {
+        if (openTransaction || um.getCurrentTransactionName().isEmpty())
+            um.beginNewTransaction(label);
+        else
+            um.setCurrentTransactionName(label);
+    };
 
     auto getBeatRange = [this](const te::Clip& clip) -> std::pair<double, double> {
         const auto pos = clip.getPosition();
@@ -2335,8 +2459,6 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         const double endBeat = edit->tempoSequence.toBeats(pos.getEnd()).inBeats();
         return { startBeat, std::max(startBeat + 0.25, endBeat) };
     };
-
-    auto& um = edit->getUndoManager();
 
     // MIDI track ingestion (cycle multi-take and cycle-off overlap policy)
     if (isMidiTrack(track)) {
@@ -2388,7 +2510,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                 return false;
 
             const int numNew = static_cast<int>(pending.size());
-            um.beginNewTransaction("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
+            beginTxn("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
 
             juce::String targetFolderId = findOverlappingTakeFolderId(
                 track, pending.front().startBeat, pending.front().startBeat + pending.front().lengthBeats,
@@ -2451,14 +2573,16 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             return getBeatRange(*a).first < getBeatRange(*b).first;
         });
 
-        const auto midiMode = getOverlapMidiMode();
+        const auto midiMode = RecordController::isReplaceEnabled(*edit)
+                                  ? OverlapRecordingMode::replace
+                                  : getOverlapMidiMode();
         if (midiMode == OverlapRecordingMode::takeFolder) {
             juce::String targetFolderId = findOverlappingTakeFolderId(
                 track, minNewStart, maxNewEnd, TakeFolderKind::midi);
             if (targetFolderId.isEmpty() && overlappingExisting.empty())
                 return false;
 
-            um.beginNewTransaction("Record Overlapping MIDI Takes");
+            beginTxn("Record Overlapping MIDI Takes");
 
             auto addMidiClipAsTake = [&](te::MidiClip* mc) {
                 const auto [sb, eb] = getBeatRange(*mc);
@@ -2509,7 +2633,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
                 unionMax = std::max(unionMax, eb);
             }
 
-            um.beginNewTransaction("Merge MIDI Recording");
+            beginTxn("Merge MIDI Recording");
             const auto tStart = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(unionMin));
             const auto tEnd = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(unionMax));
             auto mergedClip = track.insertMIDIClip("Merged MIDI", { tStart, tEnd }, nullptr);
@@ -2544,10 +2668,13 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             if (overlappingExisting.empty())
                 return false;
 
-            um.beginNewTransaction("Replace Overlapping MIDI");
+            beginTxn("Replace Overlapping MIDI");
+            const auto replaceRange = te::TimeRange(
+                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(minNewStart)),
+                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(maxNewEnd)));
             for (auto* mc : overlappingExisting) {
                 if (mc != nullptr)
-                    mc->removeFromParent();
+                    trimClipAwayRange(track, *mc, replaceRange);
             }
             return true;
         }
@@ -2556,7 +2683,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             if (overlappingExisting.empty())
                 return false;
 
-            um.beginNewTransaction("Record Overlapping MIDI to New Track");
+            beginTxn("Record Overlapping MIDI to New Track");
             if (auto* destTrack = addMidiTrack(track.getName() + " Takes")) {
                 for (auto* mc : singleMidi) {
                     const auto [sb, eb] = getBeatRange(*mc);
@@ -2624,7 +2751,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
 
         const int numNew = static_cast<int>(pending.size());
         if (numNew == 0) {
-            um.beginNewTransaction("Clean Up Recorded Takes");
+            beginTxn("Clean Up Recorded Takes");
             for (auto* waveClip : multiTakeClips) {
                 if (waveClip != nullptr)
                     waveClip->removeFromParent();
@@ -2632,7 +2759,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
             return false;
         }
 
-        um.beginNewTransaction("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
+        beginTxn("Record " + juce::String(numNew) + (numNew == 1 ? " Take" : " Takes"));
 
         juce::String targetFolderId = findOverlappingTakeFolderId(
             track, pending.front().startBeat, pending.front().startBeat + pending.front().lengthBeats,
@@ -2694,14 +2821,16 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         return getBeatRange(*a).first < getBeatRange(*b).first;
     });
 
-    const auto audioMode = getOverlapAudioMode();
+    const auto audioMode = RecordController::isReplaceEnabled(*edit)
+                               ? OverlapRecordingMode::replace
+                               : getOverlapAudioMode();
     if (audioMode == OverlapRecordingMode::takeFolder) {
         juce::String targetFolderId = findOverlappingTakeFolderId(
             track, minNewStart, maxNewEnd, TakeFolderKind::audio);
         if (targetFolderId.isEmpty() && overlappingExisting.empty())
             return false;
 
-        um.beginNewTransaction("Record Overlapping Takes");
+        beginTxn("Record Overlapping Takes");
 
         auto addWaveClipAsTake = [&](te::WaveAudioClip* wc) {
             const auto [sb, eb] = getBeatRange(*wc);
@@ -2743,10 +2872,13 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         if (overlappingExisting.empty())
             return false;
 
-        um.beginNewTransaction("Replace Overlapping Audio");
+        beginTxn("Replace Overlapping Audio");
+        const auto replaceRange = te::TimeRange(
+            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(minNewStart)),
+            edit->tempoSequence.toTime(te::BeatPosition::fromBeats(maxNewEnd)));
         for (auto* wc : overlappingExisting) {
             if (wc != nullptr)
-                wc->removeFromParent();
+                trimClipAwayRange(track, *wc, replaceRange);
         }
         return true;
     }
@@ -2755,7 +2887,7 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
         if (overlappingExisting.empty())
             return false;
 
-        um.beginNewTransaction("Record Overlapping Audio to New Track");
+        beginTxn("Record Overlapping Audio to New Track");
         if (auto* destTrack = addAudioTrack(track.getName() + " Takes")) {
             for (auto* wc : singleWaveClips) {
                 destTrack->insertWaveClip(wc->getName(), wc->getOriginalFile(), wc->getPosition(), false);

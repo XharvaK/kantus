@@ -47,6 +47,10 @@ target_sources(Kantus
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
         src/engine/ProjectController.cpp
+        src/engine/PunchController.h
+        src/engine/PunchController.cpp
+        src/engine/RecordController.h
+        src/engine/RecordController.cpp
         src/engine/TakeController.h
         src/engine/TakeController.cpp
         src/engine/TempoGrid.h
@@ -95,6 +99,8 @@ target_sources(Kantus
         src/tests/CommandWiringSelfTests.cpp
         src/tests/CycleTakeSelfTests.h
         src/tests/CycleTakeSelfTests.cpp
+        src/tests/RecordArrangeSelfTests.h
+        src/tests/RecordArrangeSelfTests.cpp
 )
 
 target_include_directories(Kantus
@@ -139,3 +145,8 @@ target_link_libraries(Kantus
         juce::juce_recommended_config_flags
         $<$<PLATFORM_ID:Windows>:dwmapi>
 )
+
+# Linux builds of Tracktion's 16 byte atomics need libatomic; Windows does not.
+if(NOT WIN32)
+    target_link_libraries(Kantus PRIVATE atomic)
+endif()

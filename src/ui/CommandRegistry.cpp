@@ -331,6 +331,23 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the overlapping audio recording policy. Arguments: mode."));
     add(makeCommand("kantus.record.setOverlapMidi", "Set Overlapping MIDI Recording Mode", "Record",
                     "Set the overlapping MIDI recording policy. Arguments: mode."));
+    add(makeCommand("kantus.record.setCountIn", "Count-in Mode", "Record",
+                    "Set the count-in: off, 1 to 6 bars, or one or two beats. Arguments: mode."));
+    add(makeCommand("kantus.record.toggleCountIn", "Toggle Count-in", "Record",
+                    "Turn the count-in on (one bar) or off.",
+                    { key('K', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));
+    add(makeCommand("kantus.record.toggleReplace", "Replace Recording", "Record",
+                    "Toggle replace recording over the overlapped part of a region."));
+    add(makeCommand("kantus.record.setInput", "Set Track Audio Input", "Record",
+                    "Assign an input device and channel pair to a track. Arguments: trackIndex, device, channel, stereo."));
+    add(makeCommand("kantus.record.setAutoInputMonitoring", "Auto Input Monitoring", "Record",
+                    "Enable or disable Auto Input Monitoring. Arguments: enabled."));
+    add(makeCommand("kantus.punch.toggle", "Autopunch", "Record",
+                    "Enable or disable Autopunch. Punch is independent of cycle."));
+    add(makeCommand("kantus.punch.setRange", "Set Punch Range", "Record",
+                    "Set the Autopunch in and out beats. Arguments: startBeat, endBeat."));
+    add(makeCommand("kantus.punch.setEnabled", "Set Autopunch Enabled", "Record",
+                    "Enable or disable Autopunch explicitly. Arguments: enabled."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
     add(makeCommand("kantus.transport.toggleLowLatency", "Low Latency Mode", "Record",

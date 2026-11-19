@@ -7,6 +7,8 @@
 #include "engine/CycleController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
+#include "engine/RecordController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/SessionSafety.h"
@@ -92,6 +94,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
 
 AudioSession::~AudioSession()
 {
+    cancelRecordGates();
     detachMasterLevelClient();
 
     if (engine != nullptr) {
@@ -665,6 +668,8 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
     if (edit == nullptr)
         return;
 
+    cancelRecordGates();
+
     auto& transport = edit->getTransport();
     const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
     if (stopPlayback)
@@ -691,7 +696,7 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
                 }
             }
             if (!remainingMultiTakes.isEmpty())
-                projectController->ingestRecordedClips(*track, remainingMultiTakes, true);
+                RecordController::finishRecordPass(*edit, *projectController, *track, remainingMultiTakes, true);
         }
     }
 }
@@ -700,6 +705,8 @@ void AudioSession::stop()
 {
     if (edit == nullptr)
         return;
+
+    cancelRecordGates();
 
     auto& transport = edit->getTransport();
     if (transport.isRecording())
@@ -714,6 +721,14 @@ void AudioSession::stop()
 
 void AudioSession::rewindToStart()
 {
+    if (edit == nullptr)
+        return;
+
+    // Return safety while recording: never leave the engine recording into a
+    // track while the playhead jumps. Stop the pass first, then return.
+    if (edit->getTransport().isRecording())
+        finishActiveRecording(true);
+
     edit->getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
 }
 
@@ -724,6 +739,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
     auto& transport = edit->getTransport();
     if (transport.isRecording()) {
+        cancelRecordGates();
         finishActiveRecording(false);
         notifySessionMutated();
         return;
@@ -731,38 +747,144 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
 
     wasLoopingOnRecordStart = transport.looping.get();
 
-    // Starting recording: NEVER silently roll into the void. Ensure at least one track is armed.
-    if (projectController != nullptr) {
-        bool anyArmed = false;
-        for (auto* track : te::getAudioTracks(*edit)) {
-            if (track != nullptr && projectController->isTrackArmed(*track)) {
-                anyArmed = true;
-                break;
-            }
-        }
+    ProjectController* controller = projectController.get();
+    const auto resolution = RecordController::resolveRecordTarget(*edit, *controller, preferredTrackIndex);
+    te::AudioTrack* targetTrack = resolution.ok() ? audioTrackAt(*edit, resolution.trackIndex) : nullptr;
+    if (targetTrack == nullptr || ProjectController::isAuxBusTrack(*targetTrack)) {
+        // Never roll into an arbitrary track. The UI shows this reason.
+        lastRecordStartError = "Select or arm an audio or MIDI track before recording.";
+        notifySessionMutated();
+        return;
+    }
 
-        if (!anyArmed) {
-            te::AudioTrack* targetTrack = audioTrackAt(*edit, preferredTrackIndex);
-            if (targetTrack == nullptr || ProjectController::isAuxBusTrack(*targetTrack))
-                targetTrack = audioTrackAt(*edit, 0);
-            if (targetTrack != nullptr && ProjectController::isAuxBusTrack(*targetTrack)) {
-                targetTrack = nullptr;
-                for (auto* candidate : te::getAudioTracks(*edit)) {
-                    if (candidate != nullptr && !ProjectController::isAuxBusTrack(*candidate)) {
-                        targetTrack = candidate;
-                        break;
-                    }
-                }
-            }
+    lastRecordStartError.clear();
+    recordTargetTrackIndex = resolution.trackIndex;
 
-            if (targetTrack != nullptr)
-                projectController->setTrackArmed(*targetTrack, true);
+    // Arm the chosen track (and open its Auto Input Monitor) when needed.
+    if (!controller->isTrackArmed(*targetTrack))
+        controller->setTrackArmed(*targetTrack, true);
+
+    // One record pass is one undo transaction that starts before the engine
+    // inserts the recorded clip and ends after the take ingestion path.
+    RecordController::beginRecordPass(*edit);
+
+    const auto positionBeat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
+    const auto countIn = RecordController::getCountInMode(*edit);
+    if (RecordController::needsManualPreroll(countIn)) {
+        const int beats = RecordController::countInBeats(*edit, countIn, positionBeat);
+        if (beats > 0) {
+            const double targetBeat = std::max(0.0, positionBeat);
+            const double preRollStartBeat = std::max(0.0, targetBeat - static_cast<double>(beats));
+            manualCountInActive = true;
+            manualCountInTargetBeat = targetBeat;
+            manualCountInStartBeat = preRollStartBeat;
+            transport.setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(preRollStartBeat)));
+            transport.play(false);
+            startTimerHz(30);
+            notifySessionMutated();
+            return;
         }
+    }
+
+    beginRecordAtPlayhead();
+    notifySessionMutated();
+}
+
+void AudioSession::beginRecordAtPlayhead()
+{
+    if (edit == nullptr)
+        return;
+
+    auto& transport = edit->getTransport();
+    const auto punch = PunchController::getSettings(*edit);
+    const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
+    constexpr double kEpsilon = 1.0e-4;
+
+    if (punch.enabled && beat < punch.startBeat - kEpsilon) {
+        // Autopunch while stopped: roll playback now and let the gate punch in.
+        punchGateActive = true;
+        if (!transport.isPlaying())
+            transport.play(false);
+        startTimerHz(30);
+        return;
+    }
+
+    if (punch.enabled && beat >= punch.endBeat - kEpsilon) {
+        // The playhead is outside the punch range: roll from the punch in.
+        punchGateActive = true;
+        transport.setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, punch.startBeat))));
+        transport.play(false);
+        startTimerHz(30);
+        return;
     }
 
     applyRecordingOverlapPolicyToDevices();
     transport.record(false, false);
-    notifySessionMutated();
+    punchGateActive = punch.enabled;
+    if (punchGateActive)
+        startTimerHz(30);
+}
+
+void AudioSession::cancelRecordGates()
+{
+    stopTimer();
+    manualCountInActive = false;
+    punchGateActive = false;
+    manualCountInTargetBeat = 0.0;
+    manualCountInStartBeat = 0.0;
+}
+
+void AudioSession::timerCallback()
+{
+    if (edit == nullptr || projectController == nullptr) {
+        cancelRecordGates();
+        return;
+    }
+
+    auto& transport = edit->getTransport();
+    const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
+    constexpr double kEpsilon = 1.0e-4;
+
+    if (manualCountInActive) {
+        if (!transport.isPlaying()) {
+            cancelRecordGates();
+            return;
+        }
+
+        if (beat + kEpsilon < manualCountInTargetBeat)
+            return;
+
+        manualCountInActive = false;
+        beginRecordAtPlayhead();
+        return;
+    }
+
+    if (!punchGateActive) {
+        stopTimer();
+        return;
+    }
+
+    if (!transport.isPlaying()) {
+        cancelRecordGates();
+        return;
+    }
+
+    const auto punch = PunchController::getSettings(*edit);
+    const auto action = PunchController::gate(beat, punch, transport.isRecording());
+    if (action == PunchController::GateAction::beginRecording && !transport.isRecording()) {
+        applyRecordingOverlapPolicyToDevices();
+        transport.record(false, false);
+    } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
+        transport.stopRecording(false);
+        punchGateActive = false;
+        stopTimer();
+    }
+}
+
+void AudioSession::tickRecordingGatesForTest()
+{
+    if (manualCountInActive || punchGateActive)
+        timerCallback();
 }
 
 void AudioSession::toggleCycle()
@@ -788,9 +910,49 @@ void AudioSession::toggleCountIn()
     if (edit == nullptr)
         return;
 
-    const bool enabled = isCountInEnabled();
-    edit->setCountInMode(enabled ? te::Edit::CountIn::none : te::Edit::CountIn::oneBar);
+    setCountInMode(RecordController::toggleCountIn(*edit));
+}
+
+void AudioSession::setCountInMode(const RecordController::CountInMode& mode)
+{
+    if (edit == nullptr)
+        return;
+
+    RecordController::setCountInMode(*edit, mode);
     notifySessionMutated();
+}
+
+RecordController::CountInMode AudioSession::getCountInMode() const
+{
+    if (edit == nullptr)
+        return RecordController::CountInMode::off();
+    return RecordController::getCountInMode(*edit);
+}
+
+void AudioSession::toggleReplaceRecording()
+{
+    if (edit == nullptr)
+        return;
+    RecordController::setReplaceEnabled(*edit, !RecordController::isReplaceEnabled(*edit));
+    notifySessionMutated();
+}
+
+bool AudioSession::isReplaceRecording() const
+{
+    return edit != nullptr && RecordController::isReplaceEnabled(*edit);
+}
+
+void AudioSession::setPunchEnabled(bool enabled)
+{
+    if (edit == nullptr)
+        return;
+    PunchController::setEnabled(*edit, sessionSafety.get(), enabled);
+    notifySessionMutated();
+}
+
+bool AudioSession::isPunchEnabled() const
+{
+    return edit != nullptr && PunchController::getSettings(*edit).enabled;
 }
 
 void AudioSession::toggleLowLatencyMode()
@@ -921,7 +1083,7 @@ bool AudioSession::isMetronomeEnabled() const
 
 bool AudioSession::isCountInEnabled() const
 {
-    return edit != nullptr && edit->getCountInMode() != te::Edit::CountIn::none;
+    return !getCountInMode().isOff();
 }
 
 double AudioSession::getBpm() const
@@ -1118,7 +1280,7 @@ void AudioSession::recordingFinished(te::InputDeviceInstance&,
     ingestingRecording = true;
 
     const bool cycleActive = wasLoopingOnRecordStart || edit->getTransport().looping.get();
-    if (projectController->ingestRecordedClips(*track, rawClips, cycleActive))
+    if (RecordController::finishRecordPass(*edit, *projectController, *track, rawClips, cycleActive))
         notifySessionMutated();
 }
 

@@ -7,6 +7,8 @@
 #include "engine/CycleController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
+#include "engine/RecordController.h"
 #include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
@@ -605,7 +607,7 @@ void MainComponent::setupCommands()
          [this] { return session.isPlaying(); });
     bind("kantus.transport.stop", [this] { session.stop(); syncFromSession(); });
     bind("kantus.transport.toggleRecord",
-         [this] { session.toggleRecord(); syncFromSession(); },
+         [this] { session.toggleRecord(selectedTrackIndex); syncFromSession(); },
          {},
          [this] { return session.isRecording(); });
     bind("kantus.transport.toggleCycle",
@@ -667,6 +669,30 @@ void MainComponent::setupCommands()
                 args = juce::var(obj.release());
             }
             const auto result = TakeController::applyCommand(session, id, args);
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+
+    // Record path, punch and count-in commands. Argument-bearing commands are
+    // discoverable through the registry and dispatched through their controllers.
+    for (const auto& id : RecordController::getCommandIds()) {
+        bind(id, [this, id] {
+            juce::var args;
+            if (id == "kantus.record.setInput") {
+                auto obj = std::make_unique<juce::DynamicObject>();
+                obj->setProperty("trackIndex", selectedTrackIndex);
+                args = juce::var(obj.release());
+            }
+            const auto result = RecordController::applyCommand(session, id, args);
+            if (result.ok)
+                refreshAfterCommand();
+        });
+    }
+
+    for (const auto& id : PunchController::getCommandIds()) {
+        bind(id, [this, id] {
+            const auto result = PunchController::applyCommand(session, id, juce::var());
             if (result.ok)
                 refreshAfterCommand();
         });
@@ -838,7 +864,7 @@ void MainComponent::setupControls()
         syncFromSession();
     };
     recordBtn.onClick = [this] {
-        session.toggleRecord();
+        session.toggleRecord(selectedTrackIndex);
         syncFromSession();
     };
     cycleBtn.onClick = [this] {
