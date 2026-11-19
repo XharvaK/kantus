@@ -2,6 +2,7 @@
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
@@ -147,6 +148,33 @@ float peakDb(const juce::AudioBuffer<float>& buffer)
         peak = std::max(peak, buffer.getMagnitude(ch, 0, buffer.getNumSamples()));
 
     return juce::Decibels::gainToDecibels(peak, -100.0f);
+}
+
+float truePeak4x(const juce::AudioBuffer<float>& buffer)
+{
+    float peak = 0.0f;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
+        const auto* samples = buffer.getReadPointer(ch);
+        const int numSamples = buffer.getNumSamples();
+        for (int i = 1; i < numSamples; ++i) {
+            const float xm2 = samples[std::max(0, i - 3)];
+            const float xm1 = samples[std::max(0, i - 2)];
+            const float x0 = samples[i - 1];
+            const float x1 = samples[i];
+
+            for (int step = 1; step <= 3; ++step) {
+                const float t = static_cast<float>(step) * 0.25f;
+                const float t2 = t * t;
+                const float t3 = t2 * t;
+                const float value = 0.5f * ((2.0f * x0)
+                                            + (-xm1 + x1) * t
+                                            + (2.0f * xm1 - 5.0f * x0 + 4.0f * x1 - xm2) * t2
+                                            + (-xm1 + 3.0f * x0 - 3.0f * x1 + xm2) * t3);
+                peak = std::max(peak, std::abs(value));
+            }
+        }
+    }
+    return peak;
 }
 
 bool createToneClip(ProjectController& controller, te::Edit& edit, const juce::File& toneFile)
@@ -376,6 +404,61 @@ void runW0SelfTests(AudioSession& session,
 
         check("Master_InsertGoesBeforeSafetyLimiterEvenWithExtraDynamics", insertBeforeLimiter);
         check("Master_LegacySafetyLimiterTagged", roleMigrationOk);
+    }
+
+    //==============================================================================
+    // Item 12: lookahead master limiter with a true-peak ceiling.
+    {
+        auto pluginPtr = edit.getPluginCache().createNewPlugin(MasterLimiterPlugin::xmlTypeName, {});
+        auto* limiter = dynamic_cast<MasterLimiterPlugin*>(pluginPtr.get());
+        bool limitedOk = false;
+        bool latencyOk = false;
+
+        if (limiter != nullptr) {
+            MasterLimiterPlugin::Params params;
+            params.ceilingDb = -1.0f;
+            params.lookaheadMs = 2.0f;
+            params.releaseMs = 80.0f;
+            limiter->setParams(params);
+
+            const te::PluginInitialisationInfo initInfo {
+                te::TimePosition::fromSeconds(0.0), 48000.0, 256
+            };
+            limiter->baseClassInitialise(initInfo);
+
+            constexpr int numSamples = 4800;
+            juce::AudioBuffer<float> buffer(2, numSamples);
+            const double twoPi = juce::MathConstants<double>::twoPi;
+            for (int i = 0; i < numSamples; ++i) {
+                const float value = 0.95f * static_cast<float>(
+                    std::sin(twoPi * 997.0 * static_cast<double>(i) / 48000.0));
+                buffer.setSample(0, i, value);
+                buffer.setSample(1, i, value);
+            }
+
+            te::MidiMessageArray midi;
+            const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                             te::TimePosition::fromSeconds(0.1));
+            te::PluginRenderContext context(&buffer, 0, numSamples, &midi, 0.0, range,
+                                            true, false, false, false);
+            limiter->applyToBuffer(context);
+
+            const float ceiling = juce::Decibels::decibelsToGain(-1.0f);
+            const float measured = truePeak4x(buffer);
+            limitedOk = measured <= ceiling + 0.006f;
+
+            const double latency = limiter->getLatencySeconds();
+            const int latencySamples = static_cast<int>(std::lround(latency * 48000.0));
+            latencyOk = latency >= 0.001 && latency <= 0.005
+                        && latencySamples >= 48 && latencySamples <= 240;
+
+            limiter->baseClassDeinitialise();
+        }
+
+        check("MasterLimiter_TruePeakBelowCeiling", limitedOk);
+        check("MasterLimiter_ReportsLatency", latencyOk);
+        if (pluginPtr != nullptr)
+            pluginPtr->deleteFromParent();
     }
 
     //==============================================================================

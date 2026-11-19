@@ -33,6 +33,8 @@ target_sources(Kantus
         src/dsp/ChannelEqProcessor.cpp
         src/dsp/ChannelDynamicsProcessor.h
         src/dsp/ChannelDynamicsProcessor.cpp
+        src/dsp/MasterLimiterProcessor.h
+        src/dsp/MasterLimiterProcessor.cpp
         src/dsp/UtilityTunerProcessor.h
         src/dsp/UtilityTunerProcessor.cpp
         src/dsp/StarterInstrumentPlugin.h

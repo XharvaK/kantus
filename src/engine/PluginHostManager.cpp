@@ -2,6 +2,7 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 
 #include <algorithm>
@@ -162,6 +163,7 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     auto& pm = eng.getPluginManager();
     pm.createBuiltInType<ChannelEqPlugin>();
     pm.createBuiltInType<ChannelDynamicsPlugin>();
+    pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
 }
 

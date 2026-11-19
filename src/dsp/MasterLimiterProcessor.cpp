@@ -1,0 +1,213 @@
+#include "dsp/MasterLimiterProcessor.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+const juce::Identifier kCeilingDbId("ceilingDb");
+const juce::Identifier kLookaheadMsId("lookaheadMs");
+const juce::Identifier kReleaseMsId("releaseMs");
+
+bool canMutateValueTreeSafely() noexcept
+{
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    return mm == nullptr || mm->isThisTheMessageThread();
+}
+
+float sanitizeFloat(float value, float fallback, float lo, float hi) noexcept
+{
+    return std::clamp(std::isfinite(value) ? value : fallback, lo, hi);
+}
+
+} // namespace
+
+const char* MasterLimiterPlugin::xmlTypeName = "kantusMasterLimiter";
+
+MasterLimiterPlugin::MasterLimiterPlugin(te::PluginCreationInfo info)
+    : te::Plugin(info),
+      undoManager(getUndoManager())
+{
+    loadFromValueTree(state);
+    if (info.isNewPlugin && canMutateValueTreeSafely())
+        writeAllToValueTree(nullptr);
+}
+
+MasterLimiterPlugin::~MasterLimiterPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void MasterLimiterPlugin::initialise(const te::PluginInitialisationInfo& info)
+{
+    audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0)
+                          ? info.sampleRate
+                          : 48000.0;
+    updateLatency();
+    clearAudioState();
+}
+
+void MasterLimiterPlugin::deinitialise()
+{
+    clearAudioState();
+}
+
+void MasterLimiterPlugin::updateLatency()
+{
+    const float ms = sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed), 2.0f, 1.0f, 5.0f);
+    lookaheadSamples = std::max(1, static_cast<int>(std::lround(ms * 0.001 * audioSampleRate)));
+    const int size = lookaheadSamples + 4;
+    delayLeft.assign(static_cast<std::size_t>(size), 0.0f);
+    delayRight.assign(static_cast<std::size_t>(size), 0.0f);
+    requiredGainHistory.assign(static_cast<std::size_t>(size), 1.0f);
+    delayWritePos = 0;
+    requiredGainWritePos = 0;
+}
+
+void MasterLimiterPlugin::clearAudioState() noexcept
+{
+    std::fill(delayLeft.begin(), delayLeft.end(), 0.0f);
+    std::fill(delayRight.begin(), delayRight.end(), 0.0f);
+    std::fill(requiredGainHistory.begin(), requiredGainHistory.end(), 1.0f);
+    delayWritePos = 0;
+    requiredGainWritePos = 0;
+    previousLeft = 0.0f;
+    previousRight = 0.0f;
+    currentGain = 1.0f;
+    gainReductionDb.store(0.0f, std::memory_order_relaxed);
+}
+
+void MasterLimiterPlugin::reset()
+{
+    clearAudioState();
+}
+
+void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
+        return;
+
+    if (!isEnabled()) {
+        gainReductionDb.store(0.0f, std::memory_order_relaxed);
+        return;
+    }
+
+    juce::ScopedNoDenormals noDenormals;
+}
+
+float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* right, int numSamples)
+{
+    float peak = 0.0f;
+    for (int i = 0; i < numSamples; ++i) {
+        peak = std::max(peak, std::abs(left[i]));
+        if (right != nullptr)
+            peak = std::max(peak, std::abs(right[i]));
+    }
+    return peak;
+}
+
+double MasterLimiterPlugin::getLatencySeconds()
+{
+    return 0.0;
+}
+
+MasterLimiterPlugin::Params MasterLimiterPlugin::getParams() const noexcept
+{
+    Params p;
+    p.ceilingDb = ceilingDb.load(std::memory_order_relaxed);
+    p.lookaheadMs = lookaheadMs.load(std::memory_order_relaxed);
+    p.releaseMs = releaseMs.load(std::memory_order_relaxed);
+    return p;
+}
+
+void MasterLimiterPlugin::setParams(const Params& params)
+{
+    ceilingDb.store(sanitizeFloat(params.ceilingDb, -1.0f, -24.0f, 0.0f), std::memory_order_relaxed);
+    lookaheadMs.store(sanitizeFloat(params.lookaheadMs, 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
+    releaseMs.store(sanitizeFloat(params.releaseMs, 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
+
+    updateLatency();
+    if (canMutateValueTreeSafely())
+        writeAllToValueTree(getUndoManager());
+}
+
+void MasterLimiterPlugin::setCeilingDb(float db)
+{
+    ceilingDb.store(sanitizeFloat(db, -1.0f, -24.0f, 0.0f), std::memory_order_relaxed);
+    setPropertySafely(kCeilingDbId, ceilingDb.load(std::memory_order_relaxed), getUndoManager());
+}
+
+void MasterLimiterPlugin::setLookaheadMs(float ms)
+{
+    lookaheadMs.store(sanitizeFloat(ms, 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
+    updateLatency();
+    setPropertySafely(kLookaheadMsId, lookaheadMs.load(std::memory_order_relaxed), getUndoManager());
+}
+
+void MasterLimiterPlugin::setReleaseMs(float ms)
+{
+    releaseMs.store(sanitizeFloat(ms, 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
+    setPropertySafely(kReleaseMsId, releaseMs.load(std::memory_order_relaxed), getUndoManager());
+}
+
+void MasterLimiterPlugin::flushPluginStateToValueTree()
+{
+    if (canMutateValueTreeSafely())
+        writeAllToValueTree(nullptr);
+
+    te::Plugin::flushPluginStateToValueTree();
+}
+
+void MasterLimiterPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    loadFromValueTree(v);
+    if (canMutateValueTreeSafely())
+        writeAllToValueTree(getUndoManager());
+}
+
+void MasterLimiterPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop)
+{
+    if (tree == state) {
+        if (prop == kCeilingDbId)
+            ceilingDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), -1.0f, -24.0f, 0.0f), std::memory_order_relaxed);
+        else if (prop == kLookaheadMsId) {
+            lookaheadMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
+            updateLatency();
+        } else if (prop == kReleaseMsId)
+            releaseMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
+    }
+
+    te::Plugin::valueTreePropertyChanged(tree, prop);
+}
+
+void MasterLimiterPlugin::writeAllToValueTree(juce::UndoManager* um)
+{
+    state.setProperty(kCeilingDbId, ceilingDb.load(std::memory_order_relaxed), um);
+    state.setProperty(kLookaheadMsId, lookaheadMs.load(std::memory_order_relaxed), um);
+    state.setProperty(kReleaseMsId, releaseMs.load(std::memory_order_relaxed), um);
+}
+
+void MasterLimiterPlugin::loadFromValueTree(const juce::ValueTree& sourceTree)
+{
+    if (!sourceTree.isValid())
+        return;
+
+    if (sourceTree.hasProperty(kCeilingDbId))
+        ceilingDb.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kCeilingDbId)), -1.0f, -24.0f, 0.0f), std::memory_order_relaxed);
+    if (sourceTree.hasProperty(kLookaheadMsId))
+        lookaheadMs.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kLookaheadMsId)), 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
+    if (sourceTree.hasProperty(kReleaseMsId))
+        releaseMs.store(sanitizeFloat(static_cast<float>(sourceTree.getProperty(kReleaseMsId)), 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
+}
+
+void MasterLimiterPlugin::setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um)
+{
+    if (!canMutateValueTreeSafely())
+        return;
+
+    state.setProperty(id, value, um);
+}
+
+} // namespace kantus

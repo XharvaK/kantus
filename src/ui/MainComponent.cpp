@@ -2,6 +2,7 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
@@ -690,6 +691,16 @@ void MainComponent::setupCommands()
     bind("kantus.mix.insertTuner",
          [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Insert Utility Tuner"); },
          selectedTrackEnabled);
+    bind("kantus.mix.insertMasterLimiter",
+         [this] {
+             auto& edit = session.getEdit();
+             auto inserted = session.getPluginHostManager().insertBuiltInOnMaster(
+                 edit, MasterLimiterPlugin::xmlTypeName);
+             if (inserted != nullptr)
+                 PluginHostManager::tagSafetyLimiter(*inserted);
+             syncFromSession();
+             repaint();
+         });
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
 
     // View
