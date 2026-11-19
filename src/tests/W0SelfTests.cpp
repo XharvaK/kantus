@@ -177,6 +177,38 @@ float truePeak4x(const juce::AudioBuffer<float>& buffer)
     return peak;
 }
 
+juce::File findRepoFile(const juce::String& relativePath)
+{
+    auto dir = juce::File::getCurrentWorkingDirectory();
+    for (int i = 0; i < 6; ++i) {
+        const auto candidate = dir.getChildFile(relativePath);
+        if (candidate.exists())
+            return candidate;
+        dir = dir.getParentDirectory();
+    }
+    return {};
+}
+
+bool sourceTreeContains(const juce::String& needle, const juce::String& skipRelativePath = {})
+{
+    const auto srcDir = findRepoFile("src");
+    if (!srcDir.isDirectory())
+        return false;
+
+    const auto files = srcDir.findChildFiles(juce::File::findFiles | juce::File::ignoreHiddenFiles,
+                                             true, "*.cpp;*.h;*.hpp");
+    for (const auto& file : files) {
+        if (skipRelativePath.isNotEmpty()
+            && file.getRelativePathFrom(srcDir).replaceCharacter('\\', '/').startsWith(skipRelativePath))
+            continue;
+
+        if (file.loadFileAsString().contains(needle))
+            return true;
+    }
+
+    return false;
+}
+
 bool createToneClip(ProjectController& controller, te::Edit& edit, const juce::File& toneFile)
 {
     juce::ignoreUnused(edit);
@@ -459,6 +491,16 @@ void runW0SelfTests(AudioSession& session,
         check("MasterLimiter_ReportsLatency", latencyOk);
         if (pluginPtr != nullptr)
             pluginPtr->deleteFromParent();
+    }
+
+    //==============================================================================
+    // Item 8: no synchronous Tracktion freeze path inside Kantus.
+    {
+        const bool callsFreeze = sourceTreeContains("freezeTrackAsync", "tests/")
+                                 || sourceTreeContains("->setFrozen(", "tests/")
+                                 || sourceTreeContains(".setFrozen(", "tests/");
+        const bool guardPresent = sourceTreeContains("kantus-freeze-guard", "tests/");
+        check("Freeze_NoSynchronousEngineFreezeCalls", !callsFreeze && guardPresent);
     }
 
     //==============================================================================
