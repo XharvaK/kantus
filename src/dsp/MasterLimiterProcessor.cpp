@@ -31,6 +31,9 @@ MasterLimiterPlugin::MasterLimiterPlugin(te::PluginCreationInfo info)
       undoManager(getUndoManager())
 {
     loadFromValueTree(state);
+    lookaheadSamples = std::max(1, static_cast<int>(std::lround(
+        sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed), 2.0f, 1.0f, 5.0f)
+        * 0.001 * audioSampleRate)));
     if (info.isNewPlugin && canMutateValueTreeSafely())
         writeAllToValueTree(nullptr);
 }
@@ -95,22 +98,143 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     }
 
     juce::ScopedNoDenormals noDenormals;
+
+    auto& buffer = *fc.destBuffer;
+    const int numChannels = std::min(buffer.getNumChannels(), 2);
+    const int numSamples = fc.bufferNumSamples;
+    const int startSample = fc.bufferStartSample;
+
+    if (lookaheadSamples <= 0 || static_cast<int>(delayLeft.size()) <= lookaheadSamples)
+        updateLatency();
+
+    const int delaySize = static_cast<int>(delayLeft.size());
+    if (delaySize <= 0)
+        return;
+
+    const float ceilingLin = juce::Decibels::decibelsToGain(
+        sanitizeFloat(ceilingDb.load(std::memory_order_relaxed), -1.0f, -24.0f, 0.0f));
+    const float safeCeiling = ceilingLin * 0.995f;
+    const float releaseTimeMs = sanitizeFloat(releaseMs.load(std::memory_order_relaxed), 80.0f, 10.0f, 1000.0f);
+    const float coeffSamples = std::max(1.0f, static_cast<float>(releaseTimeMs * 0.001 * audioSampleRate));
+    releaseCoeff = std::exp(-1.0f / coeffSamples);
+
+    float* left = buffer.getWritePointer(0, startSample);
+    float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
+
+    float blockMaxGrDb = 0.0f;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const float inLeft = std::isfinite(left[i]) ? left[i] : 0.0f;
+        const float inRight = (right != nullptr && std::isfinite(right[i])) ? right[i] : 0.0f;
+
+        // 4x inter-sample estimate: sample points plus quarter steps between the
+        // previous and current frame. Conservative enough for a safety limiter.
+        float truePeak = std::max(std::abs(inLeft), std::abs(inRight));
+        for (int step = 1; step <= 3; ++step) {
+            const float t = static_cast<float>(step) * 0.25f;
+            const float midLeft = previousLeft + (inLeft - previousLeft) * t;
+            const float midRight = previousRight + (inRight - previousRight) * t;
+            truePeak = std::max(truePeak, std::abs(midLeft));
+            truePeak = std::max(truePeak, std::abs(midRight));
+        }
+
+        const float requiredGain = (truePeak > safeCeiling && truePeak > 1.0e-7f)
+                                       ? safeCeiling / truePeak
+                                       : 1.0f;
+
+        requiredGainHistory[static_cast<std::size_t>(requiredGainWritePos)] = requiredGain;
+
+        delayLeft[static_cast<std::size_t>(delayWritePos)] = inLeft;
+        delayRight[static_cast<std::size_t>(delayWritePos)] = inRight;
+
+        // The delayed output sample can see every required gain in the lookahead
+        // window, so the reduction is already in place before the peak arrives.
+        float targetGain = 1.0f;
+        for (int k = 0; k <= lookaheadSamples; ++k) {
+            int index = requiredGainWritePos - k;
+            if (index < 0)
+                index += delaySize;
+            targetGain = std::min(targetGain, requiredGainHistory[static_cast<std::size_t>(index)]);
+        }
+
+        if (targetGain < currentGain)
+            currentGain = targetGain;
+        else
+            currentGain = targetGain + releaseCoeff * (currentGain - targetGain);
+
+        if (!std::isfinite(currentGain))
+            currentGain = 1.0f;
+
+        int readPos = delayWritePos - lookaheadSamples;
+        if (readPos < 0)
+            readPos += delaySize;
+
+        float outLeft = delayLeft[static_cast<std::size_t>(readPos)] * currentGain;
+        float outRight = delayRight[static_cast<std::size_t>(readPos)] * currentGain;
+
+        outLeft = std::clamp(outLeft, -safeCeiling, safeCeiling);
+        outRight = std::clamp(outRight, -safeCeiling, safeCeiling);
+
+        if (currentGain > 1.0e-4f) {
+            const float grDb = -20.0f * std::log10(currentGain);
+            if (std::isfinite(grDb) && grDb > blockMaxGrDb)
+                blockMaxGrDb = grDb;
+        }
+
+        left[i] = (std::isfinite(outLeft) && outLeft != 0.0f) ? outLeft : 0.0f;
+        if (right != nullptr)
+            right[i] = (std::isfinite(outRight) && outRight != 0.0f) ? outRight : 0.0f;
+
+        previousLeft = inLeft;
+        previousRight = inRight;
+
+        delayWritePos = (delayWritePos + 1) % delaySize;
+        requiredGainWritePos = (requiredGainWritePos + 1) % delaySize;
+    }
+
+    gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 60.0f), std::memory_order_relaxed);
 }
 
 float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* right, int numSamples)
 {
     float peak = 0.0f;
-    for (int i = 0; i < numSamples; ++i) {
-        peak = std::max(peak, std::abs(left[i]));
-        if (right != nullptr)
-            peak = std::max(peak, std::abs(right[i]));
+    for (int i = 1; i < numSamples; ++i) {
+        const float xm1 = left[i - 1];
+        const float x0 = left[i];
+        for (int step = 1; step <= 3; ++step) {
+            const float t = static_cast<float>(step) * 0.25f;
+            const float mid = xm1 + (x0 - xm1) * t;
+            peak = std::max(peak, std::abs(mid));
+        }
+
+        if (right != nullptr) {
+            const float ym1 = right[i - 1];
+            const float y0 = right[i];
+            for (int step = 1; step <= 3; ++step) {
+                const float t = static_cast<float>(step) * 0.25f;
+                const float mid = ym1 + (y0 - ym1) * t;
+                peak = std::max(peak, std::abs(mid));
+            }
+        }
     }
+
+    if (numSamples > 0) {
+        peak = std::max(peak, std::abs(left[0]));
+        if (right != nullptr)
+            peak = std::max(peak, std::abs(right[0]));
+    }
+
     return peak;
 }
 
 double MasterLimiterPlugin::getLatencySeconds()
 {
-    return 0.0;
+    if (lookaheadSamples <= 0)
+        updateLatency();
+
+    return audioSampleRate > 0.0
+               ? static_cast<double>(lookaheadSamples) / audioSampleRate
+               : 0.0;
 }
 
 MasterLimiterPlugin::Params MasterLimiterPlugin::getParams() const noexcept
