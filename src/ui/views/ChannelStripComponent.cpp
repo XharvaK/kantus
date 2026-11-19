@@ -208,10 +208,9 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
             return;
         const float panVal = static_cast<float>(panSlider.getValue());
         if (masterStrip) {
-            if (edit != nullptr)
-                edit->setMasterPanPos(panVal);
-        } else if (auto* vol = getActiveVolumePlugin()) {
-            vol->setPan(panVal);
+            projectController.setMasterPan(panVal);
+        } else if (auto* track = audioTrack.get()) {
+            projectController.setTrackPan(*track, panVal);
         }
         notifyValueChanged();
         repaint(layout.panRowRect);
@@ -234,10 +233,9 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
             return;
         const float pos = std::clamp(static_cast<float>(volumeSlider.getValue()), 0.0f, 1.0f);
         if (masterStrip) {
-            if (edit != nullptr)
-                edit->setMasterVolumeSliderPos(pos);
-        } else if (auto* vol = getActiveVolumePlugin()) {
-            vol->setSliderPos(pos);
+            projectController.setMasterVolumeNormalized(pos);
+        } else if (auto* track = audioTrack.get()) {
+            projectController.setTrackVolumeNormalized(*track, pos);
         }
         notifyValueChanged();
         repaint(layout.dbRect);
@@ -1553,7 +1551,7 @@ void ChannelStripComponent::mouseDoubleClick(const juce::MouseEvent& event)
         if (auto* send = findPrimaryAuxSend()) {
             if (edit != nullptr)
                 edit->getUndoManager().beginNewTransaction("Reset Send Level");
-            send->setGainDb(-6.0f);
+            projectController.setAuxSendGainDb(*send, -6.0f);
             repaint(layout.sendRect);
             notifyValueChanged();
         }
@@ -1575,7 +1573,7 @@ void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
         if (auto* send = findPrimaryAuxSend()) {
             const float dragRange = norma::core::space::s48 * 2.0f;
             const float newPos = std::clamp(sendDragStartPos + static_cast<float>(dominantDelta) / dragRange, 0.0f, 1.0f);
-            send->setGainDb(te::volumeFaderPositionToDB(newPos));
+            projectController.setAuxSendGainDb(*send, te::volumeFaderPositionToDB(newPos));
             repaint(layout.sendRect);
             notifyValueChanged();
         }
@@ -2163,7 +2161,7 @@ void ChannelStripComponent::showAuxSendMenu()
                                        safeTrack->pluginList.insertPlugin(p, insertIdx, nullptr);
                                        existing = dynamic_cast<te::AuxSendPlugin*>(p.get());
                                        if (existing != nullptr)
-                                           existing->setGainDb(-6.0f);
+                                           safeThis->projectController.setAuxSendGainDb(*existing, -6.0f);
                                    }
                                }
                                if (existing != nullptr)
@@ -2190,19 +2188,19 @@ void ChannelStripComponent::showAuxSendMenu()
                            bool structural = false;
                            if (result == 201) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               existing->setGainDb(0.0f);
+                               safeThis->projectController.setAuxSendGainDb(*existing, 0.0f);
                            } else if (result == 202) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               existing->setGainDb(-3.0f);
+                               safeThis->projectController.setAuxSendGainDb(*existing, -3.0f);
                            } else if (result == 203) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               existing->setGainDb(-6.0f);
+                               safeThis->projectController.setAuxSendGainDb(*existing, -6.0f);
                            } else if (result == 204) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               existing->setGainDb(-12.0f);
+                               safeThis->projectController.setAuxSendGainDb(*existing, -12.0f);
                            } else if (result == 205) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Set Send Level");
-                               existing->setGainDb(-24.0f);
+                               safeThis->projectController.setAuxSendGainDb(*existing, -24.0f);
                            } else if (result == 206) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Toggle Send Mute");
                                existing->setMute(!existing->isMute());
@@ -2356,9 +2354,8 @@ void ChannelStripComponent::toggleMute()
     if (updatingControls || track == nullptr)
         return;
 
-    if (edit != nullptr)
-        edit->getUndoManager().beginNewTransaction("Toggle Track Mute");
-    track->setMute(muteBtn->getToggleState());
+    // Requested by ProjectController so the change lands in the undo history with a label.
+    projectController.setTrackMuted(*track, muteBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();
 }
@@ -2369,9 +2366,7 @@ void ChannelStripComponent::toggleSolo()
     if (updatingControls || track == nullptr)
         return;
 
-    if (edit != nullptr)
-        edit->getUndoManager().beginNewTransaction("Toggle Track Solo");
-    track->setSolo(soloBtn->getToggleState());
+    projectController.setTrackSoloed(*track, soloBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();
 }

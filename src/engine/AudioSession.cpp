@@ -973,7 +973,7 @@ bool AudioSession::isTrackMuted(int trackIndex) const
 void AudioSession::setTrackMuted(int trackIndex, bool muted)
 {
     if (auto* t = audioTrackAt(*edit, trackIndex)) {
-        t->setMute(muted);
+        projectController->setTrackMuted(*t, muted);
         notifySessionMutated();
     }
 }
@@ -988,7 +988,7 @@ bool AudioSession::isTrackSoloed(int trackIndex) const
 void AudioSession::setTrackSoloed(int trackIndex, bool soloed)
 {
     if (auto* t = audioTrackAt(*edit, trackIndex)) {
-        t->setSolo(soloed);
+        projectController->setTrackSoloed(*t, soloed);
         notifySessionMutated();
     }
 }
@@ -1004,8 +1004,7 @@ float AudioSession::getTrackVolumeNormalized(int trackIndex) const
 void AudioSession::setTrackVolumeNormalized(int trackIndex, float normalized)
 {
     if (auto* t = audioTrackAt(*edit, trackIndex))
-        if (auto* vol = t->getVolumePlugin())
-            vol->setSliderPos(std::clamp(normalized, 0.0f, 1.0f));
+        projectController->setTrackVolumeNormalized(*t, normalized);
 }
 
 juce::String AudioSession::getTrackName(int trackIndex) const

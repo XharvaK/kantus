@@ -4,13 +4,28 @@
 
 #include <algorithm>
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#else
+ #include <fcntl.h>
+ #include <unistd.h>
+#endif
+
 namespace kantus {
 
 namespace {
 
 constexpr const char* kAutosaveBundleSuffix = ".autosave.kantus";
+constexpr const char* kAutosaveEditSuffix = ".autosave.tracktionedit";
 constexpr const char* kBundleEditFileName = "project.tracktionedit";
 
+/** True for a plain *.tracktionedit project, false for a bundle directory. */
 bool isPlainEditProject(const juce::File& file)
 {
     return file != juce::File{}
@@ -18,29 +33,71 @@ bool isPlainEditProject(const juce::File& file)
            && file.hasFileExtension("tracktionedit");
 }
 
+/** The file whose timestamp represents the project for recovery comparisons. */
+juce::File getProjectTimestampFile(const juce::File& projectFile)
+{
+    if (projectFile == juce::File{})
+        return {};
+
+    if (projectFile.isDirectory()) {
+        const auto editFile = projectFile.getChildFile(kBundleEditFileName);
+        return editFile.existsAsFile() ? editFile : projectFile;
+    }
+
+    return projectFile;
+}
+
 } // namespace
 
 //==============================================================================
-// RED stage: this translation unit is a behaviour stub. The session safety
-// self-tests are expected to fail until the real implementation lands.
-
 SessionSafety::SessionSafety(ProjectController& controllerToUse, te::Edit& editToWatch)
     : controller(&controllerToUse)
 {
-    edit = &editToWatch;
+    lastAutosaveMs = juce::Time::currentTimeMillis();
+    setEdit(editToWatch);
+    markClean();
 }
 
-SessionSafety::~SessionSafety() = default;
+SessionSafety::~SessionSafety()
+{
+    detachFromEdit();
+}
 
 void SessionSafety::setEdit(te::Edit& newEdit)
 {
+    detachFromEdit();
     edit = &newEdit;
+    attachToEdit();
+    applyUndoHistoryLimit(newEdit, settings.undoHistoryActions);
+    forceDirty = false;
+    savedSignature = makeChangeSignature();
+    autosavedSignature = savedSignature;
+    lastAutosaveMs = juce::Time::currentTimeMillis();
 }
 
-void SessionSafety::attachToEdit() {}
-void SessionSafety::detachFromEdit() {}
-void SessionSafety::changeListenerCallback(juce::ChangeBroadcaster*) {}
+void SessionSafety::attachToEdit()
+{
+    if (edit == nullptr || attached)
+        return;
 
+    edit->getUndoManager().addChangeListener(this);
+    attached = true;
+}
+
+void SessionSafety::detachFromEdit()
+{
+    if (edit != nullptr && attached)
+        edit->getUndoManager().removeChangeListener(this);
+
+    attached = false;
+}
+
+void SessionSafety::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    noteStateChanged();
+}
+
+//==============================================================================
 void SessionSafety::setAutosaveIntervalSeconds(double seconds)
 {
     settings.autosaveIntervalSeconds = juce::jlimit(1.0, 3600.0, seconds);
@@ -49,11 +106,19 @@ void SessionSafety::setAutosaveIntervalSeconds(double seconds)
 void SessionSafety::setUndoHistoryDepth(int maxActions)
 {
     settings.undoHistoryActions = juce::jlimit(1, 1000, maxActions);
+
+    if (edit != nullptr)
+        applyUndoHistoryLimit(*edit, settings.undoHistoryActions);
 }
 
+//==============================================================================
 void SessionSafety::setProjectFile(const juce::File& file)
 {
+    if (projectFile == file)
+        return;
+
     projectFile = file;
+    lastAutosaveMs = juce::Time::currentTimeMillis();
 }
 
 juce::File SessionSafety::getDefaultAutosaveRoot()
@@ -72,7 +137,7 @@ juce::File SessionSafety::getAutosaveFileForProject(const juce::File& projectFil
     const auto base = projectFile.getFileNameWithoutExtension();
 
     if (isPlainEditProject(projectFile))
-        return parent.getChildFile(base + ".autosave.tracktionedit");
+        return parent.getChildFile(base + kAutosaveEditSuffix);
 
     return parent.getChildFile(kAutosaveFolderName).getChildFile(base + kAutosaveBundleSuffix);
 }
@@ -82,6 +147,8 @@ juce::File SessionSafety::getAutosaveStateFile(const juce::File& autosaveFile)
     if (autosaveFile == juce::File{})
         return {};
 
+    // Decide by suffix, not by existence: callers ask for the state file before the
+    // copy exists (recovery detection) as well as after it was written.
     if (autosaveFile.hasFileExtension("tracktionedit"))
         return autosaveFile;
 
@@ -102,78 +169,353 @@ juce::File SessionSafety::getAutosaveDirectory() const
     return isPlainEditProject(autosave) ? autosave.getParentDirectory() : autosave;
 }
 
+//==============================================================================
 juce::String SessionSafety::makeChangeSignature() const
 {
-    return {};
+    if (edit == nullptr)
+        return {};
+
+    // The undo history is the document state model: every named transaction is one
+    // user action. Undoing back to the save point therefore restores the signature
+    // (and the clean state), while any new transaction changes it.
+    return edit->getUndoManager().getUndoDescriptions().joinIntoString("|");
 }
 
 bool SessionSafety::isDirty() const
 {
-    return false;
+    if (edit == nullptr)
+        return false;
+
+    if (forceDirty)
+        return true;
+
+    return makeChangeSignature() != savedSignature;
 }
 
 juce::String SessionSafety::getDocumentTitle() const
 {
-    return "Kantus - " + juce::String(kUntitledProjectName);
+    const auto name = hasProjectFile()
+                          ? projectFile.getFileNameWithoutExtension()
+                          : juce::String(kUntitledProjectName);
+
+    return juce::String("Kantus - ") + name + (isDirty() ? " *" : "");
 }
 
-void SessionSafety::markClean() {}
-void SessionSafety::markSaved() {}
-void SessionSafety::markEdited() {}
-void SessionSafety::discardUnsavedChanges() {}
-void SessionSafety::noteStateChanged() {}
-void SessionSafety::deleteAutosave() {}
-void SessionSafety::deleteAutosaveCopy(const juce::File&) {}
-void SessionSafety::markSessionClean() {}
-
-bool SessionSafety::autosaveDue(juce::int64) const
+void SessionSafety::markClean()
 {
-    return false;
+    if (edit != nullptr) {
+        // Flush the pending change message first so resetChangedStatus really ends clean.
+        edit->getUndoManager().dispatchPendingMessages();
+        edit->resetChangedStatus();
+    }
+
+    forceDirty = false;
+    savedSignature = makeChangeSignature();
+    autosavedSignature = savedSignature;
+    lastAutosaveMs = juce::Time::currentTimeMillis();
+    ++revision;
 }
 
-bool SessionSafety::runAutosave(juce::int64)
+void SessionSafety::markSaved()
 {
-    return false;
+    markClean();
+    deleteAutosave();
+
+    // An untitled autosave from before the first Save As is redundant now.
+    if (hasProjectFile()) {
+        const auto untitled = getAutosaveFileForProject({});
+        if (untitled != juce::File{} && untitled != getAutosaveFile())
+            deleteAutosaveCopy(untitled);
+    }
 }
 
+void SessionSafety::markEdited()
+{
+    if (edit != nullptr)
+        edit->markAsChanged();
+
+    forceDirty = true;
+    ++revision;
+}
+
+void SessionSafety::discardUnsavedChanges()
+{
+    deleteAutosave();
+    forceDirty = false;
+
+    if (edit != nullptr) {
+        edit->getUndoManager().dispatchPendingMessages();
+        edit->resetChangedStatus();
+    }
+
+    savedSignature = makeChangeSignature();
+    autosavedSignature = savedSignature;
+    ++revision;
+}
+
+void SessionSafety::noteStateChanged()
+{
+    ++revision;
+}
+
+void SessionSafety::deleteAutosave()
+{
+    deleteAutosaveCopy(getAutosaveFile());
+}
+
+void SessionSafety::deleteAutosaveCopy(const juce::File& autosaveFile)
+{
+    if (autosaveFile == juce::File{})
+        return;
+
+    if (autosaveFile.isDirectory())
+        autosaveFile.deleteRecursively();
+    else if (autosaveFile.existsAsFile())
+        autosaveFile.deleteFile();
+}
+
+void SessionSafety::markSessionClean()
+{
+    deleteAutosave();
+
+    const auto untitled = getAutosaveFileForProject({});
+    if (untitled != juce::File{} && untitled != getAutosaveFile())
+        deleteAutosaveCopy(untitled);
+}
+
+//==============================================================================
+bool SessionSafety::autosaveDue(juce::int64 nowMs) const
+{
+    if (!settings.autosaveEnabled)
+        return false;
+
+    if (edit == nullptr || controller == nullptr)
+        return false;
+
+    if (!isDirty())
+        return false;
+
+    // Nothing changed since the last autosave: keep the existing copy.
+    if (makeChangeSignature() == autosavedSignature)
+        return false;
+
+    if (lastAutosaveMs <= 0)
+        return true;
+
+    const auto intervalMs = static_cast<juce::int64>(settings.autosaveIntervalSeconds * 1000.0);
+    return nowMs - lastAutosaveMs >= intervalMs;
+}
+
+bool SessionSafety::runAutosave(juce::int64 nowMs)
+{
+    if (!autosaveDue(nowMs))
+        return false;
+
+    const auto target = getAutosaveFile();
+    if (target == juce::File{})
+        return false;
+
+    // Capture the state signature before writing: the write itself may ping the
+    // undo manager and must not look like a user edit.
+    const auto signature = makeChangeSignature();
+
+    // Schedule the next attempt before writing so a failure cannot retry on every tick.
+    lastAutosaveMs = nowMs;
+
+    const bool ok = isPlainEditProject(target)
+                        ? controller->writeEditFile(target, false)
+                        : controller->writeProjectBundle(target, false);
+
+    if (!ok)
+        return false;
+
+    autosavedSignature = signature;
+    ++revision;
+    return true;
+}
+
+//==============================================================================
 SessionSafety::RecoveryInfo SessionSafety::findRecovery(const juce::File& projectFile)
 {
     RecoveryInfo info;
     info.projectFile = projectFile;
+    info.hasProjectFile = projectFile != juce::File{};
+    info.autosaveFile = getAutosaveFileForProject(projectFile);
+    info.autosaveStateFile = getAutosaveStateFile(info.autosaveFile);
+
+    if (!info.autosaveStateFile.existsAsFile())
+        return {};
+
+    info.autosaveTime = info.autosaveStateFile.getLastModificationTime();
+
+    if (!info.hasProjectFile) {
+        // No project to compare against: an existing copy means a previous session
+        // ended without saving or discarding it.
+        return info;
+    }
+
+    const auto projectStampFile = getProjectTimestampFile(projectFile);
+    if (!projectStampFile.exists()) {
+        // The project file vanished; the autosave is the only copy left.
+        return info;
+    }
+
+    info.projectTime = projectStampFile.getLastModificationTime();
+
+    if (info.autosaveTime <= info.projectTime)
+        return {};
+
     return info;
 }
 
 SessionSafety::RecoveryInfo SessionSafety::findPendingStartupRecovery()
 {
-    return {};
+    return findRecovery({});
 }
 
-void SessionSafety::applyUndoHistoryLimit(te::Edit&, int) {}
+//==============================================================================
+void SessionSafety::applyUndoHistoryLimit(te::Edit& edit, int maxActions)
+{
+    const int clamped = juce::jlimit(1, 1000, maxActions);
+
+    // JUCE trims the oldest transactions only while both the unit budget is exceeded
+    // and more than minimumTransactionsToKeep transactions are stored. With a one unit
+    // budget the trim stops exactly at the minimum, which turns the transaction count
+    // into a hard action based history depth instead of a byte estimate.
+    edit.getUndoManager().setMaxNumberOfStoredUnits(1, clamped);
+}
 
 int SessionSafety::getUndoTransactionCount(const te::Edit& edit)
 {
+    // Tracktion has no const accessor for the undo manager; reading the transaction
+    // descriptions is logically const and does not mutate the edit.
     return const_cast<te::Edit&>(edit).getUndoManager().getUndoDescriptions().size();
 }
 
+//==============================================================================
 bool SessionSafety::writeXmlAtomically(const juce::File& targetFile, const juce::XmlElement& xml)
 {
-    // RED stage: writes straight to the target, so a failed write corrupts it.
-    return xml.writeTo(targetFile);
+    if (targetFile == juce::File{})
+        return false;
+
+    const auto parent = targetFile.getParentDirectory();
+    if (parent != juce::File{} && !parent.isDirectory() && !parent.createDirectory().wasOk())
+        return false;
+
+    const auto tempFile = targetFile.getSiblingFile(targetFile.getFileName() + ".tmp");
+    tempFile.deleteFile();
+
+    // A stale directory in the temp path would make the write ambiguous: refuse and
+    // leave the previous target untouched.
+    if (tempFile.isDirectory())
+        return false;
+
+    {
+        juce::FileOutputStream out(tempFile);
+        if (!out.openedOk())
+            return false;
+
+        xml.writeTo(out);
+        out.flush();
+
+        if (out.getStatus().failed()) {
+            tempFile.deleteFile();
+            return false;
+        }
+    }
+
+    if (!tempFile.existsAsFile() || tempFile.getSize() == 0) {
+        tempFile.deleteFile();
+        return false;
+    }
+
+    // Best effort durability: the rename below is the commit point, and a crash
+    // between flush and rename must leave the previous target untouched.
+    flushFileToDisk(tempFile);
+
+    if (!tempFile.replaceFileIn(targetFile)) {
+        tempFile.deleteFile();
+        return false;
+    }
+
+    return targetFile.existsAsFile() && targetFile.getSize() > 0;
 }
 
-bool SessionSafety::flushFileToDisk(const juce::File&)
+bool SessionSafety::flushFileToDisk(const juce::File& file)
 {
-    return false;
+    if (file == juce::File{} || !file.existsAsFile())
+        return false;
+
+#if JUCE_WINDOWS
+    const auto path = file.getFullPathName().toWideCharPointer();
+    HANDLE handle = CreateFileW(path,
+                                GENERIC_WRITE,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                nullptr,
+                                OPEN_EXISTING,
+                                FILE_ATTRIBUTE_NORMAL,
+                                nullptr);
+
+    if (handle == INVALID_HANDLE_VALUE)
+        return false;
+
+    const BOOL flushed = FlushFileBuffers(handle);
+    CloseHandle(handle);
+    return flushed != FALSE;
+#else
+    const int fd = ::open(file.getFullPathName().toRawUTF8(), O_RDWR);
+    if (fd < 0)
+        return false;
+
+    const bool flushed = ::fsync(fd) == 0;
+    ::close(fd);
+    return flushed;
+#endif
 }
 
+//==============================================================================
 juce::Array<SessionSafety::CommandSpec> SessionSafety::getCommandCatalog()
 {
+    auto spec = [](const char* id, const char* label, bool undoable, bool mutates, const char* description) {
+        CommandSpec s;
+        s.id = id;
+        s.label = label;
+        s.undoable = undoable;
+        s.mutatesProjectState = mutates;
+        s.description = description;
+        return s;
+    };
+
+    // Deliberately sorted by id so headless callers see a deterministic list.
     juce::Array<CommandSpec> commands;
+    commands.add(spec(SessionCommandIds::autosaveProject, "Autosave Project", false, false,
+                      "Writes the autosave copy when the project is dirty and the interval elapsed."));
+    commands.add(spec(SessionCommandIds::dismissAutosave, "Dismiss Autosave", false, false,
+                      "Deletes the autosave copy without loading it."));
+    commands.add(spec(SessionCommandIds::newProject, "New Project", false, true,
+                      "Replaces the session with an empty project. The unsaved prompt is handled by the caller."));
+    commands.add(spec(SessionCommandIds::openProject, "Open Project", false, true,
+                      "Loads a project bundle or edit file into the session."));
+    commands.add(spec(SessionCommandIds::recoverAutosave, "Recover Autosave", false, true,
+                      "Loads the autosave copy into the session."));
+    commands.add(spec(SessionCommandIds::redo, "Redo", true, true,
+                      "Redoes the last undone transaction."));
+    commands.add(spec(SessionCommandIds::saveProject, "Save Project", false, false,
+                      "Writes the main project file atomically."));
+    commands.add(spec(SessionCommandIds::saveProjectAs, "Save Project As", false, false,
+                      "Writes the project to a new bundle atomically."));
+    commands.add(spec(SessionCommandIds::setAutosaveInterval, "Set Autosave Interval", false, false,
+                      "Changes the autosave interval in seconds."));
+    commands.add(spec(SessionCommandIds::undo, "Undo", true, true,
+                      "Undoes the last transaction using its human readable label."));
     return commands;
 }
 
 juce::var SessionSafety::toJson() const
 {
+    const auto autosave = getAutosaveFile();
+    const auto autosaveState = getAutosaveStateFile(autosave);
+
     auto obj = std::make_unique<juce::DynamicObject>();
     obj->setProperty("projectFile", projectFile.getFullPathName());
     obj->setProperty("hasProjectFile", hasProjectFile());
@@ -181,14 +523,28 @@ juce::var SessionSafety::toJson() const
     obj->setProperty("dirty", isDirty());
     obj->setProperty("autosaveEnabled", settings.autosaveEnabled);
     obj->setProperty("autosaveIntervalSeconds", settings.autosaveIntervalSeconds);
-    obj->setProperty("autosaveFile", getAutosaveFile().getFullPathName());
-    obj->setProperty("autosaveExists", false);
+    obj->setProperty("autosaveFile", autosave.getFullPathName());
+    obj->setProperty("autosaveExists", autosaveState.existsAsFile());
+    obj->setProperty("autosaveDue", autosaveDue(juce::Time::currentTimeMillis()));
+    obj->setProperty("lastAutosaveTimeMs", static_cast<juce::int64>(lastAutosaveMs));
+    obj->setProperty("stateRevision", static_cast<juce::int64>(revision));
     obj->setProperty("undoHistoryDepth", settings.undoHistoryActions);
-    obj->setProperty("undoHistorySize", 0);
-    obj->setProperty("redoHistorySize", 0);
-    obj->setProperty("pendingStartupRecovery", false);
+    obj->setProperty("undoHistorySize", edit != nullptr ? getUndoTransactionCount(*edit) : 0);
+    obj->setProperty("redoHistorySize", edit != nullptr ? edit->getUndoManager().getRedoDescriptions().size() : 0);
+    obj->setProperty("pendingStartupRecovery", findPendingStartupRecovery().isValid());
+
     juce::Array<juce::var> commands;
+    for (const auto& command : getCommandCatalog()) {
+        auto c = std::make_unique<juce::DynamicObject>();
+        c->setProperty("id", command.id);
+        c->setProperty("label", command.label);
+        c->setProperty("undoable", command.undoable);
+        c->setProperty("mutatesProjectState", command.mutatesProjectState);
+        c->setProperty("description", command.description);
+        commands.add(juce::var(c.release()));
+    }
     obj->setProperty("commands", commands);
+
     return juce::var(obj.release());
 }
 

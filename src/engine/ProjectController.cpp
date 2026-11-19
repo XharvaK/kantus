@@ -5,6 +5,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginHostManager.h"
+#include "engine/SessionSafety.h"
 
 #include <algorithm>
 #include <array>
@@ -347,8 +348,8 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
         }
     }
 
-    newTrack->setMute(track.isMuted(false));
-    newTrack->setSolo(track.isSolo(false));
+    newTrack->state.setProperty(te::IDs::mute, track.isMuted(false), &um);
+    newTrack->state.setProperty(te::IDs::solo, track.isSolo(false), &um);
 
     // Copy clips cleanly with fresh EditItemIDs.
     for (auto* clip : track.getClips()) {
@@ -704,6 +705,69 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
     recalculatePlayInStopEnabled();
 }
 
+void ProjectController::setTrackMuted(te::Track& track, bool muted)
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getUndoManager().beginNewTransaction(muted ? "Mute Track" : "Unmute Track");
+    track.state.setProperty(te::IDs::mute, muted, &edit->getUndoManager());
+}
+
+void ProjectController::setTrackSoloed(te::Track& track, bool soloed)
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getUndoManager().beginNewTransaction(soloed ? "Solo Track" : "Unsolo Track");
+    track.state.setProperty(te::IDs::solo, soloed, &edit->getUndoManager());
+}
+
+void ProjectController::setTrackVolumeNormalized(te::AudioTrack& track, float normalized)
+{
+    if (edit == nullptr)
+        return;
+
+    if (auto* vol = track.getVolumePlugin())
+        vol->state.setProperty(te::IDs::volume, juce::jlimit(0.0f, 1.0f, normalized), &edit->getUndoManager());
+}
+
+void ProjectController::setTrackPan(te::AudioTrack& track, float pan)
+{
+    if (edit == nullptr)
+        return;
+
+    if (auto* vol = track.getVolumePlugin())
+        vol->state.setProperty(te::IDs::pan, juce::jlimit(-1.0f, 1.0f, pan), &edit->getUndoManager());
+}
+
+void ProjectController::setMasterVolumeNormalized(float normalized)
+{
+    if (edit == nullptr)
+        return;
+
+    if (auto masterVol = edit->getMasterVolumePlugin())
+        masterVol->state.setProperty(te::IDs::volume, juce::jlimit(0.0f, 1.0f, normalized), &edit->getUndoManager());
+}
+
+void ProjectController::setMasterPan(float pan)
+{
+    if (edit == nullptr)
+        return;
+
+    if (auto masterVol = edit->getMasterVolumePlugin())
+        masterVol->state.setProperty(te::IDs::pan, juce::jlimit(-1.0f, 1.0f, pan), &edit->getUndoManager());
+}
+
+void ProjectController::setAuxSendGainDb(te::AuxSendPlugin& send, float db)
+{
+    if (edit == nullptr)
+        return;
+
+    const float position = te::decibelsToVolumeFaderPosition(juce::jlimit(-100.0f, 12.0f, db));
+    send.state.setProperty(te::IDs::auxSendSliderPos, position, &edit->getUndoManager());
+}
+
 void ProjectController::recalculatePlayInStopEnabled()
 {
     if (edit == nullptr)
@@ -1051,6 +1115,11 @@ bool ProjectController::applyLibraryPatch(te::AudioTrack& track,
 
 bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
 {
+    return writeProjectBundle(bundleDir, true);
+}
+
+bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool markSaved)
+{
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
 
@@ -1062,8 +1131,48 @@ bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
         return false;
 
     const juce::File editFile = bundleDir.getChildFile("project.tracktionedit");
-    edit->editFileRetriever = [editFile] { return editFile; };
-    edit->alwaysUseRelativePaths = true;
+
+    if (markSaved) {
+        edit->editFileRetriever = [editFile] { return editFile; };
+        edit->alwaysUseRelativePaths = true;
+    }
+
+    if (!bundleAudioAssets(bundleDir, markSaved))
+        return false;
+
+    if (!writeEditStateAtomically(editFile))
+        return false;
+
+    if (markSaved)
+        edit->resetChangedStatus();
+
+    return true;
+}
+
+bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repointReferences)
+{
+    if (edit == nullptr)
+        return false;
+
+    const juce::File audioDir = bundleDir.getChildFile("Audio");
+    if (!audioDir.exists() && !audioDir.createDirectory().wasOk())
+        return false;
+
+    // Snapshot copies keep the exact file names so relative paths inside the copy
+    // resolve against its own Audio folder without touching the live clip references.
+    auto copyPreservingName = [](const juce::File& sourceFile, const juce::File& destinationDir) {
+        if (!sourceFile.existsAsFile())
+            return true;
+
+        const auto destination = destinationDir.getChildFile(sourceFile.getFileName());
+        if (destination.existsAsFile()
+            && destination.getSize() == sourceFile.getSize()
+            && destination.getLastModificationTime() >= sourceFile.getLastModificationTime()) {
+            return true;
+        }
+
+        return sourceFile.copyFileTo(destination);
+    };
 
     // Bundle all audio clip assets and vocal take files into bundleDir/Audio.
     for (auto* track : te::getAudioTracks(*edit)) {
@@ -1073,7 +1182,10 @@ bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
         for (auto* clip : track->getClips()) {
             if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
                 const juce::File src = waveClip->getOriginalFile();
-                if (src.existsAsFile()) {
+                if (!src.existsAsFile())
+                    continue;
+
+                if (repointReferences) {
                     const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
                     if (bundled.existsAsFile()) {
                         waveClip->getSourceFileReference().setToFile(
@@ -1081,6 +1193,8 @@ bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
                             te::SourceFileReference::PathStyle::alwaysRelative,
                             false);
                     }
+                } else if (!copyPreservingName(src, audioDir)) {
+                    return false;
                 }
             }
         }
@@ -1092,23 +1206,52 @@ bool ProjectController::saveProjectBundle(const juce::File& bundleDir)
                 for (int i = 0; i < takesTree.getNumChildren(); ++i) {
                     auto takeNode = takesTree.getChild(i);
                     const juce::File src = resolveTakeFilePath(takeNode.getProperty(kTakeFileProp).toString());
-                    if (src.existsAsFile()) {
+                    if (!src.existsAsFile())
+                        continue;
+
+                    if (repointReferences) {
                         const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
-                        if (bundled.existsAsFile()) {
+                        if (bundled.existsAsFile())
                             takeNode.setProperty(kTakeFileProp, encodeTakeFilePath(bundled, bundleDir), nullptr);
-                        }
+                    } else if (!copyPreservingName(src, audioDir)) {
+                        return false;
                     }
                 }
             }
         }
     }
 
+    return true;
+}
+
+bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
+{
+    if (edit == nullptr || targetFile == juce::File{})
+        return false;
+
     edit->flushState();
-    te::EditFileOperations ops(*edit);
-    const bool written = ops.writeToFile(editFile, false);
-    if (written)
+
+    const auto xml = edit->state.createXml();
+    if (xml == nullptr)
+        return false;
+
+    return SessionSafety::writeXmlAtomically(targetFile, *xml);
+}
+
+bool ProjectController::writeEditFile(const juce::File& editFile, bool markSaved)
+{
+    if (edit == nullptr || editFile == juce::File{} || editFile.isDirectory())
+        return false;
+
+    if (!writeEditStateAtomically(editFile))
+        return false;
+
+    edit->editFileRetriever = [editFile] { return editFile; };
+
+    if (markSaved)
         edit->resetChangedStatus();
-    return written && editFile.existsAsFile();
+
+    return true;
 }
 
 std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File& bundleDir)
@@ -1853,11 +1996,15 @@ bool ProjectController::isTakeFolderExpanded(const te::AudioTrack& track) const
 
 void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, bool expanded)
 {
+    if (edit == nullptr)
+        return;
+
     auto folderTree = track.state.getChildWithName(kTakeFolderNode);
     if (!folderTree.isValid())
         return;
 
-    folderTree.setProperty(kExpandedProp, expanded, nullptr);
+    edit->getUndoManager().beginNewTransaction(expanded ? "Expand Take Folder" : "Collapse Take Folder");
+    folderTree.setProperty(kExpandedProp, expanded, &edit->getUndoManager());
 }
 
 void ProjectController::syncTakeFolderPlayableClips(te::AudioTrack& track, double crossfadeSeconds)

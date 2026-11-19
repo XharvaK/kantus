@@ -409,6 +409,12 @@ public:
 
     void systemRequestedQuit() override
     {
+        if (mainWindow != nullptr)
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent())) {
+                content->requestApplicationQuit();
+                return;
+            }
+
         quit();
     }
 
@@ -426,10 +432,19 @@ public:
             centreWithSize(1440, 900);
             setVisible(true);
             enableDarkTitleBar(*this);
+
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent()))
+                content->checkForRecoveryOnStartup();
         }
 
         void closeButtonPressed() override
         {
+            // The workspace owns the unsaved changes prompt (Save / Do not save / Cancel).
+            if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent())) {
+                content->requestApplicationQuit();
+                return;
+            }
+
             JUCEApplication::getInstance()->systemRequestedQuit();
         }
 

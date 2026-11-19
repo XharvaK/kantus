@@ -43,6 +43,17 @@ juce::String formatSignedDb(float db)
     return (db > 0.0f ? "+" : "") + juce::String(db, 1) + " dB";
 }
 
+/** Starts one undo transaction for a continuous gesture. A slider drag writes many
+    values, but the user sees a single undo step with this label. */
+void beginGestureTransaction(te::Plugin* plugin, const juce::String& label)
+{
+    if (plugin == nullptr)
+        return;
+
+    if (auto* um = plugin->getUndoManager())
+        um->beginNewTransaction(label);
+}
+
 void styleTogglePill(juce::TextButton& button,
                      const NormaLookAndFeel& laf,
                      bool isActive,
@@ -226,6 +237,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
         s.setDoubleClickReturnValue(true, defaultVal);
         s.setWantsKeyboardFocus(false);
         s.setTooltip(tip);
+        s.onDragStart = [this] { beginGestureTransaction(eqPlugin.get(), "Adjust EQ Band"); };
         s.onValueChange = [this] { applyControlsToSelectedBand(); };
         addAndMakeVisible(s);
     };
@@ -687,6 +699,7 @@ void ChannelEqEditorView::mouseDown(const juce::MouseEvent& event)
     if (hit >= 0) {
         selectBand(hit);
         draggingBand = hit;
+        beginGestureTransaction(p, "Adjust EQ Band");
         if (event.mods.isRightButtonDown()) {
             auto band = p->getBand(hit);
             band.enabled = !band.enabled;
@@ -700,6 +713,7 @@ void ChannelEqEditorView::mouseDown(const juce::MouseEvent& event)
 
     // Clicking empty graph area moves currently selected band smoothly
     draggingBand = selectedBand;
+    beginGestureTransaction(p, "Adjust EQ Band");
     mouseDrag(event);
 }
 
@@ -896,6 +910,7 @@ void ChannelDynamicsEditorView::configureRow(ParamRow& row,
     row.slider.setRange(minVal, maxVal, step);
     row.slider.setDoubleClickReturnValue(true, defaultVal);
     row.slider.setWantsKeyboardFocus(false);
+    row.slider.onDragStart = [this] { beginGestureTransaction(dynamicsPlugin.get(), "Adjust Channel Dynamics"); };
     row.slider.onValueChange = [this, &row, cb = std::move(onChange)] {
         if (updatingControls)
             return;
@@ -1202,6 +1217,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     gainSlider.setDoubleClickReturnValue(true, 0.0);
     gainSlider.setWantsKeyboardFocus(false);
     gainSlider.setTooltip("Output trim gain (-36 to +24 dB)");
+    gainSlider.onDragStart = [this] { beginGestureTransaction(utilityPlugin.get(), "Adjust Utility Gain"); };
     gainSlider.onValueChange = [this] {
         if (updatingControls)
             return;
@@ -1217,6 +1233,7 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
     widthSlider.setDoubleClickReturnValue(true, 1.0);
     widthSlider.setWantsKeyboardFocus(false);
     widthSlider.setTooltip("Stereo image width (0% mono to 200% wide)");
+    widthSlider.onDragStart = [this] { beginGestureTransaction(utilityPlugin.get(), "Adjust Stereo Width"); };
     widthSlider.onValueChange = [this] {
         if (updatingControls)
             return;

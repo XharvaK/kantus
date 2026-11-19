@@ -138,6 +138,8 @@ MainComponent::MainComponent(AudioSession& audioSession)
     setupSubViews();
     syncFromSession();
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
+    lastSafetyTickMs = juce::Time::currentTimeMillis();
+    updateWindowTitle();
     startTimerHz(30);
 }
 
@@ -550,6 +552,18 @@ void MainComponent::popOutPianoRollWindow()
 
 void MainComponent::saveProjectInteractive()
 {
+    // Ctrl+S saves the main project file in place when it has one, otherwise Save As.
+    saveProjectThen(nullptr);
+}
+
+void MainComponent::saveProjectThen(std::function<void()> onSuccess)
+{
+    const auto existing = session.getSessionSafety().getProjectFile();
+    if (existing != juce::File{}) {
+        performSaveToFile(existing, true, std::move(onSuccess));
+        return;
+    }
+
     projectFileChooser = std::make_unique<juce::FileChooser>(
         "Save Kantus Project Bundle (.kantus)",
         juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Session.kantus"),
@@ -558,19 +572,115 @@ void MainComponent::saveProjectInteractive()
     juce::Component::SafePointer<MainComponent> safeThis(this);
     projectFileChooser->launchAsync(
         juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories,
-        [safeThis](const juce::FileChooser& chooser) {
+        [safeThis, onSuccess = std::move(onSuccess)](const juce::FileChooser& chooser) {
             if (safeThis == nullptr)
                 return;
             auto target = chooser.getResult();
             if (target == juce::File{})
-                return;
+                return; // cancelled: the caller must not continue
+
             if (!target.getFileName().endsWithIgnoreCase(".kantus"))
                 target = target.withFileExtension(".kantus");
-            safeThis->session.getProjectController().saveProjectBundle(target);
+
+            safeThis->performSaveToFile(target, true, onSuccess);
         });
 }
 
-void MainComponent::openProjectInteractive()
+void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, std::function<void()> onSuccess)
+{
+    auto& controller = session.getProjectController();
+    auto& safety = session.getSessionSafety();
+
+    const bool isPlainEdit = !target.isDirectory() && target.hasFileExtension("tracktionedit");
+    const bool ok = isPlainEdit ? controller.writeEditFile(target, markSaved)
+                                : controller.writeProjectBundle(target, markSaved);
+
+    if (!ok) {
+        showSaveFailure(target);
+        return;
+    }
+
+    safety.setProjectFile(target);
+
+    if (markSaved)
+        safety.markSaved();
+
+    updateWindowTitle();
+    repaint();
+
+    if (onSuccess)
+        onSuccess();
+}
+
+void MainComponent::showSaveFailure(const juce::File& target)
+{
+    juce::AlertWindow::showAsync(
+        juce::MessageBoxOptions()
+            .withIconType(juce::MessageBoxIconType::WarningIcon)
+            .withTitle("Save failed")
+            .withMessage("Kantus could not write the project file:\n\n" + target.getFullPathName()
+                         + "\n\nThe project on disk was not changed.")
+            .withButton("OK", 1),
+        nullptr);
+}
+
+juce::String MainComponent::getProjectDisplayName() const
+{
+    const auto file = session.getSessionSafety().getProjectFile();
+    return file != juce::File{} ? file.getFileNameWithoutExtension()
+                                : juce::String(SessionSafety::kUntitledProjectName);
+}
+
+void MainComponent::confirmDiscardChanges(const juce::String& actionLabel, std::function<void()> onProceed)
+{
+    auto& safety = session.getSessionSafety();
+    if (!safety.isDirty()) {
+        if (onProceed)
+            onProceed();
+        return;
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    const auto options = juce::MessageBoxOptions()
+        .withIconType(juce::MessageBoxIconType::QuestionIcon)
+        .withTitle("Unsaved changes")
+        .withMessage("Save changes to \"" + getProjectDisplayName() + "\" before " + actionLabel + "?")
+        .withButton("Save", 1)
+        .withButton("Do not save", 2)
+        .withButton("Cancel", 0);
+
+    juce::AlertWindow::showAsync(options, [safeThis, onProceed = std::move(onProceed)](int result) {
+        if (safeThis == nullptr)
+            return;
+
+        if (result == 1) {
+            safeThis->saveProjectThen(onProceed);
+        } else if (result == 2) {
+            safeThis->session.getSessionSafety().discardUnsavedChanges();
+            safeThis->updateWindowTitle();
+            if (onProceed)
+                onProceed();
+        }
+        // 0 (Cancel) and -1 (dismissed) keep the session as it is.
+    });
+}
+
+void MainComponent::newProject()
+{
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    confirmDiscardChanges("creating a new project", [safeThis] {
+        if (safeThis == nullptr)
+            return;
+
+        safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
+        safeThis->session.getSessionSafety().setProjectFile({});
+        safeThis->session.getSessionSafety().markClean();
+        safeThis->refreshViewsAfterDocumentChange(true);
+        safeThis->updateWindowTitle();
+    });
+}
+
+void MainComponent::chooseAndOpenProject()
 {
     projectFileChooser = std::make_unique<juce::FileChooser>(
         "Open Kantus Project Bundle (.kantus)",
@@ -586,25 +696,164 @@ void MainComponent::openProjectInteractive()
             const auto target = chooser.getResult();
             if (target == juce::File{})
                 return;
+
             if (auto loaded = safeThis->session.getProjectController().loadProjectBundle(target)) {
-                safeThis->builtInPluginWindow.reset();
-                safeThis->inlineEqOverlayView.reset();
                 safeThis->session.replaceEdit(std::move(loaded));
-                auto& newEdit = safeThis->session.getEdit();
-                if (safeThis->arrangeView != nullptr)
-                    safeThis->arrangeView->setEdit(newEdit);
-                if (safeThis->inspectorTrackStrip != nullptr)
-                    safeThis->inspectorTrackStrip->setEdit(newEdit);
-                if (safeThis->inspectorMasterStrip != nullptr)
-                    safeThis->inspectorMasterStrip->setEdit(newEdit);
-                if (safeThis->mixerView != nullptr)
-                    safeThis->mixerView->setEdit(newEdit);
-                if (safeThis->pianoRollView != nullptr)
-                    safeThis->pianoRollView->setEdit(newEdit);
-                safeThis->selectTrack(0);
-                safeThis->syncFromSession();
+                safeThis->session.getSessionSafety().setProjectFile(target);
+                safeThis->session.getSessionSafety().markClean();
+                safeThis->refreshViewsAfterDocumentChange(true);
+
+                const auto recovery = SessionSafety::findRecovery(target);
+                if (recovery.isValid())
+                    safeThis->promptForRecovery(recovery, nullptr);
             }
         });
+}
+
+void MainComponent::openProjectInteractive()
+{
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    confirmDiscardChanges("opening another project", [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->chooseAndOpenProject();
+    });
+}
+
+void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, std::function<void()> afterChoice)
+{
+    if (recoveryPromptActive)
+        return;
+
+    recoveryPromptActive = true;
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    const auto projectName = info.hasProjectFile ? info.projectFile.getFileNameWithoutExtension()
+                                                 : juce::String(SessionSafety::kUntitledProjectName);
+
+    const auto options = juce::MessageBoxOptions()
+        .withIconType(juce::MessageBoxIconType::QuestionIcon)
+        .withTitle("Recover autosave")
+        .withMessage("An autosave newer than the project was found for \"" + projectName + "\".\n\nAutosave time: "
+                     + info.autosaveTime.formatted("%Y-%m-%d %H:%M:%S")
+                     + "\n\nRecover the autosave?")
+        .withButton("Recover", 1)
+        .withButton("Discard", 2);
+
+    juce::AlertWindow::showAsync(options, [safeThis, info, afterChoice = std::move(afterChoice)](int result) {
+        if (safeThis == nullptr)
+            return;
+
+        safeThis->recoveryPromptActive = false;
+
+        if (result == 1) {
+            if (auto loaded = safeThis->session.getProjectController().loadProjectBundle(info.autosaveFile)) {
+                safeThis->session.replaceEdit(std::move(loaded));
+                safeThis->session.getSessionSafety().setProjectFile(info.projectFile);
+                safeThis->session.getSessionSafety().markEdited();
+                safeThis->refreshViewsAfterDocumentChange(true);
+                safeThis->updateWindowTitle();
+            }
+        } else {
+            if (info.autosaveFile.isDirectory())
+                info.autosaveFile.deleteRecursively();
+            else if (info.autosaveFile.existsAsFile())
+                info.autosaveFile.deleteFile();
+        }
+
+        if (afterChoice)
+            afterChoice();
+    });
+}
+
+void MainComponent::checkForRecoveryOnStartup()
+{
+    const auto pending = SessionSafety::findPendingStartupRecovery();
+    if (pending.isValid())
+        promptForRecovery(pending, nullptr);
+}
+
+void MainComponent::requestApplicationQuit()
+{
+    if (quitPromptActive)
+        return;
+
+    auto& safety = session.getSessionSafety();
+
+    if (!safety.isDirty()) {
+        safety.markSessionClean();
+        if (auto* app = juce::JUCEApplication::getInstance())
+            app->quit();
+        return;
+    }
+
+    quitPromptActive = true;
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    const auto options = juce::MessageBoxOptions()
+        .withIconType(juce::MessageBoxIconType::QuestionIcon)
+        .withTitle("Unsaved changes")
+        .withMessage("Save changes to \"" + getProjectDisplayName() + "\" before closing?")
+        .withButton("Save", 1)
+        .withButton("Do not save", 2)
+        .withButton("Cancel", 0);
+
+    juce::AlertWindow::showAsync(options, [safeThis](int result) {
+        if (safeThis == nullptr)
+            return;
+
+        safeThis->quitPromptActive = false;
+
+        if (result == 1) {
+            safeThis->saveProjectThen([safeThis] {
+                if (safeThis == nullptr)
+                    return;
+                safeThis->session.getSessionSafety().markSessionClean();
+                if (auto* app = juce::JUCEApplication::getInstance())
+                    app->quit();
+            });
+        } else if (result == 2) {
+            safeThis->session.getSessionSafety().discardUnsavedChanges();
+            if (auto* app = juce::JUCEApplication::getInstance())
+                app->quit();
+        }
+    });
+}
+
+void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
+{
+    inlineEqOverlayView.reset();
+    builtInPluginWindow.reset();
+
+    auto& newEdit = session.getEdit();
+    if (arrangeView != nullptr)
+        arrangeView->setEdit(newEdit);
+    if (inspectorTrackStrip != nullptr)
+        inspectorTrackStrip->setEdit(newEdit);
+    if (inspectorMasterStrip != nullptr)
+        inspectorMasterStrip->setEdit(newEdit);
+    if (mixerView != nullptr)
+        mixerView->setEdit(newEdit);
+    if (pianoRollView != nullptr)
+        pianoRollView->setEdit(newEdit);
+
+    if (selectFirstTrack)
+        selectTrack(0);
+
+    syncFromSession();
+}
+
+void MainComponent::updateWindowTitle()
+{
+    const auto title = session.getSessionSafety().getDocumentTitle();
+    if (title == lastWindowTitle)
+        return;
+
+    lastWindowTitle = title;
+    setName(title);
+
+    if (auto* top = getTopLevelComponent())
+        if (auto* window = dynamic_cast<juce::DocumentWindow*>(top))
+            window->setName(title);
 }
 
 void MainComponent::exportWavInteractive()
@@ -858,6 +1107,7 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
             if (pianoRollView != nullptr)
                 pianoRollView->refreshFromClip();
             syncFromSession();
+            updateWindowTitle();
             return true;
         }
         if (ch == 'y' || kc == 'Y') {
@@ -869,10 +1119,15 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
             if (pianoRollView != nullptr)
                 pianoRollView->refreshFromClip();
             syncFromSession();
+            updateWindowTitle();
             return true;
         }
         if (ch == 's' || kc == 'S') {
             saveProjectInteractive();
+            return true;
+        }
+        if (ch == 'n' || kc == 'N') {
+            newProject();
             return true;
         }
         if (ch == 'o' || kc == 'O') {
@@ -1262,6 +1517,14 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
 
 void MainComponent::timerCallback()
 {
+    // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
+    const auto nowMs = juce::Time::currentTimeMillis();
+    if (nowMs - lastSafetyTickMs >= 1000) {
+        lastSafetyTickMs = nowMs;
+        session.getSessionSafety().runAutosave(nowMs);
+        updateWindowTitle();
+    }
+
     const float rawIn = session.consumeInputPeak();
     const float rawOut = session.getOutputPeak();
     smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
