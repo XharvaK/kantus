@@ -8,6 +8,7 @@
 #include "tests/TempoSelfTests.h"
 #include "tests/SessionSafetySelfTests.h"
 #include "tests/CommandWiringSelfTests.h"
+#include "tests/CycleTakeSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "ui/MainComponent.h"
@@ -352,6 +353,9 @@ int runHeadlessSelfTest()
 
     // 9. W3b command wiring (runs last: New Project resets the session)
     kantus::tests::runCommandWiringSelfTests(session, check);
+
+    // 10. W4 cycle strip and take folder suite
+    kantus::tests::runCycleTakeSelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

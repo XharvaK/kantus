@@ -39,6 +39,10 @@ target_sources(Kantus
         src/dsp/StarterInstrumentPlugin.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
+        src/engine/CycleController.h
+        src/engine/CycleController.cpp
+        src/engine/CycleStripModel.h
+        src/engine/CycleStripModel.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/ProjectController.h
@@ -87,6 +91,8 @@ target_sources(Kantus
         src/tests/UxSelfTests.cpp
         src/tests/CommandWiringSelfTests.h
         src/tests/CommandWiringSelfTests.cpp
+        src/tests/CycleTakeSelfTests.h
+        src/tests/CycleTakeSelfTests.cpp
 )
 
 target_include_directories(Kantus

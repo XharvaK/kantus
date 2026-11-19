@@ -95,6 +95,7 @@ public:
     bool isLcdEditingTimeSignature() const noexcept {
         return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature;
     }
+    bool isCycleButtonToggled() const noexcept { return cycleBtn.getToggleState(); }
     int getVisibleLibraryPatchCount() const noexcept { return static_cast<int>(visibleLibraryPatches.size()); }
     juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
 
