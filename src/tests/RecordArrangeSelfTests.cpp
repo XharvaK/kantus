@@ -649,6 +649,23 @@ void runRecordArrangeSelfTests(AudioSession& session,
               rangeResult.ok && near(settings.startBeat, 4.0) && near(settings.endBeat, 8.0)
                   && toggleOn.ok && enabledOn && toggleOff.ok && !enabledOff && !bad.ok);
     }
+
+    // 19. Record_ReturnStopsRecordingSafely
+    {
+        auto& edit = session.getEdit();
+        auto& transport = edit.getTransport();
+
+        transport.stop(false, false);
+        transport.record(false, true);
+        const bool started = transport.isRecording();
+        session.rewindToStart();
+        const bool stopped = !transport.isRecording();
+        const double positionBeat = edit.tempoSequence.toBeats(transport.getPosition()).inBeats();
+        transport.stop(false, false);
+
+        check("Record_ReturnStopsRecordingSafely",
+              started && stopped && std::abs(positionBeat) < 1.0e-4);
+    }
 }
 
 } // namespace kantus::tests
