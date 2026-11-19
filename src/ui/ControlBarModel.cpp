@@ -186,7 +186,7 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, int scale
     const int lcdWidth = std::clamp(lcdAvailable, 0, lcdIdeal);
     result.lcdBounds = { lcdX, 0, lcdWidth, height };
     result.usedWidth = std::max(leftEnd, width - rightX - gap4);
-    result.fits = false; // Red state for M1c: the control bar budget is not checked yet.
+    result.fits = lcdWidth >= lcdMin && leftEnd + gap12 <= rightX + gap4;
     return result;
 }
 
