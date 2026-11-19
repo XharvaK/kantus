@@ -43,6 +43,56 @@ juce::String signatureLabel(bool merged)
     return merged ? juce::String("Edit Time Signature") : juce::String("Add Time Signature Change");
 }
 
+/** Keeps beat-anchored transport times synced across tempo/signature undo and redo. */
+class RestoreTransportTimesAction final : public juce::UndoableAction {
+public:
+    RestoreTransportTimesAction(te::Edit& editRef,
+                                te::TimeRange oldLoop,
+                                te::TimeRange newLoop,
+                                te::TimePosition oldPos,
+                                te::TimePosition newPos,
+                                te::TimePosition oldStart,
+                                te::TimePosition newStart)
+        : edit(editRef),
+          oldLoopRange(oldLoop),
+          newLoopRange(newLoop),
+          oldPlayhead(oldPos),
+          newPlayhead(newPos),
+          oldStartPosition(oldStart),
+          newStartPosition(newStart)
+    {
+    }
+
+    bool perform() override
+    {
+        auto& transport = edit.getTransport();
+        transport.setLoopRange(newLoopRange);
+        transport.startPosition = newStartPosition;
+        transport.setPosition(newPlayhead);
+        return true;
+    }
+
+    bool undo() override
+    {
+        auto& transport = edit.getTransport();
+        transport.setLoopRange(oldLoopRange);
+        transport.startPosition = oldStartPosition;
+        transport.setPosition(oldPlayhead);
+        return true;
+    }
+
+    int getSizeInUnits() override { return 1; }
+
+private:
+    te::Edit& edit;
+    te::TimeRange oldLoopRange;
+    te::TimeRange newLoopRange;
+    te::TimePosition oldPlayhead;
+    te::TimePosition newPlayhead;
+    te::TimePosition oldStartPosition;
+    te::TimePosition newStartPosition;
+};
+
 } // namespace
 
 //==============================================================================
@@ -289,10 +339,13 @@ TempoMapController::MusicalSnapshot TempoMapController::captureMusicalPositions(
     }
 
     const auto loopRange = edit.getTransport().getLoopRange();
+    snapshot.oldLoopRange = loopRange;
+    snapshot.oldPlayhead = edit.getTransport().getPosition();
+    snapshot.oldStartPosition = edit.getTransport().startPosition.get();
     snapshot.loopStartBeat = edit.tempoSequence.toBeats(loopRange.getStart()).inBeats();
     snapshot.loopEndBeat = edit.tempoSequence.toBeats(loopRange.getEnd()).inBeats();
-    snapshot.playheadBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
-    snapshot.startPositionBeat = edit.tempoSequence.toBeats(edit.getTransport().startPosition.get()).inBeats();
+    snapshot.playheadBeat = edit.tempoSequence.toBeats(snapshot.oldPlayhead).inBeats();
+    snapshot.startPositionBeat = edit.tempoSequence.toBeats(snapshot.oldStartPosition).inBeats();
     snapshot.valid = true;
     return snapshot;
 }
@@ -324,10 +377,27 @@ void TempoMapController::restoreMusicalPositions(const MusicalSnapshot& snapshot
         clip->setPosition({ { newStart, newEnd }, newOffset });
     }
 
-    transport.setLoopRange({ tempoSequence.toTime(toBeat(snapshot.loopStartBeat)),
-                             tempoSequence.toTime(toBeat(snapshot.loopEndBeat)) });
-    transport.startPosition = tempoSequence.toTime(toBeat(snapshot.startPositionBeat));
-    transport.setPosition(tempoSequence.toTime(toBeat(snapshot.playheadBeat)));
+    const te::TimeRange newLoopRange { tempoSequence.toTime(toBeat(snapshot.loopStartBeat)),
+                                       tempoSequence.toTime(toBeat(snapshot.loopEndBeat)) };
+    const auto newStartPosition = tempoSequence.toTime(toBeat(snapshot.startPositionBeat));
+    const auto newPlayhead = tempoSequence.toTime(toBeat(snapshot.playheadBeat));
+
+    if (newLoopRange != snapshot.oldLoopRange
+        || newPlayhead != snapshot.oldPlayhead
+        || newStartPosition != snapshot.oldStartPosition) {
+        edit.getUndoManager().perform(new RestoreTransportTimesAction(
+            edit,
+            snapshot.oldLoopRange,
+            newLoopRange,
+            snapshot.oldPlayhead,
+            newPlayhead,
+            snapshot.oldStartPosition,
+            newStartPosition));
+    } else {
+        transport.setLoopRange(newLoopRange);
+        transport.startPosition = newStartPosition;
+        transport.setPosition(newPlayhead);
+    }
 }
 
 void TempoMapController::normaliseOrder()

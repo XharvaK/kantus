@@ -156,6 +156,9 @@ private:
         double loopEndBeat = 0.0;
         double playheadBeat = 0.0;
         double startPositionBeat = 0.0;
+        te::TimeRange oldLoopRange;
+        te::TimePosition oldPlayhead;
+        te::TimePosition oldStartPosition;
         bool valid = false;
     };
 
