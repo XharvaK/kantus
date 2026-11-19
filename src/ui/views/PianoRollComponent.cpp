@@ -1832,13 +1832,13 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
         }
     }
 
-    // 2. Beat lines (line_edge @ 0.16) and Bar lines (line_edge @ 0.36)
+    // 2. Beat lines (line_divider) and Bar lines (line_edge)
     const double firstBeat = std::max(0.0, std::floor(scrollXBeats));
     for (double b = firstBeat; b <= visibleEndBeat; b += 1.0) {
         const float x = beatToX(b);
         const double barMod = std::fmod(b, beatsPerBar);
         const bool isBar = (std::abs(barMod) < 1.0e-4 || std::abs(barMod - beatsPerBar) < 1.0e-4);
-        g.setColour(NormaLookAndFeel::colour(theme.line_edge).withAlpha(isBar ? 0.36f : 0.16f));
+        g.setColour(NormaLookAndFeel::colour(isBar ? theme.line_edge : theme.line_divider));
         g.fillRect(x, static_cast<float>(area.getY()), norma::core::border::width, static_cast<float>(area.getHeight()));
     }
 
@@ -1877,7 +1877,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     const float dashes[2] = { norma::core::space::s4, norma::core::space::s2 };
                     juce::PathStrokeType(selected ? norma::core::focus::width : norma::core::border::width)
                         .createDashedStroke(dashedPath, outlinePath, dashes, 2);
-                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.text_disabled));
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : theme.text_tertiary));
                     g.fillPath(dashedPath);
                 } else {
                     const auto velCol = velocityToColour(note->getVelocity(), daw);
@@ -1904,8 +1904,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     g.fillRect(velBar);
 
                     // Crisp edge contrast; selected notes gain 2px focus::width line_ring border
-                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : daw.velocity_onFill)
-                                    .withAlpha(selected ? 1.0f : 0.35f));
+                    g.setColour(NormaLookAndFeel::colour(selected ? theme.line_ring : daw.velocity_onFill));
                     g.drawRoundedRectangle(rect.reduced(selected ? norma::core::border::width * 0.5f : 0.0f),
                                            norma::core::radius::xs,
                                            selected ? norma::core::focus::width : norma::core::border::width);

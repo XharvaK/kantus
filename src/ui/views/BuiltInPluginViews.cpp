@@ -669,10 +669,10 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::meta, true));
 
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.drawFittedText(formatFrequencyHz(band.freqHz), freqReadoutBounds, juce::Justification::centredRight, 1);
+    g.drawFittedText("F " + formatFrequencyHz(band.freqHz), freqReadoutBounds, juce::Justification::centredRight, 1);
 
-    g.setColour(NormaLookAndFeel::colour(isCut ? t.text_disabled : t.text_primary));
-    g.drawFittedText(isCut ? juce::String("-") : formatSignedDb(band.gainDb),
+    g.setColour(NormaLookAndFeel::colour(isCut ? t.text_tertiary : t.text_primary));
+    g.drawFittedText(isCut ? juce::String("G -") : "G " + formatSignedDb(band.gainDb),
                      gainReadoutBounds, juce::Justification::centredRight, 1);
 
     g.setColour(NormaLookAndFeel::colour(t.text_secondary));
