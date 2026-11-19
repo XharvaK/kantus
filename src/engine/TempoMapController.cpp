@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace kantus {
 
@@ -378,7 +379,8 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
             return Result::failure(id, "pointMissing", "Tempo point no longer exists.");
 
         edit.getUndoManager().beginNewTransaction(tempoLabel(true));
-        tempo->set(toBeat(beat), clampedBpm, clampedCurve, false);
+        // A value edit keeps the existing position exactly.
+        tempo->set(tempo->getStartBeat(), clampedBpm, clampedCurve, false);
     } else {
         edit.getUndoManager().beginNewTransaction(tempoLabel(false));
         edit.tempoSequence.insertTempo(toBeat(beat), clampedBpm, clampedCurve);
@@ -400,6 +402,9 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
 TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double bpm, float curve)
 {
     const juce::String id("kantus.tempo.setBpm");
+
+    if (index < 0 || index >= edit.tempoSequence.getNumTempos())
+        return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
 
     auto* tempo = edit.tempoSequence.getTempo(index);
     if (tempo == nullptr)
@@ -433,6 +438,9 @@ TempoMapController::Result TempoMapController::moveTempoPoint(int index, double 
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
                                "The tempo at beat 0 stays at beat 0. Edit its value instead.");
+
+    if (index >= edit.tempoSequence.getNumTempos())
+        return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
 
     auto* tempo = edit.tempoSequence.getTempo(index);
     if (tempo == nullptr)
@@ -475,6 +483,9 @@ TempoMapController::Result TempoMapController::removeTempoPoint(int index)
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
                                "The tempo at beat 0 is required and cannot be deleted.");
+
+    if (index >= edit.tempoSequence.getNumTempos())
+        return Result::failure(id, "pointMissing", "No tempo point at index " + juce::String(index) + ".");
 
     auto* tempo = edit.tempoSequence.getTempo(index);
     if (tempo == nullptr)
@@ -528,6 +539,14 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
         if (inserted == nullptr)
             return Result::failure(id, "insertFailed", "The engine refused the time signature change.");
 
+        // The engine rounds to its own beat grid; make sure it did not land on
+        // a neighbouring point, otherwise undo the insert instead of editing it.
+        if (std::abs(inserted->getStartBeat().inBeats() - snappedBeat) > kBeatEpsilon) {
+            edit.getUndoManager().undoCurrentTransactionOnly();
+            return Result::failure(id, "insertFailed",
+                                   "The engine snapped the time signature change to a different beat.");
+        }
+
         inserted->numerator = clampedNumerator;
         inserted->denominator = denominator;
     }
@@ -549,6 +568,9 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
 TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, int numerator, int denominator)
 {
     const juce::String id("kantus.timeSignature.set");
+
+    if (index < 0 || index >= edit.tempoSequence.getNumTimeSigs())
+        return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
 
     auto* sig = edit.tempoSequence.getTimeSig(index);
     if (sig == nullptr)
@@ -582,6 +604,9 @@ TempoMapController::Result TempoMapController::moveSignaturePoint(int index, dou
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
                                "The time signature at beat 0 stays at beat 0. Edit its value instead.");
+
+    if (index >= edit.tempoSequence.getNumTimeSigs())
+        return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
 
     auto* sig = edit.tempoSequence.getTimeSig(index);
     if (sig == nullptr)
@@ -626,6 +651,9 @@ TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
     if (index <= 0)
         return Result::failure(id, "firstPointLocked",
                                "The time signature at beat 0 is required and cannot be deleted.");
+
+    if (index >= edit.tempoSequence.getNumTimeSigs())
+        return Result::failure(id, "pointMissing", "No time signature point at index " + juce::String(index) + ".");
 
     auto* sig = edit.tempoSequence.getTimeSig(index);
     if (sig == nullptr)
@@ -713,12 +741,17 @@ TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
 
     auto getNumber = [&args](const juce::String& name, bool& found) {
         const juce::var value = args.getProperty(name, juce::var());
-        found = !value.isVoid();
-        return static_cast<double>(value);
+        found = value.isDouble() || value.isInt() || value.isInt64();
+        return found ? static_cast<double>(value) : 0.0;
     };
 
     auto getInt = [&args](const juce::String& name) {
         return static_cast<int>(static_cast<double>(args.getProperty(name, juce::var())));
+    };
+
+    auto isNumeric = [&args](const juce::String& name) {
+        const juce::var value = args.getProperty(name, juce::var());
+        return value.isDouble() || value.isInt() || value.isInt64();
     };
 
     auto missing = [&commandId](const juce::String& name) {
@@ -726,88 +759,93 @@ TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
                                                             + " requires the argument " + name + ".");
     };
 
+    auto invalid = [&commandId](const juce::String& name) {
+        return Result::failure(commandId, "invalidArgument", "Command " + commandId
+                                                            + " requires a numeric " + name + " argument.");
+    };
+
     TempoMapController controller(edit);
 
-    if (commandId == "kantus.tempo.add") {
-        bool hasBeat = false;
-        bool hasBpm = false;
-        const double beat = getNumber("beat", hasBeat);
-        const double bpm = getNumber("bpm", hasBpm);
-        if (!hasBeat)
-            return missing("beat");
-        if (!hasBpm)
-            return missing("bpm");
+    auto require = [&](const juce::String& name) -> std::optional<Result> {
+        if (args.getProperty(name, juce::var()).isVoid())
+            return missing(name);
+        if (!isNumeric(name))
+            return invalid(name);
+        return std::nullopt;
+    };
 
-        bool hasCurve = false;
-        const double curve = getNumber("curve", hasCurve);
-        return controller.setTempoAtBeat(beat, bpm, hasCurve ? static_cast<float>(curve) : kStepCurve);
+    auto numberArg = [&](const juce::String& name) {
+        bool found = false;
+        return getNumber(name, found);
+    };
+
+    if (commandId == "kantus.tempo.add") {
+        if (auto failure = require("beat"))
+            return *failure;
+        if (auto failure = require("bpm"))
+            return *failure;
+
+        const bool hasCurve = isNumeric("curve");
+        const float curve = hasCurve ? static_cast<float>(numberArg("curve")) : kStepCurve;
+        return controller.setTempoAtBeat(numberArg("beat"), numberArg("bpm"), curve);
     }
 
     if (commandId == "kantus.tempo.setBpm") {
-        const juce::var indexVar = args.getProperty("index", juce::var());
-        if (indexVar.isVoid())
-            return missing("index");
-        const juce::var bpmVar = args.getProperty("bpm", juce::var());
-        if (bpmVar.isVoid())
-            return missing("bpm");
+        if (auto failure = require("index"))
+            return *failure;
+        if (auto failure = require("bpm"))
+            return *failure;
 
-        const double bpm = static_cast<double>(bpmVar);
-        const juce::var curveVar = args.getProperty("curve", juce::var());
-        const float curve = curveVar.isVoid() ? kStepCurve : static_cast<float>(static_cast<double>(curveVar));
-        return controller.setTempoAtIndex(getInt("index"), bpm, curve);
+        const bool hasCurve = isNumeric("curve");
+        const float curve = hasCurve ? static_cast<float>(numberArg("curve")) : kStepCurve;
+        return controller.setTempoAtIndex(getInt("index"), numberArg("bpm"), curve);
     }
 
     if (commandId == "kantus.tempo.move") {
-        bool hasBeat = false;
-        const double beat = getNumber("beat", hasBeat);
-        if (!hasBeat)
-            return missing("beat");
-        if (args.getProperty("index", juce::var()).isVoid())
-            return missing("index");
-        return controller.moveTempoPoint(getInt("index"), beat);
+        if (auto failure = require("index"))
+            return *failure;
+        if (auto failure = require("beat"))
+            return *failure;
+        return controller.moveTempoPoint(getInt("index"), numberArg("beat"));
     }
 
     if (commandId == "kantus.tempo.remove") {
-        if (args.getProperty("index", juce::var()).isVoid())
-            return missing("index");
+        if (auto failure = require("index"))
+            return *failure;
         return controller.removeTempoPoint(getInt("index"));
     }
 
     if (commandId == "kantus.timeSignature.add") {
-        bool hasBeat = false;
-        const double beat = getNumber("beat", hasBeat);
-        if (!hasBeat)
-            return missing("beat");
-        if (args.getProperty("numerator", juce::var()).isVoid())
-            return missing("numerator");
-        if (args.getProperty("denominator", juce::var()).isVoid())
-            return missing("denominator");
-        return controller.setSignatureAtBeat(beat, getInt("numerator"), getInt("denominator"));
+        if (auto failure = require("beat"))
+            return *failure;
+        if (auto failure = require("numerator"))
+            return *failure;
+        if (auto failure = require("denominator"))
+            return *failure;
+        return controller.setSignatureAtBeat(numberArg("beat"), getInt("numerator"), getInt("denominator"));
     }
 
     if (commandId == "kantus.timeSignature.set") {
-        if (args.getProperty("index", juce::var()).isVoid())
-            return missing("index");
-        if (args.getProperty("numerator", juce::var()).isVoid())
-            return missing("numerator");
-        if (args.getProperty("denominator", juce::var()).isVoid())
-            return missing("denominator");
+        if (auto failure = require("index"))
+            return *failure;
+        if (auto failure = require("numerator"))
+            return *failure;
+        if (auto failure = require("denominator"))
+            return *failure;
         return controller.setSignatureAtIndex(getInt("index"), getInt("numerator"), getInt("denominator"));
     }
 
     if (commandId == "kantus.timeSignature.move") {
-        bool hasBeat = false;
-        const double beat = getNumber("beat", hasBeat);
-        if (!hasBeat)
-            return missing("beat");
-        if (args.getProperty("index", juce::var()).isVoid())
-            return missing("index");
-        return controller.moveSignaturePoint(getInt("index"), beat);
+        if (auto failure = require("index"))
+            return *failure;
+        if (auto failure = require("beat"))
+            return *failure;
+        return controller.moveSignaturePoint(getInt("index"), numberArg("beat"));
     }
 
     // kantus.timeSignature.remove
-    if (args.getProperty("index", juce::var()).isVoid())
-        return missing("index");
+    if (auto failure = require("index"))
+        return *failure;
     return controller.removeSignaturePoint(getInt("index"));
 }
 

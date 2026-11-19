@@ -317,6 +317,12 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
                   && map.getSignatureAtBeat(0.0).denominator == 8
                   && nearTime(fixture.get().tempoSequence.toTime(te::BeatPosition::fromBeats(7.0)).inSeconds(),
                               1.75));
+
+        // Snap and grid inside the 6/8 region (bars 5 and 6 span beats 24 to 36).
+        check("OddMeters: grid ticks and bar snap follow 6/8",
+              nearBeat(tempoGrid::snapToBar(fixture.get().tempoSequence, 25.0), 24.0)
+                  && nearBeat(tempoGrid::snapToBar(fixture.get().tempoSequence, 29.0), 30.0)
+                  && tempoGrid::buildTicks(fixture.get().tempoSequence, 24.0, 30.0, 1.0).size() == 6);
     }
 
     //==========================================================================
@@ -517,6 +523,15 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
               wavOk && audioClip != nullptr
                   && nearTime(audioStartSeconds, timeOfBar10.inSeconds()));
 
+        // Undo must put both the map and the clips back in one step.
+        edit.undo();
+        const bool undoRestores = midiClip != nullptr
+                                  && nearTime(midiClip->getPosition().getStart().inSeconds(),
+                                              timeOfBar20.inSeconds())
+                                  && near(map.getBpmAtBeat(0.0), 120.0, 0.001);
+        edit.redo();
+        check("Musical: undo restores the tempo and the MIDI clip time together", undoRestores);
+
         // Flagged audio (auto tempo) follows beats instead.
         const auto timeOfBeat40 = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(40.0));
         auto flaggedClip = wavOk ? track.insertWaveClip("Loop",
@@ -545,6 +560,42 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
                   && nearTime(audioStartAfterSecondChange, timeOfBar10.inSeconds()));
 
         wav.deleteFile();
+    }
+
+    //==========================================================================
+    // A tempo change that lands after the clips behaves the same way
+    {
+        Fixture fixture(engine);
+        auto& edit = fixture.get();
+        auto& track = *te::getAudioTracks(edit).getFirst();
+
+        TempoMapController map(edit);
+        const int bar17Beat = static_cast<int>(map.getBeatForBarNumber(17));
+        const auto sig = map.setSignatureAtBeat(static_cast<double>(bar17Beat), 3, 4);
+
+        const auto midiTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(76.0));
+        auto midiClip = track.insertMIDIClip("Chords",
+                                             { midiTime, midiTime + te::TimeDuration::fromSeconds(2.0) },
+                                             nullptr);
+
+        const double timeBefore = midiClip != nullptr ? midiClip->getPosition().getStart().inSeconds() : -1.0;
+
+        edit.getUndoManager().clearUndoHistory();
+        const auto result = map.setTempoAtBeat(static_cast<double>(bar17Beat), 60.0);
+
+        const double beatAfter = midiClip != nullptr
+                                     ? edit.tempoSequence.toBeats(midiClip->getPosition().getStart()).inBeats()
+                                     : -1.0;
+        const double timeAfter = midiClip != nullptr ? midiClip->getPosition().getStart().inSeconds() : -1.0;
+
+        check("Musical: a mid song tempo change shifts MIDI time but keeps its beat",
+              sig.ok && result.ok && midiClip != nullptr
+                  && near(beatAfter, 76.0, 0.01)
+                  && timeAfter > timeBefore + 1.0);
+
+        check("Musical: bar numbers after a mid song change stay sequential",
+              map.getBarNumberForBeat(76.0) == 21
+                  && nearBeat(map.getBeatForBarNumber(21), 76.0));
     }
 
     //==========================================================================
@@ -823,6 +874,23 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
         check("Commands: missing arguments and unknown ids are rejected",
               !missing.ok && missing.errorCode == "missingArgument"
                   && !unknown.ok && unknown.errorCode == "unknownCommand");
+
+        juce::DynamicObject::Ptr stringArgs(new juce::DynamicObject());
+        stringArgs->setProperty("beat", "middle");
+        stringArgs->setProperty("bpm", 100.0);
+        const auto notNumeric = TempoMapController::applyCommand(edit, "kantus.tempo.add",
+                                                                juce::var(stringArgs.get()));
+
+        juce::DynamicObject::Ptr indexArgs(new juce::DynamicObject());
+        indexArgs->setProperty("index", 99);
+        indexArgs->setProperty("bpm", 100.0);
+        const auto badIndex = TempoMapController::applyCommand(edit, "kantus.tempo.setBpm",
+                                                               juce::var(indexArgs.get()));
+
+        check("Commands: non numeric arguments and out of range indices are rejected",
+              !notNumeric.ok && notNumeric.errorCode == "invalidArgument"
+                  && !badIndex.ok && badIndex.errorCode == "pointMissing"
+                  && map.getNumTempoPoints() == 2);
 
         const auto description = TempoMapController::describeCommands();
         const auto commands = description.getProperty("commands", juce::var());
