@@ -356,6 +356,12 @@ bool PluginHostManager::isSafetyLimiter(const te::Plugin& plugin)
 
 void PluginHostManager::tagSafetyLimiter(te::Plugin& plugin, juce::UndoManager* um)
 {
+    // Exactly one plugin owns the safety limiter role.
+    for (auto* other : plugin.edit.getMasterPluginList().getPlugins()) {
+        if (other != nullptr && other != &plugin && isSafetyLimiter(*other))
+            other->state.removeProperty(getRoleProperty(), nullptr);
+    }
+
     plugin.state.setProperty(getRoleProperty(), getSafetyLimiterRole(), um);
 }
 

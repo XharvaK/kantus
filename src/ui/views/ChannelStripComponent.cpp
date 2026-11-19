@@ -3,6 +3,7 @@
 #include "ui/KantusKnob.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
@@ -1955,12 +1956,16 @@ void ChannelStripComponent::showAddFxMenu()
     menu.addItem(10, existingEq != nullptr ? "Channel EQ (Open)" : "Channel EQ", true, existingEq != nullptr);
     menu.addItem(11, existingDyn != nullptr ? "Compressor / Gate (Open)" : "Compressor / Gate", true, existingDyn != nullptr);
     menu.addItem(12, existingUtil != nullptr ? "Utility & Tuner (Open)" : "Utility & Tuner", true, existingUtil != nullptr);
+    if (masterStrip)
+        menu.addItem(13, "Master Limiter", true, false);
 
     if (existingEq != nullptr || existingDyn != nullptr || existingUtil != nullptr) {
         juce::PopupMenu anotherMenu;
         anotherMenu.addItem(20, "Channel EQ");
         anotherMenu.addItem(21, "Compressor / Gate");
         anotherMenu.addItem(22, "Utility & Tuner");
+        if (masterStrip)
+            anotherMenu.addItem(23, "Master Limiter");
         menu.addSubMenu("Add Another...", anotherMenu);
     }
 
@@ -2052,6 +2057,8 @@ void ChannelStripComponent::showAddFxMenu()
                                insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
                            else if (result == 12 || result == 22)
                                insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
+                           else if (result == 13 || result == 23)
+                               insertBuiltIn(MasterLimiterPlugin::xmlTypeName);
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                if (safeThis->masterStrip) {
@@ -2060,6 +2067,11 @@ void ChannelStripComponent::showAddFxMenu()
                                    inserted = safeThis->pluginHost.insertVst3OnTrack(
                                        *safeTrack, desc, safeThis->getPreFaderInsertIndex()).get();
                                }
+                           }
+
+                           if (inserted != nullptr && safeThis->masterStrip
+                               && dynamic_cast<MasterLimiterPlugin*>(inserted) != nullptr) {
+                               PluginHostManager::tagSafetyLimiter(*inserted);
                            }
 
                            safeThis->refreshFromTrack();
