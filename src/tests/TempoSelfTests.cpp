@@ -326,6 +326,38 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
     }
 
     //==========================================================================
+    // A meter change inside a bar keeps the running bar on the old grid
+    {
+        Fixture fixture(engine);
+        auto& edit = fixture.get();
+        TempoMapController map(edit);
+
+        const auto result = map.setSignatureAtBeat(66.0, 3, 4);
+
+        const auto bars = tempoGrid::buildBars(edit.tempoSequence, 64.0, 71.0);
+        const bool splitBar = bars.size() >= 2
+                              && nearBeat(bars[0].startBeat, 64.0)
+                              && nearBeat(bars[0].endBeat, 68.0)
+                              && bars[0].numerator == 4
+                              && bars[0].truncated
+                              && nearBeat(bars[1].startBeat, 68.0)
+                              && bars[1].numerator == 3
+                              && !bars[1].truncated;
+
+        check("MidBar: a 3/4 change inside bar 17 lets bar 17 finish at 68",
+              result.ok && splitBar);
+
+        const auto engineBars = edit.tempoSequence.toBarsAndBeats(
+            edit.tempoSequence.toTime(te::BeatPosition::fromBeats(68.0)));
+
+        check("MidBar: bar numbers agree with the engine section maths",
+              tempoGrid::barNumberForBeat(edit.tempoSequence, 66.0) == 17
+                  && tempoGrid::barNumberForBeat(edit.tempoSequence, 68.0) == 18
+                  && engineBars.bars == 17
+                  && nearBeat(tempoGrid::snapToBar(edit.tempoSequence, 66.5), 68.0));
+    }
+
+    //==========================================================================
     // Editing rules: merge, reject, first point lock
     {
         Fixture fixture(engine);

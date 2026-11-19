@@ -161,6 +161,12 @@ std::vector<BarInfo> buildBars(const te::TempoSequence& sequence, double fromBea
     const auto segments = buildSegments(sequence);
     const auto start = barPositionForBeat(segments, fromBeat);
 
+    // Signature starts, used to flag a bar whose meter changes inside it.
+    std::vector<double> signatureBeats;
+    signatureBeats.reserve(segments.size());
+    for (const auto& segment : segments)
+        signatureBeats.push_back(segment.startBeat);
+
     BarInfo current;
     current.startBeat = start.startBeat;
     current.barNumber = start.barNumber;
@@ -173,6 +179,10 @@ std::vector<BarInfo> buildBars(const te::TempoSequence& sequence, double fromBea
     while (static_cast<int>(bars.size()) < maxBars && current.startBeat < toBeat) {
         BarInfo bar = current;
         bar.truncated = false;
+        for (double signatureBeat : signatureBeats)
+            if (signatureBeat > bar.startBeat + kBeatEpsilon && signatureBeat < bar.endBeat - kBeatEpsilon)
+                bar.truncated = true;
+
         bars.push_back(bar);
 
         const double nextStart = bar.endBeat;
