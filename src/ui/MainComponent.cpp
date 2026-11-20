@@ -10,6 +10,7 @@
 #include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
+#include "engine/ExportController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
@@ -914,6 +915,8 @@ void MainComponent::showAboutWindow()
 
 void MainComponent::setupControls()
 {
+    rebuildLibraryRows();
+
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
@@ -1312,14 +1315,78 @@ void MainComponent::selectTrack(int trackIndex)
 
 void MainComponent::applyLibraryPatch(int patchIndex)
 {
-    selectedPatchIndex = std::clamp(patchIndex, 0, kNumLibraryPatches - 1);
+    if (libraryRows.empty())
+        return;
+
+    const int rowIndex = juce::jlimit(0, static_cast<int>(libraryRows.size()) - 1, patchIndex);
+    selectedPatchIndex = rowIndex;
+    applyLibraryRow(libraryRows[static_cast<std::size_t>(rowIndex)]);
+}
+
+juce::File MainComponent::getContentRoot() const
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+        .getChildFile("Kantus")
+        .getChildFile("Content");
+}
+
+void MainComponent::rebuildLibraryRows()
+{
+    libraryRows.clear();
+
+    const auto& catalog = getLibraryPatchCatalog();
+    for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
+        LibraryRow row;
+        row.name = catalog[static_cast<std::size_t>(i)].name;
+        row.isInstrument = catalog[static_cast<std::size_t>(i)].isInstrument;
+        if (i <= 2) {
+            row.vocalChainIndex = i;
+            row.subtitle = "Vocal chain";
+        } else {
+            row.starterPreset = catalog[static_cast<std::size_t>(i)].starterPreset;
+            row.subtitle = "Starter instrument";
+        }
+        libraryRows.push_back(std::move(row));
+    }
+
+    contentRoot = getContentRoot();
+    const auto manifestFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                                  .getChildFile("Kantus")
+                                  .getChildFile("library.json");
+
+    if (!manifestFile.existsAsFile()) {
+        libraryManifest.scanContentRoot(contentRoot);
+        libraryManifest.saveToFile(manifestFile);
+    } else if (!libraryManifest.loadFromFile(manifestFile)) {
+        libraryManifest.scanContentRoot(contentRoot);
+    }
+
+    for (const auto& item : libraryManifest.items()) {
+        LibraryRow row;
+        row.name = item.name;
+        row.subtitle = item.category;
+        row.manifestId = item.id;
+        row.pluginId = item.pluginId;
+        row.filePath = contentRoot.getChildFile(item.relativePath).getFullPathName();
+        row.missing = item.relativePath.isNotEmpty() && !juce::File(row.filePath).exists();
+        row.isInstrument = item.kind == LibraryItemKind::instrument
+                           || item.kind == LibraryItemKind::drumKit;
+        libraryRows.push_back(std::move(row));
+    }
+
+    if (selectedPatchIndex >= static_cast<int>(libraryRows.size()))
+        selectedPatchIndex = 0;
+}
+
+void MainComponent::applyLibraryRow(const LibraryRow& row)
+{
     auto* track = getTrackAt(selectedTrackIndex);
     if (track == nullptr)
         return;
 
     auto& host = session.getPluginHostManager();
 
-    if (selectedPatchIndex <= 2) {
+    if (row.vocalChainIndex >= 0) {
         // Vocal audio chain patches
         auto* eq = track->pluginList.findFirstPluginOfType<ChannelEqPlugin>();
         if (eq == nullptr) {
@@ -1337,7 +1404,8 @@ void MainComponent::applyLibraryPatch(int patchIndex)
             ChannelEqPlugin::Band lowCut;
             lowCut.enabled = true;
             lowCut.type = ChannelEqPlugin::LowCut;
-            lowCut.freqHz = (selectedPatchIndex == 0) ? 95.0f : (selectedPatchIndex == 1 ? 75.0f : 110.0f);
+            lowCut.freqHz = (row.vocalChainIndex == 0) ? 95.0f
+                                                      : (row.vocalChainIndex == 1 ? 75.0f : 110.0f);
             lowCut.q = 0.707f;
             eq->setBand(0, lowCut);
 
@@ -1345,20 +1413,20 @@ void MainComponent::applyLibraryPatch(int patchIndex)
             air.enabled = true;
             air.type = ChannelEqPlugin::HighShelf;
             air.freqHz = 9500.0f;
-            air.gainDb = (selectedPatchIndex == 0) ? 3.2f : (selectedPatchIndex == 1 ? 1.4f : 0.8f);
+            air.gainDb = (row.vocalChainIndex == 0) ? 3.2f
+                                                   : (row.vocalChainIndex == 1 ? 1.4f : 0.8f);
             air.q = 0.707f;
             eq->setBand(7, air);
         }
 
         if (dyn != nullptr) {
-            dyn->setGateEnabled(selectedPatchIndex == 2);
+            dyn->setGateEnabled(row.vocalChainIndex == 2);
             dyn->setCompEnabled(true);
-            dyn->setThresholdDb(selectedPatchIndex == 2 ? -22.0f : -18.0f);
-            dyn->setRatio(selectedPatchIndex == 2 ? 4.0f : 3.0f);
+            dyn->setThresholdDb(row.vocalChainIndex == 2 ? -22.0f : -18.0f);
+            dyn->setRatio(row.vocalChainIndex == 2 ? 4.0f : 3.0f);
             dyn->setLimiterEnabled(true);
         }
-    } else {
-        // MIDI Instrument patches
+    } else if (row.starterPreset >= 0) {
         auto* starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
         if (starter == nullptr) {
             if (auto p = host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0))
@@ -1366,12 +1434,37 @@ void MainComponent::applyLibraryPatch(int patchIndex)
         }
         if (starter != nullptr) {
             starter->clearSfz();
-            const auto& catalog = getLibraryPatchCatalog();
-            const int preset = (selectedPatchIndex >= 0
-                                && selectedPatchIndex < static_cast<int>(catalog.size()))
-                                   ? catalog[static_cast<std::size_t>(selectedPatchIndex)].starterPreset
-                                   : 1;
-            starter->setPreset(preset);
+            starter->setPreset(row.starterPreset);
+        }
+    } else if (row.missing) {
+        noteDialogRequest("library.missing." + row.manifestId);
+    } else {
+        const juce::File file(row.filePath);
+        const auto ext = file.getFileExtension().toLowerCase();
+
+        if (ext == ".sfz") {
+            auto* starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+            if (starter == nullptr) {
+                if (auto p = host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0))
+                    starter = dynamic_cast<StarterInstrumentPlugin*>(p.get());
+            }
+            if (starter == nullptr || !starter->loadSfzFile(file))
+                noteDialogRequest("library.sfzFailed." + row.manifestId);
+        } else if (ext == ".mid" || ext == ".midi") {
+            juce::String error;
+            if (!ExportController::importMidi(session.getEdit(), *track, file,
+                                              session.getEdit().tempoSequence.toBeats(
+                                                  session.getEdit().getTransport().getPosition()).inBeats(),
+                                              &error))
+                noteDialogRequest("library.midiFailed." + row.manifestId);
+        } else if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
+                   || ext == ".mp3" || ext == ".ogg") {
+            const double beat = session.getEdit().tempoSequence.toBeats(
+                session.getEdit().getTransport().getPosition()).inBeats();
+            if (session.getProjectController().importAudioFile(*track, file, beat) == nullptr)
+                noteDialogRequest("library.audioFailed." + row.manifestId);
+        } else if (row.pluginId.isNotEmpty()) {
+            noteDialogRequest("library.pluginRequired." + row.manifestId);
         }
     }
 
@@ -1384,9 +1477,10 @@ void MainComponent::updateLibraryFilter()
     const auto query = librarySearch.getText().trim().toLowerCase();
     visibleLibraryPatches.clear();
 
-    for (int i = 0; i < kNumLibraryPatches; ++i) {
-        const juce::String name(getLibraryPatchCatalog()[static_cast<std::size_t>(i)].name);
-        if (query.isEmpty() || name.toLowerCase().contains(query))
+    for (int i = 0; i < static_cast<int>(libraryRows.size()); ++i) {
+        const auto& row = libraryRows[static_cast<std::size_t>(i)];
+        const juce::String haystack = (row.name + " " + row.subtitle).toLowerCase();
+        if (query.isEmpty() || haystack.contains(query))
             visibleLibraryPatches.push_back(i);
     }
 
@@ -2449,8 +2543,8 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     if (showLibrary && libraryBounds.contains(pos)) {
-        for (int i = 0; i < kNumLibraryPatches; ++i) {
-            if (libraryPatchRowBounds[static_cast<std::size_t>(i)].contains(pos)) {
+        for (int i = 0; i < static_cast<int>(libraryRowBounds.size()); ++i) {
+            if (libraryRowBounds[static_cast<std::size_t>(i)].contains(pos)) {
                 applyLibraryPatch(i);
                 return;
             }
@@ -2550,14 +2644,13 @@ void MainComponent::resized()
         libInner.removeFromTop(px(norma::core::font::lineHeight::xs)
                                + px(norma::core::space::s4));
 
-        for (auto& row : libraryPatchRowBounds)
-            row = {};
+        libraryRowBounds.assign(libraryRows.size(), {});
 
         for (int visibleIndex = 0; visibleIndex < static_cast<int>(visibleLibraryPatches.size()); ++visibleIndex) {
             if (libInner.getHeight() < rowH)
                 break;
             const int patchIndex = visibleLibraryPatches[static_cast<std::size_t>(visibleIndex)];
-            libraryPatchRowBounds[static_cast<std::size_t>(patchIndex)] = libInner.removeFromTop(rowH);
+            libraryRowBounds[static_cast<std::size_t>(patchIndex)] = libInner.removeFromTop(rowH);
         }
 
         if (visibleLibraryPatches.empty()) {
@@ -2575,8 +2668,7 @@ void MainComponent::resized()
         libraryBounds = {};
         librarySearchBounds = {};
         clearSearchBtn.setBounds({});
-        for (auto& row : libraryPatchRowBounds)
-            row = {};
+        libraryRowBounds.clear();
     }
 
     // Leading collapsible Inspector pane (224 px contract, dual ChannelStripComponent)
@@ -3334,9 +3426,10 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
     const int visibleCount = static_cast<int>(visibleLibraryPatches.size());
-    const juce::String countText = (visibleCount == kNumLibraryPatches)
-                                       ? juce::String(kNumLibraryPatches) + " patches"
-                                       : juce::String(visibleCount) + " of " + juce::String(kNumLibraryPatches);
+    const int totalCount = static_cast<int>(libraryRows.size());
+    const juce::String countText = (visibleCount == totalCount)
+                                       ? juce::String(totalCount) + " patches"
+                                       : juce::String(visibleCount) + " of " + juce::String(totalCount);
     g.drawText(countText, header, juce::Justification::centredRight);
 
     inner.removeFromTop(px(norma::core::space::s6));
@@ -3387,9 +3480,15 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     }
 
     for (int patchIndex : visibleLibraryPatches) {
-        const auto row = libraryPatchRowBounds[static_cast<std::size_t>(patchIndex)];
+        if (patchIndex < 0 || patchIndex >= static_cast<int>(libraryRowBounds.size())
+            || patchIndex >= static_cast<int>(libraryRows.size()))
+            continue;
+
+        const auto row = libraryRowBounds[static_cast<std::size_t>(patchIndex)];
         if (row.isEmpty())
             continue;
+
+        const auto& libraryRow = libraryRows[static_cast<std::size_t>(patchIndex)];
 
         const bool isSel = (patchIndex == selectedPatchIndex);
         if (isSel) {
@@ -3410,20 +3509,22 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        const bool patchIsInstrument = getLibraryPatchCatalog()[static_cast<std::size_t>(patchIndex)].isInstrument;
+        const bool patchIsInstrument = libraryRow.isInstrument;
         g.setColour(NormaLookAndFeel::colour(patchIsInstrument ? d.track_midi : d.track_audio));
         g.fillEllipse(dotRect);
 
         g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText(getLibraryPatchCatalog()[static_cast<std::size_t>(patchIndex)].name,
-                         row.reduced(px(norma::core::space::s20), 0),
+        g.drawFittedText(libraryRow.name,
+                         row.reduced(px(norma::core::space::s20), 0)
+                             .withTrimmedRight(px(norma::core::space::s48)),
                          juce::Justification::centredLeft,
                          1);
 
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setColour(NormaLookAndFeel::colour(libraryRow.missing ? d.meterClip : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(patchIsInstrument ? "INST" : "AUDIO",
+        g.drawText(libraryRow.missing ? "MISSING"
+                                      : (patchIsInstrument ? "INST" : "AUDIO"),
                    row.reduced(px(norma::core::space::s8), 0),
                    juce::Justification::centredRight);
     }

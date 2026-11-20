@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioSession.h"
+#include "engine/LibraryManifest.h"
 #include "engine/SessionSafety.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
@@ -127,7 +128,17 @@ private:
     enum class BottomTab { mixer, editor };
     enum class LcdEditTarget { none, tempo, signature };
 
-    static constexpr int kNumLibraryPatches = 5;
+    struct LibraryRow {
+        juce::String name;
+        juce::String subtitle;
+        juce::String manifestId;
+        juce::String filePath;
+        juce::String pluginId;
+        int vocalChainIndex = -1;
+        int starterPreset = -1;
+        bool isInstrument = false;
+        bool missing = false;
+    };
 
     void setupControls();
     void setupSubViews();
@@ -136,6 +147,9 @@ private:
     void updatePaneButtonStates();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
+    void rebuildLibraryRows();
+    void applyLibraryRow(const LibraryRow& row);
+    juce::File getContentRoot() const;
     void updateLibraryFilter();
     void focusLibrarySearch();
     te::AudioTrack* getTrackAt(int trackIndex) const;
@@ -204,8 +218,11 @@ private:
     std::vector<ControlBarModel::LcdField> lcdFields;
     juce::Rectangle<int> libraryBounds;
     juce::Rectangle<int> librarySearchBounds;
-    std::array<juce::Rectangle<int>, kNumLibraryPatches> libraryPatchRowBounds {};
+    std::vector<juce::Rectangle<int>> libraryRowBounds;
+    std::vector<LibraryRow> libraryRows;
     std::vector<int> visibleLibraryPatches;
+    LibraryManifest libraryManifest;
+    juce::File contentRoot;
     juce::Rectangle<int> inspectorBounds;
     juce::Rectangle<int> bottomPaneBounds;
     juce::Rectangle<int> arrangeBounds;
