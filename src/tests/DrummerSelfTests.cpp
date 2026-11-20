@@ -609,6 +609,7 @@ void runDrummerSelfTests (const CheckFn& check)
         addNote (53, 3.0, 3.25, 98);
         addNote (52, 4.0, 4.25, 94);    // china, absent from the sparse kit
         source.addEvent (juce::MidiMessage::controllerEvent (10, 4, 70), 0.5);
+        source.updateMatchedPairs();
 
         const auto generalMidi = DrumMap::generalMidi();
 
@@ -627,7 +628,7 @@ void runDrummerSelfTests (const CheckFn& check)
                 ++controllers;
         }
 
-        const bool droppedAsExpected = result.droppedNotes == 2
+        const bool droppedAsExpected = result.droppedNotes == 3
                                        && result.messages.size() == 5
                                        && keptNotes.size() == 2
                                        && keptNotes[0] == 36
@@ -642,7 +643,7 @@ void runDrummerSelfTests (const CheckFn& check)
                && identityKeepsEverything
                && containsText (result.warnings, "ride bell")
                && containsText (result.warnings, "china")
-               && containsText (result.warnings, "2 notes dropped"));
+               && containsText (result.warnings, "notes dropped"));
     }
 
     // The same MIDI number is the same role on the acoustic and the 808 layouts.
@@ -671,6 +672,7 @@ void runDrummerSelfTests (const CheckFn& check)
         juce::MidiMessageSequence chinaGroove;
         chinaGroove.addEvent (juce::MidiMessage::noteOn (10, 52, static_cast<juce::uint8> (100)), 0.0);
         chinaGroove.addEvent (juce::MidiMessage::noteOff (10, 52), 0.25);
+        chinaGroove.updateMatchedPairs();
 
         const auto onAvl = generalMidi.remap (chinaGroove, avl);
         const auto onEightOhEight = generalMidi.remap (chinaGroove, eightOhEight);

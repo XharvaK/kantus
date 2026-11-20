@@ -90,6 +90,8 @@ juce_add_gui_app(Kantus
 target_sources(Kantus
     PRIVATE
         src/app/Main.cpp
+        src/app/Vst3ScanWorkerMain.h
+        src/app/Vst3ScanWorkerMain.cpp
         src/dsp/ChannelEqProcessor.h
         src/dsp/ChannelEqProcessor.cpp
         src/dsp/ChannelDynamicsProcessor.h
@@ -126,6 +128,12 @@ target_sources(Kantus
         src/engine/MarkerController.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
+        src/engine/PluginScanWorker.h
+        src/engine/PluginScanWorker.cpp
+        src/engine/LibraryManifest.h
+        src/engine/LibraryManifest.cpp
+        src/engine/BuiltInEffectPresets.h
+        src/engine/BuiltInEffectPresets.cpp
         src/engine/ProjectController.h
         src/engine/ProjectController.cpp
         src/engine/PunchController.h
@@ -194,6 +202,16 @@ target_sources(Kantus
         src/tests/ControlBarSelfTests.cpp
         src/tests/M2SelfTests.h
         src/tests/M2SelfTests.cpp
+        src/engine/DrumMap.h
+        src/engine/DrumMap.cpp
+        src/engine/DrummerGenerator.h
+        src/engine/DrummerGenerator.cpp
+        src/tests/DrummerSelfTests.h
+        src/tests/DrummerSelfTests.cpp
+        src/tests/ScannerSelfTests.h
+        src/tests/ScannerSelfTests.cpp
+        src/tests/LibrarySelfTests.h
+        src/tests/LibrarySelfTests.cpp
 )
 
 target_include_directories(Kantus

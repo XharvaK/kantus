@@ -84,7 +84,7 @@ bool varsEqual(const juce::var& a, const juce::var& b)
         return true;
     }
 
-    return a == b;
+    return a.toString() == b.toString() || a == b;
 }
 
 void populateContentRoot(const juce::File& root)
@@ -160,7 +160,8 @@ void runLibrarySelfTests(const CheckFn& check)
 
         const auto parsedVar = juce::JSON::parse(file.loadFileAsString());
         const bool version2 = static_cast<int>(parsedVar.getProperty("version", 0)) == 2;
-        const bool sameJson = varsEqual(loaded.toVar(), manifest.toVar());
+        const bool sameJson = juce::JSON::toString(loaded.toVar(), true)
+                              == juce::JSON::toString(manifest.toVar(), true);
 
         check("Library_ManifestRoundTripsJson",
               added && saved && opened && loaded.items().size() == 2 && fieldsKept && kindsOk

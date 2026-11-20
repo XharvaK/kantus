@@ -327,6 +327,7 @@ struct FillSpan
     double start = 0.0;
     double length = 0.0;
     bool heavy = false;
+    bool phraseEnd = true;
 };
 
 void appendControllerHit (std::vector<RawHit>& hits, double beat, int value)
@@ -601,7 +602,7 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request)
     const bool heavy = request.fills > 0.66;
     const int phraseBars = 4;
 
-    auto addSpan = [&spans, barLength, step, heavy] (int bar, double length)
+    auto addSpan = [&spans, barLength, step, heavy] (int bar, double length, bool phraseEnd)
     {
         const double snapped = std::max (step, std::floor (length / step + 1e-6) * step);
         const double safeLength = std::min (snapped, barLength - step * 0.5);
@@ -613,17 +614,18 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request)
         span.start = static_cast<double> (bar + 1) * barLength - safeLength;
         span.length = safeLength;
         span.heavy = heavy;
+        span.phraseEnd = phraseEnd;
         spans.push_back (span);
     };
 
     for (int phraseStart = 0; phraseStart < request.bars; phraseStart += phraseBars)
     {
         const int lastBar = std::min (phraseStart + phraseBars - 1, request.bars - 1);
-        addSpan (lastBar, endFillBeats);
+        addSpan (lastBar, endFillBeats, true);
 
         // Mid-phrase pickup, shorter and lighter than the phrase-end fill.
         if (request.fills > 0.33 && lastBar - phraseStart >= 3)
-            addSpan (phraseStart + 1, endFillBeats * midFactor);
+            addSpan (phraseStart + 1, endFillBeats * midFactor, false);
     }
 
     return spans;
@@ -696,6 +698,10 @@ void appendFillNotes (std::vector<RawHit>& hits,
 
         if (i == count - 1)
             hit.velocity += span.heavy ? 10 : 5;
+
+        // Mid-phrase pickups stay lighter than the phrase-end fill.
+        if (!span.phraseEnd)
+            hit.velocity -= 6;
 
         hit.velocityBand = 0;
         hit.articulation = articulation;

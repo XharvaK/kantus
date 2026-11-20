@@ -71,6 +71,10 @@ struct DrummerRequest
     fields in the request cover the cymbals and hats. Translate the result onto a
     kit with DrumMap::remap().
 
+    Half Time and Double Time scale the skeleton and the hat subdivision. The bar
+    count is the output bar count, so Half Time covers the same region with half as
+    many written bars. When both flags are set, Half Time wins.
+
     Velocity model: two families. The accent family is the backbeat, downbeat and
     hat accents. The ghost family is the quiet snare layer. Ghost Amount changes how
     often ghosts appear, never the accent velocity. Intensity moves both families
@@ -92,8 +96,8 @@ struct DrummerRequest
     fills up to 0.66: also a shorter, lighter pickup at the end of bar 2.
     fills above 0.66: longer fills, a denser subdivision, and a crash on the next
     downbeat. Mid-phrase fills are always shorter than the phrase-end fill.
-    The final crash can sit at the region end, one beat beyond the last note, so a
-    caller baking into a fixed length clip may drop or move it.
+    The final crash sits on the region end, past the last note, so a caller baking
+    into a fixed length clip may drop or move it.
 */
 class DrummerGenerator
 {

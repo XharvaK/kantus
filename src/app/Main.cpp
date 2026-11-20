@@ -2,6 +2,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
@@ -13,6 +14,9 @@
 #include "tests/RecordArrangeSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
+#include "tests/DrummerSelfTests.h"
+#include "tests/LibrarySelfTests.h"
+#include "tests/ScannerSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "tests/W0SelfTests.h"
@@ -532,6 +536,13 @@ int runHeadlessSelfTest()
         m2TempDir.deleteRecursively();
     }
 
+    // 14. Out-of-process VST3 scanner and the Library manifest
+    kantus::tests::runScannerSelfTests(check);
+    kantus::tests::runLibrarySelfTests(check);
+
+    // 15. M3 Drummer generator and drum map suite
+    kantus::tests::runDrummerSelfTests(check);
+
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
@@ -543,7 +554,11 @@ class KantusApplication final : public juce::JUCEApplication {
 public:
     const juce::String getApplicationName() override { return "Kantus"; }
     const juce::String getApplicationVersion() override { return "0.1.0"; }
-    bool moreThanOneInstanceAllowed() override { return false; }
+    bool moreThanOneInstanceAllowed() override
+    {
+        // The out-of-process VST3 scanner is deliberately a second Kantus process.
+        return getCommandLineParameterArray().contains(kantus::PluginScanWorker::workerFlag);
+    }
 
     void initialise(const juce::String&) override
     {
@@ -565,6 +580,13 @@ public:
 
         if (args.contains("--flex-probe")) {
             const int code = runFlexProbe();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains(kantus::PluginScanWorker::workerFlag)) {
+            const int code = kantus::runVst3ScanWorker(args);
             setApplicationReturnValue(code);
             quit();
             return;

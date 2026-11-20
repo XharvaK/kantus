@@ -4,6 +4,8 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/PluginScanWorker.h"
+#include "engine/UserSettingsStore.h"
 
 #include <algorithm>
 
@@ -15,11 +17,6 @@ juce::File getAppDataKantusDir()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
         .getChildFile("Kantus");
-}
-
-juce::File getDeadMansPedalFile()
-{
-    return getAppDataKantusDir().getChildFile("vst3-deadmans-pedal.txt");
 }
 
 } // namespace
@@ -58,30 +55,43 @@ public:
         }
 
         const auto searchPaths = vst3Format.getDefaultLocationsToSearch();
-        const auto pedalFile = getDeadMansPedalFile();
-        pedalFile.getParentDirectory().createDirectory();
 
-        juce::PluginDirectoryScanner scanner(workingList,
-                                             vst3Format,
-                                             searchPaths,
-                                             true,
-                                             pedalFile,
-                                             false);
+        // Out-of-process scan: one short-lived Kantus child per plugin file. A
+        // crash or a hang can never take this process down, and the blacklist
+        // survives in settings.xml.
+        auto blacklist = loadBlacklist();
+        const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+        PluginScanWorker worker(executable, 15000);
+        const auto files = vst3Format.searchPathsForPlugins(searchPaths, true, false);
 
         int lastReportedCount = -1;
-        while (!threadShouldExit()) {
-            juce::String currentPluginName;
-            const bool hasMore = scanner.scanNextFile(true, currentPluginName);
-            const int count = workingList.getNumTypes();
+        bool blacklistChanged = false;
+        for (const auto& path : files) {
+            if (threadShouldExit())
+                break;
 
+            const juce::File file(path);
+            if (blacklist.contains(file))
+                continue;
+
+            const auto result = worker.scanFile(file);
+            if (result.ok) {
+                for (const auto& description : result.descriptions)
+                    workingList.addType(description);
+            } else if (result.crashed || result.timedOut) {
+                blacklist.add(file);
+                blacklistChanged = true;
+            }
+
+            const int count = workingList.getNumTypes();
             if (count != lastReportedCount) {
                 lastReportedCount = count;
                 publishWorkingList(workingList, false);
             }
-
-            if (!hasMore)
-                break;
         }
+
+        if (blacklistChanged)
+            saveBlacklist(blacklist);
        #endif
 
         if (!threadShouldExit()) {
@@ -94,6 +104,26 @@ public:
     }
 
 private:
+    static PluginScanWorker::Blacklist loadBlacklist()
+    {
+        const auto file = UserSettingsStore::getDefaultFile();
+        auto child = UserSettingsStore::readChildCopy(file, "vst3ScanBlacklist");
+        if (child == nullptr)
+            return {};
+
+        return PluginScanWorker::Blacklist::fromVar(juce::JSON::parse(child->getStringAttribute("json")));
+    }
+
+    static void saveBlacklist(const PluginScanWorker::Blacklist& blacklist)
+    {
+        UserSettingsStore::updateChild(UserSettingsStore::getDefaultFile(),
+                                       "vst3ScanBlacklist",
+                                       [&blacklist](juce::XmlElement& child) {
+                                           child.setAttribute("json",
+                                                              juce::JSON::toString(blacklist.toVar(), true));
+                                       });
+    }
+
     void publishWorkingList(const juce::KnownPluginList& workingList, bool finished)
     {
         const auto snapshot = workingList.getTypes();
