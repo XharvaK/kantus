@@ -403,6 +403,10 @@ function Install-ReleaseItem {
             $copied += $bundle.Name
         }
 
+        if ($copied.Count -eq 0) {
+            return 'bundles were already present'
+        }
+
         return ($copied -join ', ')
     } finally {
         if (Test-Path -LiteralPath $temp) {
@@ -494,7 +498,12 @@ if ($scanOnly) {
 
         try {
             $detail = Install-ReleaseItem -Item $item -InstallRoot $Root
-            $results += [pscustomobject]@{ Item = $item.Name; State = 'Installed'; Detail = $detail }
+            if (Test-ItemInstalled -Item $item -InstallRoot $Root) {
+                $results += [pscustomobject]@{ Item = $item.Name; State = 'Installed'; Detail = $detail }
+            } else {
+                Write-Host '  copied files, but the expected VST3 name was not found'
+                $results += [pscustomobject]@{ Item = $item.Name; State = 'Check manually'; Detail = "$detail; expected $($item.Hints -join ' or ')" }
+            }
         } catch {
             Write-Host ('  automatic install failed: {0}' -f $_.Exception.Message)
             Write-Host '  falling back to the official page'

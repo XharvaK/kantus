@@ -1,0 +1,122 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace kantus {
+
+class AudioSession;
+
+/**
+    Result envelope for one engine command (report 15 section 4.4).
+
+    status is one of applied_verified, applied, rejected, needs_confirmation or
+    runtime. stateClass is document, session or runtime. Every result carries the
+    revision it was executed against and the undo and redo depth, so an agent can
+    checkpoint and roll back deterministically.
+*/
+struct CommandResult {
+    juce::String requestId;
+    juce::String status;     // applied_verified, applied, rejected, needs_confirmation, runtime
+    juce::String stateClass; // document, session, runtime
+    std::uint64_t revision = 0;
+    int undoDepth = 0;
+    int redoDepth = 0;
+    juce::Array<juce::var> applied;
+    juce::Array<juce::var> warnings;
+    juce::var readback;
+    juce::String errorCode;
+    juce::String errorMessage;
+
+    /** JSON form of the envelope, used by the CLI and the remote API. */
+    juce::var toVar() const;
+};
+
+/** One registered engine command with its metadata and handler. */
+struct CommandSpec {
+    juce::String id;
+    juce::String label;
+    juce::String safetyClass; // read, reversible, destructive, expensive, runtime
+    juce::String stateClass;  // document, session, runtime
+    juce::var argumentSchema;
+    std::function<CommandResult(CommandService&, const juce::var&)> handler;
+};
+
+/**
+    Headless engine command service for agents, the CLI and the remote API.
+
+    Contract:
+    - every mutating document command is one undo transaction with a readable label;
+    - a request id makes retries safe (an in-memory map returns the stored result);
+    - expectedRevision rejects stale writes with rejected.stale_revision;
+    - destructive commands require confirmed == true, else needs_confirmation;
+    - dryRun returns the would-be applied list and warnings and changes nothing;
+    - every result carries revision, undoDepth, redoDepth and stateClass.
+
+    No UI, no message boxes, no dialogs. Commands run on the calling thread;
+    render.export runs ExportController on a background worker and reports through
+    render.status.
+*/
+class CommandService {
+public:
+    explicit CommandService(AudioSession& session);
+    ~CommandService();
+
+    CommandService(const CommandService&) = delete;
+    CommandService& operator=(const CommandService&) = delete;
+
+    /** Every command this build knows, in catalog order. */
+    static const std::vector<CommandSpec>& specs();
+
+    /**
+        Executes one command.
+
+        requestId makes a retry return the stored result and apply nothing twice.
+        expectedRevision rejects the call when it does not match the current
+        revision (read commands ignore it). dryRun reports without writing.
+        confirmed is required for destructive commands.
+    */
+    CommandResult execute(const juce::String& id,
+                          const juce::var& args,
+                          const juce::String& requestId = {},
+                          std::optional<std::uint64_t> expectedRevision = std::nullopt,
+                          bool dryRun = false,
+                          bool confirmed = false);
+
+    /** Full session state, including revision, undoDepth and redoDepth. */
+    juce::var getState() const;
+
+    /** JSON Schema per command, generated from the same registry the handlers use. */
+    juce::var getSchema() const;
+
+    /** Compact command catalog: id, label, safetyClass and stateClass. */
+    juce::var listCommands() const;
+
+    /** True when the last execute() call ran off the message thread. */
+    bool lastCallWasOffMessageThread() const;
+
+    /** The session this service drives. Handlers use it; callers normally do not. */
+    AudioSession& getSession() const noexcept { return session; }
+
+private:
+    static std::vector<CommandSpec> buildSpecs();
+    static const CommandSpec* findSpec(const juce::String& id);
+
+    CommandResult startRenderCommand(const juce::var& args);
+    CommandResult getRenderStatusCommand(const juce::var& args);
+    bool hasRunningRender() const;
+
+    std::uint64_t currentRevision() const;
+    void noteDocumentMutation();
+
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+    AudioSession& session;
+};
+
+} // namespace kantus

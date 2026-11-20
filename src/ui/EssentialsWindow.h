@@ -1,0 +1,108 @@
+#pragma once
+
+#include "ui/NormaLookAndFeel.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace kantus {
+
+/** One entry of the Kantus Essentials free plugin pack. */
+struct EssentialsItem {
+    juce::String name;
+    juce::String role;
+    juce::String url;
+    /** Semicolon separated, case insensitive wildcards matched against entries in the VST3 root.
+        An item with several hints (a group such as TAL Free) counts as installed only when
+        every hint matches. */
+    juce::String pluginFileHint;
+};
+
+/** Default Windows VST3 root: %CommonProgramFiles%\VST3, normally
+    C:\Program Files\Common Files\VST3. */
+juce::File defaultVst3Root();
+
+/** The eleven Essentials entries, in plan order. Static storage; the reference stays valid. */
+const std::vector<EssentialsItem>& essentialsItems();
+
+/** Case insensitive glob match supporting '*' and '?'. Exposed for the self tests. */
+bool essentialsWildcardMatch(const juce::String& pattern, const juce::String& name);
+
+/** True when every hint in item.pluginFileHint matches an entry under vst3Root. */
+bool isEssentialsItemInstalled(const EssentialsItem& item,
+                               const juce::File& vst3Root = defaultVst3Root());
+
+/** scripts/install-essentials.ps1, found next to the executable or above the working directory.
+    Returns an invalid file when it is not there. */
+juce::File findInstallEssentialsScript();
+
+/**
+    Scrollable Kantus Essentials page: one row per item with its role and an INSTALLED or GET
+    state, a Get button that opens the official page, and a Run install script button.
+
+    The window is constructible headlessly and never opens a browser on its own. Set
+    Options::openLinks to false for tests, which is also what the self tests do.
+*/
+class EssentialsWindow final : public juce::Component,
+                               private juce::Timer {
+public:
+    struct Options {
+        juce::File vst3Root = defaultVst3Root();
+        /** When false, Get buttons only report the URL and never launch a browser. */
+        bool openLinks = true;
+        /** When false, Run install script does not start PowerShell. */
+        bool openScript = true;
+        /** Optional appearance to borrow. When null the window owns a dark default look. */
+        NormaLookAndFeel* lookAndFeel = nullptr;
+    };
+
+    explicit EssentialsWindow(const Options& options = {});
+    ~EssentialsWindow() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+    int getItemCount() const noexcept { return static_cast<int>(rows.size()); }
+    int getInstalledCount() const noexcept { return installedCount; }
+    bool isItemInstalled(int index) const;
+    const juce::File& getVst3Root() const noexcept { return vst3Root; }
+
+    /** Rescans the root, updates every row, and rewrites the status line. */
+    void refreshInstalledStates();
+
+    /** Starts scripts/install-essentials.ps1 asynchronously. No console window. */
+    void runInstallScript();
+
+    bool isScriptRunning() const noexcept;
+
+private:
+    struct Row;
+
+    void timerCallback() override;
+    void openItemUrl(const juce::String& url);
+    void setStatus(const juce::String& text, std::uint32_t colourArgb);
+    void updateHeaderStatus();
+
+    juce::File vst3Root;
+    bool openLinks = true;
+    bool openScript = true;
+    NormaLookAndFeel ownedLookAndFeel;
+    NormaLookAndFeel* laf = nullptr;
+
+    juce::Label titleLabel;
+    juce::Label subtitleLabel;
+    juce::Label statusLabel;
+    juce::TextButton installButton { "Run install script" };
+    juce::Viewport viewport;
+    juce::Component listContent;
+    std::vector<std::unique_ptr<Row>> rows;
+    std::unique_ptr<juce::ChildProcess> scriptProcess;
+    int installedCount = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EssentialsWindow)
+};
+
+} // namespace kantus

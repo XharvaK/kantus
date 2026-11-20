@@ -426,6 +426,19 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             p.lineTo(pt(0.69f, 0.31f));
             break;
         }
+
+        case KantusIcon::tuner: {
+            // Tuning fork: two prongs merging into a stem and a base.
+            p.startNewSubPath(pt(0.35f, 0.16f));
+            p.lineTo(pt(0.35f, 0.48f));
+            p.quadraticTo(pt(0.35f, 0.63f), pt(0.50f, 0.63f));
+            p.quadraticTo(pt(0.65f, 0.63f), pt(0.65f, 0.48f));
+            p.lineTo(pt(0.65f, 0.16f));
+            p.startNewSubPath(pt(0.50f, 0.63f));
+            p.lineTo(pt(0.50f, 0.82f));
+            p.addEllipse(x + w * 0.42f, y + h * 0.80f, w * 0.16f, h * 0.16f);
+            break;
+        }
     }
 
     return p;

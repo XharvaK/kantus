@@ -435,6 +435,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Choose the control bar buttons and the LCD display mode."));
     add(makeCommand("kantus.view.automation", "Automation Lanes", "View",
                     "Show or hide the automation lane.", { key('A') }));
+    add(makeCommand("kantus.view.toggleTuner", "Tuner", "View",
+                    "Open or close the instrument tuner."));
 
     // Automation
     add(makeCommand("kantus.automation.showLane", "Show Automation Lane", "Automation",

@@ -72,6 +72,7 @@ public:
     void toggleEditorPane();
     void toggleRightPane();
     void openAudioMidiSettings();
+    void toggleTuner();
     void showRecordSettings();
     void popOutMixerWindow();
     void popOutPianoRollWindow();
@@ -262,6 +263,7 @@ private:
     VectorIconButton cycleBtn { "Cycle", KantusIcon::cycle, laf };
     VectorIconButton clickBtn { "Metronome", KantusIcon::metronome, laf };
     VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
+    VectorIconButton tunerBtn { "Tuner", KantusIcon::tuner, laf };
     juce::TextButton replaceBtn { "Replace" };
     juce::TextButton punchBtn { "Punch" };
     juce::TextButton countInBtn { "1234" };
@@ -299,6 +301,7 @@ private:
     std::unique_ptr<juce::DialogWindow> shortcutsWindow;
     std::unique_ptr<juce::DialogWindow> aboutWindow;
     std::unique_ptr<juce::DialogWindow> customizeWindow;
+    std::unique_ptr<juce::DocumentWindow> tunerWindow;
     PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;
     std::unique_ptr<juce::DocumentWindow> pianoRollPopOutWindow;
@@ -316,6 +319,7 @@ private:
     bool quitPromptActive = false;
     bool recoveryPromptActive = false;
     bool headlessDialogMode = false;
+    bool surgeHintShown = false;
     juce::StringArray dialogRequests;
     std::function<void()> applicationQuitAction;
 

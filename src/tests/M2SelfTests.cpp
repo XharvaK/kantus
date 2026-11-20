@@ -1,6 +1,7 @@
 #include "tests/M2SelfTests.h"
 
 #include "engine/AudioAnalysis.h"
+#include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/BuiltInEffects.h"
@@ -747,6 +748,57 @@ void runM2SelfTests(AudioSession& session,
         view.setHeadlessDialogMode(true);
         const bool invoked = view.getCommandRegistry().invoke("kantus.transport.typePosition");
         check("Lcd_DoubleClickTypesPosition", invoked && view.isLcdEditingPosition());
+    }
+
+    // M2b: a new instrument track falls back to the Starter instrument and points at Essentials.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        view.clearDialogRequests();
+        const bool invoked = view.getCommandRegistry().invoke("kantus.track.newMidi");
+        check("Surge_MissingShowsEssentialsHint",
+              invoked && view.hasDialogRequest("essentials.surge"));
+    }
+
+    // M4e: the tuner pitch detector on a generated sine.
+    {
+        auto plugin = session.getEdit().getPluginCache().createNewPlugin(
+            UtilityTunerPlugin::xmlTypeName, {});
+        auto* tuner = dynamic_cast<UtilityTunerPlugin*>(plugin.get());
+        bool detected = false;
+        if (tuner != nullptr) {
+            constexpr int blockSize = 512;
+            constexpr double sampleRate = 48000.0;
+            const te::PluginInitialisationInfo initInfo {
+                te::TimePosition::fromSeconds(0.0), sampleRate, blockSize
+            };
+            tuner->baseClassInitialise(initInfo);
+
+            const te::TimeRange editRange(te::TimePosition::fromSeconds(0.0),
+                                          te::TimePosition::fromSeconds(blockSize / sampleRate));
+            juce::AudioBuffer<float> buffer(2, blockSize);
+            for (int block = 0; block < 100; ++block) {
+                for (int i = 0; i < blockSize; ++i) {
+                    const int index = block * blockSize + i;
+                    const float sample = 0.3f * std::sin(juce::MathConstants<float>::twoPi
+                                                         * 440.0f * static_cast<float>(index)
+                                                         / static_cast<float>(sampleRate));
+                    buffer.setSample(0, i, sample);
+                    buffer.setSample(1, i, sample);
+                }
+                te::MidiMessageArray midi;
+                te::PluginRenderContext context(&buffer, 0, blockSize, &midi, 0.0, editRange,
+                                               true, false, false, false);
+                tuner->applyToBuffer(context);
+            }
+
+            const auto reading = tuner->getTunerReading();
+            detected = reading.valid && std::abs(reading.freqHz - 440.0f) < 1.0f
+                       && reading.midiNote == 69;
+            tuner->baseClassDeinitialise();
+        }
+        check("Tuner_DetectsSineWithinOneCent", detected);
     }
 }
 

@@ -178,6 +178,8 @@ target_sources(Kantus
         src/ui/PluginEditorWindowManager.cpp
         src/ui/RightPaneHost.h
         src/ui/RightPaneHost.cpp
+        src/ui/TunerWindow.h
+        src/ui/TunerWindow.cpp
         src/ui/MainComponent.h
         src/ui/MainComponent.cpp
         src/ui/views/ArrangeTimelineComponent.h

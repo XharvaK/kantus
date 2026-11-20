@@ -12,6 +12,7 @@
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
 #include "engine/ProjectController.h"
+#include "ui/TunerWindow.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/TakeController.h"
@@ -345,6 +346,22 @@ private:
 
 } // namespace
 
+class TunerDialogWindow final : public juce::DocumentWindow {
+public:
+    TunerDialogWindow(juce::Colour background)
+        : juce::DocumentWindow("Kantus Tuner", background, juce::DocumentWindow::closeButton)
+    {
+    }
+
+    std::function<void()> onClose;
+
+    void closeButtonPressed() override
+    {
+        if (onClose)
+            onClose();
+    }
+};
+
 ControlBarOutputMeter::ControlBarOutputMeter(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel)
     : session(sessionToUse),
       laf(lookAndFeel)
@@ -587,6 +604,27 @@ void MainComponent::setupCommands()
         auto& edit = session.getEdit();
         edit.getUndoManager().beginNewTransaction("Add MIDI Track");
         auto* track = session.getProjectController().addMidiTrack("Inst " + juce::String(te::getAudioTracks(edit).size() + 1));
+
+        if (track != nullptr) {
+            auto& host = session.getPluginHostManager();
+            const auto instruments = host.getAvailableInstruments();
+            bool surgeInserted = false;
+            for (const auto& description : instruments) {
+                if (description.name.containsIgnoreCase("Surge XT")) {
+                    surgeInserted = host.insertVst3OnTrack(*track, description, 0) != nullptr;
+                    break;
+                }
+            }
+
+            if (!surgeInserted) {
+                host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0);
+                if (!surgeHintShown) {
+                    noteDialogRequest("essentials.surge");
+                    surgeHintShown = true;
+                }
+            }
+        }
+
         selectNewTrack(track);
         refreshAfterCommand();
     });
@@ -897,8 +935,8 @@ void MainComponent::setupCommands()
         }
         automation.setMode(next);
     });
-    bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });
-    bind("kantus.view.clearLibrarySearch", [this] {
+    bind("kantus.view.toggleTuner", [this] { toggleTuner(); });
+    bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
         librarySearch.clear();
         updateLibraryFilter();
     });
@@ -1054,6 +1092,12 @@ void MainComponent::setupControls()
         session.toggleLowLatencyMode();
         syncFromSession();
     };
+
+    tunerBtn.setTooltip("Instrument tuner");
+    tunerBtn.setWantsKeyboardFocus(true);
+    tunerBtn.onClick = [this] { commandRegistry.invoke("kantus.view.toggleTuner"); };
+    addChildComponent(tunerBtn);
+    tunerBtn.addMouseListener(this, false);
 
     for (auto* btn : { &replaceBtn, &punchBtn, &countInBtn }) {
         btn->setClickingTogglesState(false);
@@ -1597,6 +1641,45 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
     pluginEditorWindows.openPluginEditorWindow(plugin, laf);
 }
 
+void MainComponent::toggleTuner()
+{
+    if (tunerWindow != nullptr) {
+        tunerWindow.reset();
+        return;
+    }
+
+    auto* track = getSelectedTrack();
+    if (track == nullptr)
+        return;
+
+    auto* tuner = track->pluginList.findFirstPluginOfType<UtilityTunerPlugin>();
+    if (tuner == nullptr) {
+        if (auto plugin = session.getPluginHostManager().insertBuiltInOnTrack(
+                *track, UtilityTunerPlugin::xmlTypeName))
+            tuner = dynamic_cast<UtilityTunerPlugin*>(plugin.get());
+    }
+
+    if (tuner == nullptr)
+        return;
+
+    auto window = std::make_unique<TunerDialogWindow>(
+        NormaLookAndFeel::colour(laf.theme().surface_chrome));
+    window->setUsingNativeTitleBar(true);
+    window->setContentOwned(new TunerComponent(*tuner, laf), true);
+    window->setResizable(false, false);
+    window->centreWithSize(juce::roundToInt(norma::core::space::s48 * 8.5f),
+                           juce::roundToInt(norma::core::space::s48 * 7.0f));
+    window->setVisible(true);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    window->onClose = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->tunerWindow.reset();
+    };
+
+    tunerWindow = std::move(window);
+}
+
 void MainComponent::popOutMixerWindow()
 {
     if (mixerView == nullptr)
@@ -2009,6 +2092,7 @@ void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
 {
     inlineEqOverlayView.reset();
     builtInPluginWindow.reset();
+    tunerWindow.reset();
 
     auto& newEdit = session.getEdit();
     if (arrangeView != nullptr)
@@ -2727,6 +2811,7 @@ void MainComponent::resized()
     placeButton(replaceBtn, "replace");
     placeButton(punchBtn, "punch");
     placeButton(lowLatencyBtn, "lowLatency");
+    placeButton(tunerBtn, "tuner");
     placeButton(countInBtn, "countIn");
     placeButton(clickBtn, "metronome");
     placeButton(masterVolumeSlider, "masterVolume");
@@ -3296,7 +3381,8 @@ void MainComponent::applyControlBarSegments()
         { "rewind", &rewindBtn }, { "forward", &forwardBtn }, { "stop", &stopBtn }, { "play", &playBtn },
         { "record", &recordBtn }, { "cycle", &cycleBtn }, { "replace", &replaceBtn }, { "punch", &punchBtn },
         { "lowLatency", &lowLatencyBtn }, { "countIn", &countInBtn },
-        { "metronome", &clickBtn }, { "masterVolume", &masterVolumeSlider },
+        { "metronome", &clickBtn }, { "tuner", &tunerBtn },
+        { "masterVolume", &masterVolumeSlider },
         { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn }
     };
 

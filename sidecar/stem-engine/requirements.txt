@@ -1,0 +1,10 @@
+# Kantus stem separation sidecar.
+#
+# PyTorch must be the CUDA build, not the default CPU wheel. setup.ps1 installs
+# it from the official index first; these entries are satisfied afterwards and
+# are here so the set is reproducible:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+torch>=2.4
+demucs>=4.0.1
+soundfile>=0.12.1
+numpy>=1.26

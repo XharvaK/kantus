@@ -36,7 +36,8 @@ enum class KantusIcon {
     automation,
     fastRewind,
     fastForward,
-    listEditors
+    listEditors,
+    tuner
 };
 
 /** Returns true if the icon is designed to be solid-filled by default rather than stroked. */
