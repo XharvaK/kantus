@@ -145,6 +145,8 @@ public:
     double getBpm() const;
     void getTimeSignature(int& numerator, int& denominator) const;
     juce::String getBarsBeatsTicksString() const;
+    /** Playhead position in seconds, for the LCD Time display. */
+    double getPositionSeconds() const;
 
     // Track state helpers (canonical arm/monitor delegated to ProjectController)
     bool isTrackArmed(int trackIndex) const;

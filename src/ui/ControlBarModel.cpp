@@ -7,6 +7,183 @@
 
 namespace kantus {
 
+namespace {
+
+using norma::core::space::s2;
+using norma::core::space::s4;
+using norma::core::space::s8;
+using norma::core::space::s12;
+using norma::core::space::s16;
+using norma::core::space::s24;
+using norma::core::space::s32;
+using norma::core::space::s48;
+
+const juce::Identifier kControlBarNode { "KANTUS_CONTROL_BAR" };
+const juce::Identifier kControlBarConfigProp { "config" };
+
+int px(float value, int scale)
+{
+    return static_cast<int>(std::lround(value * static_cast<float>(std::max(1, scale))));
+}
+
+int unscaled(float value)
+{
+    return static_cast<int>(std::lround(value));
+}
+
+bool leftSide(ControlBarModel::Group group)
+{
+    return group == ControlBarModel::Group::viewLeft || group == ControlBarModel::Group::transport;
+}
+
+} // namespace
+
+//==============================================================================
+const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
+{
+    using G = Group;
+    const int ctrl = unscaled(norma::core::size::controlMd);
+    static const std::vector<ItemSpec> items {
+        // View, left. Logic: Library (Browser), Inspector, Quick Help, Toolbar | Editors, Smart Controls, Mixer.
+        // Kantus has no Quick Help, Toolbar or Smart Controls area yet.
+        { "library", "Library", G::viewLeft, ctrl, 0, true, false },
+        { "inspector", "Inspector", G::viewLeft, ctrl, 0, true, false },
+        { "editor", "Editors", G::viewLeft, ctrl, 0, true, true },
+        { "mixer", "Mixer", G::viewLeft, ctrl, 0, true, false },
+
+        // Transport, Logic default set.
+        { "rewind", "Rewind", G::transport, ctrl, 0, true, false },
+        { "forward", "Forward", G::transport, ctrl, 0, true, false },
+        { "stop", "Stop", G::transport, ctrl, 0, true, false },
+        { "play", "Play", G::transport, ctrl, 0, true, false },
+        { "record", "Record", G::transport, ctrl, 0, true, false },
+        { "cycle", "Cycle", G::transport, ctrl, 0, true, false },
+
+        // Modes and Functions. Replace, Autopunch and Low Latency are optional in Logic.
+        { "replace", "Replace", G::modes, unscaled(s48 + s16), 3, false, false },
+        { "punch", "Autopunch", G::modes, unscaled(s48 + s8), 3, false, false },
+        { "lowLatency", "Low Latency Mode", G::modes, ctrl, 4, false, false },
+        { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
+        { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
+        { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 2.0f), 5, true, true },
+
+        // View, right. Logic: List Editors, Note Pad, Project Files. Kantus has List Editors.
+        { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
+    };
+    return items;
+}
+
+const ControlBarModel::ItemSpec* ControlBarModel::findSpec(const juce::String& id)
+{
+    for (const auto& spec : catalog()) {
+        if (spec.id == id)
+            return &spec;
+    }
+    return nullptr;
+}
+
+//==============================================================================
+ControlBarModel::Config ControlBarModel::Config::defaults()
+{
+    Config config;
+    for (const auto& spec : catalog()) {
+        if (spec.defaultVisible)
+            config.enabled.add(spec.id);
+    }
+    return config;
+}
+
+ControlBarModel::Config ControlBarModel::Config::allEnabled()
+{
+    Config config;
+    for (const auto& spec : catalog())
+        config.enabled.add(spec.id);
+    return config;
+}
+
+bool ControlBarModel::Config::isEnabled(const juce::String& id) const
+{
+    return enabled.contains(id);
+}
+
+void ControlBarModel::Config::setEnabled(const juce::String& id, bool shouldBeEnabled)
+{
+    if (findSpec(id) == nullptr)
+        return;
+
+    juce::StringArray next;
+    for (const auto& spec : catalog()) {
+        const bool on = spec.id == id ? shouldBeEnabled : enabled.contains(spec.id);
+        if (on)
+            next.add(spec.id);
+    }
+    enabled = next;
+}
+
+juce::String ControlBarModel::Config::toString() const
+{
+    juce::StringArray ids;
+    for (const auto& spec : catalog()) {
+        if (enabled.contains(spec.id))
+            ids.add(spec.id);
+    }
+    return "ids=" + ids.joinIntoString(",") + ";lcd=" + lcdModeId(lcdMode);
+}
+
+ControlBarModel::Config ControlBarModel::Config::fromString(const juce::String& text)
+{
+    Config config = defaults();
+    bool sawIds = false;
+    for (const auto& part : juce::StringArray::fromTokens(text, ";", {})) {
+        const auto key = part.upToFirstOccurrenceOf("=", false, false).trim();
+        const auto value = part.fromFirstOccurrenceOf("=", false, false).trim();
+        if (key == "ids") {
+            sawIds = true;
+            const auto ids = juce::StringArray::fromTokens(value, ",", {});
+            config.enabled.clear();
+            for (const auto& spec : catalog()) {
+                if (ids.contains(spec.id))
+                    config.enabled.add(spec.id);
+            }
+        } else if (key == "lcd") {
+            config.lcdMode = lcdModeFromId(value);
+        }
+    }
+    if (!sawIds)
+        config.enabled = defaults().enabled;
+    return config;
+}
+
+bool ControlBarModel::Config::operator==(const Config& other) const
+{
+    if (lcdMode != other.lcdMode)
+        return false;
+    for (const auto& spec : catalog()) {
+        if (isEnabled(spec.id) != other.isEnabled(spec.id))
+            return false;
+    }
+    return true;
+}
+
+ControlBarModel::Config ControlBarModel::StateStore::read(const juce::ValueTree& editState)
+{
+    const auto node = editState.getChildWithName(kControlBarNode);
+    if (!node.isValid() || !node.hasProperty(kControlBarConfigProp))
+        return Config::defaults();
+    return Config::fromString(node.getProperty(kControlBarConfigProp).toString());
+}
+
+void ControlBarModel::StateStore::write(juce::ValueTree& editState, const Config& config)
+{
+    auto node = editState.getChildWithName(kControlBarNode);
+    if (!node.isValid()) {
+        node = juce::ValueTree(kControlBarNode);
+        editState.addChild(node, -1, nullptr);
+    }
+    node.setProperty(kControlBarConfigProp, config.toString(), nullptr);
+}
+
+//==============================================================================
 const ControlBarModel::Slot* ControlBarModel::Layout::find(const juce::String& id) const
 {
     for (const auto& slot : slots) {
@@ -16,178 +193,293 @@ const ControlBarModel::Slot* ControlBarModel::Layout::find(const juce::String& i
     return nullptr;
 }
 
-std::vector<ControlBarModel::ItemSpec> ControlBarModel::defaultItems()
+juce::Rectangle<int> ControlBarModel::Layout::fieldBounds(const juce::String& id) const
 {
-    using namespace norma::core;
-    const int ctrl = static_cast<int>(std::lround(size::controlMd));
-    return {
-        { "library", ctrl, 0, true },
-        { "inspector", ctrl, 0, true },
-        { "mixer", ctrl, 0, true },
-        { "editor", ctrl, 0, true },
-        { "rewind", ctrl, 0, true },
-        { "play", ctrl + static_cast<int>(std::lround(space::s4)), 0, true },
-        { "stop", ctrl, 0, true },
-        { "record", ctrl, 0, true },
-        { "cycle", ctrl, 0, true },
-        { "replace", static_cast<int>(std::lround(space::s48 + space::s16)), 0, true },
-        { "punch", static_cast<int>(std::lround(space::s48 + space::s8)), 0, true },
-        { "countIn", static_cast<int>(std::lround(space::s48 + space::s24)), 0, true },
-        { "metronome", static_cast<int>(std::lround(space::s48 - space::s4)), 2, true },
-        { "solo", static_cast<int>(std::lround(space::s48 - space::s4)), 3, true },
-        { "masterVolume", static_cast<int>(std::lround(space::s48 * 2.0f - space::s8)), 3, true },
-        { "lowLatency", static_cast<int>(std::lround(space::s48 - space::s4)), 1, true },
-        { "devicePill", static_cast<int>(std::lround(space::s48 * 3.0f + space::s12)), 2, true },
-        { "settings", static_cast<int>(std::lround(space::s48 * 2.0f)), 0, true }
-    };
+    for (const auto& field : lcdFields) {
+        if (field.id == id)
+            return field.bounds;
+    }
+    return {};
 }
 
-ControlBarModel::Layout ControlBarModel::layout(int width, int height, int scale)
+int ControlBarModel::lcdGap(int scale)
 {
-    using namespace norma::core;
-    const int s = std::max(1, scale);
-    auto sc = [s](float v) { return static_cast<int>(std::lround(v * static_cast<float>(s))); };
+    return px(s24, scale);
+}
 
-    const int gap4 = sc(space::s4);
-    const int gap8 = sc(space::s8);
-    const int gap12 = sc(space::s12);
+int ControlBarModel::idealLcdWidth(LcdMode mode, int scale)
+{
+    switch (mode) {
+        case LcdMode::beatsAndProject: return px(s48 * 6.0f + s12, scale);
+        case LcdMode::beatsAndTime: return px(s48 * 6.0f + s12, scale);
+        case LcdMode::beats: return px(s48 * 5.0f, scale);
+        case LcdMode::time: return px(s48 * 4.0f + s32, scale);
+        case LcdMode::custom: return px(s48 * 10.0f, scale);
+    }
+    return px(s48 * 6.0f, scale);
+}
 
-    auto specs = defaultItems();
-    for (auto& spec : specs) {
-        spec.width *= s;
-        if (spec.id == "replace")
-            spec.width = sc(space::s48 + space::s16);
-        else if (spec.id == "punch")
-            spec.width = sc(space::s48 + space::s8);
-        else if (spec.id == "countIn")
-            spec.width = sc(space::s48 + space::s24);
-        else if (spec.id == "metronome" || spec.id == "solo" || spec.id == "lowLatency")
-            spec.width = sc(space::s48 - space::s4);
-        else if (spec.id == "masterVolume")
-            spec.width = sc(space::s48 * 2.0f - space::s8);
-        else if (spec.id == "devicePill")
-            spec.width = sc(space::s48 * 3.0f + space::s12);
-        else if (spec.id == "settings")
-            spec.width = sc(space::s48 * 2.0f);
+int ControlBarModel::minLcdWidth(LcdMode mode, int scale)
+{
+    switch (mode) {
+        case LcdMode::beatsAndProject: return px(s48 * 4.0f + s24, scale);
+        case LcdMode::beatsAndTime: return px(s48 * 5.0f, scale);
+        case LcdMode::beats: return px(s48 * 3.0f + s32, scale);
+        case LcdMode::time: return px(s48 * 3.0f + s32, scale);
+        case LcdMode::custom: return px(s48 * 7.0f + s24, scale);
+    }
+    return px(s48 * 4.0f, scale);
+}
+
+juce::String ControlBarModel::lcdModeId(LcdMode mode)
+{
+    switch (mode) {
+        case LcdMode::beatsAndProject: return "beatsAndProject";
+        case LcdMode::beatsAndTime: return "beatsAndTime";
+        case LcdMode::beats: return "beats";
+        case LcdMode::time: return "time";
+        case LcdMode::custom: return "custom";
+    }
+    return "beatsAndProject";
+}
+
+juce::String ControlBarModel::lcdModeName(LcdMode mode)
+{
+    switch (mode) {
+        case LcdMode::beatsAndProject: return "Beats & Project";
+        case LcdMode::beatsAndTime: return "Beats & Time";
+        case LcdMode::beats: return "Beats";
+        case LcdMode::time: return "Time";
+        case LcdMode::custom: return "Custom";
+    }
+    return {};
+}
+
+ControlBarModel::LcdMode ControlBarModel::lcdModeFromId(const juce::String& id)
+{
+    for (const auto mode : allLcdModes()) {
+        if (lcdModeId(mode) == id)
+            return mode;
+    }
+    return LcdMode::beatsAndProject;
+}
+
+std::vector<ControlBarModel::LcdMode> ControlBarModel::allLcdModes()
+{
+    return { LcdMode::beatsAndProject, LcdMode::beatsAndTime, LcdMode::beats, LcdMode::time, LcdMode::custom };
+}
+
+//==============================================================================
+std::vector<ControlBarModel::LcdField> ControlBarModel::layoutLcd(juce::Rectangle<int> lcd, LcdMode mode, int scale)
+{
+    std::vector<LcdField> fields;
+    if (lcd.isEmpty())
+        return fields;
+
+    auto inner = lcd.reduced(px(s4, scale), px(s2, scale));
+    fields.push_back({ "menu", inner.removeFromRight(px(s16, scale)) });
+    inner.removeFromRight(px(s2, scale));
+
+    // Each entry is a field id and its share of the remaining width, in percent.
+    std::vector<std::pair<const char*, int>> plan;
+    switch (mode) {
+        case LcdMode::beatsAndProject: plan = { { "position", 46 }, { "tempo", 27 }, { "signature", 27 } }; break;
+        case LcdMode::beatsAndTime: plan = { { "position", 46 }, { "time", 54 } }; break;
+        case LcdMode::beats: plan = { { "position", 100 } }; break;
+        case LcdMode::time: plan = { { "time", 100 } }; break;
+        case LcdMode::custom:
+            plan = { { "position", 24 }, { "time", 26 }, { "tempo", 14 }, { "signature", 18 }, { "midi", 18 } };
+            break;
     }
 
-    auto widthOf = [&specs](const juce::String& id) {
-        for (const auto& spec : specs) {
-            if (spec.id == id)
-                return spec.width;
-        }
-        return 0;
-    };
-
-    const int leftItemsWidth = widthOf("library") + widthOf("inspector") + widthOf("mixer") + widthOf("editor")
-                               + gap4 * 3 + gap8
-                               + widthOf("rewind") + gap4 + widthOf("play") + gap4
-                               + widthOf("stop") + gap4 + widthOf("record") + gap4 + widthOf("cycle");
-
-    int pillWidth = sc(space::s48 * 3.0f + space::s12);
-    bool showSolo = width >= sc(1120.0f);
-    bool showMaster = width >= sc(1200.0f);
-    bool showLowLatency = true;
-    bool showPill = true;
-
-    auto rightItemsWidth = [&]() {
-        int total = widthOf("settings") + gap8;
-        total += showPill ? pillWidth : 0;
-        total += showLowLatency ? gap4 + widthOf("lowLatency") : 0;
-        total += showMaster ? gap4 + widthOf("masterVolume") : 0;
-        total += showSolo ? gap4 + widthOf("solo") : 0;
-        total += gap4 + widthOf("metronome");
-        total += gap4 + widthOf("countIn");
-        total += gap4 + widthOf("punch");
-        total += gap4 + widthOf("replace");
-        return total;
-    };
-
-    int lcdMin = sc(160.0f);
-    const int lcdIdeal = sc(340.0f);
-
-    auto fitsNow = [&]() {
-        return leftItemsWidth + gap12 * 2 + rightItemsWidth() + lcdMin <= width;
-    };
-
-    if (!fitsNow() && showMaster)
-        showMaster = false;
-    if (!fitsNow() && showSolo)
-        showSolo = false;
-    if (!fitsNow() && showPill) {
-        pillWidth = sc(120.0f);
+    const int total = inner.getWidth();
+    for (std::size_t i = 0; i < plan.size(); ++i) {
+        const bool last = i + 1 == plan.size();
+        const int w = last ? inner.getWidth() : total * plan[i].second / 100;
+        fields.push_back({ plan[i].first, inner.removeFromLeft(w) });
     }
-    if (!fitsNow() && showPill)
-        showPill = false;
-    if (!fitsNow()) {
-        lcdMin = sc(120.0f);
-    }
+    return fields;
+}
+
+ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Config& config, int scale)
+{
+    const int capsuleGap = px(s8, scale);
+    const int zoneGap = px(s12, scale);
+    const int clusterGap = lcdGap(scale);
+    const int centre = width / 2;
+    const int ideal = idealLcdWidth(config.lcdMode, scale);
+    const int minLcd = minLcdWidth(config.lcdMode, scale);
 
     Layout result;
-    result.slots.reserve(specs.size());
 
-    auto pushSlot = [&result](const juce::String& id, juce::Rectangle<int> bounds, bool visible) {
-        Slot slot;
-        slot.id = id;
-        slot.bounds = bounds;
-        slot.visible = visible;
-        result.slots.push_back(std::move(slot));
-    };
-
-    // Left cluster.
-    int x = 0;
-    const int ctrl = widthOf("library");
-    for (const auto* id : { "library", "inspector", "mixer", "editor" }) {
-        pushSlot(id, { x, 0, ctrl, height }, true);
-        x += ctrl + gap4;
+    // Items shown before any collapse.
+    std::vector<const ItemSpec*> shown;
+    for (const auto& spec : catalog()) {
+        if (config.isEnabled(spec.id))
+            shown.push_back(&spec);
     }
-    x += gap8 - gap4; // replace the last item gap with the section gap
 
-    const int playW = widthOf("play");
-    pushSlot("rewind", { x, 0, widthOf("rewind"), height }, true);
-    x += widthOf("rewind") + gap4;
-    pushSlot("play", { x, 0, playW, height }, true);
-    x += playW + gap4;
-    pushSlot("stop", { x, 0, widthOf("stop"), height }, true);
-    x += widthOf("stop") + gap4;
-    pushSlot("record", { x, 0, widthOf("record"), height }, true);
-    x += widthOf("record") + gap4;
-    pushSlot("cycle", { x, 0, widthOf("cycle"), height }, true);
-    x += widthOf("cycle");
-
-    const int leftEnd = x;
-
-    // Right cluster, placed from the right edge in display order.
-    int rightX = width;
-    auto placeRight = [&](const juce::String& id, bool visible, int customWidth, int gapBefore) {
-        if (!visible) {
-            pushSlot(id, {}, false);
-            result.hidden.add(id);
-            return;
-        }
-        const int w = customWidth > 0 ? customWidth : widthOf(id);
-        rightX -= w;
-        pushSlot(id, { rightX, 0, w, height }, true);
-        rightX -= gapBefore;
+    auto isShown = [&shown](const ItemSpec* spec) {
+        return std::find(shown.begin(), shown.end(), spec) != shown.end();
     };
 
-    placeRight("settings", true, -1, gap8);
-    placeRight("devicePill", showPill, showPill ? pillWidth : -1, gap4);
-    placeRight("lowLatency", showLowLatency, -1, gap4);
-    placeRight("masterVolume", showMaster, -1, gap4);
-    placeRight("solo", showSolo, -1, gap4);
-    placeRight("metronome", true, -1, gap4);
-    placeRight("countIn", true, -1, gap4);
-    placeRight("punch", true, -1, gap4);
-    placeRight("replace", true, -1, gap4);
+    auto groupWidth = [&](Group group) {
+        int w = 0;
+        bool first = true;
+        for (const auto* spec : shown) {
+            if (spec->group != group)
+                continue;
+            if (!first && spec->capsuleBreakBefore)
+                w += capsuleGap;
+            w += px(static_cast<float>(spec->width), scale);
+            first = false;
+        }
+        return w;
+    };
 
-    const int lcdX = leftEnd + gap12;
-    const int lcdAvailable = std::max(0, rightX + gap4 - gap12 - lcdX);
-    const int lcdWidth = std::clamp(lcdAvailable, 0, lcdIdeal);
+    auto hideHighest = [&](bool onLeft, bool onRight) {
+        const ItemSpec* best = nullptr;
+        for (auto it = shown.rbegin(); it != shown.rend(); ++it) {
+            const auto* spec = *it;
+            if (spec->collapsePriority <= 0)
+                continue;
+            const bool left = leftSide(spec->group);
+            if ((left && !onLeft) || (!left && !onRight))
+                continue;
+            if (best == nullptr || spec->collapsePriority > best->collapsePriority)
+                best = spec;
+        }
+        if (best == nullptr)
+            return false;
+        shown.erase(std::find(shown.begin(), shown.end(), best));
+        result.hidden.add(best->id);
+        return true;
+    };
+
+    int lcdWidth = ideal;
+    int lcdX = centre - ideal / 2;
+    bool centred = false;
+    bool fits = false;
+
+    // Pass 1: keep the LCD centred, collapsing only on the side that is short.
+    for (;;) {
+        const int leftW = groupWidth(Group::viewLeft);
+        const int rightW = groupWidth(Group::viewRight);
+        const int leftAvail = centre - (leftW > 0 ? leftW + zoneGap : 0) - clusterGap - groupWidth(Group::transport);
+        const int rightAvail = (width - centre) - (rightW > 0 ? rightW + zoneGap : 0) - clusterGap - groupWidth(Group::modes);
+        const int maxLcd = 2 * std::min(leftAvail, rightAvail);
+        if (maxLcd >= minLcd) {
+            lcdWidth = std::min(ideal, maxLcd);
+            lcdX = centre - lcdWidth / 2;
+            centred = true;
+            fits = true;
+            break;
+        }
+        if (!hideHighest(leftAvail * 2 < minLcd, rightAvail * 2 < minLcd))
+            break;
+    }
+
+    // Pass 2: the cluster leaves the centre and sits in the free space between the view zones.
+    if (!centred) {
+        for (;;) {
+            const int leftW = groupWidth(Group::viewLeft);
+            const int rightW = groupWidth(Group::viewRight);
+            const int clusterStart = leftW > 0 ? leftW + zoneGap : 0;
+            const int clusterEnd = width - (rightW > 0 ? rightW + zoneGap : 0);
+            const int room = clusterEnd - clusterStart - groupWidth(Group::transport) - groupWidth(Group::modes)
+                             - clusterGap * 2;
+            if (room >= minLcd) {
+                lcdWidth = std::min(ideal, room);
+                const int clusterWidth = groupWidth(Group::transport) + clusterGap * 2 + lcdWidth + groupWidth(Group::modes);
+                const int start = clusterStart + (clusterEnd - clusterStart - clusterWidth) / 2;
+                lcdX = start + groupWidth(Group::transport) + clusterGap;
+                fits = true;
+                break;
+            }
+            if (!hideHighest(true, true)) {
+                lcdWidth = std::max(0, room);
+                lcdX = clusterStart + groupWidth(Group::transport) + clusterGap;
+                break;
+            }
+        }
+    }
+
     result.lcdBounds = { lcdX, 0, lcdWidth, height };
-    result.usedWidth = std::max(leftEnd, width - rightX - gap4);
-    result.fits = lcdWidth >= lcdMin && leftEnd + gap12 <= rightX + gap4;
+    result.lcdCentred = centred;
+    result.fits = fits;
+
+    // Place items. Left view zone from the left edge, right view zone from the right edge,
+    // transport ending at the LCD and modes starting after it.
+    auto placeRun = [&](Group group, int startX) {
+        int x = startX;
+        bool first = true;
+        for (const auto& spec : catalog()) {
+            if (spec.group != group)
+                continue;
+            if (!isShown(&spec))
+                continue;
+            if (!first && spec.capsuleBreakBefore)
+                x += capsuleGap;
+            const int w = px(static_cast<float>(spec.width), scale);
+            result.slots.push_back({ spec.id, { x, 0, w, height }, true });
+            x += w;
+            first = false;
+        }
+        return x;
+    };
+
+    int usedLeft = placeRun(Group::viewLeft, 0);
+    placeRun(Group::transport, lcdX - clusterGap - groupWidth(Group::transport));
+    const int modesEnd = placeRun(Group::modes, lcdX + lcdWidth + clusterGap);
+    placeRun(Group::viewRight, width - groupWidth(Group::viewRight));
+
+    for (const auto& spec : catalog()) {
+        if (!isShown(&spec))
+            result.slots.push_back({ spec.id, {}, false });
+    }
+
+    result.usedWidth = std::max(usedLeft, modesEnd) + groupWidth(Group::viewRight);
+    result.lcdFields = layoutLcd(result.lcdBounds, config.lcdMode, scale);
     return result;
+}
+
+//==============================================================================
+ControlBarModel::BeatsReadout ControlBarModel::splitBeats(const juce::String& barsBeatsTicks)
+{
+    BeatsReadout readout;
+    const auto parts = juce::StringArray::fromTokens(barsBeatsTicks.trim(), " ", {});
+    if (parts.size() > 0)
+        readout.bar = parts[0];
+    if (parts.size() > 1)
+        readout.beat = parts[1];
+    if (parts.size() > 2)
+        readout.division = parts[2];
+    if (parts.size() > 3)
+        readout.tick = parts[3];
+
+    if (readout.bar.isNotEmpty() && !readout.bar.startsWithChar('-')) {
+        // The session already pads bars to three digits; Logic draws those zeros dim.
+        auto significant = readout.bar.trimCharactersAtStart("0");
+        if (significant.isEmpty())
+            significant = "0";
+        readout.bar = significant;
+        const int digits = significant.length();
+        if (digits < 3)
+            readout.barPadding = juce::String::repeatedString("0", 3 - digits);
+    }
+    return readout;
+}
+
+juce::String ControlBarModel::formatTime(double seconds)
+{
+    const auto totalMs = static_cast<juce::int64>(std::llround(std::max(0.0, seconds) * 1000.0));
+    const auto ms = totalMs % 1000;
+    const auto totalSec = totalMs / 1000;
+    const auto sec = totalSec % 60;
+    const auto min = (totalSec / 60) % 60;
+    const auto hours = totalSec / 3600;
+    return juce::String(hours) + ":" + juce::String(min).paddedLeft('0', 2) + ":"
+           + juce::String(sec).paddedLeft('0', 2) + "." + juce::String(ms).paddedLeft('0', 3);
 }
 
 } // namespace kantus

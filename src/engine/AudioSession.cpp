@@ -1336,6 +1336,11 @@ juce::String AudioSession::getBarsBeatsTicksString() const
     return tempoGrid::formatBarsBeatsTicks(edit->tempoSequence, beat);
 }
 
+double AudioSession::getPositionSeconds() const
+{
+    return edit->getTransport().getPosition().inSeconds();
+}
+
 bool AudioSession::isTrackArmed(int trackIndex) const
 {
     if (projectController == nullptr)

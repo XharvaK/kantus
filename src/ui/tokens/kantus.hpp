@@ -60,6 +60,7 @@ struct DawColors {
   std::uint32_t send;
   std::uint32_t meterPeak;
   std::uint32_t splitterGrip;
+  std::uint32_t barShade;
 };
 
 namespace dark {
@@ -114,6 +115,7 @@ inline constexpr std::uint32_t daw_fxPill = 0xff1a3450u;
 inline constexpr std::uint32_t daw_send = 0xff04c5b5u;
 inline constexpr std::uint32_t daw_meterPeak = 0xffe0e5ebu;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff868d95u;
+inline constexpr std::uint32_t daw_barShade = 0x05ffffffu;
 inline constexpr std::uint32_t terminal_background = 0xff0f1113u;
 inline constexpr std::uint32_t terminal_foreground = 0xffdcdee0u;
 inline constexpr std::uint32_t terminal_cursor = 0xff70b3f7u;
@@ -189,7 +191,8 @@ inline constexpr DawColors daw{
   daw_fxPill,
   daw_send,
   daw_meterPeak,
-  daw_splitterGrip
+  daw_splitterGrip,
+  daw_barShade
 };
 } // namespace dark
 
@@ -245,6 +248,7 @@ inline constexpr std::uint32_t daw_fxPill = 0xffc5daf2u;
 inline constexpr std::uint32_t daw_send = 0xff047879u;
 inline constexpr std::uint32_t daw_meterPeak = 0xff202429u;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff636a71u;
+inline constexpr std::uint32_t daw_barShade = 0x051e2226u;
 inline constexpr std::uint32_t terminal_background = 0xffffffffu;
 inline constexpr std::uint32_t terminal_foreground = 0xff292c2eu;
 inline constexpr std::uint32_t terminal_cursor = 0xff292c2eu;
@@ -320,7 +324,8 @@ inline constexpr DawColors daw{
   daw_fxPill,
   daw_send,
   daw_meterPeak,
-  daw_splitterGrip
+  daw_splitterGrip,
+  daw_barShade
 };
 } // namespace light
 
@@ -376,6 +381,7 @@ inline constexpr std::uint32_t daw_fxPill = 0xff1a3450u;
 inline constexpr std::uint32_t daw_send = 0xff04c5b5u;
 inline constexpr std::uint32_t daw_meterPeak = 0xffe0e5ebu;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff868d95u;
+inline constexpr std::uint32_t daw_barShade = 0x05ffffffu;
 inline constexpr std::uint32_t terminal_background = 0xff0f1113u;
 inline constexpr std::uint32_t terminal_foreground = 0xfff0f2f4u;
 inline constexpr std::uint32_t terminal_cursor = 0xff70b3f7u;
@@ -451,7 +457,8 @@ inline constexpr DawColors daw{
   daw_fxPill,
   daw_send,
   daw_meterPeak,
-  daw_splitterGrip
+  daw_splitterGrip,
+  daw_barShade
 };
 } // namespace dark_standard
 
@@ -507,6 +514,7 @@ inline constexpr std::uint32_t daw_fxPill = 0xffc5daf2u;
 inline constexpr std::uint32_t daw_send = 0xff047879u;
 inline constexpr std::uint32_t daw_meterPeak = 0xff202429u;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff636a71u;
+inline constexpr std::uint32_t daw_barShade = 0x051e2226u;
 inline constexpr std::uint32_t terminal_background = 0xffffffffu;
 inline constexpr std::uint32_t terminal_foreground = 0xff191b1du;
 inline constexpr std::uint32_t terminal_cursor = 0xff191b1du;
@@ -582,7 +590,8 @@ inline constexpr DawColors daw{
   daw_fxPill,
   daw_send,
   daw_meterPeak,
-  daw_splitterGrip
+  daw_splitterGrip,
+  daw_barShade
 };
 } // namespace light_standard
 
@@ -638,6 +647,7 @@ inline constexpr std::uint32_t daw_fxPill = 0xff132a43u;
 inline constexpr std::uint32_t daw_send = 0xff04c5b5u;
 inline constexpr std::uint32_t daw_meterPeak = 0xffe0e5ebu;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff868d95u;
+inline constexpr std::uint32_t daw_barShade = 0x05ffffffu;
 inline constexpr std::uint32_t terminal_background = 0xff0f1113u;
 inline constexpr std::uint32_t terminal_foreground = 0xfff9fafbu;
 inline constexpr std::uint32_t terminal_cursor = 0xffa3cffdu;
@@ -713,7 +723,8 @@ inline constexpr DawColors daw{
   daw_fxPill,
   daw_send,
   daw_meterPeak,
-  daw_splitterGrip
+  daw_splitterGrip,
+  daw_barShade
 };
 } // namespace dark_high
 
@@ -769,6 +780,7 @@ inline constexpr std::uint32_t daw_fxPill = 0xffd1e3f9u;
 inline constexpr std::uint32_t daw_send = 0xff047879u;
 inline constexpr std::uint32_t daw_meterPeak = 0xff202429u;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff636a71u;
+inline constexpr std::uint32_t daw_barShade = 0x051e2226u;
 inline constexpr std::uint32_t terminal_background = 0xffffffffu;
 inline constexpr std::uint32_t terminal_foreground = 0xff050607u;
 inline constexpr std::uint32_t terminal_cursor = 0xff050607u;
@@ -844,7 +856,8 @@ inline constexpr DawColors daw{
   daw_fxPill,
   daw_send,
   daw_meterPeak,
-  daw_splitterGrip
+  daw_splitterGrip,
+  daw_barShade
 };
 } // namespace light_high
 

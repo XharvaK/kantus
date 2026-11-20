@@ -429,6 +429,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the docked Piano Roll editor.", { key('E') }));
     add(makeCommand("kantus.view.toggleLists", "Lists", "View",
                     "Show or hide the right pane with Event, Marker, Tempo and Signature lists."));
+    add(makeCommand("kantus.view.customizeControlBar", "Customize Control Bar and Display...", "View",
+                    "Choose the control bar buttons and the LCD display mode."));
     add(makeCommand("kantus.view.automation", "Automation Lanes", "View",
                     "Show or hide the automation lane.", { key('A') }));
     add(makeCommand("kantus.view.searchLibrary", "Search Library", "View",

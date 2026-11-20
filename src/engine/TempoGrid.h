@@ -50,6 +50,20 @@ double beatForBarNumber(const te::TempoSequence&, int barNumber);
 /** Builds the bars touched by [fromBeat, toBeat). */
 std::vector<BarInfo> buildBars(const te::TempoSequence&, double fromBeat, double toBeat, int maxBars = 8192);
 
+/** One shaded bar, in beats. */
+struct BarSpan {
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+    int barNumber = 1;
+};
+
+/**
+    Returns the beat spans of the shaded bars in [fromBeat, toBeat).
+    Shading follows bar number parity: bar 1 unshaded, bar 2 shaded, and so on,
+    so every bar alternates with the next one whatever its width.
+*/
+std::vector<BarSpan> shadedBarSpans(const te::TempoSequence&, double fromBeat, double toBeat, int maxBars = 8192);
+
 /** Snaps to the nearest bar line, following mixed meters. */
 double snapToBar(const te::TempoSequence&, double beat);
 

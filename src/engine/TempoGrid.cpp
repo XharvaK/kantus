@@ -200,6 +200,16 @@ std::vector<BarInfo> buildBars(const te::TempoSequence& sequence, double fromBea
     return bars;
 }
 
+std::vector<BarSpan> shadedBarSpans(const te::TempoSequence& sequence, double fromBeat, double toBeat, int maxBars)
+{
+    std::vector<BarSpan> spans;
+    for (const auto& bar : buildBars(sequence, fromBeat, toBeat, maxBars)) {
+        if ((bar.barNumber % 2) == 0)
+            spans.push_back({ bar.startBeat, bar.endBeat, bar.barNumber });
+    }
+    return spans;
+}
+
 double snapToBar(const te::TempoSequence& sequence, double beat)
 {
     const double clamped = std::max(0.0, beat);

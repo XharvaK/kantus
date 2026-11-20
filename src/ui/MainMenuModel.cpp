@@ -179,6 +179,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.toggleMixer"),
         command("kantus.view.togglePianoRoll"),
         command("kantus.view.toggleLists"),
+        command("kantus.view.customizeControlBar"),
         separator(),
         command("kantus.view.automation"),
         command("kantus.view.searchLibrary"),

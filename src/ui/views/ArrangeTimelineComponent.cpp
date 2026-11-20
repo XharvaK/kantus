@@ -76,7 +76,6 @@ constexpr float kAutoDbPillW = kSpace48 + kSpace12;
 constexpr float kHorizontalWheelPanPx = kSpace48 * 2.0f;   // 96 px per wheel step
 
 // Opacity & signal ratios (not colors or pixel literals).
-constexpr float kAlphaBarTint = 0.03f;
 constexpr float kAlphaBarGrid = 0.24f;
 constexpr float kAlphaClipFill = 0.22f;
 constexpr float kAlphaClipFillTop = 0.30f;
@@ -1084,6 +1083,43 @@ void ArrangeTimelineComponent::notifyTrackValueChanged()
 }
 
 //==============================================================================
+juce::Rectangle<int> ArrangeTimelineComponent::getMarkerLaneBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::markerLane)
+            continue;
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTrackLaneBounds(int audioTrackIndex) const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::audioTrack || row.audioTrackIndex != audioTrackIndex)
+            continue;
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getEmptyCanvasBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    int rowsBottom = timelineBounds.getY();
+    for (const auto& row : displayRows)
+        rowsBottom = std::max(rowsBottom, timelineBounds.getY() + row.yTop - scrollY + row.height);
+
+    if (rowsBottom >= timelineBounds.getBottom())
+        return {};
+    return { timelineBounds.getX(), rowsBottom, timelineBounds.getWidth(),
+             timelineBounds.getBottom() - rowsBottom };
+}
+
 void ArrangeTimelineComponent::rebuildRows()
 {
     displayRows.clear();
@@ -2754,24 +2790,47 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
     juce::Graphics::ScopedSaveState canvasClip(g);
     g.reduceClipRegion(timelineBounds);
 
+    if (edit == nullptr)
+        return;
+
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    const std::size_t rowCount = displayRows.size();
+
+    auto laneRectForRow = [&](const DisplayRow& row) {
+        return juce::Rectangle<int>(timelineBounds.getX(),
+                                    timelineBounds.getY() + row.yTop - scrollY,
+                                    timelineBounds.getWidth(),
+                                    row.height);
+    };
+    auto rowIsVisible = [&](const DisplayRow& row) {
+        const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
+        return !(yScreen + row.height < timelineBounds.getY() || yScreen > timelineBounds.getBottom());
+    };
+
+    // Lane bases first. Every row shares the same surface_base, so the bar
+    // shading below reads identically on the marker lane, every track lane and
+    // the empty canvas under the tracks.
+    for (const auto& row : displayRows) {
+        if (rowIsVisible(row))
+            paintTrackLaneBackground(g, row, laneRectForRow(row));
+    }
+
     // Subtle alternating bar shading + vertical bar/beat gridlines driven by the
-    // tempo and signature map (mixed meters keep correct bar widths).
-    if (edit != nullptr) {
+    // tempo and signature map (mixed meters keep correct bar widths). The zebra
+    // is painted over every lane base so no row can swallow it.
+    {
         const auto& sequence = edit->tempoSequence;
         const double firstVisibleBeat = std::max(0.0, scrollBeats);
         const double lastVisibleBeat = scrollBeats
                                        + static_cast<double>(timelineBounds.getWidth())
                                              / std::max(1.0, pixelsPerBeat);
-        const auto bars = tempoGrid::buildBars(sequence, firstVisibleBeat, lastVisibleBeat + 1.0);
 
-        for (const auto& bar : bars) {
-            if ((bar.barNumber % 2) == 0) {
-                const float x1 = beatToX(bar.startBeat);
-                const float x2 = beatToX(bar.endBeat);
-                g.setColour(NormaLookAndFeel::colour(t.solid_fill).withAlpha(kAlphaBarTint));
-                g.fillRect(x1, static_cast<float>(timelineBounds.getY()), x2 - x1,
-                           static_cast<float>(timelineBounds.getHeight()));
-            }
+        for (const auto& span : tempoGrid::shadedBarSpans(sequence, firstVisibleBeat, lastVisibleBeat + 1.0)) {
+            const float x1 = beatToX(span.startBeat);
+            const float x2 = beatToX(span.endBeat);
+            g.setColour(NormaLookAndFeel::colour(d.barShade));
+            g.fillRect(x1, static_cast<float>(timelineBounds.getY()), x2 - x1,
+                       static_cast<float>(timelineBounds.getHeight()));
         }
 
         const auto ticks = tempoGrid::buildTicks(sequence, firstVisibleBeat, lastVisibleBeat + 1.0, 1.0);
@@ -2790,19 +2849,14 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         }
     }
 
-    if (edit == nullptr)
-        return;
-
-    const int scrollY = px(static_cast<float>(verticalScrollPx));
-    const std::size_t rowCount = displayRows.size();
-
+    // Row content and dividers sit above the zebra, so clips and marker chips
+    // stay crisp while the lane backgrounds keep alternating.
     for (std::size_t idx = 0; idx < rowCount; ++idx) {
         const auto& row = displayRows[idx];
-        const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
-        if (yScreen + row.height < timelineBounds.getY() || yScreen > timelineBounds.getBottom())
+        if (!rowIsVisible(row))
             continue;
 
-        auto laneRect = juce::Rectangle<int>(timelineBounds.getX(), yScreen, timelineBounds.getWidth(), row.height);
+        const auto laneRect = laneRectForRow(row);
         auto* track = te::findTrackForID(*edit, row.trackId);
         if (track == nullptr)
             continue;
@@ -2812,7 +2866,8 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
                                      && displayRows[idx + 1].kind == RowKind::audioTrack
                                      && displayRows[idx + 1].audioTrackIndex == selectedTrackIndex);
 
-        paintTrackLaneBackground(g, row, laneRect, isSelected || nextIsSelected);
+        if (!isSelected && !nextIsSelected)
+            paintTrackLaneDivider(g, laneRect);
 
         if (row.kind == RowKind::markerLane) {
             if (auto* markerTrack = dynamic_cast<te::MarkerTrack*>(track))
@@ -2923,27 +2978,28 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
 
 void ArrangeTimelineComponent::paintTrackLaneBackground(juce::Graphics& g,
                                                         const DisplayRow& row,
-                                                        juce::Rectangle<int> laneRect,
-                                                        bool suppressBottomDivider)
+                                                        juce::Rectangle<int> laneRect)
 {
     const auto& t = laf.theme();
-    const int divW = px(kBorderW);
 
+    // Track lanes and the marker lane share the surface_base behind the canvas,
+    // so the bar zebra reads the same on all of them. Take lanes keep a
+    // translucent recess because the zebra still shows through it.
     if (row.kind == RowKind::takeLane) {
         g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
-        g.fillRect(laneRect);
-    } else if (row.kind == RowKind::markerLane) {
-        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
         g.fillRect(laneRect);
     } else if (row.kind == RowKind::audioTrack && row.audioTrackIndex == selectedTrackIndex) {
         g.setColour(NormaLookAndFeel::colour(t.state_hover));
         g.fillRect(laneRect);
     }
+}
 
-    if (!suppressBottomDivider) {
-        g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.fillRect(laneRect.getX(), laneRect.getBottom() - divW, laneRect.getWidth(), divW);
-    }
+void ArrangeTimelineComponent::paintTrackLaneDivider(juce::Graphics& g, juce::Rectangle<int> laneRect)
+{
+    const auto& t = laf.theme();
+    const int divW = px(kBorderW);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(laneRect.getX(), laneRect.getBottom() - divW, laneRect.getWidth(), divW);
 }
 
 void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,

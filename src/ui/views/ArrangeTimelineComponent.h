@@ -54,6 +54,13 @@ public:
     void prewarmTakeThumbnailsSync();
     bool hasSelectedClips() const noexcept { return !selectedClipIds.empty(); }
 
+    // Canvas probing for headless visual self-tests (component coordinates).
+    juce::Rectangle<int> getTimelineCanvasBounds() const noexcept { return timelineBounds; }
+    juce::Rectangle<int> getMarkerLaneBounds() const noexcept;
+    juce::Rectangle<int> getTrackLaneBounds(int audioTrackIndex) const noexcept;
+    juce::Rectangle<int> getEmptyCanvasBounds() const noexcept;
+    float getBeatXInCanvas(double beat) const noexcept { return beatToX(beat); }
+
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
 
@@ -281,8 +288,8 @@ private:
     void paintTrackHeaders(juce::Graphics& g);    void paintTimelineCanvas(juce::Graphics& g);
     void paintTrackLaneBackground(juce::Graphics& g,
                                   const DisplayRow& row,
-                                  juce::Rectangle<int> laneRect,
-                                  bool suppressBottomDivider);
+                                  juce::Rectangle<int> laneRect);
+    void paintTrackLaneDivider(juce::Graphics& g, juce::Rectangle<int> laneRect);
     void paintAudioClip(juce::Graphics& g,
                         te::WaveAudioClip& clip,
                         juce::Rectangle<int> laneRect,
