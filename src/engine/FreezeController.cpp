@@ -1,0 +1,444 @@
+#include "engine/FreezeController.h"
+
+#include <juce_events/juce_events.h>
+
+#include <atomic>
+#include <cmath>
+#include <limits>
+#include <memory>
+
+namespace kantus {
+namespace {
+
+const juce::Identifier kFreezeNode("KANTUSFREEZE");
+const juce::Identifier kFrozenProp("frozen");
+const juce::Identifier kFileProp("file");
+const juce::Identifier kStartProp("startBeat");
+const juce::Identifier kLengthProp("lengthBeats");
+const juce::Identifier kPreFaderProp("preFader");
+const juce::Identifier kSourceOnlyProp("sourceOnly");
+const juce::Identifier kHashProp("sourceHash");
+const juce::Identifier kClipIdProp("frozenClipId");
+
+constexpr double kFallbackBeats = 8.0;
+
+juce::ValueTree findFreezeNode(const te::AudioTrack& track)
+{
+    return track.state.getChildWithName(kFreezeNode);
+}
+
+juce::ValueTree ensureFreezeNode(te::AudioTrack& track)
+{
+    auto node = findFreezeNode(track);
+    if (!node.isValid()) {
+        node = juce::ValueTree(kFreezeNode);
+        track.state.appendChild(node, &track.edit.getUndoManager());
+    }
+    return node;
+}
+
+/** Start and length of the unmuted, non-frozen content on a track. */
+te::TimeRange contentRange(te::Edit& edit, const te::AudioTrack& track)
+{
+    te::TimePosition first = te::TimePosition::fromSeconds(std::numeric_limits<double>::max());
+    te::TimePosition last = te::TimePosition::fromSeconds(0.0);
+
+    const auto state = FreezeController::getState(track);
+
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr || clip->isMuted() || clip->itemID == state.frozenClipId)
+            continue;
+        first = juce::jmin(first, clip->getPosition().getStart());
+        last = juce::jmax(last, clip->getPosition().getEnd());
+    }
+
+    if (last <= first) {
+        const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(kFallbackBeats));
+        return { te::TimePosition::fromSeconds(0.0), end };
+    }
+
+    return { first, last };
+}
+
+} // namespace
+
+struct FreezeController::Work final : public juce::Thread {
+    Work(FreezeController& ownerRef, te::EditItemID trackIdIn, bool preFaderIn, bool sourceOnlyIn,
+         std::function<void(bool, juce::String)> callbackIn)
+        : juce::Thread("Kantus Freeze"),
+          owner(ownerRef),
+          trackId(trackIdIn),
+          preFader(preFaderIn),
+          sourceOnly(sourceOnlyIn),
+          callback(std::move(callbackIn))
+    {
+    }
+
+    ~Work() override
+    {
+        signalThreadShouldExit();
+        stopThread(4000);
+    }
+
+    void cancel() noexcept
+    {
+        cancelled.store(true, std::memory_order_release);
+        signalThreadShouldExit();
+    }
+
+    void run() override;
+
+    FreezeController& owner;
+    te::EditItemID trackId;
+    bool preFader = true;
+    bool sourceOnly = false;
+    std::function<void(bool, juce::String)> callback;
+
+    std::atomic<bool> cancelled { false };
+    std::atomic<float> progress { 0.0f };
+    State result;
+    juce::String error;
+};
+
+FreezeController::FreezeController(te::Edit& editToUse)
+    : edit(editToUse)
+{
+}
+
+FreezeController::~FreezeController()
+{
+    cancelFreeze();
+}
+
+juce::File FreezeController::getFreezeFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("Kantus")
+        .getChildFile("Freeze");
+}
+
+bool FreezeController::isFrozen(const te::AudioTrack& track)
+{
+    return getState(track).frozen;
+}
+
+FreezeController::State FreezeController::getState(const te::AudioTrack& track)
+{
+    State state;
+    const auto node = findFreezeNode(track);
+    if (!node.isValid())
+        return state;
+
+    state.frozen = static_cast<bool>(node.getProperty(kFrozenProp, false));
+    state.preFader = static_cast<bool>(node.getProperty(kPreFaderProp, true));
+    state.sourceOnly = static_cast<bool>(node.getProperty(kSourceOnlyProp, false));
+    state.file = juce::File(node.getProperty(kFileProp).toString());
+    state.startBeat = static_cast<double>(node.getProperty(kStartProp, 0.0));
+    state.lengthBeats = static_cast<double>(node.getProperty(kLengthProp, 0.0));
+    state.sourceHash = static_cast<juce::int64>(node.getProperty(kHashProp, 0));
+    state.frozenClipId = te::EditItemID::fromVar(node.getProperty(kClipIdProp));
+    return state;
+}
+
+juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioTrack& track)
+{
+    const auto state = getState(track);
+
+    juce::String text;
+    text << edit.tempoSequence.getState().toXmlString();
+
+    for (auto* plugin : track.pluginList) {
+        if (plugin == nullptr)
+            continue;
+        text << plugin->getPluginType() << "|" << plugin->getName() << ";";
+    }
+
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr || clip->itemID == state.frozenClipId)
+            continue;
+        text << clip->itemID.toString() << "|"
+             << clip->getPosition().getStart().inSeconds() << "|"
+             << clip->getPosition().getLength().inSeconds() << ";";
+    }
+
+    return text.hashCode64();
+}
+
+bool FreezeController::freezeTrack(te::AudioTrack& track,
+                                   bool preFader,
+                                   bool sourceOnly,
+                                   juce::String* error)
+{
+    if (isFrozen(track)) {
+        if (error != nullptr)
+            *error = "Track is already frozen";
+        return false;
+    }
+
+    const auto range = contentRange(edit, track);
+    if (range.getLength() <= te::TimeDuration::fromSeconds(0.0)) {
+        if (error != nullptr)
+            *error = "Track has no content to freeze";
+        return false;
+    }
+
+    const auto folder = getFreezeFolder();
+    folder.createDirectory();
+    const auto file = folder.getChildFile(track.itemID.toString() + "-"
+                                          + juce::String(juce::Time::currentTimeMillis()) + ".wav");
+
+    // Render before any state changes, so the frozen audio is the live sound.
+    {
+        const te::Edit::ScopedRenderStatus scopedRender(edit, true);
+        te::Renderer::Parameters params(edit);
+        params.destFile = file;
+        params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
+        params.bitDepth = 24;
+        params.sampleRateForAudio = 48000.0;
+        params.blockSizeForAudio = 512;
+        params.time = range;
+        params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { &track });
+        params.usePlugins = true;
+        params.useMasterPlugins = false;
+        params.canRenderInMono = false;
+        params.checkNodesForAudio = false;
+
+        file.deleteFile();
+        te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        }
+
+        if (!file.existsAsFile() || file.getSize() <= 44) {
+            if (error != nullptr)
+                *error = task.errorMessage.isNotEmpty() ? task.errorMessage : "Freeze render produced no audio";
+            file.deleteFile();
+            return false;
+        }
+    }
+
+    State state;
+    state.frozen = true;
+    state.preFader = preFader;
+    state.sourceOnly = sourceOnly;
+    state.file = file;
+    state.startBeat = edit.tempoSequence.toBeats(range.getStart()).inBeats();
+    state.lengthBeats = edit.tempoSequence.toBeats(range.getEnd()).inBeats() - state.startBeat;
+    state.sourceHash = computeSourceHash(edit, track);
+
+    applyFrozenState(track, state);
+    return true;
+}
+
+void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stateIn)
+{
+    State state = stateIn;
+    auto& um = edit.getUndoManager();
+    um.beginNewTransaction("Freeze Track");
+
+    // Remember the original clips and mute them.
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+        clip->setMuted(true);
+    }
+
+    for (auto* plugin : track.pluginList) {
+        if (plugin != nullptr)
+            plugin->setEnabled(false);
+    }
+
+    auto frozen = te::insertWaveClip(track,
+                                     "Frozen " + track.getName(),
+                                     state.file,
+                                     te::ClipPosition { te::TimeRange(
+                                                            edit.tempoSequence.toTime(
+                                                                te::BeatPosition::fromBeats(state.startBeat)),
+                                                            edit.tempoSequence.toTime(
+                                                                te::BeatPosition::fromBeats(state.startBeat + state.lengthBeats))),
+                                                        {} },
+                                     te::DeleteExistingClips::no);
+    if (frozen != nullptr)
+        state.frozenClipId = frozen->itemID;
+
+    auto node = ensureFreezeNode(track);
+    node.setProperty(kFrozenProp, true, &um);
+    node.setProperty(kPreFaderProp, state.preFader, &um);
+    node.setProperty(kSourceOnlyProp, state.sourceOnly, &um);
+    node.setProperty(kFileProp, state.file.getFullPathName(), &um);
+    node.setProperty(kStartProp, state.startBeat, &um);
+    node.setProperty(kLengthProp, state.lengthBeats, &um);
+    node.setProperty(kHashProp, state.sourceHash, &um);
+    node.setProperty(kClipIdProp, state.frozenClipId.toString(), &um);
+}
+
+bool FreezeController::unfreezeTrack(te::AudioTrack& track)
+{
+    const auto state = getState(track);
+    if (!state.frozen)
+        return false;
+
+    auto& um = edit.getUndoManager();
+    um.beginNewTransaction("Unfreeze Track");
+
+    if (auto* frozen = te::findClipForID(edit, state.frozenClipId))
+        frozen->removeFromParent();
+
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+        clip->setMuted(false);
+    }
+
+    for (auto* plugin : track.pluginList) {
+        if (plugin != nullptr)
+            plugin->setEnabled(true);
+    }
+
+    auto node = findFreezeNode(track);
+    if (node.isValid())
+        track.state.removeChild(node, &um);
+
+    return true;
+}
+
+bool FreezeController::isStale(const te::AudioTrack& track) const
+{
+    const auto state = getState(track);
+    if (!state.frozen)
+        return false;
+
+    return computeSourceHash(edit, track) != state.sourceHash;
+}
+
+bool FreezeController::isRunning() const noexcept
+{
+    return work != nullptr && work->isThreadRunning();
+}
+
+float FreezeController::getProgress() const noexcept
+{
+    return work != nullptr ? work->progress.load(std::memory_order_acquire) : 0.0f;
+}
+
+void FreezeController::cancelFreeze()
+{
+    if (work != nullptr)
+        work->cancel();
+}
+
+bool FreezeController::freezeAsync(te::AudioTrack& track,
+                                   bool preFader,
+                                   bool sourceOnly,
+                                   std::function<void(bool, juce::String)> callback)
+{
+    if (isRunning() || isFrozen(track))
+        return false;
+
+    work = std::make_unique<Work>(*this, track.itemID, preFader, sourceOnly, std::move(callback));
+    work->result.frozen = true;
+    work->result.preFader = preFader;
+    work->result.sourceOnly = sourceOnly;
+    work->startThread(juce::Thread::Priority::normal);
+    return true;
+}
+
+void FreezeController::Work::run()
+{
+    auto* track = te::findTrackForID(owner.edit, trackId);
+    auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
+    if (audioTrack == nullptr) {
+        error = "Track not found";
+        if (callback)
+            juce::MessageManager::callAsync([callback = callback] {
+                callback(false, "Track not found");
+            });
+        return;
+    }
+
+    const auto range = contentRange(owner.edit, *audioTrack);
+    const auto folder = FreezeController::getFreezeFolder();
+    folder.createDirectory();
+    const auto file = folder.getChildFile(trackId.toString() + "-"
+                                          + juce::String(juce::Time::currentTimeMillis()) + ".wav");
+
+    result.file = file;
+    result.startBeat = owner.edit.tempoSequence.toBeats(range.getStart()).inBeats();
+    result.lengthBeats = owner.edit.tempoSequence.toBeats(range.getEnd()).inBeats() - result.startBeat;
+    result.sourceHash = FreezeController::computeSourceHash(owner.edit, *audioTrack);
+
+    {
+        const te::Edit::ScopedRenderStatus scopedRender(owner.edit, true);
+        te::Renderer::Parameters params(owner.edit);
+        params.destFile = file;
+        params.audioFormat = owner.edit.engine.getAudioFileFormatManager().getWavFormat();
+        params.bitDepth = 24;
+        params.sampleRateForAudio = 48000.0;
+        params.blockSizeForAudio = 512;
+        params.time = range;
+        params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { audioTrack });
+        params.usePlugins = true;
+        params.useMasterPlugins = false;
+        params.checkNodesForAudio = false;
+
+        file.deleteFile();
+        te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
+
+        while (!threadShouldExit() && task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            const auto taskProgress = static_cast<float>(task.getCurrentTaskProgress());
+            progress.store(juce::jlimit(0.0f, 0.95f, taskProgress), std::memory_order_release);
+        }
+
+        if (cancelled.load(std::memory_order_acquire) || threadShouldExit()) {
+            file.deleteFile();
+            return;
+        }
+
+        if (!file.existsAsFile() || file.getSize() <= 44) {
+            error = task.errorMessage.isNotEmpty() ? task.errorMessage : "Freeze render produced no audio";
+            file.deleteFile();
+            if (callback)
+                juce::MessageManager::callAsync([callback = callback, error = error] {
+                    callback(false, error);
+                });
+            return;
+        }
+    }
+
+    progress.store(1.0f, std::memory_order_release);
+
+    auto deliver = [this, audioTrack] {
+        if (cancelled.load(std::memory_order_acquire))
+            return;
+
+        owner.applyFrozenState(*audioTrack, result);
+        if (callback)
+            callback(true, {});
+    };
+
+    if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        juce::MessageManager::callAsync(deliver);
+    else
+        deliver();
+}
+
+void FreezeController::cleanOrphanedFiles(te::Edit& editToUse)
+{
+    const auto folder = getFreezeFolder();
+    if (!folder.isDirectory())
+        return;
+
+    juce::StringArray keep;
+    for (auto* track : te::getAudioTracks(editToUse)) {
+        if (track == nullptr)
+            continue;
+        const auto state = getState(*track);
+        if (state.frozen && state.file.existsAsFile())
+            keep.add(state.file.getFullPathName());
+    }
+
+    for (const auto& file : folder.findChildFiles(juce::File::findFiles, false, "*.wav"))
+        if (!keep.contains(file.getFullPathName()))
+            file.deleteFile();
+}
+
+} // namespace kantus

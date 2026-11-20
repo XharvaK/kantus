@@ -112,6 +112,8 @@ target_sources(Kantus
         src/engine/BuiltInEffects.cpp
         src/engine/ExportController.h
         src/engine/ExportController.cpp
+        src/engine/FreezeController.h
+        src/engine/FreezeController.cpp
         src/engine/Mp3Encoder.h
         src/engine/Mp3Encoder.cpp
         src/engine/AudioDeviceSettings.h

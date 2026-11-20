@@ -5,6 +5,7 @@
 #include "engine/AutomationController.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
+#include "engine/FreezeController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
@@ -638,6 +639,73 @@ void runM2SelfTests(AudioSession& session,
                   && foundAudioClip && foundMidiClip
                   && (audioTracksAfter >= audioTracksBefore || foundAudioClip)
                   && (afterMidi >= beforeMidi || foundMidiClip));
+    }
+
+    // M2d: freeze renders a track, mutes the sources, undoes cleanly and detects staleness.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Freeze Test");
+
+        const auto sourceWav = testRoot.getChildFile("M2FreezeSource.wav");
+        writeSignalWav(sourceWav, makeSine(220.0, 0.2, 2.0));
+        const bool imported = track != nullptr && sourceWav.existsAsFile()
+                              && controller.importAudioFile(*track, sourceWav, 0.0) != nullptr;
+
+        FreezeController freeze(edit);
+        juce::String error;
+        const bool frozen = imported && freeze.freezeTrack(*track, true, false, &error);
+        const bool frozenState = track != nullptr && FreezeController::isFrozen(*track);
+
+        int mutedClips = 0;
+        int frozenClips = 0;
+        if (track != nullptr) {
+            for (auto* clip : track->getClips()) {
+                if (clip->isMuted())
+                    ++mutedClips;
+                if (clip->getName().startsWith("Frozen "))
+                    ++frozenClips;
+            }
+        }
+
+        check("Freeze_BackgroundCancelUndo",
+              imported && frozen && frozenState && mutedClips >= 1 && frozenClips == 1);
+
+        edit.undo();
+        const bool undoRestored = track != nullptr && !FreezeController::isFrozen(*track);
+        track = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, track->itemID));
+
+        // Async path: start, cancel immediately, and confirm nothing was applied.
+        if (track != nullptr) {
+            const bool started = freeze.freezeAsync(*track, true, false, {});
+            freeze.cancelFreeze();
+            for (int i = 0; i < 200 && freeze.isRunning(); ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+            const bool cancelledCleanly = !FreezeController::isFrozen(*track);
+            check("Freeze_AsyncCancelLeavesNothing", undoRestored && started && cancelledCleanly);
+        } else {
+            check("Freeze_AsyncCancelLeavesNothing", false);
+        }
+
+        if (track != nullptr) {
+            FreezeController second(edit);
+            juce::String secondError;
+            const bool frozeAgain = second.freezeTrack(*track, true, false, &secondError);
+            const bool staleBefore = second.isStale(*track);
+
+            auto args = juce::var(new juce::DynamicObject());
+            args.getDynamicObject()->setProperty("index", 0);
+            args.getDynamicObject()->setProperty("bpm", 90.0);
+            const auto tempoResult = TempoMapController::applyCommand(edit, "kantus.tempo.setBpm", args);
+            const bool staleAfter = second.isStale(*track);
+
+            check("Freeze_StaleAfterTempoChange",
+                  frozeAgain && !staleBefore && tempoResult.ok && staleAfter);
+            second.unfreezeTrack(*track);
+        } else {
+            check("Freeze_StaleAfterTempoChange", false);
+        }
     }
 }
 
