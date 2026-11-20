@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <string>
 
 namespace kantus {
@@ -11,7 +12,6 @@ namespace {
 
 constexpr double kFallbackSampleRate = 48000.0;
 constexpr double kFallbackBeats = 16.0;
-constexpr double kDefaultIdleSeconds = 300.0;
 
 juce::String quoteJson (const juce::String& text)
 {
@@ -118,6 +118,11 @@ StemSeparationClient::~StemSeparationClient()
 
     cancel();
 
+    if (worker.joinable())
+        worker.join();
+
+    cleanupJobArtifacts();
+
     {
         const juce::ScopedLock sl (transportLock);
         if (transport != nullptr)
@@ -128,7 +133,12 @@ StemSeparationClient::~StemSeparationClient()
         }
     }
 
-    sessionControlFile.deleteFile();
+    if (sessionControlFile != juce::File{})
+    {
+        const auto controlDir = sessionControlFile.getParentDirectory();
+        sessionControlFile.deleteFile();
+        controlDir.deleteRecursively();
+    }
 }
 
 //==============================================================================
@@ -435,7 +445,22 @@ bool StemSeparationClient::start (const juce::File& pythonExe,
     try
     {
         worker = std::thread ([this, options, range, jobGeneration] {
-            workerMain (options, range, jobGeneration);
+            try
+            {
+                workerMain (options, range, jobGeneration);
+            }
+            catch (const std::exception& exception)
+            {
+                Result failed;
+                failed.error = juce::String ("Stem separation failed: ") + exception.what();
+                deliverAsync (jobGeneration, failed, {}, range);
+            }
+            catch (...)
+            {
+                Result failed;
+                failed.error = "Stem separation failed with an unknown error";
+                deliverAsync (jobGeneration, failed, {}, range);
+            }
         });
     }
     catch (...)
@@ -584,17 +609,19 @@ void StemSeparationClient::workerMain (JobOptions options,
                                                 : usedGpu.load (std::memory_order_acquire);
                 progress.store (1.0f, std::memory_order_release);
 
-                juce::StringArray filePaths;
+                if (message.message.isNotEmpty())
+                {
+                    const juce::ScopedLock sl (statusLock);
+                    lastStatusMessage = message.message;
+                }
+
                 if (!message.files.isEmpty())
                 {
                     for (const auto& path : message.files)
                     {
                         const juce::File file (path);
                         if (file.existsAsFile())
-                        {
                             result.files.push_back (file);
-                            filePaths.add (file.getFullPathName());
-                        }
                     }
                 }
 
@@ -604,10 +631,7 @@ void StemSeparationClient::workerMain (JobOptions options,
                     {
                         const auto file = options.jobDir.getChildFile (stem + ".wav");
                         if (file.existsAsFile())
-                        {
                             result.files.push_back (file);
-                            filePaths.add (file.getFullPathName());
-                        }
                     }
                 }
 
@@ -763,7 +787,10 @@ void StemSeparationClient::deliverAsync (std::uint64_t jobGeneration,
         running.store (false, std::memory_order_release);
 
         if (!result.success)
+        {
+            result.files.clear();
             progress.store (0.0f, std::memory_order_release);
+        }
 
         if (!shuttingDown.load (std::memory_order_acquire) && finishedCallback)
             finishedCallback (result);
@@ -775,7 +802,7 @@ void StemSeparationClient::deliverAsync (std::uint64_t jobGeneration,
 //==============================================================================
 void StemSeparationClient::cancel()
 {
-    if (!running.load (std::memory_order_acquire) && !worker.joinable())
+    if (!running.load (std::memory_order_acquire))
         return;
 
     cancelRequested.store (true, std::memory_order_release);
@@ -842,7 +869,7 @@ void StemSeparationClient::cleanupJobArtifacts()
     if (baseWasCreated
         && outputBase != juce::File{}
         && outputBase.isDirectory()
-        && outputBase.getNumberOfChildFiles (juce::File::findFilesAndDirectories, true) == 0)
+        && outputBase.findChildFiles (juce::File::findFilesAndDirectories, true).isEmpty())
     {
         outputBase.deleteRecursively();
     }

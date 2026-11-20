@@ -7,7 +7,9 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
+#include "engine/GainStaging.h"
 #include "engine/MarkerController.h"
+#include "engine/MasteringAssistant.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -856,6 +858,48 @@ void runM2SelfTests(AudioSession& session,
         const bool namesMatch = track != nullptr && track->getClips().size() >= 2;
 
         check("Drummer_RegionsPerMarker", created >= 2 && namesMatch);
+    }
+
+    // M4d: clip normalize, gain staging proposals and the mastering plan.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Gain Stage");
+        const auto wav = testRoot.getChildFile("M2GainSource.wav");
+        writeSignalWav(wav, makeSine(440.0, 0.9, 1.5));
+        auto* clip = track != nullptr ? controller.importAudioFile(*track, wav, 0.0) : nullptr;
+        auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+        const auto normalized = wave != nullptr
+                                    ? GainStaging::normalizeClip(*wave, wav, std::nullopt, 0.0, -1.0)
+                                    : ClipNormalizeResult{};
+        check("GainStage_NormalizeNeverExceedsCeiling",
+              normalized.success && normalized.predictedTruePeakDb <= -0.9f);
+
+        const int masterBefore = edit.getMasterPluginList().size();
+        const auto undoBefore = edit.getUndoManager().getUndoDescription();
+        const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                         te::TimePosition::fromSeconds(1.0));
+        const auto plan = MasteringAssistant::buildPlan(edit, range, "clean", -14.0);
+        const int masterAfterPlan = edit.getMasterPluginList().size();
+        check("Master_PlanDoesNotMutateEdit",
+              masterBefore == masterAfterPlan
+                  && edit.getUndoManager().getUndoDescription() == undoBefore);
+
+        if (plan.valid) {
+            juce::String error;
+            const bool applied = MasteringAssistant::applyPlan(edit, session.getPluginHostManager(),
+                                                               plan, &error);
+            const bool tagged = MasteringAssistant::isApplied(edit);
+            const int masterAfterApply = edit.getMasterPluginList().size();
+            edit.undo();
+            const int masterAfterUndo = edit.getMasterPluginList().size();
+            check("Master_ApplyThenUndoRestoresChain",
+                  applied && tagged && masterAfterApply >= masterBefore + 2
+                      && masterAfterUndo == masterBefore
+                      && !MasteringAssistant::isApplied(edit));
+        } else {
+            check("Master_ApplyThenUndoRestoresChain", false);
+        }
     }
 }
 

@@ -1,0 +1,629 @@
+#include "ui/views/QuickSamplerView.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+int px(float value) noexcept
+{
+    return static_cast<int>(std::lround(value));
+}
+
+bool isSupportedAudioFile(const juce::String& path)
+{
+    const juce::String extension = juce::File(path).getFileExtension().toLowerCase();
+    return extension == ".wav" || extension == ".aif" || extension == ".aiff"
+           || extension == ".aifc" || extension == ".flac" || extension == ".mp3";
+}
+
+} // namespace
+
+//==============================================================================
+QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
+    : laf(lookAndFeel),
+      pluginRef(&plugin)
+{
+    setLookAndFeel(&laf);
+    setSize(px(norma::core::space::s48 * 15.0f), px(norma::core::space::s48 * 9.0f));
+
+    loadButton.setWantsKeyboardFocus(true);
+    loadButton.setTooltip("Load a WAV, AIFF, FLAC or MP3 sample");
+    loadButton.onClick = [this] { chooseSampleFile(); };
+    addAndMakeVisible(loadButton);
+
+    detectButton.setWantsKeyboardFocus(true);
+    detectButton.setTooltip("Find transients and map them to consecutive keys from the root note");
+    detectButton.onClick = [this] {
+        if (auto* p = pluginRef.get()) {
+            p->detectTransients();
+            syncFromPlugin();
+            rebuildWaveformCache();
+            repaint();
+        }
+    };
+    addAndMakeVisible(detectButton);
+
+    const auto modeNames = QuickSamplerPlugin::getPlayModeNames();
+    for (int i = 0; i < static_cast<int>(modeButtons.size()); ++i) {
+        auto& button = modeButtons[static_cast<std::size_t>(i)];
+        button.setButtonText(modeNames[i]);
+        button.setClickingTogglesState(true);
+        button.setRadioGroupId(1001);
+        button.setWantsKeyboardFocus(true);
+        button.setTooltip("Sampler playback mode: " + modeNames[i]);
+        button.onClick = [this, i] {
+            if (auto* p = pluginRef.get())
+                p->setPlayMode(i);
+            syncFromPlugin();
+        };
+        addAndMakeVisible(button);
+    }
+
+    const auto loopNames = QuickSamplerPlugin::getLoopModeNames();
+    for (int i = 0; i < static_cast<int>(loopButtons.size()); ++i) {
+        auto& button = loopButtons[static_cast<std::size_t>(i)];
+        button.setButtonText(loopNames[i]);
+        button.setClickingTogglesState(true);
+        button.setRadioGroupId(1002);
+        button.setWantsKeyboardFocus(true);
+        button.setTooltip("Loop playback: " + loopNames[i]);
+        button.onClick = [this, i] {
+            if (auto* p = pluginRef.get())
+                p->setLoopMode(i);
+            syncFromPlugin();
+        };
+        addAndMakeVisible(button);
+    }
+
+    configureControls();
+    syncFromPlugin();
+    startTimerHz(12);
+}
+
+QuickSamplerView::~QuickSamplerView()
+{
+    stopTimer();
+    fileChooser.reset();
+    setLookAndFeel(nullptr);
+}
+
+//==============================================================================
+te::AutomatableParameter* QuickSamplerView::findParameter(const juce::String& paramId) const
+{
+    if (auto* p = pluginRef.get())
+        return p->getAutomatableParameterByID(paramId);
+
+    return nullptr;
+}
+
+void QuickSamplerView::configureControls()
+{
+    for (auto& control : paramControls) {
+        control.slider.setSliderStyle(juce::Slider::LinearHorizontal);
+        control.slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        control.slider.setWantsKeyboardFocus(true);
+        control.slider.setTooltip(control.label);
+        addAndMakeVisible(control.slider);
+
+        if (auto* parameter = findParameter(control.paramId)) {
+            const auto range = parameter->getValueRange();
+            control.slider.setRange(static_cast<double>(range.getStart()),
+                                    static_cast<double>(range.getEnd()),
+                                    0.0);
+            control.slider.setValue(static_cast<double>(parameter->getCurrentValue()),
+                                    juce::dontSendNotification);
+        }
+
+        auto* cell = &control;
+
+        control.slider.onDragStart = [this, cell] {
+            if (auto* p = pluginRef.get()) {
+                if (auto* undoManager = p->getUndoManager())
+                    undoManager->beginNewTransaction("Adjust " + cell->label);
+            }
+
+            if (auto* parameter = findParameter(cell->paramId))
+                parameter->parameterChangeGestureBegin();
+        };
+
+        control.slider.onDragEnd = [this, cell] {
+            if (auto* parameter = findParameter(cell->paramId))
+                parameter->parameterChangeGestureEnd();
+        };
+
+        control.slider.onValueChange = [this, cell] {
+            if (updatingControls)
+                return;
+
+            if (auto* parameter = findParameter(cell->paramId))
+                parameter->setParameter(static_cast<float>(cell->slider.getValue()),
+                                        juce::sendNotificationSync);
+
+            repaint();
+        };
+    }
+}
+
+void QuickSamplerView::syncFromPlugin()
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return;
+
+    updatingControls = true;
+
+    const int playMode = p->getPlayMode();
+    for (int i = 0; i < static_cast<int>(modeButtons.size()); ++i)
+        modeButtons[static_cast<std::size_t>(i)].setToggleState(playMode == i, juce::dontSendNotification);
+
+    const int loopMode = p->getLoopMode();
+    for (int i = 0; i < static_cast<int>(loopButtons.size()); ++i)
+        loopButtons[static_cast<std::size_t>(i)].setToggleState(loopMode == i, juce::dontSendNotification);
+
+    const auto* buffer = p->getLoadedSampleBuffer();
+    const int numFrames = buffer != nullptr ? buffer->getNumSamples() : 0;
+
+    double loopMaximum = static_cast<double>(QuickSamplerPlugin::kMaxLoopSamples);
+    if (numFrames > 1)
+        loopMaximum = static_cast<double>(juce::jmin(numFrames, QuickSamplerPlugin::kMaxLoopSamples));
+
+    for (auto& control : paramControls) {
+        if (control.paramId == "loopStart" || control.paramId == "loopEnd") {
+            if (!control.slider.isMouseButtonDown()
+                && std::abs(control.slider.getMaximum() - loopMaximum) > 0.5) {
+                control.slider.setRange(0.0, loopMaximum, 1.0);
+            }
+        }
+
+        if (auto* parameter = findParameter(control.paramId)) {
+            if (!control.slider.isMouseButtonDown())
+                control.slider.setValue(static_cast<double>(parameter->getCurrentValue()),
+                                        juce::dontSendNotification);
+        }
+    }
+
+    updatingControls = false;
+    repaint();
+}
+
+void QuickSamplerView::chooseSampleFile()
+{
+    fileChooser = std::make_unique<juce::FileChooser>("Load Sample",
+                                                      juce::File {},
+                                                      "*.wav;*.aif;*.aiff;*.aifc;*.flac;*.mp3");
+
+    const int flags = juce::FileBrowserComponent::openMode
+                      | juce::FileBrowserComponent::canSelectFiles;
+
+    juce::Component::SafePointer<QuickSamplerView> safeThis(this);
+    fileChooser->launchAsync(flags, [safeThis](const juce::FileChooser& chooser) {
+        if (safeThis.getComponent() == nullptr)
+            return;
+
+        auto* p = safeThis->pluginRef.get();
+        const auto file = chooser.getResult();
+        if (p == nullptr || !file.existsAsFile())
+            return;
+
+        p->loadSampleFile(file);
+        safeThis->cachedRevision = 0;
+        safeThis->syncFromPlugin();
+        safeThis->rebuildWaveformCache();
+        safeThis->repaint();
+    });
+}
+
+//==============================================================================
+void QuickSamplerView::timerCallback()
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return;
+
+    const auto plot = getWaveformPlotBounds();
+    if (p->getSampleRevision() != cachedRevision || plot.getWidth() != cachedPeakWidth)
+        rebuildWaveformCache();
+
+    syncFromPlugin();
+}
+
+void QuickSamplerView::resized()
+{
+    const int pad = px(norma::core::space::s12);
+    const int gap = px(norma::core::space::s8);
+    const int rowHeight = px(norma::core::size::row);
+    const int controlHeight = px(norma::core::size::controlMd);
+    const int headerHeight = px(norma::core::size::row);
+
+    auto area = getLocalBounds().reduced(pad, gap);
+
+    headerBounds = area.removeFromTop(headerHeight);
+
+    auto header = headerBounds;
+    const int buttonWidth = px(norma::core::space::s48 * 2.4f);
+    loadButton.setBounds(header.removeFromRight(buttonWidth)
+                             .withSizeKeepingCentre(buttonWidth, controlHeight));
+    header.removeFromRight(gap);
+    detectButton.setBounds(header.removeFromRight(buttonWidth)
+                               .withSizeKeepingCentre(buttonWidth, controlHeight));
+
+    auto nameArea = header;
+    nameBounds = nameArea.removeFromTop(px(norma::core::text::strong.lineHeight));
+    infoBounds = nameArea;
+
+    area.removeFromTop(gap);
+
+    const int controlsHeight = rowHeight * 3 + gap * 2;
+    auto controls = area.removeFromBottom(controlsHeight);
+    area.removeFromBottom(gap);
+    waveformBounds = area;
+
+    auto row1 = controls.removeFromTop(rowHeight);
+    controls.removeFromTop(gap);
+    auto row2 = controls.removeFromTop(rowHeight);
+    controls.removeFromTop(gap);
+    auto row3 = controls.removeFromTop(rowHeight);
+
+    const int modeWidth = px(norma::core::space::s48 * 1.8f);
+    const int modeGap = px(norma::core::space::s6);
+
+    for (int i = 0; i < static_cast<int>(modeButtons.size()); ++i) {
+        modeButtons[static_cast<std::size_t>(i)].setBounds(
+            row1.removeFromLeft(modeWidth).withSizeKeepingCentre(modeWidth, controlHeight));
+        row1.removeFromLeft(modeGap);
+    }
+
+    for (int i = static_cast<int>(loopButtons.size()) - 1; i >= 0; --i) {
+        loopButtons[static_cast<std::size_t>(i)].setBounds(
+            row1.removeFromRight(modeWidth).withSizeKeepingCentre(modeWidth, controlHeight));
+        row1.removeFromRight(modeGap);
+    }
+
+    const int cellsInRow2 = 4;
+    const int cellWidth2 = juce::jmax(0, (row2.getWidth() - gap * (cellsInRow2 - 1)) / cellsInRow2);
+    for (int i = 0; i < cellsInRow2; ++i) {
+        auto cell = row2.removeFromLeft(cellWidth2);
+        setParamCellBounds(i, cell);
+        if (i + 1 < cellsInRow2)
+            row2.removeFromLeft(gap);
+    }
+
+    const int cellsInRow3 = 4;
+    const int cellWidth3 = juce::jmax(0, (row3.getWidth() - gap * (cellsInRow3 - 1)) / cellsInRow3);
+    for (int i = 0; i < cellsInRow3; ++i) {
+        auto cell = row3.removeFromLeft(cellWidth3);
+        if (i < 3)
+            setParamCellBounds(4 + i, cell);
+        else
+            sliceReadoutBounds = cell;
+        if (i + 1 < cellsInRow3)
+            row3.removeFromLeft(gap);
+    }
+
+    rebuildWaveformCache();
+}
+
+void QuickSamplerView::setParamCellBounds(int index, juce::Rectangle<int> cell)
+{
+    if (index < 0 || index >= static_cast<int>(paramControls.size()))
+        return;
+
+    auto& control = paramControls[static_cast<std::size_t>(index)];
+    control.cellBounds = cell;
+
+    auto textArea = cell.removeFromTop(px(norma::core::text::meta.lineHeight));
+    control.textBounds = textArea;
+
+    control.slider.setBounds(cell.reduced(0, px(norma::core::space::s2)));
+}
+
+//==============================================================================
+juce::Rectangle<int> QuickSamplerView::getWaveformPlotBounds() const
+{
+    return waveformBounds.reduced(px(norma::core::space::s6), px(norma::core::space::s6));
+}
+
+void QuickSamplerView::rebuildWaveformCache()
+{
+    auto* p = pluginRef.get();
+    const auto plot = getWaveformPlotBounds();
+    const int width = juce::jmax(0, plot.getWidth());
+
+    cachedRevision = p != nullptr ? p->getSampleRevision() : 0;
+    cachedPeakWidth = width;
+    cachedPeakFrames = 0;
+    peakMin.clear();
+    peakMax.clear();
+
+    if (p == nullptr || width <= 0)
+        return;
+
+    const auto* buffer = p->getLoadedSampleBuffer();
+    if (buffer == nullptr || buffer->getNumSamples() <= 0)
+        return;
+
+    const int numFrames = buffer->getNumSamples();
+    const int numChannels = buffer->getNumChannels();
+    cachedPeakFrames = numFrames;
+
+    peakMin.assign(static_cast<std::size_t>(width), 0.0f);
+    peakMax.assign(static_cast<std::size_t>(width), 0.0f);
+
+    for (int column = 0; column < width; ++column) {
+        const int start = static_cast<int>(static_cast<juce::int64>(numFrames) * column / width);
+        const int end = static_cast<int>(static_cast<juce::int64>(numFrames) * (column + 1) / width);
+        const int last = juce::jmin(numFrames, juce::jmax(start + 1, end));
+        const int stride = juce::jmax(1, (last - start) / 24);
+
+        float low = 0.0f;
+        float high = 0.0f;
+
+        for (int i = start; i < last; i += stride) {
+            float sum = 0.0f;
+            for (int channel = 0; channel < numChannels; ++channel)
+                sum += buffer->getSample(channel, i);
+
+            const float value = sum / static_cast<float>(numChannels);
+            low = juce::jmin(low, value);
+            high = juce::jmax(high, value);
+        }
+
+        peakMin[static_cast<std::size_t>(column)] = low;
+        peakMax[static_cast<std::size_t>(column)] = high;
+    }
+}
+
+float QuickSamplerView::sampleToX(int sample, int numFrames) const
+{
+    const auto plot = getWaveformPlotBounds();
+    if (numFrames <= 1 || plot.getWidth() <= 0)
+        return static_cast<float>(plot.getX());
+
+    const float normalised = juce::jlimit(0.0f, 1.0f, static_cast<float>(sample) / static_cast<float>(numFrames));
+    return static_cast<float>(plot.getX()) + normalised * static_cast<float>(plot.getWidth());
+}
+
+//==============================================================================
+void QuickSamplerView::paint(juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
+
+    paintHeader(g);
+
+    if (waveformBounds.getWidth() > 0 && waveformBounds.getHeight() > 0) {
+        const auto well = waveformBounds.toFloat();
+        g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
+        g.fillRoundedRectangle(well, norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+        g.drawRoundedRectangle(well, norma::core::radius::sm, norma::core::border::width);
+
+        paintWaveform(g);
+    }
+
+    for (const auto& control : paramControls)
+        paintParameterCell(g, control);
+
+    auto* p = pluginRef.get();
+    if (p != nullptr && sliceReadoutBounds.getWidth() > 0) {
+        const int detected = p->getDetectedSliceCount();
+        const int active = p->getActiveSliceCount();
+
+        juce::String text = "Slices ";
+        text << juce::String(active) << " / " << juce::String(detected);
+
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+        g.drawText(text, sliceReadoutBounds, juce::Justification::centredRight, true);
+    }
+
+    if (dragHighlight) {
+        g.setColour(NormaLookAndFeel::colour(theme.accent_text));
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(norma::core::focus::offset),
+                               norma::core::radius::md,
+                               norma::core::focus::width);
+    }
+}
+
+void QuickSamplerView::paintHeader(juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    auto* p = pluginRef.get();
+
+    juce::String name = "No sample";
+    juce::String info = "Drop a WAV, AIFF, FLAC or MP3 file here";
+    juce::Colour nameColour = NormaLookAndFeel::colour(theme.text_primary);
+
+    if (p != nullptr) {
+        if (p->isSampleMissing()) {
+            name = p->getSampleName();
+            nameColour = NormaLookAndFeel::colour(theme.status_failed);
+            info = "File not found. The path is kept in the project.";
+        } else if (p->hasSample()) {
+            name = p->getSamplePath().isEmpty() ? "Untitled sample" : p->getSampleName();
+            if (name.isEmpty())
+                name = "Untitled sample";
+
+            const auto* buffer = p->getLoadedSampleBuffer();
+            const int numFrames = buffer != nullptr ? buffer->getNumSamples() : 0;
+            const double rate = p->getLoadedSampleRate();
+            const double seconds = rate > 0.0 ? static_cast<double>(numFrames) / rate : 0.0;
+
+            info = juce::String(seconds, 2) + " s  |  "
+                   + juce::String(rate / 1000.0, 1) + " kHz  |  "
+                   + juce::String(p->getDetectedSliceCount()) + " slices";
+        }
+    } else {
+        name = "Sampler unavailable";
+        info = {};
+    }
+
+    g.setFont(laf.makeFont(norma::core::text::strong));
+    g.setColour(nameColour);
+    g.drawText(name, nameBounds, juce::Justification::centredLeft, true);
+
+    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+    g.drawText(info, infoBounds, juce::Justification::centredLeft, true);
+}
+
+void QuickSamplerView::paintWaveform(juce::Graphics& g)
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return;
+
+    const auto& theme = laf.theme();
+    const auto& daw = laf.daw();
+    const auto plot = getWaveformPlotBounds();
+    if (plot.getWidth() <= 0 || plot.getHeight() <= 0)
+        return;
+
+    const auto* buffer = p->getLoadedSampleBuffer();
+    const int numFrames = buffer != nullptr ? buffer->getNumSamples() : 0;
+
+    if (buffer == nullptr || numFrames <= 1) {
+        g.setFont(laf.makeFont(norma::core::text::body));
+        g.setColour(NormaLookAndFeel::colour(p->isSampleMissing() ? theme.status_failed
+                                                                  : theme.text_tertiary));
+        g.drawText(p->isSampleMissing() ? "No audio loaded" : "Drop an audio file here",
+                   plot,
+                   juce::Justification::centred,
+                   false);
+        return;
+    }
+
+    const float centreY = static_cast<float>(plot.getCentreY());
+    const float halfHeight = static_cast<float>(plot.getHeight()) * 0.5f
+                             - norma::core::space::s2;
+
+    g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+    g.drawHorizontalLine(plot.getCentreY(),
+                         static_cast<float>(plot.getX()),
+                         static_cast<float>(plot.getRight()));
+
+    if (!peakMin.empty() && cachedPeakWidth == plot.getWidth()) {
+        const int columns = juce::jmin(cachedPeakWidth, plot.getWidth());
+        g.setColour(NormaLookAndFeel::colour(daw.track_audio));
+
+        for (int column = 0; column < columns; ++column) {
+            const float low = juce::jlimit(-1.0f, 1.0f, peakMin[static_cast<std::size_t>(column)]);
+            const float high = juce::jlimit(-1.0f, 1.0f, peakMax[static_cast<std::size_t>(column)]);
+
+            const float top = centreY - high * halfHeight;
+            const float bottom = centreY - low * halfHeight;
+
+            g.drawVerticalLine(plot.getX() + column,
+                               juce::jmin(top, bottom),
+                               juce::jmax(top, bottom) + norma::core::border::width);
+        }
+    }
+
+    const int loopStart = juce::jlimit(0, numFrames, p->getLoopStartSample());
+    const int loopEnd = juce::jlimit(loopStart, numFrames, p->getLoopEndSample());
+    const bool loopEnabled = p->getLoopMode() != 0;
+
+    if (loopEnd > loopStart && plot.getWidth() > 0) {
+        const float loopLeft = sampleToX(loopStart, numFrames);
+        const float loopRight = sampleToX(loopEnd, numFrames);
+
+        if (loopEnabled) {
+            g.setColour(NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.18f));
+            g.fillRect(juce::Rectangle<float>(loopLeft,
+                                              static_cast<float>(plot.getY()),
+                                              loopRight - loopLeft,
+                                              static_cast<float>(plot.getHeight())));
+        }
+
+        g.setColour(NormaLookAndFeel::colour(daw.cycle));
+        g.drawVerticalLine(juce::roundToInt(loopLeft),
+                           static_cast<float>(plot.getY()),
+                           static_cast<float>(plot.getBottom()));
+        g.drawVerticalLine(juce::jmax(plot.getX(), juce::roundToInt(loopRight) - 1),
+                           static_cast<float>(plot.getY()),
+                           static_cast<float>(plot.getBottom()));
+    }
+
+    const int sliceCount = p->getActiveSliceCount();
+    if (sliceCount > 0) {
+        g.setColour(NormaLookAndFeel::colour(daw.send).withAlpha(0.8f));
+
+        for (int slice = 0; slice < sliceCount; ++slice) {
+            const float x = sampleToX(p->getSliceStartSample(slice), numFrames);
+            g.drawVerticalLine(juce::roundToInt(x),
+                               static_cast<float>(plot.getY()),
+                               static_cast<float>(plot.getBottom()));
+        }
+    }
+}
+
+void QuickSamplerView::paintParameterCell(juce::Graphics& g, const ParamControl& control)
+{
+    const auto& theme = laf.theme();
+
+    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+    g.drawText(control.label, control.textBounds, juce::Justification::centredLeft, false);
+
+    if (auto* parameter = findParameter(control.paramId)) {
+        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
+        g.drawText(parameter->getCurrentValueAsString(),
+                   control.textBounds,
+                   juce::Justification::centredRight,
+                   false);
+    }
+}
+
+//==============================================================================
+bool QuickSamplerView::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    for (const auto& path : files)
+        if (isSupportedAudioFile(path))
+            return true;
+
+    return false;
+}
+
+void QuickSamplerView::fileDragEnter(const juce::StringArray& files, int, int)
+{
+    if (!isInterestedInFileDrag(files))
+        return;
+
+    dragHighlight = true;
+    repaint();
+}
+
+void QuickSamplerView::fileDragExit(const juce::StringArray&)
+{
+    if (!dragHighlight)
+        return;
+
+    dragHighlight = false;
+    repaint();
+}
+
+void QuickSamplerView::filesDropped(const juce::StringArray& files, int, int)
+{
+    dragHighlight = false;
+
+    auto* p = pluginRef.get();
+    if (p != nullptr) {
+        for (const auto& path : files) {
+            if (!isSupportedAudioFile(path))
+                continue;
+
+            p->loadSampleFile(juce::File(path));
+            cachedRevision = 0;
+            break;
+        }
+    }
+
+    syncFromPlugin();
+    rebuildWaveformCache();
+    repaint();
+}
+
+} // namespace kantus

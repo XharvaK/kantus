@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 namespace kantus {
@@ -22,7 +23,6 @@ const juce::Identifier kSliceCountProp { "sliceCount" };
 const juce::Identifier kPlayModeProp { "playMode" };
 
 constexpr int kMaxEventsPerBlock = 256;
-constexpr double kTwoPi = 6.28318530717958647692;
 
 float releaseCoefficient(double releaseMs, double sampleRate) noexcept
 {
@@ -144,7 +144,8 @@ void QuickSamplerPlugin::createParameters()
 
     rootNoteParam = addParam("rootNote", "Root Note",
                              juce::NormalisableRange<float> { 0.0f, 127.0f, 1.0f },
-                             noteToString | noteFromString);
+                             noteToString,
+                             noteFromString);
     rootNoteParam->attachToCurrentValue(rootNoteValue);
 
     tuneParam = addParam("tune", "Tune",
@@ -307,9 +308,11 @@ void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapsho
 {
     std::lock_guard<std::mutex> lock(sampleManageMutex);
 
+    // The revision is monotonic, including across a null (missing) snapshot, so
+    // the audio thread can never confuse a new sample with the one voices hold.
+    const std::uint32_t nextRevision = sampleRevision.load(std::memory_order_acquire) + 1u;
     if (snapshot != nullptr) {
-        snapshot->revision = sampleRevision.load(std::memory_order_acquire) + 1u;
-        sliceCountValue = juce::jlimit(1, kMaxSlices, snapshot->sliceCount);
+        snapshot->revision = nextRevision;
         slicesValue = encodeSliceStarts(*snapshot);
     } else {
         slicesValue = juce::String {};
@@ -320,7 +323,7 @@ void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapsho
 
     ownedSnapshot = std::move(snapshot);
     activeSnapshot.store(ownedSnapshot.get(), std::memory_order_release);
-    sampleRevision.store(ownedSnapshot != nullptr ? ownedSnapshot->revision : 0u, std::memory_order_release);
+    sampleRevision.store(nextRevision, std::memory_order_release);
 
     reclaimRetiredSnapshotsLocked();
 }
@@ -577,7 +580,7 @@ std::uint32_t QuickSamplerPlugin::getSampleRevision() const noexcept
     return sampleRevision.load(std::memory_order_acquire);
 }
 
-double QuickSamplerPlugin::getLoadedSampleRate() const noexcept
+double QuickSamplerPlugin::getLoadedSampleRate() const
 {
     std::lock_guard<std::mutex> lock(sampleManageMutex);
     if (ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr)
@@ -586,13 +589,13 @@ double QuickSamplerPlugin::getLoadedSampleRate() const noexcept
     return 44100.0;
 }
 
-int QuickSamplerPlugin::getDetectedSliceCount() const noexcept
+int QuickSamplerPlugin::getDetectedSliceCount() const
 {
     std::lock_guard<std::mutex> lock(sampleManageMutex);
     return ownedSnapshot != nullptr ? ownedSnapshot->sliceCount : 0;
 }
 
-int QuickSamplerPlugin::getSliceStartSample(int sliceIndex) const noexcept
+int QuickSamplerPlugin::getSliceStartSample(int sliceIndex) const
 {
     std::lock_guard<std::mutex> lock(sampleManageMutex);
     if (ownedSnapshot == nullptr || sliceIndex < 0 || sliceIndex >= ownedSnapshot->sliceCount)
@@ -601,7 +604,7 @@ int QuickSamplerPlugin::getSliceStartSample(int sliceIndex) const noexcept
     return ownedSnapshot->sliceStarts[static_cast<std::size_t>(sliceIndex)];
 }
 
-int QuickSamplerPlugin::getActiveSliceCount() const noexcept
+int QuickSamplerPlugin::getActiveSliceCount() const
 {
     const int detected = getDetectedSliceCount();
     if (detected <= 0)
@@ -614,7 +617,7 @@ int QuickSamplerPlugin::getActiveSliceCount() const noexcept
     return juce::jlimit(1, detected, requested);
 }
 
-const juce::AudioBuffer<float>* QuickSamplerPlugin::getLoadedSampleBuffer() const noexcept
+const juce::AudioBuffer<float>* QuickSamplerPlugin::getLoadedSampleBuffer() const
 {
     std::lock_guard<std::mutex> lock(sampleManageMutex);
     if (ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr)
@@ -652,6 +655,22 @@ void QuickSamplerPlugin::setLoopMode(int mode)
     const int clamped = juce::jlimit(0, 2, mode);
     if (loopModeParam != nullptr)
         loopModeParam->setParameter(static_cast<float>(clamped), juce::sendNotificationSync);
+}
+
+int QuickSamplerPlugin::getLoopStartSample() const
+{
+    if (loopStartParam != nullptr)
+        return juce::jlimit(0, kMaxLoopSamples, juce::roundToInt(loopStartParam->getCurrentValue()));
+
+    return juce::jlimit(0, kMaxLoopSamples, loopStartValue.get());
+}
+
+int QuickSamplerPlugin::getLoopEndSample() const
+{
+    if (loopEndParam != nullptr)
+        return juce::jlimit(0, kMaxLoopSamples, juce::roundToInt(loopEndParam->getCurrentValue()));
+
+    return juce::jlimit(0, kMaxLoopSamples, loopEndValue.get());
 }
 
 //==============================================================================
@@ -714,18 +733,18 @@ void QuickSamplerPlugin::flushPluginStateToValueTree()
 
 void QuickSamplerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
 {
-    copyPropertiesToCachedValues(v,
-                                 samplePathValue,
-                                 slicesValue,
-                                 rootNoteValue,
-                                 tuneValue,
-                                 gainValue,
-                                 loopModeValue,
-                                 loopStartValue,
-                                 loopEndValue,
-                                 releaseValue,
-                                 sliceCountValue,
-                                 playModeValue);
+    te::copyPropertiesToCachedValues(v,
+                                     samplePathValue,
+                                     slicesValue,
+                                     rootNoteValue,
+                                     tuneValue,
+                                     gainValue,
+                                     loopModeValue,
+                                     loopStartValue,
+                                     loopEndValue,
+                                     releaseValue,
+                                     sliceCountValue,
+                                     playModeValue);
 
     for (auto* parameter : getAutomatableParameters())
         parameter->updateFromAttachedValue();
@@ -843,6 +862,7 @@ void QuickSamplerPlugin::startVoiceAudioThread(int midiNote,
                                                int rootNote,
                                                int loopStartParameter,
                                                int loopEndParameter,
+                                               int sliceLimit,
                                                float releaseCoeff) noexcept
 {
     if (snapshot == nullptr || snapshot->buffer == nullptr)
@@ -853,7 +873,8 @@ void QuickSamplerPlugin::startVoiceAudioThread(int midiNote,
     if (numFrames < 2)
         return;
 
-    const int sliceCount = juce::jlimit(1, kMaxSlices, snapshot->sliceCount);
+    const int tableSliceCount = juce::jlimit(1, kMaxSlices, snapshot->sliceCount);
+    const int sliceCount = juce::jlimit(1, tableSliceCount, sliceLimit);
     const bool sliceMode = playMode == static_cast<int>(PlayMode::slice);
 
     int playStart = 0;
@@ -931,6 +952,7 @@ void QuickSamplerPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& m
                                                       int rootNote,
                                                       int loopStartParameter,
                                                       int loopEndParameter,
+                                                      int sliceLimit,
                                                       float releaseCoeff) noexcept
 {
     if (msg.isNoteOn()) {
@@ -942,6 +964,7 @@ void QuickSamplerPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& m
                               rootNote,
                               loopStartParameter,
                               loopEndParameter,
+                              sliceLimit,
                               releaseCoeff);
     } else if (msg.isNoteOff()) {
         stopNoteAudioThread(msg.getNoteNumber());
@@ -1114,6 +1137,9 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int loopEndParameter = juce::jlimit(0,
                                               numFrames,
                                               juce::roundToInt(loopEndParam->getCurrentValue()));
+    const int sliceLimit = juce::jlimit(1,
+                                        juce::jlimit(1, kMaxSlices, snapshot->sliceCount),
+                                        juce::roundToInt(sliceCountParam->getCurrentValue()));
     const double tuneCents = static_cast<double>(juce::jlimit(-100.0f, 100.0f, tuneParam->getCurrentValue()));
     const double tuneRatio = std::pow(2.0, tuneCents / 1200.0);
     const double sampleRateRatio = snapshot->buffer->sampleRate / juce::jmax(8000.0, currentSampleRate);
@@ -1166,6 +1192,7 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                              rootNote,
                                              loopStartParameter,
                                              loopEndParameter,
+                                             sliceLimit,
                                              releaseCoeff);
             }
         }
@@ -1199,6 +1226,7 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                          rootNote,
                                          loopStartParameter,
                                          loopEndParameter,
+                                         sliceLimit,
                                          releaseCoeff);
             ++nextEvent;
         }

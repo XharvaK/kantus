@@ -1275,7 +1275,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleTransportSetPosition(service, args);
                      } });
 
-    list.push_back({ "track.create", "Create Track", "document", "document",
+    list.push_back({ "track.create", "Create Track", "reversible", "document",
                      objectSchema({
                                       { "name", stringSchema(1) },
                                       { "kind", enumSchema("string", { "audio", "midi" }) }
@@ -1307,7 +1307,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleTrackDelete(service, args);
                      } });
 
-    list.push_back({ "clip.createMidi", "Create MIDI Clip", "document", "document",
+    list.push_back({ "clip.createMidi", "Create MIDI Clip", "reversible", "document",
                      objectSchema({
                                       { "trackId", stringSchema(1) },
                                       { "name", stringSchema(1) },
@@ -1325,7 +1325,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleClipCreateMidi(service, args);
                      } });
 
-    list.push_back({ "midi.addNotes", "Add MIDI Notes", "document", "document",
+    list.push_back({ "midi.addNotes", "Add MIDI Notes", "reversible", "document",
                      objectSchema({
                                       { "clipId", stringSchema(1) },
                                       { "notes", arraySchema(objectSchema({
@@ -1413,7 +1413,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleAnalysisMeasure(service, args);
                      } });
 
-    list.push_back({ "project.save", "Save Project", "document", "document",
+    list.push_back({ "project.save", "Save Project", "reversible", "document",
                      objectSchema({}),
                      [](CommandService& service, const juce::var& args)
                      {

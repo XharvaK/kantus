@@ -84,17 +84,19 @@ public:
     juce::String getSamplePath() const;
     juce::String getSampleName() const;
     std::uint32_t getSampleRevision() const noexcept;
-    double getLoadedSampleRate() const noexcept;
-    int getDetectedSliceCount() const noexcept;
-    int getSliceStartSample(int sliceIndex) const noexcept;
-    int getActiveSliceCount() const noexcept;
+    double getLoadedSampleRate() const;
+    int getDetectedSliceCount() const;
+    int getSliceStartSample(int sliceIndex) const;
+    int getActiveSliceCount() const;
     /** Message-thread only. Valid until the next load; do not cache it. */
-    const juce::AudioBuffer<float>* getLoadedSampleBuffer() const noexcept;
+    const juce::AudioBuffer<float>* getLoadedSampleBuffer() const;
 
     int getPlayMode() const noexcept;
     void setPlayMode(int mode);
     int getLoopMode() const noexcept;
     void setLoopMode(int mode);
+    int getLoopStartSample() const;
+    int getLoopEndSample() const;
     int getActiveVoiceCount() const noexcept { return liveVoiceCount.load(std::memory_order_relaxed); }
 
     //==============================================================================
@@ -188,6 +190,7 @@ private:
                                int rootNote,
                                int loopStartParam,
                                int loopEndParam,
+                               int sliceLimit,
                                float releaseCoeff) noexcept;
     void stopNoteAudioThread(int midiNote) noexcept;
     void handleMidiMessageAudioThread(const juce::MidiMessage& msg,
@@ -197,6 +200,7 @@ private:
                                       int rootNote,
                                       int loopStartParam,
                                       int loopEndParam,
+                                      int sliceLimit,
                                       float releaseCoeff) noexcept;
     void renderVoiceSample(Voice& voice,
                            const SampleBuffer& buffer,

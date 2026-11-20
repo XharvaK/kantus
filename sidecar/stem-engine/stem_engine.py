@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import sys
 import tempfile
@@ -47,7 +46,6 @@ from typing import Any, Callable, Optional
 PROTOCOL_VERSION = 1
 
 VALID_MODELS = ("htdemucs", "htdemucs_ft", "htdemucs_6s")
-REQUESTABLE_MODELS = ("htdemucs", "htdemucs_ft")
 
 # Demucs source order. The 2-stem preset mirrors `demucs --two-stems vocals`.
 PRESET_STEMS = {
@@ -82,9 +80,10 @@ def normalise_preset(value: Any) -> str:
 
 def normalise_model(value: Any) -> str:
     model = str(value or "htdemucs").strip().lower()
-    if model not in REQUESTABLE_MODELS:
+    if model not in VALID_MODELS:
         raise ProtocolError(
-            'unknown model "%s" (expected htdemucs or htdemucs_ft)' % value
+            'unknown model "%s" (expected htdemucs, htdemucs_ft or htdemucs_6s)'
+            % value
         )
     return model
 

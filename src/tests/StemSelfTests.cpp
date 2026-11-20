@@ -291,8 +291,8 @@ void runStemSelfTests (const CheckFn& check)
                 client.cancel();
 
                 const bool folderGone = !output.exists()
-                                        || output.getNumberOfChildFiles (
-                                               juce::File::findFilesAndDirectories, true) == 0;
+                                        || output.findChildFiles (
+                                               juce::File::findFilesAndDirectories, true).isEmpty();
 
                 check ("Stems_CancelLeavesNothing",
                        started && !client.isRunning()

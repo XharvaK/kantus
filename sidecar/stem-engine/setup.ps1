@@ -52,8 +52,8 @@ Write-Host "Upgrading pip ..."
 Invoke-VenvPython -Arguments @("-m", "pip", "install", "--upgrade", "pip", "setuptools", "wheel")
 
 if (-not $NoTorch) {
-    Write-Host "Installing the CUDA build of PyTorch from $TorchIndex ..." -ForegroundColor Cyan
-    Invoke-VenvPython -Arguments @("-m", "pip", "install", "torch", "--index-url", $TorchIndex)
+    Write-Host "Installing the CUDA build of PyTorch (torch + torchaudio) from $TorchIndex ..." -ForegroundColor Cyan
+    Invoke-VenvPython -Arguments @("-m", "pip", "install", "torch", "torchaudio", "--index-url", $TorchIndex)
 }
 
 Write-Host "Installing sidecar requirements ..." -ForegroundColor Cyan

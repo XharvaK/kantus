@@ -1,0 +1,442 @@
+#include "tests/CommandServiceSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/ProjectController.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cmath>
+#include <cstdint>
+#include <optional>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+juce::var makeObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+void setProp(juce::var& target, const char* name, const juce::var& value)
+{
+    if (auto* obj = target.getDynamicObject())
+        obj->setProperty(name, value);
+}
+
+juce::var property(const juce::var& object, const char* name)
+{
+    if (auto* dynamicObject = object.getDynamicObject())
+        return dynamicObject->getProperty(name);
+
+    return {};
+}
+
+int undoDepthOf(const AudioSession& session)
+{
+    auto& edit = const_cast<te::Edit&>(session.getEdit());
+    return edit.getUndoManager().getUndoDescriptions().size();
+}
+
+te::AudioTrack* findTrackById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && track->itemID == wanted)
+            return track;
+
+    return nullptr;
+}
+
+juce::var findCommandEntry(const juce::var& schema, const juce::String& id)
+{
+    auto* root = schema.getDynamicObject();
+
+    if (root == nullptr)
+        return {};
+
+    auto* commands = root->getProperty("commands").getArray();
+
+    if (commands == nullptr)
+        return {};
+
+    for (const auto& entry : *commands)
+        if (property(entry, "id").toString() == id)
+            return entry;
+
+    return {};
+}
+
+} // namespace
+
+void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+
+    const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("KantusCommandSelfTest_"
+                                                 + juce::String(juce::Time::currentTimeMillis()));
+    tempDir.createDirectory();
+
+    CommandService service(session);
+    juce::StringArray createdTrackIds;
+
+    // 1. state.get carries the revision and both undo depths.
+    {
+        const auto result = service.execute("state.get", juce::var(), "self-state");
+        auto* readback = result.readback.getDynamicObject();
+
+        const bool ok = result.status == "applied"
+                        && result.stateClass == "document"
+                        && result.requestId == "self-state"
+                        && readback != nullptr
+                        && readback->hasProperty("revision")
+                        && readback->hasProperty("undoDepth")
+                        && readback->hasProperty("redoDepth")
+                        && static_cast<juce::int64>(readback->getProperty("revision"))
+                               == static_cast<juce::int64>(result.revision)
+                        && static_cast<int>(readback->getProperty("undoDepth")) == result.undoDepth;
+
+        check("Cmd_StateHasRevisionAndDepth", ok);
+    }
+
+    // 2. track.create returns the new id and exactly one undo step.
+    juce::String midiTrackId;
+    {
+        const int undoBefore = undoDepthOf(session);
+        auto args = makeObject();
+        setProp(args, "name", "Cmd Service MIDI");
+        setProp(args, "kind", "midi");
+
+        const auto result = service.execute("track.create", args, "self-create");
+        midiTrackId = property(result.readback, "trackId").toString();
+
+        const bool ok = result.status == "applied_verified"
+                        && midiTrackId.isNotEmpty()
+                        && findTrackById(edit, midiTrackId) != nullptr
+                        && undoDepthOf(session) == undoBefore + 1;
+
+        if (midiTrackId.isNotEmpty())
+            createdTrackIds.add(midiTrackId);
+
+        check("Cmd_TrackCreateReturnsIdAndOneUndo", ok);
+    }
+
+    // 3. A schema violation names the argument path.
+    {
+        auto args = makeObject();
+        setProp(args, "trackId", midiTrackId);
+        // name is required and missing.
+
+        const auto result = service.execute("track.rename", args, "self-badargs");
+        auto* readback = result.readback.getDynamicObject();
+
+        const bool ok = result.status == "rejected"
+                        && result.errorCode == "rejected.bad_args"
+                        && readback != nullptr
+                        && readback->getProperty("path").toString() == "name"
+                        && result.errorMessage.contains("name");
+
+        check("Cmd_BadArgsRejectedWithPath", ok);
+    }
+
+    // 4. An unknown command is a named rejection, not a crash.
+    {
+        const auto result = service.execute("kantus.no.such.command", juce::var(), "self-unknown");
+
+        check("Cmd_UnknownOpRejected",
+              result.status == "rejected"
+                  && result.errorCode == "rejected.unknown_op"
+                  && result.errorMessage.isNotEmpty());
+    }
+
+    // 5. expectedRevision guards stale writes.
+    {
+        const auto stateResult = service.execute("state.get", juce::var(), "self-stale-state");
+        const auto currentRevision = stateResult.revision;
+        const int tracksBefore = te::getAudioTracks(edit).size();
+
+        auto args = makeObject();
+        setProp(args, "name", "Cmd Stale");
+        setProp(args, "kind", "audio");
+
+        const auto result = service.execute("track.create",
+                                            args,
+                                            "self-stale",
+                                            std::optional<std::uint64_t>(currentRevision + 1000));
+
+        const bool ok = result.status == "rejected"
+                        && result.errorCode == "rejected.stale_revision"
+                        && result.readback.isObject()
+                        && static_cast<juce::int64>(property(result.readback, "expectedRevision"))
+                               == static_cast<juce::int64>(currentRevision + 1000)
+                        && te::getAudioTracks(edit).size() == tracksBefore;
+
+        check("Cmd_StaleRevisionConflict", ok);
+    }
+
+    // 6. A repeated request id returns the stored result and applies nothing twice.
+    {
+        const int undoBefore = undoDepthOf(session);
+        const int tracksBefore = te::getAudioTracks(edit).size();
+
+        auto args = makeObject();
+        setProp(args, "name", "Cmd Idempotent");
+        setProp(args, "kind", "midi");
+
+        const auto first = service.execute("track.create", args, "self-idem");
+        const auto second = service.execute("track.create", args, "self-idem");
+
+        const auto firstId = property(first.readback, "trackId").toString();
+        const auto secondId = property(second.readback, "trackId").toString();
+
+        const bool ok = first.status == "applied_verified"
+                        && second.status == first.status
+                        && firstId.isNotEmpty()
+                        && firstId == secondId
+                        && undoDepthOf(session) == undoBefore + 1
+                        && te::getAudioTracks(edit).size() == tracksBefore + 1;
+
+        if (firstId.isNotEmpty())
+            createdTrackIds.add(firstId);
+
+        check("Cmd_IdempotentRequestId", ok);
+    }
+
+    // 7. Destructive commands need confirmation; a confirmed call deletes.
+    {
+        const int undoBefore = undoDepthOf(session);
+
+        auto createArgs = makeObject();
+        setProp(createArgs, "name", "Cmd Delete Me");
+        setProp(createArgs, "kind", "audio");
+
+        const auto created = service.execute("track.create", createArgs, "self-del-create");
+        const auto trackId = property(created.readback, "trackId").toString();
+
+        auto deleteArgs = makeObject();
+        setProp(deleteArgs, "trackId", trackId);
+
+        const auto unconfirmed = service.execute("track.delete", deleteArgs, "self-del-1");
+
+        const bool needsConfirmation = unconfirmed.status == "needs_confirmation"
+                                       && unconfirmed.readback.isObject()
+                                       && static_cast<bool>(property(unconfirmed.readback,
+                                                                     "requiresConfirmation"))
+                                       && findTrackById(edit, trackId) != nullptr;
+
+        const auto confirmed = service.execute("track.delete",
+                                               deleteArgs,
+                                               "self-del-2",
+                                               std::nullopt,
+                                               false,
+                                               true);
+
+        const bool deleted = confirmed.status == "applied_verified"
+                             && findTrackById(edit, trackId) == nullptr;
+
+        check("Cmd_DestructiveNeedsConfirmation",
+              needsConfirmation && deleted && undoDepthOf(session) == undoBefore + 2);
+    }
+
+    // 8. A dry run validates and reports, but writes nothing and is not remembered.
+    {
+        const int undoBefore = undoDepthOf(session);
+        const int tracksBefore = te::getAudioTracks(edit).size();
+
+        auto args = makeObject();
+        setProp(args, "name", "Cmd Dry Run");
+        setProp(args, "kind", "midi");
+
+        const auto dry = service.execute("track.create",
+                                         args,
+                                         "self-dry",
+                                         std::nullopt,
+                                         true,
+                                         false);
+
+        const bool nothingWritten = dry.status == "applied"
+                                    && dry.applied.size() == 1
+                                    && static_cast<bool>(property(dry.readback, "dryRun"))
+                                    && undoDepthOf(session) == undoBefore
+                                    && te::getAudioTracks(edit).size() == tracksBefore
+                                    && ! property(dry.readback, "wouldApply").isVoid();
+
+        // The same request id after a dry run must still apply: dry runs are not cached.
+        const auto real = service.execute("track.create", args, "self-dry");
+        const auto realId = property(real.readback, "trackId").toString();
+
+        const bool thenApplied = real.status == "applied_verified"
+                                 && undoDepthOf(session) == undoBefore + 1
+                                 && te::getAudioTracks(edit).size() == tracksBefore + 1;
+
+        if (realId.isNotEmpty())
+            createdTrackIds.add(realId);
+
+        check("Cmd_DryRunWritesNothing", nothingWritten && thenApplied);
+    }
+
+    // 9. Results declare document versus runtime state.
+    {
+        auto renameArgs = makeObject();
+        setProp(renameArgs, "trackId", midiTrackId);
+        setProp(renameArgs, "name", "Cmd Service MIDI Renamed");
+
+        const auto document = service.execute("track.rename", renameArgs, "self-class-doc");
+        const auto runtime = service.execute("transport.stop", juce::var(), "self-class-runtime");
+
+        check("Cmd_ResultDeclaresStateClass",
+              document.status == "applied_verified"
+                  && document.stateClass == "document"
+                  && runtime.status == "runtime"
+                  && runtime.stateClass == "runtime");
+    }
+
+    // 10. Runtime transport commands add no undo step.
+    {
+        const int undoBefore = undoDepthOf(session);
+
+        auto positionArgs = makeObject();
+        setProp(positionArgs, "beat", 2.0);
+
+        const auto position = service.execute("transport.setPosition", positionArgs, "self-pos");
+        const auto play = service.execute("transport.play", juce::var(), "self-play");
+        const auto stop = service.execute("transport.stop", juce::var(), "self-stop");
+
+        const bool ok = position.status == "runtime"
+                        && play.status == "runtime"
+                        && stop.status == "runtime"
+                        && std::abs(static_cast<double>(property(position.readback, "positionBeat")) - 2.0)
+                               < 0.01
+                        && undoDepthOf(session) == undoBefore;
+
+        check("Cmd_RuntimeTransportHasNoUndo", ok);
+    }
+
+    // 11. One render at a time; the job reports progress and the final path.
+    {
+        if (findTrackById(edit, midiTrackId) == nullptr)
+        {
+            auto args = makeObject();
+            setProp(args, "name", "Cmd Render Track");
+            setProp(args, "kind", "midi");
+            const auto created = service.execute("track.create", args, "self-render-track");
+            midiTrackId = property(created.readback, "trackId").toString();
+
+            if (midiTrackId.isNotEmpty())
+                createdTrackIds.add(midiTrackId);
+        }
+
+        const auto renderFolder = tempDir.getChildFile("Render");
+        const auto firstPath = renderFolder.getChildFile("tiny-1.wav");
+        const auto secondPath = renderFolder.getChildFile("tiny-2.wav");
+
+        auto makeRenderArgs = [](const juce::File& destination) {
+            auto args = makeObject();
+            setProp(args, "range", "selection");
+            setProp(args, "format", "wav");
+            setProp(args, "bitDepth", 16);
+            setProp(args, "path", destination.getFullPathName());
+            setProp(args, "startSeconds", 0.0);
+            setProp(args, "endSeconds", 0.2);
+            return args;
+        };
+
+        const auto first = service.execute("render.export", makeRenderArgs(firstPath), "self-render-1");
+        const auto second = service.execute("render.export", makeRenderArgs(secondPath), "self-render-2");
+
+        const bool busyRejected = first.status == "applied"
+                                  && second.status == "rejected"
+                                  && second.errorCode == "rejected.busy";
+
+        const auto jobId = property(first.readback, "jobId").toString();
+
+        bool finished = false;
+        juce::String finalState;
+        const double deadline = juce::Time::getMillisecondCounterHiRes() + 15000.0;
+
+        while (jobId.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() < deadline)
+        {
+            auto statusArgs = makeObject();
+            setProp(statusArgs, "jobId", jobId);
+
+            const auto status = service.execute("render.status", statusArgs);
+            finalState = property(status.readback, "state").toString();
+
+            if (finalState != "running")
+            {
+                finished = true;
+                break;
+            }
+
+            juce::Thread::sleep(20);
+        }
+
+        const bool fileWritten = firstPath.existsAsFile() && firstPath.getSize() > 44;
+
+        check("Cmd_RenderBusyRejectsSecond",
+              busyRejected && finished && finalState == "succeeded" && fileWritten);
+    }
+
+    // 12. The published schema lists every registered command with its classes.
+    {
+        const auto schema = service.getSchema();
+        auto* root = schema.getDynamicObject();
+        auto* commands = root != nullptr ? root->getProperty("commands").getArray() : nullptr;
+
+        bool everySpecPresent = commands != nullptr
+                                && commands->size() == static_cast<int>(CommandService::specs().size());
+
+        if (everySpecPresent)
+        {
+            for (const auto& spec : CommandService::specs())
+            {
+                const auto entry = findCommandEntry(schema, spec.id);
+
+                if (entry.isVoid()
+                    || property(entry, "safetyClass").toString() != spec.safetyClass
+                    || property(entry, "stateClass").toString() != spec.stateClass
+                    || ! property(entry, "argumentSchema").isObject())
+                {
+                    everySpecPresent = false;
+                    break;
+                }
+            }
+        }
+
+        const auto listed = service.execute("command.list", juce::var(), "self-schema-list");
+        auto* listReadback = listed.readback.getDynamicObject();
+        auto* listedCommands = listReadback != nullptr
+                                   ? listReadback->getProperty("commands").getArray()
+                                   : nullptr;
+
+        const bool ok = everySpecPresent
+                        && listed.status == "applied"
+                        && listedCommands != nullptr
+                        && listedCommands->size() == static_cast<int>(CommandService::specs().size());
+
+        check("Cmd_SchemaListsEveryCommand", ok);
+    }
+
+    // Best-effort cleanup: leave the shared session as it was found.
+    for (const auto& trackId : createdTrackIds)
+    {
+        if (findTrackById(edit, trackId) == nullptr)
+            continue;
+
+        auto args = makeObject();
+        setProp(args, "trackId", trackId);
+        service.execute("track.delete", args, {}, std::nullopt, false, true);
+    }
+
+    tempDir.deleteRecursively();
+}
+
+} // namespace kantus::tests

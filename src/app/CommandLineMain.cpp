@@ -1,0 +1,372 @@
+#include "app/CommandLineMain.h"
+
+#include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/ProjectController.h"
+
+#include <cstdio>
+#include <cstring>
+#include <cstdint>
+#include <optional>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
+
+namespace kantus {
+
+namespace {
+
+void writeConsoleLine(const juce::String& text)
+{
+#if JUCE_WINDOWS
+    const juce::String line = text + "\n";
+    const auto utf8 = line.toUTF8();
+    const DWORD len = static_cast<DWORD>(std::strlen(utf8.getAddress()));
+
+    HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+
+    if (hOut == INVALID_HANDLE_VALUE || hOut == nullptr || GetFileType(hOut) == FILE_TYPE_UNKNOWN)
+    {
+        if (AttachConsole(ATTACH_PARENT_PROCESS))
+        {
+            hOut = CreateFileA("CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
+                               OPEN_EXISTING, 0, nullptr);
+
+            if (hOut != INVALID_HANDLE_VALUE)
+            {
+                DWORD written = 0;
+                WriteFile(hOut, utf8.getAddress(), len, &written, nullptr);
+                CloseHandle(hOut);
+                return;
+            }
+        }
+    }
+    else
+    {
+        DWORD written = 0;
+        WriteFile(hOut, utf8.getAddress(), len, &written, nullptr);
+    }
+#else
+    std::fwrite(text.toRawUTF8(), 1, text.getNumBytesAsUTF8(), stdout);
+    std::fputc('\n', stdout);
+#endif
+}
+
+void writeErrorLine(const juce::String& text)
+{
+#if JUCE_WINDOWS
+    const juce::String line = text + "\n";
+    const auto utf8 = line.toUTF8();
+    const DWORD len = static_cast<DWORD>(std::strlen(utf8.getAddress()));
+    HANDLE hErr = GetStdHandle(STD_ERROR_HANDLE);
+
+    if (hErr != INVALID_HANDLE_VALUE && hErr != nullptr && GetFileType(hErr) != FILE_TYPE_UNKNOWN)
+    {
+        DWORD written = 0;
+        WriteFile(hErr, utf8.getAddress(), len, &written, nullptr);
+    }
+#else
+    std::fwrite(text.toRawUTF8(), 1, text.getNumBytesAsUTF8(), stderr);
+    std::fputc('\n', stderr);
+#endif
+}
+
+juce::String compactJson(const juce::var& value)
+{
+    return juce::JSON::toString(value, true);
+}
+
+void fillDepth(AudioSession& session, CommandResult& result)
+{
+    result.undoDepth = session.getEdit().getUndoManager().getUndoDescriptions().size();
+    result.redoDepth = session.getEdit().getUndoManager().getRedoDescriptions().size();
+}
+
+int emitUsageError(AudioSession& session, const juce::String& message, bool jsonToStdout = true)
+{
+    CommandResult result;
+    result.status = "rejected";
+    result.stateClass = "document";
+    result.revision = session.getStateRevision();
+    fillDepth(session, result);
+    result.errorCode = "rejected.bad_args";
+    result.errorMessage = message;
+
+    if (jsonToStdout)
+        writeConsoleLine(compactJson(result.toVar()));
+    else
+        writeErrorLine(message);
+
+    return 2;
+}
+
+juce::String usageText()
+{
+    return "Usage: Kantus --state | --command <id> [json] | --command-schema | --list "
+           "[--dry-run] [--confirm] [--expected-revision <n>] [--request-id <id>] [--json <path>]";
+}
+
+juce::File resolveCliFile(const juce::String& path)
+{
+    juce::File file(path);
+
+    if (! file.isAbsolutePath())
+        file = juce::File::getCurrentWorkingDirectory().getChildFile(path);
+
+    return file;
+}
+
+enum class Mode {
+    none,
+    state,
+    command,
+    schema,
+    list
+};
+
+} // namespace
+
+bool isCommandLineRequest(const juce::StringArray& args)
+{
+    return args.contains("--state")
+           || args.contains("--command")
+           || args.contains("--command-schema")
+           || args.contains("--list");
+}
+
+int runCommandLine(AudioSession& session, const juce::StringArray& args)
+{
+    Mode mode = Mode::none;
+    juce::String commandId;
+    juce::String argsText;
+    juce::String requestId;
+    juce::String jsonPath;
+    bool dryRun = false;
+    bool confirm = false;
+    std::optional<std::uint64_t> expectedRevision;
+    juce::String usageError;
+
+    auto setMode = [&mode, &usageError](Mode newMode) {
+        if (mode != Mode::none)
+        {
+            usageError = "Only one of --state, --command, --command-schema or --list may be used.";
+            return;
+        }
+
+        mode = newMode;
+    };
+
+    for (int i = 0; i < args.size() && usageError.isEmpty(); ++i)
+    {
+        const auto argument = args[i];
+        const auto trimmed = argument.trim();
+
+        if (trimmed == "--state")
+        {
+            setMode(Mode::state);
+        }
+        else if (trimmed == "--command")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing command id after --command.";
+                break;
+            }
+
+            setMode(Mode::command);
+            commandId = args[++i];
+        }
+        else if (trimmed == "--args")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing JSON after --args.";
+                break;
+            }
+
+            if (argsText.isNotEmpty())
+            {
+                usageError = "Command arguments were supplied more than once.";
+                break;
+            }
+
+            argsText = args[++i];
+        }
+        else if (trimmed == "--command-schema")
+        {
+            setMode(Mode::schema);
+        }
+        else if (trimmed == "--list")
+        {
+            setMode(Mode::list);
+        }
+        else if (trimmed == "--dry-run")
+        {
+            dryRun = true;
+        }
+        else if (trimmed == "--confirm")
+        {
+            confirm = true;
+        }
+        else if (trimmed == "--expected-revision")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing number after --expected-revision.";
+                break;
+            }
+
+            const auto number = args[++i].trim();
+
+            if (number.isEmpty() || ! number.containsOnly("0123456789"))
+            {
+                usageError = "--expected-revision must be a non-negative integer.";
+                break;
+            }
+
+            expectedRevision = static_cast<std::uint64_t>(number.getLargeIntValue());
+        }
+        else if (trimmed == "--request-id")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing value after --request-id.";
+                break;
+            }
+
+            requestId = args[++i];
+
+            if (requestId.isEmpty())
+            {
+                usageError = "--request-id must not be empty.";
+                break;
+            }
+        }
+        else if (trimmed == "--json")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing path after --json.";
+                break;
+            }
+
+            jsonPath = args[++i];
+        }
+        else if (trimmed.startsWithChar('{'))
+        {
+            if (argsText.isNotEmpty())
+            {
+                usageError = "Command arguments were supplied more than once.";
+                break;
+            }
+
+            argsText = trimmed;
+        }
+        else if (i == 0 && trimmed.endsWithIgnoreCase(".exe"))
+        {
+            // Tolerate callers that pass the executable as argv[0].
+        }
+        else
+        {
+            usageError = "Unknown argument: " + argument;
+        }
+    }
+
+    if (usageError.isEmpty() && mode == Mode::none)
+        usageError = usageText();
+
+    if (usageError.isEmpty() && mode != Mode::command)
+    {
+        if (dryRun || confirm || expectedRevision.has_value()
+            || requestId.isNotEmpty() || argsText.isNotEmpty())
+            usageError = "--dry-run, --confirm, --expected-revision, --request-id and "
+                         "command arguments require --command.";
+    }
+
+    if (usageError.isNotEmpty())
+        return emitUsageError(session, usageError);
+
+    CommandService service(session);
+    juce::var output;
+    int exitCode = 0;
+
+    switch (mode)
+    {
+        case Mode::state:
+            output = service.getState();
+            break;
+
+        case Mode::schema:
+            output = service.getSchema();
+            break;
+
+        case Mode::list:
+            output = service.listCommands();
+            break;
+
+        case Mode::command:
+        {
+            juce::var parsedArgs;
+
+            if (argsText.isNotEmpty())
+            {
+                const auto parseResult = juce::JSON::parse(argsText, parsedArgs);
+
+                if (parseResult.failed())
+                {
+                    CommandResult result;
+                    result.status = "rejected";
+                    result.stateClass = "document";
+                    result.requestId = requestId;
+                    result.revision = session.getStateRevision();
+                    fillDepth(session, result);
+                    result.errorCode = "rejected.bad_args";
+                    result.errorMessage = "Invalid JSON arguments: "
+                                          + parseResult.getErrorMessage();
+                    output = result.toVar();
+                    exitCode = 1;
+                    break;
+                }
+            }
+
+            const auto result = service.execute(commandId,
+                                                parsedArgs,
+                                                requestId,
+                                                expectedRevision,
+                                                dryRun,
+                                                confirm);
+            output = result.toVar();
+            exitCode = (result.status == "applied"
+                        || result.status == "applied_verified"
+                        || result.status == "runtime")
+                           ? 0
+                           : 1;
+            break;
+        }
+
+        case Mode::none:
+            break;
+    }
+
+    const auto json = compactJson(output);
+    writeConsoleLine(json);
+
+    if (jsonPath.isNotEmpty())
+    {
+        const auto file = resolveCliFile(jsonPath);
+
+        if (! file.replaceWithText(json))
+            writeErrorLine("Could not write JSON to " + file.getFullPathName());
+    }
+
+    return exitCode;
+}
+
+} // namespace kantus

@@ -112,6 +112,10 @@ target_sources(Kantus
         src/engine/BuiltInEffects.cpp
         src/engine/ExportController.h
         src/engine/ExportController.cpp
+        src/engine/GainStaging.h
+        src/engine/GainStaging.cpp
+        src/engine/MasteringAssistant.h
+        src/engine/MasteringAssistant.cpp
         src/engine/FreezeController.h
         src/engine/FreezeController.cpp
         src/engine/Mp3Encoder.h

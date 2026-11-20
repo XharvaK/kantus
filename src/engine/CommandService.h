@@ -11,6 +11,7 @@
 namespace kantus {
 
 class AudioSession;
+class CommandService;
 
 /**
     Result envelope for one engine command (report 15 section 4.4).

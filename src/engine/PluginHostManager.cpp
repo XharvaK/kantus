@@ -368,7 +368,8 @@ bool PluginHostManager::insertEffectsOnTrack(te::AudioTrack& track,
 
 te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
                                                          const juce::String& xmlTypeName,
-                                                         int insertIndex)
+                                                         int insertIndex,
+                                                         bool beginTransaction)
 {
     if (xmlTypeName.isEmpty())
         return {};
@@ -382,7 +383,8 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
-    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    if (beginTransaction)
+        edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};

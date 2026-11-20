@@ -62,7 +62,8 @@ public:
     /** Inserts a registered built-in plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
     te::Plugin::Ptr insertBuiltInOnMaster(te::Edit& edit,
                                           const juce::String& xmlTypeName,
-                                          int insertIndex = -1);
+                                          int insertIndex = -1,
+                                          bool beginTransaction = true);
 
     /** Inserts a VST3 plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
     te::Plugin::Ptr insertVst3OnMaster(te::Edit& edit,
