@@ -9,7 +9,9 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
+#include "engine/UserSettingsStore.h"
 #include "ui/MainComponent.h"
+#include "ui/ControlBarModel.h"
 #include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -706,6 +708,45 @@ void runM2SelfTests(AudioSession& session,
         } else {
             check("Freeze_StaleAfterTempoChange", false);
         }
+    }
+
+    // M2h: control bar user default, output meter, LCD drag and typed position.
+    {
+        auto config = ControlBarModel::Config::defaults();
+        config.setEnabled("outputMeter", true);
+        const bool meterOnly = config.isEnabled("outputMeter") && !config.isEnabled("masterVolume");
+
+        config.setEnabled("masterVolume", true);
+        const bool volumeOnly = config.isEnabled("masterVolume") && !config.isEnabled("outputMeter");
+        check("ControlBar_OutputMeterReplacesMasterVolume", meterOnly && volumeOnly);
+
+        auto userDefault = ControlBarModel::Config::defaults();
+        userDefault.setEnabled("punch", true);
+        userDefault.setEnabled("outputMeter", true);
+        const bool saved = ControlBarModel::StateStore::writeUserDefault(userDefault);
+        const auto readBack = ControlBarModel::StateStore::readUserDefault();
+        const bool roundTrip = saved && readBack.isEnabled("punch")
+                               && readBack.isEnabled("outputMeter")
+                               && !readBack.isEnabled("masterVolume");
+        UserSettingsStore::removeChild(UserSettingsStore::getDefaultFile(), "controlBarDefaults");
+        check("ControlBar_SaveAsDefaultRoundTrips", roundTrip);
+    }
+
+    {
+        auto& edit = session.getEdit();
+        session.setBpm(120.0);
+        edit.getUndoManager().beginNewTransaction("Set Tempo");
+        session.setBpm(140.0);
+        const bool changed = std::abs(session.getBpm() - 140.0) < 0.01;
+        edit.undo();
+        const bool restored = std::abs(session.getBpm() - 120.0) < 0.01;
+        check("Lcd_DragTempoOneUndo", changed && restored);
+
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        const bool invoked = view.getCommandRegistry().invoke("kantus.transport.typePosition");
+        check("Lcd_DoubleClickTypesPosition", invoked && view.isLcdEditingPosition());
     }
 }
 

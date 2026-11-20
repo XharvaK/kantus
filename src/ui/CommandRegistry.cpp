@@ -380,6 +380,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Edit the governing tempo at the playhead.", { key('T') }));
     add(makeCommand("kantus.transport.setTimeSignature", "Time Signature...", "Record",
                     "Edit the governing time signature at the playhead.", { key('M') }));
+    add(makeCommand("kantus.transport.typePosition", "Type Position...", "Record",
+                    "Type a bar, beat, division and tick position in the LCD."));
     add(makeCommand("kantus.transport.addTempoChange", "Add Tempo Change at Playhead", "Record",
                     "Insert a new tempo change point at the playhead bar."));
     add(makeCommand("kantus.transport.addTimeSignatureChange", "Add Time Signature Change at Playhead", "Record",

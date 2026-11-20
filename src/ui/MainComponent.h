@@ -27,6 +27,17 @@
 namespace kantus {
 
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
+class ControlBarOutputMeter final : public juce::Component {
+public:
+    ControlBarOutputMeter(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel);
+
+    void paint(juce::Graphics& g) override;
+
+private:
+    AudioSession& session;
+    NormaLookAndFeel& laf;
+};
+
 class MainComponent final : public juce::Component,
                             public juce::FileDragAndDropTarget,
                             private juce::KeyListener,
@@ -46,6 +57,8 @@ public:
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& event) override;
+    void mouseDrag(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
 
     // Drag and drop of audio and MIDI files anywhere in the window.
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
@@ -111,6 +124,9 @@ public:
     bool isLcdEditingTimeSignature() const noexcept {
         return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature;
     }
+    bool isLcdEditingPosition() const noexcept {
+        return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::position;
+    }
     bool isCycleButtonToggled() const noexcept { return cycleBtn.getToggleState(); }
     int getVisibleLibraryPatchCount() const noexcept { return static_cast<int>(visibleLibraryPatches.size()); }
     juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
@@ -126,7 +142,8 @@ public:
 
 private:
     enum class BottomTab { mixer, editor };
-    enum class LcdEditTarget { none, tempo, signature };
+    enum class LcdEditTarget { none, tempo, signature, position };
+    enum class LcdDragTarget { none, tempo, position };
 
     struct LibraryRow {
         juce::String name;
@@ -249,6 +266,7 @@ private:
     juce::TextButton punchBtn { "Punch" };
     juce::TextButton countInBtn { "1234" };
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
@@ -287,6 +305,11 @@ private:
     std::unique_ptr<juce::FileChooser> projectFileChooser;
     std::unique_ptr<juce::TextEditor> lcdEditor;
     LcdEditTarget lcdEditTarget = LcdEditTarget::none;
+    LcdDragTarget lcdDragTarget = LcdDragTarget::none;
+    int lcdDragStartY = 0;
+    double lcdDragStartValue = 0.0;
+    bool lcdDragMoved = false;
+    bool lcdDragTransactionOpen = false;
 
     juce::String lastWindowTitle;
     juce::int64 lastSafetyTickMs = 0;

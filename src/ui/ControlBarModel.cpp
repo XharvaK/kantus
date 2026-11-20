@@ -1,5 +1,6 @@
 #include "ui/ControlBarModel.h"
 
+#include "engine/UserSettingsStore.h"
 #include "ui/tokens/norma_core.hpp"
 
 #include <algorithm>
@@ -66,6 +67,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
         { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
         { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 2.0f), 5, true, true },
+        { "outputMeter", "Output Meter", G::modes, unscaled(s48 * 1.8f), 5, false, true },
 
         // View, right. Logic: List Editors, Note Pad, Project Files. Kantus has List Editors.
         { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
@@ -110,6 +112,12 @@ void ControlBarModel::Config::setEnabled(const juce::String& id, bool shouldBeEn
 {
     if (findSpec(id) == nullptr)
         return;
+
+    // Logic offers either the master volume or the output meter in that slot.
+    if (shouldBeEnabled && id == "outputMeter")
+        setEnabled("masterVolume", false);
+    else if (shouldBeEnabled && id == "masterVolume")
+        setEnabled("outputMeter", false);
 
     juce::StringArray next;
     for (const auto& spec : catalog()) {
@@ -181,6 +189,41 @@ void ControlBarModel::StateStore::write(juce::ValueTree& editState, const Config
         editState.addChild(node, -1, nullptr);
     }
     node.setProperty(kControlBarConfigProp, config.toString(), nullptr);
+}
+
+std::optional<ControlBarModel::Config> ControlBarModel::StateStore::readIfPresent(
+    const juce::ValueTree& editState)
+{
+    const auto node = editState.getChildWithName(kControlBarNode);
+    if (!node.isValid() || !node.hasProperty(kControlBarConfigProp))
+        return std::nullopt;
+    return Config::fromString(node.getProperty(kControlBarConfigProp).toString());
+}
+
+ControlBarModel::Config ControlBarModel::StateStore::readUserDefault()
+{
+    const auto file = UserSettingsStore::getDefaultFile();
+    auto child = UserSettingsStore::readChildCopy(file, "controlBarDefaults");
+    if (child == nullptr)
+        return Config::defaults();
+
+    const auto text = child->getStringAttribute("config");
+    return text.isNotEmpty() ? Config::fromString(text) : Config::defaults();
+}
+
+bool ControlBarModel::StateStore::writeUserDefault(const Config& config)
+{
+    return UserSettingsStore::updateChild(UserSettingsStore::getDefaultFile(),
+                                          "controlBarDefaults",
+                                          [&config](juce::XmlElement& child) {
+                                              child.setAttribute("config", config.toString());
+                                          });
+}
+
+bool ControlBarModel::StateStore::hasUserDefault()
+{
+    return UserSettingsStore::readChildCopy(UserSettingsStore::getDefaultFile(),
+                                            "controlBarDefaults") != nullptr;
 }
 
 //==============================================================================

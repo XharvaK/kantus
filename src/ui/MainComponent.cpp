@@ -345,6 +345,52 @@ private:
 
 } // namespace
 
+ControlBarOutputMeter::ControlBarOutputMeter(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel)
+    : session(sessionToUse),
+      laf(lookAndFeel)
+{
+    setInterceptsMouseClicks(false, false);
+}
+
+void ControlBarOutputMeter::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto bounds = getLocalBounds().toFloat();
+
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRoundedRectangle(bounds, norma::core::radius::xs);
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::xs,
+                           norma::core::border::width);
+
+    auto inner = bounds.reduced(norma::core::space::s4);
+    const auto labelArea = inner.removeFromLeft(norma::core::space::s16);
+    const float gap = norma::core::border::width;
+    const float barW = juce::jmax(norma::core::border::width,
+                                  (inner.getWidth() - gap) * 0.5f);
+
+    auto drawBar = [&](float x, float level) {
+        auto bar = juce::Rectangle<float>(x, inner.getY(), barW, inner.getHeight());
+        g.setColour(NormaLookAndFeel::colour(t.surface_base));
+        g.fillRect(bar);
+        const float clamped = juce::jlimit(0.0f, 1.0f, level);
+        if (clamped <= 0.0001f)
+            return;
+        g.setColour(NormaLookAndFeel::colour(clamped > 0.98f ? d.meterClip
+                                                             : (clamped > 0.8f ? d.meterWarn : d.meterSafe)));
+        g.fillRect(bar.withTop(bar.getBottom() - bar.getHeight() * clamped));
+    };
+
+    drawBar(inner.getX(), session.getMasterPeakL());
+    drawBar(inner.getX() + barW + gap, session.getMasterPeakR());
+
+    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.drawFittedText("OUT", labelArea.toNearestInt(), juce::Justification::centredLeft, 1);
+}
+
 MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     : session(audioSession)
 {
@@ -365,6 +411,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     tooltipWindow->setLookAndFeel(&laf);
 
     controlBarConfig = ControlBarModel::StateStore::read(session.getEdit().state);
+    if (!ControlBarModel::StateStore::readIfPresent(session.getEdit().state).has_value())
+        controlBarConfig = ControlBarModel::StateStore::readUserDefault();
     syncFromSession();
     setSize(px(norma::core::space::s48 * 30.0f), px(norma::core::space::s48 * 18.75f));
     lastSafetyTickMs = juce::Time::currentTimeMillis();
@@ -647,6 +695,7 @@ void MainComponent::setupCommands()
     bind("kantus.transport.panic", [this] { session.panicSilence(); syncFromSession(); });
     bind("kantus.transport.setTempo", [this] { beginLcdEdit(LcdEditTarget::tempo); });
     bind("kantus.transport.setTimeSignature", [this] { beginLcdEdit(LcdEditTarget::signature); });
+    bind("kantus.transport.typePosition", [this] { beginLcdEdit(LcdEditTarget::position); });
     bind("kantus.transport.addTempoChange",
          [this] { if (arrangeView != nullptr) arrangeView->addTempoChangeAtPlayhead(); },
          requireArrange);
@@ -1075,6 +1124,10 @@ void MainComponent::setupControls()
         syncFromSession();
     };
     addAndMakeVisible(masterVolumeSlider);
+
+    outputMeter = std::make_unique<ControlBarOutputMeter>(session, laf);
+    outputMeter->addMouseListener(this, false);
+    addChildComponent(*outputMeter);
 
     // Library VST3 scan action button
     scanVst3Btn.setWantsKeyboardFocus(true);
@@ -1780,6 +1833,9 @@ void MainComponent::newProject()
         safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
         safeThis->session.getSessionSafety().setProjectFile({});
         safeThis->session.getSessionSafety().markClean();
+        safeThis->controlBarConfig = ControlBarModel::StateStore::readUserDefault();
+        ControlBarModel::StateStore::write(safeThis->session.getEdit().state,
+                                           safeThis->controlBarConfig);
         safeThis->refreshViewsAfterDocumentChange(true);
         safeThis->updateWindowTitle();
     });
@@ -2533,7 +2589,19 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     if (lcdTempoBounds.contains(pos)) {
-        beginLcdEdit(LcdEditTarget::tempo);
+        lcdDragTarget = LcdDragTarget::tempo;
+        lcdDragStartY = pos.y;
+        lcdDragStartValue = session.getBpm();
+        lcdDragMoved = false;
+        return;
+    }
+
+    if (lcdFieldBounds("position").contains(pos)) {
+        lcdDragTarget = LcdDragTarget::position;
+        lcdDragStartY = pos.y;
+        lcdDragStartValue = session.getEdit().tempoSequence.toBeats(
+                                session.getEdit().getTransport().getPosition()).inBeats();
+        lcdDragMoved = false;
         return;
     }
 
@@ -2551,6 +2619,51 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
         }
     }
 
+}
+
+void MainComponent::mouseDrag(const juce::MouseEvent& event)
+{
+    if (lcdDragTarget == LcdDragTarget::none || event.eventComponent != this)
+        return;
+
+    const int deltaY = lcdDragStartY - event.getPosition().y;
+    if (std::abs(deltaY) < 2)
+        return;
+
+    lcdDragMoved = true;
+
+    if (lcdDragTarget == LcdDragTarget::tempo) {
+        if (!lcdDragTransactionOpen) {
+            session.getEdit().getUndoManager().beginNewTransaction("Set Tempo");
+            lcdDragTransactionOpen = true;
+        }
+        session.setBpm(juce::jlimit(20.0, 300.0, lcdDragStartValue + deltaY * 0.25));
+    } else {
+        session.setPositionBeats(juce::jmax(0.0, lcdDragStartValue + deltaY * 0.25));
+    }
+
+    syncFromSession();
+    repaint(controlBarBounds);
+}
+
+void MainComponent::mouseUp(const juce::MouseEvent& event)
+{
+    juce::ignoreUnused(event);
+    if (lcdDragTarget == LcdDragTarget::none)
+        return;
+
+    const auto target = lcdDragTarget;
+    const bool moved = lcdDragMoved;
+    lcdDragTarget = LcdDragTarget::none;
+    lcdDragMoved = false;
+    lcdDragTransactionOpen = false;
+
+    if (!moved) {
+        if (target == LcdDragTarget::tempo)
+            beginLcdEdit(LcdEditTarget::tempo);
+        else if (target == LcdDragTarget::position)
+            beginLcdEdit(LcdEditTarget::position);
+    }
 }
 
 void MainComponent::resized()
@@ -2617,6 +2730,15 @@ void MainComponent::resized()
     placeButton(countInBtn, "countIn");
     placeButton(clickBtn, "metronome");
     placeButton(masterVolumeSlider, "masterVolume");
+    const bool showOutputMeter = controlBarConfig.isEnabled("outputMeter");
+    if (outputMeter != nullptr) {
+        const auto meterBounds = showOutputMeter ? slotBounds("outputMeter") : juce::Rectangle<int>{};
+        outputMeter->setVisible(!meterBounds.isEmpty());
+        outputMeter->setBounds(meterBounds);
+    }
+    if (showOutputMeter)
+        masterVolumeSlider.setVisible(false);
+
     placeButton(listEditorsBtn, "listEditors");
     applyControlBarSegments();
 
@@ -3174,7 +3296,8 @@ void MainComponent::applyControlBarSegments()
         { "rewind", &rewindBtn }, { "forward", &forwardBtn }, { "stop", &stopBtn }, { "play", &playBtn },
         { "record", &recordBtn }, { "cycle", &cycleBtn }, { "replace", &replaceBtn }, { "punch", &punchBtn },
         { "lowLatency", &lowLatencyBtn }, { "countIn", &countInBtn },
-        { "metronome", &clickBtn }, { "masterVolume", &masterVolumeSlider }, { "listEditors", &listEditorsBtn }
+        { "metronome", &clickBtn }, { "masterVolume", &masterVolumeSlider },
+        { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn }
     };
 
     auto componentFor = [&items](const juce::String& id) -> juce::Component* {
@@ -3297,8 +3420,12 @@ public:
             refresh();
             push();
         };
+        saveDefault.onClick = [this] {
+            ControlBarModel::StateStore::writeUserDefault(current);
+        };
         addAndMakeVisible(applyDefaults);
         addAndMakeVisible(revert);
+        addAndMakeVisible(saveDefault);
 
         refresh();
         setSize(px(norma::core::space::s48 * 13.0f), px(norma::core::space::s48 * 6.5f));
@@ -3319,6 +3446,8 @@ public:
         auto area = getLocalBounds().reduced(px(norma::core::space::s16));
         auto footer = area.removeFromBottom(px(norma::core::size::controlMd));
         revert.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.0f)));
+        footer.removeFromRight(px(norma::core::space::s8));
+        saveDefault.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.5f)));
         footer.removeFromRight(px(norma::core::space::s8));
         applyDefaults.setBounds(footer.removeFromRight(px(norma::core::space::s48 * 2.5f)));
         area.removeFromBottom(px(norma::core::space::s12));
@@ -3369,6 +3498,7 @@ private:
     std::vector<std::pair<ControlBarModel::Group, std::unique_ptr<juce::ToggleButton>>> toggles;
     juce::ComboBox lcdMode;
     juce::TextButton applyDefaults { "Apply Defaults" };
+    juce::TextButton saveDefault { "Save As Default" };
     juce::TextButton revert { "Revert" };
     const std::array<juce::String, 4> headers { "View", "Transport", "Display", "Modes and Functions" };
     std::array<juce::Rectangle<int>, 4> headerBounds {};
@@ -3589,7 +3719,10 @@ void MainComponent::beginLcdEdit(LcdEditTarget target)
     if (target == LcdEditTarget::none)
         return;
 
-    const auto& bounds = (target == LcdEditTarget::tempo) ? lcdTempoBounds : lcdSignatureBounds;
+    const auto& bounds = (target == LcdEditTarget::tempo)
+                             ? lcdTempoBounds
+                             : (target == LcdEditTarget::signature ? lcdSignatureBounds
+                                                                   : lcdFieldBounds("position"));
     if (bounds.isEmpty())
         return;
 
@@ -3597,14 +3730,18 @@ void MainComponent::beginLcdEdit(LcdEditTarget target)
     int den = 4;
     session.getTimeSignature(num, den);
 
-    const juce::String text = (target == LcdEditTarget::tempo)
-                                  ? juce::String(session.getBpm(), 2)
-                                  : juce::String(num) + "/" + juce::String(den);
+    juce::String text;
+    if (target == LcdEditTarget::tempo)
+        text = juce::String(session.getBpm(), 2);
+    else if (target == LcdEditTarget::signature)
+        text = juce::String(num) + "/" + juce::String(den);
+    else
+        text = session.getBarsBeatsTicksString();
 
     lcdEditor = std::make_unique<juce::TextEditor>();
     lcdEditor->setFont(laf.makeFont(norma::core::text::label, true));
     lcdEditor->setJustification(juce::Justification::centred);
-    lcdEditor->setInputRestrictions(target == LcdEditTarget::tempo ? 6 : 5);
+    lcdEditor->setInputRestrictions(target == LcdEditTarget::position ? 24 : (target == LcdEditTarget::tempo ? 6 : 5));
     lcdEditor->setText(text, false);
     lcdEditor->selectAll();
     lcdEditor->setBounds(bounds.expanded(px(norma::core::space::s4), px(norma::core::space::s2)));
@@ -3659,6 +3796,27 @@ void MainComponent::commitLcdEdit(bool apply)
     if (target == LcdEditTarget::tempo) {
         if (text.containsAnyOf("0123456789")) {
             result = map.setTempoAtIndex(map.getGoverningTempoIndexAtBeat(beat), text.getDoubleValue());
+            parsed = true;
+        }
+    } else if (target == LcdEditTarget::position) {
+        int num = 4;
+        int den = 4;
+        session.getTimeSignature(num, den);
+        const double beatUnit = 4.0 / juce::jmax(1, den);
+
+        auto parts = juce::StringArray::fromTokens(text, " .,:|", "");
+        parts.removeEmptyStrings();
+        if (parts.size() >= 1) {
+            const int bar = juce::jmax(1, parts[0].getIntValue());
+            const int beatInBar = parts.size() > 1 ? juce::jmax(1, parts[1].getIntValue()) : 1;
+            const int division = parts.size() > 2 ? juce::jlimit(1, 4, parts[2].getIntValue()) : 1;
+            const int tick = parts.size() > 3 ? juce::jlimit(0, 959, parts[3].getIntValue()) : 0;
+
+            const double beats = static_cast<double>(bar - 1) * juce::jmax(1, num) * beatUnit
+                                 + static_cast<double>(beatInBar - 1) * beatUnit
+                                 + static_cast<double>(division - 1) * beatUnit * 0.25
+                                 + static_cast<double>(tick) / 960.0 * beatUnit * 0.25;
+            session.setPositionBeats(beats);
             parsed = true;
         }
     } else {

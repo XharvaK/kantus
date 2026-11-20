@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -57,6 +58,13 @@ public:
     struct StateStore {
         static Config read(const juce::ValueTree& editState);
         static void write(juce::ValueTree& editState, const Config& config);
+
+        static std::optional<Config> readIfPresent(const juce::ValueTree& editState);
+
+        /** User-level default for new projects, stored in settings.xml. */
+        static Config readUserDefault();
+        static bool writeUserDefault(const Config& config);
+        static bool hasUserDefault();
     };
 
     struct Slot {
