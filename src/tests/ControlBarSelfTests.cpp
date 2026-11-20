@@ -120,7 +120,7 @@ void runControlBarSelfTests(AudioSession& session,
         }
         const juce::StringArray expected { "library", "inspector", "editor", "mixer",
                                            "rewind", "forward", "stop", "play", "record", "cycle",
-                                           "solo", "countIn", "metronome", "masterVolume",
+                                           "countIn", "metronome", "masterVolume",
                                            "listEditors" };
         const auto config = Model::Config::defaults();
         bool configMatches = config.lcdMode == Model::LcdMode::beatsAndProject;
@@ -131,6 +131,7 @@ void runControlBarSelfTests(AudioSession& session,
 
         check("ControlBar_DefaultsMatchLogic",
               defaults == expected && configMatches
+                  && !all.contains("solo")
                   && !all.contains("settings") && !all.contains("devicePill"));
     }
 
@@ -213,10 +214,14 @@ void runControlBarSelfTests(AudioSession& session,
         const auto stored = Model::StateStore::read(editState);
 
         const auto junk = Model::Config::fromString("ids=nonsense,play;lcd=bogus");
+        const auto stale = Model::Config::fromString("ids=play,solo,countIn;lcd=beatsAndProject");
         check("ControlBar_ConfigRoundTrip",
               parsed == config && stored == config && unset == Model::Config::defaults()
                   && junk.isEnabled("play") && !junk.isEnabled("nonsense")
-                  && junk.lcdMode == Model::LcdMode::beatsAndProject);
+                  && junk.lcdMode == Model::LcdMode::beatsAndProject
+                  && stale.isEnabled("play") && stale.isEnabled("countIn")
+                  && !stale.isEnabled("solo")
+                  && stale.lcdMode == Model::LcdMode::beatsAndProject);
     }
 
     // 7. LCD fields per display mode.
