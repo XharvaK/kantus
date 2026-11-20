@@ -523,7 +523,7 @@ if ($scanOnly) {
 
     $installedNow = @($results | Where-Object { $_.State -eq 'Installed' }).Count
     $alreadyThere = @($results | Where-Object { $_.State -eq 'Already installed' }).Count
-    $manual = @($results | Where-Object { $_.State -eq 'Manual' }).Count
+    $manual = @($results | Where-Object { $_.State -eq 'Manual' -or $_.State -eq 'Check manually' }).Count
 
     if ($DryRun) {
         $wouldInstall = @($results | Where-Object { $_.State -eq 'Would install' }).Count

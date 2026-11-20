@@ -1,0 +1,1253 @@
+#include "dsp/QuickSamplerPlugin.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace kantus {
+
+namespace {
+
+const juce::Identifier kSamplePathProp { "samplePath" };
+const juce::Identifier kSlicesProp { "slices" };
+const juce::Identifier kSampleMissingProp { "sampleMissing" };
+const juce::Identifier kRootNoteProp { "rootNote" };
+const juce::Identifier kTuneProp { "tuneCents" };
+const juce::Identifier kGainProp { "gainDb" };
+const juce::Identifier kLoopModeProp { "loopMode" };
+const juce::Identifier kLoopStartProp { "loopStart" };
+const juce::Identifier kLoopEndProp { "loopEnd" };
+const juce::Identifier kReleaseProp { "releaseMs" };
+const juce::Identifier kSliceCountProp { "sliceCount" };
+const juce::Identifier kPlayModeProp { "playMode" };
+
+constexpr int kMaxEventsPerBlock = 256;
+constexpr double kTwoPi = 6.28318530717958647692;
+
+float releaseCoefficient(double releaseMs, double sampleRate) noexcept
+{
+    const double seconds = std::max(0.005, releaseMs * 0.001);
+    const double sr = std::max(8000.0, sampleRate);
+    return static_cast<float>(std::exp(-6.907755278982137 / (seconds * sr)));
+}
+
+juce::String formatCents(float value)
+{
+    return (value >= 0.05f ? "+" : "") + juce::String(value, 1) + " ct";
+}
+
+juce::String formatDb(float value)
+{
+    return (value > 0.05f ? "+" : "") + juce::String(value, 1) + " dB";
+}
+
+juce::String formatMs(float value)
+{
+    return juce::String(juce::roundToInt(value)) + " ms";
+}
+
+juce::String formatSampleIndex(float value)
+{
+    return juce::String(juce::roundToInt(value));
+}
+
+struct ScopedAudioFlight {
+    std::atomic<int>& counter;
+
+    explicit ScopedAudioFlight(std::atomic<int>& c) noexcept : counter(c)
+    {
+        counter.fetch_add(1, std::memory_order_seq_cst);
+    }
+
+    ~ScopedAudioFlight() noexcept
+    {
+        counter.fetch_sub(1, std::memory_order_seq_cst);
+    }
+};
+
+} // namespace
+
+//==============================================================================
+const char* QuickSamplerPlugin::xmlTypeName = "kantusQuickSampler";
+
+juce::ValueTree QuickSamplerPlugin::create()
+{
+    juce::ValueTree v(te::IDs::PLUGIN);
+    v.setProperty(te::IDs::type, xmlTypeName, nullptr);
+    return v;
+}
+
+juce::StringArray QuickSamplerPlugin::getPlayModeNames()
+{
+    return { "Classic", "One Shot", "Slice" };
+}
+
+juce::StringArray QuickSamplerPlugin::getLoopModeNames()
+{
+    return { "Off", "Loop", "Ping-Pong" };
+}
+
+//==============================================================================
+QuickSamplerPlugin::QuickSamplerPlugin(te::PluginCreationInfo info)
+    : te::Plugin(info)
+{
+    auto* um = getUndoManager();
+
+    samplePathValue.referTo(state, kSamplePathProp, um, juce::String {});
+    slicesValue.referTo(state, kSlicesProp, um, juce::String {});
+    rootNoteValue.referTo(state, kRootNoteProp, um, 60);
+    tuneValue.referTo(state, kTuneProp, um, 0.0f);
+    gainValue.referTo(state, kGainProp, um, 0.0f);
+    loopModeValue.referTo(state, kLoopModeProp, um, 0);
+    loopStartValue.referTo(state, kLoopStartProp, um, 0);
+    loopEndValue.referTo(state, kLoopEndProp, um, 0);
+    releaseValue.referTo(state, kReleaseProp, um, 40.0f);
+    sliceCountValue.referTo(state, kSliceCountProp, um, 1);
+    playModeValue.referTo(state, kPlayModeProp, um, 0);
+
+    createParameters();
+
+    playModeAtomic.store(juce::jlimit(0, 2, playModeValue.get()), std::memory_order_release);
+
+    for (auto& voice : voices)
+        voice = Voice {};
+
+    const juce::String persistedPath = samplePathValue.get();
+    if (persistedPath.isNotEmpty()) {
+        const juce::File sampleFile(persistedPath);
+        if (sampleFile.existsAsFile())
+            loadSampleInternal(sampleFile, slicesValue.get());
+        else
+            markSampleMissing(sampleFile);
+    }
+}
+
+QuickSamplerPlugin::~QuickSamplerPlugin()
+{
+    activeSnapshot.store(nullptr, std::memory_order_seq_cst);
+    notifyListenersOfDeletion();
+
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    ownedSnapshot.reset();
+    retiredSnapshots.clear();
+}
+
+void QuickSamplerPlugin::createParameters()
+{
+    auto noteToString = [](float value) {
+        const int note = juce::jlimit(0, 127, juce::roundToInt(value));
+        return juce::MidiMessage::getMidiNoteName(note, true, true, 3);
+    };
+    auto noteFromString = [](const juce::String& text) {
+        return static_cast<float>(juce::jlimit(0, 127, text.getIntValue()));
+    };
+
+    rootNoteParam = addParam("rootNote", "Root Note",
+                             juce::NormalisableRange<float> { 0.0f, 127.0f, 1.0f },
+                             noteToString | noteFromString);
+    rootNoteParam->attachToCurrentValue(rootNoteValue);
+
+    tuneParam = addParam("tune", "Tune",
+                         juce::NormalisableRange<float> { -100.0f, 100.0f, 0.1f },
+                         formatCents,
+                         [](const juce::String& text) { return juce::jlimit(-100.0f, 100.0f, text.getFloatValue()); });
+    tuneParam->attachToCurrentValue(tuneValue);
+
+    gainParam = addParam("gain", "Gain",
+                         juce::NormalisableRange<float> { -60.0f, 12.0f, 0.1f },
+                         formatDb,
+                         [](const juce::String& text) { return juce::jlimit(-60.0f, 12.0f, text.getFloatValue()); });
+    gainParam->attachToCurrentValue(gainValue);
+
+    auto loopModeToString = [](float value) {
+        const auto names = getLoopModeNames();
+        return names[juce::jlimit(0, names.size() - 1, juce::roundToInt(value))];
+    };
+    auto loopModeFromString = [](const juce::String& text) {
+        const int index = getLoopModeNames().indexOf(text.trim(), true);
+        return static_cast<float>(index >= 0 ? index : 0);
+    };
+
+    loopModeParam = addParam("loopMode", "Loop Mode",
+                             juce::NormalisableRange<float> { 0.0f, 2.0f, 1.0f },
+                             loopModeToString,
+                             loopModeFromString);
+    loopModeParam->attachToCurrentValue(loopModeValue);
+
+    loopStartParam = addParam("loopStart", "Loop Start",
+                              juce::NormalisableRange<float> { 0.0f, static_cast<float>(kMaxLoopSamples), 1.0f },
+                              formatSampleIndex,
+                              [](const juce::String& text) {
+                                  return juce::jlimit(0.0f, static_cast<float>(kMaxLoopSamples), text.getFloatValue());
+                              });
+    loopStartParam->attachToCurrentValue(loopStartValue);
+
+    loopEndParam = addParam("loopEnd", "Loop End",
+                            juce::NormalisableRange<float> { 0.0f, static_cast<float>(kMaxLoopSamples), 1.0f },
+                            formatSampleIndex,
+                            [](const juce::String& text) {
+                                return juce::jlimit(0.0f, static_cast<float>(kMaxLoopSamples), text.getFloatValue());
+                            });
+    loopEndParam->attachToCurrentValue(loopEndValue);
+
+    releaseParam = addParam("release", "Release",
+                            juce::NormalisableRange<float> { 5.0f, 500.0f, 1.0f },
+                            formatMs,
+                            [](const juce::String& text) { return juce::jlimit(5.0f, 500.0f, text.getFloatValue()); });
+    releaseParam->attachToCurrentValue(releaseValue);
+
+    sliceCountParam = addParam("sliceCount", "Slice Count",
+                               juce::NormalisableRange<float> { 1.0f, static_cast<float>(kMaxSlices), 1.0f },
+                               formatSampleIndex,
+                               [](const juce::String& text) {
+                                   return juce::jlimit(1.0f, static_cast<float>(kMaxSlices), text.getFloatValue());
+                               });
+    sliceCountParam->attachToCurrentValue(sliceCountValue);
+}
+
+//==============================================================================
+bool QuickSamplerPlugin::decodeFileToBuffer(const juce::File& file, std::shared_ptr<SampleBuffer>& outBuffer)
+{
+    outBuffer.reset();
+
+    if (!file.existsAsFile())
+        return false;
+
+    juce::AudioFormatManager formatManager;
+    formatManager.registerBasicFormats();
+
+    std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
+        return false;
+
+    const int numFrames = static_cast<int>(
+        std::min<juce::int64>(reader->lengthInSamples, static_cast<juce::int64>(kMaxSampleFrames)));
+    if (numFrames <= 1)
+        return false;
+
+    auto decoded = std::make_shared<SampleBuffer>();
+    decoded->sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+    decoded->audio.setSize(2, numFrames, false, true, false);
+    decoded->audio.clear();
+
+    const bool useRight = reader->numChannels > 1;
+    if (!reader->read(&decoded->audio, 0, numFrames, 0, true, useRight))
+        return false;
+
+    if (!useRight)
+        decoded->audio.copyFrom(1, 0, decoded->audio, 0, 0, numFrames);
+
+    for (int channel = 0; channel < decoded->audio.getNumChannels(); ++channel) {
+        float* samples = decoded->audio.getWritePointer(channel);
+        for (int i = 0; i < numFrames; ++i)
+            if (!std::isfinite(samples[i]))
+                samples[i] = 0.0f;
+    }
+
+    outBuffer = std::move(decoded);
+    return true;
+}
+
+std::shared_ptr<QuickSamplerPlugin::SampleSnapshot>
+QuickSamplerPlugin::makeSingleSliceSnapshot(std::shared_ptr<SampleBuffer> buffer) const
+{
+    auto snapshot = std::make_shared<SampleSnapshot>();
+    snapshot->buffer = std::move(buffer);
+    snapshot->sliceCount = 1;
+    snapshot->sliceStarts[0] = 0;
+    return snapshot;
+}
+
+int QuickSamplerPlugin::parseSliceStarts(const juce::String& text,
+                                         const SampleBuffer& buffer,
+                                         std::array<int, kMaxSlices>& starts) const
+{
+    starts.fill(0);
+
+    if (text.isEmpty())
+        return 0;
+
+    const int numFrames = buffer.audio.getNumSamples();
+    if (numFrames <= 0)
+        return 0;
+
+    const auto tokens = juce::StringArray::fromTokens(text, ",", "");
+    int count = 0;
+
+    for (const auto& token : tokens) {
+        if (count >= kMaxSlices)
+            break;
+
+        const int value = token.trim().getIntValue();
+        if (value < 0 || value >= numFrames)
+            continue;
+        if (count > 0 && value <= starts[static_cast<std::size_t>(count - 1)])
+            continue;
+
+        starts[static_cast<std::size_t>(count++)] = value;
+    }
+
+    return count;
+}
+
+juce::String QuickSamplerPlugin::encodeSliceStarts(const SampleSnapshot& snapshot) const
+{
+    juce::String text;
+
+    for (int i = 0; i < snapshot.sliceCount; ++i) {
+        if (i > 0)
+            text << ",";
+        text << juce::String(snapshot.sliceStarts[static_cast<std::size_t>(i)]);
+    }
+
+    return text;
+}
+
+void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapshot)
+{
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+
+    if (snapshot != nullptr) {
+        snapshot->revision = sampleRevision.load(std::memory_order_acquire) + 1u;
+        sliceCountValue = juce::jlimit(1, kMaxSlices, snapshot->sliceCount);
+        slicesValue = encodeSliceStarts(*snapshot);
+    } else {
+        slicesValue = juce::String {};
+    }
+
+    if (ownedSnapshot != nullptr)
+        retiredSnapshots.push_back(std::move(ownedSnapshot));
+
+    ownedSnapshot = std::move(snapshot);
+    activeSnapshot.store(ownedSnapshot.get(), std::memory_order_release);
+    sampleRevision.store(ownedSnapshot != nullptr ? ownedSnapshot->revision : 0u, std::memory_order_release);
+
+    reclaimRetiredSnapshotsLocked();
+}
+
+void QuickSamplerPlugin::reclaimRetiredSnapshotsLocked()
+{
+    // Safe once no audio callback can be inside applyToBuffer with the old pointer.
+    if (audioInFlight.load(std::memory_order_seq_cst) == 0)
+        retiredSnapshots.clear();
+}
+
+bool QuickSamplerPlugin::markSampleMissing(const juce::File& file)
+{
+    publishSnapshot(nullptr);
+
+    sampleMissingFlag.store(true, std::memory_order_release);
+    samplePathValue = file.getFullPathName();
+    state.setProperty(kSampleMissingProp, true, nullptr);
+    changed();
+    return false;
+}
+
+bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::String& savedSlices)
+{
+    if (file == juce::File {})
+        return false;
+
+    samplePathValue = file.getFullPathName();
+
+    std::shared_ptr<SampleBuffer> buffer;
+    if (!decodeFileToBuffer(file, buffer))
+        return markSampleMissing(file);
+
+    auto snapshot = makeSingleSliceSnapshot(std::move(buffer));
+
+    const bool restoring = savedSlices.isNotEmpty();
+    if (restoring) {
+        std::array<int, kMaxSlices> starts {};
+        const int count = parseSliceStarts(savedSlices, *snapshot->buffer, starts);
+        if (count > 0) {
+            snapshot->sliceStarts = starts;
+            snapshot->sliceCount = count;
+        }
+    }
+
+    publishSnapshot(std::move(snapshot));
+
+    sampleMissingFlag.store(false, std::memory_order_release);
+    state.setProperty(kSampleMissingProp, false, nullptr);
+
+    if (!restoring) {
+        if (loopStartParam != nullptr)
+            loopStartParam->setParameter(0.0f, juce::dontSendNotification);
+        if (loopEndParam != nullptr) {
+            const int length = ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr
+                                   ? ownedSnapshot->buffer->audio.getNumSamples()
+                                   : 0;
+            loopEndParam->setParameter(static_cast<float>(juce::jlimit(0, kMaxLoopSamples, length)),
+                                       juce::dontSendNotification);
+        }
+        if (sliceCountParam != nullptr)
+            sliceCountParam->setParameter(1.0f, juce::dontSendNotification);
+    }
+
+    changed();
+    return true;
+}
+
+bool QuickSamplerPlugin::loadSampleFile(const juce::File& file)
+{
+    return loadSampleInternal(file, juce::String {});
+}
+
+void QuickSamplerPlugin::clearSample()
+{
+    publishSnapshot(nullptr);
+
+    samplePathValue = juce::String {};
+    sampleMissingFlag.store(false, std::memory_order_release);
+    state.setProperty(kSampleMissingProp, false, nullptr);
+    changed();
+}
+
+void QuickSamplerPlugin::setSampleForTest(const juce::AudioBuffer<float>& buffer,
+                                          double bufferSampleRate,
+                                          int rootNote)
+{
+    if (buffer.getNumSamples() <= 0 || buffer.getNumChannels() <= 0) {
+        clearSample();
+        return;
+    }
+
+    auto sample = std::make_shared<SampleBuffer>();
+    sample->sampleRate = bufferSampleRate > 0.0 ? bufferSampleRate : 44100.0;
+    sample->audio.setSize(2, buffer.getNumSamples(), false, true, false);
+    sample->audio.clear();
+
+    const int sourceChannels = juce::jmin(2, buffer.getNumChannels());
+    for (int channel = 0; channel < sourceChannels; ++channel)
+        sample->audio.copyFrom(channel, 0, buffer, channel, 0, buffer.getNumSamples());
+
+    if (sourceChannels == 1)
+        sample->audio.copyFrom(1, 0, buffer, 0, 0, buffer.getNumSamples());
+
+    publishSnapshot(makeSingleSliceSnapshot(std::move(sample)));
+
+    samplePathValue = juce::String {};
+    sampleMissingFlag.store(false, std::memory_order_release);
+    state.setProperty(kSampleMissingProp, false, nullptr);
+
+    if (rootNoteParam != nullptr)
+        rootNoteParam->setParameter(static_cast<float>(juce::jlimit(0, 127, rootNote)),
+                                    juce::dontSendNotification);
+    if (loopStartParam != nullptr)
+        loopStartParam->setParameter(0.0f, juce::dontSendNotification);
+    if (loopEndParam != nullptr)
+        loopEndParam->setParameter(static_cast<float>(juce::jmin(kMaxLoopSamples, buffer.getNumSamples())),
+                                   juce::dontSendNotification);
+    if (sliceCountParam != nullptr)
+        sliceCountParam->setParameter(1.0f, juce::dontSendNotification);
+
+    changed();
+}
+
+int QuickSamplerPlugin::detectTransients(float thresholdDb, double minGapMs)
+{
+    std::shared_ptr<SampleSnapshot> current;
+    {
+        std::lock_guard<std::mutex> lock(sampleManageMutex);
+        current = ownedSnapshot;
+    }
+
+    if (current == nullptr || current->buffer == nullptr)
+        return 0;
+
+    const auto& audio = current->buffer->audio;
+    const int numFrames = audio.getNumSamples();
+    const double sampleRate = current->buffer->sampleRate;
+    if (numFrames <= 1)
+        return 0;
+
+    const float riseThresholdDb = juce::jlimit(1.0f, 60.0f, thresholdDb);
+    const double minGapSeconds = juce::jlimit(0.001, 5.0, minGapMs * 0.001);
+    const int minGapSamples = juce::jmax(1, juce::roundToInt(minGapSeconds * sampleRate));
+
+    // 5 ms non-overlapping energy blocks. All of this runs on the message thread.
+    const int blockFrames = juce::jlimit(32, 4096, juce::roundToInt(0.005 * sampleRate));
+    const int numBlocks = (numFrames + blockFrames - 1) / blockFrames;
+
+    std::vector<double> blockPower(static_cast<std::size_t>(numBlocks), 0.0);
+    const float* left = audio.getReadPointer(0);
+    const float* right = audio.getNumChannels() > 1 ? audio.getReadPointer(1) : left;
+
+    double peakPower = 0.0;
+    for (int block = 0; block < numBlocks; ++block) {
+        const int start = block * blockFrames;
+        const int end = juce::jmin(numFrames, start + blockFrames);
+        double sum = 0.0;
+        for (int i = start; i < end; ++i) {
+            const double mono = 0.5 * (static_cast<double>(left[i]) + static_cast<double>(right[i]));
+            sum += mono * mono;
+        }
+        const double power = end > start ? sum / static_cast<double>(end - start) : 0.0;
+        blockPower[static_cast<std::size_t>(block)] = power;
+        peakPower = juce::jmax(peakPower, power);
+    }
+
+    const double peakDb = 10.0 * std::log10(peakPower + 1.0e-12);
+    const double floorDb = juce::jmax(-70.0, peakDb - 45.0);
+
+    auto detected = std::make_shared<SampleSnapshot>(*current);
+    detected->sliceStarts.fill(0);
+    detected->sliceCount = 0;
+
+    double previousDb = -120.0;
+    int lastStart = -minGapSamples;
+
+    for (int block = 0; block < numBlocks; ++block) {
+        const double db = 10.0 * std::log10(blockPower[static_cast<std::size_t>(block)] + 1.0e-12);
+        const int blockStart = block * blockFrames;
+        const bool loudEnough = db > floorDb;
+        const bool rises = block > 0 && (db - previousDb) >= static_cast<double>(riseThresholdDb);
+
+        if (loudEnough && rises && blockStart - lastStart >= minGapSamples
+            && detected->sliceCount < kMaxSlices) {
+            const int blockEnd = juce::jmin(numFrames, blockStart + blockFrames);
+
+            float blockPeak = 0.0f;
+            for (int i = blockStart; i < blockEnd; ++i)
+                blockPeak = juce::jmax(blockPeak,
+                                       std::abs(0.5f * (left[i] + right[i])));
+
+            int onset = blockStart;
+            const float threshold = juce::jmax(1.0e-4f, blockPeak * 0.1f);
+            for (int i = blockStart; i < blockEnd; ++i) {
+                if (std::abs(0.5f * (left[i] + right[i])) >= threshold) {
+                    onset = i;
+                    break;
+                }
+            }
+
+            if (onset < numFrames && onset - lastStart >= minGapSamples) {
+                detected->sliceStarts[static_cast<std::size_t>(detected->sliceCount++)] = onset;
+                lastStart = onset;
+            }
+        }
+
+        previousDb = db;
+    }
+
+    if (detected->sliceCount == 0) {
+        detected->sliceStarts[0] = 0;
+        detected->sliceCount = 1;
+    }
+
+    const int sliceCount = detected->sliceCount;
+    publishSnapshot(std::move(detected));
+
+    if (sliceCountParam != nullptr)
+        sliceCountParam->setParameter(static_cast<float>(juce::jlimit(1, kMaxSlices, sliceCount)),
+                                      juce::dontSendNotification);
+
+    changed();
+    return sliceCount;
+}
+
+//==============================================================================
+bool QuickSamplerPlugin::hasSample() const noexcept
+{
+    return activeSnapshot.load(std::memory_order_acquire) != nullptr;
+}
+
+bool QuickSamplerPlugin::isSampleMissing() const noexcept
+{
+    return sampleMissingFlag.load(std::memory_order_acquire);
+}
+
+juce::String QuickSamplerPlugin::getSamplePath() const
+{
+    return samplePathValue.get();
+}
+
+juce::String QuickSamplerPlugin::getSampleName() const
+{
+    const juce::String path = samplePathValue.get();
+    if (path.isEmpty())
+        return "No sample";
+
+    return juce::File(path).getFileName();
+}
+
+std::uint32_t QuickSamplerPlugin::getSampleRevision() const noexcept
+{
+    return sampleRevision.load(std::memory_order_acquire);
+}
+
+double QuickSamplerPlugin::getLoadedSampleRate() const noexcept
+{
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    if (ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr)
+        return ownedSnapshot->buffer->sampleRate;
+
+    return 44100.0;
+}
+
+int QuickSamplerPlugin::getDetectedSliceCount() const noexcept
+{
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    return ownedSnapshot != nullptr ? ownedSnapshot->sliceCount : 0;
+}
+
+int QuickSamplerPlugin::getSliceStartSample(int sliceIndex) const noexcept
+{
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    if (ownedSnapshot == nullptr || sliceIndex < 0 || sliceIndex >= ownedSnapshot->sliceCount)
+        return 0;
+
+    return ownedSnapshot->sliceStarts[static_cast<std::size_t>(sliceIndex)];
+}
+
+int QuickSamplerPlugin::getActiveSliceCount() const noexcept
+{
+    const int detected = getDetectedSliceCount();
+    if (detected <= 0)
+        return 0;
+
+    const int requested = sliceCountParam != nullptr
+                              ? juce::roundToInt(sliceCountParam->getCurrentValue())
+                              : detected;
+
+    return juce::jlimit(1, detected, requested);
+}
+
+const juce::AudioBuffer<float>* QuickSamplerPlugin::getLoadedSampleBuffer() const noexcept
+{
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    if (ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr)
+        return &ownedSnapshot->buffer->audio;
+
+    return nullptr;
+}
+
+int QuickSamplerPlugin::getPlayMode() const noexcept
+{
+    return juce::jlimit(0, 2, playModeAtomic.load(std::memory_order_acquire));
+}
+
+void QuickSamplerPlugin::setPlayMode(int mode)
+{
+    const int clamped = juce::jlimit(0, 2, mode);
+    playModeAtomic.store(clamped, std::memory_order_release);
+
+    if (playModeValue.get() != clamped)
+        playModeValue = clamped;
+
+    changed();
+}
+
+int QuickSamplerPlugin::getLoopMode() const noexcept
+{
+    if (loopModeParam != nullptr)
+        return juce::jlimit(0, 2, juce::roundToInt(loopModeParam->getCurrentValue()));
+
+    return juce::jlimit(0, 2, loopModeValue.get());
+}
+
+void QuickSamplerPlugin::setLoopMode(int mode)
+{
+    const int clamped = juce::jlimit(0, 2, mode);
+    if (loopModeParam != nullptr)
+        loopModeParam->setParameter(static_cast<float>(clamped), juce::sendNotificationSync);
+}
+
+//==============================================================================
+juce::String QuickSamplerPlugin::getName() const
+{
+    return getPluginName();
+}
+
+juce::String QuickSamplerPlugin::getShortName(int suggestedLength)
+{
+    if (suggestedLength <= 6)
+        return "QSampl";
+
+    return "Quick Sampler";
+}
+
+int QuickSamplerPlugin::getNumOutputChannelsGivenInputs(int)
+{
+    return 2;
+}
+
+te::Plugin::BusLayout QuickSamplerPlugin::getBusses() const
+{
+    return BusLayout::singleStereoInOut();
+}
+
+void QuickSamplerPlugin::initialise(const te::PluginInitialisationInfo& info)
+{
+    currentSampleRate = info.sampleRate > 0.0 ? info.sampleRate : 48000.0;
+    sampleRate = currentSampleRate;
+    blockSizeSamples = info.blockSizeSamples > 0 ? info.blockSizeSamples : 512;
+    currentFadeSamples = juce::jlimit(8, 512, juce::roundToInt(0.0015 * currentSampleRate));
+
+    resetVoicesAudioThread();
+    lastAudioRevision = 0;
+}
+
+void QuickSamplerPlugin::deinitialise()
+{
+    resetVoicesAudioThread();
+
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    reclaimRetiredSnapshotsLocked();
+}
+
+void QuickSamplerPlugin::reset()
+{
+    panicRequested.store(true, std::memory_order_release);
+}
+
+void QuickSamplerPlugin::midiPanic()
+{
+    panicRequested.store(true, std::memory_order_release);
+}
+
+void QuickSamplerPlugin::flushPluginStateToValueTree()
+{
+    te::Plugin::flushPluginStateToValueTree();
+}
+
+void QuickSamplerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    copyPropertiesToCachedValues(v,
+                                 samplePathValue,
+                                 slicesValue,
+                                 rootNoteValue,
+                                 tuneValue,
+                                 gainValue,
+                                 loopModeValue,
+                                 loopStartValue,
+                                 loopEndValue,
+                                 releaseValue,
+                                 sliceCountValue,
+                                 playModeValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+
+    playModeAtomic.store(juce::jlimit(0, 2, playModeValue.get()), std::memory_order_release);
+
+    const juce::String path = samplePathValue.get();
+    if (path.isEmpty()) {
+        publishSnapshot(nullptr);
+        sampleMissingFlag.store(false, std::memory_order_release);
+        state.setProperty(kSampleMissingProp, false, nullptr);
+        return;
+    }
+
+    const juce::File sampleFile(path);
+    if (!sampleFile.existsAsFile()) {
+        markSampleMissing(sampleFile);
+        return;
+    }
+
+    const bool sameSampleLoaded = hasSample() && getSamplePath() == path;
+    if (!sameSampleLoaded || slicesValue.get().isEmpty())
+        loadSampleInternal(sampleFile, slicesValue.get());
+    else
+        sampleMissingFlag.store(false, std::memory_order_release);
+}
+
+bool QuickSamplerPlugin::hasNameForMidiNoteNumber(int note, int /*midiChannel*/, juce::String& name)
+{
+    if (getPlayMode() != static_cast<int>(PlayMode::slice))
+        return false;
+
+    const int root = rootNoteParam != nullptr
+                         ? juce::jlimit(0, 127, juce::roundToInt(rootNoteParam->getCurrentValue()))
+                         : juce::jlimit(0, 127, rootNoteValue.get());
+    const int count = getActiveSliceCount();
+    const int index = note - root;
+
+    if (index < 0 || index >= count)
+        return false;
+
+    name = "Slice " + juce::String(index + 1);
+    return true;
+}
+
+//==============================================================================
+void QuickSamplerPlugin::resetVoicesAudioThread() noexcept
+{
+    for (auto& voice : voices)
+        voice = Voice {};
+
+    liveVoiceCount.store(0, std::memory_order_relaxed);
+    sustainPedalDown = false;
+}
+
+void QuickSamplerPlugin::releaseAllVoicesAudioThread(bool fastRelease, float releaseCoeff) noexcept
+{
+    const float fastCoeff = releaseCoefficient(0.01, currentSampleRate);
+
+    for (auto& voice : voices) {
+        if (!voice.active)
+            continue;
+
+        voice.sustainedByPedal = false;
+        voice.releasing = true;
+        voice.releaseCoeff = fastRelease ? fastCoeff : releaseCoeff;
+    }
+}
+
+int QuickSamplerPlugin::allocateVoiceIndex() noexcept
+{
+    // 1. An inactive voice.
+    for (int i = 0; i < kMaxVoices; ++i)
+        if (!voices[static_cast<std::size_t>(i)].active)
+            return i;
+
+    // 2. The quietest voice already in release.
+    int quietestRelease = -1;
+    float lowestEnv = 2.0f;
+    for (int i = 0; i < kMaxVoices; ++i) {
+        const auto& voice = voices[static_cast<std::size_t>(i)];
+        if (voice.releasing && voice.envLevel < lowestEnv) {
+            lowestEnv = voice.envLevel;
+            quietestRelease = i;
+        }
+    }
+    if (quietestRelease >= 0)
+        return quietestRelease;
+
+    // 3. The oldest voice still playing.
+    int oldestIndex = 0;
+    std::uint64_t oldestAge = voices[0].age;
+    for (int i = 1; i < kMaxVoices; ++i) {
+        if (voices[static_cast<std::size_t>(i)].age < oldestAge) {
+            oldestAge = voices[static_cast<std::size_t>(i)].age;
+            oldestIndex = i;
+        }
+    }
+    return oldestIndex;
+}
+
+void QuickSamplerPlugin::deactivateVoice(Voice& voice) noexcept
+{
+    if (voice.active) {
+        voice.active = false;
+        liveVoiceCount.fetch_sub(1, std::memory_order_relaxed);
+    }
+}
+
+void QuickSamplerPlugin::startVoiceAudioThread(int midiNote,
+                                               float velocity,
+                                               const SampleSnapshot* snapshot,
+                                               int playMode,
+                                               int loopMode,
+                                               int rootNote,
+                                               int loopStartParameter,
+                                               int loopEndParameter,
+                                               float releaseCoeff) noexcept
+{
+    if (snapshot == nullptr || snapshot->buffer == nullptr)
+        return;
+
+    const auto& audio = snapshot->buffer->audio;
+    const int numFrames = audio.getNumSamples();
+    if (numFrames < 2)
+        return;
+
+    const int sliceCount = juce::jlimit(1, kMaxSlices, snapshot->sliceCount);
+    const bool sliceMode = playMode == static_cast<int>(PlayMode::slice);
+
+    int playStart = 0;
+    int playEnd = numFrames;
+
+    if (sliceMode) {
+        const int sliceIndex = juce::jlimit(0, sliceCount - 1, midiNote - rootNote);
+        playStart = juce::jlimit(0, numFrames - 1,
+                                 snapshot->sliceStarts[static_cast<std::size_t>(sliceIndex)]);
+        const int nextStart = sliceIndex + 1 < sliceCount
+                                  ? snapshot->sliceStarts[static_cast<std::size_t>(sliceIndex + 1)]
+                                  : numFrames;
+        playEnd = juce::jlimit(playStart + 1, numFrames, nextStart);
+    }
+
+    if (playEnd - playStart < 2)
+        return;
+
+    const int index = allocateVoiceIndex();
+    auto& voice = voices[static_cast<std::size_t>(index)];
+    const bool wasActive = voice.active;
+
+    voice = Voice {};
+    voice.active = true;
+    voice.midiNote = juce::jlimit(0, 127, midiNote);
+    voice.velocity = juce::jlimit(0.01f, 1.0f, velocity);
+    voice.age = ++voiceAgeCounter;
+    voice.playStart = playStart;
+    voice.playEnd = playEnd;
+    voice.samplePos = static_cast<double>(playStart);
+    voice.envLevel = 1.0f;
+    voice.releaseCoeff = releaseCoeff;
+    voice.ignoresNoteOff = playMode != static_cast<int>(PlayMode::classic);
+
+    if (sliceMode) {
+        voice.pitchRatio = 1.0; // the key selects a slice, it does not transpose it
+    } else {
+        const double semitones = static_cast<double>(voice.midiNote - juce::jlimit(0, 127, rootNote));
+        voice.pitchRatio = juce::jlimit(1.0 / 64.0, 64.0, std::pow(2.0, semitones / 12.0));
+    }
+
+    if (!wasActive)
+        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+
+    if (playMode == static_cast<int>(PlayMode::classic) && loopMode != static_cast<int>(LoopMode::off)) {
+        const int loopStart = juce::jlimit(playStart, playEnd - 2, loopStartParameter);
+        const int loopEnd = juce::jlimit(loopStart + 2, playEnd, loopEndParameter);
+
+        if (loopEnd - loopStart >= 4) {
+            voice.looping = true;
+            voice.loopStart = loopStart;
+            voice.loopEnd = loopEnd;
+            voice.pingPong = loopMode == static_cast<int>(LoopMode::pingPong);
+        }
+    }
+}
+
+void QuickSamplerPlugin::stopNoteAudioThread(int midiNote) noexcept
+{
+    for (auto& voice : voices) {
+        if (!voice.active || voice.midiNote != midiNote || voice.ignoresNoteOff)
+            continue;
+
+        if (sustainPedalDown)
+            voice.sustainedByPedal = true;
+        else
+            voice.releasing = true;
+    }
+}
+
+void QuickSamplerPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& msg,
+                                                      const SampleSnapshot* snapshot,
+                                                      int playMode,
+                                                      int loopMode,
+                                                      int rootNote,
+                                                      int loopStartParameter,
+                                                      int loopEndParameter,
+                                                      float releaseCoeff) noexcept
+{
+    if (msg.isNoteOn()) {
+        startVoiceAudioThread(msg.getNoteNumber(),
+                              msg.getFloatVelocity(),
+                              snapshot,
+                              playMode,
+                              loopMode,
+                              rootNote,
+                              loopStartParameter,
+                              loopEndParameter,
+                              releaseCoeff);
+    } else if (msg.isNoteOff()) {
+        stopNoteAudioThread(msg.getNoteNumber());
+    } else if (msg.isPitchWheel() || msg.isAftertouch() || msg.isChannelPressure()) {
+        // The Quick Sampler is intentionally free of modulation; pitch is the
+        // note and tune only, so these messages are ignored.
+    } else if (msg.isController()) {
+        const int controller = msg.getControllerNumber();
+        const int value = msg.getControllerValue();
+
+        if (controller == 64) {
+            const bool down = value >= 64;
+
+            if (sustainPedalDown && !down) {
+                for (auto& voice : voices) {
+                    if (voice.active && voice.sustainedByPedal) {
+                        voice.sustainedByPedal = false;
+                        voice.releasing = true;
+                        voice.releaseCoeff = releaseCoeff;
+                    }
+                }
+            }
+
+            sustainPedalDown = down;
+        } else if (controller == 120) {
+            resetVoicesAudioThread();
+        } else if (controller == 123) {
+            releaseAllVoicesAudioThread(false, releaseCoeff);
+        }
+    } else if (msg.isAllNotesOff()) {
+        releaseAllVoicesAudioThread(false, releaseCoeff);
+    } else if (msg.isAllSoundOff()) {
+        resetVoicesAudioThread();
+    }
+}
+
+void QuickSamplerPlugin::renderVoiceSample(Voice& voice,
+                                           const SampleBuffer& buffer,
+                                           double sampleRateRatio,
+                                           float tuneRatio,
+                                           float gainLinear,
+                                           float* outL,
+                                           float* outR) noexcept
+{
+    if (voice.releasing) {
+        voice.envLevel *= voice.releaseCoeff;
+        if (voice.envLevel <= 1.0e-5f) {
+            voice.envLevel = 0.0f;
+            deactivateVoice(voice);
+            return;
+        }
+    }
+
+    const double position = voice.samplePos;
+    if (position < 0.0 || position >= static_cast<double>(voice.playEnd)) {
+        deactivateVoice(voice);
+        return;
+    }
+
+    const int i0 = static_cast<int>(position);
+    const int i1 = juce::jmin(i0 + 1, voice.playEnd - 1);
+    const float fraction = static_cast<float>(position - static_cast<double>(i0));
+
+    const int numChannels = buffer.audio.getNumChannels();
+    const float* left = buffer.audio.getReadPointer(0);
+    const float* right = numChannels > 1 ? buffer.audio.getReadPointer(1) : left;
+
+    const float leftSample = left[i0] + fraction * (left[i1] - left[i0]);
+    const float rightSample = right[i0] + fraction * (right[i1] - right[i0]);
+
+    float fade = 1.0f;
+    const double fadeLength = static_cast<double>(currentFadeSamples);
+
+    if (fadeLength > 0.0) {
+        if (position < static_cast<double>(voice.playStart) + fadeLength)
+            fade = static_cast<float>((position - static_cast<double>(voice.playStart)) / fadeLength);
+
+        if (!voice.looping) {
+            const double remaining = static_cast<double>(voice.playEnd) - position;
+            if (remaining < fadeLength)
+                fade = juce::jmin(fade, static_cast<float>(remaining / fadeLength));
+        }
+    }
+
+    fade = juce::jlimit(0.0f, 1.0f, fade);
+
+    const float amplitude = voice.envLevel * voice.velocity * gainLinear * fade;
+    if (std::isfinite(amplitude)) {
+        *outL += leftSample * amplitude;
+        *outR += rightSample * amplitude;
+    }
+
+    const double increment = juce::jlimit(0.0005,
+                                          64.0,
+                                          voice.pitchRatio
+                                              * sampleRateRatio
+                                              * static_cast<double>(tuneRatio));
+    double next = position + increment;
+
+    if (voice.looping) {
+        const double span = static_cast<double>(voice.loopEnd - voice.loopStart);
+
+        if (next >= static_cast<double>(voice.loopEnd) && span > 1.0) {
+            if (voice.pingPong) {
+                double reflected = std::fmod(next - static_cast<double>(voice.loopStart), 2.0 * span);
+                if (reflected < 0.0)
+                    reflected += 2.0 * span;
+
+                next = reflected <= span
+                           ? static_cast<double>(voice.loopStart) + reflected
+                           : static_cast<double>(voice.loopEnd) - (reflected - span);
+
+                next = juce::jlimit(static_cast<double>(voice.loopStart),
+                                    static_cast<double>(voice.loopEnd) - 0.001,
+                                    next);
+            } else {
+                next = static_cast<double>(voice.loopStart)
+                       + std::fmod(next - static_cast<double>(voice.loopStart), span);
+            }
+        }
+    }
+
+    voice.samplePos = next;
+}
+
+void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)
+        return;
+
+    const int bufferTotal = fc.destBuffer->getNumSamples();
+    const int startSample = juce::jlimit(0, bufferTotal, fc.bufferStartSample);
+    const int numSamples = juce::jlimit(0, bufferTotal - startSample, fc.bufferNumSamples);
+    if (numSamples <= 0)
+        return;
+
+    const int numChannels = fc.destBuffer->getNumChannels();
+    for (int channel = 0; channel < numChannels; ++channel)
+        fc.destBuffer->clear(channel, startSample, numSamples);
+
+    if (!isEnabled() || numChannels <= 0)
+        return;
+
+    ScopedAudioFlight flightGuard(audioInFlight);
+
+    if (panicRequested.exchange(false, std::memory_order_acq_rel))
+        resetVoicesAudioThread();
+
+    const SampleSnapshot* snapshot = activeSnapshot.load(std::memory_order_acquire);
+    if (snapshot == nullptr || snapshot->buffer == nullptr)
+        return;
+
+    if (snapshot->revision != lastAudioRevision) {
+        resetVoicesAudioThread();
+        lastAudioRevision = snapshot->revision;
+    }
+
+    const int numFrames = snapshot->buffer->audio.getNumSamples();
+    if (numFrames < 2)
+        return;
+
+    const int playMode = juce::jlimit(0, 2, playModeAtomic.load(std::memory_order_acquire));
+    const int loopMode = juce::jlimit(0, 2, juce::roundToInt(loopModeParam->getCurrentValue()));
+    const int rootNote = juce::jlimit(0, 127, juce::roundToInt(rootNoteParam->getCurrentValue()));
+    const int loopStartParameter = juce::jlimit(0,
+                                                juce::jmax(0, numFrames - 2),
+                                                juce::roundToInt(loopStartParam->getCurrentValue()));
+    const int loopEndParameter = juce::jlimit(0,
+                                              numFrames,
+                                              juce::roundToInt(loopEndParam->getCurrentValue()));
+    const double tuneCents = static_cast<double>(juce::jlimit(-100.0f, 100.0f, tuneParam->getCurrentValue()));
+    const double tuneRatio = std::pow(2.0, tuneCents / 1200.0);
+    const double sampleRateRatio = snapshot->buffer->sampleRate / juce::jmax(8000.0, currentSampleRate);
+    const float gainLinear = juce::Decibels::decibelsToGain(
+        juce::jlimit(-60.0f, 12.0f, gainParam->getCurrentValue()));
+    const float releaseCoeff = releaseCoefficient(
+        static_cast<double>(juce::jlimit(5.0f, 500.0f, releaseParam->getCurrentValue())),
+        currentSampleRate);
+
+    // Loop points are block parameters, so dragging them updates ringing voices.
+    for (auto& voice : voices) {
+        if (!voice.active || !voice.looping)
+            continue;
+
+        const int loopStart = juce::jlimit(voice.playStart, voice.playEnd - 2, loopStartParameter);
+        const int loopEnd = juce::jlimit(loopStart + 2, voice.playEnd, loopEndParameter);
+
+        if (loopEnd - loopStart >= 4) {
+            voice.loopStart = loopStart;
+            voice.loopEnd = loopEnd;
+        }
+    }
+
+    struct TimedEvent {
+        int sampleOffset = 0;
+        int messageIndex = 0;
+    };
+
+    std::array<TimedEvent, kMaxEventsPerBlock> timedEvents {};
+    int eventCount = 0;
+
+    if (fc.bufferForMidiMessages != nullptr) {
+        if (fc.bufferForMidiMessages->isAllNotesOff)
+            releaseAllVoicesAudioThread(false, releaseCoeff);
+
+        const int totalMessages = fc.bufferForMidiMessages->size();
+        for (int i = 0; i < totalMessages; ++i) {
+            const auto& message = (*fc.bufferForMidiMessages)[i];
+            const int offset = juce::jlimit(0,
+                                            numSamples - 1,
+                                            juce::roundToInt(message.getTimeStamp() * currentSampleRate));
+
+            if (eventCount < kMaxEventsPerBlock) {
+                timedEvents[static_cast<std::size_t>(eventCount++)] = { offset, i };
+            } else {
+                handleMidiMessageAudioThread(message,
+                                             snapshot,
+                                             playMode,
+                                             loopMode,
+                                             rootNote,
+                                             loopStartParameter,
+                                             loopEndParameter,
+                                             releaseCoeff);
+            }
+        }
+
+        // Stable insertion sort on a stack array (zero heap allocation).
+        for (int i = 1; i < eventCount; ++i) {
+            const auto key = timedEvents[static_cast<std::size_t>(i)];
+            int j = i - 1;
+            while (j >= 0 && timedEvents[static_cast<std::size_t>(j)].sampleOffset > key.sampleOffset) {
+                timedEvents[static_cast<std::size_t>(j + 1)] = timedEvents[static_cast<std::size_t>(j)];
+                --j;
+            }
+            timedEvents[static_cast<std::size_t>(j + 1)] = key;
+        }
+    }
+
+    float* outL = fc.destBuffer->getWritePointer(0, startSample);
+    float* outR = numChannels > 1 ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
+
+    int cursor = 0;
+    int nextEvent = 0;
+
+    while (cursor < numSamples) {
+        while (nextEvent < eventCount
+               && timedEvents[static_cast<std::size_t>(nextEvent)].sampleOffset <= cursor) {
+            const int messageIndex = timedEvents[static_cast<std::size_t>(nextEvent)].messageIndex;
+            handleMidiMessageAudioThread((*fc.bufferForMidiMessages)[messageIndex],
+                                         snapshot,
+                                         playMode,
+                                         loopMode,
+                                         rootNote,
+                                         loopStartParameter,
+                                         loopEndParameter,
+                                         releaseCoeff);
+            ++nextEvent;
+        }
+
+        const int segmentEnd = nextEvent < eventCount
+                                   ? juce::jmin(numSamples,
+                                                timedEvents[static_cast<std::size_t>(nextEvent)].sampleOffset)
+                                   : numSamples;
+
+        bool anyVoiceActive = false;
+        for (const auto& voice : voices) {
+            if (voice.active) {
+                anyVoiceActive = true;
+                break;
+            }
+        }
+
+        if (!anyVoiceActive) {
+            cursor = segmentEnd;
+            continue;
+        }
+
+        for (int sample = cursor; sample < segmentEnd; ++sample) {
+            float sumL = 0.0f;
+            float sumR = 0.0f;
+
+            for (auto& voice : voices)
+                if (voice.active)
+                    renderVoiceSample(voice,
+                                      *snapshot->buffer,
+                                      sampleRateRatio,
+                                      static_cast<float>(tuneRatio),
+                                      gainLinear,
+                                      &sumL,
+                                      &sumR);
+
+            const float finalL = std::isfinite(sumL) ? std::tanh(sumL * 0.95f) : 0.0f;
+            const float finalR = std::isfinite(sumR) ? std::tanh(sumR * 0.95f) : 0.0f;
+
+            if (outR != nullptr) {
+                outL[sample] = finalL;
+                outR[sample] = finalR;
+            } else {
+                outL[sample] = 0.5f * (finalL + finalR);
+            }
+        }
+
+        cursor = segmentEnd;
+    }
+}
+
+} // namespace kantus

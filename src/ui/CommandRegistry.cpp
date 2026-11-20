@@ -300,6 +300,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a MIDI instrument track to the project."));
     add(makeCommand("kantus.track.newAuxBus", "New Aux Bus Track", "Track",
                     "Add an aux bus return track."));
+    add(makeCommand("kantus.player.insertDrummer", "Insert Drummer Region", "Track",
+                    "Insert a four bar Drummer region at the playhead."));
+    add(makeCommand("kantus.player.regenerate", "Regenerate Drummer", "Track",
+                    "Generate a new performance with the same settings."));
+    add(makeCommand("kantus.player.convertToMidi", "Convert Drummer to MIDI", "Track",
+                    "Remove the player block and keep every note."));
     add(makeCommand("kantus.track.delete", "Delete Selected Track", "Track",
                     "Delete the selected track and its regions."));
     add(makeCommand("kantus.track.rename", "Rename Track", "Track",

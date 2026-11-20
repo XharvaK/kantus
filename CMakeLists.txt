@@ -128,6 +128,8 @@ target_sources(Kantus
         src/engine/LibraryCatalog.cpp
         src/engine/MarkerController.h
         src/engine/MarkerController.cpp
+        src/engine/PlayerController.h
+        src/engine/PlayerController.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/PluginScanWorker.h

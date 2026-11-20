@@ -8,6 +8,7 @@
 #include "engine/CycleController.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
@@ -634,6 +635,56 @@ void MainComponent::setupCommands()
         edit.getUndoManager().beginNewTransaction("Add Aux Bus");
         auto* track = session.getProjectController().addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
         selectNewTrack(track);
+        refreshAfterCommand();
+    });
+    bind("kantus.player.insertDrummer", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+            edit.getUndoManager().beginNewTransaction("Add Drummer Track");
+            track = session.getProjectController().addMidiTrack(
+                "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
+            if (track != nullptr)
+                session.getPluginHostManager().insertBuiltInOnTrack(
+                    *track, StarterInstrumentPlugin::xmlTypeName, 0);
+        }
+        if (track != nullptr) {
+            const double beat = edit.tempoSequence.toBeats(
+                edit.getTransport().getPosition()).inBeats();
+            PlayerController::Settings settings;
+            settings.request.style = "rock";
+            settings.request.seed = static_cast<juce::uint32>(juce::Time::currentTimeMillis());
+            settings.bars = 4;
+            PlayerController::insertDrummerRegion(*track, beat, 4, settings);
+            selectNewTrack(track);
+        }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.regenerate", [this] {
+        if (auto* track = getSelectedTrack()) {
+            for (auto* clip : track->getClips()) {
+                if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                    if (PlayerController::isPlayerRegion(*midi)) {
+                        PlayerController::setParameter(*midi, "seed",
+                                                       static_cast<juce::int64>(juce::Time::currentTimeMillis()));
+                        break;
+                    }
+                }
+            }
+        }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.convertToMidi", [this] {
+        if (auto* track = getSelectedTrack()) {
+            for (auto* clip : track->getClips()) {
+                if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                    if (PlayerController::isPlayerRegion(*midi)) {
+                        PlayerController::convertToMidi(*midi);
+                        break;
+                    }
+                }
+            }
+        }
         refreshAfterCommand();
     });
     bind("kantus.track.delete",

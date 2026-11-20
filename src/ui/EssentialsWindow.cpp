@@ -493,6 +493,12 @@ void EssentialsWindow::runInstallScript()
     command.add("-File");
     command.add(script.getFullPathName());
 
+    // Keep the script's install root in step with the one this page inspects.
+    if (vst3Root != defaultVst3Root()) {
+        command.add("-Root");
+        command.add(vst3Root.getFullPathName());
+    }
+
     auto process = std::make_unique<juce::ChildProcess>();
 
     // JUCE starts the child with CREATE_NO_WINDOW on Windows, so PowerShell runs

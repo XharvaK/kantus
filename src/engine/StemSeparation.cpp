@@ -1,0 +1,1213 @@
+#include "engine/StemSeparation.h"
+
+#include <juce_events/juce_events.h>
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace kantus {
+namespace {
+
+constexpr double kFallbackSampleRate = 48000.0;
+constexpr double kFallbackBeats = 16.0;
+constexpr double kDefaultIdleSeconds = 300.0;
+
+juce::String quoteJson (const juce::String& text)
+{
+    return juce::JSON::toString (juce::var (text));
+}
+
+juce::String makeModelForPreset (StemSeparationClient::Preset preset, const juce::String& requested)
+{
+    if (preset == StemSeparationClient::Preset::sixStems)
+        return "htdemucs_6s";
+
+    const auto trimmed = requested.trim();
+    if (trimmed.equalsIgnoreCase ("htdemucs_ft"))
+        return "htdemucs_ft";
+
+    return "htdemucs";
+}
+
+/** Real process link: launches the sidecar and appends commands to its control file. */
+class ProcessTransport final : public StemSeparationClient::SidecarTransport
+{
+public:
+    explicit ProcessTransport (juce::File controlFileToUse)
+        : controlFile (std::move (controlFileToUse))
+    {
+    }
+
+    ~ProcessTransport() override
+    {
+        stop (true);
+    }
+
+    bool begin (const juce::StringArray& arguments, juce::String* error) override
+    {
+        controlFile.deleteFile();
+        if (!controlFile.create().wasOk() && !controlFile.existsAsFile())
+        {
+            if (error != nullptr)
+                *error = "Could not create the stem sidecar control file";
+            return false;
+        }
+
+        if (!process.start (arguments,
+                            juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
+        {
+            if (error != nullptr)
+                *error = "Could not start the stem sidecar process";
+            return false;
+        }
+
+        return true;
+    }
+
+    bool writeText (const juce::String& text) override
+    {
+        if (!controlFile.existsAsFile() && !controlFile.create().wasOk())
+            return false;
+
+        return controlFile.appendText (text, false, false, "\n");
+    }
+
+    int readBytes (char* destination, int maxBytes) override
+    {
+        if (destination == nullptr || maxBytes <= 0)
+            return 0;
+
+        return process.readProcessOutput (destination, maxBytes);
+    }
+
+    bool isProcessAlive() const override
+    {
+        return process.isRunning();
+    }
+
+    void stop (bool forceKill) override
+    {
+        if (!process.isRunning())
+            return;
+
+        if (forceKill)
+            process.kill();
+        else if (!process.waitForProcessToFinish (1500))
+            process.kill();
+    }
+
+private:
+    juce::File controlFile;
+    juce::ChildProcess process;
+};
+
+} // namespace
+
+//==============================================================================
+StemSeparationClient::StemSeparationClient (te::Edit& editToUse)
+    : edit (editToUse)
+{
+}
+
+StemSeparationClient::~StemSeparationClient()
+{
+    shuttingDown.store (true, std::memory_order_release);
+    aliveToken->store (false, std::memory_order_release);
+    stopTimer();
+
+    cancel();
+
+    {
+        const juce::ScopedLock sl (transportLock);
+        if (transport != nullptr)
+        {
+            transport->writeText ("{\"cmd\":\"quit\"}");
+            transport->stop (true);
+            transport.reset();
+        }
+    }
+
+    sessionControlFile.deleteFile();
+}
+
+//==============================================================================
+juce::String StemSeparationClient::presetName (Preset preset)
+{
+    switch (preset)
+    {
+        case Preset::twoStems:   return "2stems";
+        case Preset::fourStems:  return "4stems";
+        case Preset::sixStems:   return "6stems";
+    }
+
+    return "4stems";
+}
+
+bool StemSeparationClient::presetFromName (const juce::String& name, Preset& presetOut)
+{
+    const auto trimmed = name.trim();
+
+    if (trimmed == "2stems" || trimmed == "2")
+    {
+        presetOut = Preset::twoStems;
+        return true;
+    }
+
+    if (trimmed == "4stems" || trimmed == "4")
+    {
+        presetOut = Preset::fourStems;
+        return true;
+    }
+
+    if (trimmed == "6stems" || trimmed == "6")
+    {
+        presetOut = Preset::sixStems;
+        return true;
+    }
+
+    return false;
+}
+
+int StemSeparationClient::stemCount (Preset preset)
+{
+    switch (preset)
+    {
+        case Preset::twoStems:   return 2;
+        case Preset::fourStems:  return 4;
+        case Preset::sixStems:   return 6;
+    }
+
+    return 4;
+}
+
+juce::StringArray StemSeparationClient::presetStemNames (Preset preset)
+{
+    switch (preset)
+    {
+        case Preset::twoStems:
+            return { "vocals", "no_vocals" };
+        case Preset::fourStems:
+            return { "drums", "bass", "other", "vocals" };
+        case Preset::sixStems:
+            return { "drums", "bass", "other", "vocals", "guitar", "piano" };
+    }
+
+    return {};
+}
+
+juce::String StemSeparationClient::modelForPreset (Preset preset, const juce::String& requestedModel)
+{
+    return makeModelForPreset (preset, requestedModel);
+}
+
+//==============================================================================
+StemSeparationClient::Message StemSeparationClient::parseMessage (const juce::String& line)
+{
+    Message decoded;
+    const auto trimmed = line.trim();
+
+    if (trimmed.isEmpty())
+    {
+        decoded.error = "Empty sidecar line";
+        return decoded;
+    }
+
+    const auto parsed = juce::JSON::parse (trimmed);
+    auto* object = parsed.getDynamicObject();
+
+    if (object == nullptr)
+    {
+        decoded.error = "Malformed JSON line";
+        return decoded;
+    }
+
+    decoded.ok = true;
+    const auto event = object->getProperty ("event").toString();
+    const auto device = object->getProperty ("device").toString();
+    decoded.device = device;
+    decoded.model = object->getProperty ("model").toString();
+
+    if (object->hasProperty ("gpu"))
+    {
+        decoded.gpu = static_cast<bool> (object->getProperty ("gpu"));
+        decoded.hasGpu = true;
+    }
+    else if (device.isNotEmpty())
+    {
+        decoded.gpu = device.containsIgnoreCase ("cuda");
+        decoded.hasGpu = true;
+    }
+
+    const auto value = object->getProperty ("value");
+    if (value.isInt() || value.isInt64() || value.isDouble())
+        decoded.progress = static_cast<float> (juce::jlimit (0.0, 1.0, static_cast<double> (value)));
+
+    if (auto* stems = object->getProperty ("stems").getArray())
+        for (const auto& stem : *stems)
+            decoded.stems.add (stem.toString());
+
+    if (auto* files = object->getProperty ("files").getArray())
+        for (const auto& file : *files)
+            decoded.files.add (file.toString());
+
+    decoded.message = object->getProperty ("message").toString();
+    if (decoded.message.isEmpty())
+        decoded.message = object->getProperty ("label").toString();
+
+    if (event == "progress")
+    {
+        decoded.kind = Message::Kind::progress;
+    }
+    else if (event == "loaded")
+    {
+        decoded.kind = Message::Kind::loaded;
+    }
+    else if (event == "done")
+    {
+        decoded.kind = Message::Kind::done;
+    }
+    else if (event == "error")
+    {
+        decoded.kind = Message::Kind::error;
+        decoded.error = decoded.message.isNotEmpty() ? decoded.message
+                                                    : juce::String ("The stem sidecar reported an error");
+    }
+    else if (event.isNotEmpty())
+    {
+        decoded.kind = Message::Kind::status;
+        if (decoded.message.isEmpty())
+            decoded.message = event;
+    }
+
+    return decoded;
+}
+
+//==============================================================================
+void StemSeparationClient::setModel (const juce::String& modelName)
+{
+    const auto trimmed = modelName.trim();
+    modelRequest = trimmed.equalsIgnoreCase ("htdemucs_ft") ? "htdemucs_ft" : "htdemucs";
+}
+
+juce::String StemSeparationClient::getModel() const
+{
+    return modelRequest;
+}
+
+void StemSeparationClient::setSourceRange (std::optional<te::TimeRange> range)
+{
+    requestedRange = range;
+}
+
+te::TimeRange StemSeparationClient::resolveSourceRange() const
+{
+    if (requestedRange.has_value()
+        && requestedRange->getLength() > te::TimeDuration::fromSeconds (0.0))
+        return *requestedRange;
+
+    const auto& transport = edit.getTransport();
+    const auto loop = transport.getLoopRange();
+    if (transport.looping.get() && loop.getLength() > te::TimeDuration::fromSeconds (0.0))
+        return loop;
+
+    if (edit.getLength() > te::TimeDuration::fromSeconds (0.0))
+        return { te::TimePosition::fromSeconds (0.0), edit.getLength() };
+
+    const auto end = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (kFallbackBeats));
+    return { te::TimePosition::fromSeconds (0.0), end };
+}
+
+juce::int64 StemSeparationClient::estimateDiskBytes (te::TimeRange range, Preset preset, double sampleRate)
+{
+    const double seconds = juce::jmax (0.0, range.getLength().inSeconds());
+    const double rate = sampleRate > 7000.0 ? sampleRate : kFallbackSampleRate;
+    const double bytes = seconds * rate * 2.0 * 4.0
+                         * static_cast<double> (juce::jmax (1, stemCount (preset) + 1));
+    return static_cast<juce::int64> (std::ceil (bytes * 1.1));
+}
+
+//==============================================================================
+bool StemSeparationClient::start (const juce::File& pythonExe,
+                                  const juce::File& script,
+                                  Preset preset,
+                                  const juce::File& outputDir,
+                                  juce::String* error)
+{
+    if (running.load (std::memory_order_acquire))
+    {
+        if (error != nullptr)
+            *error = "A stem separation job is already running";
+        return false;
+    }
+
+    if (worker.joinable())
+        worker.join();
+
+    if (!testTransportInjected)
+    {
+        if (!pythonExe.existsAsFile())
+        {
+            if (error != nullptr)
+                *error = "Python executable not found: " + pythonExe.getFullPathName();
+            return false;
+        }
+
+        if (!script.existsAsFile())
+        {
+            if (error != nullptr)
+                *error = "Stem engine script not found: " + script.getFullPathName();
+            return false;
+        }
+    }
+
+    if (outputDir == juce::File{})
+    {
+        if (error != nullptr)
+            *error = "No stem output folder was given";
+        return false;
+    }
+
+    const auto range = resolveSourceRange();
+    if (range.getLength() <= te::TimeDuration::fromSeconds (0.001))
+    {
+        if (error != nullptr)
+            *error = "The source range is empty";
+        return false;
+    }
+
+    JobOptions options;
+    options.pythonExe = pythonExe;
+    options.script = script;
+    options.outputBase = outputDir;
+    options.preset = preset;
+    options.model = makeModelForPreset (preset, modelRequest);
+    options.testTransport = testTransportInjected;
+
+    activeOutputBaseCreated = !outputDir.isDirectory();
+
+    const auto stamp = juce::String (juce::Time::currentTimeMillis()) + "_"
+                       + juce::String (juce::Random::getSystemRandom().nextInt (100000));
+    options.jobDir = outputDir.getChildFile ("StemJob_" + stamp);
+
+    if (!options.jobDir.createDirectory().wasOk())
+    {
+        if (error != nullptr)
+            *error = "Could not create the stems folder: " + options.jobDir.getFullPathName();
+        return false;
+    }
+
+    {
+        const juce::ScopedLock sl (transportLock);
+
+        if (transport == nullptr || !transport->isProcessAlive())
+        {
+            if (sessionControlFile == juce::File{} || !sessionControlFile.getParentDirectory().isDirectory())
+            {
+                const auto controlDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                            .getChildFile ("KantusStemSidecar")
+                                            .getChildFile ("Session_" + stamp);
+                controlDir.createDirectory();
+                sessionControlFile = controlDir.getChildFile ("commands.jsonl");
+            }
+        }
+
+        options.controlFile = sessionControlFile;
+        activeJobDir = options.jobDir;
+        activeOutputBase = outputDir;
+    }
+
+    {
+        const juce::ScopedLock sl (statusLock);
+        lastStatusMessage.clear();
+    }
+
+    cancelRequested.store (false, std::memory_order_release);
+    finishSent.store (false, std::memory_order_release);
+    usedGpu.store (false, std::memory_order_release);
+    progress.store (0.0f, std::memory_order_release);
+    stopTimer();
+
+    const auto jobGeneration = generation.fetch_add (1, std::memory_order_acq_rel) + 1;
+
+    running.store (true, std::memory_order_release);
+
+    try
+    {
+        worker = std::thread ([this, options, range, jobGeneration] {
+            workerMain (options, range, jobGeneration);
+        });
+    }
+    catch (...)
+    {
+        running.store (false, std::memory_order_release);
+        cleanupJobArtifacts();
+        if (error != nullptr)
+            *error = "Could not start the stem separation worker";
+        return false;
+    }
+
+    return true;
+}
+
+void StemSeparationClient::onFinished (std::function<void (Result)> callback)
+{
+    finishedCallback = std::move (callback);
+}
+
+//==============================================================================
+void StemSeparationClient::workerMain (JobOptions options,
+                                       te::TimeRange range,
+                                       std::uint64_t jobGeneration)
+{
+    Result result;
+
+    const auto sourceWav = options.jobDir.getChildFile ("source.wav");
+    juce::String renderError;
+
+    if (!renderSourceToWav (edit, range, sourceWav, &renderError))
+    {
+        result.error = renderError.isNotEmpty() ? renderError
+                                                : juce::String ("Could not render the source range");
+        deliverAsync (jobGeneration, result, {}, range);
+        return;
+    }
+
+    if (cancelRequested.load (std::memory_order_acquire))
+        return;
+
+    bool needsLoad = false;
+    juce::String transportError;
+    if (!ensureTransport (options, needsLoad, transportError))
+    {
+        result.error = transportError;
+        deliverAsync (jobGeneration, result, {}, range);
+        return;
+    }
+
+    if (needsLoad)
+        sendCommandLine ("{\"cmd\":\"load\",\"model\":" + quoteJson (options.model) + "}");
+
+    const auto separateLine = juce::String ("{\"cmd\":\"separate\",\"input\":")
+                              + quoteJson (sourceWav.getFullPathName())
+                              + ",\"output\":" + quoteJson (options.jobDir.getFullPathName())
+                              + ",\"preset\":" + quoteJson (presetName (options.preset))
+                              + ",\"model\":" + quoteJson (options.model) + "}";
+
+    if (!sendCommandLine (separateLine))
+    {
+        result.error = "Could not send the separation command to the sidecar";
+        deliverAsync (jobGeneration, result, {}, range);
+        return;
+    }
+
+    SidecarTransport* link = nullptr;
+    {
+        const juce::ScopedLock sl (transportLock);
+        link = transport.get();
+    }
+
+    if (link == nullptr)
+    {
+        result.error = "The stem sidecar is not running";
+        deliverAsync (jobGeneration, result, {}, range);
+        return;
+    }
+
+    std::string pendingLine;
+    bool haveResult = false;
+
+    while (!cancelRequested.load (std::memory_order_acquire))
+    {
+        char byte = 0;
+        const int bytesRead = link->readBytes (&byte, 1);
+
+        if (bytesRead < 0)
+        {
+            juce::Thread::sleep (2);
+            continue;
+        }
+
+        if (bytesRead == 0)
+        {
+            if (!link->isProcessAlive())
+            {
+                if (!haveResult)
+                    result.error = "The stem sidecar stopped before reporting a result";
+                break;
+            }
+
+            juce::Thread::sleep (2);
+            continue;
+        }
+
+        if (byte == '\r')
+            continue;
+
+        if (byte != '\n')
+        {
+            pendingLine.push_back (byte);
+            continue;
+        }
+
+        const auto message = parseMessage (juce::String (pendingLine.c_str()));
+        pendingLine.clear();
+
+        if (!message.ok)
+        {
+            const juce::ScopedLock sl (statusLock);
+            lastStatusMessage = message.error;
+            continue;
+        }
+
+        switch (message.kind)
+        {
+            case Message::Kind::progress:
+                progress.store (juce::jlimit (0.0f, 0.99f, message.progress),
+                                std::memory_order_release);
+                break;
+
+            case Message::Kind::loaded:
+                modelLoaded.store (true, std::memory_order_release);
+                usedGpu.store (message.gpu, std::memory_order_release);
+                {
+                    const juce::ScopedLock sl (statusLock);
+                    lastStatusMessage = message.message;
+                }
+                break;
+
+            case Message::Kind::done:
+            {
+                result.success = true;
+                result.stems = message.stems;
+                result.usedGpu = message.hasGpu ? message.gpu
+                                                : usedGpu.load (std::memory_order_acquire);
+                progress.store (1.0f, std::memory_order_release);
+
+                juce::StringArray filePaths;
+                if (!message.files.isEmpty())
+                {
+                    for (const auto& path : message.files)
+                    {
+                        const juce::File file (path);
+                        if (file.existsAsFile())
+                        {
+                            result.files.push_back (file);
+                            filePaths.add (file.getFullPathName());
+                        }
+                    }
+                }
+
+                if (result.files.empty())
+                {
+                    for (const auto& stem : message.stems)
+                    {
+                        const auto file = options.jobDir.getChildFile (stem + ".wav");
+                        if (file.existsAsFile())
+                        {
+                            result.files.push_back (file);
+                            filePaths.add (file.getFullPathName());
+                        }
+                    }
+                }
+
+                if (result.files.empty())
+                {
+                    result.success = false;
+                    result.error = "The sidecar finished but produced no stem files";
+                }
+                else if (result.stems.isEmpty())
+                {
+                    for (const auto& file : result.files)
+                        result.stems.add (file.getFileNameWithoutExtension());
+                }
+
+                haveResult = true;
+                break;
+            }
+
+            case Message::Kind::error:
+                result.error = message.error.isNotEmpty() ? message.error
+                                                          : juce::String ("The stem sidecar failed");
+                haveResult = true;
+                break;
+
+            case Message::Kind::status:
+                if (message.message.isNotEmpty())
+                {
+                    const juce::ScopedLock sl (statusLock);
+                    lastStatusMessage = message.message;
+                }
+                break;
+
+            case Message::Kind::none:
+                break;
+        }
+
+        if (haveResult)
+            break;
+    }
+
+    if (cancelRequested.load (std::memory_order_acquire))
+        return;
+
+    if (!haveResult && result.error.isEmpty())
+        result.error = "The stem separation was interrupted";
+
+    if (result.success && result.files.empty())
+    {
+        result.success = false;
+        result.error = "The sidecar finished but produced no stem files";
+    }
+
+    deliverAsync (jobGeneration, result, result.files, range);
+}
+
+bool StemSeparationClient::ensureTransport (const JobOptions& options,
+                                            bool& needsLoad,
+                                            juce::String& error)
+{
+    const juce::ScopedLock sl (transportLock);
+
+    if (transport != nullptr && transport->isProcessAlive())
+    {
+        needsLoad = !modelLoaded.load (std::memory_order_acquire);
+        return true;
+    }
+
+    if (options.testTransport)
+    {
+        error = "The injected stem sidecar transport is not running";
+        return false;
+    }
+
+    if (transport != nullptr)
+    {
+        transport->stop (true);
+        transport.reset();
+        modelLoaded.store (false, std::memory_order_release);
+    }
+
+    if (!sessionControlFile.getParentDirectory().isDirectory())
+        sessionControlFile.getParentDirectory().createDirectory();
+
+    auto link = createProcessTransport (sessionControlFile);
+    if (link == nullptr)
+    {
+        error = "Could not create the stem sidecar transport";
+        return false;
+    }
+
+    juce::StringArray arguments;
+    arguments.add (options.pythonExe.getFullPathName());
+    arguments.add (options.script.getFullPathName());
+    arguments.add ("--control");
+    arguments.add (sessionControlFile.getFullPathName());
+
+    juce::String launchError;
+    if (!link->begin (arguments, &launchError))
+    {
+        error = launchError.isNotEmpty() ? launchError
+                                         : juce::String ("Could not launch the stem sidecar");
+        return false;
+    }
+
+    transport = std::move (link);
+    modelLoaded.store (false, std::memory_order_release);
+    needsLoad = true;
+    return true;
+}
+
+void StemSeparationClient::deliverAsync (std::uint64_t jobGeneration,
+                                         Result result,
+                                         std::vector<juce::File> producedFiles,
+                                         te::TimeRange range)
+{
+    auto token = aliveToken;
+
+    juce::MessageManager::callAsync ([this, token, jobGeneration, result, producedFiles, range]() mutable {
+        if (!token->load (std::memory_order_acquire))
+            return;
+
+        if (generation.load (std::memory_order_acquire) != jobGeneration)
+            return;
+
+        if (cancelRequested.load (std::memory_order_acquire))
+            return;
+
+        if (finishSent.exchange (true, std::memory_order_acq_rel))
+            return;
+
+        if (result.success)
+        {
+            juce::StringArray paths;
+            for (const auto& file : producedFiles)
+                paths.add (file.getFullPathName());
+
+            juce::String importError;
+            auto imported = importStems (edit, paths, range, &importError);
+
+            if (imported.empty())
+            {
+                result.success = false;
+                result.error = importError.isNotEmpty() ? importError
+                                                        : juce::String ("Could not import the separated stems");
+            }
+            else
+            {
+                result.files = imported;
+            }
+        }
+
+        cleanupJobArtifacts();
+        running.store (false, std::memory_order_release);
+
+        if (!result.success)
+            progress.store (0.0f, std::memory_order_release);
+
+        if (!shuttingDown.load (std::memory_order_acquire) && finishedCallback)
+            finishedCallback (result);
+
+        finishIdleTimerIfNeeded();
+    });
+}
+
+//==============================================================================
+void StemSeparationClient::cancel()
+{
+    if (!running.load (std::memory_order_acquire) && !worker.joinable())
+        return;
+
+    cancelRequested.store (true, std::memory_order_release);
+    stopTimer();
+
+    {
+        const juce::ScopedLock sl (transportLock);
+        if (transport != nullptr)
+            transport->stop (true);
+    }
+
+    if (worker.joinable())
+        worker.join();
+
+    generation.fetch_add (1, std::memory_order_acq_rel);
+
+    {
+        const juce::ScopedLock sl (transportLock);
+        if (transport != nullptr)
+        {
+            transport->stop (true);
+            transport.reset();
+        }
+    }
+
+    modelLoaded.store (false, std::memory_order_release);
+
+    const bool wasRunning = running.exchange (false, std::memory_order_acq_rel);
+    cleanupJobArtifacts();
+
+    if (!wasRunning)
+        return;
+
+    if (finishSent.exchange (true, std::memory_order_acq_rel))
+        return;
+
+    if (!shuttingDown.load (std::memory_order_acquire) && finishedCallback)
+    {
+        Result result;
+        result.error = "Cancelled";
+        finishedCallback (result);
+    }
+}
+
+void StemSeparationClient::cleanupJobArtifacts()
+{
+    juce::File jobDir;
+    juce::File outputBase;
+    bool baseWasCreated = false;
+
+    {
+        const juce::ScopedLock sl (transportLock);
+        jobDir = activeJobDir;
+        outputBase = activeOutputBase;
+        baseWasCreated = activeOutputBaseCreated;
+        activeJobDir = juce::File{};
+        activeOutputBase = juce::File{};
+        activeOutputBaseCreated = false;
+    }
+
+    if (jobDir != juce::File{})
+        jobDir.deleteRecursively();
+
+    if (baseWasCreated
+        && outputBase != juce::File{}
+        && outputBase.isDirectory()
+        && outputBase.getNumberOfChildFiles (juce::File::findFilesAndDirectories, true) == 0)
+    {
+        outputBase.deleteRecursively();
+    }
+}
+
+//==============================================================================
+void StemSeparationClient::panelOpened()
+{
+    panelOpen = true;
+    stopTimer();
+    idleDeadlineMs = 0.0;
+}
+
+void StemSeparationClient::panelClosed()
+{
+    panelOpen = false;
+    finishIdleTimerIfNeeded();
+}
+
+void StemSeparationClient::setIdleTimeoutSeconds (double seconds)
+{
+    idleTimeoutSeconds = juce::jmax (0.0, seconds);
+
+    if (isTimerRunning() && !panelOpen && modelLoaded.load (std::memory_order_acquire))
+        startIdleCountdown();
+}
+
+void StemSeparationClient::pumpIdleForTests()
+{
+    idleTick();
+}
+
+void StemSeparationClient::timerCallback()
+{
+    idleTick();
+}
+
+void StemSeparationClient::idleTick()
+{
+    if (panelOpen || !modelLoaded.load (std::memory_order_acquire))
+    {
+        stopTimer();
+        idleDeadlineMs = 0.0;
+        return;
+    }
+
+    if (running.load (std::memory_order_acquire))
+    {
+        startIdleCountdown();
+        return;
+    }
+
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    if (now + 0.5 < idleDeadlineMs)
+    {
+        const auto remainingMs = static_cast<int> (juce::jlimit (1.0, 60000.0,
+                                                                 idleDeadlineMs - now));
+        startTimer (remainingMs);
+        return;
+    }
+
+    performIdleUnload();
+}
+
+void StemSeparationClient::performIdleUnload()
+{
+    stopTimer();
+    idleDeadlineMs = 0.0;
+
+    if (!modelLoaded.exchange (false, std::memory_order_acq_rel))
+        return;
+
+    ++idleUnloadCount;
+
+    sendCommandLine ("{\"cmd\":\"unload\"}");
+    sendCommandLine ("{\"cmd\":\"quit\"}");
+
+    {
+        const juce::ScopedLock sl (transportLock);
+        if (transport != nullptr)
+        {
+            transport->stop (true);
+            transport.reset();
+        }
+    }
+
+    running.store (false, std::memory_order_release);
+    sessionControlFile.deleteFile();
+}
+
+void StemSeparationClient::startIdleCountdown()
+{
+    idleDeadlineMs = juce::Time::getMillisecondCounterHiRes()
+                     + juce::jmax (0.0, idleTimeoutSeconds) * 1000.0;
+
+    const int tickMs = static_cast<int> (juce::jlimit (1.0, 60000.0,
+                                                       juce::jmax (1.0, idleTimeoutSeconds * 1000.0)));
+    startTimer (tickMs);
+}
+
+void StemSeparationClient::finishIdleTimerIfNeeded()
+{
+    if (panelOpen)
+    {
+        stopTimer();
+        return;
+    }
+
+    if (running.load (std::memory_order_acquire)
+        || !modelLoaded.load (std::memory_order_acquire))
+        return;
+
+    startIdleCountdown();
+}
+
+bool StemSeparationClient::sendCommandLine (const juce::String& line)
+{
+    const juce::ScopedLock sl (transportLock);
+
+    if (transport == nullptr)
+        return false;
+
+    return transport->writeText (line + "\n");
+}
+
+juce::String StemSeparationClient::getLastStatusMessage() const
+{
+    const juce::ScopedLock sl (statusLock);
+    return lastStatusMessage;
+}
+
+//==============================================================================
+void StemSeparationClient::setTransportForTests (std::unique_ptr<SidecarTransport> transportToUse)
+{
+    const juce::ScopedLock sl (transportLock);
+
+    if (transport != nullptr)
+        transport->stop (true);
+
+    transport = std::move (transportToUse);
+    testTransportInjected = (transport != nullptr);
+}
+
+void StemSeparationClient::setModelLoadedForTests (bool loaded)
+{
+    modelLoaded.store (loaded, std::memory_order_release);
+
+    if (loaded && !panelOpen && !running.load (std::memory_order_acquire))
+        startIdleCountdown();
+}
+
+std::unique_ptr<StemSeparationClient::SidecarTransport>
+StemSeparationClient::createProcessTransport (const juce::File& controlFile)
+{
+    return std::make_unique<ProcessTransport> (controlFile);
+}
+
+//==============================================================================
+bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
+                                              te::TimeRange range,
+                                              const juce::File& destination,
+                                              juce::String* error)
+{
+    const auto tracks = te::getAllTracks (edit);
+    if (tracks.isEmpty())
+    {
+        if (error != nullptr)
+            *error = "No tracks to render";
+        return false;
+    }
+
+    const te::Edit::ScopedRenderStatus scopedRender (edit, true);
+
+    te::Renderer::Parameters params (edit);
+    params.destFile = destination;
+    params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
+    params.bitDepth = 32;
+    params.sampleRateForAudio = kFallbackSampleRate;
+    params.blockSizeForAudio = 512;
+    params.time = range;
+    params.tracksToDo = te::toBitSet (tracks);
+    params.usePlugins = true;
+    params.useMasterPlugins = false;
+    params.canRenderInMono = false;
+    params.checkNodesForAudio = false;
+
+    destination.deleteFile();
+    te::Renderer::RenderTask task ("Kantus stem source render", params, nullptr, nullptr);
+
+    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
+    {
+    }
+
+    if (!destination.existsAsFile() || destination.getSize() <= 44)
+    {
+        if (error != nullptr)
+            *error = task.errorMessage.isNotEmpty() ? task.errorMessage
+                                                    : juce::String ("Render produced no audio");
+        destination.deleteFile();
+        return false;
+    }
+
+    return true;
+}
+
+//==============================================================================
+std::vector<juce::File> StemSeparationClient::importStems (te::Edit& edit,
+                                                           const juce::StringArray& files,
+                                                           te::TimeRange sourceRange,
+                                                           juce::String* error)
+{
+    std::vector<juce::File> imported;
+
+    juce::Array<juce::File> sources;
+    for (const auto& path : files)
+    {
+        const juce::File source (path);
+        if (source.existsAsFile())
+            sources.add (source);
+    }
+
+    if (sources.isEmpty())
+    {
+        if (error != nullptr)
+            *error = "No stem files to import";
+        return imported;
+    }
+
+    juce::File projectRoot;
+    if (edit.editFileRetriever)
+    {
+        const auto editFile = edit.editFileRetriever();
+        if (editFile != juce::File{})
+            projectRoot = editFile.getParentDirectory();
+    }
+
+    juce::String clipId;
+    for (auto* track : te::getAudioTracks (edit))
+    {
+        if (track == nullptr)
+            continue;
+
+        for (auto* clip : track->getClips())
+        {
+            if (clip == nullptr)
+                continue;
+
+            const auto position = clip->getPosition();
+            if (position.getEnd() > sourceRange.getStart()
+                && position.getStart() < sourceRange.getEnd())
+            {
+                clipId = clip->itemID.toString();
+                break;
+            }
+        }
+
+        if (clipId.isNotEmpty())
+            break;
+    }
+
+    clipId = clipId.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
+    if (clipId.isEmpty())
+        clipId = juce::String (juce::Time::currentTimeMillis());
+
+    const juce::File stemFolder = projectRoot != juce::File{}
+                                      ? projectRoot.getChildFile ("Stems").getChildFile (clipId)
+                                      : juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                            .getChildFile ("KantusStems")
+                                            .getChildFile (clipId);
+
+    if (!stemFolder.createDirectory().wasOk() && !stemFolder.isDirectory())
+    {
+        if (error != nullptr)
+            *error = "Could not create the stems folder: " + stemFolder.getFullPathName();
+        return imported;
+    }
+
+    juce::Array<juce::File> targets;
+    for (const auto& source : sources)
+    {
+        const auto target = stemFolder.getChildFile (source.getFileName());
+
+        if (target.existsAsFile() && target != source)
+            target.deleteFile();
+
+        if (!target.existsAsFile() && !source.copyFileTo (target))
+        {
+            if (error != nullptr)
+                *error = "Could not copy the stem " + source.getFileName();
+            return {};
+        }
+
+        targets.add (target);
+    }
+
+    // Manifest is best effort: a read-only stem folder must not kill the import.
+    {
+        auto manifest = std::make_unique<juce::DynamicObject>();
+        manifest->setProperty ("sourceStartSeconds", sourceRange.getStart().inSeconds());
+        manifest->setProperty ("sourceEndSeconds", sourceRange.getEnd().inSeconds());
+        manifest->setProperty ("created", juce::Time::getCurrentTime().toISO8601 (true));
+        manifest->setProperty ("clipId", clipId);
+
+        juce::Array<juce::var> stemArray;
+        for (const auto& target : targets)
+        {
+            auto stem = std::make_unique<juce::DynamicObject>();
+            stem->setProperty ("name", target.getFileNameWithoutExtension());
+            stem->setProperty ("file", target.getFileName());
+            stemArray.add (juce::var (stem.release()));
+        }
+        manifest->setProperty ("stems", stemArray);
+
+        stemFolder.getChildFile ("manifest.json")
+            .replaceWithText (juce::JSON::toString (juce::var (manifest.release()), true));
+    }
+
+    auto& undoManager = edit.getUndoManager();
+    undoManager.beginNewTransaction ("Split Stems");
+
+    const auto startTime = sourceRange.getStart();
+
+    for (const auto& target : targets)
+    {
+        const te::AudioFile audioFile (edit.engine, target);
+        const double fileLength = audioFile.getLength();
+        if (fileLength <= 0.0)
+            continue;
+
+        auto newTrack = edit.insertNewAudioTrack (te::TrackInsertPoint::getEndOfTracks (edit),
+                                                  nullptr, true);
+        if (newTrack == nullptr)
+            continue;
+
+        auto* track = newTrack.get();
+        auto stemName = target.getFileNameWithoutExtension().replaceCharacter ('_', ' ');
+        if (stemName == "no vocals")
+            stemName = "No Vocals";
+        else if (stemName.isNotEmpty())
+            stemName = stemName.substring (0, 1).toUpperCase() + stemName.substring (1);
+
+        track->setName (stemName);
+
+        const double clipLength = juce::jmin (fileLength, sourceRange.getLength().inSeconds());
+        if (clipLength <= 0.0)
+            continue;
+
+        const auto clipRange = te::TimeRange (startTime,
+                                             startTime + te::TimeDuration::fromSeconds (clipLength));
+
+        auto clip = te::insertWaveClip (*track,
+                                        stemName,
+                                        target,
+                                        te::ClipPosition { clipRange, {} },
+                                        te::DeleteExistingClips::no);
+        if (clip == nullptr)
+            continue;
+
+        imported.push_back (target);
+    }
+
+    if (imported.empty() && error != nullptr)
+        *error = "None of the stems could be added to the edit";
+
+    return imported;
+}
+
+} // namespace kantus

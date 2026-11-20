@@ -7,6 +7,8 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
+#include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
@@ -799,6 +801,61 @@ void runM2SelfTests(AudioSession& session,
             tuner->baseClassDeinitialise();
         }
         check("Tuner_DetectsSineWithinOneCent", detected);
+    }
+
+    // M3b: the Drummer region bakes notes, regenerates, converts and follows markers.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+
+        auto* track = controller.addMidiTrack("M2 Drummer Track");
+        PlayerController::Settings settings;
+        settings.request.style = "funk";
+        settings.request.seed = 7;
+        settings.bars = 4;
+
+        auto* clip = track != nullptr
+                         ? PlayerController::insertDrummerRegion(*track, 0.0, 4, settings)
+                         : nullptr;
+        const bool isPlayer = clip != nullptr && PlayerController::isPlayerRegion(*clip);
+        const int bakedNotes = clip != nullptr ? clip->getSequence().getNumNotes() : 0;
+        const int cc4Events = clip != nullptr ? clip->getSequence().getNumControllerEvents() : 0;
+
+        bool regenerated = false;
+        bool converted = false;
+        if (clip != nullptr) {
+            const bool changed = PlayerController::setParameter(*clip, "seed", 99);
+            regenerated = changed && clip->getSequence().getNumNotes() > 0;
+
+            const int beforeConvert = clip->getSequence().getNumNotes();
+            converted = PlayerController::convertToMidi(*clip)
+                        && !PlayerController::isPlayerRegion(*clip)
+                        && clip->getSequence().getNumNotes() == beforeConvert;
+        }
+
+        check("Drummer_RegionBakesNotes",
+              track != nullptr && isPlayer && bakedNotes > 0 && cc4Events > 0);
+        check("Drummer_RegenerateAndConvertToMidi", regenerated && converted);
+    }
+
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+
+        MarkerController::add(edit, "Drummer Intro", 8.0, 16.0);
+        MarkerController::add(edit, "Drummer Verse", 24.0, 16.0);
+
+        auto* track = controller.addMidiTrack("M2 Drummer Markers");
+        PlayerController::Settings settings;
+        settings.request.style = "rock";
+        settings.bars = 4;
+
+        const int created = track != nullptr
+                                ? PlayerController::insertDrummerRegionsPerMarker(edit, *track, settings)
+                                : 0;
+        const bool namesMatch = track != nullptr && track->getClips().size() >= 2;
+
+        check("Drummer_RegionsPerMarker", created >= 2 && namesMatch);
     }
 }
 
