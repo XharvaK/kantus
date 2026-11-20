@@ -3158,19 +3158,26 @@ void MainComponent::resized()
 
         auto insp = inspectorBounds.reduced(gap8, gap8);
         insp.removeFromTop(px(norma::core::font::lineHeight::size3xl + norma::core::space::s4));
-        const int halfW = (insp.getWidth() - gap8) / 2;
-        auto leftStrip = insp.removeFromLeft(halfW);
-        auto rightStrip = insp.withTrimmedLeft(gap8);
+        const int stripH = (insp.getHeight() - gap8) / 2;
+        auto topStrip = insp.removeFromTop(stripH);
+        auto bottomStrip = insp.withTrimmedTop(gap8);
 
         if (inspectorTrackStrip != nullptr)
-            inspectorTrackStrip->setBounds(leftStrip);
+            inspectorTrackStrip->setBounds(topStrip);
         if (inspectorMasterStrip != nullptr)
-            inspectorMasterStrip->setBounds(rightStrip);
+            inspectorMasterStrip->setBounds(bottomStrip);
     } else {
         inspectorBounds = {};
     }
 
     // Collapsible Bottom Pane (Mixer / Piano Roll Editor)
+    if (mixerView != nullptr)
+        mixerView->setVisible(showBottomPane && activeBottomTab == BottomTab::mixer
+                              && mixerPopOutWindow == nullptr);
+    if (pianoRollView != nullptr)
+        pianoRollView->setVisible(showBottomPane && activeBottomTab == BottomTab::editor
+                                  && pianoRollPopOutWindow == nullptr);
+
     if (showBottomPane) {
         const int bottomH = px(norma::core::space::s48 * 8.75f);
         bottomPaneBounds = area.removeFromBottom(bottomH);
@@ -4231,7 +4238,7 @@ void MainComponent::timerCallback(){
     if (inspectorMasterStrip != nullptr) {
         inspectorMasterStrip->setMeterLevels(smoothedMasterPeak, smoothedMasterPeak, 0.0f);
     }
-    if (mixerView != nullptr && mixerView->isVisible()) {
+    if (mixerView != nullptr) {
         mixerView->updateMeters(smoothedInputPeak, smoothedMasterPeak);
     }
     if (arrangeView != nullptr) {
