@@ -27,6 +27,11 @@ $Deps = @(
         Name = "rubberband"
         Url = "https://github.com/breakfastquay/rubberband.git"
         Commit = "1d95888bec3ae0a17c0c4af791810d5a63f6bc35"
+    },
+    @{
+        Name = "libebur128"
+        Url = "https://github.com/jiixyj/libebur128.git"
+        Commit = "67b33abe1558160ed76ada1322329b0e9e058b02"
     }
 )
 

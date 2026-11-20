@@ -15,6 +15,20 @@ set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/JUCE)
 add_subdirectory(third_party/tracktion_engine)
 
+add_library(kantus_ebur128 STATIC
+    third_party/libebur128/ebur128/ebur128.c
+)
+target_include_directories(kantus_ebur128
+    PUBLIC
+        third_party/libebur128/ebur128
+    PRIVATE
+        third_party/libebur128/ebur128/queue
+)
+if(MSVC)
+    target_compile_definitions(kantus_ebur128 PRIVATE _USE_MATH_DEFINES)
+    target_compile_options(kantus_ebur128 PRIVATE /W0)
+endif()
+
 juce_add_gui_app(Kantus
     PRODUCT_NAME "Kantus"
     COMPANY_NAME "Kantus"
@@ -67,6 +81,8 @@ target_sources(Kantus
         src/engine/TempoGrid.cpp
         src/engine/TempoMapController.h
         src/engine/TempoMapController.cpp
+        src/engine/UserSettingsStore.h
+        src/engine/UserSettingsStore.cpp
         src/engine/SessionStateSerializer.h
         src/engine/SessionStateSerializer.cpp
         src/tests/TempoSelfTests.h
@@ -119,6 +135,8 @@ target_sources(Kantus
         src/tests/RecordArrangeSelfTests.cpp
         src/tests/ControlBarSelfTests.h
         src/tests/ControlBarSelfTests.cpp
+        src/tests/M2SelfTests.h
+        src/tests/M2SelfTests.cpp
 )
 
 target_include_directories(Kantus
@@ -135,6 +153,8 @@ target_compile_definitions(Kantus
         TRACKTION_ENABLE_TIMESTRETCH_RUBBERBAND=1
         TRACKTION_BUILD_RUBBERBAND=1
         TRACKTION_ENABLE_TIMESTRETCH_SIGNALSMITH=1
+        TRACKTION_AIR_WINDOWS=1
+        _USE_MATH_DEFINES=1
         JUCE_DIRECT2D=1
         JUCE_ASIO=1
         JUCE_ASIO_USE_EXTERNAL_SDK=1
@@ -154,6 +174,7 @@ endif()
 
 target_link_libraries(Kantus
     PRIVATE
+        kantus_ebur128
         tracktion::tracktion_core
         tracktion::tracktion_engine
         tracktion::tracktion_graph

@@ -11,6 +11,7 @@
 #include "tests/CycleTakeSelfTests.h"
 #include "tests/RecordArrangeSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
+#include "tests/M2SelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "tests/W0SelfTests.h"
@@ -431,6 +432,15 @@ int runHeadlessSelfTest()
 
     // 12. Control bar rework suite (Logic default layout, centred LCD, customize)
     kantus::tests::runControlBarSelfTests(session, check);
+
+    // 13. M2 sound, mix, automation, freeze, loudness, bounce, and control bar follow-ups
+    {
+        const juce::File m2TempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                         .getChildFile("KantusM2SelfTest_" + juce::String(juce::Time::currentTimeMillis()));
+        m2TempDir.createDirectory();
+        kantus::tests::runM2SelfTests(session, m2TempDir, check);
+        m2TempDir.deleteRecursively();
+    }
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

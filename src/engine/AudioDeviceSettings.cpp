@@ -1,5 +1,7 @@
 #include "engine/AudioDeviceSettings.h"
 
+#include "engine/UserSettingsStore.h"
+
 namespace kantus {
 
 namespace {
@@ -31,9 +33,7 @@ AudioDeviceSettings::AudioDeviceSettings(juce::File settingsFile)
 
 juce::File AudioDeviceSettings::getDefaultFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("settings.xml");
+    return UserSettingsStore::getDefaultFile();
 }
 
 bool AudioDeviceSettings::save(const AudioDeviceSnapshot& snapshot) const
@@ -41,15 +41,13 @@ bool AudioDeviceSettings::save(const AudioDeviceSnapshot& snapshot) const
     if (file == juce::File{} || !snapshot.isValid())
         return false;
 
-    const auto parent = file.getParentDirectory();
-    if (parent != juce::File{} && !parent.isDirectory() && !parent.createDirectory().wasOk())
-        return false;
-
-    const auto xml = toXmlString(snapshot);
-    if (xml.isEmpty())
-        return false;
-
-    return file.replaceWithText(xml);
+    return UserSettingsStore::updateChild(file, kAudioTag.toString(), [&snapshot](juce::XmlElement& audio) {
+        audio.setAttribute(kDeviceTypeAttr.toString(), snapshot.deviceType);
+        audio.setAttribute(kInputAttr.toString(), snapshot.inputDevice);
+        audio.setAttribute(kOutputAttr.toString(), snapshot.outputDevice);
+        audio.setAttribute(kSampleRateAttr.toString(), snapshot.sampleRate);
+        audio.setAttribute(kBufferSizeAttr.toString(), snapshot.bufferSize);
+    });
 }
 
 bool AudioDeviceSettings::load(AudioDeviceSnapshot& snapshot) const
