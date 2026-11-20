@@ -103,6 +103,9 @@ public:
     static Layout layout(int width, int height, const Config& config = Config::defaults(), int scale = 1);
     static std::vector<LcdField> layoutLcd(juce::Rectangle<int> lcd, LcdMode mode, int scale = 1);
 
+    /** Gap between the transport capsule and the LCD, and between the LCD and the modes. */
+    static int lcdGap(int scale = 1);
+
     static int idealLcdWidth(LcdMode mode, int scale = 1);
     static int minLcdWidth(LcdMode mode, int scale = 1);
 

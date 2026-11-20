@@ -202,6 +202,11 @@ juce::Rectangle<int> ControlBarModel::Layout::fieldBounds(const juce::String& id
     return {};
 }
 
+int ControlBarModel::lcdGap(int scale)
+{
+    return px(s12, scale);
+}
+
 int ControlBarModel::idealLcdWidth(LcdMode mode, int scale)
 {
     switch (mode) {

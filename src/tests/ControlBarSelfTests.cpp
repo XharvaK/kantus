@@ -3,7 +3,9 @@
 #include "engine/AudioSession.h"
 #include "ui/ControlBarModel.h"
 #include "ui/MainComponent.h"
+#include "ui/tokens/norma_core.hpp"
 
+#include <cmath>
 #include <cstdlib>
 
 namespace kantus::tests {
@@ -54,6 +56,22 @@ bool noOverlapAndInside(const Model::Layout& layout, int width)
         }
     }
     return true;
+}
+
+/** The two visible gaps around the LCD, in model pixels. */
+struct LcdGaps {
+    int left = 0;
+    int right = 0;
+};
+
+LcdGaps lcdGaps(const Model::Layout& layout)
+{
+    const auto transport = groupSpan(layout, Model::Group::transport);
+    const auto modes = groupSpan(layout, Model::Group::modes);
+    if (transport.isEmpty() || modes.isEmpty() || layout.lcdBounds.isEmpty())
+        return {};
+    return { layout.lcdBounds.getX() - transport.getRight(),
+             modes.getX() - layout.lcdBounds.getRight() };
 }
 
 bool zonesInOrder(const Model::Layout& layout)
@@ -306,6 +324,33 @@ void runControlBarSelfTests(AudioSession& session,
         check("ControlBar_CustomizeAppliesAndPersists",
               hiddenBefore && shownAfter && stored == config && centred
                   && Model::StateStore::read(session.getEdit().state) == Model::Config::defaults());
+    }
+
+    // 11. Logic-like gaps of equal width on both sides of the LCD, 1440 and 1920.
+    {
+        const int lcdGap = static_cast<int>(std::lround(norma::core::space::s24));
+        bool ok = true;
+        for (const int windowWidth : { 1440, 1920 }) {
+            const int width = windowWidth - 24;
+            const auto layout = Model::layout(width, kBarHeight);
+            const auto gaps = lcdGaps(layout);
+            ok = ok && layout.fits && layout.lcdCentred && centredOn(layout.lcdBounds, width)
+                 && gaps.left == Model::lcdGap() && gaps.right == Model::lcdGap()
+                 && gaps.left == gaps.right && Model::lcdGap() == lcdGap;
+        }
+        check("ControlBar_EqualLcdGapsAtWidths", ok);
+    }
+
+    // 12. 1024 px still fits and keeps both gaps equal.
+    {
+        const int width = 1000;
+        const int target = static_cast<int>(std::lround(norma::core::space::s24));
+        const auto layout = Model::layout(width, kBarHeight);
+        const auto gaps = lcdGaps(layout);
+        check("ControlBar_EqualLcdGapsAt1024",
+              layout.fits && gaps.left == gaps.right && gaps.left == Model::lcdGap()
+                  && gaps.left == target
+                  && noOverlapAndInside(layout, width) && zonesInOrder(layout));
     }
 }
 
