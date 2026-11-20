@@ -114,6 +114,8 @@ target_sources(Kantus
         src/engine/AudioAnalysis.cpp
         src/engine/AutomationController.h
         src/engine/AutomationController.cpp
+        src/engine/ChordController.h
+        src/engine/ChordController.cpp
         src/engine/BuiltInEffects.h
         src/engine/BuiltInEffects.cpp
         src/engine/ExportController.h

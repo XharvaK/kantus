@@ -4,6 +4,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
+#include "engine/ChordController.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
@@ -941,11 +942,34 @@ void runM2SelfTests(AudioSession& session,
 
         check("Flex_ModeTransientsAndQuantize",
               wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2);
-        if (!(wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2))
-
-        if (!(wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2))
-                        static_cast<int>(wave != nullptr), static_cast<int>(modeOk),
         check("Flex_FollowsTempo", tempoFollows);
+    }
+
+    // M3d: chord track groundwork.
+    {
+        auto& edit = session.getEdit();
+        const int before = static_cast<int>(ChordController::getChords(edit).size());
+        auto* chord = ChordController::addChord(edit, "Am", 0.0, 4.0);
+
+        bool added = false;
+        bool edited = false;
+        bool removed = false;
+
+        if (chord != nullptr) {
+            added = ChordController::hasChordTrack(edit)
+                    && static_cast<int>(ChordController::getChords(edit).size()) == before + 1;
+
+            edited = ChordController::setChord(edit, chord->itemID, "F", 2.0);
+            for (const auto& info : ChordController::getChords(edit)) {
+                if (info.clipId == chord->itemID)
+                    edited = edited && info.name == "F" && std::abs(info.lengthBeats - 2.0) < 0.01;
+            }
+
+            removed = ChordController::removeChord(edit, chord->itemID)
+                      && static_cast<int>(ChordController::getChords(edit).size()) == before;
+        }
+
+        check("Chord_AddEditRemove", added && edited && removed);
     }
 }
 

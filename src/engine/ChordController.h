@@ -1,0 +1,38 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/** Chord track groundwork for the M3 Drummer and future session bass and keys players. */
+class ChordController final {
+public:
+    struct ChordInfo {
+        te::EditItemID clipId;
+        double startBeat = 0.0;
+        double lengthBeats = 4.0;
+        juce::String name;
+    };
+
+    ChordController() = delete;
+
+    static te::ChordTrack* ensureChordTrack(te::Edit& edit);
+    static bool hasChordTrack(const te::Edit& edit);
+
+    static te::ChordClip* addChord(te::Edit& edit,
+                                   const juce::String& name,
+                                   double startBeat,
+                                   double lengthBeats = 4.0);
+
+    static bool setChord(te::Edit& edit, te::EditItemID clipId, const juce::String& name, double lengthBeats = -1.0);
+    static bool removeChord(te::Edit& edit, te::EditItemID clipId);
+    static std::vector<ChordInfo> getChords(const te::Edit& edit);
+    static juce::var toJson(const te::Edit& edit);
+};
+
+} // namespace kantus
