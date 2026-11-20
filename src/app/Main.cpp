@@ -2,6 +2,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -200,6 +201,95 @@ int runFlexProbe()
 
     writeConsoleLine(allRendered ? "Flex probe passed." : "Flex probe failed.");
     return allRendered ? 0 : 1;
+}
+
+juce::File resolveCliFile(const juce::String& path)
+{
+    return juce::File::getCurrentWorkingDirectory().getChildFile(path);
+}
+
+int runMeasureCommand(const juce::StringArray& args)
+{
+    const int index = args.indexOf("--measure");
+    if (index + 1 >= args.size()) {
+        writeConsoleLine("Missing file after --measure");
+        return 2;
+    }
+
+    const juce::File file = resolveCliFile(args[index + 1]);
+    const auto measurement = kantus::analysis::measureFile(file);
+    const auto json = measurement.toJson();
+
+    const int jsonIndex = args.indexOf("--json");
+    if (jsonIndex >= 0 && jsonIndex + 1 < args.size()) {
+        const juce::File out = resolveCliFile(args[jsonIndex + 1]);
+        if (!out.replaceWithText(json)) {
+            writeConsoleLine("Could not write " + out.getFullPathName());
+            return 1;
+        }
+        writeConsoleLine("Wrote measurement: " + out.getFullPathName());
+    } else {
+        writeConsoleLine(json);
+    }
+
+    if (!measurement.ok) {
+        writeConsoleLine("Measurement failed: " + measurement.error);
+        return 1;
+    }
+
+    return 0;
+}
+
+int runEvaluateCommand(const juce::StringArray& args)
+{
+    const int index = args.indexOf("--evaluate");
+    if (index + 1 >= args.size()) {
+        writeConsoleLine("Missing file after --evaluate");
+        return 2;
+    }
+
+    juce::StringArray requested;
+    const int checksIndex = args.indexOf("--checks");
+    if (checksIndex >= 0 && checksIndex + 1 < args.size())
+        requested.addTokens(args[checksIndex + 1], ",", "");
+
+    std::vector<juce::String> checkIds;
+    for (const auto& id : requested)
+        if (id.trim().isNotEmpty())
+            checkIds.push_back(id.trim());
+
+    const juce::File file = resolveCliFile(args[index + 1]);
+    const auto measurement = kantus::analysis::measureFile(file);
+    if (!measurement.ok) {
+        writeConsoleLine("Measurement failed: " + measurement.error);
+        return 1;
+    }
+
+    kantus::analysis::MeasurementReport report;
+    report.master.id = "master";
+    report.master.name = "Master";
+    report.master.metrics = measurement.metrics;
+    report.sampleRate = measurement.sampleRate;
+    report.numChannels = measurement.numChannels;
+    report.durationSeconds = measurement.durationSeconds;
+
+    kantus::analysis::CheckOptions options;
+    const int targetIndex = args.indexOf("--loudness");
+    if (targetIndex >= 0 && targetIndex + 1 < args.size())
+        options.loudnessTargetLufs = args[targetIndex + 1].getDoubleValue();
+    const int ceilingIndex = args.indexOf("--ceiling");
+    if (ceilingIndex >= 0 && ceilingIndex + 1 < args.size())
+        options.truePeakCeilingDb = args[ceilingIndex + 1].getDoubleValue();
+
+    const auto results = kantus::analysis::evaluate(report, checkIds, options);
+    writeConsoleLine(kantus::analysis::formatChecksAsJsonLines(results));
+    writeConsoleLine(kantus::analysis::formatChecksSummary(results));
+
+    for (const auto& result : results)
+        if (!result.pass && result.severity == "error")
+            return 1;
+
+    return 0;
 }
 
 int runHeadlessSelfTest()
@@ -475,6 +565,20 @@ public:
 
         if (args.contains("--flex-probe")) {
             const int code = runFlexProbe();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--measure")) {
+            const int code = runMeasureCommand(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--evaluate")) {
+            const int code = runEvaluateCommand(args);
             setApplicationReturnValue(code);
             quit();
             return;

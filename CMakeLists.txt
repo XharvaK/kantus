@@ -55,6 +55,8 @@ target_sources(Kantus
         src/dsp/StarterInstrumentPlugin.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
+        src/engine/AudioAnalysis.h
+        src/engine/AudioAnalysis.cpp
         src/engine/AudioDeviceSettings.h
         src/engine/AudioDeviceSettings.cpp
         src/engine/CycleController.h
