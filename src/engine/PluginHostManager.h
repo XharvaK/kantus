@@ -53,6 +53,12 @@ public:
                                          const juce::String& xmlTypeName,
                                          int insertIndex = -1);
 
+    /** Inserts several effects as one undo transaction, in order. Returns false if any insert fails. */
+    bool insertEffectsOnTrack(te::AudioTrack& track,
+                              const std::vector<juce::String>& xmlTypeNames,
+                              const juce::String& transactionName,
+                              int insertIndex = -1);
+
     /** Inserts a registered built-in plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
     te::Plugin::Ptr insertBuiltInOnMaster(te::Edit& edit,
                                           const juce::String& xmlTypeName,

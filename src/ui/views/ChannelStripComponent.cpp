@@ -7,6 +7,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/BuiltInEffects.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/RecordController.h"
@@ -2016,6 +2017,26 @@ void ChannelStripComponent::showAddFxMenu()
     }
 
     menu.addSeparator();
+    menu.addSectionHeader("Stock Effects");
+    const auto& stock = stockEffects();
+    for (int i = 0; i < static_cast<int>(stock.size()); ++i)
+        menu.addItem(300 + i, stock[static_cast<size_t>(i)].displayName);
+
+    juce::PopupMenu airMenu;
+    const auto& air = airwindowsEffects();
+    for (int i = 0; i < static_cast<int>(air.size()); ++i)
+        airMenu.addItem(400 + i, air[static_cast<size_t>(i)].displayName);
+    menu.addSubMenu("Airwindows", airMenu);
+
+    if (!masterStrip) {
+        juce::PopupMenu chainMenu;
+        const auto& chains = stockChainPresets();
+        for (int i = 0; i < static_cast<int>(chains.size()); ++i)
+            chainMenu.addItem(450 + i, chains[static_cast<size_t>(i)].name);
+        menu.addSubMenu("Stock Chains", chainMenu);
+    }
+
+    menu.addSeparator();
     menu.addSectionHeader("VST3 Effects");
     const auto vstFx = pluginHost.getAvailableEffects();
     if (vstFx.isEmpty()) {
@@ -2087,7 +2108,7 @@ void ChannelStripComponent::showAddFxMenu()
                            safeThis->edit->getUndoManager().beginNewTransaction("Insert Plugin");
                            te::Plugin* inserted = nullptr;
 
-                           auto insertBuiltIn = [&](const char* xmlType) {
+                           auto insertBuiltIn = [&](const juce::String& xmlType) {
                                if (safeThis->masterStrip) {
                                    // Always inserts before master brickwall safety limiter with UndoManager
                                    inserted = safeThis->pluginHost.insertBuiltInOnMaster(*safeThis->edit, xmlType).get();
@@ -2105,6 +2126,19 @@ void ChannelStripComponent::showAddFxMenu()
                                insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
                            else if (result == 13 || result == 23)
                                insertBuiltIn(MasterLimiterPlugin::xmlTypeName);
+                           else if (result >= 300 && result < 300 + static_cast<int>(stockEffects().size()))
+                               insertBuiltIn(stockEffects()[static_cast<size_t>(result - 300)].xmlTypeName);
+                           else if (result >= 400 && result < 400 + static_cast<int>(airwindowsEffects().size()))
+                               insertBuiltIn(airwindowsEffects()[static_cast<size_t>(result - 400)].xmlTypeName);
+                           else if (result >= 450 && result < 450 + static_cast<int>(stockChainPresets().size())) {
+                               if (auto* safeTrack = safeThis->audioTrack.get()) {
+                                   const auto& preset = stockChainPresets()[static_cast<size_t>(result - 450)];
+                                   safeThis->pluginHost.insertEffectsOnTrack(*safeTrack,
+                                                                             preset.xmlTypeNames,
+                                                                             "Insert " + preset.name + " Chain",
+                                                                             safeThis->getPreFaderInsertIndex());
+                               }
+                           }
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                if (safeThis->masterStrip) {
@@ -2197,7 +2231,7 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                            const int targetIdx = (existingIdx >= 0) ? existingIdx : safeThis->getPreFaderInsertIndex();
                            te::Plugin* replacement = nullptr;
 
-                           auto insertBuiltIn = [&](const char* xmlType) {
+                           auto insertBuiltIn = [&](const juce::String& xmlType) {
                                if (safeThis->masterStrip) {
                                    replacement = safeThis->pluginHost.insertBuiltInOnMaster(*safeThis->edit, xmlType, targetIdx).get();
                                } else if (auto* safeTrack = safeThis->audioTrack.get()) {

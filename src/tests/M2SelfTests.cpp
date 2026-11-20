@@ -2,7 +2,10 @@
 
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/BuiltInEffects.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -236,6 +239,125 @@ void runM2SelfTests(AudioSession& session,
               parsed.isObject() && parsed.hasProperty("master")
                   && parsed.hasProperty("tracks") && parsed["tracks"].size() >= 0
                   && report.master.metrics.integratedLufs > -100.0);
+    }
+
+    // M2a: stock and Airwindows effects exist, instantiate and expose parameters.
+    {
+        auto& edit = session.getEdit();
+        int stockTotal = 0;
+        int stockOk = 0;
+        for (const auto& info : stockEffects()) {
+            ++stockTotal;
+            auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, info.xmlTypeName);
+            auto plugin = edit.getPluginCache().createNewPlugin(state);
+            if (plugin != nullptr)
+                ++stockOk;
+        }
+
+        int airOk = 0;
+        const int airToCheck = juce::jmin(8, static_cast<int>(airwindowsEffects().size()));
+        for (int i = 0; i < airToCheck; ++i) {
+            const auto& info = airwindowsEffects()[static_cast<size_t>(i)];
+            auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, info.xmlTypeName);
+            auto plugin = edit.getPluginCache().createNewPlugin(state);
+            if (plugin != nullptr)
+                ++airOk;
+        }
+
+        check("Effects_AllTracktionBuiltinsInPicker",
+              stockTotal == 10 && stockOk == stockTotal && airOk == airToCheck);
+        check("AirWindows_CuratedSetLoads",
+              static_cast<int>(airwindowsEffects().size()) >= 20 && airOk == airToCheck);
+        check("Effects_CatalogHasUniqueIds", [] {
+            std::vector<juce::String> ids;
+            for (const auto& e : stockEffects())
+                ids.push_back(e.xmlTypeName);
+            for (const auto& e : airwindowsEffects())
+                ids.push_back(e.xmlTypeName);
+            for (std::size_t i = 0; i < ids.size(); ++i)
+                for (std::size_t j = i + 1; j < ids.size(); ++j)
+                    if (ids[i] == ids[j])
+                        return false;
+            return true;
+        }());
+    }
+
+    // Generic parameter panel builds rows for any plugin without a custom view.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Panel Test");
+        auto reverb = track != nullptr
+                          ? session.getPluginHostManager().insertBuiltInOnTrack(
+                                *track, te::ReverbPlugin::xmlTypeName)
+                          : te::Plugin::Ptr{};
+        if (reverb != nullptr) {
+            NormaLookAndFeel laf;
+            GenericPluginEditorView view(*reverb, laf, &edit.getUndoManager());
+            view.setSize(540, 560);
+            view.resized();
+            check("Effects_GenericPanelListsParameters",
+                  view.getParameterRowCount() >= 2
+                      && view.getParameterRowCount()
+                             == reverb->getAutomatableParameters().size());
+
+            auto* parameter = reverb->getAutomatableParameters().getFirst();
+            if (parameter != nullptr) {
+                const float original = parameter->getCurrentExplicitValue();
+                const float targetNorm = parameter->getCurrentNormalisedValue() > 0.5f ? 0.2f : 0.8f;
+                edit.getUndoManager().beginNewTransaction("Adjust Test Parameter");
+                parameter->setNormalisedParameter(targetNorm, juce::sendNotificationSync);
+                const float afterChange = parameter->getCurrentExplicitValue();
+                const bool changed = std::abs(afterChange - original) > 1.0e-4f;
+                const auto undoDescription = edit.getUndoManager().getUndoDescription();
+                edit.undo();
+                parameter->updateFromAttachedValue();
+                const float afterUndo = parameter->getCurrentExplicitValue();
+                const bool restored = std::abs(afterUndo - original) < 1.0e-4f;
+                juce::ignoreUnused(undoDescription);
+                check("Effects_GenericPanelEditsUndoable", changed && restored);
+            } else {
+                check("Effects_GenericPanelEditsUndoable", false);
+            }
+
+            reverb->deleteFromParent();
+        } else {
+            check("Effects_GenericPanelListsParameters", false);
+            check("Effects_GenericPanelEditsUndoable", false);
+        }
+    }
+
+    // Delay tempo sync maps note divisions to milliseconds and writes the engine parameter.
+    {
+        auto& edit = session.getEdit();
+        auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, te::DelayPlugin::xmlTypeName);
+        auto delayPtr = edit.getPluginCache().createNewPlugin(state);
+        auto* delay = dynamic_cast<te::DelayPlugin*>(delayPtr.get());
+        const double quarter = effects::delayLengthMsForDivision(120.0, "1/4");
+        const double eighth = effects::delayLengthMsForDivision(120.0, "1/8");
+        const double triplet = effects::delayLengthMsForDivision(120.0, "1/4T");
+        const bool mapped = std::abs(quarter - 500.0) < 0.1
+                            && std::abs(eighth - 250.0) < 0.1
+                            && std::abs(triplet - 333.333) < 0.1;
+        const bool applied = delay != nullptr && effects::applyDelaySync(*delay, 120.0, "1/4")
+                             && delay->lengthMs.get() == 500;
+        check("Effects_DelayTempoSync", mapped && applied);
+    }
+
+    // Stock chain inserts as one transaction and one undo removes it.
+    {
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Chain Test");
+        const int before = track != nullptr ? track->pluginList.size() : 0;
+        bool inserted = false;
+        if (track != nullptr)
+            inserted = session.getPluginHostManager().insertEffectsOnTrack(
+                *track, stockChainPresets().front().xmlTypeNames, "Insert Vocal Chain", -1);
+        const int after = track != nullptr ? track->pluginList.size() : 0;
+        const bool countOk = inserted && (after >= before + 4);
+        controller.undo();
+        const int undone = track != nullptr ? track->pluginList.size() : -1;
+        check("Effects_StockChainOneUndo", countOk && undone == before);
     }
 }
 

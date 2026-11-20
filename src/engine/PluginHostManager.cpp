@@ -165,6 +165,18 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<ChannelDynamicsPlugin>();
     pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
+
+    // Tracktion registers most of its effects itself, but these two are not in
+    // PluginManager::createBuiltInTypes, so a project that contains one would fail
+    // to load without registering the type here.
+    pm.createBuiltInType<te::ImpulseResponsePlugin>();
+    pm.createBuiltInType<te::ToneGeneratorPlugin>();
+
+   #if TRACKTION_AIR_WINDOWS
+    // The curated Airwindows effects are compiled into the engine but never
+    // registered by the engine itself; this call is the missing step.
+    pm.initialiseAirWindows();
+   #endif
 }
 
 juce::File PluginHostManager::getCacheFile()
@@ -285,6 +297,43 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
         return {};
 
     return inserted;
+}
+
+bool PluginHostManager::insertEffectsOnTrack(te::AudioTrack& track,
+                                             const std::vector<juce::String>& xmlTypeNames,
+                                             const juce::String& transactionName,
+                                             int insertIndex)
+{
+    if (xmlTypeNames.empty())
+        return false;
+
+    auto& um = track.edit.getUndoManager();
+    um.beginNewTransaction(transactionName);
+
+    int nextIndex = insertIndex;
+    bool allInserted = true;
+
+    for (const auto& xmlTypeName : xmlTypeNames) {
+        const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+        auto plugin = track.edit.getPluginCache().createNewPlugin(state);
+        if (plugin == nullptr) {
+            allInserted = false;
+            continue;
+        }
+
+        plugin->initialiseFully();
+        const int resolvedIndex = resolveInsertIndex(track, nextIndex, plugin->isSynth());
+        auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
+        if (inserted == nullptr || !track.pluginList.contains(inserted.get())) {
+            allInserted = false;
+            continue;
+        }
+
+        if (nextIndex >= 0)
+            nextIndex = resolvedIndex + 1;
+    }
+
+    return allInserted;
 }
 
 te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,

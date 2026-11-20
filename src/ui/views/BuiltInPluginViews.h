@@ -17,6 +17,35 @@ class ChannelEqPlugin;
 class ChannelDynamicsPlugin;
 class UtilityTunerPlugin;
 
+/** Generic parameter panel for any plugin without a custom view (stock effects, Airwindows, VST3 fallback). */
+class GenericPluginEditorView final : public juce::Component,
+                                      private juce::Timer {
+public:
+    GenericPluginEditorView(te::Plugin& plugin, NormaLookAndFeel& laf, juce::UndoManager* undoManager);
+    ~GenericPluginEditorView() override;
+
+    void resized() override;
+
+    /** Number of parameter rows the panel built for this plugin. */
+    int getParameterRowCount() const noexcept { return static_cast<int>(rows.size()); }
+
+private:
+    struct ParameterRow;
+    void timerCallback() override;
+    void refreshValues();
+
+    te::Plugin& plugin;
+    NormaLookAndFeel& laf;
+    juce::UndoManager* undoManager = nullptr;
+    juce::Viewport viewport;
+    juce::Component content;
+    juce::Label titleLabel;
+    std::vector<std::unique_ptr<ParameterRow>> rows;
+    int rowHeight = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GenericPluginEditorView)
+};
+
 /** Interactive 8-band parametric EQ editor with live 64-bin FFT spectrum overlay. */
 class ChannelEqEditorView final : public juce::Component,
                                   private juce::Timer {

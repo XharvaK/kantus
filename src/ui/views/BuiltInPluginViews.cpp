@@ -1515,6 +1515,145 @@ void UtilityTunerEditorView::timerCallback()
 // createBuiltInEditorWindow
 //==============================================================================
 
+struct GenericPluginEditorView::ParameterRow
+{
+    te::AutomatableParameter* parameter = nullptr;
+    juce::Label name;
+    juce::Label value;
+    juce::Slider slider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+};
+
+GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
+                                                 NormaLookAndFeel& lafIn,
+                                                 juce::UndoManager* undoManagerIn)
+    : plugin(pluginIn),
+      laf(lafIn),
+      undoManager(undoManagerIn)
+{
+    setSize(540, 560);
+
+    const auto& theme = laf.theme();
+    titleLabel.setText(plugin.getName(), juce::dontSendNotification);
+    titleLabel.setFont(laf.makeFont(norma::core::text::title));
+    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    titleLabel.setJustificationType(juce::Justification::centredLeft);
+    addAndMakeVisible(titleLabel);
+
+    rowHeight = juce::jmax(28, juce::roundToInt(norma::core::space::s24));
+    addAndMakeVisible(viewport);
+    viewport.setViewedComponent(&content, false);
+    viewport.setScrollBarsShown(true, false);
+
+    for (auto* parameter : plugin.getAutomatableParameters()) {
+        if (parameter == nullptr)
+            continue;
+
+        auto row = std::make_unique<ParameterRow>();
+        row->parameter = parameter;
+
+        juce::String name = parameter->getParameterName();
+        if (parameter->hasAutomationPoints())
+            name << " (auto)";
+
+        row->name.setText(name, juce::dontSendNotification);
+        row->name.setFont(laf.makeFont(norma::core::text::body));
+        row->name.setColour(juce::Label::textColourId,
+                            NormaLookAndFeel::colour(parameter->hasAutomationPoints()
+                                                         ? theme.text_secondary
+                                                         : theme.text_primary));
+        row->name.setJustificationType(juce::Justification::centredLeft);
+        content.addAndMakeVisible(row->name);
+
+        row->value.setText(parameter->getCurrentValueAsString(), juce::dontSendNotification);
+        row->value.setFont(laf.makeFont(norma::core::text::meta));
+        row->value.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+        row->value.setJustificationType(juce::Justification::centredRight);
+        content.addAndMakeVisible(row->value);
+
+        row->slider.setRange(0.0, 1.0, 0.0);
+        row->slider.setValue(parameter->getCurrentNormalisedValue(), juce::dontSendNotification);
+        row->slider.setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(theme.accent_fill));
+        row->slider.setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(theme.surface_sunken));
+        row->slider.onDragStart = [this, parameter] {
+            if (undoManager != nullptr)
+                undoManager->beginNewTransaction("Adjust " + parameter->getParameterName());
+            parameter->parameterChangeGestureBegin();
+        };
+        row->slider.onDragEnd = [parameter] {
+            parameter->parameterChangeGestureEnd();
+        };
+        row->slider.onValueChange = [rowPtr = row.get()] {
+            if (rowPtr->parameter == nullptr)
+                return;
+            rowPtr->parameter->setNormalisedParameter(static_cast<float>(rowPtr->slider.getValue()),
+                                                      juce::sendNotificationSync);
+            rowPtr->value.setText(rowPtr->parameter->getCurrentValueAsString(),
+                                  juce::dontSendNotification);
+        };
+        content.addAndMakeVisible(row->slider);
+
+        rows.push_back(std::move(row));
+    }
+
+    if (auto* track = plugin.getOwnerTrack())
+        titleLabel.setText(plugin.getName() + juce::String::fromUTF8(" \xc2\xb7 ") + track->getName(),
+                           juce::dontSendNotification);
+
+    content.setSize(juce::jmax(10, getWidth() - 24),
+                    static_cast<int>(rows.size()) * rowHeight + 8);
+    startTimerHz(15);
+}
+
+GenericPluginEditorView::~GenericPluginEditorView()
+{
+    stopTimer();
+}
+
+void GenericPluginEditorView::resized()
+{
+    auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s12));
+    titleLabel.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s32)));
+    area.removeFromTop(juce::roundToInt(norma::core::space::s8));
+    viewport.setBounds(area);
+
+    const int nameW = juce::roundToInt(norma::core::space::s48 * 3.4f);
+    const int valueW = juce::roundToInt(norma::core::space::s48 * 1.4f);
+    const int gap = juce::roundToInt(norma::core::space::s8);
+    const int totalW = juce::jmax(10, viewport.getMaximumVisibleWidth() - 12);
+
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        auto rowArea = juce::Rectangle<int>(0,
+                                            static_cast<int>(i) * rowHeight,
+                                            totalW,
+                                            rowHeight).reduced(0, 2);
+        auto& row = *rows[i];
+        row.name.setBounds(rowArea.removeFromLeft(nameW));
+        rowArea.removeFromLeft(gap);
+        row.value.setBounds(rowArea.removeFromRight(valueW));
+        rowArea.removeFromRight(gap);
+        row.slider.setBounds(rowArea);
+    }
+
+    content.setSize(totalW, static_cast<int>(rows.size()) * rowHeight + 8);
+}
+
+void GenericPluginEditorView::timerCallback()
+{
+    refreshValues();
+}
+
+void GenericPluginEditorView::refreshValues()
+{
+    for (auto& row : rows) {
+        if (row == nullptr || row->parameter == nullptr)
+            continue;
+        if (!row->slider.isMouseButtonDown())
+            row->slider.setValue(row->parameter->getCurrentNormalisedValue(),
+                                 juce::dontSendNotification);
+        row->value.setText(row->parameter->getCurrentValueAsString(), juce::dontSendNotification);
+    }
+}
+
 std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     te::Plugin& plugin,
     NormaLookAndFeel& laf,
@@ -1534,6 +1673,9 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     } else if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin)) {
         content = std::make_unique<UtilityTunerEditorView>(*util, laf);
         title = "Utility & Vocal Tuner";
+    } else if (!plugin.getAutomatableParameters().isEmpty()) {
+        content = std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
+        title = plugin.getName();
     } else {
         return nullptr;
     }

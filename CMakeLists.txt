@@ -57,6 +57,8 @@ target_sources(Kantus
         src/engine/AudioSession.cpp
         src/engine/AudioAnalysis.h
         src/engine/AudioAnalysis.cpp
+        src/engine/BuiltInEffects.h
+        src/engine/BuiltInEffects.cpp
         src/engine/AudioDeviceSettings.h
         src/engine/AudioDeviceSettings.cpp
         src/engine/CycleController.h
