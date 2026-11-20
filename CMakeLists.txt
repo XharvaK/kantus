@@ -90,6 +90,8 @@ juce_add_gui_app(Kantus
 target_sources(Kantus
     PRIVATE
         src/app/Main.cpp
+        src/app/CommandLineMain.h
+        src/app/CommandLineMain.cpp
         src/app/Vst3ScanWorkerMain.h
         src/app/Vst3ScanWorkerMain.cpp
         src/dsp/ChannelEqProcessor.h
@@ -102,8 +104,12 @@ target_sources(Kantus
         src/dsp/UtilityTunerProcessor.cpp
         src/dsp/StarterInstrumentPlugin.h
         src/dsp/StarterInstrumentPlugin.cpp
+        src/dsp/QuickSamplerPlugin.h
+        src/dsp/QuickSamplerPlugin.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
+        src/engine/CommandService.h
+        src/engine/CommandService.cpp
         src/engine/AudioAnalysis.h
         src/engine/AudioAnalysis.cpp
         src/engine/AutomationController.h
@@ -118,6 +124,8 @@ target_sources(Kantus
         src/engine/MasteringAssistant.cpp
         src/engine/FreezeController.h
         src/engine/FreezeController.cpp
+        src/engine/StemSeparation.h
+        src/engine/StemSeparation.cpp
         src/engine/Mp3Encoder.h
         src/engine/Mp3Encoder.cpp
         src/engine/AudioDeviceSettings.h
@@ -184,6 +192,8 @@ target_sources(Kantus
         src/ui/PluginEditorWindowManager.cpp
         src/ui/RightPaneHost.h
         src/ui/RightPaneHost.cpp
+        src/ui/EssentialsWindow.h
+        src/ui/EssentialsWindow.cpp
         src/ui/TunerWindow.h
         src/ui/TunerWindow.cpp
         src/ui/MainComponent.h
@@ -194,6 +204,8 @@ target_sources(Kantus
         src/ui/views/PianoRollComponent.cpp
         src/ui/views/BuiltInPluginViews.h
         src/ui/views/BuiltInPluginViews.cpp
+        src/ui/views/QuickSamplerView.h
+        src/ui/views/QuickSamplerView.cpp
         src/ui/views/ChannelStripComponent.h
         src/ui/views/ChannelStripComponent.cpp
         src/ui/views/MixerViewComponent.h
@@ -218,10 +230,18 @@ target_sources(Kantus
         src/engine/DrummerGenerator.cpp
         src/tests/DrummerSelfTests.h
         src/tests/DrummerSelfTests.cpp
+        src/tests/StemSelfTests.h
+        src/tests/StemSelfTests.cpp
+        src/tests/QuickSamplerSelfTests.h
+        src/tests/QuickSamplerSelfTests.cpp
+        src/tests/CommandServiceSelfTests.h
+        src/tests/CommandServiceSelfTests.cpp
         src/tests/ScannerSelfTests.h
         src/tests/ScannerSelfTests.cpp
         src/tests/LibrarySelfTests.h
         src/tests/LibrarySelfTests.cpp
+        src/tests/EssentialsSelfTests.h
+        src/tests/EssentialsSelfTests.cpp
 )
 
 target_include_directories(Kantus

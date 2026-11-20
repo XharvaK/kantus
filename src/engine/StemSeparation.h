@@ -187,6 +187,7 @@ private:
         juce::File outputBase;
         juce::File jobDir;
         juce::File controlFile;
+        juce::File sourceWav;
         Preset preset = Preset::fourStems;
         juce::String model;
         bool testTransport = false;

@@ -3,7 +3,6 @@
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/ExportController.h"
-#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
@@ -15,6 +14,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <map>
 #include <memory>
 #include <optional>
@@ -391,7 +391,7 @@ bool validateValue(const juce::var& value,
                                     childPath, error))
                     return false;
             }
-            else if (! additionalAllowed)
+            else if (properties != nullptr && ! additionalAllowed)
             {
                 return validationFailure(error, childPath, "unknown argument");
             }
@@ -865,7 +865,8 @@ CommandResult handleMidiAddNotes(CommandService& service, const juce::var& args)
     if (clip == nullptr)
         return rejectedResult("rejected.not_found", "No MIDI clip with id " + clipId);
 
-    auto* notes = argValue(args, "notes").getArray();
+    const auto notesVar = argValue(args, "notes");
+    auto* notes = notesVar.getArray();
 
     if (notes == nullptr || notes->isEmpty())
         return badArgsResult("notes must contain at least one note", "notes");
@@ -1024,19 +1025,36 @@ CommandResult handleMarkerAdd(CommandService& service, const juce::var& args)
     if (! std::isfinite(beat) || beat < 0.0)
         return badArgsResult("beat must be a non-negative number", "beat");
 
-    const auto marker = MarkerController::add(edit, name, beat);
+    // One transaction covers the marker track (if it does not exist yet) and the
+    // marker itself, so marker.add is exactly one undo step.
+    auto& undoManager = edit.getUndoManager();
+    undoManager.beginNewTransaction("Add Marker");
+    edit.ensureMarkerTrack();
 
-    if (! marker.ok)
-        return rejectedResult("rejected.bad_args", marker.message);
+    if (edit.getMarkerTrack() == nullptr)
+        return rejectedResult("rejected.bad_args", "Could not create the marker track");
+
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
+    auto markerPtr = edit.getMarkerManager().createMarker(edit.getMarkerManager().getNextUniqueID(),
+                                                          startTime,
+                                                          te::TimeDuration(),
+                                                          te::Clip::syncBarsBeats,
+                                                          nullptr);
+    auto* marker = dynamic_cast<te::MarkerClip*>(markerPtr.get());
+
+    if (marker == nullptr)
+        return rejectedResult("rejected.bad_args", "Could not create the marker");
+
+    marker->setName(name);
 
     auto entry = appliedEntry("marker.add");
-    setProp(entry, "markerId", marker.markerId);
-    setProp(entry, "name", name);
+    setProp(entry, "markerId", marker->getMarkerID());
+    setProp(entry, "name", marker->getName());
 
     auto readback = makeObject();
-    setProp(readback, "markerId", marker.markerId);
-    setProp(readback, "name", name);
-    setProp(readback, "startBeat", marker.startBeat);
+    setProp(readback, "markerId", marker->getMarkerID());
+    setProp(readback, "name", marker->getName());
+    setProp(readback, "startBeat", beat);
 
     CommandResult result;
     result.status = "applied_verified";
@@ -1056,7 +1074,7 @@ CommandResult handleAnalysisMeasure(CommandService& service, const juce::var& ar
 
     juce::File file(path);
 
-    if (! file.isAbsolutePath())
+    if (! juce::File::isAbsolutePath(path))
         file = juce::File::getCurrentWorkingDirectory().getChildFile(path);
 
     if (! file.existsAsFile())
@@ -1066,9 +1084,14 @@ CommandResult handleAnalysisMeasure(CommandService& service, const juce::var& ar
     auto readback = measurement.toVar();
 
     if (! measurement.ok)
-        return rejectedResult("rejected.bad_args", measurement.error.isNotEmpty()
-                                                         ? measurement.error
-                                                         : juce::String("Could not measure the file"));
+    {
+        auto result = rejectedResult("rejected.bad_args",
+                                     measurement.error.isNotEmpty()
+                                         ? measurement.error
+                                         : juce::String("Could not measure the file"));
+        result.readback = readback;
+        return result;
+    }
 
     CommandResult result;
     result.status = "applied";
@@ -1104,7 +1127,10 @@ CommandResult handleProjectSave(CommandService& service, const juce::var&)
 
     auto readback = makeObject();
     setProp(readback, "path", projectFile.getFullPathName());
-    setProp(readback, "bytes", static_cast<juce::int64>(projectFile.getSize()));
+    const auto stateFile = projectFile.isDirectory()
+                               ? projectFile.getChildFile("project.tracktionedit")
+                               : projectFile;
+    setProp(readback, "bytes", static_cast<juce::int64>(stateFile.getSize()));
 
     CommandResult result;
     result.status = "applied_verified";
@@ -1574,6 +1600,7 @@ CommandResult CommandService::execute(const juce::String& id,
         result.status = "applied";
 
     if (spec->stateClass == "document"
+        && spec->safetyClass != "read"
         && (result.status == "applied" || result.status == "applied_verified"))
         noteDocumentMutation();
 
@@ -1713,6 +1740,10 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
         const bool hasStart = hasArg(args, "startSeconds");
         const bool hasEnd = hasArg(args, "endSeconds");
 
+        if (hasStart != hasEnd)
+            return badArgsResult("startSeconds and endSeconds must be supplied together",
+                                 hasStart ? "endSeconds" : "startSeconds");
+
         if (hasStart && hasEnd)
         {
             const double startSeconds = static_cast<double>(argValue(args, "startSeconds"));
@@ -1761,7 +1792,7 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
     juce::File destination(path);
 
-    if (! destination.isAbsolutePath())
+    if (! juce::File::isAbsolutePath(path))
         destination = juce::File::getCurrentWorkingDirectory().getChildFile(path);
 
     const auto parent = destination.getParentDirectory();
@@ -1776,6 +1807,8 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
     settings.bitDepth = bitDepth;
     settings.range = requestedRange;
     settings.includeMaster = true;
+
+    const auto resolvedRange = ExportController(edit).resolveRange(requestedRange);
 
     std::shared_ptr<Impl::RenderJob> job;
     juce::String jobId;
@@ -1830,8 +1863,6 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
         return rejectedResult("rejected.busy",
                               juce::String("Could not start the render worker: ") + exception.what());
     }
-
-    const auto resolvedRange = ExportController(edit).resolveRange(requestedRange);
 
     auto entry = appliedEntry("render.export");
     setProp(entry, "jobId", jobId);

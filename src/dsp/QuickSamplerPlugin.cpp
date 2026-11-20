@@ -697,6 +697,18 @@ te::Plugin::BusLayout QuickSamplerPlugin::getBusses() const
     return BusLayout::singleStereoInOut();
 }
 
+double QuickSamplerPlugin::getTailLength() const
+{
+    std::lock_guard<std::mutex> lock(sampleManageMutex);
+    if (ownedSnapshot != nullptr && ownedSnapshot->buffer != nullptr
+        && ownedSnapshot->buffer->sampleRate > 0.0) {
+        return static_cast<double>(ownedSnapshot->buffer->audio.getNumSamples())
+               / ownedSnapshot->buffer->sampleRate;
+    }
+
+    return 0.5;
+}
+
 void QuickSamplerPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     currentSampleRate = info.sampleRate > 0.0 ? info.sampleRate : 48000.0;
@@ -770,6 +782,16 @@ void QuickSamplerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& 
         loadSampleInternal(sampleFile, slicesValue.get());
     else
         sampleMissingFlag.store(false, std::memory_order_release);
+}
+
+void QuickSamplerPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
+{
+    if (tree == state && property == kPlayModeProp) {
+        const int mode = static_cast<int>(state.getProperty(kPlayModeProp, 0));
+        playModeAtomic.store(juce::jlimit(0, 2, mode), std::memory_order_release);
+    }
+
+    te::Plugin::valueTreePropertyChanged(tree, property);
 }
 
 bool QuickSamplerPlugin::hasNameForMidiNoteNumber(int note, int /*midiChannel*/, juce::String& name)

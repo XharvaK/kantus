@@ -201,6 +201,7 @@ std::vector<MenuDefinition> buildMainMenu()
 
     menus.push_back({ "Help", {
         command("kantus.help.keyboardShortcuts"),
+        command("kantus.help.essentials"),
         separator(),
         command("kantus.help.about")
     } });

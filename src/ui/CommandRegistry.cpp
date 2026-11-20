@@ -443,6 +443,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the automation lane.", { key('A') }));
     add(makeCommand("kantus.view.toggleTuner", "Tuner", "View",
                     "Open or close the instrument tuner."));
+    add(makeCommand("kantus.help.essentials", "Kantus Essentials...", "Help",
+                    "Open the free plugin pack page and the install script."));
 
     // Automation
     add(makeCommand("kantus.automation.showLane", "Show Automation Lane", "Automation",

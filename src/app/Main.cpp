@@ -2,6 +2,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "app/CommandLineMain.h"
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
@@ -15,7 +16,11 @@
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
 #include "tests/DrummerSelfTests.h"
+#include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
+#include "tests/QuickSamplerSelfTests.h"
+#include "tests/CommandServiceSelfTests.h"
+#include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
@@ -543,6 +548,18 @@ int runHeadlessSelfTest()
     // 15. M3 Drummer generator and drum map suite
     kantus::tests::runDrummerSelfTests(check);
 
+    // 16. Kantus Essentials: pack list, detection, page and installer dry run
+    kantus::tests::runEssentialsSelfTests(check);
+
+    // 17. M4c Demucs stem sidecar client (no Python, torch or GPU needed)
+    kantus::tests::runStemSelfTests(check);
+
+    // 18. M2b Quick Sampler voices, loop points, slicing and missing sample suite
+    kantus::tests::runQuickSamplerSelfTests(check);
+
+    // 19. M5 engine command service and JSON envelope
+    kantus::tests::runCommandServiceSelfTests(session, check);
+
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
@@ -556,13 +573,23 @@ public:
     const juce::String getApplicationVersion() override { return "0.1.0"; }
     bool moreThanOneInstanceAllowed() override
     {
-        // The out-of-process VST3 scanner is deliberately a second Kantus process.
-        return getCommandLineParameterArray().contains(kantus::PluginScanWorker::workerFlag);
+        const auto args = getCommandLineParameterArray();
+        // The scanner worker and the headless command line are separate processes.
+        return args.contains(kantus::PluginScanWorker::workerFlag)
+               || kantus::isCommandLineRequest(args);
     }
 
     void initialise(const juce::String&) override
     {
         const auto args = getCommandLineParameterArray();
+
+        if (kantus::isCommandLineRequest(args)) {
+            kantus::AudioSession headless(false);
+            const int code = kantus::runCommandLine(headless, args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
 
         if (args.contains("--list-devices")) {
             writeConsoleLine(kantus::AudioSession::probeDevicesSilently());

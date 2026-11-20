@@ -117,7 +117,7 @@ juce::File resolveCliFile(const juce::String& path)
 {
     juce::File file(path);
 
-    if (! file.isAbsolutePath())
+    if (! juce::File::isAbsolutePath(path))
         file = juce::File::getCurrentWorkingDirectory().getChildFile(path);
 
     return file;
@@ -174,7 +174,7 @@ int runCommandLine(AudioSession& session, const juce::StringArray& args)
         }
         else if (trimmed == "--command")
         {
-            if (i + 1 >= args.size())
+            if (i + 1 >= args.size() || args[i + 1].startsWith("--"))
             {
                 usageError = "Missing command id after --command.";
                 break;

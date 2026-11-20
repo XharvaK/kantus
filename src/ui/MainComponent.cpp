@@ -13,6 +13,7 @@
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
 #include "engine/ProjectController.h"
+#include "ui/EssentialsWindow.h"
 #include "ui/TunerWindow.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
@@ -987,6 +988,33 @@ void MainComponent::setupCommands()
         automation.setMode(next);
     });
     bind("kantus.view.toggleTuner", [this] { toggleTuner(); });
+    bind("kantus.help.essentials", [this] {
+        if (essentialsWindow != nullptr) {
+            essentialsWindow->toFront(true);
+            return;
+        }
+
+        EssentialsWindow::Options options;
+        options.lookAndFeel = &laf;
+        options.openLinks = !headlessDialogMode;
+        options.openScript = !headlessDialogMode;
+
+        auto content = std::make_unique<EssentialsWindow>(options);
+        content->setSize(juce::roundToInt(norma::core::space::s48 * 13.0f),
+                         juce::roundToInt(norma::core::space::s48 * 11.0f));
+
+        essentialsWindow = std::make_unique<InfoDialogWindow>(
+            "Kantus Essentials",
+            NormaLookAndFeel::colour(laf.theme().surface_chrome),
+            [this] { essentialsWindow.reset(); });
+        essentialsWindow->setLookAndFeel(&laf);
+        essentialsWindow->setContentOwned(content.release(), true);
+        essentialsWindow->centreAroundComponent(this, essentialsWindow->getWidth(),
+                                               essentialsWindow->getHeight());
+        essentialsWindow->setResizable(true, false);
+        essentialsWindow->setVisible(true);
+        enableDarkTitleBarOnWindow(*essentialsWindow);
+    });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
         librarySearch.clear();
         updateLibraryFilter();

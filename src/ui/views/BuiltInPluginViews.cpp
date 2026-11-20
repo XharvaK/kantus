@@ -2,7 +2,9 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
 
 #include <algorithm>
@@ -1673,6 +1675,9 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     } else if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin)) {
         content = std::make_unique<UtilityTunerEditorView>(*util, laf);
         title = "Utility & Vocal Tuner";
+    } else if (auto* quick = dynamic_cast<QuickSamplerPlugin*>(&plugin)) {
+        content = std::make_unique<QuickSamplerView>(*quick, laf);
+        title = "Quick Sampler";
     } else if (!plugin.getAutomatableParameters().isEmpty()) {
         content = std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
         title = plugin.getName();

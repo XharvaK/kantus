@@ -88,7 +88,10 @@ void testListMatchesPlan(const CheckFn& check)
 
         const juce::URL url(item.url);
         ok = ok && url.isWellFormed();
-        ok = ok && officialHosts().count(url.getDomain().toLowerCase()) == 1;
+        auto domain = url.getDomain().toLowerCase();
+        if (domain.startsWith("www."))
+            domain = domain.substring(4);
+        ok = ok && officialHosts().count(domain) == 1;
 
         names.insert(item.name);
     }

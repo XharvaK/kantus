@@ -1,5 +1,7 @@
 #include "tests/CommandServiceSelfTests.h"
 
+#include "tests/M2SelfTests.h"
+
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/ProjectController.h"
@@ -338,6 +340,12 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         const auto firstPath = renderFolder.getChildFile("tiny-1.wav");
         const auto secondPath = renderFolder.getChildFile("tiny-2.wav");
 
+        // Do not race a bounce left over from an earlier suite.
+        const double waitDeadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+        while (session.getProjectController().isExportRunning()
+               && juce::Time::getMillisecondCounterHiRes() < waitDeadline)
+            juce::Thread::sleep(10);
+
         auto makeRenderArgs = [](const juce::File& destination) {
             auto args = makeObject();
             setProp(args, "range", "selection");
@@ -376,7 +384,7 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
                 break;
             }
 
-            juce::Thread::sleep(20);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
         }
 
         const bool fileWritten = firstPath.existsAsFile() && firstPath.getSize() > 44;

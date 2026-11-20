@@ -94,7 +94,7 @@ QuickSamplerView::~QuickSamplerView()
 te::AutomatableParameter* QuickSamplerView::findParameter(const juce::String& paramId) const
 {
     if (auto* p = pluginRef.get())
-        return p->getAutomatableParameterByID(paramId);
+        return p->getAutomatableParameterByID(paramId).get();
 
     return nullptr;
 }
@@ -334,7 +334,6 @@ void QuickSamplerView::rebuildWaveformCache()
 
     cachedRevision = p != nullptr ? p->getSampleRevision() : 0;
     cachedPeakWidth = width;
-    cachedPeakFrames = 0;
     peakMin.clear();
     peakMax.clear();
 
@@ -347,7 +346,6 @@ void QuickSamplerView::rebuildWaveformCache()
 
     const int numFrames = buffer->getNumSamples();
     const int numChannels = buffer->getNumChannels();
-    cachedPeakFrames = numFrames;
 
     peakMin.assign(static_cast<std::size_t>(width), 0.0f);
     peakMax.assign(static_cast<std::size_t>(width), 0.0f);

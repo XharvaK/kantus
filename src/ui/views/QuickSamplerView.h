@@ -99,7 +99,6 @@ private:
     std::vector<float> peakMax;
     std::uint32_t cachedRevision = 0;
     int cachedPeakWidth = 0;
-    int cachedPeakFrames = 0;
     bool updatingControls = false;
     bool dragHighlight = false;
 

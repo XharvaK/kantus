@@ -301,6 +301,7 @@ private:
     std::unique_ptr<juce::DialogWindow> shortcutsWindow;
     std::unique_ptr<juce::DialogWindow> aboutWindow;
     std::unique_ptr<juce::DialogWindow> customizeWindow;
+    std::unique_ptr<juce::DialogWindow> essentialsWindow;
     std::unique_ptr<juce::DocumentWindow> tunerWindow;
     PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;

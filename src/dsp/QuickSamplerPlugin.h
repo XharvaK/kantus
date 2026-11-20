@@ -111,7 +111,7 @@ public:
     bool takesMidiInput() override { return true; }
     bool producesAudioWhenNoAudioInput() override { return true; }
     bool noTail() override { return false; }
-    double getTailLength() const override { return 2.0; }
+    double getTailLength() const override;
     int getNumOutputChannelsGivenInputs(int numInputChannels) override;
     BusLayout getBusses() const override;
 
@@ -124,6 +124,9 @@ public:
     void flushPluginStateToValueTree() override;
     void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
     bool hasNameForMidiNoteNumber(int note, int midiChannel, juce::String& name) override;
+
+protected:
+    void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property) override;
 
 private:
     //==============================================================================

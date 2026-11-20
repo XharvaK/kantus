@@ -70,7 +70,16 @@ public:
         if (!controlFile.existsAsFile() && !controlFile.create().wasOk())
             return false;
 
-        return controlFile.appendText (text, false, false, "\n");
+        // The sidecar may hold the file open for a poll; retry a sharing hiccup.
+        for (int attempt = 0; attempt < 5; ++attempt)
+        {
+            if (controlFile.appendText (text, false, false, "\n"))
+                return true;
+
+            juce::Thread::sleep (5);
+        }
+
+        return false;
     }
 
     int readBytes (char* destination, int maxBytes) override
@@ -407,6 +416,20 @@ bool StemSeparationClient::start (const juce::File& pythonExe,
         return false;
     }
 
+    // Render on the calling thread (usually the message thread). Tracktion's
+    // renderer builds its graph through the message thread, so rendering from
+    // the worker while cancel() joins it can deadlock.
+    options.sourceWav = options.jobDir.getChildFile ("source.wav");
+    juce::String renderError;
+    if (!renderSourceToWav (edit, range, options.sourceWav, &renderError))
+    {
+        if (error != nullptr)
+            *error = renderError.isNotEmpty() ? renderError
+                                              : juce::String ("Could not render the source range");
+        options.jobDir.deleteRecursively();
+        return false;
+    }
+
     {
         const juce::ScopedLock sl (transportLock);
 
@@ -487,13 +510,10 @@ void StemSeparationClient::workerMain (JobOptions options,
 {
     Result result;
 
-    const auto sourceWav = options.jobDir.getChildFile ("source.wav");
-    juce::String renderError;
-
-    if (!renderSourceToWav (edit, range, sourceWav, &renderError))
+    const auto sourceWav = options.sourceWav;
+    if (!sourceWav.existsAsFile())
     {
-        result.error = renderError.isNotEmpty() ? renderError
-                                                : juce::String ("Could not render the source range");
+        result.error = "The rendered source range is missing";
         deliverAsync (jobGeneration, result, {}, range);
         return;
     }
@@ -509,6 +529,9 @@ void StemSeparationClient::workerMain (JobOptions options,
         deliverAsync (jobGeneration, result, {}, range);
         return;
     }
+
+    if (cancelRequested.load (std::memory_order_acquire))
+        return;
 
     if (needsLoad)
         sendCommandLine ("{\"cmd\":\"load\",\"model\":" + quoteJson (options.model) + "}");
@@ -692,6 +715,12 @@ bool StemSeparationClient::ensureTransport (const JobOptions& options,
                                             juce::String& error)
 {
     const juce::ScopedLock sl (transportLock);
+
+    if (cancelRequested.load (std::memory_order_acquire))
+    {
+        error = "Cancelled";
+        return false;
+    }
 
     if (transport != nullptr && transport->isProcessAlive())
     {
