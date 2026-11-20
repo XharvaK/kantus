@@ -1,0 +1,687 @@
+#include "tests/DrummerSelfTests.h"
+
+#include "engine/DrumMap.h"
+#include "engine/DrummerGenerator.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace kantus::tests {
+
+namespace {
+
+DrummerRequest baseRequest()
+{
+    DrummerRequest request;
+    request.style = "rock";
+    request.bars = 4;
+    request.beatsPerBar = 4;
+    request.bpm = 120.0;
+    request.complexity = 0.6;
+    request.intensity = 0.55;
+    request.ghostAmount = 0.7;
+    request.dynamics = 0.85;
+    request.feel = 0.0;
+    request.humanize = 0.25;
+    request.swing = 0.0;
+    request.fills = 0.0;
+    request.seed = 4242;
+    return request;
+}
+
+std::vector<DrumNote> notesForPitch (const std::vector<DrumNote>& notes, int pitch)
+{
+    std::vector<DrumNote> result;
+
+    for (const auto& note : notes)
+        if (note.pitch == pitch)
+            result.push_back (note);
+
+    return result;
+}
+
+std::vector<DrumNote> snareNotes (const std::vector<DrumNote>& notes, const juce::String& articulation)
+{
+    std::vector<DrumNote> result;
+
+    for (const auto& note : notes)
+        if (note.pitch == 38 && note.articulation == articulation)
+            result.push_back (note);
+
+    return result;
+}
+
+std::vector<double> velocitiesOf (const std::vector<DrumNote>& notes)
+{
+    std::vector<double> values;
+    values.reserve (notes.size());
+
+    for (const auto& note : notes)
+        values.push_back (static_cast<double> (note.velocity));
+
+    return values;
+}
+
+std::vector<double> startsOf (const std::vector<DrumNote>& notes)
+{
+    std::vector<double> values;
+    values.reserve (notes.size());
+
+    for (const auto& note : notes)
+        values.push_back (note.startBeats);
+
+    return values;
+}
+
+double mean (const std::vector<double>& values)
+{
+    if (values.empty())
+        return 0.0;
+
+    double sum = 0.0;
+
+    for (double value : values)
+        sum += value;
+
+    return sum / static_cast<double> (values.size());
+}
+
+double standardDeviation (const std::vector<double>& values)
+{
+    if (values.size() < 2)
+        return 0.0;
+
+    const double m = mean (values);
+    double sum = 0.0;
+
+    for (double value : values)
+        sum += (value - m) * (value - m);
+
+    return std::sqrt (sum / static_cast<double> (values.size() - 1));
+}
+
+bool containsText (const juce::StringArray& strings, const juce::String& needle)
+{
+    for (const auto& string : strings)
+        if (string.containsIgnoreCase (needle))
+            return true;
+
+    return false;
+}
+
+int countStartingBetween (const std::vector<DrumNote>& notes, double start, double end)
+{
+    int count = 0;
+
+    for (const auto& note : notes)
+        if (note.startBeats >= start - 1e-6 && note.startBeats < end - 1e-6)
+            ++count;
+
+    return count;
+}
+
+double meanOffsetFromGrid (const std::vector<DrumNote>& notes, double grid)
+{
+    std::vector<double> offsets;
+
+    for (const auto& note : notes)
+    {
+        const double snapped = std::round (note.startBeats / grid) * grid;
+        offsets.push_back (note.startBeats - snapped);
+    }
+
+    return mean (offsets);
+}
+
+// Independent copies of the documented canonical text and the FNV-1a 64 hash, so a
+// change to field order, rounding or constants in the generator fails the test.
+juce::String canonicalReference (const std::vector<DrumNote>& notes)
+{
+    juce::String text;
+
+    for (const auto& note : notes)
+    {
+        const auto start = static_cast<juce::int64> (std::llround (note.startBeats * 100000.0));
+        const auto length = static_cast<juce::int64> (std::llround (note.lengthBeats * 100000.0));
+
+        text += juce::String (note.pitch) + "|"
+              + juce::String (start) + "|"
+              + juce::String (length) + "|"
+              + juce::String (note.velocity) + "|"
+              + juce::String (note.channel) + "|"
+              + juce::String (note.muted ? 1 : 0) + "|"
+              + note.articulation + "\n";
+    }
+
+    return text;
+}
+
+juce::String fnv1aHex (const juce::String& text)
+{
+    static constexpr char digits[] = "0123456789abcdef";
+
+    const auto* bytes = reinterpret_cast<const unsigned char*> (text.toRawUTF8());
+    const auto numBytes = text.getNumBytesAsUTF8();
+
+    std::uint64_t hash = 14695981039346656037ULL;
+
+    for (std::size_t i = 0; i < numBytes; ++i)
+    {
+        hash ^= static_cast<std::uint64_t> (bytes[i]);
+        hash *= 1099511628211ULL;
+    }
+
+    juce::String hex;
+
+    for (int shift = 60; shift >= 0; shift -= 4)
+    {
+        const auto digit = static_cast<int> ((hash >> shift) & 0xfu);
+        hex += juce::String::charToString (static_cast<juce::juce_wchar> (digits[digit]));
+    }
+
+    return hex;
+}
+
+} // namespace
+
+void runDrummerSelfTests (const CheckFn& check)
+{
+    // Fixed seed output is stable, the canonical text matches an independent copy,
+    // and one known line pins the hash to FNV-1a 64.
+    {
+        auto request = baseRequest();
+        request.bars = 2;
+        request.seed = 12345;
+
+        const auto first = DrummerGenerator::generate (request);
+        const auto second = DrummerGenerator::generate (request);
+        const auto hash = DrummerGenerator::goldenHash (first);
+
+        const bool deterministic = !first.empty()
+                                   && first.size() == second.size()
+                                   && hash == DrummerGenerator::goldenHash (second)
+                                   && hash.length() == 16;
+
+        const bool serialisationLocked = fnv1aHex (canonicalReference (first)) == hash;
+
+        std::vector<DrumNote> single (1);
+        single[0].pitch = 36;
+        single[0].startBeats = 0.0;
+        single[0].lengthBeats = 0.25;
+        single[0].velocity = 100;
+        single[0].channel = 10;
+        single[0].muted = false;
+        single[0].articulation = "kick";
+
+        // FNV-1a 64 of "36|0|25000|100|10|0|kick\n".
+        const bool algorithmLocked = DrummerGenerator::goldenHash (single) == "86d68b894337db55";
+
+        check ("Drummer_GoldenHashForFixedSeed", deterministic && serialisationLocked && algorithmLocked);
+    }
+
+    // A different seed must change the generated notes.
+    {
+        auto request = baseRequest();
+        request.seed = 7001;
+        const auto first = DrummerGenerator::generate (request);
+
+        request.seed = 7002;
+        const auto second = DrummerGenerator::generate (request);
+
+        check ("Drummer_NewSeedDiffers",
+               !first.empty() && !second.empty()
+               && DrummerGenerator::goldenHash (first) != DrummerGenerator::goldenHash (second));
+    }
+
+    // The accent to ghost gap is set by the style and Dynamics and survives Intensity.
+    {
+        auto request = baseRequest();
+        request.style = "rock";
+        request.bars = 8;
+        request.complexity = 0.7;
+        request.ghostAmount = 0.9;
+        request.dynamics = 0.85;
+        request.humanize = 0.2;
+        request.fills = 0.0;
+
+        const double documentedGap = DrummerGenerator::accentGapForStyle ("rock", request.dynamics);
+
+        std::vector<double> gaps;
+        int ghostCount = 0;
+        bool accentsPresent = true;
+
+        for (double intensity : { 0.0, 0.5, 1.0 })
+        {
+            request.intensity = intensity;
+
+            const auto notes = DrummerGenerator::generate (request);
+            const auto ghosts = snareNotes (notes, "ghost");
+            const auto accents = snareNotes (notes, "accent");
+
+            ghostCount += static_cast<int> (ghosts.size());
+            accentsPresent = accentsPresent && !accents.empty();
+
+            gaps.push_back (mean (velocitiesOf (accents)) - mean (velocitiesOf (ghosts)));
+        }
+
+        bool aboveFloor = true;
+        bool stable = true;
+
+        for (double gap : gaps)
+        {
+            aboveFloor = aboveFloor && gap >= documentedGap * 0.75;
+            stable = stable && std::abs (gap - gaps.front()) < 3.0;
+        }
+
+        check ("Drummer_GhostAccentGapPreservedAcrossIntensity",
+               documentedGap > 20.0 && ghostCount >= 8 && accentsPresent && aboveFloor && stable);
+    }
+
+    // Snare velocities form two clusters, not one smear.
+    {
+        auto request = baseRequest();
+        request.style = "funk";
+        request.bars = 8;
+        request.complexity = 0.75;
+        request.ghostAmount = 0.85;
+        request.dynamics = 0.8;
+        request.intensity = 0.6;
+        request.humanize = 0.2;
+        request.fills = 0.0;
+
+        const auto notes = DrummerGenerator::generate (request);
+        auto velocities = velocitiesOf (notesForPitch (notes, 38));
+        std::sort (velocities.begin(), velocities.end());
+
+        int splitIndex = -1;
+        double largestGap = 0.0;
+
+        for (std::size_t i = 1; i < velocities.size(); ++i)
+        {
+            const double gap = velocities[i] - velocities[i - 1];
+
+            if (gap > largestGap)
+            {
+                largestGap = gap;
+                splitIndex = static_cast<int> (i);
+            }
+        }
+
+        const bool twoClusters = largestGap >= 15.0
+                                 && splitIndex >= 4
+                                 && static_cast<int> (velocities.size()) - splitIndex >= 4;
+
+        bool clustersTight = false;
+        double clusterSeparation = 0.0;
+
+        if (twoClusters)
+        {
+            const std::vector<double> low (velocities.begin(), velocities.begin() + splitIndex);
+            const std::vector<double> high (velocities.begin() + splitIndex, velocities.end());
+
+            clusterSeparation = mean (high) - mean (low);
+            clustersTight = standardDeviation (low) < 8.0 && standardDeviation (high) < 8.0;
+        }
+
+        check ("Drummer_VelocityBimodalOnSnare",
+               twoClusters && clustersTight && clusterSeparation >= 20.0);
+    }
+
+    // Humanize is a seeded, style-shaped residual, not a uniform jitter.
+    {
+        auto request = baseRequest();
+        request.bars = 4;
+        request.style = "rock";
+        request.fills = 0.0;
+        request.swing = 0.0;
+        request.feel = 0.0;
+        request.ghostAmount = 0.9;
+
+        request.humanize = 0.0;
+        const auto straight = DrummerGenerator::generate (request);
+
+        request.humanize = 0.9;
+        const auto loose = DrummerGenerator::generate (request);
+
+        auto sortedStartsForPitch = [] (const std::vector<DrumNote>& notes, int pitch)
+        {
+            auto starts = startsOf (notesForPitch (notes, pitch));
+            std::sort (starts.begin(), starts.end());
+            return starts;
+        };
+
+        const auto hatStraight = sortedStartsForPitch (straight, 42);
+        const auto hatLoose = sortedStartsForPitch (loose, 42);
+        const auto snareStraight = sortedStartsForPitch (straight, 38);
+        const auto snareLoose = sortedStartsForPitch (loose, 38);
+
+        const double msPerBeat = 60000.0 / request.bpm;
+
+        std::vector<double> hatResiduals;
+        std::vector<double> snareResiduals;
+
+        const bool sameCounts = hatStraight.size() == hatLoose.size()
+                                && snareStraight.size() == snareLoose.size()
+                                && hatStraight.size() >= 12
+                                && snareStraight.size() >= 6;
+
+        if (sameCounts)
+        {
+            for (std::size_t i = 0; i < hatStraight.size(); ++i)
+                hatResiduals.push_back ((hatLoose[i] - hatStraight[i]) * msPerBeat);
+
+            for (std::size_t i = 0; i < snareStraight.size(); ++i)
+                snareResiduals.push_back ((snareLoose[i] - snareStraight[i]) * msPerBeat);
+        }
+
+        std::vector<double> allResiduals = hatResiduals;
+        allResiduals.insert (allResiduals.end(), snareResiduals.begin(), snareResiduals.end());
+
+        auto middleShare = [] (const std::vector<double>& residuals)
+        {
+            if (residuals.empty())
+                return 0.0;
+
+            double largest = 0.0;
+
+            for (double value : residuals)
+                largest = std::max (largest, std::abs (value));
+
+            if (largest <= 0.0)
+                return 0.0;
+
+            int middle = 0;
+
+            for (double value : residuals)
+                if (std::abs (value) <= 0.5 * largest)
+                    ++middle;
+
+            return static_cast<double> (middle) / static_cast<double> (residuals.size());
+        };
+
+        double maxAbs = 0.0;
+        double hatMax = 0.0;
+        double snareMax = 0.0;
+
+        for (double value : allResiduals)
+            maxAbs = std::max (maxAbs, std::abs (value));
+
+        for (double value : hatResiduals)
+            hatMax = std::max (hatMax, std::abs (value));
+
+        for (double value : snareResiduals)
+            snareMax = std::max (snareMax, std::abs (value));
+
+        const double overallStd = standardDeviation (allResiduals);
+
+        // A uniform +/-10 ms jitter has a standard deviation of 5.77 ms and a middle
+        // share near 0.5; the triangular style residual stays well below both.
+        const bool notUniform = middleShare (allResiduals) > 0.6;
+        const bool smallResiduals = overallStd > 0.4 && overallStd < 5.0 && maxAbs < 15.0;
+        const bool styleShaped = snareMax > 3.0 && hatMax < snareMax * 0.75;
+
+        check ("Drummer_HumanizeNotUniform",
+               sameCounts && notUniform && smallResiduals && styleShaped);
+    }
+
+    // Feel moves the snare and the hats systematically, in opposite directions.
+    {
+        auto request = baseRequest();
+        request.bars = 2;
+        request.style = "rock";
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.swing = 0.0;
+
+        request.feel = 0.8;
+        const auto pushed = DrummerGenerator::generate (request);
+
+        request.feel = -0.8;
+        const auto laidBack = DrummerGenerator::generate (request);
+
+        const double snarePush = meanOffsetFromGrid (snareNotes (pushed, "accent"), 1.0);
+        const double snareLaid = meanOffsetFromGrid (snareNotes (laidBack, "accent"), 1.0);
+        const double hatPush = meanOffsetFromGrid (notesForPitch (pushed, 42), 0.5);
+        const double hatLaid = meanOffsetFromGrid (notesForPitch (laidBack, 42), 0.5);
+
+        check ("Drummer_FeelShiftsSnareSystematically",
+               snarePush < -0.004
+               && snareLaid > 0.004
+               && (snareLaid - snarePush) > 0.008
+               && hatPush > 0.0
+               && hatLaid < 0.0);
+    }
+
+    // Fill ladder on a four bar region.
+    {
+        auto request = baseRequest();
+        request.bars = 4;
+        request.beatsPerBar = 4;
+        request.complexity = 0.5;
+        request.fillComplexity = 0.7;
+        request.humanize = 0.0;
+        request.ghostAmount = 0.4;
+
+        auto fillNotes = [] (const std::vector<DrumNote>& notes)
+        {
+            std::vector<DrumNote> result;
+
+            for (const auto& note : notes)
+                if (note.articulation.startsWith ("fill"))
+                    result.push_back (note);
+
+            return result;
+        };
+
+        request.fills = 0.0;
+        const auto none = DrummerGenerator::generate (request);
+
+        request.fills = 0.25;
+        const auto low = fillNotes (DrummerGenerator::generate (request));
+
+        request.fills = 0.5;
+        const auto medium = fillNotes (DrummerGenerator::generate (request));
+
+        request.fills = 0.9;
+        const auto highNotes = DrummerGenerator::generate (request);
+        const auto high = fillNotes (highNotes);
+
+        const bool noFill = fillNotes (none).empty();
+        const bool lowInBarFourOnly = !low.empty()
+                                      && countStartingBetween (low, 12.0, 16.0)
+                                             == static_cast<int> (low.size());
+
+        const int mediumBarTwo = countStartingBetween (medium, 4.0, 8.0);
+        const int mediumBarFour = countStartingBetween (medium, 12.0, 16.0);
+
+        const bool mediumAddsPickup = mediumBarTwo > 0 && mediumBarFour > 0;
+        const bool midPhraseShorter = mediumBarTwo < mediumBarFour;
+        const bool highIsBusier = high.size() > medium.size();
+
+        bool crashOnNextDownbeat = false;
+
+        for (const auto& note : highNotes)
+            if (note.articulation == "crash" && std::abs (note.startBeats - 16.0) < 1e-6)
+                crashOnNextDownbeat = true;
+
+        check ("Drummer_FillLadder",
+               noFill && lowInBarFourOnly && mediumAddsPickup && midPhraseShorter
+               && highIsBusier && crashOnNextDownbeat);
+    }
+
+    // Swing delays off-beat eighths and leaves downbeats and the backbeat alone.
+    {
+        auto request = baseRequest();
+        request.bars = 2;
+        request.style = "rock";
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.feel = 0.0;
+
+        request.swing = 0.0;
+        const auto straight = DrummerGenerator::generate (request);
+
+        request.swing = 0.6;
+        const auto swung = DrummerGenerator::generate (request);
+
+        auto sortedStartsForPitch = [] (const std::vector<DrumNote>& notes, int pitch)
+        {
+            auto starts = startsOf (notesForPitch (notes, pitch));
+            std::sort (starts.begin(), starts.end());
+            return starts;
+        };
+
+        const auto hatStraight = sortedStartsForPitch (straight, 42);
+        const auto hatSwung = sortedStartsForPitch (swung, 42);
+
+        auto sortedAccentStarts = [] (const std::vector<DrumNote>& notes)
+        {
+            auto starts = startsOf (snareNotes (notes, "accent"));
+            std::sort (starts.begin(), starts.end());
+            return starts;
+        };
+
+        const auto snareStraight = sortedAccentStarts (straight);
+        const auto snareSwung = sortedAccentStarts (swung);
+
+        const bool sameCounts = hatStraight.size() == hatSwung.size()
+                                && snareStraight.size() == snareSwung.size()
+                                && hatStraight.size() >= 8;
+
+        double offbeatTotal = 0.0;
+        double onbeatTotal = 0.0;
+        double snareTotal = 0.0;
+        int offbeatCount = 0;
+        int onbeatCount = 0;
+
+        if (sameCounts)
+        {
+            for (std::size_t i = 0; i < hatStraight.size(); ++i)
+            {
+                const double delta = hatSwung[i] - hatStraight[i];
+                const auto gridIndex = std::llround (hatStraight[i] * 2.0);
+
+                if ((gridIndex % 2) != 0)
+                {
+                    offbeatTotal += delta;
+                    ++offbeatCount;
+                }
+                else
+                {
+                    onbeatTotal += std::abs (delta);
+                    ++onbeatCount;
+                }
+            }
+
+            for (std::size_t i = 0; i < snareStraight.size(); ++i)
+                snareTotal += std::abs (snareSwung[i] - snareStraight[i]);
+        }
+
+        const bool offbeatsLate = offbeatCount > 0 && (offbeatTotal / offbeatCount) > 0.05;
+        const bool onbeatsStill = onbeatCount > 0 && (onbeatTotal / onbeatCount) < 1e-9;
+        const bool backbeatStill = !snareStraight.empty()
+                                   && (snareTotal / static_cast<double> (snareStraight.size())) < 1e-9;
+
+        check ("Drummer_SwingDelaysOffbeats",
+               sameCounts && offbeatsLate && onbeatsStill && backbeatStill);
+    }
+
+    // Unmapped roles are dropped with a warning, and controller data survives.
+    {
+        DrumMap sparse ("Sparse Kit");
+        sparse.add (DrumPiece::kick, 36, "Kick")
+              .add (DrumPiece::snare, 38, "Snare")
+              .add (DrumPiece::hatClosed, 42, "Closed Hat");
+
+        juce::MidiMessageSequence source;
+
+        auto addNote = [&source] (int noteNumber, double start, double end, int velocity)
+        {
+            source.addEvent (juce::MidiMessage::noteOn (10, noteNumber, static_cast<juce::uint8> (velocity)), start);
+            source.addEvent (juce::MidiMessage::noteOff (10, noteNumber), end);
+        };
+
+        addNote (36, 0.0, 0.25, 110);
+        addNote (38, 1.0, 1.25, 104);
+        addNote (53, 2.0, 2.25, 96);    // ride bell, absent from the sparse kit
+        addNote (53, 3.0, 3.25, 98);
+        addNote (52, 4.0, 4.25, 94);    // china, absent from the sparse kit
+        source.addEvent (juce::MidiMessage::controllerEvent (10, 4, 70), 0.5);
+
+        const auto generalMidi = DrumMap::generalMidi();
+
+        const auto result = generalMidi.remap (source, sparse);
+        const auto identity = generalMidi.remap (source, generalMidi);
+
+        std::vector<int> keptNotes;
+        int controllers = 0;
+
+        for (const auto& message : result.messages)
+        {
+            if (message.isNoteOn())
+                keptNotes.push_back (message.getNoteNumber());
+
+            if (message.isController())
+                ++controllers;
+        }
+
+        const bool droppedAsExpected = result.droppedNotes == 2
+                                       && result.messages.size() == 5
+                                       && keptNotes.size() == 2
+                                       && keptNotes[0] == 36
+                                       && keptNotes[1] == 38
+                                       && controllers == 1;
+
+        const bool identityKeepsEverything = identity.droppedNotes == 0
+                                             && identity.messages.size() == source.getNumEvents();
+
+        check ("DrumMap_UnmappedNotesDroppedWithWarning",
+               droppedAsExpected
+               && identityKeepsEverything
+               && containsText (result.warnings, "ride bell")
+               && containsText (result.warnings, "china")
+               && containsText (result.warnings, "2 notes dropped"));
+    }
+
+    // The same MIDI number is the same role on the acoustic and the 808 layouts.
+    {
+        const auto generalMidi = DrumMap::generalMidi();
+        const auto avl = DrumMap::avlDrumkits();
+        const auto eightOhEight = DrumMap::tr808();
+
+        const bool sameRoles = avl.pieceFor (36) == DrumPiece::kick
+                               && eightOhEight.pieceFor (36) == DrumPiece::kick
+                               && avl.pieceFor (38) == DrumPiece::snare
+                               && eightOhEight.pieceFor (38) == DrumPiece::snare
+                               && avl.pieceFor (42) == DrumPiece::hatClosed
+                               && eightOhEight.pieceFor (42) == DrumPiece::hatClosed
+                               && avl.pieceFor (49) == DrumPiece::crash
+                               && eightOhEight.pieceFor (49) == DrumPiece::crash;
+
+        const bool sameNumbers = avl.noteFor (DrumPiece::kick) == 36
+                                 && eightOhEight.noteFor (DrumPiece::kick) == 36
+                                 && avl.noteFor (DrumPiece::snare) == 38
+                                 && eightOhEight.noteFor (DrumPiece::snare) == 38
+                                 && avl.noteFor (DrumPiece::hatClosed) == 42
+                                 && eightOhEight.noteFor (DrumPiece::hatClosed) == 42;
+
+        // The 808 has no china, so a GM china drops when the groove moves to it.
+        juce::MidiMessageSequence chinaGroove;
+        chinaGroove.addEvent (juce::MidiMessage::noteOn (10, 52, static_cast<juce::uint8> (100)), 0.0);
+        chinaGroove.addEvent (juce::MidiMessage::noteOff (10, 52), 0.25);
+
+        const auto onAvl = generalMidi.remap (chinaGroove, avl);
+        const auto onEightOhEight = generalMidi.remap (chinaGroove, eightOhEight);
+
+        const bool avlKeepsChina = onAvl.droppedNotes == 0 && onAvl.messages.size() == 2;
+        const bool eightDropsChina = onEightOhEight.droppedNotes == 1
+                                     && onEightOhEight.messages.isEmpty();
+
+        check ("DrumMap_SameMidiPlaysAvlAnd808",
+               sameRoles && sameNumbers && avlKeepsChina && eightDropsChina);
+    }
+}
+
+} // namespace kantus::tests

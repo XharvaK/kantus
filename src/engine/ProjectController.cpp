@@ -1706,6 +1706,32 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
     }
 }
 
+te::Clip* ProjectController::importAudioFile(te::AudioTrack& track, const juce::File& file, double startBeat)
+{
+    if (edit == nullptr || engine == nullptr || !file.existsAsFile())
+        return nullptr;
+
+    const te::AudioFile audioFile(*engine, file);
+    const double lengthSeconds = audioFile.getLength();
+    if (lengthSeconds <= 0.0)
+        return nullptr;
+
+    const auto startTime = edit->tempoSequence.toTime(
+        te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
+    const auto range = te::TimeRange(startTime, startTime + te::TimeDuration::fromSeconds(lengthSeconds));
+
+    edit->getUndoManager().beginNewTransaction("Import Audio");
+    auto clip = te::insertWaveClip(track,
+                                   file.getFileNameWithoutExtension(),
+                                   file,
+                                   te::ClipPosition { range, {} },
+                                   te::DeleteExistingClips::no);
+    if (clip == nullptr)
+        return nullptr;
+
+    return clip.get();
+}
+
 te::Clip* ProjectController::duplicateClip(te::Clip& clip)
 {
     if (edit == nullptr)

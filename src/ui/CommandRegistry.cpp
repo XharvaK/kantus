@@ -433,6 +433,16 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Choose the control bar buttons and the LCD display mode."));
     add(makeCommand("kantus.view.automation", "Automation Lanes", "View",
                     "Show or hide the automation lane.", { key('A') }));
+
+    // Automation
+    add(makeCommand("kantus.automation.showLane", "Show Automation Lane", "Automation",
+                    "Show or hide the automation lane for the selected track."));
+    add(makeCommand("kantus.automation.addPoint", "Add Automation Point", "Automation",
+                    "Add a volume automation point at the playhead for the selected track."));
+    add(makeCommand("kantus.automation.clear", "Clear Automation", "Automation",
+                    "Clear every automation point on the selected track, one undo step."));
+    add(makeCommand("kantus.automation.setMode", "Cycle Automation Mode", "Automation",
+                    "Cycle Read, Touch, Latch and Write automation modes."));
     add(makeCommand("kantus.view.searchLibrary", "Search Library", "View",
                     "Put the keyboard in the Library search field.", { ctrlKey('F') }));
     add(makeCommand("kantus.view.clearLibrarySearch", "Clear Library Search", "View",

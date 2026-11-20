@@ -29,6 +29,53 @@ if(MSVC)
     target_compile_options(kantus_ebur128 PRIVATE /W0)
 endif()
 
+# LAME 3.100 MP3 encoder, compiled from the pinned mirror in third_party/lame.
+# MP3 is the required lossy delivery format (M2f).
+add_library(kantus_lame STATIC
+    third_party/lame/libmp3lame/bitstream.c
+    third_party/lame/libmp3lame/encoder.c
+    third_party/lame/libmp3lame/fft.c
+    third_party/lame/libmp3lame/gain_analysis.c
+    third_party/lame/libmp3lame/id3tag.c
+    third_party/lame/libmp3lame/lame.c
+    third_party/lame/libmp3lame/mpglib_interface.c
+    third_party/lame/libmp3lame/newmdct.c
+    third_party/lame/libmp3lame/presets.c
+    third_party/lame/libmp3lame/psymodel.c
+    third_party/lame/libmp3lame/quantize.c
+    third_party/lame/libmp3lame/quantize_pvt.c
+    third_party/lame/libmp3lame/reservoir.c
+    third_party/lame/libmp3lame/set_get.c
+    third_party/lame/libmp3lame/tables.c
+    third_party/lame/libmp3lame/takehiro.c
+    third_party/lame/libmp3lame/util.c
+    third_party/lame/libmp3lame/vbrquantize.c
+    third_party/lame/libmp3lame/VbrTag.c
+    third_party/lame/libmp3lame/version.c
+    third_party/lame/libmp3lame/vector/xmm_quantize_sub.c
+    third_party/lame/mpglib/common.c
+    third_party/lame/mpglib/dct64_i386.c
+    third_party/lame/mpglib/decode_i386.c
+    third_party/lame/mpglib/interface.c
+    third_party/lame/mpglib/layer1.c
+    third_party/lame/mpglib/layer2.c
+    third_party/lame/mpglib/layer3.c
+    third_party/lame/mpglib/tabinit.c
+)
+target_include_directories(kantus_lame
+    PRIVATE
+        src/thirdparty/lame_config
+        third_party/lame
+        third_party/lame/include
+        third_party/lame/libmp3lame
+        third_party/lame/mpglib
+)
+target_compile_definitions(kantus_lame PRIVATE HAVE_CONFIG_H=1)
+if(MSVC)
+    target_compile_definitions(kantus_lame PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(kantus_lame PRIVATE /W0)
+endif()
+
 juce_add_gui_app(Kantus
     PRODUCT_NAME "Kantus"
     COMPANY_NAME "Kantus"
@@ -57,8 +104,14 @@ target_sources(Kantus
         src/engine/AudioSession.cpp
         src/engine/AudioAnalysis.h
         src/engine/AudioAnalysis.cpp
+        src/engine/AutomationController.h
+        src/engine/AutomationController.cpp
         src/engine/BuiltInEffects.h
         src/engine/BuiltInEffects.cpp
+        src/engine/ExportController.h
+        src/engine/ExportController.cpp
+        src/engine/Mp3Encoder.h
+        src/engine/Mp3Encoder.cpp
         src/engine/AudioDeviceSettings.h
         src/engine/AudioDeviceSettings.cpp
         src/engine/CycleController.h
@@ -148,6 +201,7 @@ target_include_directories(Kantus
         src
         third_party
         third_party/asio/common
+        third_party/lame/include
 )
 
 target_compile_features(Kantus PRIVATE cxx_std_20)
@@ -179,6 +233,7 @@ endif()
 target_link_libraries(Kantus
     PRIVATE
         kantus_ebur128
+        kantus_lame
         tracktion::tracktion_core
         tracktion::tracktion_engine
         tracktion::tracktion_graph

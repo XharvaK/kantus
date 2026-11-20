@@ -2,9 +2,13 @@
 
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
 #include "engine/BuiltInEffects.h"
+#include "engine/ExportController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TempoMapController.h"
+#include "ui/MainComponent.h"
 #include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -358,6 +362,282 @@ void runM2SelfTests(AudioSession& session,
         controller.undo();
         const int undone = track != nullptr ? track->pluginList.size() : -1;
         check("Effects_StockChainOneUndo", countOk && undone == before);
+    }
+
+    // M2e: automation targets, modes, clear and undo, and beat stability across tempo.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Automation Test");
+        if (track != nullptr)
+            session.getPluginHostManager().insertBuiltInOnTrack(*track, te::ReverbPlugin::xmlTypeName);
+
+        AutomationController automation(edit);
+        auto parameters = track != nullptr ? AutomationController::collectParameters(*track)
+                                           : std::vector<AutomationController::ParameterRef>{};
+
+        bool hasVolume = false;
+        bool hasPan = false;
+        bool hasPlugin = false;
+        AutomationController::ParameterRef* volumeRef = nullptr;
+        for (auto& ref : parameters) {
+            hasVolume = hasVolume || ref.isVolume;
+            hasPan = hasPan || ref.isPan;
+            hasPlugin = hasPlugin || ref.isPluginParameter;
+            if (ref.isVolume)
+                volumeRef = &ref;
+        }
+
+        check("Automation_PanAndPluginParamExposed", hasVolume && hasPan && hasPlugin);
+
+        if (volumeRef != nullptr && volumeRef->parameter != nullptr) {
+            auto& volume = *volumeRef->parameter;
+            volume.getCurve().clear(&edit.getUndoManager());
+
+            const bool addedA = automation.addPoint(volume, 1.0, 0.25f);
+            const bool addedB = automation.addPoint(volume, 3.0, 0.75f);
+            const auto points = automation.getPoints(volume);
+
+            const auto modeBefore = automation.getMode();
+            automation.setMode(AutomationController::Mode::latch);
+            const bool latchWriting = edit.getAutomationRecordManager().isWritingAutomation();
+            automation.setMode(AutomationController::Mode::read);
+            const bool readStopsWriting = !edit.getAutomationRecordManager().isWritingAutomation();
+            automation.setMode(modeBefore);
+
+            const bool clearOk = automation.clear(volume);
+            const bool cleared = volume.getCurve().getNumPoints() == 0;
+            edit.undo();
+            const bool clearUndone = volume.getCurve().getNumPoints() == points.size();
+
+            check("Automation_ModesAndClearUndo",
+                  addedA && addedB && points.size() == 2 && latchWriting && readStopsWriting
+                      && clearOk && cleared && clearUndone);
+        } else {
+            check("Automation_ModesAndClearUndo", false);
+        }
+
+        if (volumeRef != nullptr && volumeRef->parameter != nullptr) {
+            auto& volume = *volumeRef->parameter;
+            volume.getCurve().clear(&edit.getUndoManager());
+            automation.addPoint(volume, 1.0, 0.2f);
+            automation.addPoint(volume, 3.0, 0.8f);
+
+            const auto beforePoints = automation.getPoints(volume);
+            const auto beforeTime1 = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(1.0));
+
+            auto args = juce::var(new juce::DynamicObject());
+            args.getDynamicObject()->setProperty("index", 0);
+            args.getDynamicObject()->setProperty("bpm", 60.0);
+            const auto tempoResult = TempoMapController::applyCommand(edit, "kantus.tempo.setBpm", args);
+
+            const auto afterPoints = automation.getPoints(volume);
+            const auto afterTime1 = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(1.0));
+
+            check("Automation_StaysOnBeatsAcrossTempo",
+                  tempoResult.ok && beforePoints.size() == 2 && afterPoints.size() == 2
+                      && std::abs(afterPoints[0].beat - 1.0) < 1.0e-3
+                      && std::abs(afterPoints[1].beat - 3.0) < 1.0e-3
+                      && afterTime1 > beforeTime1);
+        } else {
+            check("Automation_StaysOnBeatsAcrossTempo", false);
+        }
+    }
+
+    // M2f: delivery formats, loudness normalise, stems, MIDI and drag and drop.
+    {
+        auto& edit = session.getEdit();
+        ExportController exporter(edit);
+        const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                         te::TimePosition::fromSeconds(1.0));
+
+        ExportSettings wavSettings;
+        wavSettings.range = range;
+        wavSettings.bitDepth = 24;
+
+        const auto wavFile = testRoot.getChildFile("M2Export.wav");
+        const auto wav = exporter.exportTo(wavFile, wavSettings);
+        const auto wavMeasured = analysis::measureFile(wavFile);
+
+        ExportSettings aiffSettings = wavSettings;
+        aiffSettings.format = ExportSettings::Format::aiff;
+        const auto aiffFile = testRoot.getChildFile("M2Export.aiff");
+        const auto aiff = exporter.exportTo(aiffFile, aiffSettings);
+        const auto aiffMeasured = analysis::measureFile(aiffFile);
+
+        ExportSettings flacSettings = wavSettings;
+        flacSettings.format = ExportSettings::Format::flac;
+        const auto flacFile = testRoot.getChildFile("M2Export.flac");
+        const auto flac = exporter.exportTo(flacFile, flacSettings);
+        const auto flacMeasured = analysis::measureFile(flacFile);
+
+        check("Export_FormatsWriteReadableFiles",
+              wav.success && wavMeasured.ok && aiff.success && aiffMeasured.ok
+                  && flac.success && flacMeasured.ok);
+
+        ExportSettings mp3Settings = wavSettings;
+        mp3Settings.format = ExportSettings::Format::mp3;
+        mp3Settings.mp3BitrateKbps = 192;
+        const auto mp3File = testRoot.getChildFile("M2Export.mp3");
+        const auto mp3 = exporter.exportTo(mp3File, mp3Settings);
+        const auto mp3Measured = analysis::measureFile(mp3File);
+        check("Export_Mp3WritesReadableFile",
+              mp3.success && mp3File.existsAsFile() && mp3File.getSize() > 1000
+                  && mp3Measured.ok);
+    }
+
+    {
+        auto& edit = session.getEdit();
+        ExportController exporter(edit);
+        const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                         te::TimePosition::fromSeconds(1.5));
+
+        ExportSettings settings;
+        settings.range = range;
+        settings.loudnessTargetLufs = -20.0;
+        settings.peakCeilingDb = -1.0;
+        settings.bitDepth = 24;
+
+        const auto file = testRoot.getChildFile("M2LoudnessExport.wav");
+        const auto exported = exporter.exportTo(file, settings);
+        const auto measured = analysis::measureFile(file);
+
+        check("Export_LoudnessNormalizeHitsTarget",
+              exported.success && measured.ok
+                  && std::abs(measured.metrics.integratedLufs + 20.0) < 1.5
+                  && measured.metrics.truePeakDb <= -1.0 + 0.5);
+    }
+
+    {
+        auto& edit = session.getEdit();
+        ExportController exporter(edit);
+        const auto stemsFolder = testRoot.getChildFile("M2Stems");
+        stemsFolder.createDirectory();
+
+        ExportSettings settings;
+        settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                       te::TimePosition::fromSeconds(0.5));
+        settings.format = ExportSettings::Format::wav;
+        settings.bitDepth = 24;
+
+        const auto stems = exporter.exportStems(stemsFolder, settings);
+        const auto files = stemsFolder.findChildFiles(juce::File::findFiles, false, "*.wav");
+
+        check("Export_StemsOneFilePerTrack",
+              stems.success && files.size() >= 1 && files.size() == static_cast<int>(stems.files.size()));
+    }
+
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+
+        auto* midiTrack = controller.addMidiTrack("M2 MIDI Source");
+        if (midiTrack != nullptr) {
+            const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            auto clip = midiTrack->insertMIDIClip("Notes",
+                                                  te::TimeRange(start, end),
+                                                  nullptr);
+            if (clip != nullptr) {
+                clip->getSequence().removeAllNotes(nullptr);
+                clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                            te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+                clip->getSequence().addNote(64, te::BeatPosition::fromBeats(1.0),
+                                            te::BeatDuration::fromBeats(1.0), 96, 0, nullptr);
+                clip->getSequence().addNote(67, te::BeatPosition::fromBeats(2.0),
+                                            te::BeatDuration::fromBeats(1.0), 92, 0, nullptr);
+            }
+
+            ExportController exporter(edit);
+            const auto midiFile = testRoot.getChildFile("M2RoundTrip.mid");
+            const auto midiRange = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                                 te::TimePosition::fromSeconds(5.0));
+            const auto exported = exporter.exportMidi(midiFile, midiRange, midiTrack->itemID);
+
+            auto* importedTrack = controller.addMidiTrack("M2 MIDI Imported");
+            juce::String importError;
+            const auto imported = importedTrack != nullptr
+                                      && ExportController::importMidi(edit, *importedTrack, midiFile, 0.0,
+                                                                      &importError);
+
+            int noteCount = 0;
+            bool pitchesMatch = true;
+            if (importedTrack != nullptr) {
+                for (auto* importedClip : importedTrack->getClips()) {
+                    if (auto* midiClip = dynamic_cast<te::MidiClip*>(importedClip)) {
+                        const auto& sequence = midiClip->getSequence();
+                        noteCount = sequence.getNumNotes();
+                        if (noteCount == 3) {
+                            pitchesMatch = sequence.getNote(0)->getNoteNumber() == 60
+                                           && sequence.getNote(1)->getNoteNumber() == 64
+                                           && sequence.getNote(2)->getNoteNumber() == 67;
+                        }
+                    }
+                }
+            }
+
+            check("Midi_ImportExportRoundTrip",
+                  exported && imported && noteCount == 3 && pitchesMatch);
+        } else {
+            check("Midi_ImportExportRoundTrip", false);
+        }
+    }
+
+    // Drag and drop anywhere in the window.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+
+        const auto audioFile = testRoot.getChildFile("M2DropAudio.wav");
+        auto tone = makeSine(330.0, 0.2, 1.0);
+        const bool toneOk = writeSignalWav(audioFile, tone);
+
+        juce::File midiFile = testRoot.getChildFile("M2DropMidi.mid");
+        {
+            juce::MidiFile midi;
+            juce::MidiMessageSequence sequence;
+            sequence.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0.0);
+            sequence.addEvent(juce::MidiMessage::noteOff(1, 60), 0.5);
+            sequence.addEvent(juce::MidiMessage::noteOn(1, 67, (juce::uint8)90), 1.0);
+            sequence.addEvent(juce::MidiMessage::noteOff(1, 67), 1.5);
+            midi.addTrack(sequence);
+            midi.setTicksPerQuarterNote(960);
+            juce::FileOutputStream out(midiFile);
+            if (out.openedOk())
+                midi.writeTo(out);
+        }
+
+        const int audioTracksBefore = te::getAudioTracks(session.getEdit()).size();
+        if (toneOk)
+            view.filesDropped({ audioFile.getFullPathName() }, 420, 320);
+
+        const int audioTracksAfter = te::getAudioTracks(session.getEdit()).size();
+        bool foundAudioClip = false;
+        for (auto* track : te::getAudioTracks(session.getEdit())) {
+            for (auto* clip : track->getClips())
+                if (dynamic_cast<te::WaveAudioClip*>(clip) != nullptr
+                    && clip->getName().containsIgnoreCase("M2DropAudio"))
+                    foundAudioClip = true;
+        }
+
+        const int beforeMidi = te::getAudioTracks(session.getEdit()).size();
+        if (midiFile.existsAsFile())
+            view.filesDropped({ midiFile.getFullPathName() }, 500, 340);
+        const int afterMidi = te::getAudioTracks(session.getEdit()).size();
+
+        bool foundMidiClip = false;
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            for (auto* clip : track->getClips())
+                if (dynamic_cast<te::MidiClip*>(clip) != nullptr
+                    && clip->getName().containsIgnoreCase("M2DropMidi"))
+                    foundMidiClip = true;
+
+        check("Drop_AudioAndMidiFilesImportWhereDropped",
+              toneOk && !view.isInterestedInFileDrag({ "readme.txt" })
+                  && foundAudioClip && foundMidiClip
+                  && (audioTracksAfter >= audioTracksBefore || foundAudioClip)
+                  && (afterMidi >= beforeMidi || foundMidiClip));
     }
 }
 

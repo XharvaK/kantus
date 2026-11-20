@@ -9,6 +9,7 @@
 #include "engine/LibraryCatalog.h"
 #include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
+#include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
@@ -809,6 +810,43 @@ void MainComponent::setupCommands()
          },
          requireArrange,
          [this] { return arrangeView != nullptr && arrangeView->isAutomationVisible(); });
+    bind("kantus.automation.showLane", [this] {
+        if (arrangeView != nullptr)
+            arrangeView->setAutomationVisible(!arrangeView->isAutomationVisible());
+    }, requireArrange);
+    bind("kantus.automation.addPoint", [this] {
+        if (auto* track = getSelectedTrack()) {
+            AutomationController automation(session.getEdit());
+            if (auto* volume = track->getVolumePlugin(); volume != nullptr && volume->volParam != nullptr) {
+                const auto position = session.getEdit().getTransport().getPosition();
+                const double beat = te::toBeats(position, session.getEdit().tempoSequence).inBeats();
+                automation.addPoint(*volume->volParam, beat,
+                                    volume->volParam->getCurrentNormalisedValue());
+                if (arrangeView != nullptr)
+                    arrangeView->repaint();
+            }
+        }
+    }, requireArrange);
+    bind("kantus.automation.clear", [this] {
+        if (auto* track = getSelectedTrack()) {
+            AutomationController automation(session.getEdit());
+            automation.clearAll(*track);
+            if (arrangeView != nullptr)
+                arrangeView->repaint();
+        }
+    }, requireArrange);
+    bind("kantus.automation.setMode", [this] {
+        AutomationController automation(session.getEdit());
+        const auto current = automation.getMode();
+        AutomationController::Mode next = AutomationController::Mode::read;
+        switch (current) {
+            case AutomationController::Mode::read: next = AutomationController::Mode::touch; break;
+            case AutomationController::Mode::touch: next = AutomationController::Mode::latch; break;
+            case AutomationController::Mode::latch: next = AutomationController::Mode::write; break;
+            case AutomationController::Mode::write: next = AutomationController::Mode::read; break;
+        }
+        automation.setMode(next);
+    });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });
     bind("kantus.view.clearLibrarySearch", [this] {
         librarySearch.clear();
@@ -2787,6 +2825,72 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
                                norma::core::radius::sm,
                                norma::core::focus::width);
     }
+
+    if (fileDropActive && arrangeView != nullptr) {
+        const auto dropArea = arrangeView->getBounds().toFloat().reduced(2.0f);
+        g.setColour(NormaLookAndFeel::colour(t.state_hover));
+        g.fillRoundedRectangle(dropArea, norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+        g.drawRoundedRectangle(dropArea, norma::core::radius::sm, norma::core::focus::width);
+        g.setFont(laf.makeFont(norma::core::text::strong));
+        g.drawFittedText("Drop audio or MIDI to import",
+                         arrangeView->getBounds().reduced(px(norma::core::space::s12)),
+                         juce::Justification::centred,
+                         1);
+    }
+}
+
+bool MainComponent::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    for (const auto& path : files) {
+        const auto ext = juce::File(path).getFileExtension().toLowerCase();
+        if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
+            || ext == ".mp3" || ext == ".ogg" || ext == ".oga" || ext == ".opus"
+            || ext == ".caf" || ext == ".w64" || ext == ".mid" || ext == ".midi")
+            return true;
+    }
+    return false;
+}
+
+void MainComponent::fileDragEnter(const juce::StringArray&, int, int)
+{
+    fileDropActive = true;
+    repaint();
+}
+
+void MainComponent::fileDragExit(const juce::StringArray&)
+{
+    fileDropActive = false;
+    repaint();
+}
+
+void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
+{
+    fileDropActive = false;
+    repaint();
+
+    if (arrangeView == nullptr || !isInterestedInFileDrag(files))
+        return;
+
+    const auto local = juce::Point<int>(x, y);
+    juce::Point<int> dropPoint;
+
+    if (arrangeBounds.contains(local)) {
+        dropPoint = arrangeView->getLocalPoint(this, local);
+    } else {
+        // Dropped on the mixer, inspector, library or transport: use the playhead
+        // position on the first visible lane so the musical position still lands
+        // where the user was working.
+        const auto canvas = arrangeView->getTimelineCanvasBounds();
+        const double playheadBeat = te::toBeats(session.getEdit().getTransport().getPosition(),
+                                                session.getEdit().tempoSequence).inBeats();
+        const int xInCanvas = juce::roundToInt(arrangeView->getBeatXInCanvas(playheadBeat));
+        dropPoint = { juce::jlimit(canvas.getX(), canvas.getRight(), xInCanvas),
+                      canvas.getY() + juce::roundToInt(norma::core::space::s16) };
+    }
+
+    if (arrangeView->handleFileDrop(files, dropPoint) > 0)
+        refreshAfterCommand();
 }
 
 void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area)

@@ -1,6 +1,7 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
 #include "engine/CycleController.h"
+#include "engine/ExportController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
@@ -313,6 +314,84 @@ void ArrangeTimelineComponent::setSelectedTrackIndex(int index)
         headerHost.repaint();
         repaint();
     }
+}
+
+int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis)
+{
+    if (edit == nullptr || controller == nullptr || files.isEmpty())
+        return 0;
+
+    auto isAudio = [](const juce::File& file) {
+        const auto ext = file.getFileExtension().toLowerCase();
+        return ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
+               || ext == ".mp3" || ext == ".ogg" || ext == ".oga" || ext == ".opus"
+               || ext == ".caf" || ext == ".w64";
+    };
+    auto isMidi = [](const juce::File& file) {
+        const auto ext = file.getFileExtension().toLowerCase();
+        return ext == ".mid" || ext == ".midi";
+    };
+
+    const DisplayRow* row = findRowAtTimelineY(positionInThis.y);
+    te::Track* rowTrack = (row != nullptr && row->trackId.isValid())
+                              ? te::findTrackForID(*edit, row->trackId)
+                              : nullptr;
+
+    const double dropBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(positionInThis.x))));
+
+    int accepted = 0;
+    bool firstFile = true;
+    juce::String lastTransaction;
+
+    for (const auto& path : files) {
+        const juce::File file(path);
+        if (!file.existsAsFile())
+            continue;
+
+        te::AudioTrack* audioTarget = nullptr;
+        te::Track* candidate = firstFile ? rowTrack : nullptr;
+        if (auto* audio = dynamic_cast<te::AudioTrack*>(candidate))
+            audioTarget = audio;
+
+        if (isAudio(file)) {
+            if (audioTarget == nullptr || ProjectController::isMidiTrack(*audioTarget)) {
+                audioTarget = controller->addAudioTrack(file.getFileNameWithoutExtension());
+                lastTransaction = "Import Audio";
+            }
+
+            if (audioTarget != nullptr && controller->importAudioFile(*audioTarget, file, dropBeat) != nullptr)
+                ++accepted;
+        } else if (isMidi(file)) {
+            auto* midiTarget = audioTarget;
+            if (midiTarget == nullptr || !ProjectController::isMidiTrack(*midiTarget)) {
+                midiTarget = controller->addMidiTrack(file.getFileNameWithoutExtension());
+                lastTransaction = "Import MIDI";
+            }
+
+            juce::String error;
+            if (midiTarget != nullptr
+                && ExportController::importMidi(*edit, *midiTarget, file, dropBeat, &error))
+                ++accepted;
+        }
+
+        firstFile = false;
+    }
+
+    if (accepted > 0) {
+        rebuildRows();
+        refreshFromEdit();
+        if (onEditChanged)
+            onEditChanged();
+        if (onTrackSelected && rowTrack != nullptr) {
+            const auto tracks = te::getAudioTracks(*edit);
+            if (tracks.indexOf(dynamic_cast<te::AudioTrack*>(rowTrack)) >= 0)
+                onTrackSelected(tracks.indexOf(dynamic_cast<te::AudioTrack*>(rowTrack)));
+        }
+        repaint();
+    }
+
+    juce::ignoreUnused(lastTransaction);
+    return accepted;
 }
 
 void ArrangeTimelineComponent::setAutomationVisible(bool visible)

@@ -64,6 +64,10 @@ public:
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
 
+    /** Drops audio or MIDI files at a point in this component, creating tracks when the target does not fit.
+        Returns the number of files accepted. */
+    int handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis);
+
     void setSecondaryTool(SecondaryTool tool);
     SecondaryTool getSecondaryTool() const noexcept { return secondaryTool; }
 

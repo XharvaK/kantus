@@ -197,6 +197,8 @@ public:
 
     // Clip clipboard & Logic editing ops (all undoable)
     void splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips);
+    /** Inserts an audio file as a clip at a beat position, one undo step. */
+    te::Clip* importAudioFile(te::AudioTrack& track, const juce::File& file, double startBeat);
     te::Clip* duplicateClip(te::Clip& clip);
     void setClipFades(te::AudioClipBase& clip, double fadeInSec, double fadeOutSec);
     void setClipLooping(te::Clip& clip, bool enabled, te::TimeDuration totalLength);

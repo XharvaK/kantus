@@ -1,4 +1,5 @@
 #include "engine/TempoMapController.h"
+#include "engine/AutomationController.h"
 
 #include "engine/TempoGrid.h"
 
@@ -835,6 +836,10 @@ TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
     };
 
     TempoMapController controller(edit);
+
+    // Automation curves are time based in the engine. Keep their musical
+    // positions stable across any tempo or signature edit made through here.
+    AutomationController::TempoGuard automationTempoGuard(edit);
 
     auto require = [&](const juce::String& name) -> std::optional<Result> {
         if (args.getProperty(name, juce::var()).isVoid())

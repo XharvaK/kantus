@@ -1,0 +1,103 @@
+#pragma once
+
+#include "engine/AudioAnalysis.h"
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <functional>
+#include <optional>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/** Delivery settings for one bounce. */
+struct ExportSettings {
+    enum class Format {
+        wav,
+        aiff,
+        flac,
+        mp3
+    };
+
+    Format format = Format::wav;
+    int bitDepth = 24;
+    int mp3BitrateKbps = 320;
+    /** 0 means the project sample rate. */
+    double sampleRate = 0.0;
+    std::optional<te::TimeRange> range;
+
+    bool normalizePeak = false;
+    double peakCeilingDb = -1.0;
+    std::optional<double> loudnessTargetLufs;
+    bool dither = false;
+
+    bool stems = false;
+    bool includeMaster = true;
+};
+
+struct ExportOutcome {
+    bool success = false;
+    juce::String error;
+    std::vector<juce::File> files;
+    bool measured = false;
+    analysis::LoudnessMetrics metrics;
+};
+
+/** Renders, measures and writes delivery files. All methods are blocking; call from a worker thread. */
+class ExportController final {
+public:
+    explicit ExportController(te::Edit& editToUse);
+
+    static juce::String formatExtension(ExportSettings::Format);
+    static juce::String formatName(ExportSettings::Format);
+
+    /** Exports one file. For stems, pass a folder path as destination. */
+    ExportOutcome exportTo(const juce::File& destination,
+                           const ExportSettings& settings,
+                           const std::function<void(float)>& progress = {});
+
+    /** One file per audio track inside the folder, before master plugins. */
+    ExportOutcome exportStems(const juce::File& folder,
+                              const ExportSettings& settings,
+                              const std::function<void(float)>& progress = {});
+
+    /** Writes a standard MIDI file for the range, or for one track when onlyTrack is set. */
+    bool exportMidi(const juce::File& destination,
+                    std::optional<te::TimeRange> range = std::nullopt,
+                    te::EditItemID onlyTrack = {},
+                    juce::String* error = nullptr);
+
+    /** Imports a MIDI file on a track at a beat position, one undo step. */
+    static bool importMidi(te::Edit& edit,
+                           te::AudioTrack& track,
+                           const juce::File& source,
+                           double startBeat,
+                           juce::String* error = nullptr);
+
+    /** Whole song, or the cycle range when cycle is on. */
+    te::TimeRange resolveRange(const std::optional<te::TimeRange>& requested) const;
+
+private:
+    bool renderRange(const te::TimeRange& range,
+                     const juce::Array<te::Track*>& tracks,
+                     bool includeMasterPlugins,
+                     double sampleRate,
+                     const juce::File& destination,
+                     juce::String* error) const;
+
+    bool prepareBuffer(juce::AudioBuffer<float>& buffer,
+                       double sampleRate,
+                       const ExportSettings& settings) const;
+
+    ExportOutcome writeSingle(const juce::File& destination,
+                              const juce::AudioBuffer<float>& buffer,
+                              double sampleRate,
+                              const ExportSettings& settings);
+
+    te::Edit& edit;
+};
+
+} // namespace kantus
