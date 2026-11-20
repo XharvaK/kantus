@@ -16,6 +16,7 @@
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
+#include "ui/MasteringWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/DrummerEditorView.h"
 #include "engine/PunchController.h"
@@ -1071,6 +1072,35 @@ void MainComponent::setupCommands()
         essentialsWindow->setResizable(true, false);
         essentialsWindow->setVisible(true);
         enableDarkTitleBarOnWindow(*essentialsWindow);
+    });
+    bind("kantus.mix.masteringAssistant", [this] {
+        if (headlessDialogMode) {
+            noteDialogRequest("masteringAssistant");
+            return;
+        }
+
+        if (masteringWindow != nullptr) {
+            masteringWindow->toFront(true);
+            return;
+        }
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        auto* content = new MasteringWindow(session, laf, [safeThis] {
+            if (safeThis != nullptr)
+                safeThis->refreshAfterCommand();
+        });
+        content->setLookAndFeel(&laf);
+
+        masteringWindow = std::make_unique<InfoDialogWindow>(
+            "Mastering Assistant",
+            NormaLookAndFeel::colour(laf.theme().surface_chrome),
+            [this] { masteringWindow.reset(); });
+        masteringWindow->setLookAndFeel(&laf);
+        masteringWindow->setContentOwned(content, true);
+        masteringWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+        masteringWindow->setResizable(false, false);
+        masteringWindow->setVisible(true);
+        enableDarkTitleBarOnWindow(*masteringWindow);
     });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
         librarySearch.clear();

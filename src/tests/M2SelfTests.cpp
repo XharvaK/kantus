@@ -994,6 +994,17 @@ void runM2SelfTests(AudioSession& session,
         check("Drummer_EditorBuildsHeadless",
               invoked && view.hasDialogRequest("drummerEditor"));
     }
+
+    // M4d: the mastering assistant window asks for analysis before it writes.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        view.clearDialogRequests();
+        const bool invoked = view.getCommandRegistry().invoke("kantus.mix.masteringAssistant");
+        check("Mastering_EditorBuildsHeadless",
+              invoked && view.hasDialogRequest("masteringAssistant"));
+    }
 }
 
 } // namespace kantus::tests

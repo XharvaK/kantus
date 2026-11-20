@@ -451,6 +451,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Open or close the instrument tuner."));
     add(makeCommand("kantus.help.essentials", "Kantus Essentials...", "Help",
                     "Open the free plugin pack page and the install script."));
+    add(makeCommand("kantus.mix.masteringAssistant", "Mastering Assistant...", "Mix",
+                    "Measure, preview and apply a modest mastering plan."));
 
     // Automation
     add(makeCommand("kantus.automation.showLane", "Show Automation Lane", "Automation",
