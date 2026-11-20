@@ -124,6 +124,8 @@ target_sources(Kantus
         src/engine/MasteringAssistant.cpp
         src/engine/FreezeController.h
         src/engine/FreezeController.cpp
+        src/engine/FlexController.h
+        src/engine/FlexController.cpp
         src/engine/StemSeparation.h
         src/engine/StemSeparation.cpp
         src/engine/Mp3Encoder.h

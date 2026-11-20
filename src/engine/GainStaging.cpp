@@ -20,7 +20,7 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
                                                 double targetPeakDb,
                                                 double ceilingDb)
 {
-    const auto file = clip.getOriginalFile();
+    auto file = juce::File(clip.state.getProperty(juce::Identifier("kantusSourceFile")).toString()); if (!file.existsAsFile()) file = clip.getOriginalFile();
     if (!file.existsAsFile()) {
         ClipNormalizeResult result;
         result.error = "Source file not found";

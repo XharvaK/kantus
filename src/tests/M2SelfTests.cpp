@@ -7,6 +7,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
+#include "engine/FlexController.h"
 #include "engine/GainStaging.h"
 #include "engine/MarkerController.h"
 #include "engine/MasteringAssistant.h"
@@ -900,6 +901,51 @@ void runM2SelfTests(AudioSession& session,
         } else {
             check("Master_ApplyThenUndoRestoresChain", false);
         }
+    }
+
+    // M4a: Flex modes, transient detection, warp markers and tempo following.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Flex Test");
+        const auto wav = testRoot.getChildFile("M2FlexSource.wav");
+
+        juce::AudioBuffer<float> audio(2, static_cast<int>(kTestSampleRate * 2.0));
+        audio.clear();
+        for (int ch = 0; ch < 2; ++ch) {
+            for (int i = 0; i < static_cast<int>(kTestSampleRate * 0.2); ++i) {
+                const float sample = 0.4f * std::sin(juce::MathConstants<float>::twoPi
+                                                     * 220.0f * static_cast<float>(i)
+                                                     / static_cast<float>(kTestSampleRate));
+                audio.setSample(ch, i + static_cast<int>(kTestSampleRate * 0.2), sample);
+                audio.setSample(ch, i + static_cast<int>(kTestSampleRate * 1.2), sample);
+            }
+        }
+        writeSignalWav(wav, audio);
+
+        auto* clip = track != nullptr ? controller.importAudioFile(*track, wav, 0.0) : nullptr;
+        auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+
+        bool modeOk = false;
+        std::vector<FlexController::Transient> transients;
+        int markers = 0;
+        bool tempoFollows = false;
+        if (wave != nullptr) {
+            modeOk = FlexController::setMode(*wave, FlexController::Mode::polyphonic)
+                     && FlexController::getMode(*wave) == FlexController::Mode::polyphonic;
+            transients = FlexController::detectTransients(*wave);
+            markers = FlexController::quantize(*wave, 1.0, false, 0.0);
+            FlexController::setAutoTempo(*wave, true);
+            tempoFollows = wave->getAutoTempo();
+        }
+
+        check("Flex_ModeTransientsAndQuantize",
+              wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2);
+        if (!(wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2))
+
+        if (!(wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2))
+                        static_cast<int>(wave != nullptr), static_cast<int>(modeOk),
+        check("Flex_FollowsTempo", tempoFollows);
     }
 }
 

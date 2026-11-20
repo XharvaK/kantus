@@ -1729,6 +1729,9 @@ te::Clip* ProjectController::importAudioFile(te::AudioTrack& track, const juce::
     if (clip == nullptr)
         return nullptr;
 
+    clip->state.setProperty(juce::Identifier("kantusSourceFile"), file.getFullPathName(),
+                            &edit->getUndoManager());
+
     return clip.get();
 }
 
