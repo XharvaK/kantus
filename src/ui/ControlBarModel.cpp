@@ -63,7 +63,6 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "replace", "Replace", G::modes, unscaled(s48 + s16), 3, false, false },
         { "punch", "Autopunch", G::modes, unscaled(s48 + s8), 3, false, false },
         { "lowLatency", "Low Latency Mode", G::modes, ctrl, 4, false, false },
-        { "solo", "Solo", G::modes, ctrl, 2, true, false },
         { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
         { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
         { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 2.0f), 5, true, true },

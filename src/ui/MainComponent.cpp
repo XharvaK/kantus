@@ -922,7 +922,6 @@ void MainComponent::setupControls()
     configureButton(replaceBtn, "Replace recording over the overlapped part of a region");
     configureButton(punchBtn, "Autopunch: record only inside the punch locators (independent of cycle)");
     configureButton(countInBtn, "Count-in before recording. Click for values, Shift-K toggles.");
-    configureButton(soloBtn, "Solo the selected track (S)");
 
     playBtn.setActiveIcon(KantusIcon::pause);
     playBtn.setActiveColors(d.meterSafe, t.solid_onFill);
@@ -966,18 +965,16 @@ void MainComponent::setupControls()
         syncFromSession();
     };
 
-    for (auto* btn : { &replaceBtn, &punchBtn, &countInBtn, &soloBtn }) {
+    for (auto* btn : { &replaceBtn, &punchBtn, &countInBtn }) {
         btn->setClickingTogglesState(false);
         btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
     }
-    soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
-    soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
 
     // Right-click anywhere on the bar, buttons included, opens the Customize menu as in Logic.
     for (juce::Component* c : std::initializer_list<juce::Component*> {
              &libraryBtn, &inspectorBtn, &mixerBtn, &editorBtn, &rewindBtn, &forwardBtn, &playBtn, &stopBtn,
-             &recordBtn, &cycleBtn, &lowLatencyBtn, &replaceBtn, &punchBtn, &countInBtn, &soloBtn,
+             &recordBtn, &cycleBtn, &lowLatencyBtn, &replaceBtn, &punchBtn, &countInBtn,
              &masterVolumeSlider, &listEditorsBtn })
         c->addMouseListener(this, false);
 
@@ -1026,10 +1023,6 @@ void MainComponent::setupControls()
                                                               juce::var(obj.release()));
                                safeThis->syncFromSession();
                            });
-    };
-    soloBtn.onClick = [this] {
-        commandRegistry.invoke("kantus.track.toggleSolo");
-        syncFromSession();
     };
 
     masterVolumeSlider.setRange(0.0, 1.0, 0.001);
@@ -1979,9 +1972,6 @@ void MainComponent::syncFromSession()
                                                  : juce::String(countIn.beats) + (countIn.beats == 1 ? " beat" : " beats"));
     countInBtn.setTooltip("Count-in: " + countInState + ". Click for values, Shift-K toggles.");
 
-    const auto* selected = getSelectedTrack();
-    soloBtn.setToggleState(selected != nullptr && selected->isSolo(false), juce::dontSendNotification);
-
     if (auto masterVol = session.getEdit().getMasterVolumePlugin()) {
         if (!masterVolumeSlider.isMouseButtonDown())
             masterVolumeSlider.setValue(masterVol->getSliderPos(), juce::dontSendNotification);
@@ -2492,7 +2482,6 @@ void MainComponent::resized()
     placeButton(replaceBtn, "replace");
     placeButton(punchBtn, "punch");
     placeButton(lowLatencyBtn, "lowLatency");
-    placeButton(soloBtn, "solo");
     placeButton(countInBtn, "countIn");
     placeButton(clickBtn, "metronome");
     placeButton(masterVolumeSlider, "masterVolume");
@@ -2629,7 +2618,7 @@ void MainComponent::resized()
     for (auto* btn : std::initializer_list<juce::Component*> {
              &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
              &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
-             &replaceBtn, &punchBtn, &lowLatencyBtn, &soloBtn, &countInBtn, &clickBtn,
+             &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn,
              &masterVolumeSlider, &listEditorsBtn })
         btn->setExplicitFocusOrder(focusOrder++);
 
@@ -2988,7 +2977,7 @@ void MainComponent::applyControlBarSegments()
         { "library", &libraryBtn }, { "inspector", &inspectorBtn }, { "editor", &editorBtn }, { "mixer", &mixerBtn },
         { "rewind", &rewindBtn }, { "forward", &forwardBtn }, { "stop", &stopBtn }, { "play", &playBtn },
         { "record", &recordBtn }, { "cycle", &cycleBtn }, { "replace", &replaceBtn }, { "punch", &punchBtn },
-        { "lowLatency", &lowLatencyBtn }, { "solo", &soloBtn }, { "countIn", &countInBtn },
+        { "lowLatency", &lowLatencyBtn }, { "countIn", &countInBtn },
         { "metronome", &clickBtn }, { "masterVolume", &masterVolumeSlider }, { "listEditors", &listEditorsBtn }
     };
 

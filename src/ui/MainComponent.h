@@ -223,7 +223,6 @@ private:
     juce::TextButton replaceBtn { "Replace" };
     juce::TextButton punchBtn { "Punch" };
     juce::TextButton countInBtn { "1234" };
-    juce::TextButton soloBtn { "S" };
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     std::vector<ControlBarModel::Slot> controlBarSlots;

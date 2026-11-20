@@ -506,7 +506,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const auto layout = ControlBarModel::layout(barBounds.getWidth(), barBounds.getHeight());
 
         bool requiredVisible = true;
-        for (const auto* id : { "rewind", "forward", "play", "record", "cycle", "solo", "countIn", "metronome" }) {
+        for (const auto* id : { "rewind", "forward", "play", "record", "cycle", "countIn", "metronome" }) {
             const auto* slot = layout.find(id);
             requiredVisible = requiredVisible && slot != nullptr && slot->visible && !slot->bounds.isEmpty();
         }
@@ -526,7 +526,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
         bool insideBar = true;
         for (const auto* id : { "library", "inspector", "mixer", "editor",
                                 "rewind", "play", "stop", "record", "cycle",
-                                "forward", "solo", "countIn", "metronome", "listEditors" }) {
+                                "forward", "countIn", "metronome", "listEditors" }) {
             const auto bounds = view.getControlBarItemBounds(id);
             insideBar = insideBar && !bounds.isEmpty() && barBounds.contains(bounds);
         }
@@ -537,11 +537,8 @@ void runRecordArrangeSelfTests(AudioSession& session,
         bool wideShowsExtras = false;
         {
             const auto wide = ControlBarModel::layout(1440, barBounds.getHeight());
-            const auto* solo = wide.find("solo");
             const auto* master = wide.find("masterVolume");
-            wideShowsExtras = solo != nullptr && solo->visible
-                              && master != nullptr && master->visible
-                              && wide.fits;
+            wideShowsExtras = master != nullptr && master->visible && wide.fits;
         }
 
         check("ControlBar_FitsAt1024",
