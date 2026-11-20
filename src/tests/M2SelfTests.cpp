@@ -12,6 +12,7 @@
 #include "engine/GainStaging.h"
 #include "engine/MarkerController.h"
 #include "engine/MasteringAssistant.h"
+#include "engine/MelodyneSupport.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -970,6 +971,15 @@ void runM2SelfTests(AudioSession& session,
         }
 
         check("Chord_AddEditRemove", added && edited && removed);
+    }
+
+    // M4b: Melodyne hosting scaffold, honest about the ARA build flag.
+    {
+        const auto status = MelodyneSupport::probe(session.getPluginHostManager());
+        check("Melodyne_ScaffoldReportsStatus",
+              !status.araAvailable && !status.araCompiled
+                  && status.reason.containsIgnoreCase("ARA")
+                  && MelodyneSupport::fallbackInstructions().containsIgnoreCase("Melodyne"));
     }
 }
 

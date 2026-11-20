@@ -12,6 +12,10 @@ endif()
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
+# ARA 2 hosting is off by default. Turning it on expects the Celemony ARA SDK at
+# third_party/ARA_SDK and a Melodyne ARA build; both are a hardware pass item.
+option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" OFF)
+
 add_subdirectory(third_party/JUCE)
 add_subdirectory(third_party/tracktion_engine)
 
@@ -124,6 +128,8 @@ target_sources(Kantus
         src/engine/GainStaging.cpp
         src/engine/MasteringAssistant.h
         src/engine/MasteringAssistant.cpp
+        src/engine/MelodyneSupport.h
+        src/engine/MelodyneSupport.cpp
         src/engine/FreezeController.h
         src/engine/FreezeController.cpp
         src/engine/FlexController.h
@@ -280,6 +286,13 @@ target_compile_definitions(Kantus
 
 if(MSVC)
     target_compile_options(Kantus PRIVATE /W4 /bigobj /utf-8)
+endif()
+
+if(KANTUS_ENABLE_ARA)
+    target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=1 JUCE_PLUGINHOST_ARA=1 TRACKTION_ENABLE_ARA=1)
+    target_include_directories(Kantus PRIVATE third_party/ARA_SDK)
+else()
+    target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=0)
 endif()
 
 target_link_libraries(Kantus
