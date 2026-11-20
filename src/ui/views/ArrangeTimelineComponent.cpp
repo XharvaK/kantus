@@ -76,7 +76,6 @@ constexpr float kAutoDbPillW = kSpace48 + kSpace12;
 constexpr float kHorizontalWheelPanPx = kSpace48 * 2.0f;   // 96 px per wheel step
 
 // Opacity & signal ratios (not colors or pixel literals).
-constexpr float kAlphaBarTint = 0.03f;
 constexpr float kAlphaBarGrid = 0.24f;
 constexpr float kAlphaClipFill = 0.22f;
 constexpr float kAlphaClipFillTop = 0.30f;
@@ -2768,7 +2767,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
             if ((bar.barNumber % 2) == 0) {
                 const float x1 = beatToX(bar.startBeat);
                 const float x2 = beatToX(bar.endBeat);
-                g.setColour(NormaLookAndFeel::colour(t.solid_fill).withAlpha(kAlphaBarTint));
+                g.setColour(NormaLookAndFeel::colour(d.barShade));
                 g.fillRect(x1, static_cast<float>(timelineBounds.getY()), x2 - x1,
                            static_cast<float>(timelineBounds.getHeight()));
             }
