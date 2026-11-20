@@ -204,7 +204,7 @@ juce::Rectangle<int> ControlBarModel::Layout::fieldBounds(const juce::String& id
 
 int ControlBarModel::lcdGap(int scale)
 {
-    return px(s12, scale);
+    return px(s24, scale);
 }
 
 int ControlBarModel::idealLcdWidth(LcdMode mode, int scale)
@@ -305,6 +305,7 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
 {
     const int capsuleGap = px(s8, scale);
     const int zoneGap = px(s12, scale);
+    const int clusterGap = lcdGap(scale);
     const int centre = width / 2;
     const int ideal = idealLcdWidth(config.lcdMode, scale);
     const int minLcd = minLcdWidth(config.lcdMode, scale);
@@ -364,8 +365,8 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
     for (;;) {
         const int leftW = groupWidth(Group::viewLeft);
         const int rightW = groupWidth(Group::viewRight);
-        const int leftAvail = centre - (leftW > 0 ? leftW + zoneGap : 0) - zoneGap - groupWidth(Group::transport);
-        const int rightAvail = (width - centre) - (rightW > 0 ? rightW + zoneGap : 0) - zoneGap - groupWidth(Group::modes);
+        const int leftAvail = centre - (leftW > 0 ? leftW + zoneGap : 0) - clusterGap - groupWidth(Group::transport);
+        const int rightAvail = (width - centre) - (rightW > 0 ? rightW + zoneGap : 0) - clusterGap - groupWidth(Group::modes);
         const int maxLcd = 2 * std::min(leftAvail, rightAvail);
         if (maxLcd >= minLcd) {
             lcdWidth = std::min(ideal, maxLcd);
@@ -386,18 +387,18 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
             const int clusterStart = leftW > 0 ? leftW + zoneGap : 0;
             const int clusterEnd = width - (rightW > 0 ? rightW + zoneGap : 0);
             const int room = clusterEnd - clusterStart - groupWidth(Group::transport) - groupWidth(Group::modes)
-                             - zoneGap * 2;
+                             - clusterGap * 2;
             if (room >= minLcd) {
                 lcdWidth = std::min(ideal, room);
-                const int clusterWidth = groupWidth(Group::transport) + zoneGap * 2 + lcdWidth + groupWidth(Group::modes);
+                const int clusterWidth = groupWidth(Group::transport) + clusterGap * 2 + lcdWidth + groupWidth(Group::modes);
                 const int start = clusterStart + (clusterEnd - clusterStart - clusterWidth) / 2;
-                lcdX = start + groupWidth(Group::transport) + zoneGap;
+                lcdX = start + groupWidth(Group::transport) + clusterGap;
                 fits = true;
                 break;
             }
             if (!hideHighest(true, true)) {
                 lcdWidth = std::max(0, room);
-                lcdX = clusterStart + groupWidth(Group::transport) + zoneGap;
+                lcdX = clusterStart + groupWidth(Group::transport) + clusterGap;
                 break;
             }
         }
@@ -428,8 +429,8 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
     };
 
     int usedLeft = placeRun(Group::viewLeft, 0);
-    placeRun(Group::transport, lcdX - zoneGap - groupWidth(Group::transport));
-    const int modesEnd = placeRun(Group::modes, lcdX + lcdWidth + zoneGap);
+    placeRun(Group::transport, lcdX - clusterGap - groupWidth(Group::transport));
+    const int modesEnd = placeRun(Group::modes, lcdX + lcdWidth + clusterGap);
     placeRun(Group::viewRight, width - groupWidth(Group::viewRight));
 
     for (const auto& spec : catalog()) {
