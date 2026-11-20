@@ -202,9 +202,12 @@ std::vector<BarInfo> buildBars(const te::TempoSequence& sequence, double fromBea
 
 std::vector<BarSpan> shadedBarSpans(const te::TempoSequence& sequence, double fromBeat, double toBeat, int maxBars)
 {
-    // Placeholder until the paint code moves onto the span walk.
-    juce::ignoreUnused(sequence, fromBeat, toBeat, maxBars);
-    return {};
+    std::vector<BarSpan> spans;
+    for (const auto& bar : buildBars(sequence, fromBeat, toBeat, maxBars)) {
+        if ((bar.barNumber % 2) == 0)
+            spans.push_back({ bar.startBeat, bar.endBeat, bar.barNumber });
+    }
+    return spans;
 }
 
 double snapToBar(const te::TempoSequence& sequence, double beat)

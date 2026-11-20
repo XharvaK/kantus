@@ -288,8 +288,8 @@ private:
     void paintTrackHeaders(juce::Graphics& g);    void paintTimelineCanvas(juce::Graphics& g);
     void paintTrackLaneBackground(juce::Graphics& g,
                                   const DisplayRow& row,
-                                  juce::Rectangle<int> laneRect,
-                                  bool suppressBottomDivider);
+                                  juce::Rectangle<int> laneRect);
+    void paintTrackLaneDivider(juce::Graphics& g, juce::Rectangle<int> laneRect);
     void paintAudioClip(juce::Graphics& g,
                         te::WaveAudioClip& clip,
                         juce::Rectangle<int> laneRect,

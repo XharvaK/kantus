@@ -3547,6 +3547,19 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+    } else if (mode == "arrange34") {
+        // The default arrange demo in 3/4 from bar 1, so the bar zebra can be
+        // checked against real three beat bars.
+        TempoMapController map(session.getEdit());
+        map.setSignatureAtBeat(0.0, 3, 4);
+        session.notifySessionMutated();
+
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
     } else if (mode == "mixer") {
         showLibrary = false;
         showInspector = true;
