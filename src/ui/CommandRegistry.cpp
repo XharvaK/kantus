@@ -306,6 +306,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Generate a new performance with the same settings."));
     add(makeCommand("kantus.player.convertToMidi", "Convert Drummer to MIDI", "Track",
                     "Remove the player block and keep every note."));
+    add(makeCommand("kantus.player.editDrummer", "Edit Drummer Region...", "Track",
+                    "Open the Drummer controls for the first player region on the selected track."));
+    add(makeCommand("kantus.track.freeze", "Freeze Track", "Track",
+                    "Render the selected track to audio and bypass its plugins."));
+    add(makeCommand("kantus.track.unfreeze", "Unfreeze Track", "Track",
+                    "Restore the live clips and plugins of the selected track."));
     add(makeCommand("kantus.track.delete", "Delete Selected Track", "Track",
                     "Delete the selected track and its regions."));
     add(makeCommand("kantus.track.rename", "Rename Track", "Track",

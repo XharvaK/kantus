@@ -12,9 +12,11 @@
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
+#include "engine/FreezeController.h"
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/TunerWindow.h"
+#include "ui/views/DrummerEditorView.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/TakeController.h"
@@ -987,6 +989,32 @@ void MainComponent::setupCommands()
         }
         automation.setMode(next);
     });
+    bind("kantus.player.editDrummer", [this] { openDrummerEditor(); });
+    bind("kantus.track.freeze", [this] {
+        if (auto* track = getSelectedTrack()) {
+            if (FreezeController::isFrozen(*track)) {
+                freezeController = std::make_unique<FreezeController>(session.getEdit());
+                freezeController->unfreezeTrack(*track);
+                refreshAfterCommand();
+                return;
+            }
+
+            freezeController = std::make_unique<FreezeController>(session.getEdit());
+            juce::Component::SafePointer<MainComponent> safeThis(this);
+            freezeController->freezeAsync(*track, true, false,
+                                          [safeThis](bool, juce::String) {
+                                              if (safeThis != nullptr)
+                                                  safeThis->refreshAfterCommand();
+                                          });
+        }
+    });
+    bind("kantus.track.unfreeze", [this] {
+        if (auto* track = getSelectedTrack()) {
+            freezeController = std::make_unique<FreezeController>(session.getEdit());
+            freezeController->unfreezeTrack(*track);
+            refreshAfterCommand();
+        }
+    });
     bind("kantus.view.toggleTuner", [this] { toggleTuner(); });
     bind("kantus.help.essentials", [this] {
         if (essentialsWindow != nullptr) {
@@ -1718,6 +1746,55 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
     }
 
     pluginEditorWindows.openPluginEditorWindow(plugin, laf);
+}
+
+void MainComponent::openDrummerEditor()
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("drummerEditor");
+        return;
+    }
+
+    auto* track = getSelectedTrack();
+    if (track == nullptr)
+        return;
+
+    te::MidiClip* playerClip = nullptr;
+    for (auto* clip : track->getClips()) {
+        if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+            if (PlayerController::isPlayerRegion(*midi)) {
+                playerClip = midi;
+                break;
+            }
+        }
+    }
+
+    if (playerClip == nullptr)
+        return;
+
+    if (drummerWindow != nullptr)
+        drummerWindow.reset();
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new DrummerEditorView(*playerClip, laf, [safeThis] {
+        if (safeThis != nullptr) {
+            if (safeThis->arrangeView != nullptr)
+                safeThis->arrangeView->refreshFromEdit();
+            safeThis->repaint();
+        }
+    });
+    content->setLookAndFeel(&laf);
+
+    drummerWindow = std::make_unique<InfoDialogWindow>(
+        "Drummer",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { drummerWindow.reset(); });
+    drummerWindow->setLookAndFeel(&laf);
+    drummerWindow->setContentOwned(content, true);
+    drummerWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    drummerWindow->setResizable(false, false);
+    drummerWindow->setVisible(true);
+    enableDarkTitleBarOnWindow(*drummerWindow);
 }
 
 void MainComponent::toggleTuner()

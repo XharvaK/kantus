@@ -19,6 +19,7 @@ public:
         DrummerRequest request;
         int bars = 4;
         juce::String name = "Drummer";
+        juce::String drumMap = "gm";
         bool fillLock = false;
         bool swingLock = false;
     };

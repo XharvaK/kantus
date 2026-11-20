@@ -1,5 +1,6 @@
 #include "engine/PlayerController.h"
 
+#include "engine/DrumMap.h"
 #include "engine/MarkerController.h"
 
 #include <cmath>
@@ -26,6 +27,7 @@ const juce::Identifier kHalfTimeProp("halfTime");
 const juce::Identifier kDoubleTimeProp("doubleTime");
 const juce::Identifier kFillLockProp("fillLock");
 const juce::Identifier kSwingLockProp("swingLock");
+const juce::Identifier kDrumMapProp("drumMap");
 const juce::Identifier kVersionProp("generatorVersion");
 
 constexpr int kGeneratorVersion = 1;
@@ -95,6 +97,7 @@ PlayerController::Settings PlayerController::getSettings(const te::MidiClip& cli
     settings.fillLock = static_cast<bool>(node.getProperty(kFillLockProp, false));
     settings.swingLock = static_cast<bool>(node.getProperty(kSwingLockProp, false));
     settings.name = clip.getName();
+    settings.drumMap = node.getProperty(kDrumMapProp, "gm").toString();
     return settings;
 }
 
@@ -119,6 +122,7 @@ juce::var PlayerController::settingsToVar(const Settings& settings)
     object->setProperty("doubleTime", settings.request.doubleTime);
     object->setProperty("fillLock", settings.fillLock);
     object->setProperty("swingLock", settings.swingLock);
+    object->setProperty("drumMap", settings.drumMap);
     object->setProperty("generatorVersion", kGeneratorVersion);
     return juce::var(object);
 }
@@ -149,6 +153,7 @@ PlayerController::Settings PlayerController::settingsFromVar(const juce::var& va
     settings.request.doubleTime = static_cast<bool>(object->getProperty("doubleTime"));
     settings.fillLock = static_cast<bool>(object->getProperty("fillLock"));
     settings.swingLock = static_cast<bool>(object->getProperty("swingLock"));
+    settings.drumMap = object->getProperty("drumMap").toString();
     return settings;
 }
 
@@ -164,6 +169,8 @@ te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track,
     Settings settings = settingsIn;
     settings.bars = juce::jmax(1, bars);
     settings.request.bars = settings.bars;
+    if (settings.drumMap.isEmpty())
+        settings.drumMap = settings.request.style.equalsIgnoreCase("electronic") ? "808" : "avl";
     settings.request.beatsPerBar = beatsPerBarAt(edit, startBeat);
     settings.request.bpm = edit.tempoSequence.getTempoAt(
         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat))).getBpm();
@@ -198,6 +205,7 @@ te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track,
     node.setProperty(kDoubleTimeProp, settings.request.doubleTime, nullptr);
     node.setProperty(kFillLockProp, settings.fillLock, nullptr);
     node.setProperty(kSwingLockProp, settings.swingLock, nullptr);
+    node.setProperty(kDrumMapProp, settings.drumMap.isNotEmpty() ? settings.drumMap : juce::String("gm"), nullptr);
     node.setProperty(kVersionProp, kGeneratorVersion, nullptr);
     clip->state.appendChild(node, nullptr);
 
@@ -253,6 +261,15 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label)
     sequence.removeAllNotes(&um);
     sequence.removeAllControllers(&um);
 
+    const auto sourceMap = DrumMap::generalMidi();
+    DrumMap targetMap = DrumMap::generalMidi();
+    if (settings.drumMap.equalsIgnoreCase("avl"))
+        targetMap = DrumMap::avlDrumkits();
+    else if (settings.drumMap.equalsIgnoreCase("808"))
+        targetMap = DrumMap::tr808();
+    else if (settings.drumMap.equalsIgnoreCase("mtpower"))
+        targetMap = DrumMap::mtPowerDrumKit();
+
     for (const auto& note : notes) {
         if (note.articulation == "cc4") {
             sequence.addControllerEvent(
@@ -263,7 +280,15 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label)
             continue;
         }
 
-        sequence.addNote(note.pitch,
+        int pitch = note.pitch;
+        const auto piece = sourceMap.pieceFor(note.pitch);
+        if (piece != DrumPiece::other) {
+            if (!targetMap.hasPiece(piece))
+                continue;
+            pitch = targetMap.noteFor(piece, note.pitch);
+        }
+
+        sequence.addNote(pitch,
                          te::BeatPosition::fromBeats(juce::jmax(0.0, note.startBeats)),
                          te::BeatDuration::fromBeats(juce::jmax(0.01, note.lengthBeats)),
                          juce::jlimit(1, 127, note.velocity),
@@ -322,6 +347,8 @@ bool PlayerController::setParameter(te::MidiClip& clip,
         node.setProperty(kFillLockProp, static_cast<bool>(value), &um);
     } else if (name == "swingLock") {
         node.setProperty(kSwingLockProp, static_cast<bool>(value), &um);
+    } else if (name == "drumMap") {
+        node.setProperty(kDrumMapProp, value.toString(), &um);
     } else {
         return false;
     }

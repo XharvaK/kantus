@@ -216,6 +216,8 @@ target_sources(Kantus
         src/ui/views/BuiltInPluginViews.cpp
         src/ui/views/QuickSamplerView.h
         src/ui/views/QuickSamplerView.cpp
+        src/ui/views/DrummerEditorView.h
+        src/ui/views/DrummerEditorView.cpp
         src/ui/views/ChannelStripComponent.h
         src/ui/views/ChannelStripComponent.cpp
         src/ui/views/MixerViewComponent.h

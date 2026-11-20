@@ -1,0 +1,407 @@
+#include "tests/McpSelfTests.h"
+
+#include "app/McpServerMain.h"
+#include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/ProjectController.h"
+
+#include <juce_core/juce_core.h>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+juce::var makeObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+void setProp(juce::var& target, const char* name, const juce::var& value)
+{
+    if (auto* object = target.getDynamicObject())
+        object->setProperty(name, value);
+}
+
+juce::var property(const juce::var& source, const char* name)
+{
+    if (auto* object = source.getDynamicObject())
+        return object->getProperty(name);
+
+    return {};
+}
+
+bool isTrue(const juce::var& value) noexcept
+{
+    return value.isBool() && static_cast<bool>(value);
+}
+
+bool isIntegral(const juce::var& value) noexcept
+{
+    return value.isInt() || value.isInt64() || value.isDouble();
+}
+
+int undoDepthOf(AudioSession& session)
+{
+    return session.getEdit().getUndoManager().getUndoDescriptions().size();
+}
+
+te::AudioTrack* findTrackById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && track->itemID == wanted)
+            return track;
+
+    return nullptr;
+}
+
+const CommandSpec* findSpec(const juce::String& id)
+{
+    for (const auto& spec : CommandService::specs())
+        if (spec.id == id)
+            return &spec;
+
+    return nullptr;
+}
+
+/** One JSON-RPC request/response round trip through processLine. */
+juce::var rpc(AudioSession& session,
+              int id,
+              const juce::String& method,
+              const juce::var& params,
+              bool readOnly = false)
+{
+    auto request = makeObject();
+    setProp(request, "jsonrpc", "2.0");
+    setProp(request, "id", id);
+    setProp(request, "method", method);
+
+    if (! params.isVoid())
+        setProp(request, "params", params);
+
+    return processLine(juce::JSON::toString(request, true), session, readOnly);
+}
+
+/** tools/call with arguments {op, args, ...}. */
+juce::var toolCall(AudioSession& session,
+                   int id,
+                   const juce::String& toolName,
+                   const juce::var& arguments,
+                   bool readOnly = false)
+{
+    auto params = makeObject();
+    setProp(params, "name", toolName);
+    setProp(params, "arguments", arguments);
+    return rpc(session, id, "tools/call", params, readOnly);
+}
+
+/** Parses the single text content item of a tools/call result as JSON. */
+juce::var envelopeOf(const juce::var& response)
+{
+    auto* content = property(property(response, "result"), "content").getArray();
+
+    if (content == nullptr || content->isEmpty())
+        return {};
+
+    juce::var envelope;
+
+    if (juce::JSON::parse(property((*content)[0], "text").toString(), envelope).failed())
+        return {};
+
+    return envelope;
+}
+
+juce::var toolsOf(AudioSession& session)
+{
+    return property(property(rpc(session, 2, "tools/list", juce::var()), "result"), "tools");
+}
+
+bool containsBannedWord(const juce::String& text)
+{
+    return text.containsIgnoreCase("ai")
+           || text.containsIgnoreCase("model")
+           || text.containsIgnoreCase("chat");
+}
+
+} // namespace
+
+void runMcpSelfTests(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+
+    const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("KantusMcpSelfTest_"
+                                                 + juce::String(juce::Time::currentTimeMillis()));
+    tempDir.createDirectory();
+
+    // 1. initialize answers with the fixed contract; tools/list publishes 10 tools,
+    //    each schema requires op and only names ops that exist in the registry.
+    {
+        const auto init = rpc(session, 1, "initialize", makeObject());
+        const auto initResult = property(init, "result");
+        const auto capabilities = property(initResult, "capabilities");
+        const auto serverInfo = property(initResult, "serverInfo");
+
+        const bool initOk = property(init, "jsonrpc").toString() == "2.0"
+                            && property(initResult, "protocolVersion").toString()
+                                   == "2025-06-18"
+                            && property(serverInfo, "name").toString() == "kantus"
+                            && property(serverInfo, "version").toString() == "0.1.0"
+                            && ! isTrue(property(property(capabilities, "tools"), "listChanged"))
+                            && property(property(capabilities, "tools"), "listChanged")
+                                   .isBool();
+
+        const auto toolsVar = toolsOf(session);
+        const auto* tools = toolsVar.getArray();
+        bool toolsOk = tools != nullptr && tools->size() == 10;
+
+        if (tools != nullptr)
+        {
+            for (const auto& entry : *tools)
+            {
+                const auto name = property(entry, "name").toString();
+                const auto schema = property(entry, "inputSchema");
+                const auto properties = property(schema, "properties");
+                const auto required = property(schema, "required").getArray();
+                const auto opList = property(property(properties, "op"), "enum").getArray();
+
+                bool opRequired = false;
+
+                if (required != nullptr)
+                    for (const auto& requiredName : *required)
+                        if (requiredName.toString() == "op")
+                            opRequired = true;
+
+                bool opsExist = opList != nullptr && ! opList->isEmpty();
+
+                if (opList != nullptr)
+                    for (const auto& opVar : *opList)
+                        if (findSpec(opVar.toString()) == nullptr)
+                            opsExist = false;
+
+                if (! name.startsWith("kantus.")
+                    || ! opRequired
+                    || ! property(properties, "args").isObject()
+                    || ! opsExist)
+                    toolsOk = false;
+            }
+        }
+
+        check("Mcp_InitializeAndToolsList", initOk && toolsOk);
+    }
+
+    // 2. Protocol errors and tool errors are separated: unknown method -32601,
+    //    unknown tool -32602, unknown op and missing op as isError envelopes.
+    {
+        const auto badMethod = rpc(session, 11, "tools/nope", makeObject());
+        const auto badTool = toolCall(session, 12, "kantus.nope", makeObject());
+        const auto noName = rpc(session, 15, "tools/call", makeObject());
+
+        auto wrongOpArgs = makeObject();
+        setProp(wrongOpArgs, "op", "track.delete");
+        const auto wrongOp = toolCall(session, 13, "kantus.state", wrongOpArgs);
+
+        const auto missingOp = toolCall(session, 14, "kantus.state", makeObject());
+
+        const bool ok = static_cast<int>(property(property(badMethod, "error"), "code")) == -32601
+                        && static_cast<int>(property(property(badTool, "error"), "code")) == -32602
+                        && static_cast<int>(property(property(noName, "error"), "code")) == -32602
+                        && isTrue(property(property(wrongOp, "result"), "isError"))
+                        && property(envelopeOf(wrongOp), "errorCode").toString()
+                               == "rejected.unknown_op"
+                        && isTrue(property(property(missingOp, "result"), "isError"))
+                        && property(envelopeOf(missingOp), "errorCode").toString()
+                               == "rejected.bad_args";
+
+        check("Mcp_UnknownMethodAndToolRejected", ok);
+    }
+
+    // 3. kantus.state returns the CommandResult envelope, not a raw state dump.
+    {
+        auto arguments = makeObject();
+        setProp(arguments, "op", "state.get");
+
+        const auto response = toolCall(session, 21, "kantus.state", arguments);
+        const auto result = property(response, "result");
+        const auto envelope = envelopeOf(response);
+        const auto readback = property(envelope, "readback");
+
+        const bool ok = ! isTrue(property(result, "isError"))
+                        && property(envelope, "status").toString() == "applied"
+                        && property(envelope, "stateClass").toString() == "document"
+                        && isIntegral(property(envelope, "revision"))
+                        && static_cast<juce::int64>(property(envelope, "revision")) > 0
+                        && isIntegral(property(envelope, "undoDepth"))
+                        && isIntegral(property(envelope, "redoDepth"))
+                        && isIntegral(property(readback, "revision"))
+                        && isIntegral(property(readback, "undoDepth"));
+
+        check("Mcp_StateToolReturnsEnvelope", ok);
+    }
+
+    // 4. kantus.track op track.create goes through CommandService: one undo step,
+    //    an applied_verified envelope and the new track id.
+    {
+        const int undoBefore = undoDepthOf(session);
+        const int tracksBefore = te::getAudioTracks(edit).size();
+
+        auto args = makeObject();
+        setProp(args, "name", "MCP Track");
+        setProp(args, "kind", "midi");
+
+        auto arguments = makeObject();
+        setProp(arguments, "op", "track.create");
+        setProp(arguments, "args", args);
+        setProp(arguments, "requestId", "mcp-self-create");
+
+        const auto response = toolCall(session, 31, "kantus.track", arguments);
+        const auto envelope = envelopeOf(response);
+        const auto readback = property(envelope, "readback");
+        const auto trackId = property(readback, "trackId").toString();
+
+        const bool ok = ! isTrue(property(property(response, "result"), "isError"))
+                        && property(envelope, "status").toString() == "applied_verified"
+                        && trackId.isNotEmpty()
+                        && findTrackById(edit, trackId) != nullptr
+                        && te::getAudioTracks(edit).size() == tracksBefore + 1
+                        && undoDepthOf(session) == undoBefore + 1;
+
+        check("Mcp_TrackCreateMapsToCommandService", ok);
+    }
+
+    // 5. Read-only mode rejects writes with rejected.unsafe before CommandService,
+    //    and leaves the session untouched. Reads still work.
+    {
+        const int undoBefore = undoDepthOf(session);
+        const int tracksBefore = te::getAudioTracks(edit).size();
+
+        auto args = makeObject();
+        setProp(args, "name", "MCP Read-Only Track");
+        setProp(args, "kind", "audio");
+
+        auto arguments = makeObject();
+        setProp(arguments, "op", "track.create");
+        setProp(arguments, "args", args);
+
+        const auto writeResponse = toolCall(session, 41, "kantus.track", arguments, true);
+        const auto writeEnvelope = envelopeOf(writeResponse);
+
+        auto readArguments = makeObject();
+        setProp(readArguments, "op", "state.get");
+        const auto readResponse = toolCall(session, 42, "kantus.state", readArguments, true);
+        const auto readEnvelope = envelopeOf(readResponse);
+
+        const bool ok = isTrue(property(property(writeResponse, "result"), "isError"))
+                        && property(writeEnvelope, "status").toString() == "rejected"
+                        && property(writeEnvelope, "errorCode").toString() == "rejected.unsafe"
+                        && te::getAudioTracks(edit).size() == tracksBefore
+                        && undoDepthOf(session) == undoBefore
+                        && ! isTrue(property(property(readResponse, "result"), "isError"))
+                        && property(readEnvelope, "status").toString() == "applied";
+
+        check("Mcp_ReadOnlyRejectsWrites", ok);
+    }
+
+    // 6. Notifications never receive a response.
+    {
+        const auto initialized = processLine(R"({"jsonrpc":"2.0","method":"notifications/initialized"})",
+                                             session, false);
+        const auto initNotification = processLine(R"({"jsonrpc":"2.0","method":"initialize","params":{}})",
+                                                  session, false);
+        const auto pingNotification = processLine(R"({"jsonrpc":"2.0","method":"ping"})",
+                                                  session, false);
+        const auto exitNotification = processLine(R"({"jsonrpc":"2.0","method":"exit"})",
+                                                  session, false);
+
+        check("Mcp_NotificationHasNoResponse",
+              initialized.isVoid() && initNotification.isVoid()
+                  && pingNotification.isVoid() && exitNotification.isVoid());
+    }
+
+    // 7. No AI surface: no tool name and no op mentions ai, model or chat.
+    {
+        const auto toolsVar = toolsOf(session);
+        const auto* tools = toolsVar.getArray();
+        bool ok = tools != nullptr && tools->size() == 10;
+
+        if (tools != nullptr)
+        {
+            for (const auto& entry : *tools)
+            {
+                if (containsBannedWord(property(entry, "name").toString()))
+                    ok = false;
+
+                const auto opList = property(property(property(entry, "inputSchema"),
+                                                      "properties"),
+                                             "op");
+
+                if (auto* values = property(opList, "enum").getArray())
+                    for (const auto& value : *values)
+                        if (containsBannedWord(value.toString()))
+                            ok = false;
+            }
+        }
+
+        check("Mcp_NoAiTool", ok);
+    }
+
+    // 8. The journal is local and optional: written only to the given path, one
+    //    JSON object per request/response, and nothing is written when disabled.
+    {
+        const juce::File journal = tempDir.getChildFile("mcp-journal.jsonl");
+        journal.deleteFile();
+
+        const bool optionalOk = getMcpJournalFile(session) == juce::File{}
+                                && ! journal.existsAsFile();
+
+        setMcpJournalFile(session, journal);
+        const bool pathOk = getMcpJournalFile(session).getFullPathName()
+                            == journal.getFullPathName();
+
+        auto arguments = makeObject();
+        setProp(arguments, "op", "state.get");
+        toolCall(session, 81, "kantus.state", arguments);
+
+        const bool written = journal.existsAsFile() && journal.getSize() > 0;
+        const auto contents = journal.loadFileAsString();
+
+        juce::StringArray lines;
+        lines.addLines(contents);
+
+        juce::var entry;
+        const bool parsed = lines.size() >= 1
+                            && juce::JSON::parse(lines[0], entry).wasOk();
+
+        const bool shapeOk = parsed
+                             && property(entry, "request").isString()
+                             && property(entry, "response").isObject()
+                             && property(property(property(entry, "response"), "result"),
+                                         "content")
+                                    .isArray();
+
+        const bool localOk = ! contents.containsIgnoreCase("http://")
+                             && ! contents.containsIgnoreCase("https://")
+                             && ! contents.containsIgnoreCase("ws://");
+
+        const auto sizeBefore = journal.getSize();
+        setMcpJournalFile(session, juce::File{});
+        toolCall(session, 82, "kantus.state", arguments);
+        const bool disabledOk = journal.getSize() == sizeBefore;
+
+        check("Mcp_JournalIsLocalOnly",
+              optionalOk && pathOk && written && shapeOk && localOk && disabledOk);
+
+        setMcpJournalFile(session, juce::File{});
+    }
+
+    resetMcpProtocolState(session);
+    tempDir.deleteRecursively();
+}
+
+} // namespace kantus::tests

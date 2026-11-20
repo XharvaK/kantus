@@ -26,6 +26,8 @@
 
 namespace kantus {
 
+class FreezeController;
+
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
 class ControlBarOutputMeter final : public juce::Component {
 public:
@@ -73,6 +75,7 @@ public:
     void toggleRightPane();
     void openAudioMidiSettings();
     void toggleTuner();
+    void openDrummerEditor();
     void showRecordSettings();
     void popOutMixerWindow();
     void popOutPianoRollWindow();
@@ -302,6 +305,8 @@ private:
     std::unique_ptr<juce::DialogWindow> aboutWindow;
     std::unique_ptr<juce::DialogWindow> customizeWindow;
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
+    std::unique_ptr<juce::DialogWindow> drummerWindow;
+    std::unique_ptr<FreezeController> freezeController;
     std::unique_ptr<juce::DocumentWindow> tunerWindow;
     PluginEditorWindowManager pluginEditorWindows;
     std::unique_ptr<juce::DocumentWindow> mixerPopOutWindow;

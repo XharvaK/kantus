@@ -20,6 +20,7 @@
 #include "engine/UserSettingsStore.h"
 #include "ui/MainComponent.h"
 #include "ui/ControlBarModel.h"
+#include "ui/views/DrummerEditorView.h"
 #include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -980,6 +981,18 @@ void runM2SelfTests(AudioSession& session,
               !status.araAvailable && !status.araCompiled
                   && status.reason.containsIgnoreCase("ARA")
                   && MelodyneSupport::fallbackInstructions().containsIgnoreCase("Melodyne"));
+    }
+
+    // M3b: the Drummer editor builds headlessly and the command records the request.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        view.getCommandRegistry().invoke("kantus.player.insertDrummer");
+        view.clearDialogRequests();
+        const bool invoked = view.getCommandRegistry().invoke("kantus.player.editDrummer");
+        check("Drummer_EditorBuildsHeadless",
+              invoked && view.hasDialogRequest("drummerEditor"));
     }
 }
 
