@@ -204,11 +204,13 @@ juce::var errorResponse(const juce::var& id, int code, const juce::String& messa
 juce::var sessionErrorEnvelope(AudioSession& session,
                                const juce::String& code,
                                const juce::String& message,
-                               const juce::String& stateClass)
+                               const juce::String& stateClass,
+                               const juce::String& requestId = {})
 {
     auto& edit = session.getEdit();
 
     CommandResult result;
+    result.requestId = requestId;
     result.status = "rejected";
     result.stateClass = stateClass;
     result.revision = session.getStateRevision();
@@ -428,48 +430,8 @@ juce::var handleToolsCall(const juce::var& id,
                                                    "arguments must be a JSON object.", "document"),
                               true);
 
-    const auto op = getProp(arguments, "op").toString().trim();
-
-    if (op.isEmpty())
-        return toolCallResult(id,
-                              sessionErrorEnvelope(session, "rejected.bad_args",
-                                                   "op is required. Valid ops: "
-                                                       + tool->ops.joinIntoString(", ") + ".",
-                                                   "document"),
-                              true);
-
-    if (! tool->ops.contains(op))
-        return toolCallResult(id,
-                              sessionErrorEnvelope(session, "rejected.unknown_op",
-                                                   "Tool '" + toolName + "' does not provide op '"
-                                                       + op + "'. Valid ops: "
-                                                       + tool->ops.joinIntoString(", ") + ".",
-                                                   "document"),
-                              true);
-
-    const auto* spec = findCommandSpec(op);
-
-    // Read-only mode stops every write before CommandService sees it.
-    if (readOnly && (spec == nullptr || spec->safetyClass != "read"))
-        return toolCallResult(id,
-                              sessionErrorEnvelope(session, "rejected.unsafe",
-                                                   "Read-only mode: '" + op
-                                                       + "' changes state. Restart without "
-                                                         "--read-only to allow writes.",
-                                                   spec != nullptr ? spec->stateClass
-                                                                   : juce::String("document")),
-                              true);
-
-    auto commandArgs = getProp(arguments, "args");
-
-    if (commandArgs.isVoid())
-        commandArgs = makeObject();
-    else if (! commandArgs.isObject())
-        return toolCallResult(id,
-                              sessionErrorEnvelope(session, "rejected.bad_args",
-                                                   "args must be a JSON object.", "document"),
-                              true);
-
+    // The request id comes from the tool argument or the JSON-RPC id, and it is
+    // present even on rejections that never reach CommandService.
     juce::String requestId;
     const auto requestIdValue = getProp(arguments, "requestId");
 
@@ -485,6 +447,50 @@ juce::var handleToolsCall(const juce::var& id,
         else if (isIntegralVar(id))
             requestId = juce::String(static_cast<juce::int64>(id));
     }
+
+    const auto op = getProp(arguments, "op").toString().trim();
+
+    if (op.isEmpty())
+        return toolCallResult(id,
+                              sessionErrorEnvelope(session, "rejected.bad_args",
+                                                   "op is required. Valid ops: "
+                                                       + tool->ops.joinIntoString(", ") + ".",
+                                                   "document", requestId),
+                              true);
+
+    if (! tool->ops.contains(op))
+        return toolCallResult(id,
+                              sessionErrorEnvelope(session, "rejected.unknown_op",
+                                                   "Tool '" + toolName + "' does not provide op '"
+                                                       + op + "'. Valid ops: "
+                                                       + tool->ops.joinIntoString(", ") + ".",
+                                                   "document", requestId),
+                              true);
+
+    const auto* spec = findCommandSpec(op);
+
+    // Read-only mode stops every write before CommandService sees it.
+    if (readOnly && (spec == nullptr || spec->safetyClass != "read"))
+        return toolCallResult(id,
+                              sessionErrorEnvelope(session, "rejected.unsafe",
+                                                   "Read-only mode: '" + op
+                                                       + "' changes state. Restart without "
+                                                         "--read-only to allow writes.",
+                                                   spec != nullptr ? spec->stateClass
+                                                                   : juce::String("document"),
+                                                   requestId),
+                              true);
+
+    auto commandArgs = getProp(arguments, "args");
+
+    if (commandArgs.isVoid())
+        commandArgs = makeObject();
+    else if (! commandArgs.isObject())
+        return toolCallResult(id,
+                              sessionErrorEnvelope(session, "rejected.bad_args",
+                                                   "args must be a JSON object.", "document",
+                                                   requestId),
+                              true);
 
     std::optional<std::uint64_t> expectedRevision;
     const auto revisionValue = getProp(arguments, "expectedRevision");

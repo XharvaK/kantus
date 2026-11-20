@@ -3,7 +3,6 @@
 #include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
-#include "engine/ProjectController.h"
 
 #include <juce_core/juce_core.h>
 
@@ -300,6 +299,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
         const bool ok = isTrue(property(property(writeResponse, "result"), "isError"))
                         && property(writeEnvelope, "status").toString() == "rejected"
                         && property(writeEnvelope, "errorCode").toString() == "rejected.unsafe"
+                        && property(writeEnvelope, "requestId").toString() == "41"
                         && te::getAudioTracks(edit).size() == tracksBefore
                         && undoDepthOf(session) == undoBefore
                         && ! isTrue(property(property(readResponse, "result"), "isError"))

@@ -96,6 +96,8 @@ target_sources(Kantus
         src/app/Main.cpp
         src/app/CommandLineMain.h
         src/app/CommandLineMain.cpp
+        src/app/McpServerMain.h
+        src/app/McpServerMain.cpp
         src/app/Vst3ScanWorkerMain.h
         src/app/Vst3ScanWorkerMain.cpp
         src/dsp/ChannelEqProcessor.h
@@ -204,6 +206,8 @@ target_sources(Kantus
         src/ui/RightPaneHost.cpp
         src/ui/EssentialsWindow.h
         src/ui/EssentialsWindow.cpp
+        src/ui/BounceDialog.h
+        src/ui/BounceDialog.cpp
         src/ui/TunerWindow.h
         src/ui/TunerWindow.cpp
         src/ui/MainComponent.h
@@ -248,6 +252,8 @@ target_sources(Kantus
         src/tests/QuickSamplerSelfTests.cpp
         src/tests/CommandServiceSelfTests.h
         src/tests/CommandServiceSelfTests.cpp
+        src/tests/McpSelfTests.h
+        src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h
         src/tests/ScannerSelfTests.cpp
         src/tests/LibrarySelfTests.h

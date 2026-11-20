@@ -27,6 +27,9 @@
 namespace kantus {
 
 class FreezeController;
+class BounceDialog;
+struct ExportSettings;
+struct ExportOutcome;
 
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
 class ControlBarOutputMeter final : public juce::Component {
@@ -85,6 +88,7 @@ public:
     void saveProjectAsInteractive();
     void openProjectInteractive();
     void exportWavInteractive();
+    void runBounce(const ExportSettings& settings, bool stems);
 
     /** Headless harness: records native dialog requests instead of opening windows. */
     void setHeadlessDialogMode(bool shouldSuppressDialogs) { headlessDialogMode = shouldSuppressDialogs; }
@@ -306,6 +310,7 @@ private:
     std::unique_ptr<juce::DialogWindow> customizeWindow;
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
     std::unique_ptr<juce::DialogWindow> drummerWindow;
+    std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<FreezeController> freezeController;
     std::unique_ptr<juce::DocumentWindow> tunerWindow;
     PluginEditorWindowManager pluginEditorWindows;

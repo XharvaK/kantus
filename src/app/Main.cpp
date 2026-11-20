@@ -3,6 +3,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "app/CommandLineMain.h"
+#include "app/McpServerMain.h"
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
@@ -20,6 +21,7 @@
 #include "tests/LibrarySelfTests.h"
 #include "tests/QuickSamplerSelfTests.h"
 #include "tests/CommandServiceSelfTests.h"
+#include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
 #include "tests/UiSelfTests.h"
@@ -560,6 +562,9 @@ int runHeadlessSelfTest()
     // 19. M5 engine command service and JSON envelope
     kantus::tests::runCommandServiceSelfTests(session, check);
 
+    // 20. M5 MCP stdio protocol, tool schemas and read-only guard
+    kantus::tests::runMcpSelfTests(session, check);
+
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
@@ -576,12 +581,21 @@ public:
         const auto args = getCommandLineParameterArray();
         // The scanner worker and the headless command line are separate processes.
         return args.contains(kantus::PluginScanWorker::workerFlag)
-               || kantus::isCommandLineRequest(args);
+               || kantus::isCommandLineRequest(args)
+               || kantus::isMcpRequest(args);
     }
 
     void initialise(const juce::String&) override
     {
         const auto args = getCommandLineParameterArray();
+
+        if (kantus::isMcpRequest(args)) {
+            kantus::AudioSession headless(false);
+            const int code = kantus::runMcpServer(headless, args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
 
         if (kantus::isCommandLineRequest(args)) {
             kantus::AudioSession headless(false);

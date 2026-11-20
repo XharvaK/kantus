@@ -15,6 +15,7 @@
 #include "engine/FreezeController.h"
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
+#include "ui/BounceDialog.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/DrummerEditorView.h"
 #include "engine/PunchController.h"
@@ -364,6 +365,34 @@ public:
         if (onClose)
             onClose();
     }
+};
+
+class BounceProgressThread final : public juce::ThreadWithProgressWindow {
+public:
+    BounceProgressThread(ExportController& exporterToUse,
+                         const ExportSettings& settingsToUse,
+                         bool stemsToUse,
+                         const juce::File& destinationToUse)
+        : juce::ThreadWithProgressWindow("Bouncing...", true, true),
+          exporter(exporterToUse),
+          settings(settingsToUse),
+          stems(stemsToUse),
+          destination(destinationToUse)
+    {
+        setStatusMessage(stems ? "Writing stems" : "Writing the bounce");
+    }
+
+    void run() override
+    {
+        outcome = stems ? exporter.exportStems(destination, settings)
+                        : exporter.exportTo(destination, settings);
+    }
+
+    ExportController& exporter;
+    ExportSettings settings;
+    bool stems = false;
+    juce::File destination;
+    ExportOutcome outcome;
 };
 
 ControlBarOutputMeter::ControlBarOutputMeter(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel)
@@ -2291,44 +2320,102 @@ void MainComponent::exportWavInteractive()
 {
     if (headlessDialogMode) {
         noteDialogRequest("kantus.file.exportWav");
+        noteDialogRequest("bounce");
         return;
     }
 
-    projectFileChooser = std::make_unique<juce::FileChooser>(
-        "Bounce & Export Stereo WAV",
-        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Kantus-Bounce.wav"),
-        "*.wav");
+    if (bounceWindow != nullptr) {
+        bounceWindow->toFront(true);
+        return;
+    }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    projectFileChooser->launchAsync(
-        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safeThis](const juce::FileChooser& chooser) {
-            if (safeThis == nullptr)
-                return;
-            auto target = chooser.getResult();
-            if (target == juce::File{})
-                return;
-            if (!target.hasFileExtension(".wav"))
-                target = target.withFileExtension(".wav");
-
-            auto& controller = safeThis->session.getProjectController();
-            ProjectController::ExportOptions options;
-            options.range = controller.getDefaultExportRange();
-            juce::Component::SafePointer<MainComponent> asyncSafe(safeThis);
-            controller.exportWavAsync(target, options,
-                                     [asyncSafe](const ProjectController::ExportResult& result) {
-                                         if (asyncSafe == nullptr || result.success
-                                             || result.error == "Cancelled")
-                                             return;
-                                         juce::AlertWindow::showAsync(
-                                             juce::MessageBoxOptions()
-                                                 .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                                 .withTitle("Export failed")
-                                                 .withMessage(result.error)
-                                                 .withButton("OK", 1),
-                                             nullptr);
+    auto* content = new BounceDialog(laf, session.isCycleEnabled(),
+                                     [safeThis](const ExportSettings& settings, bool stems) {
+                                         if (safeThis != nullptr)
+                                             safeThis->runBounce(settings, stems);
                                      });
-        });
+    content->setLookAndFeel(&laf);
+
+    bounceWindow = std::make_unique<InfoDialogWindow>(
+        "Bounce",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { bounceWindow.reset(); });
+    bounceWindow->setLookAndFeel(&laf);
+    bounceWindow->setContentOwned(content, true);
+    bounceWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    bounceWindow->setResizable(false, false);
+    bounceWindow->setVisible(true);
+    enableDarkTitleBarOnWindow(*bounceWindow);
+}
+
+void MainComponent::runBounce(const ExportSettings& settings, bool stems)
+{
+    if (bounceWindow != nullptr)
+        bounceWindow.reset();
+
+    const auto extension = ExportController::formatExtension(settings.format);
+    const auto suggested = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                               .getChildFile("Kantus-Bounce" + extension);
+
+    projectFileChooser = std::make_unique<juce::FileChooser>(
+        stems ? "Bounce Stems to Folder" : "Bounce " + ExportController::formatName(settings.format),
+        stems ? suggested.getParentDirectory() : suggested,
+        stems ? juce::String() : "*" + extension);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    const auto flags = stems
+                           ? (juce::FileBrowserComponent::saveMode
+                              | juce::FileBrowserComponent::canSelectDirectories)
+                           : (juce::FileBrowserComponent::saveMode
+                              | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting);
+
+    projectFileChooser->launchAsync(flags, [safeThis, settings, stems, extension](const juce::FileChooser& chooser) {
+        if (safeThis == nullptr)
+            return;
+
+        auto target = chooser.getResult();
+        if (target == juce::File{})
+            return;
+
+        if (!stems && !target.hasFileExtension(extension))
+            target = target.withFileExtension(extension);
+
+        ExportController exporter(safeThis->session.getEdit());
+        BounceProgressThread thread(exporter, settings, stems, target);
+        const bool completed = thread.runThread();
+
+        if (!completed)
+            return;
+
+        if (!thread.outcome.success) {
+            juce::AlertWindow::showAsync(
+                juce::MessageBoxOptions()
+                    .withIconType(juce::MessageBoxIconType::WarningIcon)
+                    .withTitle("Bounce failed")
+                    .withMessage(thread.outcome.error.isNotEmpty() ? thread.outcome.error
+                                                                   : juce::String("The bounce did not finish."))
+                    .withButton("OK", 1),
+                nullptr);
+            return;
+        }
+
+        juce::String message = "Wrote " + juce::String(static_cast<int>(thread.outcome.files.size()))
+                               + (thread.outcome.files.size() == 1 ? " file." : " files.");
+        if (thread.outcome.measured) {
+            message << "\nIntegrated " << juce::String(thread.outcome.metrics.integratedLufs, 1)
+                    << " LUFS, true peak " << juce::String(thread.outcome.metrics.truePeakDb, 1)
+                    << " dBTP.";
+        }
+
+        juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+                                         .withIconType(juce::MessageBoxIconType::InfoIcon)
+                                         .withTitle("Bounce complete")
+                                         .withMessage(message)
+                                         .withButton("OK", 1),
+                                     nullptr);
+    });
 }
 
 void MainComponent::updatePaneButtonStates()
