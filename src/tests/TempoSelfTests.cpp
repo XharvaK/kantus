@@ -4,6 +4,8 @@
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 
 #include <algorithm>
 #include <cmath>
@@ -983,6 +985,107 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
         }
 
         check("Conversion: beat to time is strictly monotonic across every change", monotonic);
+    }
+
+    //==========================================================================
+    // Arrange zebra: every bar alternates, whatever its width, and the painted
+    // band is identical on the marker lane, track lanes and the empty canvas.
+    {
+        Fixture fixture(engine);
+        auto& edit = fixture.get();
+
+        const auto spans = tempoGrid::shadedBarSpans(edit.tempoSequence, 0.0, 24.0);
+        bool alternate = spans.size() == 3;
+        for (std::size_t i = 0; i < spans.size(); ++i) {
+            alternate = alternate
+                        && nearBeat(spans[i].endBeat - spans[i].startBeat, 4.0)
+                        && spans[i].barNumber == static_cast<int>(i) * 2 + 2;
+            if (i > 0)
+                alternate = alternate && nearBeat(spans[i].startBeat, spans[i - 1].endBeat + 4.0);
+        }
+        check("ArrangeZebra: 4/4 shaded spans are bars 2, 4 and 6, one bar apart", alternate);
+    }
+
+    {
+        Fixture fixture(engine);
+        auto& edit = fixture.get();
+        TempoMapController map(edit);
+
+        const auto sig = map.setSignatureAtBeat(0.0, 3, 4);
+        const auto spans = tempoGrid::shadedBarSpans(edit.tempoSequence, 0.0, 12.0);
+        check("ArrangeZebra: 3/4 shaded spans are [3,6) and [9,12)",
+              sig.ok && spans.size() == 2
+                  && nearBeat(spans[0].startBeat, 3.0) && nearBeat(spans[0].endBeat, 6.0)
+                  && nearBeat(spans[1].startBeat, 9.0) && nearBeat(spans[1].endBeat, 12.0)
+                  && spans[0].barNumber == 2 && spans[1].barNumber == 4);
+    }
+
+    {
+        Fixture fixture(engine);
+        auto& edit = fixture.get();
+        TempoMapController map(edit);
+
+        // Bars 1 to 2 are 4/4, then 3/4 from bar 3 (beat 8).
+        const auto sig = map.setSignatureAtBeat(8.0, 3, 4);
+        const auto spans = tempoGrid::shadedBarSpans(edit.tempoSequence, 0.0, 20.0);
+        check("ArrangeZebra: shaded spans follow a mid timeline signature change",
+              sig.ok && spans.size() == 3
+                  && nearBeat(spans[0].startBeat, 4.0) && nearBeat(spans[0].endBeat, 8.0)
+                  && nearBeat(spans[1].startBeat, 11.0) && nearBeat(spans[1].endBeat, 14.0)
+                  && nearBeat(spans[2].startBeat, 17.0) && nearBeat(spans[2].endBeat, 20.0)
+                  && spans[0].barNumber == 2 && spans[1].barNumber == 4 && spans[2].barNumber == 6);
+    }
+
+    {
+        Fixture fixture(engine);
+        auto& edit = fixture.get();
+        edit.ensureNumberOfAudioTracks(2);
+
+        auto tracks = te::getAudioTracks(edit);
+        auto* audioTrack = tracks.getUnchecked(0);
+        auto* midiTrack = tracks.getUnchecked(1);
+        audioTrack->setName("Audio 1");
+        midiTrack->setName("Inst 1");
+
+        // The demo arrange project: a MIDI clip covers bars 1 to 4 on Inst 1.
+        const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+        const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(16.0));
+        midiTrack->insertMIDIClip("Electric Piano Chords", te::TimeRange(start, end), nullptr);
+
+        NormaLookAndFeel laf;
+        ProjectController demoController(engine, edit);
+        ArrangeTimelineComponent timeline(edit, demoController, laf);
+        timeline.setSelectedTrackIndex(0);
+        timeline.setSize(1200, 700);
+
+        juce::Image image(juce::Image::ARGB, 1200, 700, true);
+        {
+            juce::Graphics g(image);
+            timeline.paintEntireComponent(g, false);
+        }
+
+        // Bars 5 and 6 sit after the clip, so every lane shows plain background.
+        const int oddX = juce::roundToInt(timeline.getBeatXInCanvas(18.5));
+        const int evenX = juce::roundToInt(timeline.getBeatXInCanvas(22.5));
+        const juce::Rectangle<int> lanes[] {
+            timeline.getMarkerLaneBounds(),
+            timeline.getTrackLaneBounds(0),
+            timeline.getTrackLaneBounds(1),
+            timeline.getEmptyCanvasBounds()
+        };
+
+        bool everyRow = image.isValid() && oddX > 0 && evenX < image.getWidth() && !lanes[0].isEmpty();
+        for (const auto& lane : lanes) {
+            const int y = lane.getCentreY();
+            if (lane.isEmpty() || y < 0 || y >= image.getHeight()) {
+                everyRow = false;
+                break;
+            }
+            const int oddRed = image.getPixelAt(oddX, y).getRed();
+            const int evenRed = image.getPixelAt(evenX, y).getRed();
+            everyRow = everyRow && (evenRed - oddRed >= 4);
+        }
+        check("ArrangeZebra: every lane, marker lane and empty area carry the same 5 level band", everyRow);
     }
 }
 

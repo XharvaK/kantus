@@ -1083,6 +1083,43 @@ void ArrangeTimelineComponent::notifyTrackValueChanged()
 }
 
 //==============================================================================
+juce::Rectangle<int> ArrangeTimelineComponent::getMarkerLaneBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::markerLane)
+            continue;
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTrackLaneBounds(int audioTrackIndex) const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::audioTrack || row.audioTrackIndex != audioTrackIndex)
+            continue;
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getEmptyCanvasBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    int rowsBottom = timelineBounds.getY();
+    for (const auto& row : displayRows)
+        rowsBottom = std::max(rowsBottom, timelineBounds.getY() + row.yTop - scrollY + row.height);
+
+    if (rowsBottom >= timelineBounds.getBottom())
+        return {};
+    return { timelineBounds.getX(), rowsBottom, timelineBounds.getWidth(),
+             timelineBounds.getBottom() - rowsBottom };
+}
+
 void ArrangeTimelineComponent::rebuildRows()
 {
     displayRows.clear();
