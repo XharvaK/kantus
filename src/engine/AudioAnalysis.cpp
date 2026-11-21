@@ -740,11 +740,19 @@ std::vector<CheckResult> evaluate(const MeasurementReport& report,
                                  + juce::String(delta, 1) + " LU";
             }
         } else if (id == "mix.mono") {
-            const bool corrOk = master.correlation >= options.minimumCorrelation - 0.001;
-            const bool lossOk = master.monoLossDb >= options.minimumMonoLossDb;
-            result.pass = corrOk && lossOk;
-            result.message = "Correlation " + juce::String(master.correlation, 2)
-                             + ", mono loss " + dbText(master.monoLossDb) + " dB";
+            const bool silent = master.integratedLufs <= -99.0 || master.truePeakDb <= -99.0;
+
+            if (silent) {
+                result.pass = true;
+                result.severity = "advisory";
+                result.message = "Skipped: the measured material is silent";
+            } else {
+                const bool corrOk = master.correlation >= options.minimumCorrelation - 0.001;
+                const bool lossOk = master.monoLossDb >= options.minimumMonoLossDb;
+                result.pass = corrOk && lossOk;
+                result.message = "Correlation " + juce::String(master.correlation, 2)
+                                 + ", mono loss " + dbText(master.monoLossDb) + " dB";
+            }
         } else if (id == "mix.dc") {
             result.pass = std::abs(master.dcOffset) <= options.maximumDcOffset;
             result.message = "DC offset " + juce::String(master.dcOffset, 6);

@@ -250,6 +250,19 @@ void runM2SelfTests(AudioSession& session,
                 anyFailed = true;
 
         check("Evaluate_ChecksPassOnGoodMix", !goodResults.empty() && !anyFailed);
+
+        // Silence should not fail the mono compatibility check.
+        analysis::LoudnessMetrics silent;
+        silent.integratedLufs = -100.0;
+        silent.truePeakDb = -100.0;
+        silent.samplePeakDb = -100.0;
+        silent.correlation = 0.0;
+        silent.lowBandCorrelation = 0.0;
+
+        const auto silentResults = analysis::evaluate(reportForMetrics(silent), { "mix.mono" }, options);
+        check("Evaluate_MonoSkipsSilence",
+              silentResults.size() == 1 && silentResults[0].pass
+                  && silentResults[0].message.containsIgnoreCase("silent"));
     }
 
     // A live project measurement returns a master and at least one track bus.
