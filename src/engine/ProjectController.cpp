@@ -479,7 +479,6 @@ te::FolderTrack* ProjectController::createTrackStack(const juce::Array<te::Track
     if (edit == nullptr)
         return nullptr;
 
-    auto& um = edit->getUndoManager();
     undo::beginTransaction(*edit, summing ? "Create Summing Stack" : "Create Folder Stack");
 
     te::Track* firstMovable = nullptr;

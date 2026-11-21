@@ -5546,6 +5546,12 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
                 return partial;
             }
 
+            // The rollback put the document back as it was, so it keeps the revision it had.
+            // The undo notifications of the steps and of the rollback are flushed first, so
+            // none of them moves the revision after this.
+            session.flushPendingDocumentChanges();
+            session.rewindDocumentRevision(batchRevisionBefore);
+
             const auto code = stepResult.errorCode.isNotEmpty()
                                   ? stepResult.errorCode
                                   : juce::String("rejected.batch_step_failed");

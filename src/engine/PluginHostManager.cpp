@@ -349,7 +349,6 @@ bool PluginHostManager::insertEffectsOnTrack(te::AudioTrack& track,
     if (xmlTypeNames.empty())
         return false;
 
-    auto& um = track.edit.getUndoManager();
     undo::beginTransaction(track.edit, transactionName);
 
     int nextIndex = insertIndex;

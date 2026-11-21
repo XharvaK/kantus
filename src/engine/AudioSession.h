@@ -74,6 +74,11 @@ public:
     /** Bumps the document revision for a document change that made no undo step. Message thread only. */
     void bumpDocumentRevision() noexcept { documentRevision.fetch_add(1, std::memory_order_acq_rel); }
 
+    /** Sets the document revision back to one it had before. Only batch.apply uses it, after a
+        rollback that returned the undo history to where the batch began: the document is then
+        the one that revision named, so a rejected batch leaves the revision unchanged. */
+    void rewindDocumentRevision(std::uint64_t revision) noexcept { documentRevision.store(revision, std::memory_order_release); }
+
     /** Delivers pending undo-history notifications now, so getDocumentRevision() includes the last
         undoable change. Does nothing off the message thread. */
     void flushPendingDocumentChanges();
