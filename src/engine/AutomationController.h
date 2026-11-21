@@ -34,6 +34,7 @@ public:
 
     struct ParameterRef {
         te::AutomatableParameter::Ptr parameter;
+        /** Unique on a track: "pluginItemId:paramId" for plugin parameters, the plain paramID for built-ins. */
         juce::String key;
         juce::String ownerName;
         juce::String name;
@@ -75,8 +76,14 @@ public:
     void setTrackMode(te::Track& track, Mode mode);
     /** False when the track mode is Off: its curves are bypassed. */
     bool isAutomationPlaybackActive(const te::Track& track) const;
+    /** Re-applies every track's mode to its track and region curves. Call after a project loads. */
+    void refreshAllBypass();
 
-    /** The key of a parameter on its track. */
+    /**
+     * The unique key of a parameter on its track. Two instances of one plugin share
+     * paramIDs, so plugin parameters are keyed by the owning plugin's item ID too.
+     * Built-in volume, pan and trim keep their plain paramID.
+     */
     static juce::String parameterKey(const te::AutomatableParameter&);
 
     /** Touch mode records only while a control is held. Latch records until the mode changes. */
@@ -114,8 +121,10 @@ public:
      * curve (Tracktion clip automation). It is undoable, moves and splits with the
      * clip, and is rendered by the playback graph, so no track curve is touched.
      *
-     * Known limitation: Tracktion clip curves ignore AutomationCurve::bypass, so a
-     * track in Mode::off bypasses its track curves only, not its region automation.
+     * Mode::off sets bypass on the clip curves as well as the track curves. Playback
+     * and the offline render honour it, because the engine checks it per block. The
+     * engine's stopped-transport value path does not read it, but the next block
+     * re-applies the parameter from the track value, so it does not hold silence back.
      */
     static std::vector<RegionPoint> getRegionPoints(const te::Clip& clip, const juce::String& paramId);
     static bool setRegionPoints(te::Clip& clip, const juce::String& paramId,
@@ -178,8 +187,11 @@ private:
 
     juce::UndoManager& undoManager();
     static std::vector<ParameterRef> collectFromPlugins(const te::Plugin::Array& plugins);
+    /** Finds by exact key first, then by plain paramID (old projects). */
     static ParameterRef findParameter(te::Track& track, const juce::String& paramId);
     static te::AutomatableParameter::Ptr resolveRegionParameter(te::Clip& clip, const juce::String& paramId);
+    /** Sets AutomationCurve::bypass on every curve of every clip curve modifier of a track. */
+    static void applyRegionBypass(te::Track& track, bool bypassed);
     /** Replaces the visible region points in the clip's curve. Does not begin an undo transaction. */
     static bool writeRegionPoints(te::Clip& clip, const juce::String& paramId,
                                   const std::vector<RegionPoint>& points);

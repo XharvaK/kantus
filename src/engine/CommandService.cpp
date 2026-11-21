@@ -1521,6 +1521,14 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
 
 te::AutomatableParameter* findTrackParameter(te::Track& track, const juce::String& id)
 {
+    // An exact key (pluginItemId:paramId) names one instance. Plain ids are the fallback.
+    if (id.isNotEmpty()) {
+        for (const auto& ref : AutomationController::collectParameters(track)) {
+            if (ref.parameter != nullptr && ref.key == id)
+                return ref.parameter.get();
+        }
+    }
+
     for (const auto& ref : AutomationController::collectParameters(track)) {
         if (ref.parameter == nullptr)
             continue;
@@ -1537,6 +1545,36 @@ te::AutomatableParameter* findTrackParameter(te::Track& track, const juce::Strin
     }
 
     return nullptr;
+}
+
+// True when a plain id matches more than one plugin parameter on the track and no key matches
+// exactly. Such an id cannot say which instance is meant, so the caller must reject it.
+bool isAmbiguousTrackParameterId(te::Track& track, const juce::String& id)
+{
+    if (id.isEmpty())
+        return false;
+
+    int plainMatches = 0;
+
+    for (const auto& ref : AutomationController::collectParameters(track)) {
+        if (ref.parameter == nullptr)
+            continue;
+
+        if (ref.key == id)
+            return false;
+
+        if (ref.isPluginParameter
+            && (ref.parameter->paramID == id || ref.name.equalsIgnoreCase(id)))
+            ++plainMatches;
+    }
+
+    return plainMatches > 1;
+}
+
+CommandResult ambiguousParameterResult()
+{
+    return badArgsResult("parameter id is ambiguous on this track; use the key from automation.getTrackMode (pluginId:paramId)",
+                         "parameterId");
 }
 
 CommandResult handleAutomationSetTrackMode(CommandService& service, const juce::var& args)
@@ -1584,6 +1622,7 @@ CommandResult handleAutomationGetTrackMode(CommandService& service, const juce::
 
         auto entry = makeObject();
         setProp(entry, "id", ref.parameter->paramID);
+        setProp(entry, "key", ref.key);
         setProp(entry, "name", ref.name);
         setProp(entry, "owner", ref.ownerName);
         setProp(entry, "isVolume", ref.isVolume);
@@ -1614,6 +1653,10 @@ CommandResult handleAutomationAddPoint(CommandService& service, const juce::var&
         return rejectedResult("rejected.not_found", "No track with that id.");
 
     const auto parameterId = argValue(args, "parameterId").toString();
+
+    if (isAmbiguousTrackParameterId(*track, parameterId))
+        return ambiguousParameterResult();
+
     auto* parameter = findTrackParameter(*track, parameterId);
 
     if (parameter == nullptr)
@@ -1667,6 +1710,9 @@ CommandResult handleAutomationClear(CommandService& service, const juce::var& ar
     int cleared = 0;
 
     if (hasArg(args, "parameterId")) {
+        if (isAmbiguousTrackParameterId(*track, argValue(args, "parameterId").toString()))
+            return ambiguousParameterResult();
+
         auto* parameter = findTrackParameter(*track, argValue(args, "parameterId").toString());
 
         if (parameter == nullptr)
@@ -1696,6 +1742,11 @@ CommandResult handleAutomationSetRegionPoints(CommandService& service, const juc
         return rejectedResult("rejected.not_found", "No clip with that id.");
 
     const auto parameterId = argValue(args, "parameterId").toString();
+
+    if (auto* clipTrack = clip->getTrack(); clipTrack != nullptr
+        && isAmbiguousTrackParameterId(*clipTrack, parameterId))
+        return ambiguousParameterResult();
+
     auto* points = argValue(args, "points").getArray();
 
     if (points == nullptr)
@@ -1747,6 +1798,10 @@ CommandResult handleAutomationConvertScope(CommandService& service, const juce::
         return rejectedResult("rejected.not_found", "The clip has no track.");
 
     const auto parameterId = argValue(args, "parameterId").toString();
+
+    if (isAmbiguousTrackParameterId(*track, parameterId))
+        return ambiguousParameterResult();
+
     const auto from = argValue(args, "from").toString().toLowerCase();
     const auto to = argValue(args, "to").toString().toLowerCase();
     AutomationController automation(edit);
@@ -2683,6 +2738,9 @@ CommandResult handleComposeAutomationShape(CommandService& service, const juce::
 
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with that id.");
+
+    if (isAmbiguousTrackParameterId(*track, argValue(args, "parameterId").toString()))
+        return ambiguousParameterResult();
 
     auto* parameter = findTrackParameter(*track, argValue(args, "parameterId").toString());
 

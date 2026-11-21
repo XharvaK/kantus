@@ -27,6 +27,8 @@ namespace {
 
 constexpr double kQuickPunchSampleRate = 48000.0;
 constexpr double kQuickPunchMaxSeconds = 10.0;
+// The 30 Hz punch gate opens and closes this much early and late; takes are trimmed back after.
+constexpr double kPunchLeadSeconds = 0.15;
 constexpr int kQuickPunchChannels = 2;
 constexpr double kRetrospectiveMaxSeconds = 60.0;
 
@@ -1230,6 +1232,9 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
     const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     constexpr double kEpsilon = 1.0e-4;
 
+    // A pass only trims to the punch range when it is an autopunch pass. Quick Punch is untouched.
+    autopunchPassTrim = false;
+
     if (punch.enabled && !quickPunch && beat < punch.startBeat - kEpsilon) {
         // Autopunch while stopped: roll playback now and let the gate punch in.
         punchGateActive = true;
@@ -1240,15 +1245,21 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
     }
 
     if (punch.enabled && beat >= punch.endBeat - kEpsilon) {
-        // The playhead is outside the punch range: roll from the punch in.
+        // The playhead is outside the punch range: roll from just before the punch in, so
+        // the gate opens its lead early and the take covers the punch-in point.
         punchGateActive = true;
-        transport.setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, punch.startBeat))));
+        const auto punchInTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, punch.startBeat)));
+        transport.setPosition(te::TimePosition::fromSeconds(
+            std::max(0.0, punchInTime.inSeconds() - kPunchLeadSeconds)));
         transport.play(false);
         startTimerHz(30);
         return;
     }
 
     applyRecordingOverlapPolicyToDevices();
+    autopunchPassTrim = punch.enabled && !quickPunch;
+    autopunchPassStartBeat = punch.startBeat;
+    autopunchPassEndBeat = punch.endBeat;
     transport.record(false, false);
 
     if (quickPunch && PunchController::getAllowQuickPunchIn(*edit))
@@ -1308,9 +1319,17 @@ void AudioSession::timerCallback()
         return;
     }
 
+    // The timer runs at 30 Hz, so the gate opens and closes a lead early. The take is then
+    // trimmed to the punch range when the pass finishes (see recordingFinished).
     const auto punch = PunchController::getSettings(*edit);
-    const auto action = PunchController::gate(beat, punch, transport.isRecording());
+    const double leadBeats = edit->tempoSequence.toBeats(transport.getPosition()
+                                                         + te::TimeDuration::fromSeconds(kPunchLeadSeconds)).inBeats()
+                             - beat;
+    const auto action = PunchController::gate(beat, punch, transport.isRecording(), 1.0e-4, leadBeats);
     if (action == PunchController::GateAction::beginRecording && !transport.isRecording()) {
+        autopunchPassTrim = true;
+        autopunchPassStartBeat = punch.startBeat;
+        autopunchPassEndBeat = punch.endBeat;
         applyRecordingOverlapPolicyToDevices();
         transport.record(false, false);
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
@@ -2437,6 +2456,13 @@ void AudioSession::recordingFinished(te::InputDeviceInstance&,
         ~ScopedIngestGuard() { flag = false; }
     } guard { ingestingRecording };
     ingestingRecording = true;
+
+    // Trim inside the record pass transaction, before the take is ingested, so one undo
+    // still removes the whole take.
+    if (autopunchPassTrim) {
+        autopunchPassTrim = false;
+        PunchController::trimPassClips(*edit, rawClips, autopunchPassStartBeat, autopunchPassEndBeat);
+    }
 
     const bool cycleActive = wasLoopingOnRecordStart || edit->getTransport().looping.get();
     if (RecordController::finishRecordPass(*edit, *projectController, *track, rawClips, cycleActive))

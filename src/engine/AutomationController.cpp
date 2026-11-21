@@ -22,6 +22,9 @@ const juce::Identifier kRegionCurveProperty("curve");
 const juce::Identifier kLegacyProjectionProperty("kantusRegionProjection");
 
 constexpr double kRegionEpsilon = 1.0e-6;
+// Gesture edge points sit this far outside the recorded range. Touch returns to the
+// existing curve one edge step after the release.
+constexpr double kGestureEdgeBeats = 1.0e-3;
 
 te::EditPosition positionForBeat(te::AutomationCurve& curve, te::Edit& edit, double beat)
 {
@@ -85,6 +88,25 @@ bool isInternalParameterPlugin(const te::Plugin* plugin)
            || dynamic_cast<const te::AuxSendPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr
            || dynamic_cast<const TrimPlugin*>(plugin) != nullptr;
+}
+
+/** Sets bypass on all three curves of a clip curve modifier. Returns true when anything changed. */
+bool setModifierBypass(te::AutomationCurveModifier& modifier, bool bypassed)
+{
+    bool changed = false;
+
+    for (auto type : { te::CurveModifierType::absolute,
+                       te::CurveModifierType::relative,
+                       te::CurveModifierType::scale }) {
+        auto& curve = modifier.getCurve(type).curve;
+
+        if (static_cast<bool>(curve.bypass.get()) != bypassed) {
+            curve.bypass = bypassed;
+            changed = true;
+        }
+    }
+
+    return changed;
 }
 
 te::VolumeAndPanPlugin* volumePluginFor(te::Track& track)
@@ -162,8 +184,12 @@ bool AutomationController::isAutomationPlaybackActive(const te::Track& track) co
 
 juce::String AutomationController::parameterKey(const te::AutomatableParameter& parameter)
 {
-    // Not unique yet: two instances of one plugin share it.
-    return parameter.paramID;
+    const auto* plugin = parameter.getPlugin();
+
+    if (plugin == nullptr || isInternalParameterPlugin(plugin))
+        return parameter.paramID;
+
+    return plugin->itemID.toString() + ":" + parameter.paramID;
 }
 
 void AutomationController::refreshTrackBypass(const te::Track& track)
@@ -179,6 +205,43 @@ void AutomationController::refreshTrackBypass(const te::Track& track)
         if (static_cast<bool>(curve.bypass.get()) != bypassed) {
             curve.bypass = bypassed;
             ref.parameter->curveHasChanged();
+        }
+    }
+
+    applyRegionBypass(const_cast<te::Track&>(track), bypassed);
+}
+
+void AutomationController::refreshAllBypass()
+{
+    for (auto* track : te::getAllTracks(edit))
+        if (track != nullptr)
+            refreshTrackBypass(*track);
+}
+
+void AutomationController::applyRegionBypass(te::Track& track, bool bypassed)
+{
+    // Region automation is a clip curve modifier, not a track curve. Its curves carry the
+    // same bypass, so Off silences them as well. Mode is a setting, so no undo step.
+    auto* clipOwner = dynamic_cast<te::ClipOwner*>(&track);
+
+    if (clipOwner == nullptr)
+        return;
+
+    for (auto* clip : clipOwner->getClips()) {
+        if (clip == nullptr)
+            continue;
+
+        auto* list = clip->getAutomationCurveList(false);
+
+        if (list == nullptr)
+            continue;
+
+        for (auto& modifier : list->getItems()) {
+            if (modifier == nullptr || ! setModifierBypass(*modifier, bypassed))
+                continue;
+
+            if (auto parameter = te::getParameter(*modifier))
+                parameter->curveHasChanged();
         }
     }
 }
@@ -281,12 +344,50 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
     const float endValue = parameter.getCurrentNormalisedValue();
 
     auto& curve = parameter.getCurve();
-    const auto addPoint = [&](double pointBeat, float value) {
+    // Takes curve values in parameter units, as the curve stores them.
+    const auto addRawPoint = [&](double pointBeat, float curveValue) {
         const auto position = positionForBeat(curve, edit, std::max(0.0, pointBeat));
-        curve.addPoint(position, parameterValueFor(parameter, value), 0.0f, &undoManager());
+        curve.addPoint(position, curveValue, 0.0f, &undoManager());
+    };
+    const auto addPoint = [&](double pointBeat, float value) {
+        addRawPoint(pointBeat, parameterValueFor(parameter, value));
+    };
+    const auto hasPointAt = [&](double pointBeat) {
+        for (int i = 0; i < curve.getNumPoints(); ++i)
+            if (std::abs(beatForPosition(edit, curve.getPointPosition(i)) - pointBeat) <= 1.0e-6)
+                return true;
+
+        return false;
     };
 
     if (mode == Mode::touch || mode == Mode::latch || mode == Mode::write) {
+        // The existing curve decides what Touch returns to, so it is read before the
+        // old points inside the gesture are removed. An empty curve has nothing to return to.
+        // A gesture made while stopped has no span: it overwrites one point and needs no
+        // anchor or return point, which would leave a short blip.
+        const bool hadPoints = curve.getNumPoints() > 0 && endBeat - startBeat > kGestureEdgeBeats;
+        const float defaultValue = parameter.getCurrentBaseValue();
+        const float valueBefore = hadPoints
+            ? curve.getValueAt(positionForBeat(curve, edit, std::max(0.0, startBeat - kGestureEdgeBeats)), defaultValue)
+            : 0.0f;
+        const float valueAfter = hadPoints
+            ? curve.getValueAt(positionForBeat(curve, edit, endBeat + kGestureEdgeBeats), defaultValue)
+            : 0.0f;
+
+        // Rewriting a passage replaces its old points instead of leaving a zigzag of takes.
+        for (int i = curve.getNumPoints(); --i >= 0;) {
+            const double beat = beatForPosition(edit, curve.getPointPosition(i));
+
+            if (beat + 1.0e-6 >= startBeat && beat <= endBeat + 1.0e-6)
+                curve.removePoint(i, &undoManager());
+        }
+
+        // Anchor at the gesture start holds the previous value until the first sample.
+        const double anchorBeat = startBeat - kGestureEdgeBeats;
+
+        if (hadPoints && anchorBeat >= 0.0 && ! hasPointAt(anchorBeat))
+            addRawPoint(anchorBeat, valueBefore);
+
         std::vector<GestureSample> points = gesture.samples;
 
         if (points.empty())
@@ -307,6 +408,13 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
             addPoint(point.beat, point.value);
             lastWrittenBeat = point.beat;
         }
+
+        // Touch lets go of the control and the curve returns to its existing value.
+        // Latch keeps the last value until Stop, and Write keeps it too, so neither
+        // gets a return point. Latch holding the value until Stop, and Write without
+        // a touch, need a transport driven writer and are not part of this change.
+        if (mode == Mode::touch && hadPoints)
+            addRawPoint(endBeat + kGestureEdgeBeats, valueAfter);
 
         parameter.curveHasChanged();
     }
@@ -337,6 +445,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectFro
                 continue;
             ParameterRef ref;
             ref.parameter = parameter;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = plugin->getName();
             ref.name = parameter->getParameterName();
             ref.isPluginParameter = true;
@@ -354,6 +463,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectPar
         if (volume->volParam != nullptr) {
             ParameterRef ref;
             ref.parameter = volume->volParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = track.getName();
             ref.name = "Volume";
             ref.isVolume = true;
@@ -362,6 +472,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectPar
         if (volume->panParam != nullptr) {
             ParameterRef ref;
             ref.parameter = volume->panParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = track.getName();
             ref.name = "Pan";
             ref.isPan = true;
@@ -373,6 +484,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectPar
         if (trim->trimParam != nullptr) {
             ParameterRef ref;
             ref.parameter = trim->trimParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = track.getName();
             ref.name = "Trim";
             ref.isTrim = true;
@@ -396,6 +508,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectPar
         if (volume->volParam != nullptr) {
             ParameterRef ref;
             ref.parameter = volume->volParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = track.getName();
             ref.name = "Volume";
             ref.isVolume = true;
@@ -404,6 +517,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectPar
         if (volume->panParam != nullptr) {
             ParameterRef ref;
             ref.parameter = volume->panParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = track.getName();
             ref.name = "Pan";
             ref.isPan = true;
@@ -424,6 +538,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectMas
         if (masterVolume->volParam != nullptr) {
             ParameterRef ref;
             ref.parameter = masterVolume->volParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = "Master";
             ref.name = "Volume";
             ref.isVolume = true;
@@ -432,6 +547,7 @@ std::vector<AutomationController::ParameterRef> AutomationController::collectMas
         if (masterVolume->panParam != nullptr) {
             ParameterRef ref;
             ref.parameter = masterVolume->panParam;
+            ref.key = parameterKey(*ref.parameter);
             ref.ownerName = "Master";
             ref.name = "Pan";
             ref.isPan = true;
@@ -451,6 +567,12 @@ AutomationController::ParameterRef AutomationController::getActiveAutomationPara
 
     if (requested.isNotEmpty()) {
         for (const auto& ref : parameters) {
+            if (ref.parameter != nullptr && ref.key == requested)
+                return ref;
+        }
+
+        // Projects saved before keys stored the plain paramID.
+        for (const auto& ref : parameters) {
             if (ref.parameter != nullptr && ref.parameter->paramID == requested)
                 return ref;
         }
@@ -469,7 +591,15 @@ AutomationController::ParameterRef AutomationController::getActiveAutomationPara
 
 void AutomationController::setActiveAutomationParameter(te::Track& track, const juce::String& paramId)
 {
-    track.state.setProperty(kActiveParameterProperty, paramId, nullptr);
+    // Store the key so two instances of one plugin keep separate lanes. An id that
+    // does not resolve is stored as given, as before.
+    auto stored = paramId;
+
+    if (paramId.isNotEmpty())
+        if (const auto ref = findParameter(track, paramId); ref.parameter != nullptr)
+            stored = ref.key;
+
+    track.state.setProperty(kActiveParameterProperty, stored, nullptr);
 }
 
 float AutomationController::toNormalizedValue(const te::AutomatableParameter& parameter,
@@ -643,7 +773,15 @@ AutomationController::ParameterRef AutomationController::findParameter(te::Track
         return automation.getActiveAutomationParameter(track);
     }
 
-    for (const auto& ref : collectParameters(track))
+    const auto parameters = collectParameters(track);
+
+    for (const auto& ref : parameters)
+        if (ref.parameter != nullptr && ref.key == paramId)
+            return ref;
+
+    // Plain paramID fallback for old projects. Two plugin instances share it, so
+    // callers that take user input must check for ambiguity first.
+    for (const auto& ref : parameters)
         if (ref.parameter != nullptr && ref.parameter->paramID == paramId)
             return ref;
 
@@ -686,6 +824,11 @@ bool AutomationController::writeRegionPoints(te::Clip& clip,
 
         if (modifier == nullptr)
             return false;
+
+        // Set before any point is added, so a new region in an Off track is silent at once.
+        if (auto* track = clip.getTrack(); track != nullptr
+            && AutomationController(clip.edit).getTrackMode(*track) == Mode::off)
+            setModifierBypass(*modifier, true);
     }
 
     auto& curve = modifier->getCurve(te::CurveModifierType::absolute).curve;
@@ -722,7 +865,7 @@ bool AutomationController::convertRegionToTrack(te::Clip& clip, te::Track& track
     if (ref.parameter == nullptr)
         return false;
 
-    const auto effectiveId = ref.parameter->paramID;
+    const auto effectiveId = ref.key;
     const auto points = getRegionPoints(clip, effectiveId);
 
     if (points.empty())
@@ -768,7 +911,7 @@ bool AutomationController::convertTrackToRegion(te::Clip& clip, te::Track& track
     if (clip.getAutomationCurveList(true) == nullptr)
         return false;
 
-    const auto effectiveId = ref.parameter->paramID;
+    const auto effectiveId = ref.key;
     const double clipStart = beatForPosition(edit, te::EditPosition(clip.getPosition().getStart()));
     const double clipEnd = beatForPosition(edit, te::EditPosition(clip.getPosition().getEnd()));
     std::vector<RegionPoint> points;

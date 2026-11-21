@@ -371,6 +371,10 @@ private:
     bool ingestingRecording = false;
     bool manualCountInActive = false;
     bool punchGateActive = false;
+    // The autopunch pass in progress: its range, and whether its takes are trimmed to it on finish.
+    bool autopunchPassTrim = false;
+    double autopunchPassStartBeat = 0.0;
+    double autopunchPassEndBeat = 0.0;
     bool quickPunchInputCallbackAttached = false;
     std::atomic<bool> quickPunchRollingArmed { false };
     std::atomic<bool> quickPunchPlaybackActive { false };

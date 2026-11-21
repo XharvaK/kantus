@@ -1738,6 +1738,8 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     // Region automation used to live in a side tree and in projected track points.
     // Move it onto each clip's own automation curves, and drop the projected copies.
     AutomationController::migrateLegacyRegionAutomation(*loaded);
+    // Track modes live on the track state, so the curve bypass is re-applied from them, region curves included.
+    AutomationController(*loaded).refreshAllBypass();
     return loaded;
 }
 

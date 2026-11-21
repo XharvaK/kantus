@@ -55,14 +55,22 @@ public:
     static bool getAllowQuickPunchIn(const te::Edit& edit);
     static bool setAllowQuickPunchIn(te::Edit& edit, SessionSafety* safety, bool enabled);
 
-    /** The punch gate decision for one playhead position. */
+    /**
+        The punch gate decision for one playhead position. With a lead, recording opens
+        leadBeats before the punch in and closes leadBeats after the punch out, so the take
+        covers both edges. trimPassClips then cuts the take back to the punch range.
+    */
     static GateAction gate(double playheadBeat,
                            const Settings& settings,
                            bool currentlyRecording,
                            double epsilon = 1.0e-4,
                            double leadBeats = 0.0);
 
-    /** Trims each new clip of an autopunch pass to [startBeat, endBeat]. */
+    /**
+        Trims each new clip of an autopunch pass to [startBeat, endBeat] and puts a short fade
+        on each audio edge. Starts only move later and ends only move earlier, so no audio is
+        added. Clips outside the range are left as recorded. Runs in the caller's undo transaction.
+    */
     static void trimPassClips(te::Edit& edit,
                               const juce::Array<te::Clip*>& clips,
                               double startBeat,
