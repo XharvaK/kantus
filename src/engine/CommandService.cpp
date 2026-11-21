@@ -2649,7 +2649,9 @@ CommandResult handleComposeAutomationShape(CommandService& service, const juce::
         curve.clear(&um);
 
     for (const auto& point : points)
-        curve.addPoint(toPosition(point.beat), point.value, 0.0f, &um);
+        curve.addPoint(toPosition(point.beat),
+                       AutomationController::toParameterValue(*parameter, point.value),
+                       0.0f, &um);
 
     parameter->curveHasChanged();
     session.notifySessionMutated();

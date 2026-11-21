@@ -5,6 +5,8 @@
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 
+#include <cmath>
+
 namespace kantus {
 
 namespace {
@@ -211,7 +213,7 @@ bool MixSnapshotController::save(const juce::String& name, std::optional<double>
     return true;
 }
 
-bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot)
+bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot, float loudnessOffsetDb)
 {
     if (! snapshot.isValid())
         return false;
@@ -221,6 +223,7 @@ bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot)
     undo::BatchScope batch;
     auto* um = &edit.getUndoManager();
     std::vector<SnapshotParameterAction::Change> parameterChanges;
+    bool masterTrimApplied = false;
 
     for (const auto& trackNode : snapshot) {
         if (trackNode.hasType(kMasterNode)) {
@@ -228,8 +231,11 @@ bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot)
                 controller.setMasterVolumeNormalized(static_cast<float>(trackNode.getProperty(kVolumeProperty)));
             if (trackNode.hasProperty(kPanProperty))
                 controller.setMasterPan(static_cast<float>(trackNode.getProperty(kPanProperty)));
-            if (trackNode.hasProperty(kTrimProperty))
-                controller.setMasterTrimDb(static_cast<float>(trackNode.getProperty(kTrimProperty)), um);
+            if (trackNode.hasProperty(kTrimProperty)) {
+                controller.setMasterTrimDb(
+                    static_cast<float>(trackNode.getProperty(kTrimProperty)) + loudnessOffsetDb, um);
+                masterTrimApplied = true;
+            }
             continue;
         }
 
@@ -293,6 +299,11 @@ bool MixSnapshotController::applySnapshot(const juce::ValueTree& snapshot)
     if (! parameterChanges.empty())
         um->perform(new SnapshotParameterAction(std::move(parameterChanges)));
 
+    // A snapshot saved before Trim existed has no master trim node; still
+    // apply the A/B offset so the comparison stays level matched.
+    if (! masterTrimApplied && std::abs(loudnessOffsetDb) > 1.0e-4f)
+        controller.setMasterTrimDb(controller.getMasterTrimDb() + loudnessOffsetDb, um);
+
     edit.state.setProperty(kActiveProperty, snapshot.getProperty(kNameProperty), um);
     return true;
 }
@@ -309,19 +320,20 @@ bool MixSnapshotController::recall(const juce::String& name)
 
 bool MixSnapshotController::recallWithLoudnessMatch(const juce::String& name, const juce::String& reference)
 {
+    const auto snapshot = findSnapshot(name);
+
+    if (! snapshot.isValid())
+        return false;
+
     const auto referenceLufs = getSnapshotLufs(reference);
     const auto targetLufs = getSnapshotLufs(name);
 
-    if (! recall(name))
-        return false;
-
     if (! referenceLufs.has_value() || ! targetLufs.has_value())
-        return true;
+        return applySnapshot(snapshot);
 
-    const float matchDb = static_cast<float>(*referenceLufs - *targetLufs);
-    ProjectController controller(edit.engine, edit);
-    controller.setMasterTrimDb(controller.getMasterTrimDb() + matchDb, &edit.getUndoManager());
-    return true;
+    // The offset lands inside the recall transaction, so recalling and
+    // matching is one undo step.
+    return applySnapshot(snapshot, static_cast<float>(*referenceLufs - *targetLufs));
 }
 
 bool MixSnapshotController::toggleAb(const juce::String& snapshotA,
@@ -330,10 +342,12 @@ bool MixSnapshotController::toggleAb(const juce::String& snapshotA,
 {
     const auto active = getActiveName();
     const auto target = (active == snapshotA) ? snapshotB : snapshotA;
-    const auto reference = (active == snapshotA) ? snapshotA : snapshotB;
 
-    if (loudnessMatch)
-        return recallWithLoudnessMatch(target, reference);
+    if (loudnessMatch) {
+        // A is the fixed reference: B is matched to A, and going back to A
+        // applies a zero offset, so the pair never swaps loudness targets.
+        return recallWithLoudnessMatch(target, snapshotA);
+    }
 
     return recall(target);
 }

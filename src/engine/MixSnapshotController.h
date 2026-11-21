@@ -46,7 +46,7 @@ public:
     static const juce::Identifier& snapshotsNode();
 
 private:
-    bool applySnapshot(const juce::ValueTree& snapshot);
+    bool applySnapshot(const juce::ValueTree& snapshot, float loudnessOffsetDb = 0.0f);
     const juce::ValueTree findSnapshot(const juce::String& name) const;
     juce::ValueTree findOrCreateSnapshot(const juce::String& name, juce::UndoManager* um);
     std::optional<double> getSnapshotLufs(const juce::String& name) const;

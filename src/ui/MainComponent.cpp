@@ -2229,6 +2229,7 @@ void MainComponent::rebuildLibraryRows()
         row.name = catalog[static_cast<std::size_t>(i)].name;
         row.category = "Instruments";
         row.isInstrument = catalog[static_cast<std::size_t>(i)].isInstrument;
+        row.kind = row.isInstrument ? LibraryItemKind::instrument : LibraryItemKind::patch;
         if (i <= 2) {
             row.vocalChainIndex = i;
             row.subtitle = "Vocal chain";
@@ -2272,6 +2273,7 @@ void MainComponent::rebuildLibraryRows()
         row.missing = item.relativePath.isNotEmpty() && !juce::File(row.filePath).exists();
         row.isInstrument = item.kind == LibraryItemKind::instrument
                            || item.kind == LibraryItemKind::drumKit;
+        row.kind = item.kind;
         libraryRows.push_back(std::move(row));
     }
 
@@ -3218,12 +3220,44 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
     if (bounceWindow != nullptr)
         bounceWindow.reset();
 
-    const auto extension = ExportController::formatExtension(settings.format);
+    // Resolve "Selected region" at the moment of the bounce, before the file
+    // chooser can outlive the selection.
+    ExportSettings effective = settings;
+
+    if (effective.rangeMode == ExportSettings::RangeMode::selection
+        && ! effective.useNumericRange && ! effective.range.has_value()
+        && arrangeView != nullptr) {
+        const auto clips = arrangeView->getSelectedClipsSnapshot();
+        bool first = true;
+        te::TimePosition start;
+        te::TimePosition end;
+
+        for (auto* clip : clips) {
+            if (clip == nullptr)
+                continue;
+
+            const auto position = clip->getPosition();
+
+            if (first) {
+                start = position.getStart();
+                end = position.getEnd();
+                first = false;
+            } else {
+                start = std::min(start, position.getStart());
+                end = std::max(end, position.getEnd());
+            }
+        }
+
+        if (! first)
+            effective.range = te::TimeRange(start, end);
+    }
+
+    const auto extension = ExportController::formatExtension(effective.format);
     const auto suggested = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                                .getChildFile("Kantus-Bounce" + extension);
 
     projectFileChooser = std::make_unique<juce::FileChooser>(
-        stems ? "Bounce Stems to Folder" : "Bounce " + ExportController::formatName(settings.format),
+        stems ? "Bounce Stems to Folder" : "Bounce " + ExportController::formatName(effective.format),
         stems ? suggested.getParentDirectory() : suggested,
         stems ? juce::String() : "*" + extension);
 
@@ -3235,7 +3269,7 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
                                      | juce::FileBrowserComponent::canSelectFiles
                                      | juce::FileBrowserComponent::warnAboutOverwriting);
 
-    projectFileChooser->launchAsync(chooserFlags, [safeThis, settings, stems, extension](const juce::FileChooser& chooser) {
+    projectFileChooser->launchAsync(chooserFlags, [safeThis, effective, stems, extension](const juce::FileChooser& chooser) {
         if (safeThis == nullptr)
             return;
 
@@ -3247,7 +3281,7 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
             target = target.withFileExtension(extension);
 
         ExportController exporter(safeThis->session.getEdit());
-        BounceProgressThread thread(exporter, settings, stems, target);
+        BounceProgressThread thread(exporter, effective, stems, target);
         const bool completed = thread.runThread();
 
         if (!completed)
@@ -4936,8 +4970,8 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        const bool patchIsInstrument = libraryRow.isInstrument;
-        g.setColour(NormaLookAndFeel::colour(patchIsInstrument ? d.track_midi : d.track_audio));
+        g.setColour(NormaLookAndFeel::colour(libraryRow.isInstrument ? d.track_midi
+                                                                    : d.track_audio));
         g.fillEllipse(dotRect);
 
         g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
@@ -4948,23 +4982,41 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                          juce::Justification::centredLeft,
                          1);
 
-        g.setColour(NormaLookAndFeel::colour(libraryRow.missing ? d.meterClip : t.text_tertiary));
+        juce::String tag = "AUDIO";
+        std::uint32_t tagColour = d.track_audio;
+
+        if (libraryRow.missing) {
+            tag = "MISSING";
+            tagColour = d.meterClip;
+        } else {
+            switch (libraryRow.kind) {
+                case LibraryItemKind::instrument:
+                case LibraryItemKind::midiFile:
+                    tag = libraryRow.kind == LibraryItemKind::midiFile ? "MIDI" : "INST";
+                    tagColour = d.track_midi;
+                    break;
+                case LibraryItemKind::loop:
+                    tag = "LOOP";
+                    break;
+                case LibraryItemKind::drumKit:
+                    tag = "KIT";
+                    break;
+                case LibraryItemKind::samplePack:
+                    tag = "PACK";
+                    break;
+                case LibraryItemKind::patch:
+                    tag = libraryRow.isInstrument ? "INST" : "AUDIO";
+                    tagColour = libraryRow.isInstrument ? d.track_midi : d.track_audio;
+                    break;
+            }
+        }
+
+        g.setColour(NormaLookAndFeel::colour(tagColour));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(libraryRow.missing ? "MISSING"
-                                      : (patchIsInstrument ? "INST" : "AUDIO"),
+        g.drawText(tag,
                    row.reduced(px(norma::core::space::s8), 0),
                    juce::Justification::centredRight);
     }
-
-    // Footer count above the scan action.
-    auto footer = libraryBounds.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
-    footer.removeFromBottom(px(norma::core::size::controlMd) + px(norma::core::space::s6));
-    footer = footer.removeFromBottom(px(norma::core::font::lineHeight::xs));
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta));
-    g.drawText(visibleCount == 1 ? "1 patch available"
-                                 : juce::String(visibleCount) + " patches available",
-               footer, juce::Justification::centredLeft);
 }
 
 void MainComponent::paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> area)

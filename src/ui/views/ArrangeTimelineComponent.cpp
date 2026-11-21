@@ -701,8 +701,7 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
 
             edit->getUndoManager().beginNewTransaction("Scissors Split");
 
-            if (auto* rightHalf = clipTrack->splitClip(*clip, splitTime))
-                AutomationController::partitionRegionAutomationOnSplit(*clip, *rightHalf, *edit);
+            clipTrack->splitClip(*clip, splitTime);
 
             if (onEditChanged)
                 onEditChanged();
@@ -1250,17 +1249,13 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
 
         const auto pos1 = target->getPosition();
         if (t1 > pos1.getStart() + margin && t1 < pos1.getEnd() - margin) {
-            if (auto* rightHalf = track->splitClip(*target, t1)) {
-                AutomationController::partitionRegionAutomationOnSplit(*target, *rightHalf, *edit);
+            if (auto* rightHalf = track->splitClip(*target, t1))
                 target = rightHalf;
-            }
         }
 
         const auto pos2 = target->getPosition();
-        if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin) {
-            if (auto* rightHalf = track->splitClip(*target, t2))
-                AutomationController::partitionRegionAutomationOnSplit(*target, *rightHalf, *edit);
-        }
+        if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin)
+            track->splitClip(*target, t2);
 
         result.add(target);
     }
@@ -1862,7 +1857,12 @@ juce::Rectangle<int> ArrangeTimelineComponent::getCommentPinRect(const juce::Str
         const int size = px(norma::core::size::iconSm);
         const int x = px(beatToX(pin.startBeat)) - size / 2;
         const int y = timelineBounds.getY() + px(norma::core::space::s2);
-        return { x, y, size, size };
+        // A pin at bar 1.1 must not be half hidden under the track headers.
+        const int clampedX = std::clamp(x,
+                                        timelineBounds.getX() + px(norma::core::space::s2),
+                                        timelineBounds.getRight() - size
+                                            - px(norma::core::space::s2));
+        return { clampedX, y, size, size };
     }
 
     return {};
@@ -3646,13 +3646,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRect(fullTop);
 
-    // Header toolbar label
-    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    auto titleBox = headerToolbarBounds.reduced(px(kSpace12), 0)
-                        .withTrimmedRight(px(kControlSm * 2.0f + kSnapBtnW + kSpace16));
-    g.drawFittedText("Tracks", titleBox, juce::Justification::centredLeft, 1);
-
+    // Horizontal chrome separator only; the toolbar hosts the tools now.
     if (rulerBounds.isEmpty())
         return;
 
@@ -3948,8 +3942,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.drawFittedText("Marker", inner.withTrimmedRight(ctrlSm * 2 + gap8),
                              juce::Justification::centredLeft, 1);
 
-            const auto addRect = getMarkerAddBounds();
-            const auto hideRect = getMarkerHideBounds();
+            // Header controls are laid out in component coordinates; the
+            // header host paints from its own origin, one ruler below.
+            const auto addRect = getMarkerAddBounds().translated(0, -timelineBounds.getY());
+            const auto hideRect = getMarkerHideBounds().translated(0, -timelineBounds.getY());
             g.setColour(NormaLookAndFeel::colour(t.surface_raised));
             g.fillRoundedRectangle(addRect.toFloat(), kRadiusXs);
             g.setColour(NormaLookAndFeel::colour(t.text_secondary));
@@ -4099,7 +4095,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             auto nameLine = topLine;
 
             if (automationVisible)
-                nameLine.removeFromRight(px(kSpace24) * 2 + px(kSpace4) + gap4);
+                nameLine.removeFromRight(px(kSpace32 + kSpace4) + px(kSpace4) + px(kSpace24)
+                                         + gap4);
 
             g.drawFittedText(track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
 
@@ -4152,7 +4149,8 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 g.setColour(NormaLookAndFeel::colour(automationScope == AutomationScope::region ? d.track_midi
                                                                                                : t.text_secondary));
                 g.drawRoundedRectangle(scopeRect.toFloat(), kRadiusXs, kBorderW);
-                g.drawFittedText(automationScope == AutomationScope::region ? "R" : "T",
+                g.setFont(laf.makeFont(norma::core::text::meta, true));
+                g.drawFittedText(automationScope == AutomationScope::region ? "RGN" : "TRK",
                                  scopeRect, juce::Justification::centred, 1);
             }
         }
@@ -5331,10 +5329,12 @@ void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
                                    kBorderW * 2.0f);
         }
 
-        const auto text = marker->state.getProperty("kantusMarkerText").toString();
-        const auto chipText = text.isNotEmpty()
-                                  ? text.upToFirstOccurrenceOf("\n", false, false)
-                                  : marker->getName();
+        const auto note = marker->state.getProperty("kantusMarkerText").toString()
+                              .upToFirstOccurrenceOf("\n", false, false);
+        const auto markerName = marker->getName();
+        const auto chipText = markerName.isNotEmpty() && note.isNotEmpty()
+                                  ? markerName + middotSep() + note
+                                  : (markerName.isNotEmpty() ? markerName : note);
         g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
         g.setFont(laf.makeFont(norma::core::text::meta));
         g.drawFittedText(chipText,
@@ -5471,7 +5471,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
                           : ref.isTrim ? d.solo
                           : d.track_audio;
 
-    auto badgeRect = juce::Rectangle<int>(laneRect.getX() + px(kSpace6),
+    auto badgeRect = juce::Rectangle<int>(laneRect.getRight() - px(kSpace6) - px(kAutoBadgeW),
                                           laneRect.getY() + px(kSpace4),
                                           px(kAutoBadgeW),
                                           px(kIconSm + kSpace4));
@@ -5539,7 +5539,18 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
         return;
     }
 
-    const int numPts = curve.getNumPoints();
+    std::vector<int> visiblePoints;
+    visiblePoints.reserve(static_cast<std::size_t>(curve.getNumPoints()));
+
+    for (int i = 0; i < curve.getNumPoints(); ++i)
+        visiblePoints.push_back(i);
+
+    const auto pointValue = [&](int index) {
+        return AutomationController::toNormalizedValue(*ref.parameter,
+                                                       curve.getPointValue(index));
+    };
+
+    const int numPts = static_cast<int>(visiblePoints.size());
 
     if (numPts == 0) {
         const float y = normalizedAutomationToY(ref.parameter->getCurrentNormalisedValue(), laneRect);
@@ -5550,37 +5561,37 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
     }
 
     juce::Path path;
-    const float firstVal = curve.getPointValue(0);
+    const float firstVal = pointValue(visiblePoints.front());
     const float firstY = normalizedAutomationToY(firstVal, laneRect);
     path.startNewSubPath(static_cast<float>(laneRect.getX()), firstY);
 
-    for (int i = 0; i < numPts; ++i) {
-        const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats();
+    for (const int index : visiblePoints) {
+        const double beat = te::toBeats(curve.getPointPosition(index), edit->tempoSequence).inBeats();
         const float pxX = beatToX(beat);
-        const float pxY = normalizedAutomationToY(curve.getPointValue(i), laneRect);
+        const float pxY = normalizedAutomationToY(pointValue(index), laneRect);
         path.lineTo(pxX, pxY);
     }
 
-    const float lastY = normalizedAutomationToY(curve.getPointValue(numPts - 1), laneRect);
+    const float lastY = normalizedAutomationToY(pointValue(visiblePoints.back()), laneRect);
     path.lineTo(static_cast<float>(laneRect.getRight()), lastY);
 
     g.setColour(curveCol);
     g.strokePath(path, juce::PathStrokeType(kFocusW));
 
-    for (int i = 0; i < numPts; ++i) {
-        const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats();
+    for (const int index : visiblePoints) {
+        const double beat = te::toBeats(curve.getPointPosition(index), edit->tempoSequence).inBeats();
         const float pxX = beatToX(beat);
-        const float pxY = normalizedAutomationToY(curve.getPointValue(i), laneRect);
+        const float pxY = normalizedAutomationToY(pointValue(index), laneRect);
         if (pxX < static_cast<float>(laneRect.getX()) - kSpace12 || pxX > static_cast<float>(laneRect.getRight()) + kSpace12)
             continue;
 
         const bool isDraggingNode = (dragMode == DragMode::automationPoint
                                      && activeTrackId == track.itemID
-                                     && activeAutomationPointIndex == i);
+                                     && activeAutomationPointIndex == index);
         const bool isHoveredNode = (dragMode == DragMode::none
                                     && hoverTarget == HoverTarget::automationNode
                                     && hoverTrackId == track.itemID
-                                    && hoverAutoPointIndex == i);
+                                    && hoverAutoPointIndex == index);
         // Exact Norma scale radii (kSpace6 = 6 px active/hovered, kSpace4 = 4 px rest)
         const float r = (isDraggingNode || isHoveredNode) ? kAutoNodeActiveRadius : kAutoNodeRadius;
         g.setColour(NormaLookAndFeel::colour((isDraggingNode || isHoveredNode) ? t.solid_fill : t.surface_overlay));
@@ -5598,7 +5609,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
             g.drawRoundedRectangle(pill.toFloat(), kRadiusXs, kBorderW);
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::meta, true));
-            g.drawFittedText(AutomationController::formatParameterValue(ref, curve.getPointValue(i)),
+            g.drawFittedText(AutomationController::formatParameterValue(ref, pointValue(index)),
                              pill, juce::Justification::centred, 1);
         }
     }
@@ -5910,6 +5921,7 @@ te::VolumeAndPanPlugin* ArrangeTimelineComponent::getTrackVolumePlugin(te::Track
 
 //==============================================================================
 int ArrangeTimelineComponent::hitTestAutomationPoint(te::AutomationCurve& curve,
+                                                     const te::AutomatableParameter& parameter,
                                                      juce::Rectangle<int> laneRect,
                                                      juce::Point<int> pos) const
 {
@@ -5920,7 +5932,8 @@ int ArrangeTimelineComponent::hitTestAutomationPoint(te::AutomationCurve& curve,
     for (int i = 0; i < curve.getNumPoints(); ++i) {
         const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats();
         const float pxX = beatToX(beat);
-        const float pxY = normalizedAutomationToY(curve.getPointValue(i), laneRect);
+        const float pxY = normalizedAutomationToY(
+            AutomationController::toNormalizedValue(parameter, curve.getPointValue(i)), laneRect);
         const float dx = static_cast<float>(pos.x) - pxX;
         const float dy = static_cast<float>(pos.y) - pxY;
         if (dx * dx + dy * dy <= hitR * hitR)
@@ -5940,8 +5953,9 @@ float ArrangeTimelineComponent::evaluateAutomationYAt(const te::AutomationCurve&
     const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
                              ? te::EditPosition(te::BeatPosition::fromBeats(beat))
                              : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat)));
-    const float val = curve.getValueAt(editPos, parameter.getCurrentNormalisedValue());
-    return normalizedAutomationToY(val, laneRect);
+    const float value = curve.getValueAt(editPos, parameter.getCurrentValue());
+    return normalizedAutomationToY(
+        AutomationController::toNormalizedValue(parameter, value), laneRect);
 }
 
 float ArrangeTimelineComponent::yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept
@@ -5971,8 +5985,8 @@ juce::Rectangle<int> ArrangeTimelineComponent::getAutomationModePillBounds(juce:
 juce::Rectangle<int> ArrangeTimelineComponent::getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const
 {
     const auto mode = getAutomationModePillBounds(rowRect);
-    const int w = px(kSpace24);
-    return mode.withX(mode.getX() - px(kSpace4) - w);
+    const int w = px(kSpace32 + kSpace4);
+    return mode.withX(mode.getX() - px(kSpace4) - w).withWidth(w);
 }
 
 void ArrangeTimelineComponent::advanceAutomationMode(te::Track& track)
@@ -6053,6 +6067,33 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
     const auto* row = findRowAtHeaderY(event.getPosition().y);
     if (row == nullptr)
         return;
+
+    if (row->kind == RowKind::markerLane) {
+        const auto addRect = getMarkerAddBounds().translated(0, -timelineBounds.getY());
+        const auto hideRect = getMarkerHideBounds().translated(0, -timelineBounds.getY());
+        const auto pos = event.getPosition();
+
+        if (addRect.contains(pos)) {
+            const double beat = edit->tempoSequence.toBeats(
+                edit->getTransport().getPosition()).inBeats();
+            const auto result = MarkerController::add(*edit, {}, beat);
+
+            if (result.ok) {
+                selectedMarkerId = result.markerId;
+                if (onEditChanged)
+                    onEditChanged();
+                repaint();
+            }
+        } else if (hideRect.contains(pos)) {
+            if (MarkerController::setLaneVisible(*edit, false).ok) {
+                if (onEditChanged)
+                    onEditChanged();
+                repaint();
+            }
+        }
+
+        return;
+    }
 
     if (automationVisible && row->kind == RowKind::audioTrack) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
@@ -6293,7 +6334,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                                                                timelineBounds.getWidth(),
                                                                row->height);
                     auto& curve = activeRef.parameter->getCurve();
-                    const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
+                    const int hitPt = hitTestAutomationPoint(curve, *activeRef.parameter, laneRect, pos);
                     if (hitPt >= 0) {
                         edit->getUndoManager().beginNewTransaction("Remove Automation Point");
                         curve.removePoint(hitPt, &edit->getUndoManager());
@@ -6551,10 +6592,11 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
             const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
             if (activeRef.parameter != nullptr) {
-                const auto badgeRect = juce::Rectangle<int>(laneRect.getX() + px(kSpace6),
-                                                            laneRect.getY() + px(kSpace4),
-                                                            px(kAutoBadgeW),
-                                                            px(kIconSm + kSpace4));
+                const auto badgeRect = juce::Rectangle<int>(
+                    laneRect.getRight() - px(kSpace6) - px(kAutoBadgeW),
+                    laneRect.getY() + px(kSpace4),
+                    px(kAutoBadgeW),
+                    px(kIconSm + kSpace4));
 
                 if (badgeRect.contains(pos)) {
                     showAutomationParameterMenu(*track, event.getScreenPosition());
@@ -6562,7 +6604,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 }
 
                 auto& curve = activeRef.parameter->getCurve();
-                const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
+                const int hitPt = hitTestAutomationPoint(curve, *activeRef.parameter, laneRect, pos);
 
                 if (hitPt >= 0) {
                     // On second click of double-click, let mouseDoubleClick remove the node cleanly
@@ -6571,7 +6613,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
                     activeTrackId = row->trackId;
                     activeAutomationPointIndex = hitPt;
-                    activeAutomationValue = curve.getPointValue(hitPt);
+                    activeAutomationValue = AutomationController::toNormalizedValue(
+                        *activeRef.parameter, curve.getPointValue(hitPt));
                     dragMode = DragMode::automationPoint;
                     repaint();
                     return;
@@ -6593,7 +6636,10 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                                              : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(b)));
                     edit->getUndoManager().beginNewTransaction("Add Automation Point");
                     dragTransactionOpened = true;
-                    const int addedIdx = curve.addPoint(editPos, normVal, 0.0f, &edit->getUndoManager());
+                    const int addedIdx = curve.addPoint(
+                        editPos,
+                        AutomationController::toParameterValue(*activeRef.parameter, normVal),
+                        0.0f, &edit->getUndoManager());
                     activeRef.parameter->curveHasChanged();
                     if (addedIdx >= 0) {
                         activeTrackId = row->trackId;
@@ -6681,8 +6727,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)
                         && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)) {
                         edit->getUndoManager().beginNewTransaction("Scissors Split");
-                        if (auto* rightHalf = ct->splitClip(*clip, splitTime))
-                            AutomationController::partitionRegionAutomationOnSplit(*clip, *rightHalf, *edit);
+                        ct->splitClip(*clip, splitTime);
                         if (onEditChanged)
                             onEditChanged();
                         repaint();
@@ -6738,8 +6783,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (!targets.isEmpty()) {
                     edit->getUndoManager().beginNewTransaction("Split at Marquee");
                     for (auto& cp : targets)
-                        if (auto* rightHalf = at->splitClip(*cp, splitTime))
-                            AutomationController::partitionRegionAutomationOnSplit(*cp, *rightHalf, *edit);
+                        at->splitClip(*cp, splitTime);
                     if (onEditChanged)
                         onEditChanged();
                 }
@@ -7235,14 +7279,17 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
                                                                timelineBounds.getWidth(),
                                                                row.height);
                     const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
+                    const float curveValue = AutomationController::toParameterValue(
+                        *activeRef.parameter, normVal);
                     const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
                                              ? te::EditPosition(te::BeatPosition::fromBeats(snappedBeat))
                                              : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat)));
                     activeAutomationPointIndex = curve.movePoint(
                         activeAutomationPointIndex,
                         editPos,
-                        normVal,
-                        juce::Range<float>(0.0f, 1.0f),
+                        curveValue,
+                        juce::Range<float>(activeRef.parameter->valueRange.start,
+                                           activeRef.parameter->valueRange.end),
                         false,
                         &edit->getUndoManager());
                     activeAutomationValue = normVal;
@@ -7450,7 +7497,7 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
                                                            timelineBounds.getWidth(),
                                                            row->height);
                 auto& curve = vol->volParam->getCurve();
-                const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
+                const int hitPt = hitTestAutomationPoint(curve, *vol->volParam, laneRect, pos);
                 if (hitPt >= 0) {
                     edit->getUndoManager().beginNewTransaction("Remove Automation Point");
                     curve.removePoint(hitPt, &edit->getUndoManager());
@@ -7623,7 +7670,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                         const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
                         if (activeRef.parameter != nullptr) {
                             auto& curve = activeRef.parameter->getCurve();
-                            const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
+                            const int hitPt = hitTestAutomationPoint(curve, *activeRef.parameter, laneRect, pos);
                             if (hitPt >= 0) {
                                 hoverTarget = HoverTarget::automationNode;
                                 hoverTrackId = row->trackId;
@@ -8417,7 +8464,7 @@ ArrangeTimelineComponent::RightClickTarget ArrangeTimelineComponent::classifyRig
                                                            timelineBounds.getWidth(),
                                                            row->height);
                 auto& curve = vol->volParam->getCurve();
-                if (hitTestAutomationPoint(curve, laneRect, pos) >= 0)
+                if (hitTestAutomationPoint(curve, *vol->volParam, laneRect, pos) >= 0)
                     return RightClickTarget::automationPoint;
             }
         }

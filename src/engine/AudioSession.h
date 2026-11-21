@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -235,8 +236,25 @@ public:
 
     QuickPunchCaptureInfo getQuickPunchCaptureInfo() const;
 
+    /** Prepends the retained pre-punch audio to the take just recorded. */
+    bool applyQuickPunchPreRoll();
+
     /** Headless hook: pushes one synthetic input block while playback rolls. */
     void pushQuickPunchBlockForTest(int numSamples, float value);
+
+    /** Headless hook: runs the real audio device callback on caller-owned buffers. */
+    void simulateAudioCallbackForTest(const float* const* input, int numInputChannels,
+                                      float* const* output, int numOutputChannels, int numSamples);
+
+    /** Headless hook: runs the real MIDI input callback for one message. */
+    void simulateMidiMessageForTest(const juce::MidiMessage& message);
+
+    /** Storage of the Quick Punch ring, so the self-tests can prove it is never reallocated. */
+    struct RingStorageForTest {
+        std::array<const float*, 2> channel {};
+        std::size_t capacity = 0;
+    };
+    RingStorageForTest getQuickPunchRingStorageForTest() const;
 
     //==============================================================================
     // Rolling retrospective capture (last 60 seconds, audio and MIDI)
@@ -287,7 +305,8 @@ private:
     void audioDeviceStopped() override;
 
     void updateQuickPunchRollingState();
-    void prepareQuickPunchRing();
+    void growCaptureRings(double sampleRate);
+    void thawQuickPunchRing();
     void writeQuickPunchBlock(const float* const* channels, int numChannels, int numSamples);
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
@@ -315,27 +334,42 @@ private:
     bool ingestingRecording = false;
     bool manualCountInActive = false;
     bool punchGateActive = false;
-    bool quickPunchCaptureActive = false;
     bool quickPunchInputCallbackAttached = false;
     std::atomic<bool> quickPunchRollingArmed { false };
     std::atomic<bool> quickPunchPlaybackActive { false };
-    mutable juce::SpinLock quickPunchLock;
+
+    // Quick Punch ring. The audio callback is the only writer; see the ring notes
+    // above the capture code. The vectors are never resized on a callback.
     std::array<std::vector<float>, 2> quickPunchRing;
-    juce::int64 quickPunchRingWriteIndex = 0;
-    juce::int64 quickPunchRingTotalSamples = 0;
+    std::atomic<std::int64_t> quickPunchReservedSamples { 0 };  // published before a block is written
+    std::atomic<std::int64_t> quickPunchTotalSamples { 0 };     // published after a block is written
+    std::atomic<std::int64_t> quickPunchClearedAt { 0 };        // samples before this are stale
+    std::atomic<bool> quickPunchCaptureActive { false };
+    std::atomic<bool> quickPunchFrozen { false };               // true while a punch keeps its pre-roll
+    std::atomic<std::int64_t> quickPunchSamplesWhileFrozen { 0 };
+    double quickPunchSampleRate = 48000.0;
     double quickPunchRetainedSeconds = 0.0;
     double quickPunchCaptureStartBeat = 0.0;
     double quickPunchPunchInBeat = 0.0;
-    juce::int64 quickPunchCapturedSamples = 0;
+    juce::int64 quickPunchPreRollEndIndex = 0;
+    juce::int64 quickPunchPreRollSamples = 0;
+    bool quickPunchPreRollApplied = false;
+    bool quickPunchPassArmed = false;
 
-    // Rolling 60 second retrospective capture.
-    void prepareRetrospectiveRing();
+    // Rolling 60 second retrospective capture. Audio and MIDI are separate
+    // single-producer rings with the same reserved/committed/cleared protocol.
+    static constexpr std::size_t kRetrospectiveMidiCapacity = 16384;
     void writeRetrospectiveBlock(const float* const* channels, int numChannels, int numSamples);
-    mutable juce::SpinLock retrospectiveLock;
+    void writeRetrospectiveMidiEvent(const RetrospectiveMidiEvent& event);
     std::array<std::vector<float>, 2> retrospectiveRing;
-    juce::int64 retrospectiveWriteIndex = 0;
-    juce::int64 retrospectiveTotalSamples = 0;
-    std::vector<RetrospectiveMidiEvent> retrospectiveMidi;
+    std::atomic<std::int64_t> retrospectiveReservedSamples { 0 };
+    std::atomic<std::int64_t> retrospectiveTotalSamples { 0 };
+    std::atomic<std::int64_t> retrospectiveClearedAt { 0 };
+    // Heap allocated so the 16384 slots never sit on a thread stack.
+    std::unique_ptr<std::array<RetrospectiveMidiEvent, kRetrospectiveMidiCapacity>> retrospectiveMidi;
+    std::atomic<std::uint64_t> retrospectiveMidiReserved { 0 };
+    std::atomic<std::uint64_t> retrospectiveMidiTotal { 0 };
+    std::atomic<std::uint64_t> retrospectiveMidiClearedAt { 0 };
     double retrospectiveSampleRate = 48000.0;
     double manualCountInTargetBeat = 0.0;
     double manualCountInStartBeat = 0.0;

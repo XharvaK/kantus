@@ -19,7 +19,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
       onBounce(std::move(callback)),
       cycleAvailable(cycleIsAvailable)
 {
-    setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 9.6f));
+    setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 8.0f));
 
     title.setText("Bounce", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
@@ -40,6 +40,8 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     setupLabel(rangeLabel, "Range");
     setupLabel(normalizeLabel, "Normalize");
     setupLabel(bitrateLabel, "Bitrate");
+    setupLabel(ditherLabel, "Dither");
+    setupLabel(customRangeLabel, "Beats");
 
     formatBox.addItem("WAV", 1);
     formatBox.addItem("AIFF", 2);
@@ -48,11 +50,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     formatBox.addItem("M4A (AAC)", 5);
     formatBox.setSelectedId(1);
     formatBox.onChange = [this] {
-        const int id = formatBox.getSelectedId();
-        const bool lossy = id == 4 || id == 5;
-        depthBox.setEnabled(! lossy);
-        ditherBox.setEnabled(! lossy);
-        bitrateBox.setEnabled(lossy);
+        updateControlStates();
     };
     addAndMakeVisible(formatBox);
 
@@ -61,10 +59,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     depthBox.addItem("24 bit", 3);
     depthBox.addItem("32 bit float", 4);
     depthBox.setSelectedId(3);
-    depthBox.onChange = [this] {
-        ditherBox.setEnabled(depthBox.getSelectedId() <= 2 && formatBox.getSelectedId() != 4
-                             && formatBox.getSelectedId() != 5);
-    };
+    depthBox.onChange = [this] { updateControlStates(); };
     addAndMakeVisible(depthBox);
 
     rateBox.addItem("Project", 1);
@@ -82,6 +77,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     rangeBox.addItem("Selected region", 3);
     rangeBox.addItem("Custom range", 4);
     rangeBox.setSelectedId(cycleAvailable ? 2 : 1);
+    rangeBox.onChange = [this] { updateControlStates(); };
     addAndMakeVisible(rangeBox);
 
     normalizeBox.addItem("None", 1);
@@ -116,11 +112,14 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
                                                    laf.theme().text_tertiary));
     rangeStart.setInputRestrictions(10, "0123456789.");
     rangeEnd.setInputRestrictions(10, "0123456789.");
-    addAndMakeVisible(rangeStart);
-    addAndMakeVisible(rangeEnd);
+    addChildComponent(rangeStart);
+    addChildComponent(rangeEnd);
+    customRangeLabel.setVisible(false);
 
     stems.setTooltip("Write one file per track, before master plugins");
     addAndMakeVisible(stems);
+
+    updateControlStates();
 
     bounce.onClick = [this] {
         if (onBounce)
@@ -138,6 +137,31 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
 void BounceDialog::setRangeSelection(bool useCycle)
 {
     rangeBox.setSelectedId(useCycle && cycleAvailable ? 2 : 1, juce::dontSendNotification);
+}
+
+void BounceDialog::updateControlStates()
+{
+    const int formatId = formatBox.getSelectedId();
+    const bool lossy = formatId == 4 || formatId == 5;
+    const int depthId = depthBox.getSelectedId();
+    const bool canDither = ! lossy && depthId <= 2;
+    const bool customRange = rangeBox.getSelectedId() == 4;
+
+    depthBox.setEnabled(! lossy);
+    bitrateBox.setEnabled(lossy);
+    ditherBox.setEnabled(canDither);
+
+    // A 24-bit or float bounce never dithers, even after switching back from
+    // MP3, where the control was disabled.
+    if (! canDither)
+        ditherBox.setSelectedId(1, juce::dontSendNotification);
+
+    rangeStart.setVisible(customRange);
+    rangeEnd.setVisible(customRange);
+    customRangeLabel.setVisible(customRange);
+    customRangeLabel.setColour(juce::Label::textColourId,
+                               NormaLookAndFeel::colour(laf.theme().text_secondary));
+    resized();
 }
 
 ExportSettings BounceDialog::getSettings() const
@@ -209,7 +233,9 @@ ExportSettings BounceDialog::getSettings() const
     const double startBeat = rangeStart.getText().getDoubleValue();
     const double endBeat = rangeEnd.getText().getDoubleValue();
 
-    if (endBeat > startBeat) {
+    // Custom beats only apply to Custom range; leaving values in the fields
+    // must not silently override Whole song or Cycle.
+    if (rangeBox.getSelectedId() == 4 && endBeat > startBeat) {
         settings.useNumericRange = true;
         settings.rangeStartBeat = startBeat;
         settings.rangeEndBeat = endBeat;
@@ -220,7 +246,14 @@ ExportSettings BounceDialog::getSettings() const
 
 void BounceDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+    const auto bounds = getLocalBounds().toFloat();
+    g.setColour(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+    g.fillRoundedRectangle(bounds, norma::core::radius::sm);
+    // A visible outline matters against the light canvas where the window
+    // shadow alone does not separate the dialog.
+    g.setColour(NormaLookAndFeel::colour(laf.theme().line_edge));
+    g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::sm, norma::core::border::width);
 }
 
 void BounceDialog::resized()
@@ -245,15 +278,17 @@ void BounceDialog::resized()
     place(bitrateLabel, bitrateBox);
     place(rangeLabel, rangeBox);
 
-    auto rangeRow = area.removeFromTop(rowH);
-    rangeStart.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
-    rangeRow.removeFromLeft(px(norma::core::space::s4));
-    rangeEnd.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
-    area.removeFromTop(px(norma::core::space::s4));
+    if (rangeBox.getSelectedId() == 4) {
+        auto rangeRow = area.removeFromTop(rowH);
+        customRangeLabel.setBounds(rangeRow.removeFromLeft(labelW));
+        rangeStart.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
+        rangeRow.removeFromLeft(px(norma::core::space::s4));
+        rangeEnd.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
+        area.removeFromTop(px(norma::core::space::s4));
+    }
 
     place(normalizeLabel, normalizeBox);
-
-    ditherBox.setBounds(area.removeFromTop(rowH));
+    place(ditherLabel, ditherBox);
     stems.setBounds(area.removeFromTop(rowH));
     area.removeFromTop(px(norma::core::space::s8));
 

@@ -277,6 +277,81 @@ struct HttpResult {
     juce::String body;
 };
 
+// Blocking HTTP exchange with no message loop pumping and no shared state, so
+// it is safe to call from worker threads while the test thread is blocked.
+HttpResult httpExchange(int port,
+                        const juce::String& method,
+                        const juce::String& path,
+                        const juce::String& body = {},
+                        const juce::String& token = {},
+                        const juce::String& origin = {})
+{
+    HttpResult result;
+    juce::StreamingSocket socket;
+
+    if (! socket.connect("127.0.0.1", port, 1500))
+        return result;
+
+    auto request = method + " " + path + " HTTP/1.1\r\n"
+                   "Host: 127.0.0.1\r\n"
+                   "Connection: close\r\n";
+
+    if (token.isNotEmpty())
+        request += "Authorization: Bearer " + token + "\r\n";
+
+    if (origin.isNotEmpty())
+        request += "Origin: " + origin + "\r\n";
+
+    if (body.isNotEmpty())
+        request += "Content-Type: application/json\r\n"
+                   "Content-Length: " + juce::String(body.getNumBytesAsUTF8()) + "\r\n";
+
+    request += "\r\n";
+
+    if (body.isNotEmpty())
+        request += body;
+
+    socket.write(request.toRawUTF8(), static_cast<int>(request.getNumBytesAsUTF8()));
+
+    juce::MemoryOutputStream received;
+    const auto deadline = juce::Time::getMillisecondCounter() + 8000;
+
+    while (juce::Time::getMillisecondCounter() < deadline)
+    {
+        if (! socket.waitUntilReady(true, 100))
+        {
+            if (! socket.isConnected())
+                break;
+
+            continue;
+        }
+
+        char buffer[4096] {};
+        const int bytes = socket.read(buffer, static_cast<int>(sizeof(buffer)), false);
+
+        if (bytes <= 0)
+            break;
+
+        received.write(buffer, static_cast<std::size_t>(bytes));
+    }
+
+    const auto text = juce::String::fromUTF8(
+        static_cast<const char*>(received.getData()),
+        static_cast<int>(received.getDataSize()));
+    const auto headerEnd = text.indexOf("\r\n\r\n");
+
+    if (headerEnd >= 0)
+    {
+        const auto statusLine = text.substring(0, text.indexOf("\r\n"));
+        const auto statusText = statusLine.fromFirstOccurrenceOf(" ", false, false);
+        result.status = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
+        result.body = text.substring(headerEnd + 4);
+    }
+
+    socket.close();
+    return result;
+}
+
 HttpResult httpRequest(int port,
                        const juce::String& method,
                        const juce::String& path,
@@ -288,71 +363,7 @@ HttpResult httpRequest(int port,
     std::atomic<bool> finished { false };
 
     std::thread worker([&] {
-        juce::StreamingSocket socket;
-
-        if (! socket.connect("127.0.0.1", port, 1500))
-        {
-            finished.store(true, std::memory_order_release);
-            return;
-        }
-
-        auto request = method + " " + path + " HTTP/1.1\r\n"
-                       "Host: 127.0.0.1\r\n"
-                       "Connection: close\r\n";
-
-        if (token.isNotEmpty())
-            request += "Authorization: Bearer " + token + "\r\n";
-
-        if (origin.isNotEmpty())
-            request += "Origin: " + origin + "\r\n";
-
-        if (body.isNotEmpty())
-            request += "Content-Type: application/json\r\n"
-                       "Content-Length: " + juce::String(body.getNumBytesAsUTF8()) + "\r\n";
-
-        request += "\r\n";
-
-        if (body.isNotEmpty())
-            request += body;
-
-        socket.write(request.toRawUTF8(), static_cast<int>(request.getNumBytesAsUTF8()));
-
-        juce::MemoryOutputStream received;
-        const auto deadline = juce::Time::getMillisecondCounter() + 8000;
-
-        while (juce::Time::getMillisecondCounter() < deadline)
-        {
-            if (! socket.waitUntilReady(true, 100))
-            {
-                if (! socket.isConnected())
-                    break;
-
-                continue;
-            }
-
-            char buffer[4096] {};
-            const int bytes = socket.read(buffer, static_cast<int>(sizeof(buffer)), false);
-
-            if (bytes <= 0)
-                break;
-
-            received.write(buffer, static_cast<std::size_t>(bytes));
-        }
-
-        const auto text = juce::String::fromUTF8(
-            static_cast<const char*>(received.getData()),
-            static_cast<int>(received.getDataSize()));
-        const auto headerEnd = text.indexOf("\r\n\r\n");
-
-        if (headerEnd >= 0)
-        {
-            const auto statusLine = text.substring(0, text.indexOf("\r\n"));
-            const auto statusText = statusLine.fromFirstOccurrenceOf(" ", false, false);
-            result.status = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
-            result.body = text.substring(headerEnd + 4);
-        }
-
-        socket.close();
+        result = httpExchange(port, method, path, body, token, origin);
         finished.store(true, std::memory_order_release);
     });
 
@@ -367,12 +378,35 @@ HttpResult httpRequest(int port,
     return result;
 }
 
+void pumpMessageThread(int milliseconds)
+{
+    auto* messageManager = juce::MessageManager::getInstance();
+    const auto deadline = juce::Time::getMillisecondCounter()
+                          + static_cast<juce::uint32>(milliseconds);
+
+    while (juce::Time::getMillisecondCounter() < deadline)
+        messageManager->runDispatchLoopUntil(10);
+}
+
+bool isBoolValue(const juce::var& value, bool expected)
+{
+    return value.isBool() && static_cast<bool>(value) == expected;
+}
+
 juce::String makeCommandBody(const juce::String& op, const juce::var& args)
 {
     auto body = makeObject();
     setProp(body, "id", op);
     setProp(body, "args", args);
     return juce::JSON::toString(body, false);
+}
+
+juce::String stuckTrackBody(const juce::String& trackName)
+{
+    auto createArgs = makeObject();
+    setProp(createArgs, "name", trackName);
+    setProp(createArgs, "kind", "midi");
+    return makeCommandBody("track.create", createArgs);
 }
 
 } // namespace
@@ -1240,6 +1274,27 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         const auto wrongToken = httpRequest(guardedPort, "POST", "/command", body, "wrong-token");
         const auto evilOrigin = httpRequest(guardedPort, "POST", "/command", body,
                                             guarded.getToken(), "https://evil.example");
+        const auto nestedOrigin = httpRequest(guardedPort, "POST", "/command", body,
+                                              guarded.getToken(), "http://localhost.evil.com");
+        bool tooLargeOk = false;
+
+        {
+            juce::StreamingSocket raw;
+
+            if (raw.connect("127.0.0.1", guardedPort, 1500)) {
+                const auto request = "POST /command HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                                     "Authorization: Bearer " + guarded.getToken()
+                                     + "\r\nContent-Length: 5000000\r\n\r\n";
+                raw.write(request.toRawUTF8(),
+                          static_cast<int>(request.getNumBytesAsUTF8()));
+                char reply[512] {};
+
+                if (raw.waitUntilReady(true, 3000)
+                    && raw.read(reply, static_cast<int>(sizeof(reply)) - 1, false) > 0)
+                    tooLargeOk = juce::String::fromUTF8(reply).contains("413");
+            }
+        }
+
         const int tracksBefore = te::getAudioTracks(edit).size();
         guarded.stop();
 
@@ -1247,6 +1302,8 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
               noToken.status == 401
                   && wrongToken.status == 401
                   && evilOrigin.status == 403
+                  && nestedOrigin.status == 403
+                  && tooLargeOk
                   && te::getAudioTracks(edit).size() == tracksBefore);
     }
 
@@ -1280,6 +1337,19 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                                              makeCommandBody("track.create", createArgs), token);
         juce::var writeEnvelope;
         juce::JSON::parse(writeCreate.body, writeEnvelope);
+
+        // UTF-8 in the JSON body must survive the byte-based HTTP reader.
+        const auto utf8Name = juce::String::fromUTF8("Kanal R\xc3\x98" "DE \xc4\x9e");
+        auto renameArgs = makeObject();
+        setProp(renameArgs, "trackId",
+                property(property(writeEnvelope, "readback"), "trackId"));
+        setProp(renameArgs, "name", utf8Name);
+        const auto renameResult = httpRequest(port, "POST", "/command",
+                                              makeCommandBody("track.rename", renameArgs), token);
+        juce::var renameEnvelope;
+        juce::JSON::parse(renameResult.body, renameEnvelope);
+        const bool utf8Ok = property(property(renameEnvelope, "readback"), "name").toString()
+                            == utf8Name;
 
         auto rpcBody = makeObject();
         setProp(rpcBody, "jsonrpc", "2.0");
@@ -1341,7 +1411,8 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                   && property(readOnlyEnvelope, "errorCode").toString() == "rejected.permission_denied"
                   && writeCreate.status == 200
                   && property(writeEnvelope, "status").toString() == "applied_verified"
-                  && findTrackByName(edit, newName) != nullptr
+                  && findTrackByName(edit, utf8Name) != nullptr
+                  && utf8Ok
                   && mcp.status == 200
                   && property(property(mcpEnvelope, "result"), "protocolVersion").toString()
                          == "2025-06-18"
@@ -1352,6 +1423,169 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         sse.close();
         server.stop();
+    }
+
+    // 2C-stuck. The message thread is wedged here: worker threads do the HTTP
+    // work and this thread blocks in join() without pumping. A write that cannot
+    // run in time must be answered with rejected.timeout, and must never run once
+    // it has been cancelled.
+    {
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusPhase2Stuck_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        runDir.createDirectory();
+
+        LoopbackServer server(session, runDir);
+        const bool started = server.start();
+        server.setWriteGrant(true);
+        server.setDispatchTimeoutsForTests(600, 300);
+
+        const auto port = server.getPort();
+        const auto token = server.getToken();
+        const auto trackName = uniqueName("Stuck Track");
+        const auto body = stuckTrackBody(trackName);
+
+        HttpResult stuck;
+        int elapsedMs = 0;
+
+        std::thread worker([&] {
+            const auto startedAt = juce::Time::getMillisecondCounter();
+            stuck = httpExchange(port, "POST", "/command", body, token);
+            elapsedMs = static_cast<int>(juce::Time::getMillisecondCounter() - startedAt);
+        });
+        worker.join();
+
+        juce::var stuckEnvelope;
+        juce::JSON::parse(stuck.body, stuckEnvelope);
+
+        pumpMessageThread(300);
+        const bool neverRan = findTrackByName(edit, trackName) == nullptr;
+
+        check("Phase2_LoopbackStuckCommandTimesOutWithoutRunning",
+              started
+                  && stuck.status == 503
+                  && property(stuckEnvelope, "errorCode").toString() == "rejected.timeout"
+                  && isBoolValue(property(stuckEnvelope, "executed"), false)
+                  && elapsedMs < 3000
+                  && neverRan);
+    }
+
+    // 2C-stop. A STOP that arrives behind a wedged write must not wait for it. It
+    // revokes the grant at once, cancels the queued write, and answers 202 when the
+    // message thread does not reply in time.
+    {
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusPhase2StopRace_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        runDir.createDirectory();
+
+        LoopbackServer server(session, runDir);
+        const bool started = server.start();
+        server.setWriteGrant(true);
+        server.setDispatchTimeoutsForTests(2000, 300);
+
+        const auto port = server.getPort();
+        const auto token = server.getToken();
+        const auto trackName = uniqueName("Stop Race Track");
+        const auto body = stuckTrackBody(trackName);
+
+        session.togglePlay();
+        const bool playingBefore = session.isPlaying();
+
+        HttpResult writer;
+        HttpResult stopper;
+        int writerMs = 0;
+        int stopperMs = 0;
+
+        std::thread writerThread([&] {
+            const auto startedAt = juce::Time::getMillisecondCounter();
+            writer = httpExchange(port, "POST", "/command", body, token);
+            writerMs = static_cast<int>(juce::Time::getMillisecondCounter() - startedAt);
+        });
+
+        juce::Thread::sleep(100);
+
+        std::thread stopThread([&] {
+            const auto startedAt = juce::Time::getMillisecondCounter();
+            stopper = httpExchange(port, "POST", "/stop", "{}", token);
+            stopperMs = static_cast<int>(juce::Time::getMillisecondCounter() - startedAt);
+        });
+
+        writerThread.join();
+        stopThread.join();
+
+        const bool grantRevoked = ! server.hasWriteGrant();
+
+        juce::var writerEnvelope;
+        juce::JSON::parse(writer.body, writerEnvelope);
+        juce::var stopEnvelope;
+        juce::JSON::parse(stopper.body, stopEnvelope);
+
+        pumpMessageThread(300);
+        const bool writeNeverRan = findTrackByName(edit, trackName) == nullptr;
+        const bool transportStopped = ! session.isPlaying();
+
+        check("Phase2_LoopbackStopNotBlockedByStuckCommand",
+              started
+                  && playingBefore
+                  && stopper.status == 202
+                  && isBoolValue(property(stopEnvelope, "stopQueued"), true)
+                  && isBoolValue(property(stopEnvelope, "writeGrant"), false)
+                  && stopperMs < 1500
+                  && writer.status == 503
+                  && property(writerEnvelope, "errorCode").toString() == "rejected.stopped"
+                  && isBoolValue(property(writerEnvelope, "executed"), false)
+                  && writerMs < 1000
+                  && grantRevoked
+                  && writeNeverRan
+                  && transportStopped);
+    }
+
+    // 2C-health. One wedged request must not block the accept loop or the
+    // connection pool, so GET /health still answers promptly.
+    {
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusPhase2Health_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        runDir.createDirectory();
+
+        LoopbackServer server(session, runDir);
+        const bool started = server.start();
+        server.setWriteGrant(true);
+        server.setDispatchTimeoutsForTests(1500, 300);
+
+        const auto port = server.getPort();
+        const auto token = server.getToken();
+        const auto body = stuckTrackBody(uniqueName("Health Track"));
+
+        HttpResult writer;
+        HttpResult health;
+        int healthMs = 0;
+
+        std::thread writerThread([&] {
+            writer = httpExchange(port, "POST", "/command", body, token);
+        });
+
+        juce::Thread::sleep(100);
+
+        std::thread healthThread([&] {
+            const auto startedAt = juce::Time::getMillisecondCounter();
+            health = httpExchange(port, "GET", "/health");
+            healthMs = static_cast<int>(juce::Time::getMillisecondCounter() - startedAt);
+        });
+
+        healthThread.join();
+        writerThread.join();
+
+        juce::var healthEnvelope;
+        juce::JSON::parse(health.body, healthEnvelope);
+
+        check("Phase2_LoopbackHealthServedWhileCommandStuck",
+              started
+                  && health.status == 200
+                  && property(healthEnvelope, "status").toString() == "ok"
+                  && healthMs < 1000
+                  && writer.status == 503);
     }
 
     // 2D. The headless CLI and MCP attach to a live instance instead of opening

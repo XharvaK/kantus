@@ -24,11 +24,43 @@
   #define WIN32_LEAN_AND_MEAN
  #endif
  #include <windows.h>
+ #include <bcrypt.h>
 #endif
 
 namespace kantus {
 
 namespace {
+
+/**
+    256 bits from the OS CSPRNG. An empty result means no secure token could be
+    made, and the server must then refuse to start rather than fall back to a
+    weaker generator.
+*/
+juce::String generateToken()
+{
+    unsigned char bytes[32] {};
+
+   #if JUCE_WINDOWS
+    if (BCryptGenRandom(nullptr, bytes, static_cast<ULONG>(sizeof(bytes)),
+                        BCRYPT_USE_SYSTEM_PREFERRED_RNG)
+        != 0)
+        return {};
+   #else
+    // Non-Windows builds are development only. This branch keeps them compiling
+    // and is not a shipping security boundary.
+    auto& random = juce::Random::getSystemRandom();
+
+    for (auto& byte : bytes)
+        byte = static_cast<unsigned char>(random.nextInt(256));
+   #endif
+
+    juce::String token;
+
+    for (const auto byte : bytes)
+        token += juce::String::toHexString(static_cast<int>(byte)).paddedLeft('0', 2);
+
+    return token;
+}
 
 juce::var makeObject()
 {
@@ -88,6 +120,7 @@ juce::String statusText(int code)
         case 401: return "Unauthorized";
         case 403: return "Forbidden";
         case 404: return "Not Found";
+        case 202: return "Accepted";
         case 413: return "Payload Too Large";
         case 503: return "Service Unavailable";
         default:  return "OK";
@@ -115,17 +148,24 @@ struct HttpRequest {
 } // namespace
 
 struct LoopbackServer::PendingRequest {
+    // queued to running is the only way work starts. A socket thread moves
+    // queued to cancelled on timeout or STOP, and then the work never runs.
+    enum class State { queued, running, finished, cancelled };
+
     std::function<void()> work;
+    std::atomic<State> state { State::queued };
+    bool isWrite = false;
     juce::WaitableEvent done { false };
+    juce::WaitableEvent abort { false };
 };
 
 struct LoopbackServer::SseClient {
-    explicit SseClient(std::unique_ptr<juce::StreamingSocket> socketToOwn)
+    explicit SseClient(std::shared_ptr<juce::StreamingSocket> socketToOwn)
         : socket(std::move(socketToOwn))
     {
     }
 
-    std::unique_ptr<juce::StreamingSocket> socket;
+    std::shared_ptr<juce::StreamingSocket> socket;
 };
 
 namespace {
@@ -148,13 +188,10 @@ LoopbackServer::LoopbackServer(AudioSession& sessionToServe,
     : juce::Thread("Kantus Loopback"),
       session(sessionToServe),
       runDirOverride(std::move(runDirOverrideIn)),
-      writeGrant(grantWriteByDefault)
+      writeGrant(grantWriteByDefault),
+      ownerAlive(std::make_shared<std::atomic<bool>>(true))
 {
-    juce::Random& random = juce::Random::getSystemRandom();
-
-    for (int i = 0; i < 4; ++i)
-        token += juce::String::toHexString(static_cast<juce::int64>(random.nextInt64()))
-                     .paddedLeft('0', 16);
+    token = generateToken();
 }
 
 LoopbackServer::~LoopbackServer()
@@ -201,6 +238,12 @@ void LoopbackServer::setWriteGrant(bool granted) noexcept
     writeGrant.store(granted, std::memory_order_release);
 }
 
+void LoopbackServer::setDispatchTimeoutsForTests(int commandMs, int stopMs) noexcept
+{
+    commandTimeoutMs.store(commandMs, std::memory_order_release);
+    stopTimeoutMs.store(stopMs, std::memory_order_release);
+}
+
 juce::String LoopbackServer::getLastClientName() const
 {
     const juce::ScopedLock lock(clientLock);
@@ -223,6 +266,13 @@ bool LoopbackServer::start()
     if (isRunning())
         return true;
 
+    // Fail closed: a server without a secure bearer token never listens.
+    if (token.isEmpty())
+        return false;
+
+    // A fresh liveness flag per run: callbacks still queued from an earlier run
+    // keep the old, cleared flag and stay inert. No worker thread exists here.
+    ownerAlive = std::make_shared<std::atomic<bool>>(true);
     shuttingDown.store(false, std::memory_order_release);
     auto runDir = getRunDir();
 
@@ -247,13 +297,28 @@ bool LoopbackServer::start()
         return false;
     }
 
+    juce::ThreadPool::Options options;
+    // Eight workers: every request is bounded (5 s read, 15 s dispatch), so a few
+    // stuck clients cannot hold STOP back for longer than one timeout.
+    options = options.withThreadName("Kantus Loopback Requests").withNumberOfThreads(8);
+    connectionPool = std::make_unique<juce::ThreadPool>(options);
+
     startThread(juce::Thread::Priority::normal);
     return true;
 }
 
 void LoopbackServer::stop()
 {
+    // Revoke writes first, so nothing accepted during shutdown can change the document.
     shuttingDown.store(true, std::memory_order_release);
+    writeGrant.store(false, std::memory_order_release);
+
+    if (ownerAlive != nullptr)
+        ownerAlive->store(false, std::memory_order_release);
+
+    // Cancel what has not started and wake every waiting socket thread, so none
+    // of them waits for a message thread that is going away.
+    abortPending(false);
 
     if (isThreadRunning())
         signalThreadShouldExit();
@@ -263,18 +328,25 @@ void LoopbackServer::stop()
     if (isThreadRunning())
         stopThread(3000);
 
-    for (auto& client : sseClients)
-        if (client != nullptr && client->socket != nullptr)
-            client->socket->close();
+    // Pool jobs return promptly once shuttingDown is set. The bound stops a
+    // wedged job from holding shutdown forever.
+    if (connectionPool != nullptr)
+        connectionPool->removeAllJobs(true, 3000);
 
     {
         const juce::ScopedLock lock(clientLock);
+
+        for (auto& client : sseClients)
+            if (client != nullptr && client->socket != nullptr)
+                client->socket->close();
+
         sseClients.clear();
     }
+
+    connectionPool.reset();
     unpublishDiscoveryFile();
     commandService.reset();
     boundPort.store(0, std::memory_order_release);
-    writeGrant.store(false, std::memory_order_release);
 }
 
 void LoopbackServer::run()
@@ -285,8 +357,12 @@ void LoopbackServer::run()
         {
             if (auto* connection = listener.waitForNextConnection())
             {
-                std::unique_ptr<juce::StreamingSocket> owned(connection);
-                handleConnection(std::move(owned));
+                // Requests are read and answered on the pool, so this accept loop
+                // never reads a request or waits on the message thread.
+                std::shared_ptr<juce::StreamingSocket> owned(connection);
+
+                if (connectionPool != nullptr)
+                    connectionPool->addJob([this, owned] { handleConnection(owned); });
             }
         }
 
@@ -343,8 +419,146 @@ void LoopbackServer::unpublishDiscoveryFile()
         discoveryFile.deleteFile();
 }
 
+LoopbackDispatch LoopbackServer::dispatchPending(const std::shared_ptr<PendingRequest>& pending,
+                                                 int timeoutMs,
+                                                 bool cancelOnTimeout)
+{
+    using State = PendingRequest::State;
+
+    if (pending == nullptr)
+        return LoopbackDispatch::notDispatched;
+
+    {
+        // Checked under the lock that abortPending takes, so a request is either
+        // refused here or seen by the cancel pass, never missed by both.
+        const juce::ScopedLock lock(pendingLock);
+
+        if (shuttingDown.load(std::memory_order_acquire))
+            return LoopbackDispatch::notDispatched;
+
+        pendingRequests.push_back(pending);
+    }
+
+    auto alive = ownerAlive;
+
+    // The callback owns only shared state: it never dereferences this after
+    // shutdown, so a late message-thread callback cannot use a dead server.
+    juce::MessageManager::callAsync([pending, alive] {
+        auto expected = State::queued;
+
+        if (alive != nullptr && alive->load(std::memory_order_acquire)
+            && pending->state.compare_exchange_strong(expected, State::running))
+        {
+            pending->work();
+            pending->state.store(State::finished, std::memory_order_release);
+        }
+        else
+        {
+            // Cancelled by a timeout or STOP, or the owner is gone: never run it.
+            auto queued = State::queued;
+            pending->state.compare_exchange_strong(queued, State::cancelled);
+        }
+
+        pending->done.signal();
+    });
+
+    const auto deadline = juce::Time::getMillisecondCounter()
+                          + static_cast<juce::uint32>(juce::jmax(0, timeoutMs));
+    auto result = LoopbackDispatch::mayRun;
+
+    for (;;)
+    {
+        if (pending->done.wait(25))
+        {
+            result = pending->state.load(std::memory_order_acquire) == State::cancelled
+                         ? LoopbackDispatch::cancelled
+                         : LoopbackDispatch::completed;
+            break;
+        }
+
+        if (pending->abort.wait(0))
+        {
+            const auto current = pending->state.load(std::memory_order_acquire);
+
+            if (current == State::cancelled)
+            {
+                result = LoopbackDispatch::cancelled;
+                break;
+            }
+
+            if (current == State::running)
+            {
+                result = LoopbackDispatch::mayRun;
+                break;
+            }
+
+            // Finished: done is about to be signalled, so keep waiting for it.
+        }
+
+        if (juce::Time::getMillisecondCounter() >= deadline)
+        {
+            auto current = pending->state.load(std::memory_order_acquire);
+
+            if (current == State::queued && cancelOnTimeout
+                && pending->state.compare_exchange_strong(current, State::cancelled))
+            {
+                result = LoopbackDispatch::timedOutNotRun;
+                break;
+            }
+
+            if (current == State::cancelled)
+            {
+                result = LoopbackDispatch::cancelled;
+                break;
+            }
+
+            if (current != State::finished)
+            {
+                // Running, or still queued behind a STOP that must not be cancelled.
+                result = LoopbackDispatch::mayRun;
+                break;
+            }
+
+            // Finished: done is about to be signalled, so keep waiting for it.
+        }
+    }
+
+    {
+        const juce::ScopedLock lock(pendingLock);
+        const auto it = std::find(pendingRequests.begin(), pendingRequests.end(), pending);
+
+        if (it != pendingRequests.end())
+            pendingRequests.erase(it);
+    }
+
+    return result;
+}
+
+void LoopbackServer::abortPending(bool writesOnly)
+{
+    const juce::ScopedLock lock(pendingLock);
+
+    for (auto& pending : pendingRequests)
+    {
+        if (pending == nullptr || (writesOnly && ! pending->isWrite))
+            continue;
+
+        auto queued = PendingRequest::State::queued;
+        const bool cancelledNow = pending->state.compare_exchange_strong(
+            queued, PendingRequest::State::cancelled);
+
+        // A running request cannot be cancelled. Shutdown still wakes its waiter,
+        // which then answers that the command may still complete.
+        if (cancelledNow || ! writesOnly)
+            pending->abort.signal();
+    }
+}
+
 bool LoopbackServer::authorised(const juce::String& authorizationHeader) const
 {
+    if (token.isEmpty())
+        return false;
+
     const auto prefix = juce::String("Bearer ");
 
     if (! authorizationHeader.startsWithIgnoreCase(prefix))
@@ -355,11 +569,25 @@ bool LoopbackServer::authorised(const juce::String& authorizationHeader) const
 
 bool LoopbackServer::originAllowed(const juce::String& originHeader) const
 {
-    if (originHeader.trim().isEmpty())
+    const auto origin = originHeader.trim();
+
+    if (origin.isEmpty())
         return true;
 
-    return originHeader.startsWithIgnoreCase("http://127.0.0.1")
-           || originHeader.startsWithIgnoreCase("http://localhost");
+    const auto matchesHost = [&origin](const juce::String& prefix) {
+        if (! origin.startsWithIgnoreCase(prefix))
+            return false;
+
+        if (origin.length() == prefix.length())
+            return true;
+
+        // Reject http://localhost.evil.com while accepting localhost:4321 and
+        // localhost/path.
+        const auto next = origin[prefix.length()];
+        return next == ':' || next == '/';
+    };
+
+    return matchesHost("http://127.0.0.1") || matchesHost("http://localhost");
 }
 
 bool LoopbackServer::isProcessAlive(int pid)
@@ -429,18 +657,30 @@ std::optional<juce::File> LoopbackServer::findLiveInstance(const juce::File& run
 
 namespace {
 
+constexpr int kMaxHeaderBytes = 64 * 1024;
+constexpr int kMaxBodyBytes = 4 * 1024 * 1024;
+
 bool readHttpRequest(juce::StreamingSocket& socket,
                      HttpRequest& request,
-                     juce::String& error)
+                     juce::String& error,
+                     int& statusCode,
+                     const std::atomic<bool>& closing)
 {
     juce::MemoryOutputStream received;
     const auto deadline = juce::Time::getMillisecondCounter() + 5000;
     bool headersDone = false;
     int headerBytes = 0;
     int contentLength = 0;
+    statusCode = 400;
 
     while (juce::Time::getMillisecondCounter() < deadline)
     {
+        if (closing.load(std::memory_order_acquire))
+        {
+            error = "the loopback server is closing";
+            return false;
+        }
+
         if (! socket.waitUntilReady(true, 50))
             continue;
 
@@ -451,60 +691,85 @@ bool readHttpRequest(juce::StreamingSocket& socket,
             break;
 
         received.write(buffer, static_cast<std::size_t>(bytes));
-        const auto text = juce::String::fromUTF8(
-            static_cast<const char*>(received.getData()),
-            static_cast<int>(received.getDataSize()));
 
-        const auto endOfHeaders = text.indexOf("\r\n\r\n");
+        const auto* raw = static_cast<const char*>(received.getData());
+        const int rawSize = static_cast<int>(received.getDataSize());
 
-        if (endOfHeaders >= 0 && ! headersDone)
+        if (! headersDone)
         {
-            headersDone = true;
-            headerBytes = endOfHeaders + 4;
-            const auto headerText = text.substring(0, endOfHeaders);
-            juce::StringArray lines;
-            lines.addLines(headerText);
-
-            if (! lines.isEmpty())
+            if (rawSize > kMaxHeaderBytes)
             {
-                juce::StringArray parts;
-                parts.addTokens(lines[0], " \t", "");
-                request.method = parts.size() > 0 ? parts[0] : juce::String();
-                request.path = parts.size() > 1 ? parts[1] : juce::String();
+                error = "request headers too large";
+                return false;
             }
 
-            for (int i = 1; i < lines.size(); ++i)
+            for (int i = 0; i + 3 < rawSize; ++i)
             {
-                const int colon = lines[i].indexOfChar(':');
-
-                if (colon <= 0)
-                    continue;
-
-                request.headers.emplace(lines[i].substring(0, colon).trim(),
-                                        lines[i].substring(colon + 1).trim());
+                if (raw[i] == '\r' && raw[i + 1] == '\n' && raw[i + 2] == '\r'
+                    && raw[i + 3] == '\n')
+                {
+                    headersDone = true;
+                    headerBytes = i + 4;
+                    break;
+                }
             }
 
-            contentLength = 0;
+            if (headersDone)
+            {
+                const auto headerText = juce::String::fromUTF8(raw, headerBytes - 4);
+                juce::StringArray lines;
+                lines.addLines(headerText);
 
-            for (const auto& entry : request.headers)
-                if (entry.first.equalsIgnoreCase("Content-Length"))
-                    contentLength = juce::jmax(0, entry.second.getIntValue());
+                if (! lines.isEmpty())
+                {
+                    juce::StringArray parts;
+                    parts.addTokens(lines[0], " \t", "");
+                    request.method = parts.size() > 0 ? parts[0] : juce::String();
+                    request.path = parts.size() > 1 ? parts[1] : juce::String();
+                }
+
+                for (int i = 1; i < lines.size(); ++i)
+                {
+                    const int colon = lines[i].indexOfChar(':');
+
+                    if (colon <= 0)
+                        continue;
+
+                    request.headers.emplace(lines[i].substring(0, colon).trim(),
+                                            lines[i].substring(colon + 1).trim());
+                }
+
+                contentLength = 0;
+
+                for (const auto& entry : request.headers)
+                    if (entry.first.equalsIgnoreCase("Content-Length"))
+                        contentLength = juce::jmax(0, entry.second.getIntValue());
+
+                if (contentLength > kMaxBodyBytes)
+                {
+                    statusCode = 413;
+                    error = "body too large";
+                    return false;
+                }
+            }
         }
 
         if (headersDone)
         {
-            const int bodyBytes = static_cast<int>(received.getDataSize()) - headerBytes;
+            const int bodyBytes = rawSize - headerBytes;
+
+            if (bodyBytes > kMaxBodyBytes)
+            {
+                statusCode = 413;
+                error = "body too large";
+                return false;
+            }
 
             if (bodyBytes >= contentLength)
             {
-                request.body = text.substring(headerBytes, headerBytes + contentLength);
+                // Body offsets are bytes, so UTF-8 JSON survives intact.
+                request.body = juce::String::fromUTF8(raw + headerBytes, contentLength);
                 return true;
-            }
-
-            if (contentLength > 4 * 1024 * 1024)
-            {
-                error = "body too large";
-                return false;
             }
         }
     }
@@ -545,19 +810,58 @@ juce::var envelope(const juce::String& code, const juce::String& message)
     return result.toVar();
 }
 
+/** The 503 for a request whose work did not return a result from the message thread. */
+void writeUndelivered(juce::StreamingSocket& socket, LoopbackDispatch result)
+{
+    juce::var response;
+
+    switch (result)
+    {
+        case LoopbackDispatch::cancelled:
+            response = envelope("rejected.stopped",
+                                "STOP arrived before this command ran, so it did not run.");
+            setProp(response, "executed", false);
+            break;
+
+        case LoopbackDispatch::timedOutNotRun:
+            response = envelope("rejected.timeout",
+                                "The message thread did not answer in time. The command did not run.");
+            setProp(response, "executed", false);
+            break;
+
+        case LoopbackDispatch::mayRun:
+            response = envelope("rejected.timeout",
+                                "The message thread did not answer in time. The command may still complete.");
+            setProp(response, "executed", "unknown");
+            break;
+
+        case LoopbackDispatch::notDispatched:
+        case LoopbackDispatch::completed:
+        default:
+            response = envelope("rejected.shutting_down", "The Kantus window is closing. The command did not run.");
+            setProp(response, "executed", false);
+            break;
+    }
+
+    writeJson(socket, 503, response);
+}
+
 } // namespace
 
-void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> connection)
+void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> connection)
 {
     if (connection == nullptr)
         return;
 
     HttpRequest request;
     juce::String error;
+    int statusCode = 400;
 
-    if (! readHttpRequest(*connection, request, error))
+    if (! readHttpRequest(*connection, request, error, statusCode, shuttingDown))
     {
-        writeJson(*connection, 400, envelope("rejected.bad_request", error));
+        writeJson(*connection, statusCode,
+                  envelope(statusCode == 413 ? "rejected.too_large" : "rejected.bad_request",
+                           error));
         return;
     }
 
@@ -608,14 +912,17 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
         connection->write(headers.toRawUTF8(), static_cast<int>(headers.getNumBytesAsUTF8()));
         {
             const juce::ScopedLock lock(clientLock);
-            sseClients.push_back(std::make_unique<SseClient>(std::move(connection)));
+            sseClients.push_back(std::make_unique<SseClient>(connection));
         }
         return;
     }
 
     if (request.path == "/stop" && request.method == "POST")
     {
+        // STOP must never wait behind other work. It revokes the grant, cancels the
+        // writes that have not started, and only then queues the stop itself.
         setWriteGrant(false);
+        abortPending(true);
 
         auto pending = std::make_shared<PendingRequest>();
         pending->work = [this] {
@@ -623,14 +930,33 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             session.panicSilence();
         };
 
-        juce::MessageManager::callAsync([pending] { pending->work(); pending->done.signal(); });
-        pending->done.wait(5000);
+        // The stop is never cancelled on timeout: it stays queued and runs as soon
+        // as the message thread is free.
+        const auto result = dispatchPending(pending,
+                                            stopTimeoutMs.load(std::memory_order_acquire),
+                                            false);
 
-        auto body = makeObject();
-        setProp(body, "stopped", true);
-        setProp(body, "writeGrant", false);
-        setProp(body, "revision", static_cast<juce::int64>(session.getStateRevision()));
-        writeJson(*connection, 200, body);
+        if (result == LoopbackDispatch::completed)
+        {
+            auto body = makeObject();
+            setProp(body, "stopped", true);
+            setProp(body, "writeGrant", false);
+            setProp(body, "revision", static_cast<juce::int64>(session.getStateRevision()));
+            writeJson(*connection, 200, body);
+            return;
+        }
+
+        if (result == LoopbackDispatch::mayRun)
+        {
+            auto body = makeObject();
+            setProp(body, "stopped", false);
+            setProp(body, "stopQueued", true);
+            setProp(body, "writeGrant", false);
+            writeJson(*connection, 202, body);
+            return;
+        }
+
+        writeUndelivered(*connection, result);
         return;
     }
 
@@ -667,7 +993,9 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             return;
         }
 
-        if (spec->safetyClass != "read" && ! hasWriteGrant())
+        const bool isWrite = spec->safetyClass != "read";
+
+        if (isWrite && ! hasWriteGrant())
         {
             writeJson(*connection, 200,
                       envelope("rejected.permission_denied",
@@ -675,7 +1003,7 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             return;
         }
 
-        const auto args = hasProp(body, "args") ? getProp(body, "args") : makeObject();
+        juce::var args = hasProp(body, "args") ? getProp(body, "args") : makeObject();
         const auto requestId = getProp(body, "requestId").toString();
         const bool dryRun = static_cast<bool>(getProp(body, "dryRun"));
         const bool confirmed = static_cast<bool>(getProp(body, "confirm"));
@@ -700,7 +1028,8 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
 
         auto outcome = std::make_shared<Outcome>();
         auto pending = std::make_shared<PendingRequest>();
-        pending->work = [this, outcome, op, args, requestId, expectedRevision, dryRun, confirmed] {
+        pending->isWrite = isWrite;
+        pending->work = [this, outcome, op, args, requestId, expectedRevision, dryRun, confirmed, isWrite] {
             if (shuttingDown.load(std::memory_order_acquire) || commandService == nullptr)
             {
                 outcome->result = CommandResult{};
@@ -710,17 +1039,31 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
                 return;
             }
 
+            // STOP can revoke the grant after this request was queued, so a write
+            // checks it again here, at the moment it would change the document.
+            if (isWrite && ! hasWriteGrant())
+            {
+                outcome->result = CommandResult{};
+                outcome->result.status = "rejected";
+                outcome->result.errorCode = "rejected.permission_denied";
+                outcome->result.errorMessage = "Write was revoked before this command ran. "
+                                               "Allow write in the Kantus control bar first.";
+                return;
+            }
+
             outcome->result = commandService->execute(op, args, requestId, expectedRevision,
                                                       dryRun, confirmed);
             cachedUndoDepth.store(session.getEdit().getUndoManager().getUndoDescriptions().size(),
                                   std::memory_order_relaxed);
         };
 
-        juce::MessageManager::callAsync([pending] { pending->work(); pending->done.signal(); });
+        const auto result = dispatchPending(pending,
+                                            commandTimeoutMs.load(std::memory_order_acquire),
+                                            true);
 
-        if (! pending->done.wait(15000))
+        if (result != LoopbackDispatch::completed)
         {
-            writeJson(*connection, 503, envelope("rejected.busy", "The message thread did not answer."));
+            writeUndelivered(*connection, result);
             return;
         }
 
@@ -736,6 +1079,10 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
 
         auto outcome = std::make_shared<Outcome>();
         auto pending = std::make_shared<PendingRequest>();
+
+        // A line queued without write can never be cancelled as a write. The
+        // read-only flag itself is evaluated when the work runs, not here.
+        pending->isWrite = hasWriteGrant();
         pending->work = [this, outcome, line = request.body] {
             if (shuttingDown.load(std::memory_order_acquire))
             {
@@ -746,11 +1093,13 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             outcome->response = processLine(line, session, ! hasWriteGrant());
         };
 
-        juce::MessageManager::callAsync([pending] { pending->work(); pending->done.signal(); });
+        const auto result = dispatchPending(pending,
+                                            commandTimeoutMs.load(std::memory_order_acquire),
+                                            true);
 
-        if (! pending->done.wait(15000))
+        if (result != LoopbackDispatch::completed)
         {
-            writeJson(*connection, 503, envelope("rejected.busy", "The message thread did not answer."));
+            writeUndelivered(*connection, result);
             return;
         }
 

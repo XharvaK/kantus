@@ -330,6 +330,10 @@ target_sources(Kantus
         src/tests/Phase5SelfTests.cpp
         src/tests/Phase6SelfTests.h
         src/tests/Phase6SelfTests.cpp
+        src/tests/RtAllocationProbe.h
+        src/tests/RtAllocationProbe.cpp
+        src/tests/RtSafetySelfTests.h
+        src/tests/RtSafetySelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h
@@ -404,7 +408,7 @@ target_link_libraries(Kantus
 
 if(WIN32)
     # Inbox Windows Media Foundation AAC encoder for M4A delivery (F-N16).
-    target_link_libraries(Kantus PRIVATE mfplat mfreadwrite mfuuid ole32)
+    target_link_libraries(Kantus PRIVATE mfplat mfreadwrite mfuuid ole32 bcrypt)
 endif()
 
 # Linux builds of Tracktion's 16 byte atomics need libatomic; Windows does not.

@@ -14,6 +14,15 @@ namespace kantus {
 class AudioSession;
 class CommandService;
 
+/** What happened to one request handed to the message thread. */
+enum class LoopbackDispatch {
+    completed,       // the message thread ran the work
+    notDispatched,   // the server is shutting down, so nothing was queued
+    cancelled,       // STOP or shutdown cancelled it before it ran, so it never runs
+    timedOutNotRun,  // timed out while still queued and is now cancelled, so it never runs
+    mayRun           // timed out or aborted while running, or left queued for STOP, so it may still complete
+};
+
 /**
     Authenticated local HTTP and SSE server for a live Kantus GUI.
 
@@ -50,6 +59,9 @@ public:
 
     bool hasWriteGrant() const noexcept { return writeGrant.load(std::memory_order_acquire); }
     void setWriteGrant(bool granted) noexcept;
+
+    /** Test hook: how long a socket thread waits for the message thread, in milliseconds. */
+    void setDispatchTimeoutsForTests(int commandMs, int stopMs) noexcept;
 
     /** Last client that identified itself over HTTP, or empty. */
     juce::String getLastClientName() const;
@@ -95,8 +107,11 @@ public:
     static juce::File getDefaultRunDir();
 
 private:
+    struct PendingRequest;
+    struct SseClient;
+
     void run() override;
-    void handleConnection(std::unique_ptr<juce::StreamingSocket> connection);
+    void handleConnection(std::shared_ptr<juce::StreamingSocket> connection);
     void cleanupStaleInstances();
     bool writeDiscoveryFile();
     void unpublishDiscoveryFile();
@@ -104,8 +119,13 @@ private:
     bool originAllowed(const juce::String& originHeader) const;
     void emitPendingEvents();
 
-    struct PendingRequest;
-    struct SseClient;
+    /** Queues work for the message thread and waits at most timeoutMs for it. */
+    LoopbackDispatch dispatchPending(const std::shared_ptr<PendingRequest>& pending,
+                                     int timeoutMs,
+                                     bool cancelOnTimeout);
+
+    /** Cancels queued requests (writes only, or every request for shutdown) and wakes their waiters. */
+    void abortPending(bool writesOnly);
 
     AudioSession& session;
     juce::File runDirOverride;
@@ -114,15 +134,21 @@ private:
     juce::StreamingSocket listener;
     std::atomic<bool> writeGrant { false };
     std::atomic<bool> shuttingDown { false };
+    std::atomic<int> commandTimeoutMs { 15000 };
+    std::atomic<int> stopTimeoutMs { 2000 };
     std::atomic<int> boundPort { 0 };
     mutable juce::CriticalSection clientLock;
     juce::String lastClientName;
     std::unique_ptr<CommandService> commandService;
+    std::unique_ptr<juce::ThreadPool> connectionPool;
     std::vector<std::unique_ptr<SseClient>> sseClients;
     std::atomic<std::uint64_t> lastRevision { 0 };
     std::atomic<bool> lastPlaying { false };
     std::atomic<bool> lastRecording { false };
     std::atomic<int> cachedUndoDepth { 0 };
+    std::shared_ptr<std::atomic<bool>> ownerAlive;
+    juce::CriticalSection pendingLock;
+    std::vector<std::shared_ptr<PendingRequest>> pendingRequests;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoopbackServer)
 };

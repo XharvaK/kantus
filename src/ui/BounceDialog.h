@@ -34,6 +34,8 @@ private:
     juce::Label rangeLabel;
     juce::Label normalizeLabel;
     juce::Label bitrateLabel;
+    juce::Label ditherLabel;
+    juce::Label customRangeLabel;
     juce::ComboBox formatBox;
     juce::ComboBox depthBox;
     juce::ComboBox rateBox;
@@ -46,6 +48,8 @@ private:
     juce::ToggleButton stems { "Stems (one file per track)" };
     juce::TextButton bounce { "Bounce..." };
     juce::TextButton cancel { "Cancel" };
+
+    void updateControlStates();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BounceDialog)
 };

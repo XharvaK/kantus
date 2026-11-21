@@ -182,6 +182,7 @@ private:
         int starterPreset = -1;
         bool isInstrument = false;
         bool missing = false;
+        LibraryItemKind kind = LibraryItemKind::patch;
     };
 
     void setupControls();

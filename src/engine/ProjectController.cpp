@@ -1735,6 +1735,9 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
 
     migrateLegacyTakeFolders(*loaded);
     PluginHostManager::tagLegacySafetyLimiter(*loaded);
+    // Region automation used to live in a side tree and in projected track points.
+    // Move it onto each clip's own automation curves, and drop the projected copies.
+    AutomationController::migrateLegacyRegionAutomation(*loaded);
     return loaded;
 }
 
@@ -2072,9 +2075,9 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
     for (auto& clipPtr : targets) {
         if (clipPtr == nullptr)
             continue;
+        // Region automation is clip-local and Tracktion copies it on split.
         if (auto* track = clipPtr->getClipTrack())
-            if (auto* right = track->splitClip(*clipPtr, playhead))
-                AutomationController::partitionRegionAutomationOnSplit(*clipPtr, *right, *edit);
+            track->splitClip(*clipPtr, playhead);
     }
 }
 
@@ -2118,20 +2121,8 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     if (dup == nullptr)
         return nullptr;
 
-    // Tracktion clones the built-in clip state; Kantus region automation is a
-    // sibling child tree, so copy it explicitly to keep the duplicate in sync.
-    const juce::Identifier regionNode("KANTUS_REGION_AUTOMATION");
-    auto region = clip.state.getChildWithName(regionNode);
-
-    if (region.isValid()) {
-        auto existing = dup->state.getChildWithName(regionNode);
-
-        if (existing.isValid())
-            dup->state.removeChild(existing, &edit->getUndoManager());
-
-        dup->state.addChild(region.createCopy(), -1, &edit->getUndoManager());
-    }
-
+    // te::duplicateClip copies the clip's automation curves with it, so region
+    // automation needs no extra work here.
     dup->setStart(originalEnd, false, true);
     return dup.get();
 }
