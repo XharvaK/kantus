@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/ExportController.h"
 #include "engine/LibraryManifest.h"
 #include "engine/ProjectController.h"
 #include "engine/ScreensetStore.h"
@@ -17,6 +18,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <cmath>
+#include <cstring>
 
 namespace kantus::tests {
 
@@ -580,6 +582,214 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase6_6E_LibraryDisplayNamesCleanedAndCategorizedWithPreview",
               namesOk && allRows > 0 && instrumentRows > 0 && instrumentRows <= allRows
                   && previewOk);
+    }
+
+    // 6F. Bounce completeness: numeric selection, the full delivery matrix,
+    // deterministic noise shaping and MP3 plus M4A delivery.
+    {
+        auto exportEditPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& exportEdit = *exportEditPtr;
+        auto* exportTrack = te::getAudioTracks(exportEdit).getFirst();
+
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("KantusPhase6Bounce");
+        tempDir.deleteRecursively();
+        tempDir.createDirectory();
+        const auto tone = tempDir.getChildFile("bounce_tone.wav");
+        bool filesOk = exportTrack != nullptr && writeTestWav(tone, 440.0f, 2.0);
+
+        if (filesOk) {
+            auto clip = exportTrack->insertWaveClip(
+                "Bounce Tone", tone,
+                te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                     te::TimePosition::fromSeconds(2.0) },
+                                   {} },
+                false);
+            filesOk = clip != nullptr;
+        }
+
+        ExportController exporter(exportEdit);
+        bool rangeOk = false;
+        bool matrixOk = false;
+        bool ditherOk = false;
+        bool lossyOk = false;
+        bool m4aOk = false;
+
+        if (filesOk) {
+            ExportSettings selection;
+            selection.format = ExportSettings::Format::wav;
+            selection.bitDepth = 24;
+            selection.sampleRate = 48000.0;
+            selection.rangeMode = ExportSettings::RangeMode::selection;
+            selection.useNumericRange = true;
+            selection.rangeStartBeat = 2.0;
+            selection.rangeEndBeat = 6.0;
+            const auto selectionFile = tempDir.getChildFile("selection.wav");
+            const auto selectionOutcome = exporter.exportTo(selectionFile, selection);
+
+            double selectionSeconds = 0.0;
+
+            if (selectionOutcome.success) {
+                juce::AudioFormatManager formats;
+                formats.registerBasicFormats();
+
+                auto reader = std::unique_ptr<juce::AudioFormatReader>(
+                    formats.createReaderFor(selectionFile));
+                if (reader != nullptr)
+                    selectionSeconds = static_cast<double>(reader->lengthInSamples) / reader->sampleRate;
+            }
+
+            rangeOk = selectionOutcome.success && std::abs(selectionSeconds - 2.0) < 0.05;
+
+            const int depths[4] { 8, 16, 24, 32 };
+            const double rates[5] { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 };
+            matrixOk = true;
+
+            for (const int depth : depths) {
+                for (const double rate : rates) {
+                    ExportSettings settings;
+                    settings.format = ExportSettings::Format::wav;
+                    settings.bitDepth = depth;
+                    settings.sampleRate = rate;
+                    settings.useNumericRange = true;
+                    settings.rangeStartBeat = 0.0;
+                    settings.rangeEndBeat = 1.0;
+                    const auto file = tempDir.getChildFile("matrix_" + juce::String(depth) + "_"
+                                                           + juce::String(static_cast<int>(rate))
+                                                           + ".wav");
+                    const auto outcome = exporter.exportTo(file, settings);
+                    juce::AudioFormatManager formats;
+                    formats.registerBasicFormats();
+                    std::unique_ptr<juce::AudioFormatReader> reader(
+                        formats.createReaderFor(file));
+                    const bool headerOk = reader != nullptr
+                                          && static_cast<int>(reader->bitsPerSample) == depth
+                                          && std::abs(reader->sampleRate - rate) < 1.0
+                                          && (depth == 32 ? reader->usesFloatingPointData
+                                                          : ! reader->usesFloatingPointData);
+                    matrixOk = matrixOk && outcome.success && headerOk;
+
+                    if (! matrixOk)
+                        break;
+                }
+
+                if (! matrixOk)
+                    break;
+            }
+
+            // Noise shaping: each mode must differ, and 24 bit stays untouched.
+            const auto ditherFile = [&tempDir](const juce::String& name) {
+                return tempDir.getChildFile("dither_" + name + ".wav");
+            };
+            juce::MemoryBlock rendered[5];
+            bool ditherRendered = true;
+
+            for (int mode = 0; mode < 5; ++mode) {
+                ExportSettings settings;
+                settings.format = ExportSettings::Format::wav;
+                settings.bitDepth = 16;
+                settings.sampleRate = 48000.0;
+                settings.useNumericRange = true;
+                settings.rangeStartBeat = 0.0;
+                settings.rangeEndBeat = 2.0;
+                settings.ditherMode = static_cast<ExportSettings::DitherMode>(mode);
+                const auto file = ditherFile(juce::String(mode));
+                const auto outcome = exporter.exportTo(file, settings);
+                ditherRendered = ditherRendered && outcome.success && file.loadFileAsData(rendered[mode]);
+            }
+
+            if (ditherRendered) {
+                bool allDiffer = true;
+
+                for (int a = 0; a < 5; ++a)
+                    for (int b = a + 1; b < 5; ++b)
+                        allDiffer = allDiffer
+                                    && (rendered[a].getSize() != rendered[b].getSize()
+                                        || std::memcmp(rendered[a].getData(), rendered[b].getData(),
+                                                       rendered[a].getSize()) != 0);
+
+                ExportSettings plain24;
+                plain24.format = ExportSettings::Format::wav;
+                plain24.bitDepth = 24;
+                plain24.sampleRate = 48000.0;
+                plain24.useNumericRange = true;
+                plain24.rangeStartBeat = 0.0;
+                plain24.rangeEndBeat = 2.0;
+                const auto plainFile = ditherFile("plain24");
+                const auto shaped24File = ditherFile("shaped24");
+                const bool plainOk = exporter.exportTo(plainFile, plain24).success;
+                plain24.ditherMode = ExportSettings::DitherMode::powr3;
+                const bool shapedOk = exporter.exportTo(shaped24File, plain24).success;
+                juce::MemoryBlock plainBytes;
+                juce::MemoryBlock shapedBytes;
+                const bool readOk = plainFile.loadFileAsData(plainBytes)
+                                    && shaped24File.loadFileAsData(shapedBytes);
+                const bool untouched = readOk && plainBytes == shapedBytes;
+                ditherOk = allDiffer && plainOk && shapedOk && untouched;
+            }
+
+            // MP3 bitrates plus VBR, then M4A through Media Foundation.
+            bool mp3Ok = true;
+            juce::int64 lastSize = 0;
+
+            for (const int bitrate : { 128, 320 }) {
+                ExportSettings settings;
+                settings.format = ExportSettings::Format::mp3;
+                settings.mp3BitrateKbps = bitrate;
+                settings.sampleRate = 48000.0;
+                settings.useNumericRange = true;
+                settings.rangeStartBeat = 0.0;
+                settings.rangeEndBeat = 4.0;
+                const auto file = tempDir.getChildFile("lossy_" + juce::String(bitrate) + ".mp3");
+                const auto outcome = exporter.exportTo(file, settings);
+                mp3Ok = mp3Ok && outcome.success && file.existsAsFile()
+                        && file.getSize() > 512 && file.getSize() > lastSize;
+                lastSize = file.getSize();
+            }
+
+            ExportSettings vbr;
+            vbr.format = ExportSettings::Format::mp3;
+            vbr.vbr = true;
+            vbr.sampleRate = 48000.0;
+            vbr.useNumericRange = true;
+            vbr.rangeStartBeat = 0.0;
+            vbr.rangeEndBeat = 4.0;
+            const auto vbrFile = tempDir.getChildFile("lossy_vbr.mp3");
+            mp3Ok = mp3Ok && exporter.exportTo(vbrFile, vbr).success
+                    && vbrFile.existsAsFile();
+
+            ExportSettings aac;
+            aac.format = ExportSettings::Format::aacM4a;
+            aac.bitDepth = 16;
+            aac.mp3BitrateKbps = 256;
+            aac.sampleRate = 48000.0;
+            aac.useNumericRange = true;
+            aac.rangeStartBeat = 0.0;
+            aac.rangeEndBeat = 4.0;
+            const auto m4aFile = tempDir.getChildFile("lossy.m4a");
+            const auto m4aOutcome = exporter.exportTo(m4aFile, aac);
+            bool m4aHeaderOk = false;
+
+            if (m4aOutcome.success && m4aFile.existsAsFile() && m4aFile.getSize() > 1024) {
+                juce::MemoryBlock header;
+                m4aFile.loadFileAsData(header);
+                const auto* bytes = static_cast<const char*>(header.getData());
+                m4aHeaderOk = header.getSize() > 8u
+                              && std::memcmp(bytes + 4, "ftyp", 4) == 0;
+            }
+
+            lossyOk = mp3Ok;
+            m4aOk = m4aOutcome.success && m4aHeaderOk;
+        }
+
+        tempDir.deleteRecursively();
+
+        check("Phase6_6F_BounceSelectionAndNumericRange", rangeOk);
+        check("Phase6_6F_BitDepthAndSampleRateCompleteness", matrixOk);
+        check("Phase6_6F_NoiseShapedPowRDitherDiffersDeterministically", ditherOk);
+        check("Phase6_6F_Mp3BitratesAndVbr", lossyOk);
+        check("Phase6_6F_AacM4aExport", m4aOk);
+        juce::ignoreUnused(rangeOk);
     }
 }
 

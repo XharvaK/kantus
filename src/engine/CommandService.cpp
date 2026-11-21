@@ -6001,8 +6001,14 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     list.push_back({ "render.export", "Render Export", "expensive", "runtime",
                      objectSchema({
                                       { "range", enumSchema("string", { "cycle", "song", "selection" }) },
-                                      { "format", enumSchema("string", { "wav", "aiff", "flac", "mp3" }) },
-                                      { "bitDepth", intEnumSchema({ 16, 24, 32 }) },
+                                      { "format", enumSchema("string", { "wav", "aiff", "flac", "mp3",
+                                                                          "m4a", "aac" }) },
+                                      { "bitDepth", intEnumSchema({ 8, 16, 24, 32 }) },
+                                      { "sampleRate", numberSchema(8000.0, 192000.0) },
+                                      { "dither", enumSchema("string", { "none", "tpdf", "powr1", "powr2",
+                                                                          "powr3" }) },
+                                      { "bitrateKbps", intEnumSchema({ 128, 192, 256, 320 }) },
+                                      { "vbr", booleanSchema() },
                                       { "path", stringSchema(1) },
                                       { "startSeconds", numberSchema(0.0) },
                                       { "endSeconds", numberSchema(0.0) }
@@ -7251,14 +7257,19 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
     else if (formatName == "aiff") format = ExportSettings::Format::aiff;
     else if (formatName == "flac") format = ExportSettings::Format::flac;
     else if (formatName == "mp3")  format = ExportSettings::Format::mp3;
-    else return badArgsResult("format must be wav, aiff, flac or mp3", "format");
+    else if (formatName == "m4a" || formatName == "aac")
+        format = ExportSettings::Format::aacM4a;
+    else return badArgsResult("format must be wav, aiff, flac, mp3 or m4a", "format");
 
     const int bitDepth = hasArg(args, "bitDepth")
                              ? static_cast<int>(argValue(args, "bitDepth"))
                              : 24;
 
-    if (format == ExportSettings::Format::flac && bitDepth == 32)
+    if (format == ExportSettings::Format::flac && (bitDepth == 8 || bitDepth == 32))
         return badArgsResult("flac supports 16 or 24 bit", "bitDepth");
+
+    if (format == ExportSettings::Format::aacM4a && bitDepth != 16)
+        return badArgsResult("m4a encodes 16 bit audio", "bitDepth");
 
     const auto path = argValue(args, "path").toString();
 
@@ -7282,6 +7293,29 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
     settings.bitDepth = bitDepth;
     settings.range = requestedRange;
     settings.includeMaster = true;
+
+    if (hasArg(args, "sampleRate"))
+        settings.sampleRate = static_cast<double>(argValue(args, "sampleRate"));
+
+    if (hasArg(args, "bitrateKbps"))
+        settings.mp3BitrateKbps = static_cast<int>(argValue(args, "bitrateKbps"));
+
+    if (hasArg(args, "vbr"))
+        settings.vbr = static_cast<bool>(argValue(args, "vbr"));
+
+    const auto ditherName = argValue(args, "dither").toString().trim().toLowerCase();
+
+    if (ditherName == "tpdf")
+        settings.ditherMode = ExportSettings::DitherMode::tpdf;
+    else if (ditherName == "powr1" || ditherName == "pow-r 1")
+        settings.ditherMode = ExportSettings::DitherMode::powr1;
+    else if (ditherName == "powr2" || ditherName == "pow-r 2")
+        settings.ditherMode = ExportSettings::DitherMode::powr2;
+    else if (ditherName == "powr3" || ditherName == "pow-r 3")
+        settings.ditherMode = ExportSettings::DitherMode::powr3;
+
+    settings.dither = settings.ditherMode != ExportSettings::DitherMode::none
+                      && settings.bitDepth <= 16;
 
     const auto resolvedRange = ExportController(edit).resolveRange(requestedRange);
 

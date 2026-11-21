@@ -33,12 +33,16 @@ private:
     juce::Label rateLabel;
     juce::Label rangeLabel;
     juce::Label normalizeLabel;
+    juce::Label bitrateLabel;
     juce::ComboBox formatBox;
     juce::ComboBox depthBox;
     juce::ComboBox rateBox;
     juce::ComboBox rangeBox;
     juce::ComboBox normalizeBox;
-    juce::ToggleButton dither { "Dither" };
+    juce::ComboBox ditherBox;
+    juce::ComboBox bitrateBox;
+    juce::TextEditor rangeStart;
+    juce::TextEditor rangeEnd;
     juce::ToggleButton stems { "Stems (one file per track)" };
     juce::TextButton bounce { "Bounce..." };
     juce::TextButton cancel { "Cancel" };

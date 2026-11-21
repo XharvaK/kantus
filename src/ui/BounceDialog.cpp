@@ -19,7 +19,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
       onBounce(std::move(callback)),
       cycleAvailable(cycleIsAvailable)
 {
-    setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 7.2f));
+    setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 9.6f));
 
     title.setText("Bounce", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
@@ -39,36 +39,48 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     setupLabel(rateLabel, "Sample rate");
     setupLabel(rangeLabel, "Range");
     setupLabel(normalizeLabel, "Normalize");
+    setupLabel(bitrateLabel, "Bitrate");
 
     formatBox.addItem("WAV", 1);
     formatBox.addItem("AIFF", 2);
     formatBox.addItem("FLAC", 3);
     formatBox.addItem("MP3", 4);
+    formatBox.addItem("M4A (AAC)", 5);
     formatBox.setSelectedId(1);
     formatBox.onChange = [this] {
-        const bool mp3 = formatBox.getSelectedId() == 4;
-        depthBox.setEnabled(!mp3);
-        dither.setEnabled(!mp3 && depthBox.getSelectedId() == 1);
+        const int id = formatBox.getSelectedId();
+        const bool lossy = id == 4 || id == 5;
+        depthBox.setEnabled(! lossy);
+        ditherBox.setEnabled(! lossy);
+        bitrateBox.setEnabled(lossy);
     };
     addAndMakeVisible(formatBox);
 
-    depthBox.addItem("16 bit", 1);
-    depthBox.addItem("24 bit", 2);
-    depthBox.addItem("32 bit float", 3);
-    depthBox.setSelectedId(2);
-    depthBox.onChange = [this] { dither.setEnabled(depthBox.getSelectedId() == 1); };
+    depthBox.addItem("8 bit", 1);
+    depthBox.addItem("16 bit", 2);
+    depthBox.addItem("24 bit", 3);
+    depthBox.addItem("32 bit float", 4);
+    depthBox.setSelectedId(3);
+    depthBox.onChange = [this] {
+        ditherBox.setEnabled(depthBox.getSelectedId() <= 2 && formatBox.getSelectedId() != 4
+                             && formatBox.getSelectedId() != 5);
+    };
     addAndMakeVisible(depthBox);
 
     rateBox.addItem("Project", 1);
     rateBox.addItem("44.1 kHz", 2);
     rateBox.addItem("48 kHz", 3);
-    rateBox.addItem("96 kHz", 4);
+    rateBox.addItem("88.2 kHz", 4);
+    rateBox.addItem("96 kHz", 5);
+    rateBox.addItem("192 kHz", 6);
     rateBox.setSelectedId(1);
     addAndMakeVisible(rateBox);
 
     rangeBox.addItem("Whole song", 1);
     if (cycleAvailable)
         rangeBox.addItem("Cycle", 2);
+    rangeBox.addItem("Selected region", 3);
+    rangeBox.addItem("Custom range", 4);
     rangeBox.setSelectedId(cycleAvailable ? 2 : 1);
     addAndMakeVisible(rangeBox);
 
@@ -79,9 +91,32 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     normalizeBox.setSelectedId(1);
     addAndMakeVisible(normalizeBox);
 
-    dither.setTooltip("TPDF dither when reducing to 16 bit");
-    dither.setToggleState(true, juce::dontSendNotification);
-    addAndMakeVisible(dither);
+    ditherBox.addItem("None", 1);
+    ditherBox.addItem("TPDF", 2);
+    ditherBox.addItem("POW-r 1", 3);
+    ditherBox.addItem("POW-r 2", 4);
+    ditherBox.addItem("POW-r 3", 5);
+    ditherBox.setSelectedId(2);
+    ditherBox.setTooltip("Noise shaping when reducing to 8 or 16 bit");
+    addAndMakeVisible(ditherBox);
+
+    bitrateBox.addItem("128 kbps", 1);
+    bitrateBox.addItem("192 kbps", 2);
+    bitrateBox.addItem("256 kbps", 3);
+    bitrateBox.addItem("320 kbps", 4);
+    bitrateBox.addItem("VBR", 5);
+    bitrateBox.setSelectedId(4);
+    bitrateBox.setEnabled(false);
+    addAndMakeVisible(bitrateBox);
+
+    rangeStart.setTextToShowWhenEmpty("start beat", NormaLookAndFeel::colour(
+                                                       laf.theme().text_tertiary));
+    rangeEnd.setTextToShowWhenEmpty("end beat", NormaLookAndFeel::colour(
+                                                   laf.theme().text_tertiary));
+    rangeStart.setInputRestrictions(10, "0123456789.");
+    rangeEnd.setInputRestrictions(10, "0123456789.");
+    addAndMakeVisible(rangeStart);
+    addAndMakeVisible(rangeEnd);
 
     stems.setTooltip("Write one file per track, before master plugins");
     addAndMakeVisible(stems);
@@ -112,20 +147,40 @@ ExportSettings BounceDialog::getSettings() const
         case 2: settings.format = ExportSettings::Format::aiff; break;
         case 3: settings.format = ExportSettings::Format::flac; break;
         case 4: settings.format = ExportSettings::Format::mp3; break;
+        case 5: settings.format = ExportSettings::Format::aacM4a; break;
         default: settings.format = ExportSettings::Format::wav; break;
     }
 
     switch (depthBox.getSelectedId()) {
-        case 1: settings.bitDepth = 16; break;
-        case 3: settings.bitDepth = 32; break;
+        case 1: settings.bitDepth = 8; break;
+        case 2: settings.bitDepth = 16; break;
+        case 4: settings.bitDepth = 32; break;
         default: settings.bitDepth = 24; break;
     }
 
     switch (rateBox.getSelectedId()) {
         case 2: settings.sampleRate = 44100.0; break;
         case 3: settings.sampleRate = 48000.0; break;
-        case 4: settings.sampleRate = 96000.0; break;
+        case 4: settings.sampleRate = 88200.0; break;
+        case 5: settings.sampleRate = 96000.0; break;
+        case 6: settings.sampleRate = 192000.0; break;
         default: settings.sampleRate = 0.0; break;
+    }
+
+    switch (ditherBox.getSelectedId()) {
+        case 2: settings.ditherMode = ExportSettings::DitherMode::tpdf; break;
+        case 3: settings.ditherMode = ExportSettings::DitherMode::powr1; break;
+        case 4: settings.ditherMode = ExportSettings::DitherMode::powr2; break;
+        case 5: settings.ditherMode = ExportSettings::DitherMode::powr3; break;
+        default: settings.ditherMode = ExportSettings::DitherMode::none; break;
+    }
+
+    switch (bitrateBox.getSelectedId()) {
+        case 1: settings.mp3BitrateKbps = 128; break;
+        case 2: settings.mp3BitrateKbps = 192; break;
+        case 3: settings.mp3BitrateKbps = 256; break;
+        case 5: settings.vbr = true; break;
+        default: settings.mp3BitrateKbps = 320; break;
     }
 
     if (normalizeBox.getSelectedId() == 2) {
@@ -139,13 +194,26 @@ ExportSettings BounceDialog::getSettings() const
         settings.peakCeilingDb = -1.0;
     }
 
-    settings.dither = dither.getToggleState() && settings.bitDepth == 16;
+    settings.dither = settings.ditherMode != ExportSettings::DitherMode::none
+                      && settings.bitDepth <= 16;
     settings.stems = stems.getToggleState();
     switch (rangeBox.getSelectedId()) {
         case 1: settings.rangeMode = ExportSettings::RangeMode::wholeSong; break;
         case 2: settings.rangeMode = ExportSettings::RangeMode::cycle; break;
+        case 3: settings.rangeMode = ExportSettings::RangeMode::selection; break;
+        case 4: settings.rangeMode = ExportSettings::RangeMode::selection; break;
         default: settings.rangeMode = ExportSettings::RangeMode::autoDetect; break;
     }
+
+    const double startBeat = rangeStart.getText().getDoubleValue();
+    const double endBeat = rangeEnd.getText().getDoubleValue();
+
+    if (endBeat > startBeat) {
+        settings.useNumericRange = true;
+        settings.rangeStartBeat = startBeat;
+        settings.rangeEndBeat = endBeat;
+    }
+
     return settings;
 }
 
@@ -173,10 +241,18 @@ void BounceDialog::resized()
     place(formatLabel, formatBox);
     place(depthLabel, depthBox);
     place(rateLabel, rateBox);
+    place(bitrateLabel, bitrateBox);
     place(rangeLabel, rangeBox);
+
+    auto rangeRow = area.removeFromTop(rowH);
+    rangeStart.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
+    rangeRow.removeFromLeft(px(norma::core::space::s4));
+    rangeEnd.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
+    area.removeFromTop(px(norma::core::space::s4));
+
     place(normalizeLabel, normalizeBox);
 
-    dither.setBounds(area.removeFromTop(rowH));
+    ditherBox.setBounds(area.removeFromTop(rowH));
     stems.setBounds(area.removeFromTop(rowH));
     area.removeFromTop(px(norma::core::space::s8));
 

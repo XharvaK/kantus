@@ -12,6 +12,8 @@ public:
         int bitrateKbps = 320;
         int quality = 2;
         bool jointStereo = true;
+        bool vbr = false;
+        int vbrQuality = 2;
     };
 
     /** Encodes a WAV, AIFF or FLAC file to MP3. The destination is replaced atomically. */

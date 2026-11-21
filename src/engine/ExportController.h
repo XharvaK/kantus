@@ -19,27 +19,43 @@ struct ExportSettings {
         wav,
         aiff,
         flac,
-        mp3
+        mp3,
+        aacM4a
     };
 
     enum class RangeMode {
         autoDetect,
         wholeSong,
-        cycle
+        cycle,
+        selection
+    };
+
+    enum class DitherMode {
+        none,
+        tpdf,
+        powr1,
+        powr2,
+        powr3
     };
 
     Format format = Format::wav;
     int bitDepth = 24;
     int mp3BitrateKbps = 320;
+    bool vbr = false;
     /** 0 means the project sample rate. */
     double sampleRate = 0.0;
     std::optional<te::TimeRange> range;
     RangeMode rangeMode = RangeMode::autoDetect;
+    /** Explicit bar independent beat bounds for selection and numeric ranges. */
+    bool useNumericRange = false;
+    double rangeStartBeat = 0.0;
+    double rangeEndBeat = 0.0;
 
     bool normalizePeak = false;
     double peakCeilingDb = -1.0;
     std::optional<double> loudnessTargetLufs;
     bool dither = false;
+    DitherMode ditherMode = DitherMode::none;
 
     bool stems = false;
     bool includeMaster = true;

@@ -4,6 +4,14 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+ #include <mfapi.h>
+ #include <mfidl.h>
+ #include <mfreadwrite.h>
+ #include <wrl/client.h>
+#endif
+
 #include <cmath>
 #include <memory>
 
@@ -13,11 +21,18 @@ namespace {
 constexpr double kFallbackSampleRate = 48000.0;
 constexpr double kFallbackBeats = 16.0;
 
+bool writeAacM4a(const juce::File& destination,
+                 const juce::AudioBuffer<float>& buffer,
+                 double sampleRate,
+                 int bitrateKbps,
+                 juce::String* error);
+
 bool writeAudioBuffer(const juce::File& destination,
                       const juce::AudioBuffer<float>& buffer,
                       double sampleRate,
                       ExportSettings::Format format,
                       int bitDepth,
+                      const ExportSettings* settings,
                       juce::String* error)
 {
     if (buffer.getNumSamples() <= 0) {
@@ -27,8 +42,19 @@ bool writeAudioBuffer(const juce::File& destination,
     }
 
     if (format == ExportSettings::Format::mp3) {
-        return audio::Mp3Encoder::encodeBuffer(buffer, sampleRate, destination,
-                                               audio::Mp3Encoder::Options{}, error);
+        audio::Mp3Encoder::Options options;
+
+        if (settings != nullptr) {
+            options.bitrateKbps = settings->mp3BitrateKbps;
+            options.vbr = settings->vbr;
+        }
+
+        return audio::Mp3Encoder::encodeBuffer(buffer, sampleRate, destination, options, error);
+    }
+
+    if (format == ExportSettings::Format::aacM4a) {
+        const int bitrate = settings != nullptr ? settings->mp3BitrateKbps : 256;
+        return writeAacM4a(destination, buffer, sampleRate, bitrate, error);
     }
 
     std::unique_ptr<juce::AudioFormat> audioFormat;
@@ -47,6 +73,7 @@ bool writeAudioBuffer(const juce::File& destination,
             bits = bits <= 16 ? 16 : 24;
             break;
         case ExportSettings::Format::mp3:
+        case ExportSettings::Format::aacM4a:
             break;
     }
 
@@ -66,11 +93,16 @@ bool writeAudioBuffer(const juce::File& destination,
     }
 
     std::unique_ptr<juce::OutputStream> output(std::move(stream));
-    auto writer = audioFormat->createWriterFor(output,
-                                               juce::AudioFormatWriterOptions()
-                                                   .withSampleRate(sampleRate)
-                                                   .withNumChannels(buffer.getNumChannels())
-                                                   .withBitsPerSample(bits));
+    auto writerOptions = juce::AudioFormatWriterOptions()
+                             .withSampleRate(sampleRate)
+                             .withNumChannels(buffer.getNumChannels())
+                             .withBitsPerSample(bits);
+
+    if (format == ExportSettings::Format::wav && bits == 32)
+        writerOptions = writerOptions.withSampleFormat(
+            juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+
+    auto writer = audioFormat->createWriterFor(output, writerOptions);
     if (writer == nullptr) {
         temp.deleteFile();
         if (error != nullptr)
@@ -100,20 +132,239 @@ bool writeAudioBuffer(const juce::File& destination,
     return true;
 }
 
-void applyTpdfDither(juce::AudioBuffer<float>& buffer, int bitDepth)
+void applyDither(juce::AudioBuffer<float>& buffer, int bitDepth,
+                 ExportSettings::DitherMode mode)
 {
-    if (bitDepth > 16)
+    if (bitDepth > 16 || mode == ExportSettings::DitherMode::none || bitDepth < 1)
         return;
 
-    juce::Random random(0x4b616e74u);
-    const float lsb = 1.0f / static_cast<float>(1 << 15);
+    const int modeIndex = static_cast<int>(mode);
+    juce::Random random(0x4b616e74u + static_cast<juce::uint32>(modeIndex));
+    const double levels = static_cast<double>(1 << juce::jlimit(1, 16, bitDepth - 1));
+    const double lsb = 1.0 / levels;
+
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
         auto* samples = buffer.getWritePointer(ch);
+        double error1 = 0.0;
+        double error2 = 0.0;
+        double error3 = 0.0;
+
         for (int i = 0; i < buffer.getNumSamples(); ++i) {
-            const float noise = (random.nextFloat() - random.nextFloat()) * lsb;
-            samples[i] = juce::jlimit(-1.0f, 1.0f, samples[i] + noise);
+            const double noise = (random.nextDouble() - random.nextDouble()) * lsb;
+            double shaped = 0.0;
+
+            switch (mode) {
+                case ExportSettings::DitherMode::powr1:
+                    shaped = error1;
+                    break;
+                case ExportSettings::DitherMode::powr2:
+                    shaped = error1 * 1.5 - error2 * 0.5;
+                    break;
+                case ExportSettings::DitherMode::powr3:
+                    shaped = error1 * 2.0 - error2 * 1.0 + error3 * 0.3;
+                    break;
+                case ExportSettings::DitherMode::tpdf:
+                case ExportSettings::DitherMode::none:
+                    break;
+            }
+
+            const double desired = static_cast<double>(samples[i]) + shaped + noise;
+            const double quantized = std::round(desired * levels) / levels;
+            const double error = desired - quantized;
+            error3 = error2;
+            error2 = error1;
+            error1 = error;
+            samples[i] = static_cast<float>(juce::jlimit(-1.0, 1.0, quantized));
         }
     }
+}
+
+bool writeAacM4a(const juce::File& destination,
+                 const juce::AudioBuffer<float>& buffer,
+                 double sampleRate,
+                 int bitrateKbps,
+                 juce::String* error)
+{
+#if JUCE_WINDOWS
+    using Microsoft::WRL::ComPtr;
+
+    if (buffer.getNumSamples() <= 0 || sampleRate <= 0.0) {
+        if (error != nullptr)
+            *error = "Nothing to encode";
+        return false;
+    }
+
+    const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const bool comInitialised = SUCCEEDED(comResult);
+
+    if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE) {
+        if (error != nullptr)
+            *error = "Media Foundation COM initialisation failed";
+        return false;
+    }
+
+    const HRESULT mfResult = MFStartup(MF_VERSION);
+
+    if (FAILED(mfResult)) {
+        if (comInitialised)
+            CoUninitialize();
+
+        if (error != nullptr)
+            *error = "Media Foundation startup failed";
+        return false;
+    }
+
+    bool ok = false;
+    juce::String failureText;
+    {
+        auto note = [&failureText](const char* step, HRESULT result) {
+            if (FAILED(result) && failureText.isEmpty())
+                failureText = juce::String(step) + " failed 0x"
+                              + juce::String::toHexString(static_cast<int>(result));
+        };
+
+        ComPtr<IMFSinkWriter> writer;
+        DWORD streamIndex = 0;
+        HRESULT hr = MFCreateSinkWriterFromURL(destination.getFullPathName().toWideCharPointer(),
+                                               nullptr, nullptr, &writer);
+        note("CreateSinkWriter", hr);
+
+        if (SUCCEEDED(hr)) {
+            ComPtr<IMFMediaType> outputType;
+            hr = MFCreateMediaType(&outputType);
+
+            if (SUCCEEDED(hr)) {
+                outputType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+                outputType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_AAC);
+                outputType->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+                outputType->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS,
+                                      static_cast<UINT32>(juce::jlimit(1, 2, buffer.getNumChannels())));
+                outputType->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND,
+                                      static_cast<UINT32>(std::lround(sampleRate)));
+                outputType->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
+                                      static_cast<UINT32>(juce::jmax(16, bitrateKbps) * 1000 / 8));
+                outputType->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, 0);
+                outputType->SetUINT32(MF_MT_AAC_AUDIO_PROFILE_LEVEL_INDICATION, 0x29);
+                hr = writer->AddStream(outputType.Get(), &streamIndex);
+            }
+        }
+
+        note("AddStream", hr);
+
+        if (SUCCEEDED(hr)) {
+            ComPtr<IMFMediaType> inputType;
+            hr = MFCreateMediaType(&inputType);
+
+            if (SUCCEEDED(hr)) {
+                const UINT32 channels = static_cast<UINT32>(
+                    juce::jlimit(1, 2, buffer.getNumChannels()));
+                inputType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+                inputType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
+                inputType->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+                inputType->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, channels);
+                inputType->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND,
+                                     static_cast<UINT32>(std::lround(sampleRate)));
+                inputType->SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT, channels * 2);
+                inputType->SetUINT32(
+                    MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
+                    static_cast<UINT32>(std::lround(sampleRate)) * channels * 2);
+                hr = writer->SetInputMediaType(streamIndex, inputType.Get(), nullptr);
+            }
+        }
+
+        note("SetInputMediaType", hr);
+
+        if (SUCCEEDED(hr))
+            hr = writer->BeginWriting();
+
+        note("BeginWriting", hr);
+
+        if (SUCCEEDED(hr)) {
+            const int channels = juce::jlimit(1, 2, buffer.getNumChannels());
+            const int framesPerBlock = 1024;
+            const UINT32 bytesPerFrame = static_cast<UINT32>(channels * 2);
+            const LONGLONG timeScale = 10000000;
+            const LONGLONG sampleDuration = timeScale
+                                            / static_cast<LONGLONG>(
+                                                juce::jmax(1.0, sampleRate));
+
+            for (int start = 0; start < buffer.getNumSamples() && SUCCEEDED(hr);
+                 start += framesPerBlock) {
+                const int frames = juce::jmin(framesPerBlock, buffer.getNumSamples() - start);
+                const DWORD bytes = static_cast<DWORD>(frames) * bytesPerFrame;
+                ComPtr<IMFMediaBuffer> mediaBuffer;
+                hr = MFCreateMemoryBuffer(bytes, &mediaBuffer);
+
+                if (FAILED(hr))
+                    break;
+
+                BYTE* data = nullptr;
+                hr = mediaBuffer->Lock(&data, nullptr, nullptr);
+
+                if (FAILED(hr))
+                    break;
+
+                auto* samples = reinterpret_cast<juce::int16*>(data);
+
+                for (int frame = 0; frame < frames; ++frame)
+                    for (int channel = 0; channel < channels; ++channel) {
+                        const float value = buffer.getSample(
+                            juce::jmin(channel, buffer.getNumChannels() - 1), start + frame);
+                        samples[frame * channels + channel] = static_cast<juce::int16>(
+                            juce::jlimit(-32768, 32767,
+                                         static_cast<int>(std::lround(value * 32767.0f))));
+                    }
+
+                mediaBuffer->Unlock();
+                mediaBuffer->SetCurrentLength(bytes);
+
+                ComPtr<IMFSample> sample;
+                hr = MFCreateSample(&sample);
+
+                if (SUCCEEDED(hr))
+                    hr = sample->AddBuffer(mediaBuffer.Get());
+
+                if (SUCCEEDED(hr))
+                    hr = sample->SetSampleTime(static_cast<LONGLONG>(start) * sampleDuration);
+
+                if (SUCCEEDED(hr))
+                    hr = sample->SetSampleDuration(static_cast<LONGLONG>(frames)
+                                                   * sampleDuration);
+
+                if (SUCCEEDED(hr))
+                    hr = writer->WriteSample(streamIndex, sample.Get());
+            }
+        }
+
+        if (SUCCEEDED(hr))
+            hr = writer->Finalize();
+
+        note("Finalize", hr);
+
+        ok = SUCCEEDED(hr) && destination.existsAsFile() && destination.getSize() > 0;
+
+        if (! ok && error != nullptr)
+            *error = failureText.isNotEmpty() ? failureText
+                                              : "Media Foundation could not encode the M4A file";
+    }
+
+    MFShutdown();
+
+    if (comInitialised)
+        CoUninitialize();
+
+    if (! ok)
+        destination.deleteFile();
+
+    return ok;
+#else
+    juce::ignoreUnused(destination, buffer, sampleRate, bitrateKbps);
+
+    if (error != nullptr)
+        *error = "AAC M4A export needs Windows Media Foundation";
+
+    return false;
+#endif
 }
 
 } // namespace
@@ -130,6 +381,7 @@ juce::String ExportController::formatExtension(ExportSettings::Format format)
         case ExportSettings::Format::aiff: return ".aiff";
         case ExportSettings::Format::flac: return ".flac";
         case ExportSettings::Format::mp3: return ".mp3";
+        case ExportSettings::Format::aacM4a: return ".m4a";
     }
     return ".wav";
 }
@@ -141,6 +393,7 @@ juce::String ExportController::formatName(ExportSettings::Format format)
         case ExportSettings::Format::aiff: return "AIFF";
         case ExportSettings::Format::flac: return "FLAC";
         case ExportSettings::Format::mp3: return "MP3";
+        case ExportSettings::Format::aacM4a: return "M4A (AAC)";
     }
     return "WAV";
 }
@@ -163,8 +416,19 @@ te::TimeRange ExportController::resolveRange(const std::optional<te::TimeRange>&
 
 te::TimeRange ExportController::resolveRange(const ExportSettings& settings) const
 {
+    if (settings.useNumericRange && settings.rangeEndBeat > settings.rangeStartBeat) {
+        const auto start = edit.tempoSequence.toTime(
+            te::BeatPosition::fromBeats(juce::jmax(0.0, settings.rangeStartBeat)));
+        const auto end = edit.tempoSequence.toTime(
+            te::BeatPosition::fromBeats(juce::jmax(0.0, settings.rangeEndBeat)));
+        return { start, end };
+    }
+
     if (settings.range.has_value() && settings.range->getLength() > te::TimeDuration::fromSeconds(0.0))
         return *settings.range;
+
+    if (settings.rangeMode == ExportSettings::RangeMode::selection)
+        return resolveRange(settings.range);
 
     if (settings.rangeMode == ExportSettings::RangeMode::cycle) {
         if (const auto loop = edit.getTransport().getLoopRange();
@@ -296,8 +560,13 @@ bool ExportController::prepareBuffer(juce::AudioBuffer<float>& buffer,
         buffer.applyGain(ceiling / peak);
     }
 
-    if (settings.dither)
-        applyTpdfDither(buffer, settings.bitDepth);
+    const auto mode = settings.ditherMode != ExportSettings::DitherMode::none
+                          ? settings.ditherMode
+                          : (settings.dither ? ExportSettings::DitherMode::tpdf
+                                             : ExportSettings::DitherMode::none);
+
+    if (mode != ExportSettings::DitherMode::none)
+        applyDither(buffer, settings.bitDepth, mode);
 
     return true;
 }
@@ -309,7 +578,8 @@ ExportOutcome ExportController::writeSingle(const juce::File& destination,
 {
     ExportOutcome outcome;
     juce::String error;
-    if (!writeAudioBuffer(destination, buffer, sampleRate, settings.format, settings.bitDepth, &error)) {
+    if (!writeAudioBuffer(destination, buffer, sampleRate, settings.format, settings.bitDepth,
+                          &settings, &error)) {
         outcome.error = error;
         return outcome;
     }

@@ -76,7 +76,13 @@ bool Mp3Encoder::encodeBuffer(const juce::AudioBuffer<float>& buffer,
     lame_set_in_samplerate(flags, juce::roundToInt(sampleRate));
     lame_set_num_channels(flags, 2);
     lame_set_mode(flags, options.jointStereo ? JOINT_STEREO : STEREO);
-    lame_set_brate(flags, juce::jlimit(32, 320, options.bitrateKbps));
+    if (options.vbr) {
+        lame_set_VBR(flags, vbr_default);
+        lame_set_VBR_q(flags, juce::jlimit(0, 9, options.vbrQuality));
+    } else {
+        lame_set_brate(flags, juce::jlimit(32, 320, options.bitrateKbps));
+    }
+
     lame_set_quality(flags, juce::jlimit(0, 9, options.quality));
 
     if (lame_init_params(flags) < 0) {
@@ -168,7 +174,13 @@ bool Mp3Encoder::encodeFile(const juce::File& source,
     lame_set_in_samplerate(flags, juce::roundToInt(reader->sampleRate));
     lame_set_num_channels(flags, 2);
     lame_set_mode(flags, options.jointStereo ? JOINT_STEREO : STEREO);
-    lame_set_brate(flags, juce::jlimit(32, 320, options.bitrateKbps));
+    if (options.vbr) {
+        lame_set_VBR(flags, vbr_default);
+        lame_set_VBR_q(flags, juce::jlimit(0, 9, options.vbrQuality));
+    } else {
+        lame_set_brate(flags, juce::jlimit(32, 320, options.bitrateKbps));
+    }
+
     lame_set_quality(flags, juce::jlimit(0, 9, options.quality));
 
     if (lame_init_params(flags) < 0) {
