@@ -1445,7 +1445,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleAnalysisMeasure(service, args);
                      } });
 
-    list.push_back({ "project.save", "Save Project", "reversible", "document",
+    list.push_back({ "project.save", "Save Project", "reversible", "session",
                      objectSchema({}),
                      [](CommandService& service, const juce::var& args)
                      {

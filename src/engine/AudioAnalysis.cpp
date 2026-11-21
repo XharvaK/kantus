@@ -162,6 +162,11 @@ struct SignalAnalyzer::Impl {
     double sumLL = 0.0;
     double sumRR = 0.0;
     double sumLR = 0.0;
+    double sumLowLL = 0.0;
+    double sumLowRR = 0.0;
+    double sumLowLR = 0.0;
+    double lowStateL = 0.0;
+    double lowStateR = 0.0;
     double sumMono = 0.0;
     juce::int64 clipped = 0;
     double maxMomentary = kSilenceDb;
@@ -230,6 +235,8 @@ void SignalAnalyzer::processBlock(const float* const* channels, int numChannelsI
     if (usedChannels > 1 && channels[0] != nullptr && channels[1] != nullptr) {
         const float* left = channels[0];
         const float* right = channels[1];
+        const double lowAlpha = 1.0 - std::exp(-2.0 * juce::MathConstants<double>::pi
+                                               * 150.0 / impl->sampleRate);
         for (int i = 0; i < numSamples; ++i) {
             const double l = left[i];
             const double r = right[i];
@@ -238,6 +245,12 @@ void SignalAnalyzer::processBlock(const float* const* channels, int numChannelsI
             impl->sumLL += l * l;
             impl->sumRR += r * r;
             impl->sumLR += l * r;
+
+            impl->lowStateL += lowAlpha * (l - impl->lowStateL);
+            impl->lowStateR += lowAlpha * (r - impl->lowStateR);
+            impl->sumLowLL += impl->lowStateL * impl->lowStateL;
+            impl->sumLowRR += impl->lowStateR * impl->lowStateR;
+            impl->sumLowLR += impl->lowStateL * impl->lowStateR;
         }
     }
 
@@ -343,9 +356,14 @@ LoudnessMetrics SignalAnalyzer::finish()
         result.correlation = denom > 0.0
                                  ? juce::jlimit(-1.0, 1.0, impl->sumLR / denom)
                                  : 0.0;
+        const double lowDenom = std::sqrt(juce::jmax(1.0e-30, impl->sumLowLL * impl->sumLowRR));
+        result.lowBandCorrelation = lowDenom > 0.0
+                                        ? juce::jlimit(-1.0, 1.0, impl->sumLowLR / lowDenom)
+                                        : 0.0;
         result.stereoWidth = std::sqrt(juce::jmax(0.0, 1.0 - result.correlation * result.correlation));
     } else {
         result.correlation = 1.0;
+        result.lowBandCorrelation = 1.0;
         result.stereoWidth = 0.0;
     }
 
@@ -377,6 +395,7 @@ juce::var metricsToVar(const LoudnessMetrics& m)
     obj->setProperty("rmsDb", m.rmsDb);
     obj->setProperty("crestDb", m.crestDb);
     obj->setProperty("correlation", m.correlation);
+    obj->setProperty("lowBandCorrelation", m.lowBandCorrelation);
     obj->setProperty("stereoWidth", m.stereoWidth);
     obj->setProperty("monoLossDb", m.monoLossDb);
     obj->setProperty("dcOffset", m.dcOffset);
@@ -733,9 +752,9 @@ std::vector<CheckResult> evaluate(const MeasurementReport& report,
             result.pass = master.correlation >= 0.0;
             result.message = "Correlation " + juce::String(master.correlation, 2);
         } else if (id == "mix.sub-correlation") {
-            result.pass = true;
-            result.severity = "advisory";
-            result.message = "Sub correlation needs a low band measurement; run mix.mono per bus";
+            result.pass = master.lowBandCorrelation >= options.minimumCorrelation - 0.001;
+            result.message = "Low band correlation "
+                             + juce::String(master.lowBandCorrelation, 2);
         } else {
             result.pass = false;
             result.severity = "error";
@@ -756,7 +775,7 @@ juce::String formatChecksAsJsonLines(const std::vector<CheckResult>& results)
 {
     juce::String output;
     for (const auto& result : results)
-        output << juce::JSON::toString(result.toVar(), false) << "\n";
+        output << juce::JSON::toString(result.toVar(), true) << "\n";
     return output;
 }
 

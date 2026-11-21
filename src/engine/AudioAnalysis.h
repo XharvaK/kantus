@@ -33,6 +33,7 @@ struct LoudnessMetrics {
     double rmsDb = -100.0;
     double crestDb = 0.0;
     double correlation = 0.0;
+    double lowBandCorrelation = 0.0;
     double stereoWidth = 0.0;
     /** Mono fold-down loudness minus stereo loudness. 0 for mono sources. */
     double monoLossDb = 0.0;

@@ -209,6 +209,7 @@ void runM2SelfTests(AudioSession& session,
         bad.samplePeakDb = -0.1;
         bad.clippedSamples = 12;
         bad.correlation = -0.4;
+        bad.lowBandCorrelation = -0.6;
         bad.monoLossDb = -9.0;
         bad.dcOffset = 0.02;
 
@@ -217,7 +218,8 @@ void runM2SelfTests(AudioSession& session,
         options.truePeakCeilingDb = -1.0;
 
         const auto results = analysis::evaluate(report,
-                                                { "mix.clipping", "mix.true-peak", "mix.mono", "mix.dc" },
+                                                { "mix.clipping", "mix.true-peak", "mix.mono",
+                                                  "mix.dc", "mix.sub-correlation" },
                                                 options);
         bool sawFailure = false;
         for (const auto& result : results)
@@ -225,7 +227,7 @@ void runM2SelfTests(AudioSession& session,
                 sawFailure = true;
 
         const auto jsonLines = analysis::formatChecksAsJsonLines(results);
-        check("Evaluate_ChecksFailOnBadMix", results.size() == 4 && sawFailure
+        check("Evaluate_ChecksFailOnBadMix", results.size() == 5 && sawFailure
                                                  && jsonLines.contains("mix.true-peak"));
 
         analysis::LoudnessMetrics good;
@@ -233,9 +235,11 @@ void runM2SelfTests(AudioSession& session,
         good.truePeakDb = -1.2;
         good.samplePeakDb = -1.4;
         good.correlation = 0.8;
+        good.lowBandCorrelation = 0.7;
         good.monoLossDb = -2.5;
         const auto goodResults = analysis::evaluate(reportForMetrics(good),
-                                                    { "mix.clipping", "mix.true-peak", "mix.mono", "mix.dc" },
+                                                    { "mix.clipping", "mix.true-peak", "mix.mono",
+                                                      "mix.dc", "mix.sub-correlation" },
                                                     options);
         bool anyFailed = false;
         for (const auto& result : goodResults)
