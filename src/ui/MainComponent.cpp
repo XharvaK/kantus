@@ -1911,20 +1911,15 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
             if (starter == nullptr || !starter->loadSfzFile(file))
                 noteDialogRequest("library.sfzFailed." + row.manifestId);
         } else if (ext == ".sf2") {
-            // The Library scans .sf2 content, but Kantus does not host a
-            // SoundFont player yet. Say so instead of doing nothing.
-            noteDialogRequest("library.sf2Unsupported." + row.manifestId);
+            auto* existing = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+            auto starter = existing != nullptr
+                               ? te::Plugin::Ptr(existing)
+                               : host.insertBuiltInOnTrack(*track,
+                                                           StarterInstrumentPlugin::xmlTypeName,
+                                                           0);
 
-            if (!headlessDialogMode) {
-                juce::AlertWindow::showAsync(
-                    juce::MessageBoxOptions()
-                        .withIconType(juce::MessageBoxIconType::InfoIcon)
-                        .withTitle("SoundFont not supported")
-                        .withMessage("Kantus does not load .sf2 SoundFonts yet. "
-                                     "Use an SFZ instrument or insert a SoundFont player VST3.")
-                        .withButton("OK", 1),
-                    nullptr);
-            }
+            if (starter != nullptr)
+                chooseSf2Preset(file, starter);
         } else if (ext == ".mid" || ext == ".midi") {
             juce::String error;
             if (!ExportController::importMidi(session.getEdit(), *track, file,
@@ -1945,6 +1940,67 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
 
     syncFromSession();
     repaint(libraryBounds);
+}
+
+void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr starter)
+{
+    juce::String error;
+    const auto names = StarterInstrumentPlugin::readSf2PresetNames(sf2File, &error);
+
+    if (names.isEmpty()) {
+        noteDialogRequest("library.sf2Failed." + sf2File.getFileName());
+
+        if (!headlessDialogMode) {
+            juce::AlertWindow::showAsync(
+                juce::MessageBoxOptions()
+                    .withIconType(juce::MessageBoxIconType::WarningIcon)
+                    .withTitle("Could not read SoundFont")
+                    .withMessage(error.isNotEmpty() ? error : "This file has no presets.")
+                    .withButton("OK", 1),
+                nullptr);
+        }
+        return;
+    }
+
+    auto loadPreset = [starter, sf2File](int presetIndex) {
+        if (auto* instrument = dynamic_cast<StarterInstrumentPlugin*>(starter.get()))
+            instrument->loadSf2FileAsync(sf2File, presetIndex, {});
+    };
+
+    // Headless callers (tests, command bridges) take the first preset.
+    if (headlessDialogMode) {
+        loadPreset(0);
+        return;
+    }
+
+    auto* window = new juce::AlertWindow(
+        "SoundFont preset",
+        sf2File.getFileName() + " - " + juce::String(names.size()) + " presets",
+        juce::MessageBoxIconType::NoIcon);
+    window->addComboBox("preset", names, "Preset");
+    if (auto* combo = window->getComboBoxComponent("preset"))
+        combo->setSelectedItemIndex(0);
+    window->addButton("Load", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    window->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    window->enterModalState(
+        true,
+        juce::ModalCallbackFunction::create(
+            [safeThis, window, loadPreset](int result) mutable {
+                if (result != 1)
+                    return;
+
+                int presetIndex = 0;
+                if (auto* combo = window->getComboBoxComponent("preset"))
+                    presetIndex = juce::jmax(0, combo->getSelectedItemIndex());
+
+                loadPreset(presetIndex);
+
+                if (safeThis != nullptr)
+                    safeThis->syncFromSession();
+            }),
+        true);
 }
 
 void MainComponent::updateLibraryFilter()

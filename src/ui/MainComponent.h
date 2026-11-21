@@ -178,6 +178,7 @@ private:
     void applyLibraryPatch(int patchIndex);
     void rebuildLibraryRows();
     void applyLibraryRow(const LibraryRow& row);
+    void chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr starter);
     juce::File getContentRoot() const;
     void updateLibraryFilter();
     void focusLibrarySearch();
