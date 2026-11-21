@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/UserSettingsStore.h"
+
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
@@ -101,6 +103,8 @@ public:
     bool isAutosaveEnabled() const noexcept { return settings.autosaveEnabled; }
     void setUndoHistoryDepth(int maxActions);
     int getUndoHistoryDepth() const noexcept { return settings.undoHistoryActions; }
+    bool loadSettingsFromStore(const juce::File& settingsFile = UserSettingsStore::getDefaultFile());
+    bool saveSettingsToStore(const juce::File& settingsFile = UserSettingsStore::getDefaultFile()) const;
 
     //==============================================================================
     // Project identity

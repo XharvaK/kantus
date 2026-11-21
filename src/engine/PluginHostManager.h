@@ -17,6 +17,7 @@ namespace te = tracktion;
 class PluginHostManager final {
 public:
     explicit PluginHostManager(te::Engine& eng);
+    PluginHostManager(te::Engine& eng, juce::File cacheFileOverride, juce::File settingsFileOverride);
     ~PluginHostManager();
 
     PluginHostManager(const PluginHostManager&) = delete;
@@ -96,6 +97,9 @@ public:
     bool isLowLatencyModeEnabled() const noexcept { return lowLatencyModeEnabled.load(std::memory_order_relaxed); }
     int getBypassedPluginCount() const noexcept { return bypassedPluginCount.load(std::memory_order_relaxed); }
 
+    bool isFileBlacklisted(const juce::File& file) const;
+    void blacklistPluginFile(const juce::File& file);
+
 private:
     class ScannerThread;
 
@@ -105,6 +109,8 @@ private:
         te::SafeSelectable<te::Plugin> pluginRef;
     };
 
+    juce::File activeCacheFile() const;
+    juce::File activeSettingsFile() const;
     void loadCacheFromDisk();
     void saveCacheToDisk(const juce::KnownPluginList& listToSave) const;
     void syncDescriptionsToEngine(const juce::Array<juce::PluginDescription>& descriptions);
@@ -114,6 +120,8 @@ private:
     static void setPluginEnabledWithoutUndo(te::Plugin& plugin, bool enabled);
 
     te::Engine& engine;
+    juce::File cacheFileOverridePath;
+    juce::File settingsFileOverridePath;
 
     mutable juce::CriticalSection listLock;
     juce::KnownPluginList cachedPluginList;

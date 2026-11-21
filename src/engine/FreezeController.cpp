@@ -497,9 +497,9 @@ void FreezeController::Work::run()
         deliver();
 }
 
-void FreezeController::cleanOrphanedFiles(te::Edit& editToUse)
+void FreezeController::cleanOrphanedFiles(te::Edit& editToUse, const juce::File& folderOverride)
 {
-    const auto folder = getFreezeFolder();
+    const auto folder = folderOverride != juce::File{} ? folderOverride : getFreezeFolder();
     if (!folder.isDirectory())
         return;
 

@@ -17,6 +17,7 @@
 #include "tests/CycleTakeSelfTests.h"
 #include "tests/RecordArrangeSelfTests.h"
 #include "tests/RegionSelfTests.h"
+#include "tests/Pass1DefectSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
 #include "tests/DrummerSelfTests.h"
@@ -893,6 +894,9 @@ int runHeadlessSelfTest()
 
     // 11b. Region parameters behind the Region inspector
     kantus::tests::runRegionSelfTests(session, check);
+
+    // 11c. Parity Pass 2 defect regression suite
+    kantus::tests::runPass1DefectSelfTests(session, check);
 
     // 12. Control bar rework suite (Logic default layout, centred LCD, customize)
     kantus::tests::runControlBarSelfTests(session, check);

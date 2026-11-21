@@ -30,6 +30,18 @@ class ArrangeTimelineComponent final : public juce::Component,
                                        private juce::Timer {
 public:
     enum class SecondaryTool { marquee, scissors };
+    enum class RightClickTarget {
+        none,
+        tempoLane,
+        signatureLane,
+        ruler,
+        takeLane,
+        markerLane,
+        automationPoint,
+        flexMarker,
+        clip,
+        emptyTimeline
+    };
 
     ArrangeTimelineComponent(te::Edit& edit, ProjectController& controller, NormaLookAndFeel& laf);
     ~ArrangeTimelineComponent() override;
@@ -90,6 +102,12 @@ public:
 
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
+
+    RightClickTarget classifyRightClickTarget(juce::Point<int> pos) const;
+    float getTrackVolumeSliderPos(te::Track& track) const;
+    bool setTrackVolumeSliderPos(te::Track& track, float sliderPos);
+    bool beginInlineRenameSelectedTrack();
+    bool isInlineRenameActive() const noexcept { return renameEditor != nullptr; }
 
     /** Drops audio or MIDI files at a point in this component, creating tracks when the target does not fit.
         Returns the number of files accepted. */

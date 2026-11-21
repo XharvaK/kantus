@@ -52,7 +52,7 @@ public:
     float getProgress() const noexcept;
 
     static juce::File getFreezeFolder();
-    static void cleanOrphanedFiles(te::Edit&);
+    static void cleanOrphanedFiles(te::Edit&, const juce::File& folderOverride = {});
 
 private:
     struct Work;

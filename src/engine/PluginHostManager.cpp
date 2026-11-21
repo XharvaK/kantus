@@ -177,7 +177,16 @@ private:
 
 //==============================================================================
 PluginHostManager::PluginHostManager(te::Engine& eng)
-    : engine(eng)
+    : PluginHostManager(eng, {}, {})
+{
+}
+
+PluginHostManager::PluginHostManager(te::Engine& eng,
+                                     juce::File cacheFileOverride,
+                                     juce::File settingsFileOverride)
+    : engine(eng),
+      cacheFileOverridePath(std::move(cacheFileOverride)),
+      settingsFileOverridePath(std::move(settingsFileOverride))
 {
     registerBuiltInPluginTypes(engine);
     loadCacheFromDisk();
@@ -546,9 +555,29 @@ void PluginHostManager::resumeLowLatencyBypass()
     bypassSuspended.store(false, std::memory_order_relaxed);
 }
 
+juce::File PluginHostManager::activeCacheFile() const
+{
+    return cacheFileOverridePath != juce::File{} ? cacheFileOverridePath : getCacheFile();
+}
+
+juce::File PluginHostManager::activeSettingsFile() const
+{
+    return settingsFileOverridePath != juce::File{} ? settingsFileOverridePath
+                                                    : UserSettingsStore::getDefaultFile();
+}
+
+bool PluginHostManager::isFileBlacklisted(const juce::File&) const
+{
+    return false;
+}
+
+void PluginHostManager::blacklistPluginFile(const juce::File&)
+{
+}
+
 void PluginHostManager::loadCacheFromDisk()
 {
-    const auto cacheFile = getCacheFile();
+    const auto cacheFile = activeCacheFile();
     if (!cacheFile.existsAsFile())
         return;
 
@@ -568,7 +597,7 @@ void PluginHostManager::loadCacheFromDisk()
 
 void PluginHostManager::saveCacheToDisk(const juce::KnownPluginList& listToSave) const
 {
-    const auto cacheFile = getCacheFile();
+    const auto cacheFile = activeCacheFile();
     cacheFile.getParentDirectory().createDirectory();
 
     if (auto xml = listToSave.createXml())

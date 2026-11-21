@@ -161,12 +161,19 @@ te::TimeRange ExportController::resolveRange(const std::optional<te::TimeRange>&
     return { te::TimePosition::fromSeconds(0.0), end };
 }
 
+te::TimeRange ExportController::resolveRange(const ExportSettings& settings) const
+{
+    return resolveRange(settings.range);
+}
+
 bool ExportController::renderRange(const te::TimeRange& range,
                                    const juce::Array<te::Track*>& tracks,
                                    bool includeMasterPlugins,
                                    double sampleRate,
                                    const juce::File& destination,
-                                   juce::String* error) const
+                                   juce::String* error,
+                                   const std::function<void(float)>&,
+                                   const std::function<bool()>&) const
 {
     if (tracks.isEmpty()) {
         if (error != nullptr)
@@ -270,7 +277,8 @@ ExportOutcome ExportController::writeSingle(const juce::File& destination,
 
 ExportOutcome ExportController::exportTo(const juce::File& destination,
                                          const ExportSettings& settings,
-                                         const std::function<void(float)>& progress)
+                                         const std::function<void(float)>& progress,
+                                         const std::function<bool()>&)
 {
     ExportOutcome outcome;
     const auto range = resolveRange(settings.range);
@@ -332,7 +340,8 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
 
 ExportOutcome ExportController::exportStems(const juce::File& folder,
                                             const ExportSettings& settings,
-                                            const std::function<void(float)>& progress)
+                                            const std::function<void(float)>& progress,
+                                            const std::function<bool()>&)
 {
     ExportOutcome outcome;
     if (!folder.createDirectory().wasOk() && !folder.isDirectory()) {

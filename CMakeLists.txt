@@ -274,6 +274,8 @@ target_sources(Kantus
         src/tests/RecordArrangeSelfTests.cpp
         src/tests/RegionSelfTests.h
         src/tests/RegionSelfTests.cpp
+        src/tests/Pass1DefectSelfTests.h
+        src/tests/Pass1DefectSelfTests.cpp
         src/tests/ControlBarSelfTests.h
         src/tests/ControlBarSelfTests.cpp
         src/tests/M2SelfTests.h

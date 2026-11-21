@@ -99,6 +99,11 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     addAndMakeVisible(cancel);
 }
 
+void BounceDialog::setRangeSelection(bool useCycle)
+{
+    rangeBox.setSelectedId(useCycle && cycleAvailable ? 2 : 1, juce::dontSendNotification);
+}
+
 ExportSettings BounceDialog::getSettings() const
 {
     ExportSettings settings;

@@ -117,6 +117,9 @@ public:
     menus::MainMenuModel* getMenuModel() const noexcept { return menuModel.get(); }
     juce::MenuBarComponent& getMenuBar() noexcept { return menuBar; }
     juce::TooltipWindow* getTooltipWindow() const noexcept { return tooltipWindow.get(); }
+    ArrangeTimelineComponent* getArrangeViewForTest() const noexcept { return arrangeView.get(); }
+    NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
+    static juce::String countInModeTextForMenuId(int result);
 
     bool isLibraryVisible() const noexcept { return showLibrary; }
     bool isInspectorVisible() const noexcept { return showInspector; }

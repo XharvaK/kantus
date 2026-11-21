@@ -1549,13 +1549,7 @@ void MainComponent::setupControls()
                            [safeThis](int result) {
                                if (safeThis == nullptr || result == 0)
                                    return;
-                               juce::String modeText = "off";
-                               if (result >= 100 && result < 100 + RecordController::kMaxBars)
-                                   modeText = juce::String(result - 100) + " bars";
-                               else if (result == 201)
-                                   modeText = "1 beat";
-                               else if (result == 202)
-                                   modeText = "2 beats";
+                               const juce::String modeText = MainComponent::countInModeTextForMenuId(result);
 
                                auto obj = std::make_unique<juce::DynamicObject>();
                                obj->setProperty("mode", modeText);
@@ -5199,6 +5193,17 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
     stream.truncate();
     juce::PNGImageFormat png;
     return png.writeImageToStream(img, stream);
+}
+
+juce::String MainComponent::countInModeTextForMenuId(int result)
+{
+    if (result >= 100 && result < 100 + RecordController::kMaxBars)
+        return juce::String(result - 100) + " bars";
+    if (result == 201)
+        return "1 beat";
+    if (result == 202)
+        return "2 beats";
+    return "off";
 }
 
 } // namespace kantus

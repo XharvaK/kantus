@@ -6662,4 +6662,73 @@ void ArrangeTimelineComponent::commitMapValueEdit(bool apply)
     repaint();
 }
 
+ArrangeTimelineComponent::RightClickTarget ArrangeTimelineComponent::classifyRightClickTarget(
+    juce::Point<int> pos) const
+{
+    if (edit == nullptr)
+        return RightClickTarget::none;
+    if (getTempoLaneBounds().contains(pos))
+        return RightClickTarget::tempoLane;
+    if (getSignatureLaneBounds().contains(pos))
+        return RightClickTarget::signatureLane;
+    if (rulerBounds.contains(pos))
+        return RightClickTarget::ruler;
+    if (!timelineBounds.contains(pos))
+        return RightClickTarget::none;
+
+    const auto* row = findRowAtTimelineY(pos.y);
+    if (row != nullptr && row->kind == RowKind::takeLane)
+        return RightClickTarget::takeLane;
+
+    if (row != nullptr && automationVisible) {
+        if (auto* track = te::findTrackForID(*edit, row->trackId)) {
+            if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
+                const int scrollY = px(static_cast<float>(verticalScrollPx));
+                const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                                           timelineBounds.getY() + row->yTop - scrollY,
+                                                           timelineBounds.getWidth(),
+                                                           row->height);
+                auto& curve = vol->volParam->getCurve();
+                if (hitTestAutomationPoint(curve, laneRect, pos) >= 0)
+                    return RightClickTarget::automationPoint;
+            }
+        }
+    }
+
+    if (row != nullptr && row->kind == RowKind::audioTrack) {
+        juce::Rectangle<int> clipRect;
+        if (auto* clip = findClipAt(pos, *row, clipRect)) {
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                if (findFlexMarkerAt(*wave, clipRect, pos) >= 0)
+                    return RightClickTarget::flexMarker;
+            }
+            return RightClickTarget::clip;
+        }
+    }
+
+    return RightClickTarget::emptyTimeline;
+}
+
+float ArrangeTimelineComponent::getTrackVolumeSliderPos(te::Track& track) const
+{
+    if (auto* vol = getTrackVolumePlugin(track))
+        return vol->getSliderPos();
+    return 0.0f;
+}
+
+bool ArrangeTimelineComponent::setTrackVolumeSliderPos(te::Track& track, float sliderPos)
+{
+    const float clamped = juce::jlimit(0.0f, 1.0f, sliderPos);
+    if (auto* vol = getTrackVolumePlugin(track)) {
+        vol->setSliderPos(clamped);
+        return true;
+    }
+    return false;
+}
+
+bool ArrangeTimelineComponent::beginInlineRenameSelectedTrack()
+{
+    return false;
+}
+
 } // namespace kantus

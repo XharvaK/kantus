@@ -111,6 +111,16 @@ void SessionSafety::setUndoHistoryDepth(int maxActions)
         applyUndoHistoryLimit(*edit, settings.undoHistoryActions);
 }
 
+bool SessionSafety::loadSettingsFromStore(const juce::File&)
+{
+    return false;
+}
+
+bool SessionSafety::saveSettingsToStore(const juce::File&) const
+{
+    return false;
+}
+
 //==============================================================================
 void SessionSafety::setProjectFile(const juce::File& file)
 {

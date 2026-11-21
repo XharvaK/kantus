@@ -22,12 +22,19 @@ struct ExportSettings {
         mp3
     };
 
+    enum class RangeMode {
+        autoDetect,
+        wholeSong,
+        cycle
+    };
+
     Format format = Format::wav;
     int bitDepth = 24;
     int mp3BitrateKbps = 320;
     /** 0 means the project sample rate. */
     double sampleRate = 0.0;
     std::optional<te::TimeRange> range;
+    RangeMode rangeMode = RangeMode::autoDetect;
 
     bool normalizePeak = false;
     double peakCeilingDb = -1.0;
@@ -57,12 +64,14 @@ public:
     /** Exports one file. For stems, pass a folder path as destination. */
     ExportOutcome exportTo(const juce::File& destination,
                            const ExportSettings& settings,
-                           const std::function<void(float)>& progress = {});
+                           const std::function<void(float)>& progress = {},
+                           const std::function<bool()>& shouldCancel = {});
 
     /** One file per audio track inside the folder, before master plugins. */
     ExportOutcome exportStems(const juce::File& folder,
                               const ExportSettings& settings,
-                              const std::function<void(float)>& progress = {});
+                              const std::function<void(float)>& progress = {},
+                              const std::function<bool()>& shouldCancel = {});
 
     /** Writes a standard MIDI file for the range, or for one track when onlyTrack is set. */
     bool exportMidi(const juce::File& destination,
@@ -80,13 +89,18 @@ public:
     /** Whole song, or the cycle range when cycle is on. */
     te::TimeRange resolveRange(const std::optional<te::TimeRange>& requested) const;
 
+    /** Resolves an export range honouring settings.range and settings.rangeMode. */
+    te::TimeRange resolveRange(const ExportSettings& settings) const;
+
 private:
     bool renderRange(const te::TimeRange& range,
                      const juce::Array<te::Track*>& tracks,
                      bool includeMasterPlugins,
                      double sampleRate,
                      const juce::File& destination,
-                     juce::String* error) const;
+                     juce::String* error,
+                     const std::function<void(float)>& renderProgress = {},
+                     const std::function<bool()>& shouldCancel = {}) const;
 
     bool prepareBuffer(juce::AudioBuffer<float>& buffer,
                        double sampleRate,

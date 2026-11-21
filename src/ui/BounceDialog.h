@@ -19,6 +19,7 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
 
+    void setRangeSelection(bool useCycle);
     ExportSettings getSettings() const;
 
 private:
