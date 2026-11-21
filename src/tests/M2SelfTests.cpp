@@ -964,6 +964,16 @@ void runM2SelfTests(AudioSession& session,
         check("GainStage_NormalizeNeverExceedsCeiling",
               normalized.success && normalized.predictedTruePeakDb <= -0.9f);
 
+        if (wave != nullptr) {
+            const float gainAfterFirst = wave->getGainDB();
+            const auto secondNormalize = GainStaging::normalizeClip(*wave, wav, std::nullopt, 0.0, -1.0);
+            const bool idempotent = secondNormalize.success
+                                    && std::abs(wave->getGainDB() - gainAfterFirst) < 0.05f;
+            check("GainStage_NormalizeIsIdempotent", idempotent);
+        } else {
+            check("GainStage_NormalizeIsIdempotent", false);
+        }
+
         const int masterBefore = edit.getMasterPluginList().size();
         const auto undoBefore = edit.getUndoManager().getUndoDescription();
         const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),

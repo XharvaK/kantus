@@ -48,26 +48,34 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
         return result;
     }
 
-    double delta = 0.0;
-    if (targetLufs.has_value() && measured.metrics.integratedLufs > -99.0)
-        delta = *targetLufs - measured.metrics.integratedLufs;
+    // The clip gain is part of what the listener hears. Include it so a second
+    // normalize computes the same target instead of adding the delta again.
+    const double currentGainDb = static_cast<double>(clip.getGainDB());
+    const double currentLufs = measured.metrics.integratedLufs + currentGainDb;
+    const double currentPeakDb = measured.metrics.samplePeakDb + currentGainDb;
+    const double currentTruePeakDb = measured.metrics.truePeakDb + currentGainDb;
+
+    double targetGainDb = currentGainDb;
+
+    if (targetLufs.has_value() && currentLufs > -99.0)
+        targetGainDb += *targetLufs - currentLufs;
     else
-        delta = targetPeakDb - measured.metrics.samplePeakDb;
+        targetGainDb += targetPeakDb - currentPeakDb;
 
-    const double predictedTruePeak = measured.metrics.truePeakDb + delta;
+    const double predictedTruePeak = measured.metrics.truePeakDb + targetGainDb;
     if (predictedTruePeak > ceilingDb)
-        delta -= predictedTruePeak - ceilingDb;
+        targetGainDb -= predictedTruePeak - ceilingDb;
 
-    if (!std::isfinite(delta))
-        delta = 0.0;
+    if (!std::isfinite(targetGainDb))
+        targetGainDb = currentGainDb;
 
-    delta = juce::jlimit(-40.0, 40.0, delta);
-    result.gainDb = static_cast<float>(delta);
-    result.predictedPeakDb = static_cast<float>(measured.metrics.samplePeakDb + delta);
-    result.predictedTruePeakDb = static_cast<float>(measured.metrics.truePeakDb + delta);
+    targetGainDb = juce::jlimit(-60.0, 24.0, targetGainDb);
+    result.gainDb = static_cast<float>(targetGainDb);
+    result.predictedPeakDb = static_cast<float>(measured.metrics.samplePeakDb + targetGainDb);
+    result.predictedTruePeakDb = static_cast<float>(measured.metrics.truePeakDb + targetGainDb);
 
     clip.edit.getUndoManager().beginNewTransaction("Normalize Clip");
-    clip.setGainDB(juce::jlimit(-60.0f, 24.0f, clip.getGainDB() + result.gainDb));
+    clip.setGainDB(static_cast<float>(targetGainDb));
     result.success = true;
     return result;
 }
