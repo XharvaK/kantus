@@ -41,7 +41,9 @@ public:
                                              te::AudioTrack& track,
                                              const Settings& settings);
 
-    static bool regenerate(te::MidiClip& clip, const juce::String& label = "Regenerate Drummer");
+    static bool regenerate(te::MidiClip& clip,
+                           const juce::String& label = "Regenerate Drummer",
+                           bool beginTransaction = true);
 
     static bool setParameter(te::MidiClip& clip, const juce::String& name, const juce::var& value);
 

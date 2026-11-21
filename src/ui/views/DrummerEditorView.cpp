@@ -84,9 +84,16 @@ DrummerEditorView::DrummerEditorView(te::MidiClip& clipToUse,
                               NormaLookAndFeel::colour(laf.theme().accent_fill));
         row->slider.setColour(juce::Slider::backgroundColourId,
                               NormaLookAndFeel::colour(laf.theme().surface_sunken));
-        row->slider.onValueChange = [this, raw = row.get(), spec] {
-            push(raw->id, raw->slider.getValue());
+        row->slider.onValueChange = [this, raw = row.get()] {
             raw->value.setText(juce::String(raw->slider.getValue(), 2), juce::dontSendNotification);
+
+            // Coalesce a drag into one undo step. onDragEnd pushes the final
+            // value; keyboard and click changes push here.
+            if (! raw->slider.isMouseButtonDown())
+                push(raw->id, raw->slider.getValue());
+        };
+        row->slider.onDragEnd = [this, raw = row.get()] {
+            push(raw->id, raw->slider.getValue());
         };
         addAndMakeVisible(row->slider);
 

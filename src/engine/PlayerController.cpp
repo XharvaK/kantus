@@ -209,7 +209,7 @@ te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track,
     node.setProperty(kVersionProp, kGeneratorVersion, nullptr);
     clip->state.appendChild(node, nullptr);
 
-    regenerate(*clip, "Insert Drummer Region");
+    regenerate(*clip, "Insert Drummer Region", false);
     return clip.get();
 }
 
@@ -240,14 +240,16 @@ int PlayerController::insertDrummerRegionsPerMarker(te::Edit& edit,
     return created;
 }
 
-bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label)
+bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label, bool beginTransaction)
 {
     if (!isPlayerRegion(clip))
         return false;
 
     auto& edit = clip.edit;
     auto& um = edit.getUndoManager();
-    um.beginNewTransaction(label);
+
+    if (beginTransaction)
+        um.beginNewTransaction(label);
 
     auto settings = getSettings(clip);
     settings.request.bars = settings.bars;
@@ -353,7 +355,7 @@ bool PlayerController::setParameter(te::MidiClip& clip,
         return false;
     }
 
-    return regenerate(clip, "Adjust Drummer");
+    return regenerate(clip, "Adjust Drummer", false);
 }
 
 bool PlayerController::convertToMidi(te::MidiClip& clip)

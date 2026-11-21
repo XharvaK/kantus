@@ -876,17 +876,27 @@ void runM2SelfTests(AudioSession& session,
         settings.request.seed = 7;
         settings.bars = 4;
 
+        const int undoBeforeInsert = edit.getUndoManager().getUndoDescriptions().size();
+
         auto* clip = track != nullptr
                          ? PlayerController::insertDrummerRegion(*track, 0.0, 4, settings)
                          : nullptr;
+        const bool insertOneUndo = clip != nullptr
+                                   && edit.getUndoManager().getUndoDescriptions().size()
+                                          == undoBeforeInsert + 1;
         const bool isPlayer = clip != nullptr && PlayerController::isPlayerRegion(*clip);
         const int bakedNotes = clip != nullptr ? clip->getSequence().getNumNotes() : 0;
         const int cc4Events = clip != nullptr ? clip->getSequence().getNumControllerEvents() : 0;
 
         bool regenerated = false;
         bool converted = false;
+        bool parameterOneUndo = false;
         if (clip != nullptr) {
+            const int undoBeforeParam = edit.getUndoManager().getUndoDescriptions().size();
             const bool changed = PlayerController::setParameter(*clip, "seed", 99);
+            parameterOneUndo = changed
+                               && edit.getUndoManager().getUndoDescriptions().size()
+                                      == undoBeforeParam + 1;
             regenerated = changed && clip->getSequence().getNumNotes() > 0;
 
             const int beforeConvert = clip->getSequence().getNumNotes();
@@ -897,6 +907,8 @@ void runM2SelfTests(AudioSession& session,
 
         check("Drummer_RegionBakesNotes",
               track != nullptr && isPlayer && bakedNotes > 0 && cc4Events > 0);
+        check("Drummer_InsertOneUndo", insertOneUndo);
+        check("Drummer_SetParameterOneUndo", parameterOneUndo);
         check("Drummer_RegenerateAndConvertToMidi", regenerated && converted);
     }
 
