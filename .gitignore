@@ -5,3 +5,5 @@ third_party/
 *.pdb
 *.ilk
 .DS_Store
+sidecar/stem-engine/.venv/
+__pycache__/
