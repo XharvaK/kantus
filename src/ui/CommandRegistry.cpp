@@ -469,6 +469,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Measure, preview and apply a modest mastering plan."));
     add(makeCommand("kantus.mix.gainStaging", "Gain Staging...", "Mix",
                     "Measure every track and apply the suggested fader moves as one undo step."));
+    add(makeCommand("kantus.mix.separateStems", "Separate Stems (Demucs)...", "Mix",
+                    "Run the local Demucs sidecar and import the stem tracks."));
 
     // Automation
     add(makeCommand("kantus.automation.showLane", "Show Automation Lane", "Automation",

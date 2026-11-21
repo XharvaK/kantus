@@ -285,6 +285,9 @@ void runCommandWiringSelfTests(AudioSession& session,
     view.clearDialogRequests();
     const bool chordRan = registry.invoke("kantus.track.chordEditor");
     const bool chordRequested = view.hasDialogRequest("chordEditor");
+    view.clearDialogRequests();
+    const bool stemsRan = registry.invoke("kantus.mix.separateStems");
+    const bool stemsRequested = view.hasDialogRequest("stemSeparation");
 
     check("Wiring: Open Project and Export WAV request their file dialogs",
           openRan && openRequested && exportRan && exportRequested);
@@ -292,6 +295,7 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: Gain Staging requests its window",
           gainStagingRan && gainStagingRequested);
     check("Wiring: Chord Track requests its window", chordRan && chordRequested);
+    check("Wiring: Separate Stems requests its window", stemsRan && stemsRequested);
 
     // 9. Quit request path with and without unsaved changes.
     int quitRequests = 0;

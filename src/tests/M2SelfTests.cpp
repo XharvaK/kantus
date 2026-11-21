@@ -24,6 +24,7 @@
 #include "ui/ChordEditorWindow.h"
 #include "ui/ControlBarModel.h"
 #include "ui/GainStagingWindow.h"
+#include "ui/StemSeparationWindow.h"
 #include "ui/views/DrummerEditorView.h"
 #include "ui/views/BuiltInPluginViews.h"
 
@@ -996,6 +997,29 @@ void runM2SelfTests(AudioSession& session,
         const bool removed = listed && window.removeChordAt(0);
 
         check("Chord_EditorAddsAndRemoves", added && listed && removed);
+    }
+
+    // M4c: the Demucs panel refuses a missing Python setup without launching anything.
+    {
+        NormaLookAndFeel laf;
+        StemSeparationWindow window(session, laf);
+        window.setSize(528, 408);
+
+        const auto temp = testRoot.getChildFile("StemPanelTest");
+        temp.createDirectory();
+        const auto script = temp.getChildFile("stem_engine.py");
+        script.replaceWithText("# test stub\n");
+
+        window.setScriptPathForTests(script);
+        window.setPythonPathForTests(temp.getChildFile("missing-python.exe"));
+        window.setOutputDirForTests(temp.getChildFile("Out"));
+
+        juce::String error;
+        const bool started = window.startSeparation(&error);
+
+        check("Stems_PanelRejectsMissingPython",
+              ! started && error.containsIgnoreCase("python") && ! window.isRunning()
+                  && window.getStatusText().containsIgnoreCase("python"));
     }
 
     // M4d: clip normalize, gain staging proposals and the mastering plan.

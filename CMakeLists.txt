@@ -214,6 +214,8 @@ target_sources(Kantus
         src/ui/GainStagingWindow.cpp
         src/ui/ChordEditorWindow.h
         src/ui/ChordEditorWindow.cpp
+        src/ui/StemSeparationWindow.h
+        src/ui/StemSeparationWindow.cpp
         src/ui/TunerWindow.h
         src/ui/TunerWindow.cpp
         src/ui/MainComponent.h

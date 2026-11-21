@@ -80,6 +80,7 @@ public:
     void toggleTuner();
     void openDrummerEditor();
     void openChordEditor();
+    void openStemSeparationWindow();
     void showRecordSettings();
     void popOutMixerWindow();
     void popOutPianoRollWindow();
@@ -312,6 +313,7 @@ private:
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
     std::unique_ptr<juce::DialogWindow> drummerWindow;
     std::unique_ptr<juce::DialogWindow> chordEditorWindow;
+    std::unique_ptr<juce::DialogWindow> stemSeparationWindow;
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> masteringWindow;
     std::unique_ptr<juce::DialogWindow> gainStagingWindow;

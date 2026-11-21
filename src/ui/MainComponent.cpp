@@ -22,6 +22,7 @@
 #include "ui/ChordEditorWindow.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
+#include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/DrummerEditorView.h"
 #include "engine/PunchController.h"
@@ -1272,6 +1273,7 @@ void MainComponent::setupCommands()
         gainStagingWindow->setVisible(true);
         enableDarkTitleBarOnWindow(*gainStagingWindow);
     });
+    bind("kantus.mix.separateStems", [this] { openStemSeparationWindow(); });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
         librarySearch.clear();
         updateLibraryFilter();
@@ -2095,6 +2097,37 @@ void MainComponent::openChordEditor()
     chordEditorWindow->setResizable(false, false);
     chordEditorWindow->setVisible(true);
     enableDarkTitleBarOnWindow(*chordEditorWindow);
+}
+
+void MainComponent::openStemSeparationWindow()
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("stemSeparation");
+        return;
+    }
+
+    if (stemSeparationWindow != nullptr) {
+        stemSeparationWindow->toFront(true);
+        return;
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new StemSeparationWindow(session, laf, [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->refreshAfterCommand();
+    });
+    content->setLookAndFeel(&laf);
+
+    stemSeparationWindow = std::make_unique<InfoDialogWindow>(
+        "Separate Stems",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { stemSeparationWindow.reset(); });
+    stemSeparationWindow->setLookAndFeel(&laf);
+    stemSeparationWindow->setContentOwned(content, true);
+    stemSeparationWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    stemSeparationWindow->setResizable(false, false);
+    stemSeparationWindow->setVisible(true);
+    enableDarkTitleBarOnWindow(*stemSeparationWindow);
 }
 
 void MainComponent::toggleTuner()

@@ -1,0 +1,370 @@
+#include "ui/StemSeparationWindow.h"
+
+#include "engine/AudioSession.h"
+
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+int px(float value) noexcept
+{
+    return static_cast<int>(std::lround(value));
+}
+
+juce::File findSidecarScript()
+{
+    const auto relative = juce::File::getCurrentWorkingDirectory()
+                              .getChildFile("sidecar")
+                              .getChildFile("stem-engine")
+                              .getChildFile("stem_engine.py");
+
+    if (relative.existsAsFile())
+        return relative;
+
+    const auto besideExe = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                               .getParentDirectory()
+                               .getChildFile("sidecar")
+                               .getChildFile("stem-engine")
+                               .getChildFile("stem_engine.py");
+
+    if (besideExe.existsAsFile())
+        return besideExe;
+
+    return relative;
+}
+
+juce::File findPython(const juce::File& script)
+{
+    const auto venv = script.getParentDirectory()
+                          .getChildFile(".venv")
+                          .getChildFile("Scripts")
+                          .getChildFile("python.exe");
+
+    if (venv.existsAsFile())
+        return venv;
+
+    const auto fromEnvironment = juce::SystemStats::getEnvironmentVariable("KANTUS_PYTHON", {});
+    if (fromEnvironment.isNotEmpty())
+        return juce::File(fromEnvironment);
+
+    return {};
+}
+
+} // namespace
+
+StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
+                                           NormaLookAndFeel& lookAndFeel,
+                                           std::function<void()> onChangedCallback)
+    : session(sessionToUse),
+      laf(lookAndFeel),
+      onChanged(std::move(onChangedCallback))
+{
+    const auto& theme = laf.theme();
+
+    setSize(juce::roundToInt(norma::core::space::s48 * 11.0f),
+            juce::roundToInt(norma::core::space::s48 * 8.5f));
+
+    scriptPath = findSidecarScript();
+    pythonPath = findPython(scriptPath);
+    outputDir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                    .getChildFile("Kantus")
+                    .getChildFile("Stems");
+
+    title.setText("Separate Stems (Demucs)", juce::dontSendNotification);
+    title.setFont(laf.makeFont(norma::core::text::title));
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    addAndMakeVisible(title);
+
+    auto setupLabel = [this, &theme](juce::Label& label) {
+        label.setFont(laf.makeFont(norma::core::text::meta));
+        label.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+        label.setJustificationType(juce::Justification::centredLeft);
+        addAndMakeVisible(label);
+    };
+    setupLabel(pythonLabel);
+    setupLabel(scriptLabel);
+    setupLabel(outputLabel);
+    setupLabel(presetLabel);
+    setupLabel(modelLabel);
+
+    presetBox.addItem("2 stems (vocals, instrumental)", 1);
+    presetBox.addItem("4 stems (drums, bass, other, vocals)", 2);
+    presetBox.addItem("6 stems (adds piano, guitar)", 3);
+    presetBox.setSelectedId(2, juce::dontSendNotification);
+    addAndMakeVisible(presetBox);
+
+    modelBox.addItem("htdemucs", 1);
+    modelBox.addItem("htdemucs_ft (fine-tuned, slower)", 2);
+    modelBox.setSelectedId(1, juce::dontSendNotification);
+    addAndMakeVisible(modelBox);
+
+    choosePythonButton.onClick = [this] { choosePython(); };
+    chooseOutputButton.onClick = [this] { chooseOutputFolder(); };
+    addAndMakeVisible(choosePythonButton);
+    addAndMakeVisible(chooseOutputButton);
+
+    startButton.onClick = [this] { startSeparation(); };
+    cancelButton.onClick = [this] { cancelSeparation(); };
+    cancelButton.setEnabled(false);
+    addAndMakeVisible(startButton);
+    addAndMakeVisible(cancelButton);
+
+    status.setFont(laf.makeFont(norma::core::text::meta));
+    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    addAndMakeVisible(status);
+
+    progressBar.setPercentageDisplay(true);
+    addAndMakeVisible(progressBar);
+
+    refreshPathLabels();
+    startTimerHz(5);
+}
+
+StemSeparationWindow::~StemSeparationWindow()
+{
+    stopTimer();
+
+    if (client != nullptr) {
+        client->panelClosed();
+        client->cancel();
+    }
+}
+
+void StemSeparationWindow::paint(juce::Graphics& g)
+{
+    g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+}
+
+void StemSeparationWindow::resized()
+{
+    auto area = getLocalBounds().reduced(px(norma::core::space::s16));
+    title.setBounds(area.removeFromTop(px(norma::core::space::s32)));
+    area.removeFromTop(px(norma::core::space::s8));
+
+    auto pathRow = area.removeFromTop(px(norma::core::space::s24));
+    pythonLabel.setBounds(pathRow.removeFromLeft(px(norma::core::space::s48 * 5.2f)));
+    choosePythonButton.setBounds(pathRow.removeFromRight(px(norma::core::space::s48 * 2.2f)));
+
+    area.removeFromTop(px(norma::core::space::s4));
+
+    auto scriptRow = area.removeFromTop(px(norma::core::space::s24));
+    scriptLabel.setBounds(scriptRow);
+
+    area.removeFromTop(px(norma::core::space::s4));
+
+    auto outputRow = area.removeFromTop(px(norma::core::space::s24));
+    outputLabel.setBounds(outputRow.removeFromLeft(px(norma::core::space::s48 * 5.2f)));
+    chooseOutputButton.setBounds(outputRow.removeFromRight(px(norma::core::space::s48 * 2.2f)));
+
+    area.removeFromTop(px(norma::core::space::s8));
+
+    auto presetRow = area.removeFromTop(px(norma::core::space::s24));
+    presetLabel.setBounds(presetRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
+    presetBox.setBounds(presetRow);
+
+    area.removeFromTop(px(norma::core::space::s4));
+
+    auto modelRow = area.removeFromTop(px(norma::core::space::s24));
+    modelLabel.setBounds(modelRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
+    modelBox.setBounds(modelRow);
+
+    area.removeFromTop(px(norma::core::space::s8));
+    progressBar.setBounds(area.removeFromTop(px(norma::core::space::s16)));
+    area.removeFromTop(px(norma::core::space::s8));
+    status.setBounds(area.removeFromTop(px(norma::core::space::s24)));
+
+    auto buttons = area.removeFromBottom(px(norma::core::size::controlMd));
+    startButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.3f)));
+    buttons.removeFromLeft(px(norma::core::space::s8));
+    cancelButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
+}
+
+void StemSeparationWindow::timerCallback()
+{
+    if (client == nullptr)
+        return;
+
+    progress = static_cast<double>(client->getProgress());
+    progressBar.repaint();
+
+    if (client->isRunning())
+        startButton.setEnabled(false);
+    else
+        startButton.setEnabled(true);
+}
+
+bool StemSeparationWindow::isRunning() const
+{
+    return client != nullptr && client->isRunning();
+}
+
+bool StemSeparationWindow::startSeparation(juce::String* error)
+{
+    if (client != nullptr && client->isRunning())
+        return false;
+
+    auto fail = [this, error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+
+        setStatus(message);
+        return false;
+    };
+
+    if (! pythonPath.existsAsFile()) {
+        return fail("Python executable not found. Run sidecar/stem-engine/setup.ps1, "
+                    "set KANTUS_PYTHON, or choose python.exe.");
+    }
+
+    if (! scriptPath.existsAsFile()) {
+        return fail("Stem sidecar script not found: " + scriptPath.getFullPathName());
+    }
+
+    if (! outputDir.createDirectory()) {
+        return fail("Could not create the stem output folder: " + outputDir.getFullPathName());
+    }
+
+    StemSeparationClient::Preset preset = StemSeparationClient::Preset::fourStems;
+
+    if (presetBox.getSelectedId() == 1)
+        preset = StemSeparationClient::Preset::twoStems;
+    else if (presetBox.getSelectedId() == 3)
+        preset = StemSeparationClient::Preset::sixStems;
+
+    client = std::make_unique<StemSeparationClient>(session.getEdit());
+    client->panelOpened();
+    client->setModel(modelBox.getSelectedId() == 2 ? "htdemucs_ft" : "htdemucs");
+
+    juce::Component::SafePointer<StemSeparationWindow> safeThis(this);
+    client->onFinished([safeThis](StemSeparationClient::Result result) {
+        if (safeThis == nullptr)
+            return;
+
+        safeThis->startButton.setEnabled(true);
+        safeThis->cancelButton.setEnabled(false);
+        safeThis->progress = result.success ? 1.0 : 0.0;
+        safeThis->progressBar.repaint();
+        safeThis->setStatus(result.success
+                                ? "Imported " + juce::String(result.files.size())
+                                      + " stem track(s)."
+                                : (result.error.isNotEmpty() ? result.error
+                                                             : juce::String("Stem separation failed.")));
+
+        if (result.success && safeThis->onChanged)
+            safeThis->onChanged();
+    });
+
+    juce::String startError;
+
+    if (! client->start(pythonPath, scriptPath, preset, outputDir, &startError)) {
+        client.reset();
+        return fail(startError.isNotEmpty() ? startError : "Could not start the stem sidecar.");
+    }
+
+    progress = 0.0;
+    progressBar.repaint();
+    startButton.setEnabled(false);
+    cancelButton.setEnabled(true);
+    setStatus("Separating. The model stays loaded for five minutes after the job.");
+    return true;
+}
+
+void StemSeparationWindow::cancelSeparation()
+{
+    if (client == nullptr)
+        return;
+
+    client->cancel();
+    startButton.setEnabled(true);
+    cancelButton.setEnabled(false);
+    progress = 0.0;
+    progressBar.repaint();
+    setStatus("Cancelled. Temporary stems were removed.");
+}
+
+void StemSeparationWindow::setPythonPathForTests(const juce::File& file)
+{
+    pythonPath = file;
+    refreshPathLabels();
+}
+
+void StemSeparationWindow::setScriptPathForTests(const juce::File& file)
+{
+    scriptPath = file;
+    refreshPathLabels();
+}
+
+void StemSeparationWindow::setOutputDirForTests(const juce::File& folder)
+{
+    outputDir = folder;
+    refreshPathLabels();
+}
+
+void StemSeparationWindow::choosePython()
+{
+    chooser = std::make_unique<juce::FileChooser>(
+        "Choose python.exe",
+        pythonPath.existsAsFile() ? pythonPath.getParentDirectory() : juce::File{},
+        "*.exe");
+
+    juce::Component::SafePointer<StemSeparationWindow> safeThis(this);
+    chooser->launchAsync(juce::FileBrowserComponent::openMode
+                             | juce::FileBrowserComponent::canSelectFiles,
+                         [safeThis](const juce::FileChooser& fileChooser) {
+                             if (safeThis == nullptr)
+                                 return;
+
+                             const auto file = fileChooser.getResult();
+                             if (file.existsAsFile()) {
+                                 safeThis->pythonPath = file;
+                                 safeThis->refreshPathLabels();
+                             }
+                         });
+}
+
+void StemSeparationWindow::chooseOutputFolder()
+{
+    chooser = std::make_unique<juce::FileChooser>(
+        "Choose the stem output folder",
+        outputDir.exists() ? outputDir : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+        juce::String());
+
+    juce::Component::SafePointer<StemSeparationWindow> safeThis(this);
+    chooser->launchAsync(juce::FileBrowserComponent::openMode
+                             | juce::FileBrowserComponent::canSelectDirectories,
+                         [safeThis](const juce::FileChooser& fileChooser) {
+                             if (safeThis == nullptr)
+                                 return;
+
+                             const auto folder = fileChooser.getResult();
+                             if (folder.isDirectory()) {
+                                 safeThis->outputDir = folder;
+                                 safeThis->refreshPathLabels();
+                             }
+                         });
+}
+
+void StemSeparationWindow::refreshPathLabels()
+{
+    pythonLabel.setText("Python  " + (pythonPath.existsAsFile()
+                                          ? pythonPath.getFullPathName()
+                                          : juce::String("not found (setup.ps1 or KANTUS_PYTHON)")),
+                        juce::dontSendNotification);
+    scriptLabel.setText("Sidecar  " + (scriptPath.existsAsFile()
+                                           ? scriptPath.getFullPathName()
+                                           : juce::String("not found: ") + scriptPath.getFullPathName()),
+                        juce::dontSendNotification);
+    outputLabel.setText("Output  " + outputDir.getFullPathName(), juce::dontSendNotification);
+
+    if (! pythonPath.existsAsFile() || ! scriptPath.existsAsFile())
+        setStatus("Set up the Demucs sidecar before running a separation.");
+}
+
+void StemSeparationWindow::setStatus(const juce::String& text)
+{
+    status.setText(text, juce::dontSendNotification);
+}
+
+} // namespace kantus
