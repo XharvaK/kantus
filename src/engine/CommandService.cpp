@@ -4,6 +4,7 @@
 #include "engine/AudioSession.h"
 #include "engine/ExportController.h"
 #include "engine/ProjectController.h"
+#include "engine/RegionController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoMapController.h"
@@ -150,8 +151,12 @@ juce::var integerSchema(std::optional<int> minimum = std::nullopt,
     return schema;
 }
 
-juce::var enumSchema(const char* type, std::initializer_list<const char*> values)
+juce::var booleanSchema()
 {
+    return typeSchema("boolean");
+}
+
+juce::var enumSchema(const char* type, std::initializer_list<const char*> values){
     auto schema = typeSchema(type);
     juce::Array<juce::var> options;
 
@@ -486,6 +491,21 @@ te::MidiClip* findMidiClipById(te::Edit& edit,
     return nullptr;
 }
 
+te::Clip* findAnyClipById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        for (auto* clip : track->getClips())
+            if (clip != nullptr && clip->itemID == wanted)
+                return clip;
+
+    return nullptr;
+}
+
 int undoDepthOf(te::Edit& edit)
 {
     return edit.getUndoManager().getUndoDescriptions().size();
@@ -769,6 +789,150 @@ CommandResult handleTrackDelete(CommandService& service, const juce::var& args)
     result.applied.add(entry);
     result.readback = readback;
     return result;
+}
+
+std::vector<te::Clip*> regionClipsFromArgs(te::Edit& edit, const juce::var& args, juce::String& error)
+{
+    std::vector<te::Clip*> clips;
+
+    const auto single = argValue(args, "clipId").toString();
+
+    if (single.isNotEmpty()) {
+        if (auto* clip = findAnyClipById(edit, single))
+            clips.push_back(clip);
+        else
+            error = "No region with id " + single;
+
+        return clips;
+    }
+
+    if (auto* array = argValue(args, "clipIds").getArray())
+        for (const auto& value : *array)
+            if (auto* clip = findAnyClipById(edit, value.toString()))
+                clips.push_back(clip);
+
+    if (clips.empty())
+        error = "clipId or clipIds is required";
+
+    return clips;
+}
+
+CommandResult regionApplied(const char* commandId, const std::vector<te::Clip*>& clips)
+{
+    auto entry = appliedEntry(commandId);
+    juce::Array<juce::var> ids;
+
+    for (auto* clip : clips)
+        ids.add(clip->itemID.toString());
+
+    setProp(entry, "clipIds", juce::var(ids));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = RegionController::toJson(*clips.front());
+    return result;
+}
+
+CommandResult handleRegionRead(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = RegionController::toJson(*clips.front());
+    return result;
+}
+
+CommandResult handleRegionSetGain(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    const auto result = RegionController::setGainDb(clips,
+                                                    static_cast<float>(argValue(args, "gainDb")
+                                                                           .toString()
+                                                                           .getDoubleValue()));
+
+    if (!result.ok)
+        return badArgsResult(result.message, "gainDb");
+
+    return regionApplied("region.setGain", clips);
+}
+
+CommandResult handleRegionSetFades(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    const auto result = RegionController::setFades(
+        clips,
+        argValue(args, "fadeInSeconds").toString().getDoubleValue(),
+        argValue(args, "fadeOutSeconds").toString().getDoubleValue());
+
+    if (!result.ok)
+        return badArgsResult(result.message, "fadeInSeconds");
+
+    return regionApplied("region.setFades", clips);
+}
+
+CommandResult handleRegionSetTranspose(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    const auto result = RegionController::setTranspose(
+        clips, static_cast<int>(argValue(args, "semitones").toString().getIntValue()));
+
+    if (!result.ok)
+        return badArgsResult(result.message, "semitones");
+
+    return regionApplied("region.setTranspose", clips);
+}
+
+CommandResult handleRegionSetLoop(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    const auto result = RegionController::setLoop(clips, static_cast<bool>(argValue(args, "enabled")));
+
+    if (!result.ok)
+        return badArgsResult(result.message, "enabled");
+
+    return regionApplied("region.setLoop", clips);
+}
+
+CommandResult handleRegionRename(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    const auto result = RegionController::rename(*clips.front(), argValue(args, "name").toString());
+
+    if (!result.ok)
+        return badArgsResult(result.message, "name");
+
+    return regionApplied("region.rename", { clips.front() });
 }
 
 CommandResult handleClipCreateMidi(CommandService& service, const juce::var& args)
@@ -1354,6 +1518,73 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleClipCreateMidi(service, args);
+                     } });
+
+    list.push_back({ "region.read", "Read Region Parameters", "read", "document",
+                     objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionRead(service, args);
+                     } });
+
+    list.push_back({ "region.setGain", "Set Region Gain", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "clipIds", arraySchema(stringSchema(1)) },
+                                      { "gainDb", numberSchema(-24.0, 24.0) }
+                                  },
+                                  { "gainDb" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionSetGain(service, args);
+                     } });
+
+    list.push_back({ "region.setFades", "Set Region Fades", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "clipIds", arraySchema(stringSchema(1)) },
+                                      { "fadeInSeconds", numberSchema(0.0) },
+                                      { "fadeOutSeconds", numberSchema(0.0) }
+                                  },
+                                  { "fadeInSeconds", "fadeOutSeconds" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionSetFades(service, args);
+                     } });
+
+    list.push_back({ "region.setTranspose", "Transpose Region", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "clipIds", arraySchema(stringSchema(1)) },
+                                      { "semitones", integerSchema(-24, 24) }
+                                  },
+                                  { "semitones" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionSetTranspose(service, args);
+                     } });
+
+    list.push_back({ "region.setLoop", "Set Region Looping", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "clipIds", arraySchema(stringSchema(1)) },
+                                      { "enabled", booleanSchema() }
+                                  },
+                                  { "enabled" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionSetLoop(service, args);
+                     } });
+
+    list.push_back({ "region.rename", "Rename Region", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "name", stringSchema(1) }
+                                  },
+                                  { "clipId", "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionRename(service, args);
                      } });
 
     list.push_back({ "midi.addNotes", "Add MIDI Notes", "reversible", "document",

@@ -171,6 +171,54 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         check("Cmd_MidiAddNotesAcceptsArray", ok);
     }
 
+    // 2c. Region commands read, rename and loop a MIDI region, and reject the
+    //     audio-only gain parameter with a named argument path.
+    {
+        auto clipArgs = makeObject();
+        setProp(clipArgs, "trackId", midiTrackId);
+        setProp(clipArgs, "name", "Cmd Region Clip");
+        auto start = makeObject();
+        setProp(start, "bar", 5);
+        setProp(clipArgs, "start", start);
+        setProp(clipArgs, "lengthBars", 2);
+
+        const auto clipResult = service.execute("clip.createMidi", clipArgs, "self-region-clip");
+        const auto clipId = property(clipResult.readback, "clipId").toString();
+
+        auto readArgs = makeObject();
+        setProp(readArgs, "clipId", clipId);
+        const auto read = service.execute("region.read", readArgs, "self-region-read");
+
+        auto renameArgs = makeObject();
+        setProp(renameArgs, "clipId", clipId);
+        setProp(renameArgs, "name", "Cmd Region Renamed");
+        const int undoBefore = undoDepthOf(session);
+        const auto renamed = service.execute("region.rename", renameArgs, "self-region-rename");
+
+        auto loopArgs = makeObject();
+        setProp(loopArgs, "clipId", clipId);
+        setProp(loopArgs, "enabled", true);
+        const auto looped = service.execute("region.setLoop", loopArgs, "self-region-loop");
+
+        auto gainArgs = makeObject();
+        setProp(gainArgs, "clipId", clipId);
+        setProp(gainArgs, "gainDb", -6.0);
+        const auto gain = service.execute("region.setGain", gainArgs, "self-region-gain");
+
+        const bool ok = clipResult.status == "applied_verified"
+                        && read.status == "applied"
+                        && property(read.readback, "type").toString() == "midi"
+                        && renamed.status == "applied_verified"
+                        && property(renamed.readback, "name").toString() == "Cmd Region Renamed"
+                        && looped.status == "applied_verified"
+                        && static_cast<bool>(property(looped.readback, "loopEnabled"))
+                        && gain.status == "rejected"
+                        && gain.errorCode == "rejected.bad_args"
+                        && undoDepthOf(session) == undoBefore + 2;
+
+        check("Cmd_RegionReadRenameLoopAndRejectGain", ok);
+    }
+
     // 3. A schema violation names the argument path.
     {
         auto args = makeObject();
