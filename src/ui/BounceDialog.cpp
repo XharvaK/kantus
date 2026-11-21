@@ -141,6 +141,11 @@ ExportSettings BounceDialog::getSettings() const
 
     settings.dither = dither.getToggleState() && settings.bitDepth == 16;
     settings.stems = stems.getToggleState();
+    switch (rangeBox.getSelectedId()) {
+        case 1: settings.rangeMode = ExportSettings::RangeMode::wholeSong; break;
+        case 2: settings.rangeMode = ExportSettings::RangeMode::cycle; break;
+        default: settings.rangeMode = ExportSettings::RangeMode::autoDetect; break;
+    }
     return settings;
 }
 

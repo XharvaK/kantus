@@ -288,6 +288,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Rename a marker. Arguments: markerId or index, name."));
     add(makeCommand("kantus.marker.move", "Move Marker", "Navigate",
                     "Move a marker to a beat. Arguments: markerId or index, startBeat."));
+    add(makeCommand("kantus.marker.resize", "Resize Marker", "Navigate",
+                    "Resize a marker's length in beats. Arguments: markerId or index, lengthBeats."));
     add(makeCommand("kantus.marker.remove", "Delete Marker", "Navigate",
                     "Delete a marker. Arguments: markerId or index."));
     add(makeCommand("kantus.marker.gotoNext", "Go to Next Marker", "Navigate",
@@ -327,7 +329,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.track.delete", "Delete Selected Track", "Track",
                     "Delete the selected track and its regions."));
     add(makeCommand("kantus.track.rename", "Rename Track", "Track",
-                    "Rename the selected track. Double-click its name in the header instead."));
+                    "Rename the selected track inline in the track header."));
     add(makeCommand("kantus.track.toggleMute", "Mute Selected Track", "Track",
                     "Mute or unmute the selected track."));
     add(makeCommand("kantus.track.toggleSolo", "Solo Selected Track", "Track",

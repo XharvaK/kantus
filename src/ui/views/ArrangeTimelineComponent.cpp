@@ -4,6 +4,7 @@
 #include "engine/CycleController.h"
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
+#include "engine/MarkerController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
@@ -322,20 +323,35 @@ void ArrangeTimelineComponent::setSelectedTrackIndex(int index)
     }
 }
 
+bool ArrangeTimelineComponent::isSupportedAudioDropExtension(const juce::String& ext)
+{
+    const auto lower = ext.toLowerCase();
+    return lower == ".wav" || lower == ".aiff" || lower == ".aif" || lower == ".flac"
+           || lower == ".mp3" || lower == ".ogg" || lower == ".oga"
+           || lower == ".caf" || lower == ".w64";
+}
+
+bool ArrangeTimelineComponent::isSupportedMidiDropExtension(const juce::String& ext)
+{
+    const auto lower = ext.toLowerCase();
+    return lower == ".mid" || lower == ".midi";
+}
+
+bool ArrangeTimelineComponent::isSupportedDropExtension(const juce::String& ext)
+{
+    return isSupportedAudioDropExtension(ext) || isSupportedMidiDropExtension(ext);
+}
+
 int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis)
 {
     if (edit == nullptr || controller == nullptr || files.isEmpty())
         return 0;
 
     auto isAudio = [](const juce::File& file) {
-        const auto ext = file.getFileExtension().toLowerCase();
-        return ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
-               || ext == ".mp3" || ext == ".ogg" || ext == ".oga" || ext == ".opus"
-               || ext == ".caf" || ext == ".w64";
+        return isSupportedAudioDropExtension(file.getFileExtension());
     };
     auto isMidi = [](const juce::File& file) {
-        const auto ext = file.getFileExtension().toLowerCase();
-        return ext == ".mid" || ext == ".midi";
+        return isSupportedMidiDropExtension(file.getFileExtension());
     };
 
     const DisplayRow* row = findRowAtTimelineY(positionInThis.y);
@@ -1419,10 +1435,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                     return;
                 const float posVal = static_cast<float>(w->volumeSlider.getValue());
                 w->volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
-                if (auto* tr = te::findTrackForID(*edit, tid)) {
-                    if (auto* vol = getTrackVolumePlugin(*tr))
-                        vol->setSliderPos(posVal);
-                }
+                if (auto* tr = te::findTrackForID(*edit, tid))
+                    setTrackVolumeSliderPos(*tr, posVal);
                 w->cachedVolumePos = posVal;
                 notifyTrackValueChanged();
                 repaint();
@@ -1637,8 +1651,11 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
         }
 
         if (!w->volumeSlider.isMouseButtonDown()) {
-            if (auto* vol = getTrackVolumePlugin(*track)) {
-                const float posVal = vol->getSliderPos();
+            auto* folderTrack = dynamic_cast<te::FolderTrack*>(track);
+            const bool hasGainControl = getTrackVolumePlugin(*track) != nullptr
+                                        || (folderTrack != nullptr && folderTrack->getVCAPlugin() != nullptr);
+            if (hasGainControl) {
+                const float posVal = getTrackVolumeSliderPos(*track);
                 if (firstSync || std::abs(posVal - w->cachedVolumePos) > 0.001f) {
                     w->volumeSlider.setValue(static_cast<double>(posVal), juce::dontSendNotification);
                     w->volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
@@ -4763,6 +4780,14 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         if (row != nullptr && row->kind == RowKind::takeLane)
             return;
 
+        if (row != nullptr && row->kind == RowKind::markerLane) {
+            const double clickBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(pos.x)), false));
+            showMarkerLaneContextMenu(findMarkerClipAt(pos, *row),
+                                      clickBeat,
+                                      event.getScreenPosition());
+            return;
+        }
+
         if (row != nullptr && automationVisible) {
             if (auto* track = te::findTrackForID(*edit, row->trackId)) {
                 if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
@@ -6679,6 +6704,8 @@ ArrangeTimelineComponent::RightClickTarget ArrangeTimelineComponent::classifyRig
     const auto* row = findRowAtTimelineY(pos.y);
     if (row != nullptr && row->kind == RowKind::takeLane)
         return RightClickTarget::takeLane;
+    if (row != nullptr && row->kind == RowKind::markerLane)
+        return RightClickTarget::markerLane;
 
     if (row != nullptr && automationVisible) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
@@ -6709,10 +6736,96 @@ ArrangeTimelineComponent::RightClickTarget ArrangeTimelineComponent::classifyRig
     return RightClickTarget::emptyTimeline;
 }
 
+te::MarkerClip* ArrangeTimelineComponent::findMarkerClipAt(juce::Point<int> pos, const DisplayRow& row) const
+{
+    if (edit == nullptr || row.kind != RowKind::markerLane)
+        return nullptr;
+
+    auto* markerTrack = dynamic_cast<te::MarkerTrack*>(te::findTrackForID(*edit, row.trackId));
+    if (markerTrack == nullptr)
+        return nullptr;
+
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                               timelineBounds.getY() + row.yTop - scrollY,
+                                               timelineBounds.getWidth(),
+                                               row.height);
+    if (!laneRect.contains(pos))
+        return nullptr;
+
+    const int w = px(kSpace48 * 2.5f);
+    const int labelH = std::max(px(kSpace16), laneRect.getHeight() - px(kSpace8));
+    const int y = laneRect.getY() + (laneRect.getHeight() - labelH) / 2;
+
+    for (auto* clip : markerTrack->getClips()) {
+        auto* marker = dynamic_cast<te::MarkerClip*>(clip);
+        if (marker == nullptr)
+            continue;
+
+        const double beat = edit->tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
+        const int x = px(beatToX(beat));
+        const juce::Rectangle<int> chipRect(x, y, w, labelH);
+        if (chipRect.contains(pos))
+            return marker;
+    }
+    return nullptr;
+}
+
+void ArrangeTimelineComponent::showMarkerLaneContextMenu(te::MarkerClip* hitMarker,
+                                                         double snappedBeat,
+                                                         juce::Point<int> screenPos)
+{
+    if (edit == nullptr)
+        return;
+
+    juce::PopupMenu menu;
+    menu.addItem(1, "Add Marker Here");
+    const int markerId = hitMarker != nullptr ? hitMarker->getMarkerID() : -1;
+    if (hitMarker != nullptr) {
+        menu.addSeparator();
+        menu.addItem(2, "Go to Marker");
+        menu.addItem(3, "Cycle to Marker");
+        menu.addItem(4, "Delete Marker");
+    }
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(
+        juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+        [safeThis, markerId, snappedBeat](int result) {
+            if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
+                return;
+
+            auto& ed = *safeThis->edit;
+            bool modified = false;
+            if (result == 1) {
+                modified = MarkerController::add(ed, {}, snappedBeat).ok;
+            } else if (markerId >= 0) {
+                if (result == 2) {
+                    if (auto* m = MarkerController::findMarker(ed, markerId)) {
+                        ed.getTransport().setPosition(m->getPosition().getStart());
+                        safeThis->repaint();
+                    }
+                } else if (result == 3) {
+                    modified = MarkerController::cycleToMarker(ed, nullptr, markerId).ok;
+                } else if (result == 4) {
+                    modified = MarkerController::remove(ed, markerId).ok;
+                }
+            }
+
+            if (modified && safeThis->onEditChanged)
+                safeThis->onEditChanged();
+            safeThis->refreshFromEdit();
+        });
+}
+
 float ArrangeTimelineComponent::getTrackVolumeSliderPos(te::Track& track) const
 {
     if (auto* vol = getTrackVolumePlugin(track))
         return vol->getSliderPos();
+    if (auto* folder = dynamic_cast<te::FolderTrack*>(&track)) {
+        if (auto* vca = folder->getVCAPlugin())
+            return vca->getSliderPos();
+    }
     return 0.0f;
 }
 
@@ -6723,11 +6836,44 @@ bool ArrangeTimelineComponent::setTrackVolumeSliderPos(te::Track& track, float s
         vol->setSliderPos(clamped);
         return true;
     }
+    if (auto* folder = dynamic_cast<te::FolderTrack*>(&track)) {
+        if (auto* vca = folder->getVCAPlugin()) {
+            vca->setSliderPos(clamped);
+            return true;
+        }
+    }
     return false;
 }
 
 bool ArrangeTimelineComponent::beginInlineRenameSelectedTrack()
 {
+    if (edit == nullptr)
+        return false;
+
+    const DisplayRow* targetRow = nullptr;
+    for (const auto& row : displayRows) {
+        if (row.kind == RowKind::audioTrack && row.audioTrackIndex == selectedTrackIndex) {
+            targetRow = &row;
+            break;
+        }
+    }
+
+    if (targetRow == nullptr) {
+        for (const auto& row : displayRows) {
+            if (row.kind == RowKind::audioTrack || row.kind == RowKind::folderStack) {
+                targetRow = &row;
+                break;
+            }
+        }
+    }
+
+    if (targetRow == nullptr)
+        return false;
+
+    if (auto* tr = te::findTrackForID(*edit, targetRow->trackId)) {
+        beginInlineRename(*tr, getTrackTitleRect(*targetRow));
+        return renameEditor != nullptr;
+    }
     return false;
 }
 

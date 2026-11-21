@@ -426,8 +426,14 @@ public:
 
     void run() override
     {
-        outcome = stems ? exporter.exportStems(destination, settings)
-                        : exporter.exportTo(destination, settings);
+        auto onProgress = [this](float p) {
+            setProgress(static_cast<double>(p));
+        };
+        auto onCancel = [this]() {
+            return threadShouldExit();
+        };
+        outcome = stems ? exporter.exportStems(destination, settings, onProgress, onCancel)
+                        : exporter.exportTo(destination, settings, onProgress, onCancel);
     }
 
     ExportController& exporter;
@@ -878,6 +884,16 @@ void MainComponent::setupCommands()
              }
          },
          selectedTrackEnabled);
+    bind("kantus.track.rename",
+         [this] {
+             if (headlessDialogMode) {
+                 noteDialogRequest("kantus.track.rename");
+                 return;
+             }
+             if (arrangeView != nullptr)
+                 arrangeView->beginInlineRenameSelectedTrack();
+         },
+         selectedTrackEnabled);
     bind("kantus.track.toggleMute",
          [this] {
              if (auto* track = getSelectedTrack()) {
@@ -1045,7 +1061,8 @@ void MainComponent::setupCommands()
         bind(id, [this, id] {
             juce::var args;
             if (id == "kantus.marker.rename" || id == "kantus.marker.move"
-                || id == "kantus.marker.remove" || id == "kantus.marker.cycleToMarker") {
+                || id == "kantus.marker.resize" || id == "kantus.marker.remove"
+                || id == "kantus.marker.cycleToMarker") {
                 const auto markers = MarkerController::getMarkers(session.getEdit());
                 if (markers.empty())
                     return;
@@ -2700,6 +2717,9 @@ void MainComponent::performApplicationQuit()
         return;
     }
 
+    if (!headlessDialogMode)
+        FreezeController::cleanOrphanedFiles(session.getEdit());
+
     if (auto* app = juce::JUCEApplication::getInstance())
         app->quit();
 }
@@ -3869,9 +3889,7 @@ bool MainComponent::isInterestedInFileDrag(const juce::StringArray& files)
 {
     for (const auto& path : files) {
         const auto ext = juce::File(path).getFileExtension().toLowerCase();
-        if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
-            || ext == ".mp3" || ext == ".ogg" || ext == ".oga" || ext == ".opus"
-            || ext == ".caf" || ext == ".w64" || ext == ".mid" || ext == ".midi")
+        if (ArrangeTimelineComponent::isSupportedDropExtension(ext))
             return true;
     }
     return false;
@@ -5197,8 +5215,10 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
 
 juce::String MainComponent::countInModeTextForMenuId(int result)
 {
-    if (result >= 100 && result < 100 + RecordController::kMaxBars)
-        return juce::String(result - 100) + " bars";
+    if (result >= 101 && result <= 100 + RecordController::kMaxBars) {
+        const int bars = result - 100;
+        return juce::String(bars) + (bars == 1 ? " bar" : " bars");
+    }
     if (result == 201)
         return "1 beat";
     if (result == 202)

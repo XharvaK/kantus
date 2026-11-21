@@ -1,6 +1,7 @@
 #include "engine/SessionSafety.h"
 
 #include "engine/ProjectController.h"
+#include "engine/UserSettingsStore.h"
 
 #include <algorithm>
 
@@ -111,14 +112,34 @@ void SessionSafety::setUndoHistoryDepth(int maxActions)
         applyUndoHistoryLimit(*edit, settings.undoHistoryActions);
 }
 
-bool SessionSafety::loadSettingsFromStore(const juce::File&)
+bool SessionSafety::loadSettingsFromStore(const juce::File& settingsFile)
 {
-    return false;
+    auto child = UserSettingsStore::readChildCopy(settingsFile, "sessionSafety");
+    if (child == nullptr)
+        return false;
+
+    if (child->hasAttribute("autosaveIntervalSeconds"))
+        setAutosaveIntervalSeconds(child->getDoubleAttribute("autosaveIntervalSeconds",
+                                                             settings.autosaveIntervalSeconds));
+    if (child->hasAttribute("undoHistoryActions"))
+        setUndoHistoryDepth(child->getIntAttribute("undoHistoryActions",
+                                                   settings.undoHistoryActions));
+    if (child->hasAttribute("autosaveEnabled"))
+        setAutosaveEnabled(child->getBoolAttribute("autosaveEnabled",
+                                                   settings.autosaveEnabled));
+    return true;
 }
 
-bool SessionSafety::saveSettingsToStore(const juce::File&) const
+bool SessionSafety::saveSettingsToStore(const juce::File& settingsFile) const
 {
-    return false;
+    return UserSettingsStore::updateChild(
+        settingsFile,
+        "sessionSafety",
+        [this](juce::XmlElement& child) {
+            child.setAttribute("autosaveIntervalSeconds", settings.autosaveIntervalSeconds);
+            child.setAttribute("undoHistoryActions", settings.undoHistoryActions);
+            child.setAttribute("autosaveEnabled", settings.autosaveEnabled);
+        });
 }
 
 //==============================================================================

@@ -24,6 +24,7 @@ const std::vector<BuiltInEffectInfo> kAirwindowsEffects {
     { "ADClip 7", "airwindows_adclip7", "Dynamics", "Soft clipper with AD smoothing" },
     { "Air", "airwindows_air", "EQ", "Adds high air without harshness" },
     { "Bass Drive", "airwindows_bassdrive", "Saturation", "Bass focused saturation" },
+    { "Bit Glitter", "airwindows_glitter", "Saturation", "Lo fi bit and sample rate crunch" },
     { "Bite", "airwindows_bite", "Saturation", "Midrange edge and attitude" },
     { "Butter Comp 2", "airwindows_buttercomp2", "Dynamics", "Smooth bus compression" },
     { "Channel 6", "airwindows_channel6", "Console", "Console channel colour" },
@@ -47,6 +48,7 @@ const std::vector<BuiltInEffectInfo> kAirwindowsEffects {
     { "Smooth", "airwindows_smooth", "Dynamics", "Level smoothing" },
     { "Tape Delay", "airwindows_tapedelay", "Delay", "Tape style delay" },
     { "To Tape 5", "airwindows_totape5", "Tape", "Record to tape colour" },
+    { "Tremolo", "airwindows_tremolo", "Modulation", "Fluctuating amplitude modulation" },
     { "Voice Trick", "airwindows_voicetrick", "Vocal", "Vocal presence and body" },
     { "Wider", "airwindows_wider", "Stereo", "Mono safe stereo widening" }
 };

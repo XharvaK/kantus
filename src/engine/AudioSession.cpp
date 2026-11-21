@@ -106,6 +106,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     // unsaved work. It also applies the 100 action undo history limit.
     edit->getUndoManager().clearUndoHistory();
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
+    sessionSafety->loadSettingsFromStore();
     attachUndoRevisionListener();
 }
 

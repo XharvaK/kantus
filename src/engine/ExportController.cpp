@@ -163,6 +163,23 @@ te::TimeRange ExportController::resolveRange(const std::optional<te::TimeRange>&
 
 te::TimeRange ExportController::resolveRange(const ExportSettings& settings) const
 {
+    if (settings.range.has_value() && settings.range->getLength() > te::TimeDuration::fromSeconds(0.0))
+        return *settings.range;
+
+    if (settings.rangeMode == ExportSettings::RangeMode::cycle) {
+        if (const auto loop = edit.getTransport().getLoopRange();
+            loop.getLength() > te::TimeDuration::fromSeconds(0.0))
+            return loop;
+    }
+
+    if (settings.rangeMode == ExportSettings::RangeMode::wholeSong) {
+        if (edit.getLength() > te::TimeDuration::fromSeconds(0.0))
+            return { te::TimePosition::fromSeconds(0.0), edit.getLength() };
+
+        const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(kFallbackBeats));
+        return { te::TimePosition::fromSeconds(0.0), end };
+    }
+
     return resolveRange(settings.range);
 }
 
@@ -172,12 +189,18 @@ bool ExportController::renderRange(const te::TimeRange& range,
                                    double sampleRate,
                                    const juce::File& destination,
                                    juce::String* error,
-                                   const std::function<void(float)>&,
-                                   const std::function<bool()>&) const
+                                   const std::function<void(float)>& renderProgress,
+                                   const std::function<bool()>& shouldCancel) const
 {
     if (tracks.isEmpty()) {
         if (error != nullptr)
             *error = "No tracks to render";
+        return false;
+    }
+
+    if (shouldCancel && shouldCancel()) {
+        if (error != nullptr)
+            *error = "Export cancelled";
         return false;
     }
 
@@ -197,13 +220,40 @@ bool ExportController::renderRange(const te::TimeRange& range,
     params.checkNodesForAudio = false;
 
     destination.deleteFile();
-    te::Renderer::RenderTask task("Kantus export", params, nullptr, nullptr);
-    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+    bool cancelled = false;
+    juce::String taskError;
+    {
+        te::Renderer::RenderTask task("Kantus export", params, nullptr, nullptr);
+        float lastReported = -1.0f;
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            if (shouldCancel && shouldCancel()) {
+                task.signalJobShouldExit();
+                cancelled = true;
+                break;
+            }
+            if (renderProgress) {
+                const float p = juce::jlimit(0.0f, 1.0f, task.getCurrentTaskProgress());
+                if (p > lastReported + 0.005f) {
+                    renderProgress(p);
+                    lastReported = p;
+                }
+            }
+        }
+        taskError = task.errorMessage;
+        if (!cancelled && renderProgress)
+            renderProgress(1.0f);
+    }
+
+    if (cancelled) {
+        destination.deleteFile();
+        if (error != nullptr)
+            *error = "Export cancelled";
+        return false;
     }
 
     if (!destination.existsAsFile() || destination.getSize() <= 44) {
         if (error != nullptr)
-            *error = task.errorMessage.isNotEmpty() ? task.errorMessage : "Render produced no audio";
+            *error = taskError.isNotEmpty() ? taskError : "Render produced no audio";
         return false;
     }
 
@@ -278,10 +328,15 @@ ExportOutcome ExportController::writeSingle(const juce::File& destination,
 ExportOutcome ExportController::exportTo(const juce::File& destination,
                                          const ExportSettings& settings,
                                          const std::function<void(float)>& progress,
-                                         const std::function<bool()>&)
+                                         const std::function<bool()>& shouldCancel)
 {
     ExportOutcome outcome;
-    const auto range = resolveRange(settings.range);
+    if (shouldCancel && shouldCancel()) {
+        outcome.error = "Export cancelled";
+        return outcome;
+    }
+
+    const auto range = resolveRange(settings);
 
     const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
                               .getChildFile("KantusExport_" + juce::String(juce::Time::currentTimeMillis()));
@@ -290,8 +345,19 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
 
     juce::String error;
     const auto tracks = te::getAllTracks(edit);
-    if (!renderRange(range, tracks, settings.includeMaster, settings.sampleRate, tempWav, &error)) {
+    const auto renderProgress = [&progress](float p) {
+        if (progress)
+            progress(p * 0.6f);
+    };
+    if (!renderRange(range, tracks, settings.includeMaster, settings.sampleRate, tempWav, &error,
+                     renderProgress, shouldCancel)) {
         outcome.error = error;
+        tempRoot.deleteRecursively();
+        return outcome;
+    }
+
+    if (shouldCancel && shouldCancel()) {
+        outcome.error = "Export cancelled";
         tempRoot.deleteRecursively();
         return outcome;
     }
@@ -341,15 +407,20 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
 ExportOutcome ExportController::exportStems(const juce::File& folder,
                                             const ExportSettings& settings,
                                             const std::function<void(float)>& progress,
-                                            const std::function<bool()>&)
+                                            const std::function<bool()>& shouldCancel)
 {
     ExportOutcome outcome;
+    if (shouldCancel && shouldCancel()) {
+        outcome.error = "Export cancelled";
+        return outcome;
+    }
+
     if (!folder.createDirectory().wasOk() && !folder.isDirectory()) {
         outcome.error = "Could not create the stems folder";
         return outcome;
     }
 
-    const auto range = resolveRange(settings.range);
+    const auto range = resolveRange(settings);
     const auto audioTracks = te::getAudioTracks(edit);
     if (audioTracks.isEmpty()) {
         outcome.error = "No tracks to export";
@@ -360,19 +431,32 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
                               .getChildFile("KantusStems_" + juce::String(juce::Time::currentTimeMillis()));
     tempRoot.createDirectory();
 
+    const int totalTracks = audioTracks.size();
     int index = 0;
     int exported = 0;
     for (auto* track : audioTracks) {
+        if (shouldCancel && shouldCancel()) {
+            outcome.error = "Export cancelled";
+            tempRoot.deleteRecursively();
+            return outcome;
+        }
+
         if (track == nullptr || track->getClips().isEmpty()) {
             ++index;
+            if (progress)
+                progress(static_cast<float>(index) / static_cast<float>(totalTracks));
             continue;
         }
 
         const auto tempWav = tempRoot.getChildFile("stem_" + juce::String(index) + ".wav");
         juce::String error;
+        const auto stemProgress = [&progress, index, totalTracks](float p) {
+            if (progress)
+                progress((static_cast<float>(index) + p * 0.8f) / static_cast<float>(totalTracks));
+        };
         if (!renderRange(range, { track }, false,
                          settings.sampleRate > 7000.0 ? settings.sampleRate : kFallbackSampleRate,
-                         tempWav, &error)) {
+                         tempWav, &error, stemProgress, shouldCancel)) {
             outcome.error = error;
             tempRoot.deleteRecursively();
             return outcome;

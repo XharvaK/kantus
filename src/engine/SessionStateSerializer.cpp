@@ -6,6 +6,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
+#include "engine/FreezeController.h"
 #include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -286,6 +287,7 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
     juce::Array<juce::var> trackOrder;
 
     const auto audioTracks = te::getAudioTracks(edit);
+    FreezeController freezeController(const_cast<te::Edit&>(edit));
     for (int trackIdx = 0; trackIdx < audioTracks.size(); ++trackIdx) {
         auto* track = audioTracks.getUnchecked(trackIdx);
         if (track == nullptr)
@@ -312,6 +314,9 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         trackObj->setProperty("inputRoutes", inputRoutesArr);
         trackObj->setProperty("muted", track->isMuted(false));
         trackObj->setProperty("soloed", track->isSolo(false));
+        const bool frozen = FreezeController::isFrozen(*track);
+        trackObj->setProperty("frozen", frozen);
+        trackObj->setProperty("freezeStale", frozen && freezeController.isStale(*track));
 
         if (auto* vol = track->pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>()) {
             trackObj->setProperty("volumeDb", static_cast<double>(vol->getVolumeDb()));

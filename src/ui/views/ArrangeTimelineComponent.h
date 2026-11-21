@@ -109,6 +109,10 @@ public:
     bool beginInlineRenameSelectedTrack();
     bool isInlineRenameActive() const noexcept { return renameEditor != nullptr; }
 
+    static bool isSupportedAudioDropExtension(const juce::String& ext);
+    static bool isSupportedMidiDropExtension(const juce::String& ext);
+    static bool isSupportedDropExtension(const juce::String& ext);
+
     /** Drops audio or MIDI files at a point in this component, creating tracks when the target does not fit.
         Returns the number of files accepted. */
     int handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis);
@@ -316,6 +320,8 @@ private:
     void showClipContextMenu(te::Clip& clip, juce::Point<int> screenPos);
     void showEmptyTimelineContextMenu(te::AudioTrack* track, double clickBeat, juce::Point<int> screenPos);
     void showRulerContextMenu(juce::Point<int> screenPos);
+    void showMarkerLaneContextMenu(te::MarkerClip* hitMarker, double snappedBeat, juce::Point<int> screenPos);
+    te::MarkerClip* findMarkerClipAt(juce::Point<int> pos, const DisplayRow& row) const;
     void insertBlankMidiRegionOnTrack(te::AudioTrack& track, double startBeat);
     void launchImportAudioChooser(te::EditItemID targetTrackId, double insertBeat);
 

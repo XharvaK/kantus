@@ -38,12 +38,13 @@ const juce::Identifier ProjectController::kEndBeatProp { "endBeat" };
 const juce::Identifier ProjectController::kTakeIndexProp { "takeIndex" };
 const juce::Identifier ProjectController::kTakeCompClipProp { "kantusTakeCompClip" };
 const juce::Identifier ProjectController::kTakeFolderIdProp { "kantusTakeFolderId" };
-const juce::Identifier ProjectController::kRecordSettingsNode { "KANTUS_RECORD_SETTINGS" };
+const juce::Identifier ProjectController::kRecordSettingsNode { "kantusRecordSettings" };
 const juce::Identifier ProjectController::kOverlapAudioProp { "overlapAudio" };
 const juce::Identifier ProjectController::kOverlapMidiProp { "overlapMidi" };
 
 namespace {
 
+const juce::Identifier kLegacyRecordSettingsNode { "KANTUS_RECORD_SETTINGS" };
 constexpr double kBeatEpsilon = 1.0e-4;
 constexpr double kSplitEdgeMarginSec = 1.0e-3;
 constexpr double kDefaultFallbackSampleRate = 48000.0;
@@ -2990,12 +2991,15 @@ ProjectController::OverlapRecordingMode ProjectController::getOverlapAudioMode()
     if (edit == nullptr)
         return OverlapRecordingMode::takeFolder;
 
-    const auto settings = edit->state.getChildWithName(kRecordSettingsNode);
-    if (!settings.isValid())
-        return OverlapRecordingMode::takeFolder;
+    if (const auto settings = edit->state.getChildWithName(kRecordSettingsNode); settings.isValid()) {
+        if (const auto parsed = overlapModeFromString(settings.getProperty(kOverlapAudioProp).toString()))
+            return *parsed;
+    }
 
-    if (const auto parsed = overlapModeFromString(settings.getProperty(kOverlapAudioProp).toString()))
-        return *parsed;
+    if (const auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
+        if (const auto parsed = overlapModeFromString(legacy.getProperty(kOverlapAudioProp).toString()))
+            return *parsed;
+    }
 
     return OverlapRecordingMode::takeFolder;
 }
@@ -3006,6 +3010,15 @@ bool ProjectController::setOverlapAudioMode(OverlapRecordingMode mode)
         return false;
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
+    if (auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
+        for (int i = 0; i < legacy.getNumProperties(); ++i) {
+            const auto propName = legacy.getPropertyName(i);
+            if (!settings.hasProperty(propName))
+                settings.setProperty(propName, legacy.getProperty(propName), nullptr);
+        }
+        edit->state.removeChild(legacy, nullptr);
+    }
+
     settings.setProperty(kOverlapAudioProp, overlapModeToString(mode), nullptr);
     if (durableStateChangeCallback)
         durableStateChangeCallback();
@@ -3017,12 +3030,15 @@ ProjectController::OverlapRecordingMode ProjectController::getOverlapMidiMode() 
     if (edit == nullptr)
         return OverlapRecordingMode::takeFolder;
 
-    const auto settings = edit->state.getChildWithName(kRecordSettingsNode);
-    if (!settings.isValid())
-        return OverlapRecordingMode::takeFolder;
+    if (const auto settings = edit->state.getChildWithName(kRecordSettingsNode); settings.isValid()) {
+        if (const auto parsed = overlapModeFromString(settings.getProperty(kOverlapMidiProp).toString()))
+            return *parsed;
+    }
 
-    if (const auto parsed = overlapModeFromString(settings.getProperty(kOverlapMidiProp).toString()))
-        return *parsed;
+    if (const auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
+        if (const auto parsed = overlapModeFromString(legacy.getProperty(kOverlapMidiProp).toString()))
+            return *parsed;
+    }
 
     return OverlapRecordingMode::takeFolder;
 }
@@ -3033,6 +3049,15 @@ bool ProjectController::setOverlapMidiMode(OverlapRecordingMode mode)
         return false;
 
     auto settings = edit->state.getOrCreateChildWithName(kRecordSettingsNode, nullptr);
+    if (auto legacy = edit->state.getChildWithName(kLegacyRecordSettingsNode); legacy.isValid()) {
+        for (int i = 0; i < legacy.getNumProperties(); ++i) {
+            const auto propName = legacy.getPropertyName(i);
+            if (!settings.hasProperty(propName))
+                settings.setProperty(propName, legacy.getProperty(propName), nullptr);
+        }
+        edit->state.removeChild(legacy, nullptr);
+    }
+
     settings.setProperty(kOverlapMidiProp, overlapModeToString(mode), nullptr);
     if (durableStateChangeCallback)
         durableStateChangeCallback();

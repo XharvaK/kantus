@@ -4,6 +4,8 @@
 #include <juce_events/juce_events.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "engine/PluginScanWorker.h"
+
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -111,6 +113,10 @@ private:
 
     juce::File activeCacheFile() const;
     juce::File activeSettingsFile() const;
+    PluginScanWorker::Blacklist loadBlacklistFromDisk() const;
+    void saveBlacklistToDisk(const PluginScanWorker::Blacklist& blacklist) const;
+    bool isDescriptionBlacklistedLocked(const juce::PluginDescription& description) const;
+    void purgeBlacklistedEntriesLocked();
     void loadCacheFromDisk();
     void saveCacheToDisk(const juce::KnownPluginList& listToSave) const;
     void syncDescriptionsToEngine(const juce::Array<juce::PluginDescription>& descriptions);
@@ -125,6 +131,7 @@ private:
 
     mutable juce::CriticalSection listLock;
     juce::KnownPluginList cachedPluginList;
+    PluginScanWorker::Blacklist activeBlacklist;
 
     std::atomic<bool> scanning { false };
     std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
