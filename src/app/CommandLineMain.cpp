@@ -95,7 +95,7 @@ int emitUsageError(AudioSession& session, const juce::String& message, bool json
     CommandResult result;
     result.status = "rejected";
     result.stateClass = "document";
-    result.revision = session.getStateRevision();
+    result.revision = session.getDocumentRevision();
     fillDepth(session, result);
     result.errorCode = "rejected.bad_args";
     result.errorMessage = message;
@@ -439,7 +439,7 @@ int runCommandLine(AudioSession& session, const juce::StringArray& args)
                     result.status = "rejected";
                     result.stateClass = "document";
                     result.requestId = requestId;
-                    result.revision = session.getStateRevision();
+                    result.revision = session.getDocumentRevision();
                     fillDepth(session, result);
                     result.errorCode = "rejected.bad_args";
                     result.errorMessage = "Invalid JSON arguments: "

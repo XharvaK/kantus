@@ -326,6 +326,17 @@ void AudioSession::cancelAllBackgroundWork()
     MessageThreadRenderStatus::releaseOrphans();
 }
 
+void AudioSession::flushPendingDocumentChanges()
+{
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+    if (edit == nullptr || messageManager == nullptr || ! messageManager->isThisTheMessageThread())
+        return;
+
+    // The undo listener runs from this call, so changeListenerCallback has bumped the revision on return.
+    edit->getUndoManager().dispatchPendingMessages();
+}
+
 void AudioSession::notifySessionMutated()
 {
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
@@ -416,6 +427,7 @@ void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
         return;
 
     lastUndoSignature = signature;
+    documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([](Listener& l) { l.onSessionMutated(); });
 }
@@ -748,6 +760,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     applyRecordingOverlapPolicyToDevices();
 
+    documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([this](Listener& l) { l.onEditReplaced(*edit); });
 }

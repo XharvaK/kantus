@@ -211,7 +211,7 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
 
     auto root = std::make_unique<juce::DynamicObject>();
     root->setProperty("schemaVersion", 2);
-    root->setProperty("stateRevision", static_cast<juce::int64>(session.getStateRevision()));
+    root->setProperty("stateRevision", static_cast<juce::int64>(session.getDocumentRevision()));
     root->setProperty("transport", juce::var(transportObj.release()));
     root->setProperty("tempoMap", serializeTempoMap(edit));
     root->setProperty("record", juce::var(recordObj.release()));

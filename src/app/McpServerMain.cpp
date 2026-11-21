@@ -273,7 +273,7 @@ juce::var sessionErrorEnvelope(AudioSession& session,
     result.requestId = requestId;
     result.status = "rejected";
     result.stateClass = stateClass;
-    result.revision = session.getStateRevision();
+    result.revision = session.getDocumentRevision();
     result.undoDepth = edit.getUndoManager().getUndoDescriptions().size();
     result.redoDepth = edit.getUndoManager().getRedoDescriptions().size();
     result.errorCode = code;

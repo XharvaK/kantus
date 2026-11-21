@@ -64,7 +64,19 @@ public:
     void addListener(Listener* listener);
     void removeListener(Listener* listener);
     void notifySessionMutated();
+    /** Bumped by every session mutation (UI refresh, runtime and document). Transport events follow it. */
     std::uint64_t getStateRevision() const noexcept { return stateRevision.load(std::memory_order_acquire); }
+
+    /** Revision of the document: one bump per undo step and per document change made without one.
+        Commands stamp it on every result and check expectedRevision against it. */
+    std::uint64_t getDocumentRevision() const noexcept { return documentRevision.load(std::memory_order_acquire); }
+
+    /** Bumps the document revision for a document change that made no undo step. Message thread only. */
+    void bumpDocumentRevision() noexcept { documentRevision.fetch_add(1, std::memory_order_acq_rel); }
+
+    /** Delivers pending undo-history notifications now, so getDocumentRevision() includes the last
+        undoable change. Does nothing off the message thread. */
+    void flushPendingDocumentChanges();
 
     te::Engine& getEngine() noexcept { return *engine; }
     te::Edit& getEdit() noexcept { return *edit; }
@@ -345,6 +357,7 @@ private:
     juce::CriticalSection backgroundWorkLock;
     juce::Array<BackgroundWork*> backgroundWork;
     std::atomic<std::uint64_t> stateRevision { 1 };
+    std::atomic<std::uint64_t> documentRevision { 1 };
 
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;

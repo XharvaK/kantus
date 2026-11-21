@@ -39,6 +39,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <map>
 #include <memory>
@@ -51,6 +52,40 @@ namespace kantus {
 
 namespace te = tracktion;
 
+namespace {
+
+// Folds "." and ".." segments out of an absolute path. Returns false when ".." would climb
+// above the drive or the top folder, so the caller rejects the path instead of guessing.
+bool foldDotSegments(const juce::String& absolutePath, juce::String& folded)
+{
+    const bool unixRoot = absolutePath.startsWithChar('/');
+    const auto tokens = juce::StringArray::fromTokens(absolutePath, "/\\", "");
+    juce::StringArray kept;
+
+    for (const auto& token : tokens)
+    {
+        if (token.isEmpty() || token == ".")
+            continue;
+
+        if (token == "..")
+        {
+            if (kept.size() <= 1)
+                return false;
+
+            kept.remove(kept.size() - 1);
+            continue;
+        }
+
+        kept.add(token);
+    }
+
+    const auto separator = unixRoot ? juce::String("/") : juce::String("\\");
+    folded = (unixRoot ? separator : juce::String()) + kept.joinIntoString(separator);
+    return true;
+}
+
+} // namespace
+
 juce::File getAgentOutputRoot()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
@@ -60,10 +95,27 @@ juce::File getAgentOutputRoot()
 
 bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved)
 {
-    // Not confined yet: relative paths follow the working directory, as ui.screenshot does today.
-    resolved = juce::File::isAbsolutePath(pathText)
-                   ? juce::File(pathText)
-                   : juce::File::getCurrentWorkingDirectory().getChildFile(pathText);
+    const auto root = getAgentOutputRoot();
+    const auto joined = juce::File::isAbsolutePath(pathText)
+                            ? pathText
+                            : root.getFullPathName() + juce::File::getSeparatorString() + pathText;
+
+    juce::String folded;
+
+    // A UNC or otherwise unusual path folds to something that is not absolute: reject it.
+    if (! foldDotSegments(joined, folded) || ! juce::File::isAbsolutePath(folded))
+        return false;
+
+    const juce::File candidate(folded);
+    const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory);
+
+    const bool insideRoot = candidate == root || candidate.isAChildOf(root);
+    const bool insideTemp = candidate == tempRoot || candidate.isAChildOf(tempRoot);
+
+    if (! insideRoot && ! insideTemp)
+        return false;
+
+    resolved = candidate;
     return true;
 }
 
@@ -625,6 +677,32 @@ CommandResult badArgsResult(const juce::String& message, const juce::String& pat
     }
 
     return result;
+}
+
+CommandResult outsideAgentOutputResult(const juce::String& op, const char* path)
+{
+    return badArgsResult(op + " writes only inside " + getAgentOutputRoot().getFullPathName()
+                             + " or the temp folder",
+                         path);
+}
+
+// Flushes the undo notifications of a change that ran since revisionBefore, then bumps the
+// document revision once when that change made no undo step. Message thread only.
+void settleDocumentRevision(AudioSession& session, std::uint64_t revisionBefore)
+{
+    session.flushPendingDocumentChanges();
+
+    if (session.getDocumentRevision() == revisionBefore)
+        session.bumpDocumentRevision();
+}
+
+// Errors that describe a moment rather than the request. A retry must run again, so they are never replayed.
+bool isTransientErrorCode(const juce::String& code)
+{
+    return code == "rejected.stale_revision"
+           || code == "rejected.busy"
+           || code == "rejected.permission_denied"
+           || code == "rejected.timeout";
 }
 
 CommandResult controllerRejection(const juce::String& code, const juce::String& message)
@@ -3117,10 +3195,17 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
 
     const auto folderText = argValue(args, "outputFolder").toString();
 
-    options.outputFolder = folderText.isNotEmpty()
-                               ? juce::File(folderText)
-                               : juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                     .getChildFile("KantusEvidence");
+    if (folderText.isNotEmpty())
+    {
+        if (! resolveAgentOutputPath(folderText, options.outputFolder))
+            return outsideAgentOutputResult("analysis.renderEvidence", "outputFolder");
+    }
+    else
+    {
+        options.outputFolder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("KantusEvidence");
+    }
+
     options.prefix = hasArg(args, "prefix") ? argValue(args, "prefix").toString()
                                             : juce::String("evidence");
     options.includeSpectrogram = ! hasArg(args, "includeSpectrogram")
@@ -3208,11 +3293,8 @@ CommandResult handleUiScreenshot(CommandService& service, const juce::var& args)
         file = juce::File::getSpecialLocation(juce::File::tempDirectory)
                    .getChildFile("KantusScreenshot_" + juce::String(juce::Time::currentTimeMillis())
                                  + ".png");
-    } else {
-        file = juce::File(pathText);
-
-        if (! juce::File::isAbsolutePath(pathText))
-            file = juce::File::getCurrentWorkingDirectory().getChildFile(pathText);
+    } else if (! resolveAgentOutputPath(pathText, file)) {
+        return outsideAgentOutputResult("ui.screenshot", "path");
     }
 
     file.getParentDirectory().createDirectory();
@@ -3580,6 +3662,11 @@ bool mergeStateTree(juce::ValueTree target,
 
 CommandResult handleSessionCommit(CommandService& service, const juce::var& args)
 {
+    // The whole Edit tree is merged, so the caller must prove it checked the tree out.
+    if (! service.getCallExpectedRevision().has_value())
+        return badArgsResult("session.commit requires expectedRevision from session.checkout",
+                             "expectedRevision");
+
     const auto xmlText = argValue(args, "xml").toString();
 
     if (xmlText.isEmpty())
@@ -3596,13 +3683,16 @@ CommandResult handleSessionCommit(CommandService& service, const juce::var& args
     if (! incoming.isValid() || ! incoming.hasType("EDIT"))
         return rejectedResult("rejected.bad_xml", "The XML could not be read as an Edit state.");
 
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
     auto& undoManager = edit.getUndoManager();
+    const auto revisionBefore = service.getRevision();
     undoManager.beginNewTransaction("Session Commit");
     mergeStateTree(edit.state, incoming, undoManager);
+    settleDocumentRevision(session, revisionBefore);
 
     auto readback = makeObject();
-    setProp(readback, "revision", static_cast<juce::int64>(service.getRevision() + 1));
+    setProp(readback, "revision", static_cast<juce::int64>(service.getRevision()));
     setProp(readback, "undoDepth", undoDepthOf(edit));
     setProp(readback, "xmlBytes", static_cast<int>(xmlText.getNumBytesAsUTF8()));
 
@@ -5407,6 +5497,8 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
     undoManager.beginNewTransaction(label);
 
     undo::BatchScope batchScope;
+    auto& session = service.getSession();
+    const auto batchRevisionBefore = service.getRevision();
     auto results = makeArray();
     CommandResult result;
 
@@ -5448,6 +5540,8 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
         setProp(entry, "readback", stepResult.readback);
         addToArray(results, entry);
     }
+
+    settleDocumentRevision(session, batchRevisionBefore);
 
     result.status = "applied_verified";
 
@@ -5520,13 +5614,22 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         MessageThreadRenderStatus::releaseOrphans();
     }
 
+    // A stored result remembers the op it answered, so a reused requestId cannot replay another op.
+    struct StoredResult {
+        juce::String op;
+        CommandResult result;
+    };
+
+    static constexpr std::size_t maxIdempotentEntries = 512;
+
     juce::CriticalSection lock;
     std::map<juce::String, std::shared_ptr<RenderJob>> jobs;
-    std::map<juce::String, CommandResult> idempotentResults;
+    std::map<juce::String, StoredResult> idempotentResults;
+    std::deque<juce::String> idempotentOrder; // insertion order, oldest first
     std::atomic<bool> lastCallOffMessageThread { false };
     bool dryRunCall = false;
     bool confirmedCall = false;
-    std::uint64_t revision = 1;
+    std::optional<std::uint64_t> callExpectedRevision;
     int nextJobNumber = 1;
 };
 
@@ -5538,7 +5641,6 @@ CommandService::CommandService(AudioSession& sessionToDrive)
     : impl(std::make_unique<Impl>()),
       session(sessionToDrive)
 {
-    impl->revision = session.getStateRevision();
     session.addBackgroundWork(impl.get());
 }
 
@@ -6973,22 +7075,60 @@ CommandResult CommandService::execute(const juce::String& id,
     impl->lastCallOffMessageThread.store(! onMessageThread, std::memory_order_release);
     impl->dryRunCall = dryRun;
     impl->confirmedCall = confirmed;
+    impl->callExpectedRevision = expectedRevision;
 
     if (requestId.isNotEmpty())
     {
-        const juce::ScopedLock lockGuard(impl->lock);
-        const auto stored = impl->idempotentResults.find(requestId);
+        juce::String storedOp;
+        std::optional<CommandResult> stored;
 
-        if (stored != impl->idempotentResults.end())
-            return stored->second;
+        {
+            const juce::ScopedLock lockGuard(impl->lock);
+            const auto found = impl->idempotentResults.find(requestId);
+
+            if (found != impl->idempotentResults.end())
+            {
+                storedOp = found->second.op;
+                stored = found->second.result;
+            }
+        }
+
+        if (stored.has_value())
+        {
+            if (storedOp == id)
+                return *stored;
+
+            auto result = rejectedResult("rejected.bad_args",
+                                         "requestId was already used for " + storedOp);
+            const auto* reusedSpec = findSpec(id);
+            result.requestId = requestId;
+            result.stateClass = reusedSpec != nullptr ? reusedSpec->stateClass : juce::String("document");
+            result.revision = currentRevision();
+            result.undoDepth = undoDepthOf(session.getEdit());
+            result.redoDepth = redoDepthOf(session.getEdit());
+            return result;
+        }
     }
 
-    auto remember = [this, &requestId, dryRun](const CommandResult& result) {
-        if (requestId.isEmpty() || dryRun || result.status == "needs_confirmation")
+    auto remember = [this, &requestId, &id, dryRun](const CommandResult& result) {
+        if (requestId.isEmpty() || dryRun || result.status == "needs_confirmation"
+            || isTransientErrorCode(result.errorCode))
             return;
 
         const juce::ScopedLock lockGuard(impl->lock);
-        impl->idempotentResults[requestId] = result;
+
+        if (impl->idempotentResults.find(requestId) == impl->idempotentResults.end())
+        {
+            impl->idempotentOrder.push_back(requestId);
+
+            while (impl->idempotentOrder.size() > Impl::maxIdempotentEntries)
+            {
+                impl->idempotentResults.erase(impl->idempotentOrder.front());
+                impl->idempotentOrder.pop_front();
+            }
+        }
+
+        impl->idempotentResults[requestId] = { id, result };
     };
 
     auto finishEnvelope = [this, &requestId](CommandResult& result, const juce::String& stateClass) {
@@ -7089,6 +7229,13 @@ CommandResult CommandService::execute(const juce::String& id,
         return result;
     }
 
+    // A document change is one undo step (its notification is flushed below) or, when it made
+    // none, one explicit bump. Batches settle once for the whole batch, so inner ops skip this.
+    const bool settlesDocument = spec->stateClass == "document"
+                                 && spec->safetyClass != "read"
+                                 && ! dryRun
+                                 && ! undo::isBatchActive();
+
     CommandResult result;
 
     try
@@ -7108,12 +7255,9 @@ CommandResult CommandService::execute(const juce::String& id,
     if (result.status.isEmpty())
         result.status = "applied";
 
-    if (spec->stateClass == "document"
-        && spec->safetyClass != "read"
-        && ! dryRun
-        && ! undo::isBatchActive()
+    if (settlesDocument
         && (result.status == "applied" || result.status == "applied_verified"))
-        noteDocumentMutation();
+        settleDocumentRevision(session, revisionNow);
 
     finishEnvelope(result, spec->stateClass);
     remember(result);
@@ -7203,22 +7347,16 @@ std::uint64_t CommandService::getRevision() const
     return currentRevision();
 }
 
-std::uint64_t CommandService::currentRevision() const
+std::optional<std::uint64_t> CommandService::getCallExpectedRevision() const
 {
-    const auto liveRevision = session.getStateRevision();
-    const juce::ScopedLock lockGuard(impl->lock);
-
-    if (liveRevision > impl->revision)
-        impl->revision = liveRevision;
-
-    return impl->revision;
+    return impl->callExpectedRevision;
 }
 
-void CommandService::noteDocumentMutation()
+std::uint64_t CommandService::currentRevision() const
 {
-    const auto liveRevision = session.getStateRevision();
-    const juce::ScopedLock lockGuard(impl->lock);
-    impl->revision = std::max(impl->revision + 1, liveRevision);
+    // The document revision lives in the session, so /command and /mcp agree.
+    session.flushPendingDocumentChanges();
+    return session.getDocumentRevision();
 }
 
 bool CommandService::hasRunningRender() const
