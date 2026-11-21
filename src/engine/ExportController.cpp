@@ -489,8 +489,10 @@ bool ExportController::renderRange(const te::TimeRange& range,
 
     const te::Edit::ScopedRenderStatus scopedRender(edit, true);
 
-    // Clip region automation is evaluated by the offline graph from the clips' own
-    // automation curves, so rendering never writes to the Edit.
+    // The offline graph evaluates clip region automation from the clips' own curves, so this
+    // worker never changes the Edit's model. Tracktion still mirrors each automated parameter's
+    // current value into its plugin property on the message thread, with no undo record, as it
+    // does during playback. The parameter's base value is not touched.
     te::Renderer::Parameters params(edit);
     params.destFile = destination;
     params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();

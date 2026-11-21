@@ -211,6 +211,97 @@ bool hasWarningCode(const CommandResult& result, const juce::String& code)
     return false;
 }
 
+/** Removes the attached volume and pan properties from every volume plugin in the tree, recursively. */
+void stripAttachedVolumeAndPan(juce::ValueTree tree)
+{
+    for (int i = 0; i < tree.getNumChildren(); ++i) {
+        auto child = tree.getChild(i);
+
+        if (child.hasType(te::IDs::PLUGIN)
+            && child.getProperty(te::IDs::type).toString() == te::VolumeAndPanPlugin::xmlTypeName) {
+            child.removeProperty(te::IDs::volume, nullptr);
+            child.removeProperty(te::IDs::pan, nullptr);
+        }
+
+        stripAttachedVolumeAndPan(child);
+    }
+}
+
+/**
+ * The Edit's XML with the change timestamp and the attached volume and pan values removed.
+ * Tracktion mirrors an automated parameter into those values on the message thread during
+ * any playback, so they are excluded from comparisons of the model's real state.
+ */
+juce::String normalisedEditXml(te::Edit& edit)
+{
+    auto copy = edit.state.createCopy();
+    copy.removeProperty(te::IDs::lastSignificantChange, nullptr);
+    stripAttachedVolumeAndPan(copy);
+    return copy.toXmlString();
+}
+
+/**
+ * Pumps the message loop until the whole Edit XML, mirrored parameter values included, has
+ * stopped changing, so the asynchronous work left by setup or by a render has finished
+ * before a snapshot is taken.
+ */
+void settleMessageThread(te::Edit& edit)
+{
+    constexpr juce::uint32 kMinimumMs = 300;
+    constexpr juce::uint32 kMaximumMs = 3000;
+    const auto start = juce::Time::getMillisecondCounter();
+    auto previous = edit.state.toXmlString();
+    int unchangedPumps = 0;
+
+    for (;;) {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+
+        const auto current = edit.state.toXmlString();
+        const auto elapsed = juce::Time::getMillisecondCounter() - start;
+        unchangedPumps = current == previous ? unchangedPumps + 1 : 0;
+        previous = current;
+
+        if (elapsed >= kMaximumMs || (unchangedPumps >= 2 && elapsed >= kMinimumMs))
+            break;
+    }
+}
+
+/** Counts Edit model callbacks that arrive on any thread other than the message thread. */
+struct OffThreadEditWriteCounter : juce::ValueTree::Listener {
+    void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&) override
+    {
+        countIfOffThread();
+    }
+
+    void valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&) override
+    {
+        countIfOffThread();
+    }
+
+    void valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int) override
+    {
+        countIfOffThread();
+    }
+
+    void valueTreeChildOrderChanged(juce::ValueTree&, int, int) override
+    {
+        countIfOffThread();
+    }
+
+    void valueTreeParentChanged(juce::ValueTree&) override
+    {
+        countIfOffThread();
+    }
+
+    void countIfOffThread()
+    {
+        if (! juce::MessageManager::getInstance()->isThisTheMessageThread())
+            count.fetch_add(1);
+    }
+
+    std::atomic<int> count { 0 };
+};
+
 } // namespace
 
 void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
@@ -569,8 +660,13 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase4_RegionAutomationUndoNeverTouchesUserPoints", ok);
     }
 
-    // 4G. Bouncing with region automation leaves the Edit untouched and the render
-    // still obeys the region. The bounce runs on a worker thread like the app does.
+    // 4G. Bouncing with region automation leaves the Edit model untouched and the render
+    // still obeys the region. The bounce runs on a worker thread like the app does, and
+    // the contract checked here is that the worker never writes the Edit's ValueTree, the
+    // render adds no undo actions, the clip and its automation curves are unchanged, and
+    // the volume parameter ends at its base value. Tracktion mirrors an automated value
+    // into the volume plugin's property on the message thread with no undo record, as it
+    // does during any playback, so that mirror is excluded from the whole-Edit compare.
     {
         auto bounceEdit = te::Edit::createSingleTrackEdit(session.getEngine());
         bounceEdit->getUndoManager().clearUndoHistory();
@@ -605,7 +701,12 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                 AutomationController::setRegionPoints(*clip, volume->volParam->paramID, region,
                                                       "Set Region Volume");
 
-                const auto before = bounceEdit->state.toXmlString();
+                // Setup leaves asynchronous message work pending, so let it finish first.
+                settleMessageThread(*bounceEdit);
+                const auto before = normalisedEditXml(*bounceEdit);
+                const auto clipBefore = clip->state.toXmlString();
+                const float valueBefore = volume->volParam->getCurrentValue();
+
                 ExportController exporter(*bounceEdit);
                 ExportSettings settings;
                 settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
@@ -613,6 +714,11 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                 settings.format = ExportSettings::Format::wav;
                 settings.bitDepth = 24;
                 const auto output = tempDir.getChildFile("bounce_region.wav");
+
+                OffThreadEditWriteCounter offThreadCounter;
+                bounceEdit->state.addListener(&offThreadCounter);
+                bounceEdit->getUndoManager().beginNewTransaction();
+                const auto undoBefore = bounceEdit->getUndoManager().getUndoDescriptions();
 
                 ExportOutcome outcome;
                 std::atomic<bool> finished { false };
@@ -628,7 +734,19 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
 
                 worker.join();
 
-                const bool unchanged = bounceEdit->state.toXmlString() == before;
+                // The render's own message-thread mirroring finishes during this settle.
+                settleMessageThread(*bounceEdit);
+                bounceEdit->state.removeListener(&offThreadCounter);
+
+                const int offThreadWrites = offThreadCounter.count.load();
+                const bool normalisedUnchanged = normalisedEditXml(*bounceEdit) == before;
+                const bool clipUnchanged = clip->state.toXmlString() == clipBefore;
+                const bool undoUnchanged
+                    = bounceEdit->getUndoManager().getUndoDescriptions() == undoBefore
+                      && bounceEdit->getUndoManager().getNumActionsInCurrentTransaction() == 0;
+                const float valueAfter = volume->volParam->getCurrentValue();
+                const bool valueRestored = std::abs(valueAfter - valueBefore) < 1.0e-5f;
+
                 juce::AudioFormatManager formats;
                 formats.registerBasicFormats();
                 std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(output));
@@ -645,7 +763,41 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
 
                 // A 0.2 peak tone reads about 0.1 to 0.14 RMS depending on the pan law, so
                 // the loud bound stays well under that while silence must be near zero.
-                ok = outcome.success && unchanged && firstRms > 0.05 && secondRms < 0.01;
+                ok = outcome.success && offThreadWrites == 0 && normalisedUnchanged && clipUnchanged
+                     && undoUnchanged && valueRestored && firstRms > 0.05 && secondRms < 0.01;
+
+                // Each failed part is logged with every number, so a failure on another
+                // machine can be read from the log alone.
+                const juce::String numbers = " (offThreadWrites=" + juce::String(offThreadWrites)
+                                             + ", valueBefore=" + juce::String(static_cast<double>(valueBefore))
+                                             + ", valueAfter=" + juce::String(static_cast<double>(valueAfter))
+                                             + ", firstRms=" + juce::String(firstRms)
+                                             + ", secondRms=" + juce::String(secondRms) + ")";
+                const juce::String logPrefix = "Phase4_RegionAutomationBounceLeavesEditUntouched: ";
+
+                if (! outcome.success)
+                    juce::Logger::writeToLog(logPrefix + "export failed: " + outcome.error + numbers);
+
+                if (offThreadWrites != 0)
+                    juce::Logger::writeToLog(logPrefix + "the worker wrote to the Edit off the message thread" + numbers);
+
+                if (! normalisedUnchanged)
+                    juce::Logger::writeToLog(logPrefix + "the normalised Edit XML changed" + numbers);
+
+                if (! clipUnchanged)
+                    juce::Logger::writeToLog(logPrefix + "the clip state or its automation curves changed" + numbers);
+
+                if (! undoUnchanged)
+                    juce::Logger::writeToLog(logPrefix + "the render added undo actions" + numbers);
+
+                if (! valueRestored)
+                    juce::Logger::writeToLog(logPrefix + "the volume parameter did not return to its base value" + numbers);
+
+                if (! (firstRms > 0.05))
+                    juce::Logger::writeToLog(logPrefix + "the region's loud half was too quiet" + numbers);
+
+                if (! (secondRms < 0.01))
+                    juce::Logger::writeToLog(logPrefix + "the region's silent half was too loud" + numbers);
             }
         }
 
