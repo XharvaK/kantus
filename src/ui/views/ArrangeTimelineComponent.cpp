@@ -2,6 +2,7 @@
 
 #include "engine/CycleController.h"
 #include "engine/ExportController.h"
+#include "engine/FlexController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
@@ -2002,6 +2003,10 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     const bool isLooping = clip.isLooping();
     const bool isMuted = clip.isMuted();
 
+    auto* waveClip = dynamic_cast<te::WaveAudioClip*>(&clip);
+    const auto flexMode = waveClip != nullptr ? FlexController::getMode(*waveClip)
+                                              : FlexController::Mode::off;
+
     // Check if >= 2 MIDI clips on same track are selected for Join
     int midiCountOnSameTrack = 0;
     te::Track* firstMidiTrack = nullptr;
@@ -2029,6 +2034,19 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addItem(10, "Set Cycle to Region (U)");
     if (isMidi)
         menu.addItem(11, "Open in Piano Roll");
+
+    juce::PopupMenu flexMenu;
+    flexMenu.addItem(20, "Off", waveClip != nullptr, flexMode == FlexController::Mode::off);
+    flexMenu.addItem(21, "Monophonic", waveClip != nullptr,
+                     flexMode == FlexController::Mode::monophonic);
+    flexMenu.addItem(22, "Polyphonic", waveClip != nullptr,
+                     flexMode == FlexController::Mode::polyphonic);
+    flexMenu.addItem(23, "Slicing", waveClip != nullptr,
+                     flexMode == FlexController::Mode::slicing);
+    flexMenu.addItem(24, "Speed", waveClip != nullptr,
+                     flexMode == FlexController::Mode::speed);
+    menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
+
     menu.addSeparator();
     menu.addItem(12, "Delete (Del)");
 
@@ -2058,6 +2076,21 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 break;
             }
             case 12: self.deleteSelection(); break;
+            case 20:
+            case 21:
+            case 22:
+            case 23:
+            case 24: {
+                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
+                    if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
+                        FlexController::setMode(*targetWave,
+                                                static_cast<FlexController::Mode>(result - 20));
+                        self.refreshFromEdit();
+                        self.repaint();
+                    }
+                }
+                break;
+            }
             default: break;
         }
     });

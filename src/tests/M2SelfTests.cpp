@@ -1069,6 +1069,22 @@ void runM2SelfTests(AudioSession& session,
         check("Flex_ModeTransientsAndQuantize",
               wave != nullptr && modeOk && transients.size() >= 2 && markers >= 2);
         check("Flex_FollowsTempo", tempoFollows);
+
+        // A clip that starts at bar 2 must still produce clip-local markers.
+        auto* clip2 = track != nullptr ? controller.importAudioFile(*track, wav, 4.0) : nullptr;
+        auto* wave2 = dynamic_cast<te::WaveAudioClip*>(clip2);
+        int markers2 = 0;
+        bool markersLocal = true;
+        if (wave2 != nullptr) {
+            markers2 = FlexController::quantize(*wave2, 1.0, false, 0.0);
+            const double clipLength = wave2->getPosition().getLength().inSeconds();
+
+            for (const auto& marker : FlexController::getMarkers(*wave2))
+                if (marker.warpSeconds < -0.01 || marker.warpSeconds > clipLength + 0.5)
+                    markersLocal = false;
+        }
+
+        check("Flex_MarkersAreClipLocal", wave2 != nullptr && markers2 >= 2 && markersLocal);
     }
 
     // M3d: chord track groundwork.

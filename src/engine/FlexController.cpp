@@ -40,7 +40,7 @@ double swingOffset(double beat, double swing, bool triplet)
     const double position = beat / subdivision;
     const double fraction = position - std::floor(position);
     if (fraction < 0.5)
-        return 0.0;
+        return beat;
     return beat + swing * subdivision * 0.5;
 }
 
@@ -263,21 +263,33 @@ int FlexController::quantize(te::WaveAudioClip& clip,
 
     const auto clipStart = clip.getPosition().getStart();
     const auto clipStartBeat = clip.edit.tempoSequence.toBeats(clipStart).inBeats();
+    const auto startOfSource = clip.getPosition().getStartOfSource();
+    const double sourceOffsetSeconds = clip.getPosition().getOffset().inSeconds();
     const double subdivision = triplets ? 1.0 / 3.0 : 0.25;
     const double amount = juce::jlimit(0.0, 1.0, strength);
 
     int added = 0;
     for (const auto& transient : transients) {
-        const auto source = te::TimePosition::fromSeconds(transient.seconds);
-        const auto currentWarp = clipStart + te::TimeDuration::fromSeconds(transient.seconds);
-        const double currentBeat = clip.edit.tempoSequence.toBeats(currentWarp).inBeats();
+        // WarpTimeManager markers are clip-local. Transient times come from the
+        // source file, so subtract the clip's trim offset and map through the
+        // clip start instead of assuming the clip begins at source zero.
+        const double localSourceSeconds = transient.seconds - sourceOffsetSeconds;
+        if (localSourceSeconds < 0.0)
+            continue;
+
+        const auto source = te::TimePosition::fromSeconds(localSourceSeconds);
+        const auto timelineTime = startOfSource
+                                  + te::TimeDuration::fromSeconds(transient.seconds);
+        const double currentBeat = clip.edit.tempoSequence.toBeats(timelineTime).inBeats();
         const double localBeat = currentBeat - clipStartBeat;
         const double targetBeat = clipStartBeat + std::round(localBeat / subdivision) * subdivision;
         const double swungBeat = swingOffset(targetBeat, juce::jlimit(0.0, 1.0, swing), triplets);
         const double finalBeat = currentBeat + (swungBeat - currentBeat) * amount;
         const auto target = clip.edit.tempoSequence.toTime(te::BeatPosition::fromBeats(finalBeat));
+        const auto targetLocal = te::TimePosition::fromSeconds(
+            target.inSeconds() - clipStart.inSeconds());
 
-        if (manager.insertMarker(te::WarpMarker(source, target)) >= 0)
+        if (manager.insertMarker(te::WarpMarker(source, targetLocal)) >= 0)
             ++added;
     }
 
