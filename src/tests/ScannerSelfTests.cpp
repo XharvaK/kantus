@@ -47,10 +47,14 @@ void testTimeoutKillsChild(const CheckFn& check)
     }
 
     // cmd's quoting rule: wrap the whole post-/c command, and quote the program inside it.
+    // String::quoted() escapes inner quotes with backslashes, which cmd does not
+    // understand, so build the two levels by hand.
     // Three pings take about two seconds, well past the timeout, and any orphaned ping
     // left by TerminateProcess (which does not kill a process tree) ends soon after.
-    const juce::String helperCommand = ("\"" + pinger.getFullPathName() + "\" -n 3 127.0.0.1 > nul").quoted();
-    const juce::String commandLine = commandShell.getFullPathName().quoted() + " /c " + helperCommand;
+    const juce::String innerCommand = "\"" + pinger.getFullPathName()
+                                      + "\" -n 3 127.0.0.1 > nul";
+    const juce::String commandLine = commandShell.getFullPathName().quoted()
+                                     + " /c \"" + innerCommand + "\"";
 
     const auto outcome = PluginScanWorker::runCommandLineWithTimeout(commandLine, 300);
 
