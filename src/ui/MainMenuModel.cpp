@@ -85,6 +85,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.file.saveAs"),
         separator(),
         command("kantus.file.exportWav"),
+        command("kantus.file.exportMidi"),
         separator(),
         command("kantus.file.quit")
     } });

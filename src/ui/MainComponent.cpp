@@ -580,6 +580,58 @@ void MainComponent::setupCommands()
     bind("kantus.file.save", [this] { saveProjectInteractive(); });
     bind("kantus.file.saveAs", [this] { saveProjectAsInteractive(); });
     bind("kantus.file.exportWav", [this] { exportWavInteractive(); });
+    bind("kantus.file.exportMidi", [this] {
+        if (headlessDialogMode) {
+            noteDialogRequest("kantus.file.exportMidi");
+            return;
+        }
+
+        te::EditItemID onlyTrack;
+
+        if (auto* track = getSelectedTrack())
+            if (ProjectController::isMidiTrack(*track))
+                onlyTrack = track->itemID;
+
+        projectFileChooser = std::make_unique<juce::FileChooser>(
+            "Export MIDI",
+            juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                .getChildFile("Kantus.mid"),
+            "*.mid");
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+
+        projectFileChooser->launchAsync(
+            juce::FileBrowserComponent::saveMode
+                | juce::FileBrowserComponent::canSelectFiles
+                | juce::FileBrowserComponent::warnAboutOverwriting,
+            [safeThis, onlyTrack](const juce::FileChooser& chooser) {
+                if (safeThis == nullptr)
+                    return;
+
+                auto target = chooser.getResult();
+                if (target == juce::File{})
+                    return;
+
+                if (! target.hasFileExtension("mid"))
+                    target = target.withFileExtension("mid");
+
+                ExportController exporter(safeThis->session.getEdit());
+                juce::String error;
+                const bool written = exporter.exportMidi(target, std::nullopt, onlyTrack, &error);
+
+                juce::AlertWindow::showAsync(
+                    juce::MessageBoxOptions()
+                        .withIconType(written ? juce::MessageBoxIconType::InfoIcon
+                                              : juce::MessageBoxIconType::WarningIcon)
+                        .withTitle(written ? "MIDI exported" : "MIDI export failed")
+                        .withMessage(written ? ("Wrote " + target.getFullPathName())
+                                             : (error.isNotEmpty()
+                                                    ? error
+                                                    : juce::String("The MIDI file was not written.")))
+                        .withButton("OK", 1),
+                    nullptr);
+            });
+    });
     bind("kantus.file.quit", [this] { requestApplicationQuit(); });
 
     // Edit

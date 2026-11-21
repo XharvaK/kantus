@@ -227,6 +227,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.file.exportWav", "Export WAV...", "File",
                     "Bounce the project or cycle range to a stereo WAV file.",
                     { key('E', ctrlShift) }));
+    add(makeCommand("kantus.file.exportMidi", "Export MIDI...", "File",
+                    "Export the selected MIDI track, or every MIDI track, as a standard MIDI file."));
     add(makeCommand("kantus.file.quit", "Quit", "File",
                     "Close Kantus after the unsaved changes prompt.", { ctrlKey('Q') }));
 
