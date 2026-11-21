@@ -643,7 +643,9 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                     secondRms = bufferRms(rendered, reader->sampleRate, 2.25, 3.75);
                 }
 
-                ok = outcome.success && unchanged && firstRms > 0.1 && secondRms < 0.01;
+                // A 0.2 peak tone reads about 0.1 to 0.14 RMS depending on the pan law, so
+                // the loud bound stays well under that while silence must be near zero.
+                ok = outcome.success && unchanged && firstRms > 0.05 && secondRms < 0.01;
             }
         }
 
