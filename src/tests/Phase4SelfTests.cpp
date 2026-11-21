@@ -4,15 +4,21 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/CommandService.h"
+#include "engine/ExportController.h"
 #include "engine/MixSnapshotController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <atomic>
 #include <cmath>
+#include <memory>
+#include <optional>
+#include <thread>
 #include <vector>
 
 namespace kantus::tests {
@@ -69,6 +75,131 @@ te::AudioTrack* ensureTrack(AudioSession& session, int index)
 double beatOf(te::Edit& edit, te::TimePosition position)
 {
     return te::toBeats(position, edit.tempoSequence).inBeats();
+}
+
+te::TimePosition beatTime(te::Edit& edit, double beat)
+{
+    return edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
+}
+
+te::AutomatableParameter* panParameter(te::Track& track)
+{
+    for (const auto& ref : AutomationController::collectParameters(track))
+        if (ref.isPan)
+            return ref.parameter.get();
+
+    return nullptr;
+}
+
+/** The clip's own region curve value (normalized) at an edit beat, or nothing outside the clip. */
+std::optional<float> regionValueAt(te::Clip& clip, te::AutomatableParameter& parameter, double beat)
+{
+    auto* list = clip.getAutomationCurveList(false);
+
+    if (list == nullptr)
+        return std::nullopt;
+
+    for (auto& modifier : list->getItems()) {
+        if (te::getParameter(*modifier).get() != &parameter)
+            continue;
+
+        const auto values = te::getValuesAtEditPosition(
+            *modifier, parameter, te::EditPosition(te::BeatPosition::fromBeats(beat)));
+
+        if (! values.baseValue.has_value())
+            return std::nullopt;
+
+        return AutomationController::toNormalizedValue(parameter, *values.baseValue);
+    }
+
+    return std::nullopt;
+}
+
+bool regionValueMatches(te::Clip& clip, te::AutomatableParameter& parameter, double beat, float expected)
+{
+    const auto value = regionValueAt(clip, parameter, beat);
+    return value.has_value() && nearly(*value, expected, 0.05f);
+}
+
+int regionCount(te::Clip& clip, const juce::String& paramId)
+{
+    return static_cast<int>(AutomationController::getRegionPoints(clip, paramId).size());
+}
+
+struct PointExpectation {
+    double beat = 0.0;
+    float value = 0.0f;
+};
+
+/** True when the track curve holds exactly the expected user points and nothing else. */
+bool userPointsMatch(AutomationController& automation, te::AutomatableParameter& parameter,
+                     const std::vector<PointExpectation>& expected)
+{
+    const auto points = automation.getPoints(parameter);
+
+    if (points.size() != expected.size()
+        || parameter.getCurve().getNumPoints() != static_cast<int>(expected.size()))
+        return false;
+
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        if (std::abs(points[i].beat - expected[i].beat) > 1.0e-3
+            || ! nearly(points[i].value, expected[i].value, 1.0e-3f))
+            return false;
+    }
+
+    return true;
+}
+
+bool writePhase4Tone(const juce::File& file, double seconds)
+{
+    constexpr double kSampleRate = 48000.0;
+    file.deleteFile();
+    auto fileStream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(kSampleRate)
+                                .withNumChannels(1)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const int samples = static_cast<int>(std::lround(seconds * kSampleRate));
+    juce::AudioBuffer<float> buffer(1, samples);
+
+    for (int i = 0; i < samples; ++i)
+        buffer.setSample(0, i,
+                         0.2f * static_cast<float>(std::sin(juce::MathConstants<double>::twoPi * 440.0
+                                                            * static_cast<double>(i) / kSampleRate)));
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, samples);
+}
+
+/** RMS over every channel between two times, so a silent span reads as zero. */
+double bufferRms(const juce::AudioBuffer<float>& buffer, double sampleRate, double startSec, double endSec)
+{
+    const int start = juce::jlimit(0, buffer.getNumSamples(), static_cast<int>(startSec * sampleRate));
+    const int end = juce::jlimit(start, buffer.getNumSamples(), static_cast<int>(endSec * sampleRate));
+    double sum = 0.0;
+    long long count = 0;
+
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel) {
+        const auto* samples = buffer.getReadPointer(channel);
+
+        for (int i = start; i < end; ++i) {
+            sum += static_cast<double>(samples[i]) * static_cast<double>(samples[i]);
+            ++count;
+        }
+    }
+
+    return count > 0 ? std::sqrt(sum / static_cast<double>(count)) : 0.0;
 }
 
 bool hasWarningCode(const CommandResult& result, const juce::String& code)
@@ -266,20 +397,16 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase4_4B_TrackAutomationOverlaySwitchesToPanAndPluginParam", ok);
     }
 
-    // 4C. Region automation is clip-local, duplicates with the clip, splits with
-    // it, and converts in both directions.
+    // 4C. Region automation is clip-local automation. It moves with the clip,
+    // duplicates with it, splits into halves that each keep their own points, and
+    // converts in both directions without ever writing the track curve.
     {
         auto* regionTrack = controller.addMidiTrack("Phase4 Region Track");
         bool ok = false;
 
         if (regionTrack != nullptr) {
             AutomationController automation(edit);
-            auto* pan = [&]() -> te::AutomatableParameter* {
-                for (const auto& ref : AutomationController::collectParameters(*regionTrack))
-                    if (ref.isPan)
-                        return ref.parameter.get();
-                return nullptr;
-            }();
+            auto* pan = panParameter(*regionTrack);
 
             auto clipArgs = makeObject();
             setProp(clipArgs, "trackId", regionTrack->itemID.toString());
@@ -303,28 +430,31 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                                                                          "Set Region Automation");
                 const auto storedPoints = AutomationController::getRegionPoints(*clip, "pan");
                 const double regionStartBeat = beatOf(edit, clip->getPosition().getStart());
-                const bool projectedOk = pan->getCurve().getNumPoints() > 0
-                                         && AutomationController::isRegionProjectionPoint(
-                                                pan->getCurve(), 0)
-                                         && automation.getPoints(*pan).empty()
-                                         && nearly(automation.valueAt(*pan,
-                                                                      regionStartBeat + 2.0),
-                                                   0.6f, 0.05f);
-                const bool storedOk = stored && storedPoints.size() == 3 && projectedOk;
+                const bool trackUntouched = pan->getCurve().getNumPoints() == 0;
+                const bool evaluatedOk = regionValueMatches(*clip, *pan, regionStartBeat + 2.0, 0.6f)
+                                         && ! regionValueAt(*clip, *pan, regionStartBeat + 10.0);
+                const bool storedOk = stored && storedPoints.size() == 3 && trackUntouched && evaluatedOk;
 
                 const double originalStart = clip->getPosition().getStart().inSeconds();
                 const auto moveTo = clip->getPosition().getStart()
                                     + te::TimeDuration::fromSeconds(edit.tempoSequence.toTime(
                                           te::BeatPosition::fromBeats(8.0)).inSeconds());
                 clip->setStart(moveTo, false, true);
+                const double movedStartBeat = beatOf(edit, clip->getPosition().getStart());
                 const auto movedPoints = AutomationController::getRegionPoints(*clip, "pan");
                 const bool moveOk = movedPoints.size() == 3
                                     && nearly(static_cast<float>(movedPoints[0].beat), 0.0f)
-                                    && clip->getPosition().getStart().inSeconds() > originalStart;
+                                    && clip->getPosition().getStart().inSeconds() > originalStart
+                                    && regionValueMatches(*clip, *pan, movedStartBeat + 2.0, 0.6f)
+                                    && ! regionValueAt(*clip, *pan, regionStartBeat + 2.0);
 
                 auto* duplicate = controller.duplicateClip(*clip);
                 const bool duplicateOk = duplicate != nullptr
-                                         && AutomationController::getRegionPoints(*duplicate, "pan").size() == 3;
+                                         && AutomationController::getRegionPoints(*duplicate, "pan").size() == 3
+                                         && regionValueMatches(*duplicate, *pan,
+                                                               beatOf(edit, duplicate->getPosition().getStart())
+                                                                   + 2.0,
+                                                               0.6f);
 
                 bool splitOk = false;
                 bool convertOk = false;
@@ -335,26 +465,190 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                         te::BeatPosition::fromBeats(duplicateStartBeat + 2.0));
 
                     if (auto* right = track->splitClip(*duplicate, splitTime)) {
-                        AutomationController::partitionRegionAutomationOnSplit(*duplicate, *right, edit);
+                        // Each half keeps the points inside its own visible range, rebased to
+                        // its own start. The point on the split line is in both halves.
                         const auto leftPoints = AutomationController::getRegionPoints(*duplicate, "pan");
                         const auto rightPoints = AutomationController::getRegionPoints(*right, "pan");
-                        splitOk = leftPoints.size() == 1 && rightPoints.size() == 2
-                                  && nearly(static_cast<float>(rightPoints.front().beat), 0.0f);
+                        splitOk = leftPoints.size() == 2 && rightPoints.size() == 2
+                                  && nearly(static_cast<float>(leftPoints.front().beat), 0.0f)
+                                  && nearly(static_cast<float>(leftPoints.back().beat), 2.0f)
+                                  && nearly(static_cast<float>(rightPoints.front().beat), 0.0f)
+                                  && nearly(static_cast<float>(rightPoints.front().value), 0.6f)
+                                  && nearly(static_cast<float>(rightPoints.back().beat), 2.0f)
+                                  && nearly(static_cast<float>(rightPoints.back().value), 0.9f)
+                                  && nearly(static_cast<float>(leftPoints.back().value), 0.6f)
+                                  && regionValueMatches(*duplicate, *pan, duplicateStartBeat + 2.0, 0.6f)
+                                  && regionValueMatches(*right, *pan,
+                                                        beatOf(edit, right->getPosition().getStart()),
+                                                        0.6f);
 
                         automation.clear(*pan);
-                        convertOk = automation.convertRegionToTrack(*duplicate, *track, "pan")
-                                    && pan->getCurve().getNumPoints() >= 1;
+                        const bool converted = automation.convertRegionToTrack(*duplicate, *track, "pan");
+                        const auto trackPoints = automation.getPoints(*pan);
+                        convertOk = converted && trackPoints.size() == 2
+                                    && AutomationController::getRegionPoints(*duplicate, "pan").empty()
+                                    && nearly(static_cast<float>(trackPoints[0].beat),
+                                              static_cast<float>(duplicateStartBeat))
+                                    && nearly(static_cast<float>(trackPoints[1].beat),
+                                              static_cast<float>(duplicateStartBeat + 2.0));
                     }
                 }
 
                 automation.clear(*pan);
-                if (clip != nullptr)
-                    AutomationController::setRegionPoints(*clip, "pan", {}, "Clear Region Automation");
+                AutomationController::setRegionPoints(*clip, "pan", {}, "Clear Region Automation");
                 ok = storedOk && moveOk && duplicateOk && splitOk && convertOk;
             }
         }
 
         check("Phase4_4C_RegionAutomationMovesSplitsAndConvertsCleanly", ok);
+    }
+
+    // 4F. Undo and redo of region edits never touch user points on the track curve.
+    // Each step is checked against the exact expected state.
+    {
+        auto* undoTrack = controller.addMidiTrack("Phase4 Undo Track");
+        bool ok = false;
+
+        if (undoTrack != nullptr) {
+            AutomationController automation(edit);
+            auto* pan = panParameter(*undoTrack);
+            auto clipPtr = undoTrack->insertMIDIClip("Undo Region",
+                                                     te::TimeRange(beatTime(edit, 0.0), beatTime(edit, 8.0)),
+                                                     nullptr);
+            auto* clip = clipPtr.get();
+
+            if (pan != nullptr && clip != nullptr) {
+                const std::vector<AutomationController::RegionPoint> region {
+                    { 0.0, 0.2f, 0.0f }, { 2.0, 0.6f, 0.0f }, { 4.0, 0.9f, 0.0f } };
+                const std::vector<PointExpectation> onlyA { { 1.0, 0.3f } };
+                const std::vector<PointExpectation> both { { 1.0, 0.3f }, { 20.0, 0.8f } };
+
+                bool steps = automation.addPoint(*pan, 1.0, 0.3f, "Add User Point A")
+                             && AutomationController::setRegionPoints(*clip, "pan", region,
+                                                                      "Set Region Automation")
+                             && automation.addPoint(*pan, 20.0, 0.8f, "Add User Point B");
+
+                edit.getUndoManager().beginNewTransaction("Move Clip");
+                clip->setStart(beatTime(edit, 4.0), false, true);
+
+                // After the three edits and the move.
+                steps = steps && userPointsMatch(automation, *pan, both)
+                        && regionCount(*clip, "pan") == 3
+                        && nearly(static_cast<float>(beatOf(edit, clip->getPosition().getStart())), 4.0f);
+
+                edit.undo();  // Move Clip
+                steps = steps && userPointsMatch(automation, *pan, both)
+                        && regionCount(*clip, "pan") == 3
+                        && nearly(static_cast<float>(beatOf(edit, clip->getPosition().getStart())), 0.0f);
+
+                edit.undo();  // Add User Point B
+                steps = steps && userPointsMatch(automation, *pan, onlyA)
+                        && regionCount(*clip, "pan") == 3;
+
+                edit.undo();  // Set Region Automation
+                steps = steps && userPointsMatch(automation, *pan, onlyA)
+                        && regionCount(*clip, "pan") == 0;
+
+                edit.redo();  // Set Region Automation
+                steps = steps && userPointsMatch(automation, *pan, onlyA)
+                        && regionCount(*clip, "pan") == 3;
+
+                edit.redo();  // Add User Point B
+                steps = steps && userPointsMatch(automation, *pan, both)
+                        && regionCount(*clip, "pan") == 3;
+
+                // userPointsMatch also checks the raw track curve count, so a region
+                // point that leaked onto the track would fail the last step.
+                ok = steps;
+
+                automation.clear(*pan);
+                AutomationController::setRegionPoints(*clip, "pan", {}, "Clear Region Automation");
+            }
+        }
+
+        check("Phase4_RegionAutomationUndoNeverTouchesUserPoints", ok);
+    }
+
+    // 4G. Bouncing with region automation leaves the Edit untouched and the render
+    // still obeys the region. The bounce runs on a worker thread like the app does.
+    {
+        auto bounceEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+        bounceEdit->getUndoManager().clearUndoHistory();
+        auto bounceTracks = te::getAudioTracks(*bounceEdit);
+        auto* track = bounceTracks.isEmpty() ? nullptr : bounceTracks[0];
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("KantusPhase4Bounce_"
+                                               + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const auto tone = tempDir.getChildFile("bounce_tone.wav");
+        bool ok = false;
+
+        if (track != nullptr && writePhase4Tone(tone, 4.0)) {
+            auto clipPtr = track->insertWaveClip("Bounce Tone", tone,
+                                                 te::ClipPosition { te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                                                                  te::TimePosition::fromSeconds(4.0)),
+                                                                    {} },
+                                                 false);
+            auto* clip = clipPtr.get();
+            auto* volume = track->getVolumePlugin();
+
+            if (clip != nullptr && volume != nullptr && volume->volParam != nullptr) {
+                // Normal level for the first half, silence from the middle of the clip on.
+                const float normal = volume->volParam->getCurrentNormalisedValue();
+                const double lengthBeats = clip->getLengthInBeats().inBeats();
+                const double half = lengthBeats * 0.5;
+                const std::vector<AutomationController::RegionPoint> region {
+                    { 0.0, normal, 0.0f },
+                    { half, normal, 0.0f },
+                    { half + 0.001, 0.0f, 0.0f },
+                    { lengthBeats, 0.0f, 0.0f } };
+                AutomationController::setRegionPoints(*clip, volume->volParam->paramID, region,
+                                                      "Set Region Volume");
+
+                const auto before = bounceEdit->state.toXmlString();
+                ExportController exporter(*bounceEdit);
+                ExportSettings settings;
+                settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                               te::TimePosition::fromSeconds(4.0));
+                settings.format = ExportSettings::Format::wav;
+                settings.bitDepth = 24;
+                const auto output = tempDir.getChildFile("bounce_region.wav");
+
+                ExportOutcome outcome;
+                std::atomic<bool> finished { false };
+                std::thread worker([&] {
+                    outcome = exporter.exportTo(output, settings);
+                    finished.store(true);
+                });
+
+                const auto deadline = juce::Time::getMillisecondCounter() + 120000u;
+
+                while (! finished.load() && juce::Time::getMillisecondCounter() < deadline)
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+
+                worker.join();
+
+                const bool unchanged = bounceEdit->state.toXmlString() == before;
+                juce::AudioFormatManager formats;
+                formats.registerBasicFormats();
+                std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(output));
+                double firstRms = 0.0;
+                double secondRms = 1.0;
+
+                if (reader != nullptr && outcome.success) {
+                    const int numSamples = static_cast<int>(reader->lengthInSamples);
+                    juce::AudioBuffer<float> rendered(static_cast<int>(reader->numChannels), numSamples);
+                    reader->read(&rendered, 0, numSamples, 0, true, true);
+                    firstRms = bufferRms(rendered, reader->sampleRate, 0.25, 1.75);
+                    secondRms = bufferRms(rendered, reader->sampleRate, 2.25, 3.75);
+                }
+
+                ok = outcome.success && unchanged && firstRms > 0.1 && secondRms < 0.01;
+            }
+        }
+
+        tempDir.deleteRecursively();
+        check("Phase4_RegionAutomationBounceLeavesEditUntouched", ok);
     }
 
     // 4D. Trim is a hidden pre-fader stage; volume automation is never touched and
