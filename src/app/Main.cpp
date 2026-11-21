@@ -33,6 +33,7 @@
 #include "tests/Phase6SelfTests.h"
 #include "tests/RtSafetySelfTests.h"
 #include "tests/AuditFixSelfTests.h"
+#include "tests/AuditLoopbackSelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -978,6 +979,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 27. Code audit fixes
     kantus::tests::runAuditFixSelfTests(session, check);
+
+    // 29. Code audit loopback fixes
+    kantus::tests::runAuditLoopbackSelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
