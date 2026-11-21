@@ -308,6 +308,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add an aux bus return track."));
     add(makeCommand("kantus.player.insertDrummer", "Insert Drummer Region", "Track",
                     "Insert a four bar Drummer region at the playhead."));
+    add(makeCommand("kantus.player.insertDrummerPerMarker", "Drummer at Markers", "Track",
+                    "Insert one Drummer region per marker on the selected MIDI track."));
     add(makeCommand("kantus.player.regenerate", "Regenerate Drummer", "Track",
                     "Generate a new performance with the same settings."));
     add(makeCommand("kantus.player.convertToMidi", "Convert Drummer to MIDI", "Track",
@@ -435,6 +437,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Insert the built-in lookahead Master Limiter on the master bus."));
     add(makeCommand("kantus.mix.insertTuner", "Insert Utility Tuner", "Mix",
                     "Insert the built-in Utility Tuner on the selected track."));
+    add(makeCommand("kantus.mix.insertMelodyne", "Insert Melodyne", "Mix",
+                    "Insert installed Melodyne on the selected track as a normal effect."));
     add(makeCommand("kantus.mix.setMasterVolume", "Set Master Volume", "Mix",
                     "Set the master fader to the value of the control bar master slider."));
     add(makeCommand("kantus.mix.scanVst3", "Scan VST3 Plugins", "Mix",

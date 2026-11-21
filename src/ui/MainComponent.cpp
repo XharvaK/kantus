@@ -15,6 +15,7 @@
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
 #include "engine/GainStaging.h"
+#include "engine/MelodyneSupport.h"
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
@@ -778,6 +779,31 @@ void MainComponent::setupCommands()
         }
         refreshAfterCommand();
     });
+    bind("kantus.player.insertDrummerPerMarker", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+            edit.getUndoManager().beginNewTransaction("Add Drummer Track");
+            track = session.getProjectController().addMidiTrack(
+                "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
+
+            if (track != nullptr)
+                session.getPluginHostManager().insertBuiltInOnTrack(
+                    *track, StarterInstrumentPlugin::xmlTypeName, 0);
+        }
+
+        if (track != nullptr) {
+            PlayerController::Settings settings;
+            settings.request.style = "rock";
+            settings.request.seed = static_cast<juce::uint32>(juce::Time::currentTimeMillis());
+            settings.bars = 4;
+            PlayerController::insertDrummerRegionsPerMarker(edit, *track, settings);
+            selectNewTrack(track);
+        }
+
+        refreshAfterCommand();
+    });
     bind("kantus.player.regenerate", [this] {
         if (auto* track = getSelectedTrack()) {
             for (auto* clip : track->getClips()) {
@@ -1021,6 +1047,27 @@ void MainComponent::setupCommands()
     bind("kantus.mix.insertTuner",
          [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Insert Utility Tuner"); },
          selectedTrackEnabled);
+    bind("kantus.mix.insertMelodyne", [this] {
+        if (auto* track = getSelectedTrack()) {
+            const auto plugin = MelodyneSupport::insertAsInsert(session.getPluginHostManager(), *track);
+
+            if (plugin != nullptr) {
+                refreshAfterCommand();
+            } else {
+                noteDialogRequest("melodyne.notInstalled");
+
+                if (!headlessDialogMode) {
+                    juce::AlertWindow::showAsync(
+                        juce::MessageBoxOptions()
+                            .withIconType(juce::MessageBoxIconType::InfoIcon)
+                            .withTitle("Melodyne not found")
+                            .withMessage("Install Melodyne as a VST3 to use it as an insert.")
+                            .withButton("OK", 1),
+                        nullptr);
+                }
+            }
+        }
+    }, selectedTrackEnabled);
     bind("kantus.mix.insertMasterLimiter",
          [this] {
              auto& edit = session.getEdit();
