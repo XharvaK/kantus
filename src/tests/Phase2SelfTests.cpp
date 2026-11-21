@@ -1,13 +1,17 @@
 #include "tests/Phase2SelfTests.h"
 
+#include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/ProjectController.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
 #include <cmath>
 #include <optional>
+#include <vector>
+
 
 namespace kantus::tests {
 
@@ -144,6 +148,120 @@ juce::var makeNoteArgs(const juce::String& clipId, int pitch, double startBeat)
 juce::String uniqueName(const juce::String& base)
 {
     return base + " " + juce::String(juce::Time::currentTimeMillis() % 100000);
+}
+
+bool writeSineWav(const juce::File& file, double seconds = 0.5)
+{
+    constexpr double sampleRate = 48000.0;
+    const int numSamples = static_cast<int>(sampleRate * seconds);
+    juce::AudioBuffer<float> buffer(2, numSamples);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto sample = 0.2f * static_cast<float>(
+            std::sin(juce::MathConstants<double>::twoPi * 440.0 * static_cast<double>(i) / sampleRate));
+        buffer.setSample(0, i, sample);
+        buffer.setSample(1, i, sample);
+    }
+
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> stream(file.createOutputStream());
+
+    if (stream == nullptr)
+        return false;
+
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions()
+                             .withSampleRate(sampleRate)
+                             .withNumChannels(2)
+                             .withBitsPerSample(16);
+    auto writer = wav.createWriterFor(stream, options);
+
+    if (writer == nullptr)
+        return false;
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, numSamples);
+}
+
+te::Clip* findClipById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        for (auto* clip : track->getClips())
+            if (clip != nullptr && clip->itemID == wanted)
+                return clip;
+
+    return nullptr;
+}
+
+struct NoteSummary {
+    int pitch = 0;
+    double startBeat = 0.0;
+    double lengthBeats = 0.0;
+    int velocity = 0;
+};
+
+std::vector<NoteSummary> listedNotes(CommandService& service, const juce::String& clipId)
+{
+    auto args = makeObject();
+    setProp(args, "clipId", clipId);
+    const auto result = service.execute("midi.list", args);
+    std::vector<NoteSummary> notes;
+
+    if (auto* array = property(result.readback, "notes").getArray())
+    {
+        for (const auto& value : *array)
+        {
+            NoteSummary note;
+            note.pitch = static_cast<int>(property(value, "pitch"));
+            note.startBeat = static_cast<double>(property(value, "startBeat"));
+            note.lengthBeats = static_cast<double>(property(value, "lengthBeats"));
+            note.velocity = static_cast<int>(property(value, "velocity"));
+            notes.push_back(note);
+        }
+    }
+
+    return notes;
+}
+
+juce::var rpc(AudioSession& session, int id, const juce::String& method, const juce::var& params)
+{
+    auto request = makeObject();
+    setProp(request, "jsonrpc", "2.0");
+    setProp(request, "id", id);
+    setProp(request, "method", method);
+
+    if (! params.isVoid())
+        setProp(request, "params", params);
+
+    return processLine(juce::JSON::toString(request, true), session, false);
+}
+
+juce::var toolCall(AudioSession& session,
+                   int id,
+                   const juce::String& toolName,
+                   const juce::var& arguments)
+{
+    auto params = makeObject();
+    setProp(params, "name", toolName);
+    setProp(params, "arguments", arguments);
+    return rpc(session, id, "tools/call", params);
+}
+
+juce::var envelopeOf(const juce::var& response)
+{
+    auto* content = property(property(response, "result"), "content").getArray();
+
+    if (content == nullptr || content->isEmpty())
+        return {};
+
+    juce::var envelope;
+    juce::JSON::parse(property(content->getFirst(), "text").toString(), envelope);
+    return envelope;
 }
 
 } // namespace
@@ -442,6 +560,493 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase2_2A_WarningsChannelPopulated", mixerResult.status == "applied_verified"
                                                        && warningShapeOk
                                                        && valuesClamped);
+    }
+
+    // 2B. Clip and MIDI domain operations round trip through the service.
+    {
+        auto midiTrackArgs = makeObject();
+        setProp(midiTrackArgs, "name", uniqueName("Domain MIDI"));
+        setProp(midiTrackArgs, "kind", "midi");
+        const auto midiTrackId = property(service.execute("track.create", midiTrackArgs).readback,
+                                          "trackId").toString();
+
+        auto audioTrackArgs = makeObject();
+        setProp(audioTrackArgs, "name", uniqueName("Domain Audio"));
+        setProp(audioTrackArgs, "kind", "audio");
+        const auto audioTrackId = property(service.execute("track.create", audioTrackArgs).readback,
+                                           "trackId").toString();
+
+        const auto clipArgs = makeClipArgs(midiTrackId, "Domain Clip", 2);
+        const auto clipId = property(service.execute("clip.createMidi", clipArgs).readback,
+                                     "clipId").toString();
+
+        auto notes = makeObject();
+        juce::Array<juce::var> noteList;
+        auto noteA = makeObject();
+        setProp(noteA, "pitch", 60);
+        setProp(noteA, "startBeat", 0.3);
+        setProp(noteA, "lengthBeats", 0.5);
+        setProp(noteA, "velocity", 90);
+        noteList.add(noteA);
+        auto noteB = makeObject();
+        setProp(noteB, "pitch", 64);
+        setProp(noteB, "startBeat", 1.1);
+        setProp(noteB, "lengthBeats", 0.5);
+        setProp(noteB, "velocity", 90);
+        noteList.add(noteB);
+        setProp(notes, "clipId", clipId);
+        setProp(notes, "notes", juce::var(noteList));
+        service.execute("midi.addNotes", notes);
+
+        auto transposeArgs = makeObject();
+        setProp(transposeArgs, "clipId", clipId);
+        setProp(transposeArgs, "semitones", 12);
+        const auto transpose = service.execute("midi.transpose", transposeArgs);
+
+        auto quantizeArgs = makeObject();
+        setProp(quantizeArgs, "clipId", clipId);
+        setProp(quantizeArgs, "gridBeats", 1.0);
+        const auto quantize = service.execute("midi.quantize", quantizeArgs);
+
+        auto removeArgs = makeObject();
+        setProp(removeArgs, "clipId", clipId);
+        juce::Array<juce::var> pitches;
+        pitches.add(72);
+        setProp(removeArgs, "pitches", juce::var(pitches));
+        const auto removeNotes = service.execute("midi.removeNotes", removeArgs);
+
+        const auto remaining = listedNotes(service, clipId);
+        const bool midiOk = transpose.status == "applied_verified"
+                            && quantize.status == "applied_verified"
+                            && removeNotes.status == "applied_verified"
+                            && remaining.size() == 1
+                            && remaining.front().pitch == 76
+                            && std::abs(remaining.front().startBeat - 1.0) < 0.001;
+
+        auto moveArgs = makeObject();
+        setProp(moveArgs, "clipId", clipId);
+        auto moveStart = makeObject();
+        setProp(moveStart, "beat", 4.0);
+        setProp(moveArgs, "start", moveStart);
+        const auto move = service.execute("clip.move", moveArgs);
+
+        auto trimArgs = makeObject();
+        setProp(trimArgs, "clipId", clipId);
+        setProp(trimArgs, "lengthBeats", 6.0);
+        const auto trim = service.execute("clip.trim", trimArgs);
+
+        auto splitArgs = makeObject();
+        setProp(splitArgs, "clipId", clipId);
+        setProp(splitArgs, "atBeat", 6.0);
+        const auto split = service.execute("clip.split", splitArgs);
+        const auto rightClipId = property(split.readback, "rightClipId").toString();
+        const auto leftClipId = property(split.readback, "leftClipId").toString();
+
+        auto deleteArgs = makeObject();
+        setProp(deleteArgs, "clipId", leftClipId);
+        const auto gated = service.execute("clip.delete", deleteArgs);
+        const auto confirmed = service.execute("clip.delete", deleteArgs, {}, std::nullopt, false, true);
+
+        const bool clipOk = move.status == "applied_verified"
+                            && std::abs(static_cast<double>(property(move.readback, "startBeat")) - 4.0) < 0.001
+                            && trim.status == "applied_verified"
+                            && std::abs(static_cast<double>(property(trim.readback, "lengthBeats")) - 6.0) < 0.001
+                            && split.status == "applied_verified"
+                            && rightClipId.isNotEmpty()
+                            && leftClipId.isNotEmpty()
+                            && gated.status == "needs_confirmation"
+                            && confirmed.status == "applied_verified"
+                            && findClipById(edit, leftClipId) == nullptr
+                            && findClipById(edit, rightClipId) != nullptr;
+
+        const juce::File wav = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("KantusPhase2_" + juce::String(juce::Time::currentTimeMillis())
+                                                 + ".wav");
+        const bool wavOk = writeSineWav(wav);
+
+        auto createAudioArgs = makeObject();
+        setProp(createAudioArgs, "trackId", audioTrackId);
+        setProp(createAudioArgs, "file", wav.getFullPathName());
+        auto audioStart = makeObject();
+        setProp(audioStart, "beat", 0.0);
+        setProp(createAudioArgs, "start", audioStart);
+        const auto createAudio = service.execute("clip.createAudio", createAudioArgs);
+        const auto audioClipId = property(createAudio.readback, "clipId").toString();
+
+        const bool audioOk = wavOk
+                             && createAudio.status == "applied_verified"
+                             && audioClipId.isNotEmpty()
+                             && dynamic_cast<te::WaveAudioClip*>(findClipById(edit, audioClipId)) != nullptr;
+
+        check("Phase2_2B_ClipAndMidiDomains", midiOk && clipOk && audioOk);
+
+        wav.deleteFile();
+    }
+
+    // 2B. Tempo, cycle and marker domains.
+    {
+        auto tempoAdd = makeObject();
+        setProp(tempoAdd, "bpm", 140.0);
+        auto tempoAt = makeObject();
+        setProp(tempoAt, "beat", 8.0);
+        setProp(tempoAdd, "at", tempoAt);
+        const auto added = service.execute("tempo.add", tempoAdd);
+
+        auto tempoSet = makeObject();
+        setProp(tempoSet, "bpm", 150.0);
+        setProp(tempoSet, "at", tempoAt);
+        const auto set = service.execute("tempo.set", tempoSet);
+
+        auto tempoRemove = makeObject();
+        setProp(tempoRemove, "at", tempoAt);
+        const auto removed = service.execute("tempo.remove", tempoRemove);
+
+        auto signatureAdd = makeObject();
+        setProp(signatureAdd, "numerator", 3);
+        setProp(signatureAdd, "denominator", 4);
+        auto signatureAt = makeObject();
+        setProp(signatureAt, "bar", 2);
+        setProp(signatureAdd, "at", signatureAt);
+        const auto signature = service.execute("tempo.signatureAdd", signatureAdd);
+
+        const bool tempoOk = added.status == "applied_verified"
+                             && std::abs(static_cast<double>(property(added.readback, "bpm")) - 140.0) < 0.001
+                             && set.status == "applied_verified"
+                             && std::abs(static_cast<double>(property(set.readback, "bpm")) - 150.0) < 0.001
+                             && removed.status == "applied_verified"
+                             && signature.status == "applied_verified"
+                             && static_cast<int>(property(signature.readback, "numerator")) == 3;
+
+        auto cycleSet = makeObject();
+        auto cycleStart = makeObject();
+        setProp(cycleStart, "bar", 1);
+        auto cycleEnd = makeObject();
+        setProp(cycleEnd, "bar", 2);
+        setProp(cycleSet, "start", cycleStart);
+        setProp(cycleSet, "end", cycleEnd);
+        setProp(cycleSet, "enabled", true);
+        const auto cycleOn = service.execute("cycle.set", cycleSet);
+
+        auto cycleToggle = makeObject();
+        setProp(cycleToggle, "enabled", false);
+        const auto cycleOff = service.execute("cycle.toggle", cycleToggle);
+
+        const bool cycleOk = cycleOn.status == "applied"
+                             && static_cast<bool>(property(cycleOn.readback, "enabled"))
+                             && cycleOff.status == "applied"
+                             && ! static_cast<bool>(property(cycleOff.readback, "enabled"));
+
+        auto markerA = makeObject();
+        setProp(markerA, "name", "Domain Marker A");
+        setProp(markerA, "beat", 1.0);
+        const auto markerAResult = service.execute("marker.add", markerA);
+        const auto markerAId = static_cast<int>(property(markerAResult.readback, "markerId"));
+
+        auto markerB = makeObject();
+        setProp(markerB, "name", "Domain Marker B");
+        setProp(markerB, "beat", 5.0);
+        const auto markerBResult = service.execute("marker.add", markerB);
+        const auto markerBId = static_cast<int>(property(markerBResult.readback, "markerId"));
+
+        auto renameArgs = makeObject();
+        setProp(renameArgs, "markerId", markerAId);
+        setProp(renameArgs, "name", "Renamed Marker");
+        const auto renamed = service.execute("marker.rename", renameArgs);
+
+        auto moveMarker = makeObject();
+        setProp(moveMarker, "markerId", markerAId);
+        setProp(moveMarker, "startBeat", 2.0);
+        const auto moved = service.execute("marker.move", moveMarker);
+
+        auto resizeMarker = makeObject();
+        setProp(resizeMarker, "markerId", markerAId);
+        setProp(resizeMarker, "lengthBeats", 2.0);
+        const auto resized = service.execute("marker.resize", resizeMarker);
+
+        const auto list = service.execute("marker.list", juce::var());
+
+        const auto gotoNext = service.execute("marker.gotoNext", juce::var());
+        const auto gotoPrevious = service.execute("marker.gotoPrevious", juce::var());
+
+        auto cycleToMarker = makeObject();
+        setProp(cycleToMarker, "markerId", markerBId);
+        const auto cycled = service.execute("marker.cycleToMarker", cycleToMarker);
+
+        auto removeMarker = makeObject();
+        setProp(removeMarker, "markerId", markerAId);
+        const auto removedMarker = service.execute("marker.remove", removeMarker);
+
+        const bool markerOk = markerAId > 0
+                              && markerBId > 0
+                              && renamed.status == "applied_verified"
+                              && moved.status == "applied_verified"
+                              && resized.status == "applied_verified"
+                              && list.status == "applied"
+                              && property(list.readback, "markers").getArray() != nullptr
+                              && gotoNext.status == "applied"
+                              && gotoPrevious.status == "applied"
+                              && cycled.status == "applied_verified"
+                              && removedMarker.status == "applied_verified";
+
+        check("Phase2_2B_TempoCycleMarkerDomains", tempoOk && cycleOk && markerOk);
+    }
+
+    // 2B. Chord track and the Drummer player domain.
+    {
+        auto chordAdd = makeObject();
+        setProp(chordAdd, "name", "Cmaj7");
+        auto chordStart = makeObject();
+        setProp(chordStart, "bar", 1);
+        setProp(chordAdd, "start", chordStart);
+        setProp(chordAdd, "lengthBeats", 4.0);
+        const auto added = service.execute("chord.add", chordAdd);
+        const auto chordId = property(added.readback, "chordId").toString();
+
+        auto chordSet = makeObject();
+        setProp(chordSet, "chordId", chordId);
+        setProp(chordSet, "name", "Dm7");
+        const auto set = service.execute("chord.set", chordSet);
+
+        const auto list = service.execute("chord.list", juce::var());
+
+        auto playerArgs = makeObject();
+        setProp(playerArgs, "name", uniqueName("Domain Drummer"));
+        setProp(playerArgs, "kind", "audio");
+        const auto playerTrackId = property(service.execute("track.create", playerArgs).readback,
+                                            "trackId").toString();
+
+        auto drummerArgs = makeObject();
+        setProp(drummerArgs, "trackId", playerTrackId);
+        auto drummerStart = makeObject();
+        setProp(drummerStart, "bar", 1);
+        setProp(drummerArgs, "start", drummerStart);
+        setProp(drummerArgs, "bars", 2);
+        setProp(drummerArgs, "style", "rock");
+        setProp(drummerArgs, "seed", 42);
+        const auto drummer = service.execute("player.insertDrummer", drummerArgs);
+        const auto drummerClipId = property(drummer.readback, "clipId").toString();
+
+        auto paramArgs = makeObject();
+        setProp(paramArgs, "clipId", drummerClipId);
+        setProp(paramArgs, "name", "complexity");
+        setProp(paramArgs, "value", 0.7);
+        const auto param = service.execute("player.setParam", paramArgs);
+
+        auto regenerateArgs = makeObject();
+        setProp(regenerateArgs, "clipId", drummerClipId);
+        const auto regenerated = service.execute("player.regenerate", regenerateArgs);
+
+        const auto notesBeforeConvert = listedNotes(service, drummerClipId);
+
+        auto convertArgs = makeObject();
+        setProp(convertArgs, "clipId", drummerClipId);
+        const auto converted = service.execute("player.convertToMidi", convertArgs);
+
+        auto chordRemove = makeObject();
+        setProp(chordRemove, "chordId", chordId);
+        const auto removed = service.execute("chord.remove", chordRemove);
+
+        const bool chordOk = added.status == "applied_verified"
+                             && chordId.isNotEmpty()
+                             && set.status == "applied_verified"
+                             && list.status == "applied"
+                             && property(list.readback, "chords").getArray() != nullptr
+                             && removed.status == "applied_verified";
+        const bool playerOk = drummer.status == "applied_verified"
+                              && drummerClipId.isNotEmpty()
+                              && param.status == "applied_verified"
+                              && regenerated.status == "applied_verified"
+                              && ! notesBeforeConvert.empty()
+                              && converted.status == "applied_verified";
+
+        check("Phase2_2B_ChordAndPlayerDomains", chordOk && playerOk);
+    }
+
+    // 2B. Mixer mute, solo, arm, monitor and send controls.
+    {
+        auto trackArgs = makeObject();
+        setProp(trackArgs, "name", uniqueName("Mixer Expanded"));
+        setProp(trackArgs, "kind", "audio");
+        const auto trackId = property(service.execute("track.create", trackArgs).readback,
+                                      "trackId").toString();
+
+        auto mixerArgs = makeObject();
+        setProp(mixerArgs, "trackId", trackId);
+        setProp(mixerArgs, "mute", true);
+        setProp(mixerArgs, "solo", true);
+        setProp(mixerArgs, "arm", true);
+        setProp(mixerArgs, "monitor", true);
+        setProp(mixerArgs, "sendIndex", 1);
+        setProp(mixerArgs, "sendDb", -6.0);
+        const auto mixer = service.execute("mixer.set", mixerArgs);
+
+        const bool ok = mixer.status == "applied_verified"
+                        && static_cast<bool>(property(mixer.readback, "muted"))
+                        && static_cast<bool>(property(mixer.readback, "soloed"))
+                        && static_cast<bool>(property(mixer.readback, "armed"))
+                        && static_cast<bool>(property(mixer.readback, "monitoring"))
+                        && std::abs(static_cast<double>(property(mixer.readback, "sendDb")) + 6.0) < 0.01;
+
+        check("Phase2_2B_MixerExpanded", ok);
+    }
+
+    // 2B. Plugin catalog, insertion, parameter readback and lifecycle.
+    {
+        auto trackArgs = makeObject();
+        setProp(trackArgs, "name", uniqueName("Plugin Track"));
+        setProp(trackArgs, "kind", "audio");
+        const auto trackId = property(service.execute("track.create", trackArgs).readback,
+                                      "trackId").toString();
+
+        const auto catalog = service.execute("plugin.listCatalog", juce::var());
+        const auto* builtins = property(catalog.readback, "builtIns").getArray();
+        const auto* vst3s = property(catalog.readback, "vst3").getArray();
+
+        auto insertArgs = makeObject();
+        setProp(insertArgs, "trackId", trackId);
+        setProp(insertArgs, "type", "builtin");
+        setProp(insertArgs, "xmlTypeName", te::DelayPlugin::xmlTypeName);
+        const auto inserted = service.execute("plugin.insert", insertArgs);
+        const auto pluginId = property(inserted.readback, "pluginId").toString();
+
+        auto listArgs = makeObject();
+        setProp(listArgs, "pluginId", pluginId);
+        const auto params = service.execute("plugin.listParams", listArgs);
+        const auto* paramArray = property(params.readback, "parameters").getArray();
+
+        juce::String continuousParamId;
+        double continuousValue = 0.0;
+
+        if (paramArray != nullptr)
+        {
+            for (const auto& param : *paramArray)
+            {
+                if (! static_cast<bool>(property(param, "isDiscrete")))
+                {
+                    continuousParamId = property(param, "id").toString();
+                    const double minimum = static_cast<double>(property(param, "minimum"));
+                    const double maximum = static_cast<double>(property(param, "maximum"));
+                    continuousValue = (minimum + maximum) * 0.5;
+                    break;
+                }
+            }
+        }
+
+        const int undoBefore = undoDepthOf(session);
+
+        auto setParamsArgs = makeObject();
+        setProp(setParamsArgs, "pluginId", pluginId);
+        juce::Array<juce::var> setList;
+        auto setEntry = makeObject();
+        setProp(setEntry, "id", continuousParamId);
+        setProp(setEntry, "value", continuousValue);
+        setList.add(setEntry);
+        setProp(setParamsArgs, "params", juce::var(setList));
+        const auto setParams = service.execute("plugin.setParams", setParamsArgs);
+
+        const bool setOneUndo = setParams.status == "applied_verified"
+                                && continuousParamId.isNotEmpty()
+                                && undoDepthOf(session) == undoBefore + 1;
+
+        auto bypassArgs = makeObject();
+        setProp(bypassArgs, "pluginId", pluginId);
+        setProp(bypassArgs, "enabled", false);
+        const auto bypassed = service.execute("plugin.bypass", bypassArgs);
+
+        auto removeArgs = makeObject();
+        setProp(removeArgs, "pluginId", pluginId);
+        const auto removeGated = service.execute("plugin.remove", removeArgs);
+        const auto removed = service.execute("plugin.remove", removeArgs, {}, std::nullopt, false, true);
+
+        const bool ok = catalog.status == "applied"
+                        && builtins != nullptr
+                        && builtins->size() >= 20
+                        && vst3s != nullptr
+                        && inserted.status == "applied_verified"
+                        && pluginId.isNotEmpty()
+                        && params.status == "applied"
+                        && paramArray != nullptr
+                        && ! paramArray->isEmpty()
+                        && setOneUndo
+                        && bypassed.status == "applied_verified"
+                        && static_cast<bool>(property(bypassed.readback, "bypassed"))
+                        && removeGated.status == "needs_confirmation"
+                        && removed.status == "applied_verified";
+
+        check("Phase2_2B_PluginLifecycleAndParamReadback", ok);
+    }
+
+    // 2B. The MCP surface stays compact and routes the new ops.
+    {
+        const auto list = rpc(session, 900, "tools/list", juce::var());
+        const auto* tools = property(property(list, "result"), "tools").getArray();
+        juce::StringArray names;
+
+        if (tools != nullptr)
+            for (const auto& tool : *tools)
+                names.add(property(tool, "name").toString());
+
+        const juce::StringArray required {
+            "kantus.state", "kantus.transport", "kantus.track", "kantus.clip",
+            "kantus.region", "kantus.midi", "kantus.mixer", "kantus.plugin",
+            "kantus.marker", "kantus.player", "kantus.tempo", "kantus.render",
+            "kantus.analysis", "kantus.project", "kantus.batch"
+        };
+
+        bool toolsOk = names.size() >= 14 && names.size() <= 15;
+
+        for (const auto& requiredName : required)
+            toolsOk = toolsOk && names.contains(requiredName);
+
+        auto midiTrackArgs = makeObject();
+        setProp(midiTrackArgs, "name", uniqueName("MCP Track"));
+        setProp(midiTrackArgs, "kind", "midi");
+        const auto trackId = property(service.execute("track.create", midiTrackArgs).readback,
+                                      "trackId").toString();
+        const auto clipArgs = makeClipArgs(trackId, "MCP Clip", 1);
+        const auto clipId = property(service.execute("clip.createMidi", clipArgs).readback,
+                                     "clipId").toString();
+
+        auto regionArgs = makeObject();
+        setProp(regionArgs, "op", "region.read");
+        auto regionInner = makeObject();
+        setProp(regionInner, "clipId", clipId);
+        setProp(regionArgs, "args", regionInner);
+        const auto regionResponse = toolCall(session, 901, "kantus.region", regionArgs);
+        const auto regionEnvelope = envelopeOf(regionResponse);
+
+        auto historyArgs = makeObject();
+        setProp(historyArgs, "op", "history.undo");
+        const auto historyResponse = toolCall(session, 902, "kantus.state", historyArgs);
+        const auto historyEnvelope = envelopeOf(historyResponse);
+
+        auto batchArgs = makeObject();
+        setProp(batchArgs, "op", "batch.apply");
+        auto batchInner = makeObject();
+        juce::Array<juce::var> ops;
+        auto renameOp = makeObject();
+        setProp(renameOp, "op", "track.rename");
+        auto renameInner = makeObject();
+        setProp(renameInner, "trackId", trackId);
+        setProp(renameInner, "name", uniqueName("MCP Renamed"));
+        setProp(renameOp, "args", renameInner);
+        ops.add(renameOp);
+        setProp(batchInner, "ops", juce::var(ops));
+        setProp(batchArgs, "args", batchInner);
+        const auto batchResponse = toolCall(session, 903, "kantus.batch", batchArgs);
+        const auto batchEnvelope = envelopeOf(batchResponse);
+
+        auto pluginArgs = makeObject();
+        setProp(pluginArgs, "op", "plugin.listCatalog");
+        const auto pluginResponse = toolCall(session, 904, "kantus.plugin", pluginArgs);
+        const auto pluginEnvelope = envelopeOf(pluginResponse);
+
+        const bool dispatchOk = property(regionEnvelope, "status").toString() == "applied"
+                                && property(historyEnvelope, "status").toString() == "applied"
+                                && property(batchEnvelope, "status").toString() == "applied_verified"
+                                && property(pluginEnvelope, "status").toString() == "applied";
+
+        check("Phase2_2B_McpCompactToolSurface", toolsOk && dispatchOk);
     }
 }
 
