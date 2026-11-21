@@ -334,6 +334,8 @@ target_sources(Kantus
         src/tests/RtAllocationProbe.cpp
         src/tests/RtSafetySelfTests.h
         src/tests/RtSafetySelfTests.cpp
+        src/tests/AuditFixSelfTests.h
+        src/tests/AuditFixSelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h
