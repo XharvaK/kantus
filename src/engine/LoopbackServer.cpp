@@ -270,6 +270,9 @@ bool LoopbackServer::start()
     if (token.isEmpty())
         return false;
 
+    // A fresh liveness flag per run: callbacks still queued from an earlier run
+    // keep the old, cleared flag and stay inert. No worker thread exists here.
+    ownerAlive = std::make_shared<std::atomic<bool>>(true);
     shuttingDown.store(false, std::memory_order_release);
     auto runDir = getRunDir();
 
@@ -295,7 +298,9 @@ bool LoopbackServer::start()
     }
 
     juce::ThreadPool::Options options;
-    options = options.withThreadName("Kantus Loopback Requests").withNumberOfThreads(4);
+    // Eight workers: every request is bounded (5 s read, 15 s dispatch), so a few
+    // stuck clients cannot hold STOP back for longer than one timeout.
+    options = options.withThreadName("Kantus Loopback Requests").withNumberOfThreads(8);
     connectionPool = std::make_unique<juce::ThreadPool>(options);
 
     startThread(juce::Thread::Priority::normal);
