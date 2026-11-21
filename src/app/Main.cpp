@@ -371,6 +371,52 @@ int runAraProbe(const juce::StringArray& args)
                          + juce::String(static_cast<int>(! proxy->isAnalysingContent())));
     }
 
+    // Render a short section through the ARA playback renderer.
+    bool exported = false;
+    bool exportedAudible = false;
+    if (applied) {
+        const auto wav = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile("KantusAraProbe.wav");
+        wav.deleteFile();
+
+        const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                         te::TimePosition::fromSeconds(2.0));
+        kantus::ProjectController::ExportOptions options;
+        options.range = range;
+
+        bool exportDone = false;
+        kantus::ProjectController::ExportResult exportResult;
+        session.getProjectController().exportWavAsync(
+            wav, options, [&exportDone, &exportResult](const auto& result) {
+                exportResult = result;
+                exportDone = true;
+            });
+
+        auto* mm = juce::MessageManager::getInstance();
+        const auto deadline = juce::Time::getMillisecondCounter() + 120000;
+        while (! exportDone && juce::Time::getMillisecondCounter() < deadline)
+            mm->runDispatchLoopUntil(20);
+
+        exported = exportDone && exportResult.success;
+
+        if (exported) {
+            juce::AudioFormatManager formats;
+            formats.registerBasicFormats();
+            std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(wav));
+            if (reader != nullptr && reader->lengthInSamples > 0) {
+                juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels),
+                                                static_cast<int>(reader->lengthInSamples));
+                if (reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true))
+                    exportedAudible = buffer.getMagnitude(0, buffer.getNumSamples()) > 1.0e-4f;
+            }
+        }
+
+        wav.deleteFile();
+    }
+
+    writeConsoleLine("playback export=" + juce::String(static_cast<int>(exported))
+                     + " audible=" + juce::String(static_cast<int>(exportedAudible)));
+
     const bool saveOnly = args.contains("--save-only");
     bool saved = false;
 
@@ -390,7 +436,7 @@ int runAraProbe(const juce::StringArray& args)
     session.prepareForShutdown();
     writeConsoleLine("session prepared for shutdown");
 
-    return applied && (! saveOnly || saved) ? 0 : 1;
+    return applied && exported && exportedAudible && (! saveOnly || saved) ? 0 : 1;
 }
 
 int runAraLoadProbe(const juce::StringArray& args)
