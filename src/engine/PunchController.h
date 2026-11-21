@@ -59,7 +59,14 @@ public:
     static GateAction gate(double playheadBeat,
                            const Settings& settings,
                            bool currentlyRecording,
-                           double epsilon = 1.0e-4);
+                           double epsilon = 1.0e-4,
+                           double leadBeats = 0.0);
+
+    /** Trims each new clip of an autopunch pass to [startBeat, endBeat]. */
+    static void trimPassClips(te::Edit& edit,
+                              const juce::Array<te::Clip*>& clips,
+                              double startBeat,
+                              double endBeat);
 
     /** True when Record is pressed during playback: Quick Punch-In records at once. */
     static bool shouldQuickPunch(const Settings& settings, bool transportPlaying);

@@ -175,7 +175,8 @@ bool PunchController::setAllowQuickPunchIn(te::Edit& edit, SessionSafety* safety
 PunchController::GateAction PunchController::gate(double playheadBeat,
                                                    const Settings& settings,
                                                    bool currentlyRecording,
-                                                   double epsilon)
+                                                   double epsilon,
+                                                   double)
 {
     if (!settings.enabled || !settings.isValid())
         return GateAction::none;
@@ -187,6 +188,11 @@ PunchController::GateAction PunchController::gate(double playheadBeat,
         return GateAction::beginRecording;
 
     return GateAction::none;
+}
+
+void PunchController::trimPassClips(te::Edit&, const juce::Array<te::Clip*>&, double, double)
+{
+    // Not implemented yet: takes keep their recorded length.
 }
 
 bool PunchController::shouldQuickPunch(const Settings& settings, bool transportPlaying)

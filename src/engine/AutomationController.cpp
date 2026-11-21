@@ -160,6 +160,12 @@ bool AutomationController::isAutomationPlaybackActive(const te::Track& track) co
     return getTrackMode(track) != Mode::off;
 }
 
+juce::String AutomationController::parameterKey(const te::AutomatableParameter& parameter)
+{
+    // Not unique yet: two instances of one plugin share it.
+    return parameter.paramID;
+}
+
 void AutomationController::refreshTrackBypass(const te::Track& track)
 {
     const bool bypassed = getTrackMode(track) == Mode::off;

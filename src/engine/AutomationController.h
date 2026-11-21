@@ -34,6 +34,7 @@ public:
 
     struct ParameterRef {
         te::AutomatableParameter::Ptr parameter;
+        juce::String key;
         juce::String ownerName;
         juce::String name;
         bool isVolume = false;
@@ -74,6 +75,9 @@ public:
     void setTrackMode(te::Track& track, Mode mode);
     /** False when the track mode is Off: its curves are bypassed. */
     bool isAutomationPlaybackActive(const te::Track& track) const;
+
+    /** The key of a parameter on its track. */
+    static juce::String parameterKey(const te::AutomatableParameter&);
 
     /** Touch mode records only while a control is held. Latch records until the mode changes. */
     void beginGesture(te::AutomatableParameter&);
