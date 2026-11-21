@@ -298,6 +298,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add an audio track to the project."));
     add(makeCommand("kantus.track.newMidi", "New MIDI Track", "Track",
                     "Add a MIDI instrument track to the project."));
+    add(makeCommand("kantus.track.newQuickSampler", "New Quick Sampler Track", "Track",
+                    "Add a MIDI track with the built-in Quick Sampler."));
     add(makeCommand("kantus.track.newAuxBus", "New Aux Bus Track", "Track",
                     "Add an aux bus return track."));
     add(makeCommand("kantus.player.insertDrummer", "Insert Drummer Region", "Track",

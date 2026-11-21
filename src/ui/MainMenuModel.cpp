@@ -114,6 +114,7 @@ std::vector<MenuDefinition> buildMainMenu()
     menus.push_back({ "Track", {
         command("kantus.track.newAudio"),
         command("kantus.track.newMidi"),
+        command("kantus.track.newQuickSampler"),
         command("kantus.track.newAuxBus"),
         separator(),
         command("kantus.player.insertDrummer"),

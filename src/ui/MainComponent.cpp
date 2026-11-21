@@ -3,6 +3,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
@@ -658,6 +659,19 @@ void MainComponent::setupCommands()
                 }
             }
         }
+
+        selectNewTrack(track);
+        refreshAfterCommand();
+    });
+    bind("kantus.track.newQuickSampler", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        edit.getUndoManager().beginNewTransaction("Add Quick Sampler Track");
+        auto* track = session.getProjectController().addMidiTrack(
+            "Sampler " + juce::String(te::getAudioTracks(edit).size() + 1));
+
+        if (track != nullptr)
+            session.getPluginHostManager().insertBuiltInOnTrack(
+                *track, QuickSamplerPlugin::xmlTypeName, 0);
 
         selectNewTrack(track);
         refreshAfterCommand();

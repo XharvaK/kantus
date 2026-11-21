@@ -2,6 +2,7 @@
 
 #include "engine/AudioAnalysis.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
@@ -823,6 +824,22 @@ void runM2SelfTests(AudioSession& session,
         const bool invoked = view.getCommandRegistry().invoke("kantus.track.newMidi");
         check("Surge_MissingShowsEssentialsHint",
               invoked && view.hasDialogRequest("essentials.surge"));
+    }
+
+    // M2b: the Quick Sampler is reachable as its own track command.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+        const bool invoked = view.getCommandRegistry().invoke("kantus.track.newQuickSampler");
+
+        bool found = false;
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            if (track != nullptr
+                && track->pluginList.findFirstPluginOfType<QuickSamplerPlugin>() != nullptr)
+                found = true;
+
+        check("QuickSampler_CommandCreatesTrack", invoked && found);
     }
 
     // M4e: the tuner pitch detector on a generated sine.
