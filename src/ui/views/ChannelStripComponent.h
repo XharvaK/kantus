@@ -157,6 +157,7 @@ private:
     void handleEqThumbnailClick();
     void showInputOrInstrumentMenu();
     void showAddFxMenu();
+    void insertQuickAddFx(const juce::String& query);
     void showFxContextMenu(te::Plugin& plugin);
     void showAuxSendMenu();
     void toggleAuxSendPrePost();

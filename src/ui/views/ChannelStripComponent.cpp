@@ -2045,12 +2045,69 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                        });
 }
 
+void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
+{
+    if (edit == nullptr || query.trim().isEmpty())
+        return;
+
+    const auto needle = query.trim().toLowerCase();
+    juce::String xmlType;
+
+    for (const auto& effect : stockEffects())
+        if (effect.displayName.toLowerCase().contains(needle)) {
+            xmlType = effect.xmlTypeName;
+            break;
+        }
+
+    if (xmlType.isEmpty())
+        for (const auto& effect : airwindowsEffects())
+            if (effect.displayName.toLowerCase().contains(needle)) {
+                xmlType = effect.xmlTypeName;
+                break;
+            }
+
+    te::Plugin* inserted = nullptr;
+    edit->getUndoManager().beginNewTransaction("Insert Plugin");
+
+    if (xmlType.isNotEmpty()) {
+        if (masterStrip)
+            inserted = pluginHost.insertBuiltInOnMaster(*edit, xmlType).get();
+        else if (auto* track = audioTrack.get())
+            inserted = pluginHost.insertBuiltInOnTrack(*track, xmlType,
+                                                       getPreFaderInsertIndex()).get();
+    } else {
+        const auto vst = pluginHost.getAvailableEffects();
+
+        for (int i = 0; i < vst.size(); ++i) {
+            if (! vst.getReference(i).name.toLowerCase().contains(needle))
+                continue;
+
+            if (masterStrip)
+                inserted = pluginHost.insertVst3OnMaster(*edit, vst.getReference(i)).get();
+            else if (auto* track = audioTrack.get())
+                inserted = pluginHost.insertVst3OnTrack(*track, vst.getReference(i),
+                                                        getPreFaderInsertIndex()).get();
+            break;
+        }
+    }
+
+    refreshFromTrack();
+    notifyListChanged();
+
+    if (inserted != nullptr && onOpenPluginEditor)
+        onOpenPluginEditor(*inserted);
+}
+
 void ChannelStripComponent::showAddFxMenu()
 {
     if (edit == nullptr)
         return;
 
     juce::PopupMenu menu;
+
+    // Searchable quick add: type part of an effect name and insert the first match.
+    menu.addItem(98, "Search FX...");
+    menu.addSeparator();
 
     // In compact docked mode, expose every inserted FX with Open/Bypass/Remove submenus
     if (!layout.showSeparateAddFx) {
@@ -2153,6 +2210,26 @@ void ChannelStripComponent::showAddFxMenu()
                                        safeThis->notifyListChanged();
                                    }
                                }
+                               return;
+                           }
+
+                           if (result == 98) {
+                               auto* alert = new juce::AlertWindow(
+                                   "Add FX", "Type part of an effect name",
+                                   juce::MessageBoxIconType::NoIcon);
+                               alert->addTextEditor("query", "", "Effect");
+                               alert->addButton("Add", 1, juce::KeyPress(juce::KeyPress::returnKey));
+                               alert->addButton("Cancel", 0,
+                                                juce::KeyPress(juce::KeyPress::escapeKey));
+                               alert->enterModalState(
+                                   true,
+                                   juce::ModalCallbackFunction::create(
+                                       [safeThis, alert](int choice) {
+                                           if (safeThis != nullptr && choice == 1)
+                                               safeThis->insertQuickAddFx(
+                                                   alert->getTextEditorContents("query"));
+                                       }),
+                                   true);
                                return;
                            }
 
