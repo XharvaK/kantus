@@ -11,6 +11,12 @@ namespace kantus {
 namespace {
 
 const juce::Identifier kFreezeNode("KANTUSFREEZE");
+const juce::Identifier kSavedStateNode("KANTUSFREEZESTATE");
+const juce::Identifier kSavedClipNode("CLIP");
+const juce::Identifier kSavedPluginNode("PLUGIN");
+const juce::Identifier kSavedItemIdProp("id");
+const juce::Identifier kSavedMutedProp("muted");
+const juce::Identifier kSavedEnabledProp("enabled");
 const juce::Identifier kFrozenProp("frozen");
 const juce::Identifier kFileProp("file");
 const juce::Identifier kStartProp("startBeat");
@@ -235,6 +241,30 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
     auto& um = edit.getUndoManager();
     um.beginNewTransaction("Freeze Track");
 
+    // Remember the states freeze is about to change. Unfreeze restores these
+    // instead of blindly unmuting every clip and enabling every plugin.
+    juce::ValueTree savedState(kSavedStateNode);
+
+    for (auto* clip : track.getClips()) {
+        if (clip == nullptr)
+            continue;
+
+        juce::ValueTree savedClip(kSavedClipNode);
+        savedClip.setProperty(kSavedItemIdProp, clip->itemID.toString(), nullptr);
+        savedClip.setProperty(kSavedMutedProp, clip->isMuted(), nullptr);
+        savedState.appendChild(savedClip, nullptr);
+    }
+
+    for (auto* plugin : track.pluginList) {
+        if (plugin == nullptr)
+            continue;
+
+        juce::ValueTree savedPlugin(kSavedPluginNode);
+        savedPlugin.setProperty(kSavedItemIdProp, plugin->itemID.toString(), nullptr);
+        savedPlugin.setProperty(kSavedEnabledProp, plugin->isEnabled(), nullptr);
+        savedState.appendChild(savedPlugin, nullptr);
+    }
+
     // Remember the original clips and mute them.
     for (auto* clip : track.getClips()) {
         if (clip == nullptr)
@@ -261,6 +291,7 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
         state.frozenClipId = frozen->itemID;
 
     auto node = ensureFreezeNode(track);
+    node.appendChild(savedState, &um);
     node.setProperty(kFrozenProp, true, &um);
     node.setProperty(kPreFaderProp, state.preFader, &um);
     node.setProperty(kSourceOnlyProp, state.sourceOnly, &um);
@@ -283,18 +314,50 @@ bool FreezeController::unfreezeTrack(te::AudioTrack& track)
     if (auto* frozen = te::findClipForID(edit, state.frozenClipId))
         frozen->removeFromParent();
 
-    for (auto* clip : track.getClips()) {
-        if (clip == nullptr)
-            continue;
-        clip->setMuted(false);
-    }
-
-    for (auto* plugin : track.pluginList) {
-        if (plugin != nullptr)
-            plugin->setEnabled(true);
-    }
-
     auto node = findFreezeNode(track);
+    const auto savedState = node.getChildWithName(kSavedStateNode);
+    const bool hasSavedState = savedState.isValid();
+
+    if (hasSavedState) {
+        for (const auto& savedClip : savedState) {
+            if (!savedClip.hasType(kSavedClipNode))
+                continue;
+
+            const auto clipId = te::EditItemID::fromString(
+                savedClip.getProperty(kSavedItemIdProp).toString());
+            if (auto* clip = te::findClipForID(edit, clipId))
+                clip->setMuted(static_cast<bool>(savedClip.getProperty(kSavedMutedProp, false)));
+        }
+
+        for (const auto& savedPlugin : savedState) {
+            if (!savedPlugin.hasType(kSavedPluginNode))
+                continue;
+
+            const auto pluginId = te::EditItemID::fromString(
+                savedPlugin.getProperty(kSavedItemIdProp).toString());
+
+            for (auto* plugin : track.pluginList) {
+                if (plugin != nullptr && plugin->itemID == pluginId) {
+                    plugin->setEnabled(static_cast<bool>(
+                        savedPlugin.getProperty(kSavedEnabledProp, true)));
+                    break;
+                }
+            }
+        }
+    } else {
+        // Projects frozen by the older build have no saved state. Keep the old
+        // behaviour for them rather than leaving the track muted.
+        for (auto* clip : track.getClips()) {
+            if (clip != nullptr)
+                clip->setMuted(false);
+        }
+
+        for (auto* plugin : track.pluginList) {
+            if (plugin != nullptr)
+                plugin->setEnabled(true);
+        }
+    }
+
     if (node.isValid())
         track.state.removeChild(node, &um);
 

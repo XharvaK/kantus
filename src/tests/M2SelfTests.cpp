@@ -1,6 +1,7 @@
 #include "tests/M2SelfTests.h"
 
 #include "engine/AudioAnalysis.h"
+#include "dsp/ChannelEqProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
@@ -717,6 +718,61 @@ void runM2SelfTests(AudioSession& session,
         } else {
             check("Freeze_StaleAfterTempoChange", false);
         }
+    }
+
+    // M2d: unfreeze restores the per-clip mute and per-plugin enabled state
+    // that freeze had to change, instead of unmuting and enabling everything.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        auto* track = controller.addAudioTrack("M2 Freeze State");
+
+        const auto sourceWav = testRoot.getChildFile("M2FreezeState.wav");
+        writeSignalWav(sourceWav, makeSine(330.0, 0.2, 1.0));
+
+        auto* first = track != nullptr ? controller.importAudioFile(*track, sourceWav, 0.0) : nullptr;
+        auto* second = track != nullptr ? controller.importAudioFile(*track, sourceWav, 4.0) : nullptr;
+        if (second != nullptr)
+            second->setMuted(true);
+
+        auto eqPtr = (track != nullptr)
+                         ? session.getPluginHostManager().insertBuiltInOnTrack(
+                               *track, ChannelEqPlugin::xmlTypeName)
+                         : te::Plugin::Ptr{};
+        auto* eq = dynamic_cast<ChannelEqPlugin*>(eqPtr.get());
+        if (eq != nullptr)
+            eq->setEnabled(false);
+
+        FreezeController freeze(edit);
+        juce::String error;
+        const bool frozen = track != nullptr && freeze.freezeTrack(*track, true, false, &error);
+        const bool unfrozen = frozen && freeze.unfreezeTrack(*track);
+
+        bool firstUnmuted = false;
+        bool secondStillMuted = false;
+        for (auto* clip : track->getClips()) {
+            if (clip == nullptr)
+                continue;
+            if (clip->itemID == first->itemID)
+                firstUnmuted = !clip->isMuted();
+            else if (clip->itemID == second->itemID)
+                secondStillMuted = clip->isMuted();
+        }
+
+        bool eqStillDisabled = false;
+        bool volumeEnabled = false;
+        for (auto* plugin : track->pluginList) {
+            if (plugin == nullptr)
+                continue;
+            if (plugin == eq)
+                eqStillDisabled = !plugin->isEnabled();
+            else if (dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr)
+                volumeEnabled = plugin->isEnabled();
+        }
+
+        check("Freeze_UnfreezeRestoresClipAndPluginState",
+              frozen && unfrozen && firstUnmuted && secondStillMuted
+                  && eqStillDisabled && volumeEnabled);
     }
 
     // M2h: control bar user default, output meter, LCD drag and typed position.
