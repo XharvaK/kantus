@@ -820,6 +820,15 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase5_5C_ArrangementAndScoreSheets", ok);
     }
 
+    // 5D runs on a fresh session so an accumulated edit graph from earlier
+    // suites (routing cycles, dormant plugins) cannot stall offline renders.
+    {
+        AudioSession analysisSession(false);
+        auto& analysisEdit = analysisSession.getEdit();
+        CommandService analysisService(analysisSession);
+
+        analysisEdit.getUndoManager().clearUndoHistory();
+
     // 5D. Project measurement and the check catalogue are reachable through the
     // command service. The tone stays in the session so the evidence render and
     // the audit screenshots carry real audio.
@@ -829,7 +838,7 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
         assetDir.createDirectory();
         const auto toneFile = assetDir.getChildFile("tone_1k.wav");
         const bool toneOk = writeSineWav(toneFile, 1000.0f, 2.0);
-        auto* toneTrack = session.getProjectController().addAudioTrack(uniqueName("Phase5 Tone"));
+        auto* toneTrack = analysisSession.getProjectController().addAudioTrack(uniqueName("Phase5 Tone"));
         bool measureOk = false;
         bool evaluateOk = false;
 
@@ -846,7 +855,7 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
             setProp(measureArgs, "startBeat", 0.0);
             setProp(measureArgs, "endBeat", 4.0);
             setProp(measureArgs, "includeTracks", false);
-            const auto measured = service.execute("analysis.measureEdit", measureArgs);
+            const auto measured = analysisService.execute("analysis.measureEdit", measureArgs);
             const auto master = property(measured.readback, "master");
             const auto metrics = property(master, "metrics");
             const double lufs = static_cast<double>(property(metrics, "integratedLufs"));
@@ -865,7 +874,7 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
             setProp(evaluateArgs, "truePeakCeilingDb", -0.1);
             setProp(evaluateArgs, "startBeat", 0.0);
             setProp(evaluateArgs, "endBeat", 4.0);
-            const auto evaluated = service.execute("analysis.evaluate", evaluateArgs);
+            const auto evaluated = analysisService.execute("analysis.evaluate", evaluateArgs);
             auto* checkArray = property(evaluated.readback, "checks").getArray();
             evaluateOk = evaluated.status == "applied" && checkArray != nullptr
                          && checkArray->size() == 1
@@ -885,8 +894,8 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
         const auto lowFile = tempDir.getChildFile("tone_250.wav");
         const auto highFile = tempDir.getChildFile("tone_400.wav");
         const bool filesOk = writeSineWav(lowFile, 250.0f, 1.0) && writeSineWav(highFile, 400.0f, 1.0);
-        auto* lowTrack = session.getProjectController().addAudioTrack(uniqueName("Phase5 Low"));
-        auto* highTrack = session.getProjectController().addAudioTrack(uniqueName("Phase5 High"));
+        auto* lowTrack = analysisSession.getProjectController().addAudioTrack(uniqueName("Phase5 Low"));
+        auto* highTrack = analysisSession.getProjectController().addAudioTrack(uniqueName("Phase5 High"));
         bool maskOk = false;
 
         if (filesOk && lowTrack != nullptr && highTrack != nullptr) {
@@ -912,7 +921,7 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
             trackIds.add(lowTrack->itemID.toString());
             trackIds.add(highTrack->itemID.toString());
             setProp(args, "trackIds", juce::var(trackIds));
-            const auto measured = service.execute("analysis.masking", args);
+            const auto measured = analysisService.execute("analysis.masking", args);
             auto* pairs = property(measured.readback, "pairs").getArray();
             bool pairFound = false;
 
@@ -968,7 +977,7 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
         setProp(args, "endBeat", 4.0);
         setProp(args, "outputFolder", tempDir.getFullPathName());
         setProp(args, "prefix", "phase5");
-        const auto first = service.execute("analysis.renderEvidence", args);
+        const auto first = analysisService.execute("analysis.renderEvidence", args);
         const auto spectrumPath = property(first.readback, "spectrogramPng").toString();
         const auto waveformPath = property(first.readback, "waveformPng").toString();
         const auto metricsPath = property(first.readback, "metricsJson").toString();
@@ -981,7 +990,7 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
         setProp(secondArgs, "outputFolder", tempDir.getFullPathName());
         setProp(secondArgs, "prefix", "phase5_after");
         setProp(secondArgs, "compareTo", metricsPath);
-        const auto second = service.execute("analysis.renderEvidence", secondArgs);
+        const auto second = analysisService.execute("analysis.renderEvidence", secondArgs);
         const auto delta = property(second.readback, "metricsDelta");
 
         const bool ok = first.status == "applied_verified"
@@ -1004,28 +1013,29 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
                                  .getChildFile("KantusPhase5Shot_"
                                                + juce::String(juce::Time::currentTimeMillis()));
         tempDir.createDirectory();
-        MainComponent view(session);
+        MainComponent view(analysisSession);
         view.setSize(1280, 800);
         const auto boundsBefore = view.getBounds();
-        const auto revisionBefore = session.getStateRevision();
-        const int undoBefore = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
+        const auto revisionBefore = analysisSession.getStateRevision();
+        const int undoBefore = static_cast<int>(analysisEdit.getUndoManager().getUndoDescriptions().size());
         const auto shot = tempDir.getChildFile("phase5_shot.png");
 
         auto args = makeObject();
         setProp(args, "path", shot.getFullPathName());
         setProp(args, "width", 1280);
         setProp(args, "height", 800);
-        const auto result = service.execute("ui.screenshot", args);
+        const auto result = analysisService.execute("ui.screenshot", args);
         const auto image = juce::ImageFileFormat::loadFrom(shot);
         const bool ok = result.status == "applied" && image.isValid()
                         && view.getBounds() == boundsBefore
-                        && session.getStateRevision() == revisionBefore
-                        && static_cast<int>(edit.getUndoManager().getUndoDescriptions().size())
+                        && analysisSession.getStateRevision() == revisionBefore
+                        && static_cast<int>(analysisEdit.getUndoManager().getUndoDescriptions().size())
                                == undoBefore;
 
         tempDir.deleteRecursively();
 
         check("Phase5_5D_UiScreenshotDoesNotResizeOrMutateWindow", ok);
+    }
     }
 }
 
