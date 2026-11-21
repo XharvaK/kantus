@@ -16,6 +16,7 @@
 #include "tests/CommandWiringSelfTests.h"
 #include "tests/CycleTakeSelfTests.h"
 #include "tests/RecordArrangeSelfTests.h"
+#include "tests/RegionSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
 #include "tests/DrummerSelfTests.h"
@@ -889,6 +890,9 @@ int runHeadlessSelfTest()
 
     // 11. M1 record and arrange suite
     kantus::tests::runRecordArrangeSelfTests(session, check);
+
+    // 11b. Region parameters behind the Region inspector
+    kantus::tests::runRegionSelfTests(session, check);
 
     // 12. Control bar rework suite (Logic default layout, centred LCD, customize)
     kantus::tests::runControlBarSelfTests(session, check);

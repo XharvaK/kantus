@@ -172,6 +172,8 @@ target_sources(Kantus
         src/engine/LibraryCatalog.cpp
         src/engine/MarkerController.h
         src/engine/MarkerController.cpp
+        src/engine/RegionController.h
+        src/engine/RegionController.cpp
         src/engine/PlayerController.h
         src/engine/PlayerController.cpp
         src/engine/PluginHostManager.h
@@ -268,6 +270,8 @@ target_sources(Kantus
         src/tests/SoundFontSelfTests.cpp
         src/tests/RecordArrangeSelfTests.h
         src/tests/RecordArrangeSelfTests.cpp
+        src/tests/RegionSelfTests.h
+        src/tests/RegionSelfTests.cpp
         src/tests/ControlBarSelfTests.h
         src/tests/ControlBarSelfTests.cpp
         src/tests/M2SelfTests.h
