@@ -893,6 +893,12 @@ void ArrangeTimelineComponent::deleteSelection()
     }
 }
 
+void ArrangeTimelineComponent::selectSingleClip(te::EditItemID clipId)
+{
+    setSingleClipSelection(clipId);
+    repaint();
+}
+
 void ArrangeTimelineComponent::selectAllClips()
 {
     if (edit == nullptr)

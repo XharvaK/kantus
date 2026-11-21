@@ -28,6 +28,7 @@ namespace kantus {
 
 class FreezeController;
 class BounceDialog;
+class RegionInspectorComponent;
 struct ExportSettings;
 struct ExportOutcome;
 
@@ -299,6 +300,7 @@ private:
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;
     std::unique_ptr<ChannelStripComponent> inspectorTrackStrip;
     std::unique_ptr<ChannelStripComponent> inspectorMasterStrip;
+    std::unique_ptr<RegionInspectorComponent> regionInspector;
     std::unique_ptr<MixerViewComponent> mixerView;
     std::unique_ptr<PianoRollComponent> pianoRollView;
     std::unique_ptr<RightPaneHost> rightPane;
@@ -336,6 +338,7 @@ private:
 
     juce::String lastWindowTitle;
     juce::int64 lastSafetyTickMs = 0;
+    juce::int64 lastRegionPollMs = 0;
     bool quitPromptActive = false;
     bool recoveryPromptActive = false;
     bool headlessDialogMode = false;

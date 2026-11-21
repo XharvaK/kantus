@@ -351,8 +351,49 @@ void runRegionSelfTests(AudioSession& session,
         check("Region_RenameAndJson", renameOk && labelOk && emptyRejected && jsonOk);
     }
 
+    // 8. Region_MultiSelectionIsOneUndoStep
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        const auto wav = tempDir.getChildFile("region_multi.wav");
+        const bool wrote = writeTestWav(wav);
+
+        auto* track = te::getAudioTracks(edit)[0];
+        te::Clip* first = nullptr;
+        te::Clip* second = nullptr;
+
+        if (wrote && track != nullptr) {
+            const auto startA = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto endA = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(2.0));
+            const auto startB = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            const auto endB = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(6.0));
+            first = track->insertWaveClip("A", wav, te::ClipPosition{ { startA, endA }, {} }, false).get();
+            second = track->insertWaveClip("B", wav, te::ClipPosition{ { startB, endB }, {} }, false).get();
+            edit.getUndoManager().clearUndoHistory();
+        }
+
+        bool applied = false;
+        bool firstUndone = false;
+        bool bothSet = false;
+        bool bothUndone = false;
+
+        if (first != nullptr && second != nullptr) {
+            const auto result = RegionController::setGainDb({ first, second }, -3.0f);
+            applied = result.ok;
+            bothSet = near(RegionController::read(*first).gainDb, -3.0, 0.01)
+                      && near(RegionController::read(*second).gainDb, -3.0, 0.01);
+
+            edit.getUndoManager().undo();
+            firstUndone = near(RegionController::read(*first).gainDb, 0.0, 0.01);
+            bothUndone = near(RegionController::read(*second).gainDb, 0.0, 0.01);
+        }
+
+        check("Region_MultiSelectionIsOneUndoStep", applied && bothSet && firstUndone && bothUndone);
+    }
+
     tempDir.deleteRecursively();
 }
 
 } // namespace kantus::tests
+
 

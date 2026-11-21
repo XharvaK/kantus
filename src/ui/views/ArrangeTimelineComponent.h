@@ -122,6 +122,8 @@ public:
     void repeatSelection();
     void deleteSelection();
     void selectAllClips();
+    /** Selects one clip by id, the same state a single click leaves behind. */
+    void selectSingleClip(te::EditItemID clipId);
     void toggleLoopSelection();
     void toggleMuteSelection();
     void joinSelection();

@@ -24,6 +24,54 @@ double clampFade(double seconds, double maxSeconds)
     return std::clamp(seconds, 0.0, std::max(0.0, maxSeconds));
 }
 
+te::Clip* firstClip(const std::vector<te::Clip*>& clips)
+{
+    for (auto* clip : clips)
+        if (clip != nullptr)
+            return clip;
+
+    return nullptr;
+}
+
+void applyLoop(te::Clip& clip, bool enabled)
+{
+    if (!clip.canLoop())
+        return;
+
+    if (!enabled) {
+        clip.disableLooping();
+        return;
+    }
+
+    if (clip.isLooping())
+        return;
+
+    auto& edit = clip.edit;
+    const auto position = clip.getPosition();
+
+    if (auto* midiClip = dynamic_cast<te::MidiClip*>(&clip)) {
+        const auto lengthBeats = midiClip->getLengthInBeats();
+
+        if (lengthBeats > te::BeatDuration::fromBeats(0.0001)) {
+            const auto startBeat = te::BeatPosition::fromBeats(
+                position.getOffset().inSeconds()
+                * edit.tempoSequence.getBeatsPerSecondAt(position.getStart()));
+            midiClip->setLoopRangeBeats({ startBeat, startBeat + lengthBeats });
+        }
+    } else if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(&clip)) {
+        const auto sourceLength = audioClip->getSourceLength();
+        const double speed = std::max(0.01, audioClip->getSpeedRatio());
+        const auto singleLength = (sourceLength > te::TimeDuration::fromSeconds(0.0))
+                                      ? std::min(sourceLength / speed, position.getLength())
+                                      : position.getLength();
+
+        if (singleLength > te::Clip::minimumLength) {
+            const auto loopStart = te::TimePosition::fromSeconds(position.getOffset().inSeconds());
+            audioClip->setLoopRange({ loopStart, loopStart + singleLength });
+        }
+    }
+}
+
 } // namespace
 
 RegionController::Result RegionController::Result::success(const juce::String& text)
@@ -75,17 +123,33 @@ RegionController::Info RegionController::read(const te::Clip& clip)
 
 RegionController::Result RegionController::setGainDb(te::Clip& clip, float db)
 {
-    auto* audio = asAudio(clip);
+    return setGainDb({ &clip }, db);
+}
 
-    if (audio == nullptr)
-        return Result::failure("not_audio", "Gain applies to audio regions only.");
-
+RegionController::Result RegionController::setGainDb(const std::vector<te::Clip*>& clips, float db, bool startTransaction)
+{
     if (!std::isfinite(db))
         return Result::failure("invalid_value", "Gain must be a number.");
 
+    auto* first = firstClip(clips);
+    int audioCount = 0;
+
+    for (auto* clip : clips)
+        if (clip != nullptr && asAudio(*clip) != nullptr)
+            ++audioCount;
+
+    if (first == nullptr || audioCount == 0)
+        return Result::failure("not_audio", "Gain applies to audio regions only.");
+
     const float clamped = std::clamp(db, minGainDb, maxGainDb);
-    clip.edit.getUndoManager().beginNewTransaction("Set Region Gain");
-    audio->setGainDB(clamped);
+
+    if (startTransaction)
+        first->edit.getUndoManager().beginNewTransaction("Set Region Gain");
+
+    for (auto* clip : clips)
+        if (auto* audio = clip != nullptr ? asAudio(*clip) : nullptr)
+            audio->setGainDB(clamped);
+
     return Result::success();
 }
 
@@ -93,79 +157,101 @@ RegionController::Result RegionController::setFades(te::Clip& clip,
                                                     double fadeInSeconds,
                                                     double fadeOutSeconds)
 {
-    auto* audio = asAudio(clip);
+    return setFades({ &clip }, fadeInSeconds, fadeOutSeconds);
+}
 
-    if (audio == nullptr)
+RegionController::Result RegionController::setFades(const std::vector<te::Clip*>& clips,
+                                                    double fadeInSeconds,
+                                                    double fadeOutSeconds,
+                                                    bool startTransaction)
+{
+    auto* first = firstClip(clips);
+    int audioCount = 0;
+
+    for (auto* clip : clips)
+        if (clip != nullptr && asAudio(*clip) != nullptr)
+            ++audioCount;
+
+    if (first == nullptr || audioCount == 0)
         return Result::failure("not_audio", "Fades apply to audio regions only.");
 
-    const double maxLength = std::max(0.0, clip.getPosition().getLength().inSeconds());
-    double fadeIn = clampFade(fadeInSeconds, maxLength);
-    double fadeOut = clampFade(fadeOutSeconds, maxLength);
+    if (startTransaction)
+        first->edit.getUndoManager().beginNewTransaction("Set Region Fades");
 
-    if (fadeIn + fadeOut > maxLength && fadeIn + fadeOut > 0.0) {
-        const double scale = maxLength / (fadeIn + fadeOut);
-        fadeIn *= scale;
-        fadeOut *= scale;
+    for (auto* clip : clips) {
+        auto* audio = clip != nullptr ? asAudio(*clip) : nullptr;
+
+        if (audio == nullptr)
+            continue;
+
+        const double maxLength = std::max(0.0, clip->getPosition().getLength().inSeconds());
+        double fadeIn = clampFade(fadeInSeconds, maxLength);
+        double fadeOut = clampFade(fadeOutSeconds, maxLength);
+
+        if (fadeIn + fadeOut > maxLength && fadeIn + fadeOut > 0.0) {
+            const double scale = maxLength / (fadeIn + fadeOut);
+            fadeIn *= scale;
+            fadeOut *= scale;
+        }
+
+        audio->setFadeIn(te::TimeDuration::fromSeconds(fadeIn));
+        audio->setFadeOut(te::TimeDuration::fromSeconds(fadeOut));
     }
 
-    clip.edit.getUndoManager().beginNewTransaction("Set Region Fades");
-    audio->setFadeIn(te::TimeDuration::fromSeconds(fadeIn));
-    audio->setFadeOut(te::TimeDuration::fromSeconds(fadeOut));
     return Result::success();
 }
 
 RegionController::Result RegionController::setTranspose(te::Clip& clip, int semitones)
 {
-    auto* audio = asAudio(clip);
+    return setTranspose({ &clip }, semitones);
+}
 
-    if (audio == nullptr)
+RegionController::Result RegionController::setTranspose(const std::vector<te::Clip*>& clips,
+                                                        int semitones)
+{
+    auto* first = firstClip(clips);
+    int audioCount = 0;
+
+    for (auto* clip : clips)
+        if (clip != nullptr && asAudio(*clip) != nullptr)
+            ++audioCount;
+
+    if (first == nullptr || audioCount == 0)
         return Result::failure("not_audio", "Transpose applies to audio regions only.");
 
     const int clamped = std::clamp(semitones, -maxTransposeSemitones, maxTransposeSemitones);
-    clip.edit.getUndoManager().beginNewTransaction("Transpose Region");
-    audio->setTranspose(clamped);
+    first->edit.getUndoManager().beginNewTransaction("Transpose Region");
+
+    for (auto* clip : clips)
+        if (auto* audio = clip != nullptr ? asAudio(*clip) : nullptr)
+            audio->setTranspose(clamped);
+
     return Result::success();
 }
 
 RegionController::Result RegionController::setLoop(te::Clip& clip, bool enabled)
 {
-    if (!clip.canLoop())
+    return setLoop({ &clip }, enabled);
+}
+
+RegionController::Result RegionController::setLoop(const std::vector<te::Clip*>& clips, bool enabled)
+{
+    auto* first = firstClip(clips);
+    int loopableCount = 0;
+
+    for (auto* clip : clips)
+        if (clip != nullptr && clip->canLoop())
+            ++loopableCount;
+
+    if (first == nullptr || loopableCount == 0)
         return Result::failure("no_loop", "This region cannot loop.");
 
-    clip.edit.getUndoManager().beginNewTransaction(enabled ? "Enable Region Looping"
+    first->edit.getUndoManager().beginNewTransaction(enabled ? "Enable Region Looping"
                                                             : "Disable Region Looping");
 
-    if (!enabled) {
-        clip.disableLooping();
-        return Result::success();
-    }
-
-    if (!clip.isLooping()) {
-        auto& edit = clip.edit;
-        const auto position = clip.getPosition();
-
-        if (auto* midiClip = dynamic_cast<te::MidiClip*>(&clip)) {
-            const auto lengthBeats = midiClip->getLengthInBeats();
-
-            if (lengthBeats > te::BeatDuration::fromBeats(0.0001)) {
-                const auto startBeat = te::BeatPosition::fromBeats(
-                    position.getOffset().inSeconds()
-                    * edit.tempoSequence.getBeatsPerSecondAt(position.getStart()));
-                midiClip->setLoopRangeBeats({ startBeat, startBeat + lengthBeats });
-            }
-        } else if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(&clip)) {
-            const auto sourceLength = audioClip->getSourceLength();
-            const double speed = std::max(0.01, audioClip->getSpeedRatio());
-            const auto singleLength = (sourceLength > te::TimeDuration::fromSeconds(0.0))
-                                          ? std::min(sourceLength / speed, position.getLength())
-                                          : position.getLength();
-
-            if (singleLength > te::Clip::minimumLength) {
-                const auto loopStart = te::TimePosition::fromSeconds(position.getOffset().inSeconds());
-                audioClip->setLoopRange({ loopStart, loopStart + singleLength });
-            }
-        }
-    }
+    for (auto* clip : clips)
+        if (clip != nullptr)
+            applyLoop(*clip, enabled);
 
     return Result::success();
 }
@@ -205,3 +291,4 @@ juce::var RegionController::toJson(const te::Clip& clip)
 }
 
 } // namespace kantus
+

@@ -22,6 +22,7 @@
 #include "ui/ChordEditorWindow.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
+#include "ui/RegionInspectorComponent.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/DrummerEditorView.h"
@@ -55,6 +56,40 @@ namespace {
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
+}
+
+/** Screenshot fixture only: writes a short amplitude shaped sine to a wav file. */
+void writeScreenshotSineWav(const juce::File& file, float freqHz, double seconds)
+{
+    constexpr double sr = 48000.0;
+    const int samples = static_cast<int>(sr * seconds);
+    juce::AudioBuffer<float> buf(1, samples);
+    auto* dst = buf.getWritePointer(0);
+
+    for (int i = 0; i < samples; ++i) {
+        const double env = 0.45
+                           + 0.45
+                                 * std::sin(2.0 * juce::MathConstants<double>::pi * 1.5
+                                            * static_cast<double>(i) / sr);
+        dst[i] = static_cast<float>(0.35 * env
+                                    * std::sin(2.0 * juce::MathConstants<double>::pi
+                                               * static_cast<double>(freqHz)
+                                               * static_cast<double>(i) / sr));
+    }
+
+    juce::WavAudioFormat wav;
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
+
+    if (out != nullptr) {
+        const auto opts = juce::AudioFormatWriterOptions()
+                              .withSampleRate(sr)
+                              .withNumChannels(1)
+                              .withBitsPerSample(16);
+
+        if (auto writer = wav.createWriterFor(out, opts))
+            writer->writeFromAudioSampleBuffer(buf, 0, samples);
+    }
 }
 
 void enableDarkTitleBarOnWindow(juce::Component& window)
@@ -1729,6 +1764,15 @@ void MainComponent::setupSubViews()
     };
     addAndMakeVisible(*inspectorMasterStrip);
 
+    // Region inspector card: the parameters of the selected arrange regions.
+    regionInspector = std::make_unique<RegionInspectorComponent>(session, laf, [this] {
+        session.notifySessionMutated();
+        updateWindowTitle();
+        if (arrangeView != nullptr)
+            arrangeView->repaint();
+    });
+    addChildComponent(*regionInspector);
+
     // Docked / Pop-out Mixer View
     mixerView = std::make_unique<MixerViewComponent>(edit, host, controller, laf);
     mixerView->setTrackSelectedCallback([this](int trackIdx) {
@@ -2926,6 +2970,9 @@ void MainComponent::onSessionMutated()
 
 void MainComponent::onEditReplaced(te::Edit&)
 {
+    if (regionInspector != nullptr)
+        regionInspector->clearClips();
+
     syncFromSession();
     showLegacyLowLatencyNotice();
 }
@@ -3520,23 +3567,59 @@ void MainComponent::resized()
         libraryRowBounds.clear();
     }
 
-    // Leading collapsible Inspector pane (224 px contract, dual ChannelStripComponent)
+    // Leading collapsible Inspector pane (224 px contract, Region card + two channel strips)
     if (showInspector) {
         const int inspW = px(norma::core::space::s48 * 4.0f + norma::core::space::s32);
         inspectorBounds = area.removeFromLeft(inspW);
 
         auto insp = inspectorBounds.reduced(gap8, gap8);
         insp.removeFromTop(px(norma::core::font::lineHeight::size3xl + norma::core::space::s4));
-        const int stripH = (insp.getHeight() - gap8) / 2;
-        auto topStrip = insp.removeFromTop(stripH);
-        auto bottomStrip = insp.withTrimmedTop(gap8);
+
+        const bool hasRegion = regionInspector != nullptr && regionInspector->hasClips();
+
+        if (hasRegion) {
+            regionInspector->setBounds(insp.removeFromTop(regionInspector->preferredHeight()));
+            insp.removeFromTop(gap8);
+            regionInspector->setVisible(true);
+        } else if (regionInspector != nullptr) {
+            regionInspector->setBounds({});
+            regionInspector->setVisible(false);
+        }
+
+        // Keep both strips usable; when the pane is short the master strip steps
+        // aside so the track strip (and the Region card) never get clipped.
+        const int minStripH = px(norma::core::space::s48 * 5.0f);
+        const bool showMaster = insp.getHeight() - gap8 >= minStripH * 2;
+
+        if (showMaster) {
+            const int stripH = (insp.getHeight() - gap8) / 2;
+            const auto topStrip = insp.removeFromTop(stripH);
+            const auto bottomStrip = insp.withTrimmedTop(gap8);
+
+            if (inspectorTrackStrip != nullptr)
+                inspectorTrackStrip->setBounds(topStrip);
+            if (inspectorMasterStrip != nullptr) {
+                inspectorMasterStrip->setBounds(bottomStrip);
+                inspectorMasterStrip->setVisible(true);
+            }
+        } else {
+            if (inspectorTrackStrip != nullptr)
+                inspectorTrackStrip->setBounds(insp);
+            if (inspectorMasterStrip != nullptr) {
+                inspectorMasterStrip->setBounds({});
+                inspectorMasterStrip->setVisible(false);
+            }
+        }
 
         if (inspectorTrackStrip != nullptr)
-            inspectorTrackStrip->setBounds(topStrip);
-        if (inspectorMasterStrip != nullptr)
-            inspectorMasterStrip->setBounds(bottomStrip);
+            inspectorTrackStrip->setVisible(true);
     } else {
         inspectorBounds = {};
+
+        if (regionInspector != nullptr) {
+            regionInspector->setBounds({});
+            regionInspector->setVisible(false);
+        }
     }
 
     // Collapsible Bottom Pane (Mixer / Piano Roll Editor)
@@ -4615,6 +4698,24 @@ void MainComponent::timerCallback(){
         updateWindowTitle();
     }
 
+    // The Region inspector follows the arrange selection at about 8 Hz, without
+    // fighting a control the user is holding or a name being typed.
+    if (nowMs - lastRegionPollMs >= 120) {
+        lastRegionPollMs = nowMs;
+
+        if (regionInspector != nullptr && arrangeView != nullptr) {
+            const bool hadRegion = regionInspector->hasClips();
+            const int oldHeight = regionInspector->getHeight();
+            regionInspector->setClips(arrangeView->getSelectedClipsSnapshot());
+            const int newHeight = regionInspector->hasClips()
+                                      ? regionInspector->preferredHeight()
+                                      : 0;
+
+            if (hadRegion != regionInspector->hasClips() || oldHeight != newHeight)
+                resized();
+        }
+    }
+
     const float rawIn = session.consumeInputPeak();
     const float rawOut = session.getOutputPeak();
     smoothedInputPeak = std::max(rawIn, smoothedInputPeak * 0.82f);
@@ -4912,25 +5013,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         tempDir.createDirectory();
 
         auto writeSineWav = [](const juce::File& file, float freqHz, double seconds) {
-            constexpr double sr = 48000.0;
-            const int samples = static_cast<int>(sr * seconds);
-            juce::AudioBuffer<float> buf(1, samples);
-            auto* dst = buf.getWritePointer(0);
-            for (int i = 0; i < samples; ++i) {
-                const double env = 0.45 + 0.45 * std::sin(2.0 * juce::MathConstants<double>::pi * 1.5 * static_cast<double>(i) / sr);
-                dst[i] = static_cast<float>(0.35 * env * std::sin(2.0 * juce::MathConstants<double>::pi * static_cast<double>(freqHz) * static_cast<double>(i) / sr));
-            }
-            juce::WavAudioFormat wav;
-            file.deleteFile();
-            std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
-            if (out != nullptr) {
-                const auto opts = juce::AudioFormatWriterOptions()
-                                      .withSampleRate(sr)
-                                      .withNumChannels(1)
-                                      .withBitsPerSample(16);
-                if (auto writer = wav.createWriterFor(out, opts))
-                    writer->writeFromAudioSampleBuffer(buf, 0, samples);
-            }
+            writeScreenshotSineWav(file, freqHz, seconds);
         };
 
         juce::String f1;
@@ -5011,12 +5094,49 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             else
                 arrangeView->setTakeMenuPreviewFolderId({}, {});
         }
+    } else if (mode == "region" || mode == "region-midi") {
+        // Region inspector card: an audio region with gain and fades, or the
+        // demo MIDI region where the card shows the MIDI state.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        if (mode == "region") {
+            const auto dir = session.getEngine().getTemporaryFileManager().getTempDirectory()
+                                 .getChildFile("KantusScreenshotRegion");
+            dir.createDirectory();
+            const auto wav = dir.getChildFile("Vocal Take.wav");
+            writeScreenshotSineWav(wav, 196.0f, 8.0);
+
+            if (auto* track = getTrackAt(0)) {
+                if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
+                    clip->setName("Vocal Take 3");
+
+                    if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip))
+                        session.getProjectController().setClipFades(*audio, 0.18, 0.6);
+
+                    if (arrangeView != nullptr)
+                        arrangeView->selectSingleClip(clip->itemID);
+                }
+            }
+        } else if (arrangeView != nullptr) {
+            if (auto* track = getTrackAt(1)) {
+                const auto& clips = track->getClips();
+                if (!clips.isEmpty())
+                    arrangeView->selectSingleClip(clips.getFirst()->itemID);
+            }
+        }
     } else {
         // Default "arrange" view
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+    }
+
+    if (arrangeView != nullptr && regionInspector != nullptr) {
+        regionInspector->setClips(arrangeView->getSelectedClipsSnapshot());
     }
 
     updatePaneButtonStates();
@@ -5082,3 +5202,4 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
 }
 
 } // namespace kantus
+
