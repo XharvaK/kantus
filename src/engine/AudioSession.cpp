@@ -27,6 +27,86 @@ namespace {
 constexpr double kQuickPunchSampleRate = 48000.0;
 constexpr double kQuickPunchMaxSeconds = 10.0;
 constexpr int kQuickPunchChannels = 2;
+constexpr double kRetrospectiveMaxSeconds = 60.0;
+
+// Capture ring helpers. Slots are written by one producer and read racily by readers;
+// every reader validates its copy against the producer's reserved count afterwards
+// (see the ring notes above the capture code).
+
+// Copies `count` slots starting at absolute sample index `first`, wrapping at `capacity`.
+void copyRingOut(const std::vector<float>& ring, std::int64_t capacity, std::int64_t first,
+                 std::int64_t count, float* destination)
+{
+    const auto size = static_cast<std::size_t>(capacity);
+    auto slot = static_cast<std::size_t>(first % capacity);
+
+    for (std::int64_t i = 0; i < count; ++i) {
+        destination[i] = ring[slot];
+
+        if (++slot == size)
+            slot = 0;
+    }
+}
+
+// Copies `count` samples into the slots starting at absolute sample index `first`.
+void copyRingIn(std::vector<float>& ring, std::int64_t capacity, std::int64_t first,
+                const float* source, std::int64_t count)
+{
+    const auto size = static_cast<std::size_t>(capacity);
+    auto slot = static_cast<std::size_t>(first % capacity);
+
+    for (std::int64_t i = 0; i < count; ++i) {
+        ring[slot] = source[i];
+
+        if (++slot == size)
+            slot = 0;
+    }
+}
+
+// For a copy of `count` samples starting at absolute index `first`, returns how many
+// leading samples are still valid once the producer has reserved up to `reserved`.
+// Anything older than reserved - capacity may have been overwritten during the copy.
+std::int64_t leadingValidSamples(std::int64_t first, std::int64_t count,
+                                 std::int64_t reserved, std::int64_t capacity)
+{
+    const auto oldestValid = std::max<std::int64_t>(0, reserved - capacity);
+    const auto dropped = std::clamp<std::int64_t>(oldestValid - first, 0, count);
+    return count - dropped;
+}
+
+// Appends one block to a stereo ring. The producer stores `reserved` before the slots change
+// and `total` after, which is the order the readers rely on.
+void writeStereoRing(std::array<std::vector<float>, 2>& ring,
+                     std::atomic<std::int64_t>& reserved,
+                     std::atomic<std::int64_t>& total,
+                     const float* const* channels, int numChannels, int numSamples)
+{
+    const auto capacity = static_cast<std::int64_t>(ring[0].size());
+
+    if (capacity <= 0 || numSamples <= 0 || channels == nullptr)
+        return;
+
+    // Only the producer stores to `reserved`, so a relaxed read sees its own last store.
+    const auto first = reserved.load(std::memory_order_relaxed);
+    const auto end = first + numSamples;
+
+    // A block longer than the ring keeps only its newest `capacity` samples.
+    const auto skip = std::max<std::int64_t>(0, numSamples - capacity);
+    const int channelCount = juce::jmin(numChannels, 2);
+
+    reserved.store(end, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+
+    for (int channel = 0; channel < channelCount; ++channel) {
+        if (channels[channel] == nullptr)
+            continue;
+
+        copyRingIn(ring[static_cast<std::size_t>(channel)], capacity, first + skip,
+                   channels[channel] + skip, numSamples - skip);
+    }
+
+    total.store(end, std::memory_order_release);
+}
 
 class HeadlessDeviceEngineBehaviour final : public te::EngineBehaviour {
 public:
@@ -61,6 +141,10 @@ float levelDbToLinear(float db) noexcept
 AudioSession::AudioSession(bool openHardwareDevices)
     : hardwareDevicesOpened(openHardwareDevices)
 {
+    // The capture rings exist before any callback can run. The device start only grows them.
+    retrospectiveMidi = std::make_unique<std::array<RetrospectiveMidiEvent, kRetrospectiveMidiCapacity>>();
+    growCaptureRings(quickPunchSampleRate);
+
     if (openHardwareDevices) {
         engine = std::make_unique<te::Engine>("Kantus");
     } else {
@@ -1603,10 +1687,54 @@ juce::String AudioSession::getLastMidiActivity() const
            + juce::String(lastMidiVelocity.load(std::memory_order_relaxed));
 }
 
+//==============================================================================
+// Capture rings (Quick Punch pre-roll and retrospective Shift+R capture)
+//
+// The audio callback and the MIDI callback never wait for anything. Each ring has
+// exactly one producer: the audio callback for the two sample rings, and the MIDI
+// callback for the event ring. JUCE's AudioDeviceManager runs MIDI callbacks under
+// its midiCallbackLock, so only one MIDI producer runs at a time. Readers run on
+// the message thread.
+//
+// A producer publishes progress in two steps. It stores `reserved` before it
+// writes a block into the slots, and `total` (committed) after the write. A reader
+// copies the newest window that ends at `total`, issues an acquire fence, reads
+// `reserved` again, and drops from the front of its copy every sample that a write
+// in flight could have overwritten. Slots are therefore read racily by design.
+// This is the seqlock-style pattern used for audio rings, and the validation step
+// is what makes the copy usable.
+//
+// Clearing never touches the slots. A clear stores the committed total in a
+// `clearedAt` marker, and readers ignore anything older than that marker.
+//
+// The sample vectors are sized in the constructor and may grow in
+// audioDeviceAboutToStart, which runs before any callback. Nothing else resizes them.
+
+void AudioSession::growCaptureRings(double sampleRate)
+{
+    // Grow only. Called from the constructor and from audioDeviceAboutToStart,
+    // where no callback can be running.
+    const auto punchSlots = static_cast<std::size_t>(
+        std::max(1LL, std::llround(sampleRate * kQuickPunchMaxSeconds)));
+    const auto retroSlots = static_cast<std::size_t>(
+        std::max(1LL, std::llround(sampleRate * kRetrospectiveMaxSeconds)));
+
+    for (auto& ring : quickPunchRing)
+        if (ring.size() < punchSlots)
+            ring.resize(punchSlots, 0.0f);
+
+    for (auto& ring : retrospectiveRing)
+        if (ring.size() < retroSlots)
+            ring.resize(retroSlots, 0.0f);
+}
+
 void AudioSession::appendQuickPunchInputBlock(const float* const* channels,
                                               int numChannels,
                                               int numSamples)
 {
+    // Message-thread entry point used by the headless hook. The audio callback writes
+    // through writeQuickPunchBlock directly, because the armed and playing checks below
+    // read the edit and are not safe to run on the device thread.
     if (edit == nullptr || channels == nullptr || numSamples <= 0)
         return;
 
@@ -1628,11 +1756,6 @@ void AudioSession::appendQuickPunchInputBlock(const float* const* channels,
     if (! anyArmed)
         return;
 
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-
-    if (quickPunchRing[0].empty())
-        return;
-
     writeQuickPunchBlock(channels, numChannels, numSamples);
 }
 
@@ -1640,62 +1763,28 @@ void AudioSession::writeQuickPunchBlock(const float* const* channels,
                                         int numChannels,
                                         int numSamples)
 {
-    if (quickPunchRing[0].empty() || numSamples <= 0)
+    if (numSamples <= 0)
         return;
 
-    const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
-    const int channelCount = juce::jmin(numChannels, kQuickPunchChannels);
-    const auto writeStart = quickPunchRingWriteIndex;
+    // While a punch is captured the ring keeps its contents, so the pre-roll survives
+    // any take length. The samples are only counted, for the capture info.
+    if (quickPunchFrozen.load(std::memory_order_acquire)) {
+        if (quickPunchCaptureActive.load(std::memory_order_acquire))
+            quickPunchSamplesWhileFrozen.fetch_add(numSamples, std::memory_order_relaxed);
 
-    for (int channel = 0; channel < channelCount; ++channel) {
-        auto& ring = quickPunchRing[static_cast<std::size_t>(channel)];
-
-        if (channels[channel] == nullptr)
-            continue;
-
-        for (int sample = 0; sample < numSamples; ++sample) {
-            const auto index = (writeStart + sample) % capacity;
-            ring[static_cast<std::size_t>(index)] = channels[channel][sample];
-        }
+        return;
     }
 
-    quickPunchRingWriteIndex = (quickPunchRingWriteIndex + numSamples) % capacity;
-    quickPunchRingTotalSamples += numSamples;
-
-    if (quickPunchCaptureActive)
-        quickPunchCapturedSamples += numSamples;
+    writeStereoRing(quickPunchRing, quickPunchReservedSamples, quickPunchTotalSamples,
+                    channels, numChannels, numSamples);
 }
 
-void AudioSession::prepareQuickPunchRing()
+void AudioSession::writeRetrospectiveBlock(const float* const* channels,
+                                           int numChannels,
+                                           int numSamples)
 {
-    const auto capacity = static_cast<std::size_t>(std::lround(
-        quickPunchSampleRate * kQuickPunchMaxSeconds));
-
-    for (auto& ring : quickPunchRing) {
-        ring.assign(std::max<std::size_t>(1, capacity), 0.0f);
-    }
-
-    quickPunchRingWriteIndex = 0;
-    quickPunchRingTotalSamples = 0;
-    quickPunchCapturedSamples = 0;
-    quickPunchRetainedSeconds = 0.0;
-    quickPunchCaptureActive = false;
-    quickPunchPreRollEndIndex = 0;
-    quickPunchPreRollSamples = 0;
-    quickPunchPreRollApplied = false;
-    quickPunchPassArmed = false;
-}
-
-void AudioSession::prepareRetrospectiveRing()
-{
-    const auto capacity = static_cast<std::size_t>(retrospectiveSampleRate * 60.0);
-
-    for (auto& ring : retrospectiveRing)
-        ring.assign(capacity, 0.0f);
-
-    retrospectiveWriteIndex = 0;
-    retrospectiveTotalSamples = 0;
-    retrospectiveMidi.clear();
+    writeStereoRing(retrospectiveRing, retrospectiveReservedSamples, retrospectiveTotalSamples,
+                    channels, numChannels, numSamples);
 }
 
 void AudioSession::appendRetrospectiveAudioBlock(const float* const* channels,
@@ -1705,40 +1794,19 @@ void AudioSession::appendRetrospectiveAudioBlock(const float* const* channels,
     if (channels == nullptr || numSamples <= 0)
         return;
 
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
-
-    // Never allocate on the audio thread; the device start prepares the ring.
-    if (retrospectiveRing[0].empty())
-        return;
-
     writeRetrospectiveBlock(channels, numChannels, numSamples);
 }
 
-void AudioSession::writeRetrospectiveBlock(const float* const* channels,
-                                           int numChannels,
-                                           int numSamples)
+void AudioSession::writeRetrospectiveMidiEvent(const RetrospectiveMidiEvent& event)
 {
-    if (retrospectiveRing[0].empty() || numSamples <= 0)
-        return;
+    // The MIDI callback is the only producer (see the ring notes), so a relaxed read
+    // of `reserved` sees this thread's own last store.
+    const auto index = retrospectiveMidiReserved.load(std::memory_order_relaxed);
+    retrospectiveMidiReserved.store(index + 1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
 
-    const auto capacity = static_cast<juce::int64>(retrospectiveRing[0].size());
-    const int channelCount = juce::jmin(numChannels, 2);
-    const auto writeStart = retrospectiveWriteIndex;
-
-    for (int channel = 0; channel < channelCount; ++channel) {
-        auto& ring = retrospectiveRing[static_cast<std::size_t>(channel)];
-
-        if (channels[channel] == nullptr)
-            continue;
-
-        for (int sample = 0; sample < numSamples; ++sample) {
-            const auto index = (writeStart + sample) % capacity;
-            ring[static_cast<std::size_t>(index)] = channels[channel][sample];
-        }
-    }
-
-    retrospectiveWriteIndex = (retrospectiveWriteIndex + numSamples) % capacity;
-    retrospectiveTotalSamples += numSamples;
+    (*retrospectiveMidi)[static_cast<std::size_t>(index % kRetrospectiveMidiCapacity)] = event;
+    retrospectiveMidiTotal.store(index + 1, std::memory_order_release);
 }
 
 void AudioSession::appendRetrospectiveMidi(const juce::MidiMessage& message)
@@ -1758,38 +1826,46 @@ void AudioSession::appendRetrospectiveMidi(const juce::MidiMessage& message)
         return;
     }
 
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
-
-    if (retrospectiveMidi.size() >= 10000)
-        retrospectiveMidi.erase(retrospectiveMidi.begin(), retrospectiveMidi.begin() + 2500);
-
-    retrospectiveMidi.push_back(event);
+    writeRetrospectiveMidiEvent(event);
 }
 
 bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut)
 {
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+    const auto capacity = static_cast<std::int64_t>(retrospectiveRing[0].size());
 
-    if (retrospectiveRing[0].empty() || retrospectiveTotalSamples <= 0)
+    // The cleared marker is read before the total, so total >= cleared always holds.
+    const auto cleared = retrospectiveClearedAt.load(std::memory_order_acquire);
+    const auto total = retrospectiveTotalSamples.load(std::memory_order_acquire);
+    const auto count = std::min(total - cleared, capacity);
+
+    if (capacity <= 0 || count <= 0)
         return false;
 
-    const auto capacity = static_cast<juce::int64>(retrospectiveRing[0].size());
-    const auto total = juce::jmin(retrospectiveTotalSamples, capacity);
-
-    if (total <= 0)
-        return false;
-
-    out.setSize(2, static_cast<int>(total));
-    const auto start = (retrospectiveWriteIndex - total + capacity) % capacity;
+    const auto first = total - count;
+    out.setSize(2, static_cast<int>(count));
 
     for (int channel = 0; channel < 2; ++channel)
-        for (juce::int64 sample = 0; sample < total; ++sample) {
-            const auto index = (start + sample) % capacity;
-            out.setSample(channel, static_cast<int>(sample),
-                          retrospectiveRing[static_cast<std::size_t>(channel)]
-                                           [static_cast<std::size_t>(index)]);
-        }
+        copyRingOut(retrospectiveRing[static_cast<std::size_t>(channel)], capacity, first, count,
+                    out.getWritePointer(channel));
 
+    std::atomic_thread_fence(std::memory_order_acquire);
+    const auto kept = leadingValidSamples(first, count,
+                                          retrospectiveReservedSamples.load(std::memory_order_relaxed),
+                                          capacity);
+
+    if (kept <= 0)
+        return false;
+
+    const auto dropped = count - kept;
+
+    if (dropped > 0) {
+        for (int channel = 0; channel < 2; ++channel) {
+            auto* samples = out.getWritePointer(channel);
+            std::copy(samples + dropped, samples + count, samples);
+        }
+    }
+
+    out.setSize(2, static_cast<int>(kept), true, false, true);
     sampleRateOut = retrospectiveSampleRate;
     return true;
 }
@@ -1797,16 +1873,37 @@ bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, doub
 std::vector<AudioSession::RetrospectiveMidiEvent>
 AudioSession::captureRetrospectiveMidi(double maxSeconds)
 {
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+    constexpr auto capacity = static_cast<std::uint64_t>(kRetrospectiveMidiCapacity);
+
+    const auto cleared = retrospectiveMidiClearedAt.load(std::memory_order_acquire);
+    const auto total = retrospectiveMidiTotal.load(std::memory_order_acquire);
+    const auto count = std::min(total - cleared, capacity);
+    const auto first = total - count;
+
+    std::vector<RetrospectiveMidiEvent> copied;
+    copied.reserve(static_cast<std::size_t>(count));
+
+    for (std::uint64_t i = 0; i < count; ++i)
+        copied.push_back((*retrospectiveMidi)[static_cast<std::size_t>((first + i) % capacity)]);
+
+    std::atomic_thread_fence(std::memory_order_acquire);
+    const auto reserved = retrospectiveMidiReserved.load(std::memory_order_relaxed);
+    const std::uint64_t oldestValid = reserved > capacity ? reserved - capacity : std::uint64_t { 0 };
+    const std::uint64_t dropped = oldestValid > first
+                                      ? std::min(oldestValid - first, count)
+                                      : std::uint64_t { 0 };
+
     const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     std::vector<RetrospectiveMidiEvent> events;
+    events.reserve(copied.size());
 
-    for (const auto& event : retrospectiveMidi)
-        if (now - event.seconds <= maxSeconds)
-            events.push_back(event);
+    for (auto i = static_cast<std::size_t>(dropped); i < copied.size(); ++i)
+        if (now - copied[i].seconds <= maxSeconds)
+            events.push_back(copied[i]);
 
-    std::sort(events.begin(), events.end(), [](const RetrospectiveMidiEvent& a,
-                                               const RetrospectiveMidiEvent& b) {
+    // A stable sort keeps arrival order for events stamped in the same clock tick.
+    std::stable_sort(events.begin(), events.end(), [](const RetrospectiveMidiEvent& a,
+                                                      const RetrospectiveMidiEvent& b) {
         return a.seconds < b.seconds;
     });
     return events;
@@ -1814,8 +1911,11 @@ AudioSession::captureRetrospectiveMidi(double maxSeconds)
 
 void AudioSession::clearRetrospectiveCapture()
 {
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
-    prepareRetrospectiveRing();
+    // Only the markers move. The slots are never written here, so a clear cannot race a writer.
+    retrospectiveClearedAt.store(retrospectiveTotalSamples.load(std::memory_order_acquire),
+                                 std::memory_order_release);
+    retrospectiveMidiClearedAt.store(retrospectiveMidiTotal.load(std::memory_order_acquire),
+                                     std::memory_order_release);
 }
 
 void AudioSession::pushRetrospectiveAudioForTest(int numSamples, float value)
@@ -1825,12 +1925,6 @@ void AudioSession::pushRetrospectiveAudioForTest(int numSamples, float value)
 
     std::vector<float> data(static_cast<std::size_t>(numSamples), value);
     const float* channels[2] { data.data(), data.data() };
-
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
-
-    if (retrospectiveRing[0].empty())
-        prepareRetrospectiveRing();
-
     writeRetrospectiveBlock(channels, 2, numSamples);
 }
 
@@ -1842,9 +1936,7 @@ void AudioSession::pushRetrospectiveMidiForTest(int pitch, int velocity, bool no
     event.pitch = pitch;
     event.velocity = velocity;
     event.noteOn = noteOn;
-
-    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
-    retrospectiveMidi.push_back(event);
+    writeRetrospectiveMidiEvent(event);
 }
 
 void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice* device)
@@ -1853,18 +1945,15 @@ void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice* device)
     quickPunchSampleRate = (std::isfinite(rate) && rate >= 8000.0) ? rate : kQuickPunchSampleRate;
     retrospectiveSampleRate = quickPunchSampleRate;
 
-    {
-        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-        prepareQuickPunchRing();
-    }
-
+    // No callback runs until the device starts, so the rings may grow here.
+    growCaptureRings(quickPunchSampleRate);
+    resetQuickPunchCapture();
     clearRetrospectiveCapture();
 }
 
 void AudioSession::audioDeviceStopped()
 {
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-    quickPunchCaptureActive = false;
+    quickPunchCaptureActive.store(false, std::memory_order_release);
     quickPunchRollingArmed.store(false, std::memory_order_release);
     quickPunchPlaybackActive.store(false, std::memory_order_release);
 }
@@ -1895,7 +1984,6 @@ void AudioSession::audioDeviceIOCallbackWithContext(
         || ! quickPunchPlaybackActive.load(std::memory_order_acquire))
         return;
 
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
     writeQuickPunchBlock(inputChannelData, numInputChannels, numSamples);
 }
 
@@ -1918,8 +2006,17 @@ void AudioSession::updateQuickPunchRollingState()
 
     quickPunchRollingArmed.store(PunchController::getAllowQuickPunchIn(*edit) && armed,
                                  std::memory_order_release);
-    quickPunchPlaybackActive.store(edit->getTransport().isPlaying(),
-                                   std::memory_order_release);
+
+    const bool playing = edit->getTransport().isPlaying();
+    const bool wasPlaying = quickPunchPlaybackActive.exchange(playing, std::memory_order_acq_rel);
+
+    // A punch that ended without applying its pre-roll (for example Stop on the
+    // transport in mid-take) leaves the ring frozen. The next playback start
+    // releases it, so the next pre-roll cannot reuse stale audio.
+    if (playing && ! wasPlaying && quickPunchFrozen.load(std::memory_order_acquire)) {
+        quickPunchPassArmed = false;
+        thawQuickPunchRing();
+    }
 }
 
 void AudioSession::beginQuickPunchCapture(double punchInBeat)
@@ -1927,17 +2024,23 @@ void AudioSession::beginQuickPunchCapture(double punchInBeat)
     if (edit == nullptr)
         return;
 
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-    const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
-    const auto available = juce::jmin(quickPunchRingTotalSamples, capacity);
+    // Freeze first, then read the total. Once the ring is frozen the callback only
+    // counts samples, so the retained pre-roll survives any take length.
+    quickPunchSamplesWhileFrozen.store(0, std::memory_order_relaxed);
+    quickPunchFrozen.store(true, std::memory_order_release);
+
+    const auto capacity = static_cast<std::int64_t>(quickPunchRing[0].size());
+    const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
+    const auto preRollEnd = quickPunchTotalSamples.load(std::memory_order_acquire);
+    const auto available = std::clamp<std::int64_t>(preRollEnd - cleared, 0, capacity);
+
     quickPunchRetainedSeconds = static_cast<double>(available) / quickPunchSampleRate;
     quickPunchPunchInBeat = std::max(0.0, punchInBeat);
-    quickPunchCapturedSamples = 0;
-    quickPunchCaptureActive = true;
-    quickPunchPreRollEndIndex = quickPunchRingWriteIndex;
+    quickPunchPreRollEndIndex = preRollEnd;
     quickPunchPreRollSamples = available;
     quickPunchPreRollApplied = false;
     quickPunchPassArmed = true;
+    quickPunchCaptureActive.store(true, std::memory_order_release);
 
     const auto punchTime = edit->tempoSequence.toTime(
         te::BeatPosition::fromBeats(quickPunchPunchInBeat));
@@ -1948,8 +2051,19 @@ void AudioSession::beginQuickPunchCapture(double punchInBeat)
 
 void AudioSession::endQuickPunchCapture()
 {
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-    quickPunchCaptureActive = false;
+    // The ring stays frozen, so applyQuickPunchPreRoll can still read the pre-roll.
+    quickPunchCaptureActive.store(false, std::memory_order_release);
+}
+
+void AudioSession::thawQuickPunchRing()
+{
+    // Everything written so far is stale for the next punch: it belongs to a take that
+    // is already recorded. The marker moves before the ring unfreezes, so the callback
+    // never resumes writing into a window that a reader could still see as valid.
+    quickPunchClearedAt.store(quickPunchTotalSamples.load(std::memory_order_acquire),
+                              std::memory_order_release);
+    quickPunchCaptureActive.store(false, std::memory_order_release);
+    quickPunchFrozen.store(false, std::memory_order_release);
 }
 
 bool AudioSession::applyQuickPunchPreRoll()
@@ -1961,6 +2075,23 @@ bool AudioSession::applyQuickPunchPreRoll()
     // Consume the pass even if the merge fails, so stale ring audio can never
     // be attached to a later, unrelated take.
     quickPunchPassArmed = false;
+
+    // Releases the ring on every exit. The explicit thaw after the copy below lets the
+    // ring roll again while the merged file is written.
+    struct PreRollThaw {
+        AudioSession& session;
+        bool pending = true;
+
+        void thaw()
+        {
+            if (pending) {
+                pending = false;
+                session.thawQuickPunchRing();
+            }
+        }
+
+        ~PreRollThaw() { thaw(); }
+    } thawGuard { *this };
 
     if (quickPunchRetainedSeconds <= 0.05 || quickPunchPreRollSamples <= 0)
         return false;
@@ -2017,32 +2148,51 @@ bool AudioSession::applyQuickPunchPreRoll()
     if (! reader->read(&take, 0, sourceSamples, 0, true, true))
         return false;
 
+    // Copy the retained window while the ring is still frozen: [max(cleared, end - available), end).
+    // A block that was already past the frozen check when the punch began may still land after
+    // the end index. Its slots can overwrite the oldest part of the window, so the copy is checked
+    // against the reserved total read after the copy, and the overwritten front is dropped.
     juce::AudioBuffer<float> preRoll;
 
     {
-        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-        const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
+        const auto capacity = static_cast<std::int64_t>(quickPunchRing[0].size());
+        const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
+        const std::int64_t windowEnd = quickPunchPreRollEndIndex;
+        const std::int64_t windowStart = std::max({ cleared,
+                                                    windowEnd - static_cast<std::int64_t>(quickPunchPreRollSamples),
+                                                    std::int64_t { 0 } });
+        const std::int64_t count = windowEnd - windowStart;
 
-        if (capacity <= 0)
+        if (capacity <= 0 || count <= 0)
             return false;
 
-        const auto writtenAfterPunch = juce::jmin(quickPunchCapturedSamples, capacity);
-        const auto available = juce::jmin(quickPunchPreRollSamples, capacity - writtenAfterPunch);
-
-        if (available <= 0)
-            return false;
-
-        const auto start = (quickPunchPreRollEndIndex - available + capacity * 2) % capacity;
-        preRoll.setSize(2, static_cast<int>(available));
+        preRoll.setSize(2, static_cast<int>(count));
 
         for (int channel = 0; channel < 2; ++channel)
-            for (juce::int64 sample = 0; sample < available; ++sample) {
-                const auto index = (start + sample) % capacity;
-                preRoll.setSample(channel, static_cast<int>(sample),
-                                  quickPunchRing[static_cast<std::size_t>(channel)]
-                                               [static_cast<std::size_t>(index)]);
+            copyRingOut(quickPunchRing[static_cast<std::size_t>(channel)], capacity, windowStart, count,
+                        preRoll.getWritePointer(channel));
+
+        std::atomic_thread_fence(std::memory_order_acquire);
+        const auto kept = leadingValidSamples(windowStart, count,
+                                              quickPunchReservedSamples.load(std::memory_order_relaxed),
+                                              capacity);
+
+        if (kept <= 0)
+            return false;
+
+        const auto dropped = count - kept;
+
+        if (dropped > 0) {
+            for (int channel = 0; channel < 2; ++channel) {
+                auto* samples = preRoll.getWritePointer(channel);
+                std::copy(samples + dropped, samples + count, samples);
             }
+        }
+
+        preRoll.setSize(2, static_cast<int>(kept), true, false, true);
     }
+
+    thawGuard.thaw();
 
     const double sourceRate = reader->sampleRate > 8000.0 ? reader->sampleRate : 48000.0;
     const double ringRate = quickPunchSampleRate > 8000.0 ? quickPunchSampleRate : sourceRate;
@@ -2104,16 +2254,21 @@ bool AudioSession::applyQuickPunchPreRoll()
         return false;
     }
 
+    // The merged file holds the pre-roll ahead of the take, so the take keeps its own start
+    // and end. The pre-roll is hidden behind the left edge: the clip offset moves back by the
+    // pre-roll length, and nothing before the punch point is overwritten.
     const auto oldStart = recorded->getPosition().getStart();
     const auto oldEnd = recorded->getPosition().getEnd();
+    const auto oldOffset = recorded->getPosition().getOffset();
     const double preRollSeconds = static_cast<double>(preRollOut) / sourceRate;
-    const auto newStart = te::TimePosition::fromSeconds(
-        std::max(0.0, oldStart.inSeconds() - preRollSeconds));
     const auto clipName = recorded->getName();
 
     undo::beginTransaction(*edit, "Apply Quick Punch Pre-Roll");
     auto inserted = owner->insertWaveClip(
-        clipName, mergedFile, te::ClipPosition { { newStart, oldEnd }, {} }, false);
+        clipName, mergedFile,
+        te::ClipPosition { { oldStart, oldEnd },
+                           oldOffset + te::TimeDuration::fromSeconds(preRollSeconds) },
+        false);
 
     if (inserted == nullptr) {
         mergedFile.deleteFile();
@@ -2128,35 +2283,27 @@ bool AudioSession::applyQuickPunchPreRoll()
 
 void AudioSession::resetQuickPunchCapture()
 {
-    {
-        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-        quickPunchRingWriteIndex = 0;
-        quickPunchRingTotalSamples = 0;
-        quickPunchCaptureActive = false;
-        quickPunchRetainedSeconds = 0.0;
-        quickPunchCaptureStartBeat = 0.0;
-        quickPunchPunchInBeat = 0.0;
-        quickPunchCapturedSamples = 0;
-        quickPunchPreRollEndIndex = 0;
-        quickPunchPreRollSamples = 0;
-        quickPunchPreRollApplied = false;
-        quickPunchPassArmed = false;
-    }
-    // Stale samples are unreachable because the reader is bounded by
-    // quickPunchRingTotalSamples, so there is nothing to zero under the lock.
+    thawQuickPunchRing();
+    quickPunchSamplesWhileFrozen.store(0, std::memory_order_relaxed);
+    quickPunchRetainedSeconds = 0.0;
+    quickPunchCaptureStartBeat = 0.0;
+    quickPunchPunchInBeat = 0.0;
+    quickPunchPreRollEndIndex = 0;
+    quickPunchPreRollSamples = 0;
+    quickPunchPreRollApplied = false;
+    quickPunchPassArmed = false;
 }
 
 AudioSession::QuickPunchCaptureInfo AudioSession::getQuickPunchCaptureInfo() const
 {
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
     QuickPunchCaptureInfo info;
     info.enabled = edit != nullptr && PunchController::getAllowQuickPunchIn(*edit);
-    info.captureActive = quickPunchCaptureActive;
+    info.captureActive = quickPunchCaptureActive.load(std::memory_order_acquire);
     info.sampleRate = quickPunchSampleRate;
     info.retainedSeconds = quickPunchRetainedSeconds;
     info.captureStartBeat = quickPunchCaptureStartBeat;
     info.punchInBeat = quickPunchPunchInBeat;
-    info.capturedSamples = quickPunchCapturedSamples;
+    info.capturedSamples = quickPunchSamplesWhileFrozen.load(std::memory_order_relaxed);
     info.numChannels = kQuickPunchChannels;
     return info;
 }
@@ -2170,13 +2317,6 @@ void AudioSession::pushQuickPunchBlockForTest(int numSamples, float value)
 
     for (auto& channel : block)
         channel.assign(static_cast<std::size_t>(numSamples), value);
-
-    {
-        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-
-        if (quickPunchRing[0].empty())
-            prepareQuickPunchRing();
-    }
 
     const float* pointers[kQuickPunchChannels] { block[0].data(), block[1].data() };
     appendQuickPunchInputBlock(pointers, kQuickPunchChannels, numSamples);
