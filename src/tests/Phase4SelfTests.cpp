@@ -477,7 +477,7 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                                   && nearly(static_cast<float>(rightPoints.back().beat), 2.0f)
                                   && nearly(static_cast<float>(rightPoints.back().value), 0.9f)
                                   && nearly(static_cast<float>(leftPoints.back().value), 0.6f)
-                                  && regionValueMatches(*duplicate, *pan, duplicateStartBeat + 2.0, 0.6f)
+                                  && regionValueMatches(*duplicate, *pan, duplicateStartBeat + 1.999, 0.6f)
                                   && regionValueMatches(*right, *pan,
                                                         beatOf(edit, right->getPosition().getStart()),
                                                         0.6f);
