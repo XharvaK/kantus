@@ -46,6 +46,7 @@ struct CommandSpec {
     juce::String stateClass;  // document, session, runtime
     juce::var argumentSchema;
     std::function<CommandResult(CommandService&, const juce::var&)> handler;
+    bool handlesDryRun = false; // the handler builds a real preview itself
 };
 
 /**
@@ -100,6 +101,16 @@ public:
 
     /** True when the last execute() call ran off the message thread. */
     bool lastCallWasOffMessageThread() const;
+
+    /** True while batch.apply runs one of its inner ops. */
+    bool isInBatch() const;
+
+    /** The dryRun and confirmed flags of the execute() call in progress. */
+    bool isDryRunCall() const;
+    bool wasConfirmedCall() const;
+
+    /** The revision the service will stamp on the next envelope. */
+    std::uint64_t getRevision() const;
 
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }

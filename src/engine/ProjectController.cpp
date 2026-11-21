@@ -9,6 +9,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <array>
@@ -382,7 +383,7 @@ te::AudioTrack* ProjectController::addAudioTrack(const juce::String& name)
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Add Audio Track");
+    undo::beginTransaction(*edit, "Add Audio Track");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)
@@ -403,7 +404,7 @@ te::AudioTrack* ProjectController::addMidiTrack(const juce::String& name)
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Add MIDI Track");
+    undo::beginTransaction(*edit, "Add MIDI Track");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)
@@ -425,7 +426,7 @@ te::AudioTrack* ProjectController::addAuxBusTrack(const juce::String& name, int 
 
     const int clampedBus = std::clamp(busNumber, 0, kMaxAuxBusCount - 1);
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Add Aux Bus");
+    undo::beginTransaction(*edit, "Add Aux Bus");
 
     auto newTrack = edit->insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(*edit), nullptr, true);
     if (newTrack == nullptr)
@@ -587,7 +588,7 @@ bool ProjectController::deleteTrack(te::Track& track)
         }
     }
 
-    edit->getUndoManager().beginNewTransaction("Delete Track");
+    undo::beginTransaction(*edit, "Delete Track");
     edit->deleteTrack(&track);
     recalculatePlayInStopEnabled();
     return true;
@@ -602,7 +603,7 @@ void ProjectController::renameTrack(te::Track& track, const juce::String& newNam
     if (trimmed.isEmpty())
         return;
 
-    edit->getUndoManager().beginNewTransaction("Rename Track");
+    undo::beginTransaction(*edit, "Rename Track");
     track.setName(trimmed);
 
     if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track)) {
@@ -1005,7 +1006,7 @@ void ProjectController::setTrackMuted(te::Track& track, bool muted)
     if (edit == nullptr)
         return;
 
-    edit->getUndoManager().beginNewTransaction(muted ? "Mute Track" : "Unmute Track");
+    undo::beginTransaction(*edit, muted ? "Mute Track" : "Unmute Track");
     track.state.setProperty(te::IDs::mute, muted, &edit->getUndoManager());
 }
 
@@ -1014,7 +1015,7 @@ void ProjectController::setTrackSoloed(te::Track& track, bool soloed)
     if (edit == nullptr)
         return;
 
-    edit->getUndoManager().beginNewTransaction(soloed ? "Solo Track" : "Unsolo Track");
+    undo::beginTransaction(*edit, soloed ? "Solo Track" : "Unsolo Track");
     track.state.setProperty(te::IDs::solo, soloed, &edit->getUndoManager());
 }
 

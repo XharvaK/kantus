@@ -136,6 +136,10 @@ target_sources(Kantus
         src/engine/AudioSession.cpp
         src/engine/CommandService.h
         src/engine/CommandService.cpp
+        src/engine/UndoScope.h
+        src/engine/UndoScope.cpp
+        src/engine/PositionResolver.h
+        src/engine/PositionResolver.cpp
         src/engine/AudioAnalysis.h
         src/engine/AudioAnalysis.cpp
         src/engine/AutomationController.h

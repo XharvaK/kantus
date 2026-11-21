@@ -3,11 +3,14 @@
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/ExportController.h"
+#include "engine/MarkerController.h"
+#include "engine/PositionResolver.h"
 #include "engine/ProjectController.h"
 #include "engine/RegionController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoMapController.h"
+#include "engine/UndoScope.h"
 
 #include <juce_events/juce_events.h>
 
@@ -555,6 +558,20 @@ juce::var appliedEntry(const juce::String& op)
     return entry;
 }
 
+void addWarning(CommandResult& result,
+                const char* code,
+                const juce::String& message,
+                const char* path,
+                const char* severity = "warning")
+{
+    auto warning = makeObject();
+    setProp(warning, "code", code);
+    setProp(warning, "message", message);
+    setProp(warning, "path", path);
+    setProp(warning, "severity", severity);
+    result.warnings.add(warning);
+}
+
 //==============================================================================
 // Command handlers. Each one only fills status, applied, readback and errors;
 // execute() adds the revision, undo depth and state class to every result.
@@ -627,44 +644,10 @@ CommandResult handleTransportSetPosition(CommandService& service, const juce::va
     auto& edit = session.getEdit();
 
     double beat = 0.0;
+    juce::String positionError;
 
-    if (hasArg(args, "bar"))
-    {
-        TempoMapController tempoMap(edit);
-        const int bar = static_cast<int>(argValue(args, "bar"));
-        const int beatInBar = hasArg(args, "beat") ? static_cast<int>(argValue(args, "beat")) : 1;
-        const int tick = hasArg(args, "tick") ? static_cast<int>(argValue(args, "tick")) : 0;
-
-        if (bar < 1 || beatInBar < 1)
-            return badArgsResult("bar and beat are 1-based", bar < 1 ? "bar" : "beat");
-
-        if (tick < 0 || tick > 959)
-            return badArgsResult("tick must be in 0..959", "tick");
-
-        beat = tempoMap.getBeatForBarNumber(bar)
-               + static_cast<double>(beatInBar - 1)
-               + static_cast<double>(tick) / 960.0;
-    }
-    else if (hasArg(args, "seconds"))
-    {
-        const double seconds = static_cast<double>(argValue(args, "seconds"));
-
-        if (! std::isfinite(seconds) || seconds < 0.0)
-            return badArgsResult("seconds must be a non-negative number", "seconds");
-
-        beat = edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(seconds)).inBeats();
-    }
-    else if (hasArg(args, "beat"))
-    {
-        beat = static_cast<double>(argValue(args, "beat"));
-
-        if (! std::isfinite(beat) || beat < 0.0)
-            return badArgsResult("beat must be a non-negative number", "beat");
-    }
-    else
-    {
-        return badArgsResult("one of bar, beat or seconds is required");
-    }
+    if (! resolveBeatPosition(edit, args, beat, &positionError))
+        return badArgsResult(positionError);
 
     session.setPositionBeats(beat);
 
@@ -950,41 +933,45 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
         return badArgsResult("clip.createMidi needs a MIDI track", "trackId");
 
     const auto start = argValue(args, "start");
-    auto* startObject = start.getDynamicObject();
+    double startBeat = 0.0;
+    juce::String positionError;
 
-    if (startObject == nullptr || ! startObject->hasProperty("bar"))
-        return badArgsResult("start.bar is required", "start.bar");
+    if (start.isVoid())
+    {
+        if (! hasArg(args, "startBeat"))
+            return badArgsResult("start or startBeat is required", "start");
 
-    const int bar = static_cast<int>(startObject->getProperty("bar"));
-    const int beatInBar = startObject->hasProperty("beat")
-                              ? static_cast<int>(startObject->getProperty("beat"))
-                              : 1;
-    const int tick = startObject->hasProperty("tick")
-                         ? static_cast<int>(startObject->getProperty("tick"))
-                         : 0;
+        auto position = makeObject();
+        setProp(position, "beat", argValue(args, "startBeat"));
 
-    if (bar < 1)
-        return badArgsResult("bar is 1-based", "start.bar");
+        if (! resolveBeatPosition(edit, position, startBeat, &positionError))
+            return badArgsResult(positionError, "startBeat");
+    }
+    else if (! resolveBeatPosition(edit, start, startBeat, &positionError))
+    {
+        return badArgsResult(positionError, "start");
+    }
 
-    if (beatInBar < 1)
-        return badArgsResult("beat is 1-based", "start.beat");
+    if (startBeat < 0.0)
+        return badArgsResult("start is before the timeline start", "start");
 
-    if (tick < 0 || tick > 959)
-        return badArgsResult("tick must be in 0..959", "start.tick");
+    const bool hasLengthBars = hasArg(args, "lengthBars");
+    const bool hasLengthBeats = hasArg(args, "lengthBeats");
 
-    const int lengthBars = static_cast<int>(argValue(args, "lengthBars"));
-
-    if (lengthBars < 1)
-        return badArgsResult("lengthBars must be at least 1", "lengthBars");
+    if (! hasLengthBars && ! hasLengthBeats)
+        return badArgsResult("lengthBars or lengthBeats is required", "lengthBars");
 
     TempoMapController tempoMap(edit);
-    const double startBeat = tempoMap.getBeatForBarNumber(bar)
-                             + static_cast<double>(beatInBar - 1)
-                             + static_cast<double>(tick) / 960.0;
     const auto signature = tempoMap.getSignatureAtBeat(startBeat);
     const double beatsPerBar = static_cast<double>(signature.numerator)
                                * 4.0 / static_cast<double>(signature.denominator);
-    const double lengthBeats = static_cast<double>(lengthBars) * beatsPerBar;
+    const double lengthBeats = hasLengthBars
+                                   ? static_cast<double>(argValue(args, "lengthBars")) * beatsPerBar
+                                   : static_cast<double>(argValue(args, "lengthBeats"));
+
+    if (lengthBeats <= 0.0)
+        return badArgsResult("the clip length must be positive",
+                             hasLengthBars ? "lengthBars" : "lengthBeats");
 
     const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
     const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats));
@@ -992,8 +979,7 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
     const auto name = hasArg(args, "name") ? argValue(args, "name").toString().trim()
                                            : juce::String("MIDI Clip");
 
-    auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction("Create MIDI Clip");
+    undo::beginTransaction(edit, "Create MIDI Clip");
 
     auto midiClip = track->insertMIDIClip(name.isNotEmpty() ? name : juce::String("MIDI Clip"),
                                           te::TimeRange(startTime, endTime),
@@ -1043,7 +1029,7 @@ CommandResult handleMidiAddNotes(CommandService& service, const juce::var& args)
     auto& sequence = clip->getSequence();
     const int notesBefore = sequence.getNumNotes();
     auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction("Add MIDI Notes");
+    undo::beginTransaction(edit, "Add MIDI Notes");
 
     for (const auto& noteVar : *notes)
     {
@@ -1148,15 +1134,23 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     if (! hasArg(args, "volumeDb") && ! hasArg(args, "pan"))
         return badArgsResult("volumeDb or pan is required", "volumeDb");
 
-    auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction("Set Mixer");
+    undo::beginTransaction(edit, "Set Mixer");
 
+    CommandResult result;
     auto entry = appliedEntry("mixer.set");
     setProp(entry, "id", trackId);
 
     if (hasArg(args, "volumeDb"))
     {
-        const auto volumeDb = static_cast<double>(argValue(args, "volumeDb"));
+        const auto requestedDb = static_cast<double>(argValue(args, "volumeDb"));
+        const auto volumeDb = juce::jlimit(-60.0, 6.0, requestedDb);
+
+        if (std::abs(volumeDb - requestedDb) > 0.0001)
+            addWarning(result, "mixer.volume_clamped",
+                       "volumeDb " + juce::String(requestedDb, 2) + " dB was clamped to "
+                           + juce::String(volumeDb, 2) + " dB.",
+                       "volumeDb");
+
         controller.setTrackVolumeNormalized(*track,
                                             te::decibelsToVolumeFaderPosition(static_cast<float>(volumeDb)));
         setProp(entry, "volumeDb", volumeDb);
@@ -1164,7 +1158,15 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
 
     if (hasArg(args, "pan"))
     {
-        const auto pan = static_cast<double>(argValue(args, "pan"));
+        const auto requestedPan = static_cast<double>(argValue(args, "pan"));
+        const auto pan = juce::jlimit(-1.0, 1.0, requestedPan);
+
+        if (std::abs(pan - requestedPan) > 0.0001)
+            addWarning(result, "mixer.pan_clamped",
+                       "pan " + juce::String(requestedPan, 2) + " was clamped to "
+                           + juce::String(pan, 2) + ".",
+                       "pan");
+
         controller.setTrackPan(*track, static_cast<float>(pan));
         setProp(entry, "pan", pan);
     }
@@ -1174,7 +1176,6 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     setProp(readback, "volumeDb", static_cast<double>(volumePlugin->getVolumeDb()));
     setProp(readback, "pan", static_cast<double>(volumePlugin->getPan()));
 
-    CommandResult result;
     result.status = "applied_verified";
     result.applied.add(entry);
     result.readback = readback;
@@ -1186,18 +1187,40 @@ CommandResult handleMarkerAdd(CommandService& service, const juce::var& args)
     auto& edit = service.getSession().getEdit();
 
     const auto name = argValue(args, "name").toString().trim();
-    const double beat = static_cast<double>(argValue(args, "beat"));
 
     if (name.isEmpty())
         return badArgsResult("marker name must not be empty", "name");
 
-    if (! std::isfinite(beat) || beat < 0.0)
+    auto position = hasArg(args, "position") ? argValue(args, "position") : makeObject();
+
+    if (! hasArg(args, "position"))
+    {
+        if (hasArg(args, "bar"))
+            setProp(position, "bar", argValue(args, "bar"));
+        else if (hasArg(args, "seconds"))
+            setProp(position, "seconds", argValue(args, "seconds"));
+        else
+            setProp(position, "beat", argValue(args, "beat"));
+
+        if (hasArg(args, "beat") && hasArg(args, "bar"))
+            setProp(position, "beat", argValue(args, "beat"));
+
+        if (hasArg(args, "tick"))
+            setProp(position, "tick", argValue(args, "tick"));
+    }
+
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit, position, beat, &positionError))
+        return badArgsResult(positionError, "beat");
+
+    if (beat < 0.0)
         return badArgsResult("beat must be a non-negative number", "beat");
 
     // One transaction covers the marker track (if it does not exist yet) and the
     // marker itself, so marker.add is exactly one undo step.
-    auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction("Add Marker");
+    undo::beginTransaction(edit, "Add Marker");
     edit.ensureMarkerTrack();
 
     if (edit.getMarkerTrack() == nullptr)
@@ -1308,6 +1331,328 @@ CommandResult handleProjectSave(CommandService& service, const juce::var&)
     return result;
 }
 
+CommandResult handleStateSummary(CommandService& service, const juce::var&)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    auto summary = makeObject();
+    setProp(summary, "revision", static_cast<juce::int64>(service.getRevision()));
+    setProp(summary, "undoDepth", undoDepthOf(edit));
+    setProp(summary, "redoDepth", redoDepthOf(edit));
+
+    auto tempo = makeObject();
+    setProp(tempo, "bpm", session.getBpm());
+    int numerator = 4;
+    int denominator = 4;
+    session.getTimeSignature(numerator, denominator);
+    setProp(tempo, "timeSignatureNumerator", numerator);
+    setProp(tempo, "timeSignatureDenominator", denominator);
+    setProp(summary, "tempo", tempo);
+
+    auto cycle = makeObject();
+    const auto loopRange = edit.getTransport().getLoopRange();
+    setProp(cycle, "enabled", session.isCycleEnabled());
+    setProp(cycle, "startBeat", edit.tempoSequence.toBeats(loopRange.getStart()).inBeats());
+    setProp(cycle, "endBeat", edit.tempoSequence.toBeats(loopRange.getEnd()).inBeats());
+    setProp(summary, "cycle", cycle);
+
+    auto tracks = makeArray();
+    auto& controller = session.getProjectController();
+
+    for (auto* track : te::getAudioTracks(edit))
+    {
+        if (track == nullptr)
+            continue;
+
+        auto entry = makeObject();
+        setProp(entry, "id", track->itemID.toString());
+        setProp(entry, "index", te::getAudioTracks(edit).indexOf(track));
+        setProp(entry, "name", track->getName());
+        const auto kind = ProjectController::isAuxBusTrack(*track)
+                              ? juce::String("bus")
+                              : (ProjectController::isMidiTrack(*track) ? juce::String("midi")
+                                                                        : juce::String("audio"));
+        setProp(entry, "kind", kind);
+        setProp(entry, "muted", static_cast<bool>(track->state.getProperty(te::IDs::mute)));
+        setProp(entry, "soloed", static_cast<bool>(track->state.getProperty(te::IDs::solo)));
+        setProp(entry, "armed", controller.isTrackArmed(*track));
+        setProp(entry, "clipCount", track->getClips().size());
+
+        int pluginCount = 0;
+
+        for (auto* plugin : track->pluginList)
+        {
+            if (plugin == nullptr
+                || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr)
+                continue;
+
+            ++pluginCount;
+        }
+
+        setProp(entry, "pluginCount", pluginCount);
+        addToArray(tracks, entry);
+    }
+
+    setProp(summary, "tracks", tracks);
+
+    auto markers = makeArray();
+    int pluginTotal = 0;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr)
+            pluginTotal += track->pluginList.size();
+
+    const auto markerList = MarkerController::getMarkers(edit);
+
+    for (const auto& marker : markerList)
+    {
+        auto entry = makeObject();
+        setProp(entry, "id", marker.markerId);
+        setProp(entry, "name", marker.name);
+        setProp(entry, "startBeat", marker.startBeat);
+        setProp(entry, "lengthBeats", marker.lengthBeats);
+        addToArray(markers, entry);
+    }
+
+    setProp(summary, "markers", markers);
+    setProp(summary, "trackCount", tracks.getArray() != nullptr ? tracks.getArray()->size() : 0);
+    setProp(summary, "markerCount", markers.getArray() != nullptr ? markers.getArray()->size() : 0);
+    setProp(summary, "pluginCount", pluginTotal);
+    int clipTotal = 0;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr)
+            clipTotal += track->getClips().size();
+
+    setProp(summary, "clipCount", clipTotal);
+    setProp(summary, "warnings", makeArray());
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = summary;
+    return result;
+}
+
+CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
+{
+    int steps = hasArg(args, "steps") ? static_cast<int>(argValue(args, "steps")) : 1;
+
+    if (steps < 1)
+        return badArgsResult("steps must be at least 1", "steps");
+
+    auto& edit = service.getSession().getEdit();
+    auto& undoManager = edit.getUndoManager();
+    int undone = 0;
+
+    while (undone < steps && undoManager.undo())
+        ++undone;
+
+    if (undone == 0)
+        return rejectedResult("rejected.nothing_to_undo", "There is no undo step to reverse.");
+
+    auto readback = makeObject();
+    setProp(readback, "undone", undone);
+    setProp(readback, "undoDepth", undoDepthOf(edit));
+    setProp(readback, "redoDepth", redoDepthOf(edit));
+
+    CommandResult result;
+    result.status = "applied";
+    result.applied.add(appliedEntry("history.undo"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleHistoryRedo(CommandService& service, const juce::var& args)
+{
+    int steps = hasArg(args, "steps") ? static_cast<int>(argValue(args, "steps")) : 1;
+
+    if (steps < 1)
+        return badArgsResult("steps must be at least 1", "steps");
+
+    auto& edit = service.getSession().getEdit();
+    auto& undoManager = edit.getUndoManager();
+    int redone = 0;
+
+    while (redone < steps && undoManager.redo())
+        ++redone;
+
+    if (redone == 0)
+        return rejectedResult("rejected.nothing_to_redo", "There is no redo step to replay.");
+
+    auto readback = makeObject();
+    setProp(readback, "redone", redone);
+    setProp(readback, "undoDepth", undoDepthOf(edit));
+    setProp(readback, "redoDepth", redoDepthOf(edit));
+
+    CommandResult result;
+    result.status = "applied";
+    result.applied.add(appliedEntry("history.redo"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSessionCheckout(CommandService& service, const juce::var&)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    auto readback = makeObject();
+    setProp(readback, "revision", static_cast<juce::int64>(service.getRevision()));
+    setProp(readback, "undoDepth", undoDepthOf(edit));
+    setProp(readback, "format", "tracktion-edit-xml");
+    setProp(readback, "xml", edit.state.createCopy().toXmlString());
+
+    const auto projectFile = session.getSessionSafety().getProjectFile();
+
+    if (projectFile != juce::File{})
+        setProp(readback, "projectPath", projectFile.getFullPathName());
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+bool mergeStateTree(juce::ValueTree target,
+                    const juce::ValueTree& source,
+                    juce::UndoManager& manager)
+{
+    if (! target.isValid() || ! source.isValid() || target.getType() != source.getType())
+        return false;
+
+    for (int i = target.getNumProperties(); --i >= 0;)
+    {
+        const auto name = target.getPropertyName(i);
+
+        if (! source.hasProperty(name))
+            target.removeProperty(name, &manager);
+    }
+
+    for (int i = 0; i < source.getNumProperties(); ++i)
+    {
+        const auto name = source.getPropertyName(i);
+        const auto value = source.getProperty(name);
+
+        if (! target.hasProperty(name) || target.getProperty(name) != value)
+            target.setProperty(name, value, &manager);
+    }
+
+    juce::Array<int> matchedTargetIndices;
+    std::vector<juce::ValueTree> desiredChildren;
+    desiredChildren.reserve(static_cast<std::size_t>(source.getNumChildren()));
+
+    for (int i = 0; i < source.getNumChildren(); ++i)
+    {
+        const auto sourceChild = source.getChild(i);
+        const bool sourceHasId = sourceChild.hasProperty("id");
+        int match = -1;
+
+        for (int j = 0; j < target.getNumChildren(); ++j)
+        {
+            if (matchedTargetIndices.contains(j))
+                continue;
+
+            const auto targetChild = target.getChild(j);
+
+            if (targetChild.getType() != sourceChild.getType())
+                continue;
+
+            if (sourceHasId)
+            {
+                if (! targetChild.hasProperty("id")
+                    || targetChild.getProperty("id").toString() != sourceChild.getProperty("id").toString())
+                    continue;
+            }
+            else if (targetChild.hasProperty("id"))
+            {
+                continue;
+            }
+
+            match = j;
+            break;
+        }
+
+        if (match < 0)
+        {
+            auto copy = sourceChild.createCopy();
+            target.appendChild(copy, &manager);
+            desiredChildren.push_back(copy);
+        }
+        else
+        {
+            matchedTargetIndices.add(match);
+            auto targetChild = target.getChild(match);
+            mergeStateTree(targetChild, sourceChild, manager);
+            desiredChildren.push_back(targetChild);
+        }
+    }
+
+    // Remove target children that no source child matched. Added copies were
+    // appended after the original children, so match by identity instead.
+    for (int j = target.getNumChildren(); --j >= 0;)
+    {
+        bool keep = false;
+
+        for (const auto& desired : desiredChildren)
+            if (target.getChild(j) == desired)
+            {
+                keep = true;
+                break;
+            }
+
+        if (! keep)
+            target.removeChild(j, &manager);
+    }
+
+    for (std::size_t i = 0; i < desiredChildren.size(); ++i)
+    {
+        const int currentIndex = target.indexOf(desiredChildren[i]);
+        const int wantedIndex = static_cast<int>(i);
+
+        if (currentIndex >= 0 && currentIndex != wantedIndex)
+            target.moveChild(currentIndex, wantedIndex, &manager);
+    }
+
+    return true;
+}
+
+CommandResult handleSessionCommit(CommandService& service, const juce::var& args)
+{
+    const auto xmlText = argValue(args, "xml").toString();
+
+    if (xmlText.isEmpty())
+        return badArgsResult("xml is required", "xml");
+
+    auto root = juce::XmlDocument::parse(xmlText);
+
+    if (root == nullptr || ! root->hasTagName("EDIT"))
+        return rejectedResult("rejected.bad_xml",
+                              "session.commit needs a complete <EDIT> state document.");
+
+    const auto incoming = juce::ValueTree::fromXml(*root);
+
+    if (! incoming.isValid() || ! incoming.hasType("EDIT"))
+        return rejectedResult("rejected.bad_xml", "The XML could not be read as an Edit state.");
+
+    auto& edit = service.getSession().getEdit();
+    auto& undoManager = edit.getUndoManager();
+    undoManager.beginNewTransaction("Session Commit");
+    mergeStateTree(edit.state, incoming, undoManager);
+
+    auto readback = makeObject();
+    setProp(readback, "revision", static_cast<juce::int64>(service.getRevision() + 1));
+    setProp(readback, "undoDepth", undoDepthOf(edit));
+    setProp(readback, "xmlBytes", static_cast<int>(xmlText.getNumBytesAsUTF8()));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("session.commit"));
+    result.readback = readback;
+    return result;
+}
+
 juce::String destructiveSummary(const CommandService& service,
                                 const juce::String& id,
                                 const juce::var& args)
@@ -1342,6 +1687,180 @@ juce::String destructiveSummary(const CommandService& service,
     }
 
     return "Command " + id + " changes document state destructively.";
+}
+
+CommandResult handleBatchApply(CommandService& service, const juce::var& args)
+{
+    auto* operations = argValue(args, "ops").getArray();
+
+    if (operations == nullptr || operations->isEmpty())
+        return badArgsResult("ops must contain at least one op", "ops");
+
+    struct PlannedStep {
+        const CommandSpec* spec = nullptr;
+        juce::String op;
+        juce::var args;
+    };
+
+    std::vector<PlannedStep> planned;
+    planned.reserve(static_cast<std::size_t>(operations->size()));
+
+    for (int i = 0; i < operations->size(); ++i)
+    {
+        const auto path = "ops[" + juce::String(i) + "]";
+        auto* entry = operations->getUnchecked(i).getDynamicObject();
+
+        if (entry == nullptr)
+            return badArgsResult("each op must be an object", path);
+
+        const auto op = entry->getProperty("op").toString().trim();
+
+        if (op.isEmpty())
+            return badArgsResult("op is required", path + ".op");
+
+        const auto* spec = [&op]() -> const CommandSpec* {
+            for (const auto& candidate : CommandService::specs())
+                if (candidate.id == op)
+                    return &candidate;
+
+            return nullptr;
+        }();
+
+        if (spec == nullptr)
+            return rejectedResult("rejected.unknown_op",
+                                  path + ": unknown op '" + op + "'");
+
+        auto opArgs = entry->hasProperty("args") ? entry->getProperty("args") : makeObject();
+
+        if (! opArgs.isObject() || opArgs.isArray())
+            return badArgsResult("args must be an object", path + ".args");
+
+        ValidationError validationError;
+
+        if (! validateArguments(opArgs, spec->argumentSchema, validationError))
+            return badArgsResult(validationError.message,
+                                 path + (validationError.path.isNotEmpty()
+                                             ? "." + validationError.path
+                                             : juce::String()));
+
+        planned.push_back({ spec, op, opArgs });
+    }
+
+    if (! service.wasConfirmedCall())
+    {
+        juce::StringArray summaries;
+
+        for (const auto& step : planned)
+        {
+            if (step.spec->safetyClass != "destructive")
+                continue;
+
+            const auto summary = destructiveSummary(service, step.op, step.args);
+
+            if (summary.isNotEmpty())
+                summaries.add(summary);
+        }
+
+        if (! summaries.isEmpty())
+        {
+            const auto summary = summaries.joinIntoString(" ");
+
+            auto readback = makeObject();
+            setProp(readback, "summary", summary);
+            setProp(readback, "requiresConfirmation", true);
+
+            CommandResult result;
+            result.status = "needs_confirmation";
+            result.errorCode = "rejected.unsafe";
+            result.errorMessage = "Confirmation required: " + summary;
+            result.readback = readback;
+            return result;
+        }
+    }
+
+    if (service.isDryRunCall())
+    {
+        CommandResult result;
+        result.status = "applied";
+        auto results = makeArray();
+
+        for (const auto& step : planned)
+        {
+            auto entry = makeObject();
+            setProp(entry, "op", step.op);
+            setProp(entry, "args", step.args);
+            setProp(entry, "status", "would_apply");
+            addToArray(results, entry);
+            result.applied.add(entry);
+        }
+
+        auto readback = makeObject();
+        setProp(readback, "dryRun", true);
+        setProp(readback, "count", static_cast<int>(planned.size()));
+        setProp(readback, "results", results);
+        setProp(readback, "summary", "The batch would run; nothing was written.");
+        result.readback = readback;
+        return result;
+    }
+
+    const auto labelValue = argValue(args, "label").toString().trim();
+    const auto label = labelValue.isNotEmpty() ? labelValue : juce::String("Batch");
+
+    auto& edit = service.getSession().getEdit();
+    auto& undoManager = edit.getUndoManager();
+    undoManager.beginNewTransaction(label);
+
+    undo::BatchScope batchScope;
+    auto results = makeArray();
+    CommandResult result;
+
+    for (int i = 0; i < static_cast<int>(planned.size()); ++i)
+    {
+        const auto& step = planned[static_cast<std::size_t>(i)];
+        const auto stepResult = service.execute(step.op, step.args, {}, std::nullopt, false, true);
+
+        if (stepResult.status == "rejected" || stepResult.status == "needs_confirmation")
+        {
+            undoManager.undoCurrentTransactionOnly();
+
+            auto readback = makeObject();
+            setProp(readback, "failingStep", i);
+            setProp(readback, "path", "ops[" + juce::String(i) + "]");
+            setProp(readback, "op", step.op);
+            setProp(readback, "stepErrorCode", stepResult.errorCode);
+            setProp(readback, "stepError", stepResult.errorMessage);
+
+            const auto code = stepResult.errorCode.isNotEmpty()
+                                  ? stepResult.errorCode
+                                  : juce::String("rejected.batch_step_failed");
+            auto rejected = rejectedResult(code,
+                                           "Batch step " + juce::String(i) + " (" + step.op
+                                               + ") failed: " + stepResult.errorMessage);
+            rejected.readback = readback;
+            return rejected;
+        }
+
+        for (const auto& applied : stepResult.applied)
+            result.applied.add(applied);
+
+        for (const auto& warning : stepResult.warnings)
+            result.warnings.add(warning);
+
+        auto entry = makeObject();
+        setProp(entry, "op", step.op);
+        setProp(entry, "status", stepResult.status);
+        setProp(entry, "readback", stepResult.readback);
+        addToArray(results, entry);
+    }
+
+    result.status = "applied_verified";
+
+    auto readback = makeObject();
+    setProp(readback, "label", label);
+    setProp(readback, "count", static_cast<int>(planned.size()));
+    setProp(readback, "results", results);
+    result.readback = readback;
+    return result;
 }
 
 } // namespace
@@ -1383,6 +1902,8 @@ struct CommandService::Impl {
     std::map<juce::String, std::shared_ptr<RenderJob>> jobs;
     std::map<juce::String, CommandResult> idempotentResults;
     std::atomic<bool> lastCallOffMessageThread { false };
+    bool dryRunCall = false;
+    bool confirmedCall = false;
     std::uint64_t revision = 1;
     int nextJobNumber = 1;
 };
@@ -1439,6 +1960,27 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCommandList(service, args);
+                     } });
+
+    list.push_back({ "state.summary", "Session Summary", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleStateSummary(service, args);
+                     } });
+
+    list.push_back({ "history.undo", "Undo", "reversible", "document",
+                     objectSchema({ { "steps", integerSchema(1, 100) } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleHistoryUndo(service, args);
+                     } });
+
+    list.push_back({ "history.redo", "Redo", "reversible", "document",
+                     objectSchema({ { "steps", integerSchema(1, 100) } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleHistoryRedo(service, args);
                      } });
 
     list.push_back({ "transport.play", "Play", "runtime", "runtime",
@@ -1503,18 +2045,27 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "clip.createMidi", "Create MIDI Clip", "reversible", "document",
-                     objectSchema({
-                                      { "trackId", stringSchema(1) },
-                                      { "name", stringSchema(1) },
-                                      { "start", objectSchema({
-                                                     { "bar", integerSchema(1) },
-                                                     { "beat", integerSchema(1) },
-                                                     { "tick", integerSchema(0, 959) }
-                                                 },
-                                                 { "bar" }) },
-                                      { "lengthBars", integerSchema(1) }
-                                  },
-                                  { "trackId", "start", "lengthBars" }),
+                     withAnyOf(objectSchema({
+                                   { "trackId", stringSchema(1) },
+                                   { "name", stringSchema(1) },
+                                   { "start", withAnyOf(objectSchema({
+                                                            { "bar", integerSchema(1) },
+                                                            { "beat", integerSchema(1) },
+                                                            { "tick", integerSchema(0, 959) },
+                                                            { "seconds", numberSchema(0.0) }
+                                                        }),
+                                                        { requiredBranch({ "bar" }),
+                                                          requiredBranch({ "beat" }),
+                                                          requiredBranch({ "seconds" }) }) },
+                                   { "startBeat", numberSchema(0.0) },
+                                   { "lengthBars", integerSchema(1) },
+                                   { "lengthBeats", numberSchema(0.001) }
+                               },
+                               { "trackId" }),
+                               { requiredBranch({ "start", "lengthBars" }),
+                                 requiredBranch({ "start", "lengthBeats" }),
+                                 requiredBranch({ "startBeat", "lengthBars" }),
+                                 requiredBranch({ "startBeat", "lengthBeats" }) }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleClipCreateMidi(service, args);
@@ -1618,8 +2169,8 @@ std::vector<CommandSpec> CommandService::buildSpecs()
     list.push_back({ "mixer.set", "Set Mixer Channel", "reversible", "document",
                      withAnyOf(objectSchema({
                                    { "trackId", stringSchema(1) },
-                                   { "volumeDb", numberSchema(-100.0, 12.0) },
-                                   { "pan", numberSchema(-1.0, 1.0) }
+                                   { "volumeDb", numberSchema(-100.0, 24.0) },
+                                   { "pan", numberSchema(-5.0, 5.0) }
                                },
                                { "trackId" }),
                                { requiredBranch({ "volumeDb" }),
@@ -1630,11 +2181,27 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "marker.add", "Add Marker", "reversible", "document",
-                     objectSchema({
-                                      { "name", stringSchema(1) },
-                                      { "beat", numberSchema(0.0) }
-                                  },
-                                  { "name", "beat" }),
+                     withAnyOf(objectSchema({
+                                   { "name", stringSchema(1) },
+                                   { "beat", numberSchema(0.0) },
+                                   { "bar", integerSchema(1) },
+                                   { "tick", integerSchema(0, 959) },
+                                   { "seconds", numberSchema(0.0) },
+                                   { "position", withAnyOf(objectSchema({
+                                                               { "bar", integerSchema(1) },
+                                                               { "beat", integerSchema(1) },
+                                                               { "tick", integerSchema(0, 959) },
+                                                               { "seconds", numberSchema(0.0) }
+                                                           }),
+                                                           { requiredBranch({ "bar" }),
+                                                             requiredBranch({ "beat" }),
+                                                             requiredBranch({ "seconds" }) }) }
+                               },
+                               { "name" }),
+                               { requiredBranch({ "name", "beat" }),
+                                 requiredBranch({ "name", "bar" }),
+                                 requiredBranch({ "name", "seconds" }),
+                                 requiredBranch({ "name", "position" }) }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMarkerAdd(service, args);
@@ -1682,6 +2249,37 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleProjectSave(service, args);
                      } });
 
+    list.push_back({ "session.checkout", "Check Out Edit XML", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSessionCheckout(service, args);
+                     } });
+
+    list.push_back({ "session.commit", "Commit Edit XML", "reversible", "document",
+                     objectSchema({ { "xml", stringSchema(1) } }, { "xml" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSessionCommit(service, args);
+                     } });
+
+    list.push_back({ "batch.apply", "Apply Batch", "reversible", "document",
+                     objectSchema({
+                                      { "label", stringSchema(1) },
+                                      { "ops", arraySchema(objectSchema({
+                                                               { "op", stringSchema(1) },
+                                                               { "args", objectSchema({}, {}, true) }
+                                                           },
+                                                           { "op" }),
+                                                           1) }
+                                  },
+                                  { "ops" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleBatchApply(service, args);
+                     },
+                     true });
+
     return list;
 }
 
@@ -1700,6 +2298,8 @@ CommandResult CommandService::execute(const juce::String& id,
     }();
 
     impl->lastCallOffMessageThread.store(! onMessageThread, std::memory_order_release);
+    impl->dryRunCall = dryRun;
+    impl->confirmedCall = confirmed;
 
     if (requestId.isNotEmpty())
     {
@@ -1770,7 +2370,7 @@ CommandResult CommandService::execute(const juce::String& id,
         return result;
     }
 
-    if (dryRun && spec->safetyClass != "read")
+    if (dryRun && spec->safetyClass != "read" && ! spec->handlesDryRun)
     {
         auto entry = appliedEntry(id);
         setProp(entry, "args", effectiveArgs);
@@ -1837,6 +2437,8 @@ CommandResult CommandService::execute(const juce::String& id,
 
     if (spec->stateClass == "document"
         && spec->safetyClass != "read"
+        && ! dryRun
+        && ! undo::isBatchActive()
         && (result.status == "applied" || result.status == "applied_verified"))
         noteDocumentMutation();
 
@@ -1906,6 +2508,26 @@ juce::var CommandService::listCommands() const
 bool CommandService::lastCallWasOffMessageThread() const
 {
     return impl->lastCallOffMessageThread.load(std::memory_order_acquire);
+}
+
+bool CommandService::isInBatch() const
+{
+    return undo::isBatchActive();
+}
+
+bool CommandService::isDryRunCall() const
+{
+    return impl->dryRunCall;
+}
+
+bool CommandService::wasConfirmedCall() const
+{
+    return impl->confirmedCall;
+}
+
+std::uint64_t CommandService::getRevision() const
+{
+    return currentRevision();
 }
 
 std::uint64_t CommandService::currentRevision() const
