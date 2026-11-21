@@ -5784,6 +5784,52 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                     arrangeView->selectSingleClip(clips.getFirst()->itemID);
             }
         }
+    } else if (mode == "tools") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        if (arrangeView != nullptr) {
+            arrangeView->setPrimaryTool(ArrangeTool::pencil);
+            arrangeView->setSecondaryTool(ArrangeTool::scissors);
+        }
+    } else if (mode == "headers") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+
+        auto tracks = te::getAudioTracks(session.getEdit());
+
+        if (! tracks.isEmpty()) {
+            session.getProjectController().setTrackColour(*tracks[0], 0xff3366aau);
+
+            if (tracks.size() > 1) {
+                session.getProjectController().setTrackProtected(*tracks[1], true);
+                session.getProjectController().setTrackPowered(*tracks[2 < tracks.size() ? 2 : 1], false);
+            }
+
+            selectTrack(0);
+        }
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+    } else if (mode == "library-v2") {
+        showLibrary = true;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        librarySearch.clear();
+        setLibraryCategoryFilterForTest("All");
+        arrangeView->refreshFromEdit();
+    } else if (mode == "bounce") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        settingsPreview = std::make_unique<BounceDialog>(
+            laf, true, [](const ExportSettings&, bool) {});
+        addAndMakeVisible(*settingsPreview);
     } else {
         // Default "arrange" view
         showLibrary = false;

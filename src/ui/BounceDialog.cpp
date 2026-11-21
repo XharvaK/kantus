@@ -97,6 +97,7 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     ditherBox.addItem("POW-r 2", 4);
     ditherBox.addItem("POW-r 3", 5);
     ditherBox.setSelectedId(2);
+    ditherBox.setEnabled(false);
     ditherBox.setTooltip("Noise shaping when reducing to 8 or 16 bit");
     addAndMakeVisible(ditherBox);
 
