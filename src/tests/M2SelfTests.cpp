@@ -812,6 +812,13 @@ void runM2SelfTests(AudioSession& session,
                   && eqStillDisabled && volumeEnabled);
     }
 
+    // The control bar progress strip is hidden unless a freeze is running.
+    {
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        check("Freeze_ProgressHiddenWhenIdle", view.getFreezeProgressForDisplay() < 0.0f);
+    }
+
     // M2h: control bar user default, output meter, LCD drag and typed position.
     {
         auto config = ControlBarModel::Config::defaults();

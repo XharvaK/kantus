@@ -3758,6 +3758,26 @@ void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area
                area.getWidth(), px(norma::core::border::width));
 
     paintLcdReadout(g, lcdBounds);
+
+    const float freezeProgress = getFreezeProgressForDisplay();
+
+    if (freezeProgress >= 0.0f) {
+        const int barHeight = px(norma::core::border::width * 3.0f);
+        auto bar = area.removeFromBottom(barHeight).toFloat();
+
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+        g.fillRect(bar);
+        g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+        g.fillRect(bar.withWidth(bar.getWidth() * juce::jlimit(0.0f, 1.0f, freezeProgress)));
+    }
+}
+
+float MainComponent::getFreezeProgressForDisplay() const noexcept
+{
+    if (freezeController == nullptr || ! freezeController->isRunning())
+        return -1.0f;
+
+    return freezeController->getProgress();
 }
 
 juce::Rectangle<int> MainComponent::lcdFieldBounds(const juce::String& id) const

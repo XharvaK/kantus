@@ -138,6 +138,8 @@ public:
         return lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::position;
     }
     bool isCycleButtonToggled() const noexcept { return cycleBtn.getToggleState(); }
+    /** -1 when no freeze is running, otherwise 0..1 for the control bar progress strip. */
+    float getFreezeProgressForDisplay() const noexcept;
     int getVisibleLibraryPatchCount() const noexcept { return static_cast<int>(visibleLibraryPatches.size()); }
     juce::Rectangle<int> getMenuBarBounds() const noexcept { return menuBarBounds; }
     juce::Rectangle<int> getControlBarBounds() const noexcept { return controlBarBounds; }
