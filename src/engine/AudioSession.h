@@ -142,6 +142,8 @@ public:
     // Transport and session controls
     void togglePlay();
     void stop();
+    /** Red stub: the flag is not honoured yet. */
+    void stop(bool returnToStartWhenStopped);
     void rewindToStart();
     void toggleRecord(int preferredTrackIndex = -1);
     void toggleCycle();

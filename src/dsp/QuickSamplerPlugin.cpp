@@ -397,6 +397,12 @@ bool QuickSamplerPlugin::loadSampleFile(const juce::File& file)
     return loadSampleInternal(file, juce::String {});
 }
 
+juce::File QuickSamplerPlugin::resolveSamplePath(const te::Edit& edit, const juce::String& stored)
+{
+    juce::ignoreUnused(edit, stored);
+    return {};
+}
+
 void QuickSamplerPlugin::clearSample()
 {
     publishSnapshot(nullptr);

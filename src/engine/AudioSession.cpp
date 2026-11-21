@@ -1238,6 +1238,12 @@ void AudioSession::stop()
     notifySessionMutated();
 }
 
+void AudioSession::stop(bool returnToStartWhenStopped)
+{
+    juce::ignoreUnused(returnToStartWhenStopped);
+    stop();
+}
+
 void AudioSession::rewindToStart()
 {
     if (edit == nullptr)

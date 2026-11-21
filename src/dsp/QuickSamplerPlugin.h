@@ -66,6 +66,9 @@ public:
     bool loadSampleFile(const juce::File& file);
     void clearSample();
 
+    /** Resolves the stored sample path. Red stub: not implemented yet. */
+    static juce::File resolveSamplePath(const te::Edit& edit, const juce::String& stored);
+
     /** Test-only: installs an in-memory sample so tests need no file on disk.
         The buffer is copied, so the caller may release it immediately. */
     void setSampleForTest(const juce::AudioBuffer<float>& buffer,

@@ -40,6 +40,7 @@
 #include "tests/AuditAgentSelfTests.h"
 #include "tests/AuditMusicSelfTests.h"
 #include "tests/AuditPunchSelfTests.h"
+#include "tests/AuditLowSelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -1020,6 +1021,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 34. Code audit: Quick Punch pre-roll
     kantus::tests::runAuditPunchSelfTests(session, check);
+
+    // 35. Code audit: low findings
+    kantus::tests::runAuditLowSelfTests(session, check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
