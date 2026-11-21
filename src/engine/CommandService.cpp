@@ -3687,7 +3687,7 @@ CommandResult handleSessionCommit(CommandService& service, const juce::var& args
     auto& edit = session.getEdit();
     auto& undoManager = edit.getUndoManager();
     const auto revisionBefore = service.getRevision();
-    undoManager.beginNewTransaction("Session Commit");
+    undo::beginTransaction(edit, "Session Commit");
     mergeStateTree(edit.state, incoming, undoManager);
     settleDocumentRevision(session, revisionBefore);
 
@@ -5416,6 +5416,21 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
             return rejectedResult("rejected.unknown_op",
                                   path + ": unknown op '" + op + "'");
 
+        // Every step must be a document change or a read, so a failed batch can roll it back.
+        // Runtime and session state (transport, tool, project save) and history or nested
+        // batch ops are not part of the batch's transaction, so they are refused before any step runs.
+        const bool rollbackable = spec->safetyClass == "read"
+                                  || (spec->stateClass == "document"
+                                      && op != "batch.apply"
+                                      && op != "history.undo"
+                                      && op != "history.redo"
+                                      && op != "session.commit");
+
+        if (! rollbackable)
+            return badArgsResult("ops[" + juce::String(i) + "] (" + op
+                                     + ") cannot run inside batch.apply because it cannot be rolled back",
+                                 path + ".op");
+
         auto opArgs = entry->hasProperty("args") ? entry->getProperty("args") : makeObject();
 
         if (! opArgs.isObject() || opArgs.isArray())
@@ -5494,7 +5509,8 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
 
     auto& edit = service.getSession().getEdit();
     auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction(label);
+    const auto historyBefore = undo::makeHistoryPositionSignature(undoManager);
+    undo::beginBatchTransaction(edit, label);
 
     undo::BatchScope batchScope;
     auto& session = service.getSession();
@@ -5517,6 +5533,18 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
             setProp(readback, "op", step.op);
             setProp(readback, "stepErrorCode", stepResult.errorCode);
             setProp(readback, "stepError", stepResult.errorMessage);
+
+            // The rollback must return the history to where the batch began. If it did not,
+            // the document may be half changed, so say so instead of reporting a clean rejection.
+            if (undo::makeHistoryPositionSignature(undoManager) != historyBefore)
+            {
+                auto partial = rejectedResult("rejected.batch_partial_rollback",
+                                              "Batch step " + juce::String(i) + " (" + step.op
+                                                  + ") failed and the batch could not be fully rolled back. "
+                                                    "Re-read state.get before you plan again.");
+                partial.readback = readback;
+                return partial;
+            }
 
             const auto code = stepResult.errorCode.isNotEmpty()
                                   ? stepResult.errorCode

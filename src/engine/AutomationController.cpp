@@ -1,6 +1,7 @@
 #include "engine/AutomationController.h"
 
 #include "dsp/TrimProcessor.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -229,7 +230,7 @@ void AutomationController::beginGesture(te::AutomatableParameter& parameter, dou
 
     // One transaction owns the whole gesture: the parameter move and every
     // sampled automation point land in a single undo step.
-    undoManager().beginNewTransaction("Write Automation (" + modeToString(mode) + ")");
+    undo::beginTransaction(edit, "Write Automation (" + modeToString(mode) + ")");
     parameter.parameterChangeGestureBegin();
 
     // Kantus records the gesture itself, so Tracktion's writer stays quiet.
@@ -526,7 +527,7 @@ bool AutomationController::addPoint(te::AutomatableParameter& parameter,
                                     const juce::String& label)
 {
     auto& curve = parameter.getCurve();
-    undoManager().beginNewTransaction(label);
+    undo::beginTransaction(edit, label);
     const auto position = positionForBeat(curve, edit, juce::jmax(0.0, beat));
     const int index = curve.addPoint(position, parameterValueFor(parameter, normalizedValue),
                                      0.0f, &undoManager());
@@ -541,7 +542,7 @@ bool AutomationController::clear(te::AutomatableParameter& parameter)
     if (curve.getNumPoints() == 0)
         return true;
 
-    undoManager().beginNewTransaction("Clear Automation");
+    undo::beginTransaction(edit, "Clear Automation");
     curve.clear(&undoManager());
     parameter.curveHasChanged();
     return true;
@@ -624,7 +625,7 @@ bool AutomationController::setRegionPoints(te::Clip& clip,
 {
     // Every write below uses the edit's UndoManager, so one undo step reverts the
     // whole region edit and never touches the user points on the track curve.
-    clip.edit.getUndoManager().beginNewTransaction(label);
+    undo::beginTransaction(clip.edit, label);
     return writeRegionPoints(clip, paramId, points);
 }
 
@@ -725,7 +726,7 @@ bool AutomationController::convertRegionToTrack(te::Clip& clip, te::Track& track
     const double clipEnd = clipStart + clip.getLengthInBeats().inBeats();
     auto& curve = ref.parameter->getCurve();
     auto& um = undoManager();
-    um.beginNewTransaction("Convert Region Automation to Track");
+    undo::beginTransaction(edit, "Convert Region Automation to Track");
 
     // The region overrides the track inside the clip, so user points there are
     // replaced by the converted region points instead of being mixed with them.
@@ -781,7 +782,7 @@ bool AutomationController::convertTrackToRegion(te::Clip& clip, te::Track& track
         return false;
 
     auto& um = undoManager();
-    um.beginNewTransaction("Convert Track Automation to Region");
+    undo::beginTransaction(edit, "Convert Track Automation to Region");
     auto& curve = ref.parameter->getCurve();
 
     for (int i = curve.getNumPoints(); --i >= 0;) {

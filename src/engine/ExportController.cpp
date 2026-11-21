@@ -3,6 +3,7 @@
 #include "engine/AutomationController.h"
 #include "engine/Mp3Encoder.h"
 #include "engine/RenderThreading.h"
+#include "engine/UndoScope.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -978,7 +979,7 @@ bool ExportController::importMidi(te::Edit& edit,
                                 te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat) + endBeat))
                             - startTime;
 
-    edit.getUndoManager().beginNewTransaction("Import MIDI");
+    undo::beginTransaction(edit, "Import MIDI");
 
     auto clip = track.insertMIDIClip(source.getFileNameWithoutExtension(),
                                      te::TimeRange(startTime, startTime + lengthTime),

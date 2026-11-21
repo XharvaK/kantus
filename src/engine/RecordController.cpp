@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -381,7 +382,7 @@ void RecordController::setReplaceEnabled(te::Edit& edit, bool enabled)
 //==============================================================================
 void RecordController::beginRecordPass(te::Edit& edit)
 {
-    edit.getUndoManager().beginNewTransaction("Record");
+    undo::beginTransaction(edit, "Record");
 }
 
 bool RecordController::finishRecordPass(te::Edit& edit,

@@ -33,6 +33,19 @@ void beginTransaction(te::Edit& edit, const juce::String& label)
         edit.getUndoManager().beginNewTransaction(label);
 }
 
+void beginBatchTransaction(te::Edit& edit, const juce::String& label)
+{
+    edit.getUndoManager().beginNewTransaction(label);
+}
+
+void sealOpenTransaction(te::Edit& edit)
+{
+    auto& undoManager = edit.getUndoManager();
+
+    if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0)
+        undoManager.beginNewTransaction(undoManager.getCurrentTransactionName());
+}
+
 juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager)
 {
     if (! undoManager.canUndo())

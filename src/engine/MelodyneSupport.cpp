@@ -1,6 +1,7 @@
 #include "engine/MelodyneSupport.h"
 
 #include "engine/PluginHostManager.h"
+#include "engine/UndoScope.h"
 
 namespace kantus {
 
@@ -111,7 +112,7 @@ bool MelodyneSupport::applyARAToClip(PluginHostManager& host, te::AudioClipBase&
     }
 
     auto& edit = clip.edit;
-    edit.getUndoManager().beginNewTransaction("Melodyne ARA");
+    undo::beginTransaction(edit, "Melodyne ARA");
 
     clip.araPluginDescription = description;
     clip.setTimeStretchMode(te::TimeStretcher::ara);

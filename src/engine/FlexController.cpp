@@ -1,4 +1,5 @@
 #include "engine/FlexController.h"
+#include "engine/UndoScope.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -92,7 +93,7 @@ FlexController::Mode FlexController::getMode(const te::WaveAudioClip& clip)
 bool FlexController::setMode(te::WaveAudioClip& clip, Mode mode)
 {
     auto& um = clip.edit.getUndoManager();
-    um.beginNewTransaction("Set Flex Mode");
+    undo::beginTransaction(clip.edit, "Set Flex Mode");
 
     clip.state.setProperty(kFlexModeProperty, modeToString(mode), &um);
     clip.setTimeStretchMode(engineMode(mode));
@@ -109,7 +110,7 @@ bool FlexController::setMode(te::WaveAudioClip& clip, Mode mode)
 
 bool FlexController::setAutoTempo(te::WaveAudioClip& clip, bool shouldFollowTempo)
 {
-    clip.edit.getUndoManager().beginNewTransaction("Set Auto Tempo");
+    undo::beginTransaction(clip.edit, "Set Auto Tempo");
     clip.setAutoTempo(shouldFollowTempo);
     return true;
 }
@@ -218,7 +219,7 @@ std::vector<FlexController::MarkerInfo> FlexController::getMarkers(const te::Wav
 
 int FlexController::addMarker(te::WaveAudioClip& clip, double sourceSeconds, double warpSeconds)
 {
-    clip.edit.getUndoManager().beginNewTransaction("Add Flex Marker");
+    undo::beginTransaction(clip.edit, "Add Flex Marker");
     return clip.getWarpTimeManager().insertMarker(
         te::WarpMarker(te::TimePosition::fromSeconds(juce::jmax(0.0, sourceSeconds)),
                        te::TimePosition::fromSeconds(juce::jmax(0.0, warpSeconds))));
@@ -232,7 +233,7 @@ bool FlexController::moveMarker(te::WaveAudioClip& clip, int index, double warpS
         return false;
 
     if (beginTransaction)
-        clip.edit.getUndoManager().beginNewTransaction("Move Flex Marker");
+        undo::beginTransaction(clip.edit, "Move Flex Marker");
 
     clip.getWarpTimeManager().moveMarker(index,
                                          te::TimePosition::fromSeconds(juce::jmax(0.0, warpSeconds)));
@@ -245,7 +246,7 @@ bool FlexController::removeMarker(te::WaveAudioClip& clip, int index)
     if (index < 0 || index >= markers.size())
         return false;
 
-    clip.edit.getUndoManager().beginNewTransaction("Remove Flex Marker");
+    undo::beginTransaction(clip.edit, "Remove Flex Marker");
     clip.getWarpTimeManager().removeMarker(index);
     return true;
 }
@@ -262,7 +263,7 @@ int FlexController::quantize(te::WaveAudioClip& clip,
         return 0;
 
     auto& manager = clip.getWarpTimeManager();
-    clip.edit.getUndoManager().beginNewTransaction("Quantize Flex Audio");
+    undo::beginTransaction(clip.edit, "Quantize Flex Audio");
 
     const auto clipStart = clip.getPosition().getStart();
     const auto clipStartBeat = clip.edit.tempoSequence.toBeats(clipStart).inBeats();

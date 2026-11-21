@@ -7,6 +7,7 @@
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginScanWorker.h"
+#include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
@@ -309,7 +310,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
     // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
-    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -332,7 +333,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
-    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -349,7 +350,7 @@ bool PluginHostManager::insertEffectsOnTrack(te::AudioTrack& track,
         return false;
 
     auto& um = track.edit.getUndoManager();
-    um.beginNewTransaction(transactionName);
+    undo::beginTransaction(track.edit, transactionName);
 
     int nextIndex = insertIndex;
     bool allInserted = true;
@@ -395,7 +396,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
     if (beginTransaction)
-        edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+        undo::beginTransaction(edit, "Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -425,7 +426,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
-    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    undo::beginTransaction(edit, "Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
