@@ -25,6 +25,7 @@
 #include "tests/LibrarySelfTests.h"
 #include "tests/QuickSamplerSelfTests.h"
 #include "tests/CommandServiceSelfTests.h"
+#include "tests/Phase2SelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -931,6 +932,9 @@ int runHeadlessSelfTest()
 
     // 20. M5 MCP stdio protocol, tool schemas and read-only guard
     kantus::tests::runMcpSelfTests(session, check);
+
+    // 21. Phase 2 loopback server, batch spine and command palette
+    kantus::tests::runPhase2SelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

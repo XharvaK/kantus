@@ -292,6 +292,8 @@ target_sources(Kantus
         src/tests/QuickSamplerSelfTests.cpp
         src/tests/CommandServiceSelfTests.h
         src/tests/CommandServiceSelfTests.cpp
+        src/tests/Phase2SelfTests.h
+        src/tests/Phase2SelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h
