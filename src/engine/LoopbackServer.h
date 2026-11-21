@@ -14,6 +14,15 @@ namespace kantus {
 class AudioSession;
 class CommandService;
 
+/** What happened to one request handed to the message thread. */
+enum class LoopbackDispatch {
+    completed,       // the message thread ran the work
+    notDispatched,   // the server is shutting down, so nothing was queued
+    cancelled,       // STOP or shutdown cancelled it before it ran, so it never runs
+    timedOutNotRun,  // timed out while still queued and is now cancelled, so it never runs
+    mayRun           // timed out or aborted while running, or left queued for STOP, so it may still complete
+};
+
 /**
     Authenticated local HTTP and SSE server for a live Kantus GUI.
 
@@ -102,15 +111,21 @@ private:
     struct SseClient;
 
     void run() override;
-    void handleConnection(std::unique_ptr<juce::StreamingSocket> connection);
+    void handleConnection(std::shared_ptr<juce::StreamingSocket> connection);
     void cleanupStaleInstances();
     bool writeDiscoveryFile();
     void unpublishDiscoveryFile();
     bool authorised(const juce::String& authorizationHeader) const;
     bool originAllowed(const juce::String& originHeader) const;
     void emitPendingEvents();
-    /** Runs work on the message thread and waits without deadlocking shutdown. */
-    bool dispatchPending(const std::shared_ptr<PendingRequest>& pending);
+
+    /** Queues work for the message thread and waits at most timeoutMs for it. */
+    LoopbackDispatch dispatchPending(const std::shared_ptr<PendingRequest>& pending,
+                                     int timeoutMs,
+                                     bool cancelOnTimeout);
+
+    /** Cancels queued requests (writes only, or every request for shutdown) and wakes their waiters. */
+    void abortPending(bool writesOnly);
 
     AudioSession& session;
     juce::File runDirOverride;
@@ -125,6 +140,7 @@ private:
     mutable juce::CriticalSection clientLock;
     juce::String lastClientName;
     std::unique_ptr<CommandService> commandService;
+    std::unique_ptr<juce::ThreadPool> connectionPool;
     std::vector<std::unique_ptr<SseClient>> sseClients;
     std::atomic<std::uint64_t> lastRevision { 0 };
     std::atomic<bool> lastPlaying { false };
