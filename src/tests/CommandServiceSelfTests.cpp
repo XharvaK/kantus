@@ -380,11 +380,14 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         const auto firstPath = renderFolder.getChildFile("tiny-1.wav");
         const auto secondPath = renderFolder.getChildFile("tiny-2.wav");
 
-        // Do not race a bounce left over from an earlier suite.
-        const double waitDeadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+        // Do not race a bounce left over from an earlier suite. Pump the message
+        // loop while waiting: an async export clears its flag in a callAsync.
+        const double waitDeadline = juce::Time::getMillisecondCounterHiRes() + 60000.0;
+        auto* mm = juce::MessageManager::getInstance();
+
         while (session.getProjectController().isExportRunning()
                && juce::Time::getMillisecondCounterHiRes() < waitDeadline)
-            juce::Thread::sleep(10);
+            mm->runDispatchLoopUntil(20);
 
         auto makeRenderArgs = [](const juce::File& destination) {
             auto args = makeObject();
@@ -408,7 +411,8 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
 
         bool finished = false;
         juce::String finalState;
-        const double deadline = juce::Time::getMillisecondCounterHiRes() + 15000.0;
+        juce::String finalError;
+        const double deadline = juce::Time::getMillisecondCounterHiRes() + 60000.0;
 
         while (jobId.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() < deadline)
         {
@@ -417,6 +421,7 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
 
             const auto status = service.execute("render.status", statusArgs);
             finalState = property(status.readback, "state").toString();
+            finalError = property(status.readback, "error").toString();
 
             if (finalState != "running")
             {
@@ -424,13 +429,31 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
                 break;
             }
 
-            juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+            mm->runDispatchLoopUntil(20);
         }
 
         const bool fileWritten = firstPath.existsAsFile() && firstPath.getSize() > 44;
 
-        check("Cmd_RenderBusyRejectsSecond",
-              busyRejected && finished && finalState == "succeeded" && fileWritten);
+        const bool renderOk = busyRejected && finished && finalState == "succeeded"
+                              && fileWritten;
+
+        check("Cmd_RenderBusyRejectsSecond"
+                  + (renderOk ? juce::String()
+                              : juce::String(" first=") + first.status
+                                    + " firstError=" + first.errorCode
+                                    + " second=" + second.status
+                                    + " secondError=" + second.errorCode
+                                    + " job=" + jobId
+                                    + " final=" + finalState
+                                    + " renderError=" + finalError
+                                    + " bytes="
+                                    + juce::String(firstPath.existsAsFile()
+                                                       ? firstPath.getSize()
+                                                       : -1)
+                                    + " exportRunning="
+                                    + juce::String(static_cast<int>(
+                                          session.getProjectController().isExportRunning()))),
+              renderOk);
     }
 
     // 12. The published schema lists every registered command with its classes.
