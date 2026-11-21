@@ -421,7 +421,8 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const auto markersAfterAdd = MarkerController::getMarkers(edit);
         const bool storedOk = markersAfterAdd.size() == 1
                               && markersAfterAdd.front().name == "Verse"
-                              && near(markersAfterAdd.front().startBeat, 8.0);
+                              && near(markersAfterAdd.front().startBeat, 8.0)
+                              && near(markersAfterAdd.front().lengthBeats, 4.0);
 
         const int id = added.markerId;
         const auto renamed = MarkerController::rename(edit, id, "Chorus");
@@ -432,6 +433,10 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const bool moveOk = moved.ok && edit.getUndoManager().getUndoDescription() == "Move Marker"
                             && near(MarkerController::getMarkers(edit).front().startBeat, 16.0);
 
+        const auto resized = MarkerController::resize(edit, id, 8.0);
+        const bool resizeOk = resized.ok && edit.getUndoManager().getUndoDescription() == "Resize Marker"
+                              && near(MarkerController::getMarkers(edit).front().lengthBeats, 8.0);
+
         const auto removed = MarkerController::remove(edit, id);
         const bool removeOk = removed.ok && edit.getUndoManager().getUndoDescription() == "Delete Marker"
                               && MarkerController::getMarkers(edit).empty();
@@ -439,12 +444,15 @@ void runRecordArrangeSelfTests(AudioSession& session,
         edit.getUndoManager().undo();
         const bool undoDelete = MarkerController::getMarkers(edit).size() == 1;
         edit.getUndoManager().undo();
+        const bool undoResize = near(MarkerController::getMarkers(edit).front().lengthBeats, 4.0);
+        edit.getUndoManager().undo();
         const bool undoMove = near(MarkerController::getMarkers(edit).front().startBeat, 8.0);
         edit.getUndoManager().undo();
         const bool undoRename = MarkerController::getMarkers(edit).front().name == "Verse";
 
         check("Markers_CreateMoveRenameUndo",
-              addOk && storedOk && renameOk && moveOk && removeOk && undoDelete && undoMove && undoRename);
+              addOk && storedOk && renameOk && moveOk && resizeOk && removeOk
+                  && undoDelete && undoResize && undoMove && undoRename);
     }
 
     // 12. Markers_KeepBeatsAcrossTempo
@@ -666,11 +674,22 @@ void runRecordArrangeSelfTests(AudioSession& session,
         TempoMapController(edit).setSignatureAtBeat(8.0, 3, 4);
         const bool meterPositionOk = ListEditorModel::formatBarBeat(edit, 8.0) == "3.1"
                                      && ListEditorModel::formatBarBeat(edit, 11.0) == "4.1"
-                                     && ListEditorModel::formatBarBeat(edit, 12.0) == "4.2";
+                                     && ListEditorModel::formatBarBeat(edit, 12.0) == "4.2"
+                                     && ListEditorModel::formatBarBeat(edit, 10.999) == "4.1";
+
+        double parsedBeat = 0.0;
+        const bool parseOk =
+            ListEditorModel::parseBarBeat(edit, "1.1", parsedBeat) && near(parsedBeat, 0.0)
+            && ListEditorModel::parseBarBeat(edit, "2.4", parsedBeat) && near(parsedBeat, 7.0)
+            && ListEditorModel::parseBarBeat(edit, "1.4.50", parsedBeat) && near(parsedBeat, 3.5)
+            && ListEditorModel::parseBarBeat(edit, " 3.2 ", parsedBeat) && near(parsedBeat, 9.0)
+            && !ListEditorModel::parseBarBeat(edit, "0.1", parsedBeat)
+            && !ListEditorModel::parseBarBeat(edit, "2.5", parsedBeat)
+            && !ListEditorModel::parseBarBeat(edit, "abc", parsedBeat);
 
         const bool modelOk = midi != nullptr && regionOk && eventsOk && filterOk
                              && markerOk && tempoOk && signatureOk && titlesOk
-                             && positionOk && meterPositionOk;
+                             && positionOk && meterPositionOk && parseOk;
 
         juce::String detail;
 
@@ -685,7 +704,8 @@ void runRecordArrangeSelfTests(AudioSession& session,
                    << " sig=" << static_cast<int>(signatureOk)
                    << " titles=" << static_cast<int>(titlesOk)
                    << " pos=" << static_cast<int>(positionOk)
-                   << " meter=" << static_cast<int>(meterPositionOk);
+                   << " meter=" << static_cast<int>(meterPositionOk)
+                   << " parse=" << static_cast<int>(parseOk);
 
             if (!events.empty())
                 detail << " e0=" << events[0].cells[1] << "/" << events[0].cells[3] << "/"

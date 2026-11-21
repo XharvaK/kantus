@@ -48,6 +48,9 @@ public:
     /** Bar and beat, for example "3.2" or "3.2.50" for a fractional beat. */
     static juce::String formatBarBeat(const te::Edit& edit, double beat);
 
+    /** Parses "bar", "bar.beat" or "bar.beat.fraction" into a beat. */
+    static bool parseBarBeat(const te::Edit& edit, const juce::String& text, double& beatOut);
+
     /** Note length in beats, trailing zeros trimmed. */
     static juce::String formatLength(double beats);
 

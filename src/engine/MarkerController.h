@@ -52,6 +52,8 @@ public:
     static Result add(te::Edit& edit, const juce::String& name, double startBeat, double lengthBeats = 0.0);
     static Result rename(te::Edit& edit, int markerId, const juce::String& name);
     static Result move(te::Edit& edit, int markerId, double startBeat);
+    /** Sets the marker span. Zero gives the one-bar default the marker track uses. */
+    static Result resize(te::Edit& edit, int markerId, double lengthBeats);
     static Result remove(te::Edit& edit, int markerId);
     static Result gotoNext(te::Edit& edit, double fromBeat);
     static Result gotoPrevious(te::Edit& edit, double fromBeat);

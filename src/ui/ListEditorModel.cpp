@@ -67,12 +67,54 @@ juce::StringArray ListEditorModel::columnTitles(Tab tab, EventLevel level)
 
 juce::String ListEditorModel::formatBarBeat(const te::Edit& edit, double beat)
 {
-    const double snapped = std::round(std::max(0.0, beat) * 1.0e6) / 1.0e6;
+    // Positions are shown in hundredths of a beat, so snap before choosing the
+    // bar; otherwise the last thousandth before a bar line reads as "3.5" in a
+    // three-beat bar.
+    const double snapped = std::round(std::max(0.0, beat) * 100.0) / 100.0;
     const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, snapped);
     const double barStart = tempoGrid::barStartBeatForBeat(edit.tempoSequence, snapped);
     const double inBar = snapped - barStart + 1.0;
 
     return juce::String(bar) + "." + formatBeatPart(inBar);
+}
+
+bool ListEditorModel::parseBarBeat(const te::Edit& edit, const juce::String& text, double& beatOut)
+{
+    auto trimmed = text.trim().replaceCharacter(',', '.');
+    if (trimmed.isEmpty())
+        return false;
+
+    const auto parts = juce::StringArray::fromTokens(trimmed, ".", "");
+    if (parts.isEmpty() || parts.size() > 3)
+        return false;
+
+    for (const auto& part : parts)
+        if (part.isEmpty() || !part.containsOnly("0123456789"))
+            return false;
+
+    const int bar = parts[0].getIntValue();
+    const int beatInBar = parts.size() > 1 ? parts[1].getIntValue() : 1;
+    const int fraction = parts.size() > 2 ? parts[2].getIntValue() : 0;
+
+    if (bar < 1 || beatInBar < 1 || fraction < 0 || fraction > 99)
+        return false;
+
+    const double barStart = tempoGrid::beatForBarNumber(edit.tempoSequence, bar);
+    const double nextBarStart = tempoGrid::beatForBarNumber(edit.tempoSequence, bar + 1);
+    const int numerator = edit.tempoSequence
+                              .getTimeSigAt(te::BeatPosition::fromBeats(barStart))
+                              .numerator.get();
+
+    if (beatInBar > std::max(1, numerator))
+        return false;
+
+    const double value = barStart + (beatInBar - 1) + fraction / 100.0;
+
+    if (value < barStart - 1.0e-6 || value >= nextBarStart - 1.0e-6)
+        return false;
+
+    beatOut = std::max(0.0, value);
+    return true;
 }
 
 juce::String ListEditorModel::formatLength(double beats)

@@ -85,6 +85,7 @@ juce::StringArray MarkerController::getCommandIds()
         "kantus.marker.add",
         "kantus.marker.rename",
         "kantus.marker.move",
+        "kantus.marker.resize",
         "kantus.marker.remove",
         "kantus.marker.gotoNext",
         "kantus.marker.gotoPrevious",
@@ -109,6 +110,7 @@ juce::var MarkerController::describeCommands()
     addCmd("kantus.marker.add", "Add a marker at a beat, or at the playhead.", { "name", "startBeat", "lengthBeats" });
     addCmd("kantus.marker.rename", "Rename a marker. Arguments: markerId or index, name.", { "markerId", "index", "name" });
     addCmd("kantus.marker.move", "Move a marker to a beat. Arguments: markerId or index, startBeat.", { "markerId", "index", "startBeat" });
+    addCmd("kantus.marker.resize", "Set a marker's length in beats. Arguments: markerId or index, lengthBeats.", { "markerId", "index", "lengthBeats" });
     addCmd("kantus.marker.remove", "Delete a marker. Arguments: markerId or index.", { "markerId", "index" });
     addCmd("kantus.marker.gotoNext", "Move the playhead to the next marker.", {});
     addCmd("kantus.marker.gotoPrevious", "Move the playhead to the previous marker.", {});
@@ -201,6 +203,27 @@ MarkerController::Result MarkerController::move(te::Edit& edit, int markerId, do
     edit.getUndoManager().beginNewTransaction("Move Marker");
     marker->setStart(position, true, true);
     return Result::success("kantus.marker.move", "Move Marker", markerId, startBeat);
+}
+
+MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, double lengthBeats)
+{
+    auto* marker = findMarker(edit, markerId);
+    if (marker == nullptr)
+        return Result::failure("kantus.marker.resize", "unknownMarker", "No marker with id " + juce::String(markerId));
+    if (!std::isfinite(lengthBeats) || lengthBeats < 0.0)
+        return Result::failure("kantus.marker.resize", "badLength", "Marker length must be zero or greater.");
+
+    const auto start = marker->getPosition().getStart();
+    const double startBeat = edit.tempoSequence.toBeats(start).inBeats();
+
+    // A zero length asks for the same default the marker track gives new markers.
+    const double beats = lengthBeats <= 0.0
+                             ? edit.tempoSequence.getTempoAt(start).getMatchingTimeSig().numerator.get()
+                             : lengthBeats;
+
+    edit.getUndoManager().beginNewTransaction("Resize Marker");
+    marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
+    return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
 }
 
 MarkerController::Result MarkerController::remove(te::Edit& edit, int markerId)
@@ -317,6 +340,19 @@ MarkerController::Result MarkerController::applyCommand(te::Edit& edit,
             return Result::failure(commandId, "missingBeat", "move requires startBeat.");
         const double beat = static_cast<double>(args.getProperty("startBeat", 0.0));
         auto result = move(edit, marker->getMarkerID(), beat);
+        if (result.ok && safety != nullptr)
+            safety->markEdited();
+        return result;
+    }
+
+    if (commandId == "kantus.marker.resize") {
+        auto* marker = resolveMarker(edit, args);
+        if (marker == nullptr)
+            return Result::failure(commandId, "unknownMarker", "No marker selected.");
+        if (!args.isObject() || !args.hasProperty("lengthBeats"))
+            return Result::failure(commandId, "missingLength", "resize requires lengthBeats.");
+        const double length = static_cast<double>(args.getProperty("lengthBeats", 0.0));
+        auto result = resize(edit, marker->getMarkerID(), length);
         if (result.ok && safety != nullptr)
             safety->markEdited();
         return result;
