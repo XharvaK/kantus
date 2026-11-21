@@ -11,6 +11,7 @@
 #include "engine/LibraryCatalog.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
+#include "engine/MixSnapshotController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
@@ -623,6 +624,64 @@ void MainComponent::showAgentPillMenu()
 
                            safeThis->updateAgentPill();
                        });
+}
+
+void MainComponent::showSnapshotMenu()
+{
+    MixSnapshotController snapshots(session.getEdit());
+    juce::PopupMenu menu;
+    menu.addSectionHeader("Mix snapshots");
+    const auto active = snapshots.getActiveName();
+    const auto list = snapshots.list();
+
+    int itemId = 1;
+
+    for (const auto& snapshot : list) {
+        juce::String label = snapshot.name;
+
+        if (snapshot.hasLufs)
+            label << "  (" << juce::String(snapshot.lufs, 1) << " LUFS)";
+
+        menu.addItem(itemId++, label, true, snapshot.name == active);
+    }
+
+    if (list.empty())
+        menu.addItem(1, "No snapshots yet", false, false);
+
+    menu.addSeparator();
+    const int saveAId = 1001;
+    const int saveBId = 1002;
+    const int abId = 1003;
+    menu.addItem(saveAId, "Save Current as A");
+    menu.addItem(saveBId, "Save Current as B");
+    menu.addItem(abId, "Toggle A/B (loudness matched)", list.size() >= 2);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&snapshotBtn),
+                       [safeThis, list, active](int result) {
+                           if (safeThis == nullptr || result == 0)
+                               return;
+
+                           MixSnapshotController controller(safeThis->session.getEdit());
+
+                           if (result == 1001 || result == 1002) {
+                               controller.save(result == 1001 ? "A" : "B");
+                           } else if (result == 1003) {
+                               controller.toggleAb("A", "B", true);
+                           } else if (result > 0 && result <= static_cast<int>(list.size())) {
+                               controller.recall(list[static_cast<std::size_t>(result - 1)].name);
+                           }
+
+                           safeThis->updateSnapshotPill();
+                           safeThis->refreshAfterCommand();
+                       });
+}
+
+void MainComponent::updateSnapshotPill()
+{
+    MixSnapshotController snapshots(session.getEdit());
+    const auto active = snapshots.getActiveName();
+    snapshotBtn.setButtonText(active.isNotEmpty() ? ("Mix " + active) : "A/B");
 }
 
 void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
@@ -1343,11 +1402,11 @@ void MainComponent::setupCommands()
     bind("kantus.automation.addPoint", [this] {
         if (auto* track = getSelectedTrack()) {
             AutomationController automation(session.getEdit());
-            if (auto* volume = track->getVolumePlugin(); volume != nullptr && volume->volParam != nullptr) {
+            const auto ref = automation.getActiveAutomationParameter(*track);
+            if (ref.parameter != nullptr) {
                 const auto position = session.getEdit().getTransport().getPosition();
                 const double beat = te::toBeats(position, session.getEdit().tempoSequence).inBeats();
-                automation.addPoint(*volume->volParam, beat,
-                                    volume->volParam->getCurrentNormalisedValue());
+                automation.addPoint(*ref.parameter, beat, ref.parameter->getCurrentNormalisedValue());
                 if (arrangeView != nullptr)
                     arrangeView->repaint();
             }
@@ -1362,16 +1421,40 @@ void MainComponent::setupCommands()
         }
     }, requireArrange);
     bind("kantus.automation.setMode", [this] {
-        AutomationController automation(session.getEdit());
-        const auto current = automation.getMode();
-        AutomationController::Mode next = AutomationController::Mode::read;
-        switch (current) {
-            case AutomationController::Mode::read: next = AutomationController::Mode::touch; break;
-            case AutomationController::Mode::touch: next = AutomationController::Mode::latch; break;
-            case AutomationController::Mode::latch: next = AutomationController::Mode::write; break;
-            case AutomationController::Mode::write: next = AutomationController::Mode::read; break;
+        if (auto* track = getSelectedTrack()) {
+            AutomationController automation(session.getEdit());
+            const auto current = automation.getTrackMode(*track);
+            AutomationController::Mode next = AutomationController::Mode::read;
+            switch (current) {
+                case AutomationController::Mode::off: next = AutomationController::Mode::read; break;
+                case AutomationController::Mode::read: next = AutomationController::Mode::touch; break;
+                case AutomationController::Mode::touch: next = AutomationController::Mode::latch; break;
+                case AutomationController::Mode::latch: next = AutomationController::Mode::write; break;
+                case AutomationController::Mode::write: next = AutomationController::Mode::off; break;
+            }
+            automation.setTrackMode(*track, next);
+            if (arrangeView != nullptr)
+                arrangeView->repaint();
         }
-        automation.setMode(next);
+    });
+    bind("kantus.mixer.dimSolo", [this] {
+        auto& controller = session.getProjectController();
+        controller.setDimSolo(! controller.isDimSoloEnabled(), controller.getDimSoloDb());
+        refreshAfterCommand();
+    });
+    bind("kantus.mix.snapshotSaveA", [this] {
+        MixSnapshotController(session.getEdit()).save("A");
+        updateSnapshotPill();
+    });
+    bind("kantus.mix.snapshotSaveB", [this] {
+        MixSnapshotController(session.getEdit()).save("B");
+        updateSnapshotPill();
+    });
+    bind("kantus.mix.snapshotToggleAb", [this] {
+        MixSnapshotController snapshots(session.getEdit());
+        snapshots.toggleAb("A", "B", true);
+        updateSnapshotPill();
+        refreshAfterCommand();
     });
     bind("kantus.player.editDrummer", [this] { openDrummerEditor(); });
     bind("kantus.track.chordEditor", [this] { openChordEditor(); });
@@ -1601,6 +1684,13 @@ void MainComponent::setupControls()
     agentPillBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
     agentPillBtn.onClick = [this] { showAgentPillMenu(); };
     addAndMakeVisible(agentPillBtn);
+
+    snapshotBtn.setComponentID("kantus.mixSnapshots");
+    snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching");
+    snapshotBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    snapshotBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+    snapshotBtn.onClick = [this] { showSnapshotMenu(); };
+    addChildComponent(snapshotBtn);
 
     configureButton(rewindBtn, "Rewind one bar (,)");
     configureButton(forwardBtn, "Forward one bar (.)");
@@ -3205,6 +3295,17 @@ void MainComponent::onSessionMutated()
         arrangeView->repaint();
 }
 
+void MainComponent::onUiHighlightChanged()
+{
+    if (arrangeView == nullptr)
+        return;
+
+    const auto& highlight = session.getUiHighlight();
+    arrangeView->setUiHighlightOverlay(highlight.active, highlight.trackId,
+                                       highlight.startBeat, highlight.endBeat,
+                                       highlight.label);
+}
+
 void MainComponent::onEditReplaced(te::Edit&)
 {
     if (regionInspector != nullptr)
@@ -3762,6 +3863,7 @@ void MainComponent::resized()
 
     placeButton(listEditorsBtn, "listEditors");
     placeButton(agentPillBtn, "agentPresence");
+    placeButton(snapshotBtn, "snapshots");
     applyControlBarSegments();
 
     lcdBounds = barLayout.lcdBounds.translated(bar.getX(), bar.getY());
@@ -3936,7 +4038,7 @@ void MainComponent::resized()
              &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
              &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
              &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn,
-             &masterVolumeSlider, &listEditorsBtn, &agentPillBtn })
+             &masterVolumeSlider, &listEditorsBtn, &agentPillBtn, &snapshotBtn })
         btn->setExplicitFocusOrder(focusOrder++);
 
     if (inspectorTrackStrip != nullptr)
@@ -4392,7 +4494,7 @@ void MainComponent::applyControlBarSegments()
         { "metronome", &clickBtn }, { "tuner", &tunerBtn },
         { "masterVolume", &masterVolumeSlider },
         { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn },
-        { "agentPresence", &agentPillBtn }
+        { "agentPresence", &agentPillBtn }, { "snapshots", &snapshotBtn }
     };
 
     auto componentFor = [&items](const juce::String& id) -> juce::Component* {
@@ -4954,6 +5056,7 @@ void MainComponent::timerCallback(){
         session.getSessionSafety().runAutosave(nowMs);
         updateWindowTitle();
         updateAgentPill();
+        updateSnapshotPill();
     }
 
     // The Region inspector follows the arrange selection at about 8 Hz, without
@@ -5185,6 +5288,77 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 
         if (rightPane != nullptr)
             rightPane->closePane();
+    } else if (mode == "automation") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        auto& edit = session.getEdit();
+        AutomationController automation(edit);
+
+        if (auto* first = getTrackAt(0)) {
+            automation.setTrackMode(*first, AutomationController::Mode::touch);
+            if (auto* volume = first->getVolumePlugin()) {
+                if (volume->volParam != nullptr) {
+                    automation.clear(*volume->volParam);
+                    automation.addPoint(*volume->volParam, 0.0, 0.72f);
+                    automation.addPoint(*volume->volParam, 4.0, 0.62f);
+                    automation.addPoint(*volume->volParam, 8.0, 0.80f);
+                    automation.addPoint(*volume->volParam, 12.0, 0.58f);
+                }
+            }
+        }
+
+        if (auto* second = getTrackAt(1)) {
+            automation.setTrackMode(*second, AutomationController::Mode::latch);
+            if (auto* volume = second->getVolumePlugin()) {
+                if (volume->volParam != nullptr) {
+                    automation.clear(*volume->volParam);
+                    automation.addPoint(*volume->volParam, 0.0, 0.52f);
+                    automation.addPoint(*volume->volParam, 6.0, 0.74f);
+                    automation.addPoint(*volume->volParam, 10.0, 0.66f);
+                }
+                if (volume->panParam != nullptr)
+                    automation.setActiveAutomationParameter(*second, volume->panParam->paramID);
+            }
+        }
+
+        if (auto* third = getTrackAt(2))
+            automation.setTrackMode(*third, AutomationController::Mode::off);
+
+        if (arrangeView != nullptr) {
+            arrangeView->setAutomationVisible(true);
+            arrangeView->setAutomationScope(ArrangeTimelineComponent::AutomationScope::track);
+            arrangeView->refreshFromEdit();
+        }
+    } else if (mode == "snapshots") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        activeBottomTab = BottomTab::mixer;
+        selectTrack(0);
+
+        auto& edit = session.getEdit();
+        MixSnapshotController snapshots(edit);
+        snapshots.save("A", -14.0);
+        snapshots.recall("A");
+
+        if (auto* first = getTrackAt(0)) {
+            if (auto* volume = first->getVolumePlugin()) {
+                if (volume->volParam != nullptr)
+                    session.getProjectController().setTrackVolumeNormalized(*first, 0.62f);
+            }
+        }
+
+        snapshots.save("B", -17.0);
+        snapshots.toggleAb("A", "B", true);
+
+        controlBarConfig.setEnabled("snapshots", true);
+        ControlBarModel::StateStore::write(edit.state, controlBarConfig);
+        updateSnapshotPill();
+        resized();
+        repaint();
     } else if (mode == "library") {
         showLibrary = true;
         showInspector = true;

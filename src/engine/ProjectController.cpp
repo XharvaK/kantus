@@ -5,7 +5,9 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AutomationController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
@@ -42,7 +44,9 @@ const juce::Identifier ProjectController::kTakeIndexProp { "takeIndex" };
 const juce::Identifier ProjectController::kTakeCompClipProp { "kantusTakeCompClip" };
 const juce::Identifier ProjectController::kTakeFolderIdProp { "kantusTakeFolderId" };
 const juce::Identifier ProjectController::kRecordSettingsNode { "kantusRecordSettings" };
-const juce::Identifier ProjectController::kOverlapAudioProp { "overlapAudio" };
+const juce::Identifier kDimSoloProp { "kantusDimSoloEnabled" };
+const juce::Identifier kDimSoloDbProp { "kantusDimSoloDb" };
+const juce::Identifier kDimSoloTrackSoloProp { "kantusDimSoloSoloed" };const juce::Identifier ProjectController::kOverlapAudioProp { "overlapAudio" };
 const juce::Identifier ProjectController::kOverlapMidiProp { "overlapMidi" };
 
 namespace {
@@ -1026,7 +1030,226 @@ void ProjectController::setTrackSoloed(te::Track& track, bool soloed)
         return;
 
     undo::beginTransaction(*edit, soloed ? "Solo Track" : "Unsolo Track");
+
+    if (isDimSoloEnabled()) {
+        track.state.setProperty(kDimSoloTrackSoloProp, soloed, &edit->getUndoManager());
+        refreshDimSoloGains(&edit->getUndoManager());
+        return;
+    }
+
     track.state.setProperty(te::IDs::solo, soloed, &edit->getUndoManager());
+}
+
+TrimPlugin* ProjectController::findTrackTrim(te::Track& track) const
+{
+    return TrimPlugin::findOnTrack(track);
+}
+
+TrimPlugin* ProjectController::getOrCreateTrackTrim(te::AudioTrack& track, juce::UndoManager* um)
+{
+    juce::ignoreUnused(um);
+
+    if (edit == nullptr)
+        return nullptr;
+
+    if (auto* existing = TrimPlugin::findOnTrack(track))
+        return existing;
+
+    auto plugin = edit->getPluginCache().createNewPlugin(TrimPlugin::xmlTypeName, {});
+    auto* trim = dynamic_cast<TrimPlugin*>(plugin.get());
+
+    if (trim == nullptr)
+        return nullptr;
+
+    int insertIndex = track.pluginList.size();
+
+    if (auto* volume = track.getVolumePlugin()) {
+        const int volumeIndex = track.pluginList.indexOf(volume);
+        if (volumeIndex >= 0)
+            insertIndex = volumeIndex;
+    }
+
+    track.pluginList.insertPlugin(plugin, insertIndex, nullptr);
+    return trim;
+}
+
+float ProjectController::getTrackTrimDb(const te::Track& track) const
+{
+    if (auto* trim = TrimPlugin::findOnTrack(track))
+        return trim->getTrimDb();
+    return 0.0f;
+}
+
+void ProjectController::setTrackTrimDb(te::Track& track, float db, juce::UndoManager* um)
+{
+    if (edit == nullptr)
+        return;
+
+    auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track);
+
+    if (audioTrack == nullptr)
+        return;
+
+    if (um == nullptr) {
+        undo::beginTransaction(*edit, "Set Trim");
+        um = &edit->getUndoManager();
+    }
+
+    if (auto* trim = getOrCreateTrackTrim(*audioTrack, um))
+        trim->setTrimDb(db, um);
+}
+
+TrimPlugin* ProjectController::findMasterTrim() const
+{
+    if (edit == nullptr)
+        return nullptr;
+
+    for (auto* plugin : edit->getMasterPluginList()) {
+        if (auto* trim = dynamic_cast<TrimPlugin*>(plugin))
+            return trim;
+    }
+    return nullptr;
+}
+
+TrimPlugin* ProjectController::getOrCreateMasterTrim(juce::UndoManager* um)
+{
+    juce::ignoreUnused(um);
+
+    if (edit == nullptr)
+        return nullptr;
+
+    if (auto* existing = findMasterTrim())
+        return existing;
+
+    auto plugin = edit->getPluginCache().createNewPlugin(TrimPlugin::xmlTypeName, {});
+    auto* trim = dynamic_cast<TrimPlugin*>(plugin.get());
+
+    if (trim == nullptr)
+        return nullptr;
+
+    const int insertIndex = getMasterPreLimiterInsertIndex();
+    edit->getMasterPluginList().insertPlugin(plugin, insertIndex, nullptr);
+    return trim;
+}
+
+float ProjectController::getMasterTrimDb() const
+{
+    if (auto* trim = findMasterTrim())
+        return trim->getTrimDb();
+    return 0.0f;
+}
+
+void ProjectController::setMasterTrimDb(float db, juce::UndoManager* um)
+{
+    if (edit == nullptr)
+        return;
+
+    if (um == nullptr) {
+        undo::beginTransaction(*edit, "Set Master Trim");
+        um = &edit->getUndoManager();
+    }
+
+    if (auto* trim = getOrCreateMasterTrim(um))
+        trim->setTrimDb(db, um);
+}
+
+bool ProjectController::isDimSoloEnabled() const
+{
+    return edit != nullptr && static_cast<bool>(edit->state.getProperty(kDimSoloProp, false));
+}
+
+float ProjectController::getDimSoloDb() const
+{
+    if (edit == nullptr)
+        return -12.0f;
+
+    const auto stored = static_cast<float>(edit->state.getProperty(kDimSoloDbProp, -12.0));
+    return juce::jlimit(-24.0f, -3.0f, stored);
+}
+
+bool ProjectController::isTrackSoloed(const te::Track& track) const
+{
+    if (isDimSoloEnabled())
+        return static_cast<bool>(track.state.getProperty(kDimSoloTrackSoloProp, false));
+
+    return static_cast<bool>(track.state.getProperty(te::IDs::solo, false));
+}
+
+void ProjectController::refreshDimSoloGains(juce::UndoManager* um)
+{
+    if (edit == nullptr)
+        return;
+
+    bool anySoloed = false;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track != nullptr && isTrackSoloed(*track)) {
+            anySoloed = true;
+            break;
+        }
+    }
+
+    const float dimDb = getDimSoloDb();
+    const bool enabled = isDimSoloEnabled();
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        auto* trim = getOrCreateTrackTrim(*track, um);
+
+        if (trim == nullptr)
+            continue;
+
+        const bool attenuated = enabled && anySoloed && ! isTrackSoloed(*track);
+        trim->setDimGainDb(attenuated ? dimDb : 0.0f);
+    }
+}
+
+void ProjectController::setDimSolo(bool enabled, float dimDb)
+{
+    if (edit == nullptr)
+        return;
+
+    undo::beginTransaction(*edit, enabled ? "Enable Dim Solo" : "Disable Dim Solo");
+    auto* um = &edit->getUndoManager();
+    const float clamped = juce::jlimit(-24.0f, -3.0f, dimDb);
+
+    edit->state.setProperty(kDimSoloDbProp, static_cast<double>(clamped), um);
+    edit->state.setProperty(kDimSoloProp, enabled, um);
+
+    if (enabled) {
+        for (auto* track : te::getAudioTracks(*edit)) {
+            if (track == nullptr)
+                continue;
+
+            const bool wasSoloed = static_cast<bool>(track->state.getProperty(te::IDs::solo, false));
+
+            if (wasSoloed) {
+                track->state.setProperty(kDimSoloTrackSoloProp, true, um);
+                track->state.setProperty(te::IDs::solo, false, um);
+            }
+
+            getOrCreateTrackTrim(*track, um);
+        }
+    } else {
+        for (auto* track : te::getAudioTracks(*edit)) {
+            if (track == nullptr)
+                continue;
+
+            const bool kantusSoloed = static_cast<bool>(track->state.getProperty(kDimSoloTrackSoloProp, false));
+
+            if (kantusSoloed) {
+                track->state.setProperty(te::IDs::solo, true, um);
+                track->state.setProperty(kDimSoloTrackSoloProp, false, um);
+            }
+
+            if (auto* trim = TrimPlugin::findOnTrack(*track))
+                trim->setDimGainDb(0.0f);
+        }
+    }
+
+    refreshDimSoloGains(um);
 }
 
 void ProjectController::setTrackVolumeNormalized(te::AudioTrack& track, float normalized)
@@ -1734,7 +1957,8 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
         if (clipPtr == nullptr)
             continue;
         if (auto* track = clipPtr->getClipTrack())
-            track->splitClip(*clipPtr, playhead);
+            if (auto* right = track->splitClip(*clipPtr, playhead))
+                AutomationController::partitionRegionAutomationOnSplit(*clipPtr, *right, *edit);
     }
 }
 
@@ -1777,6 +2001,20 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     auto dup = te::duplicateClip(clip);
     if (dup == nullptr)
         return nullptr;
+
+    // Tracktion clones the built-in clip state; Kantus region automation is a
+    // sibling child tree, so copy it explicitly to keep the duplicate in sync.
+    const juce::Identifier regionNode("KANTUS_REGION_AUTOMATION");
+    auto region = clip.state.getChildWithName(regionNode);
+
+    if (region.isValid()) {
+        auto existing = dup->state.getChildWithName(regionNode);
+
+        if (existing.isValid())
+            dup->state.removeChild(existing, &edit->getUndoManager());
+
+        dup->state.addChild(region.createCopy(), -1, &edit->getUndoManager());
+    }
 
     dup->setStart(originalEnd, false, true);
     return dup.get();

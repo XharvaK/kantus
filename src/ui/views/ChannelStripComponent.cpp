@@ -6,8 +6,10 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInEffects.h"
+#include "engine/AutomationController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/RecordController.h"
@@ -74,6 +76,7 @@ bool isInternalUtilityPlugin(const te::Plugin* plugin) noexcept
 
     return dynamic_cast<const te::VolumeAndPanPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::LevelMeterPlugin*>(plugin) != nullptr
+           || dynamic_cast<const TrimPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxSendPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr;
 }
@@ -201,8 +204,29 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
     panSlider.setValueFormatter([](double value) { return formatPanValue(static_cast<float>(value)); });
     panSlider.setTooltip("Stereo Pan (-64 to +64, double-click for Center, Shift for fine)");
     panSlider.onDragStart = [this] {
-        if (edit != nullptr)
-            edit->getUndoManager().beginNewTransaction("Adjust Pan");
+        if (edit == nullptr)
+            return;
+
+        if (! masterStrip) {
+            if (auto* track = audioTrack.get()) {
+                AutomationController automation(*edit);
+                const auto mode = automation.getTrackMode(*track);
+
+                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
+                    if (auto* volume = track->getVolumePlugin()) {
+                        if (volume->panParam != nullptr) {
+                            const double beat = te::toBeats(edit->getTransport().getPosition(),
+                                                             edit->tempoSequence).inBeats();
+                            automation.beginGesture(*volume->panParam, beat);
+                            automationGestureActive = true;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        edit->getUndoManager().beginNewTransaction("Adjust Pan");
     };
     panSlider.onValueChange = [this] {
         if (updatingControls)
@@ -216,6 +240,22 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         notifyValueChanged();
         repaint(layout.panRowRect);
     };
+    panSlider.onDragEnd = [this] {
+        if (edit == nullptr || masterStrip || ! automationGestureActive)
+            return;
+
+        automationGestureActive = false;
+
+        if (auto* track = audioTrack.get()) {
+            if (auto* volume = track->getVolumePlugin()) {
+                if (volume->panParam != nullptr) {
+                    const double beat = te::toBeats(edit->getTransport().getPosition(),
+                                                     edit->tempoSequence).inBeats();
+                    AutomationController(*edit).endGesture(*volume->panParam, beat);
+                }
+            }
+        }
+    };
     addAndMakeVisible(panSlider);
 
     volumeSlider.setSliderStyle(juce::Slider::LinearVertical);
@@ -226,8 +266,29 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
     volumeSlider.setWantsKeyboardFocus(true);
     volumeSlider.setTooltip("Channel Volume Fader (double-click for 0.0 dB)");
     volumeSlider.onDragStart = [this] {
-        if (edit != nullptr)
-            edit->getUndoManager().beginNewTransaction("Adjust Volume");
+        if (edit == nullptr)
+            return;
+
+        if (! masterStrip) {
+            if (auto* track = audioTrack.get()) {
+                AutomationController automation(*edit);
+                const auto mode = automation.getTrackMode(*track);
+
+                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
+                    if (auto* volume = track->getVolumePlugin()) {
+                        if (volume->volParam != nullptr) {
+                            const double beat = te::toBeats(edit->getTransport().getPosition(),
+                                                             edit->tempoSequence).inBeats();
+                            automation.beginGesture(*volume->volParam, beat);
+                            automationGestureActive = true;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        edit->getUndoManager().beginNewTransaction("Adjust Volume");
     };
     volumeSlider.onValueChange = [this] {
         if (updatingControls)
@@ -240,6 +301,22 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         }
         notifyValueChanged();
         repaint(layout.dbRect);
+    };
+    volumeSlider.onDragEnd = [this] {
+        if (edit == nullptr || masterStrip || ! automationGestureActive)
+            return;
+
+        automationGestureActive = false;
+
+        if (auto* track = audioTrack.get()) {
+            if (auto* volume = track->getVolumePlugin()) {
+                if (volume->volParam != nullptr) {
+                    const double beat = te::toBeats(edit->getTransport().getPosition(),
+                                                     edit->tempoSequence).inBeats();
+                    AutomationController(*edit).endGesture(*volume->volParam, beat);
+                }
+            }
+        }
     };
     addAndMakeVisible(volumeSlider);
 

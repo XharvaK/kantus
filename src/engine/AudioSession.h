@@ -35,6 +35,7 @@ public:
         virtual ~Listener() = default;
         virtual void onEditReplaced(te::Edit&) {}
         virtual void onSessionMutated() {}
+        virtual void onUiHighlightChanged() {}
     };
 
     explicit AudioSession(bool openHardwareDevices = true);
@@ -184,6 +185,22 @@ public:
     /** Returns a recent MIDI activity string (e.g. "C4 · 96") or empty if idle. */
     juce::String getLastMidiActivity() const;
 
+    /** A non-mutating highlight rectangle requested by an external agent. */
+    struct UiHighlight {
+        bool active = false;
+        juce::String trackId;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+        juce::String label;
+        juce::int64 expiresAtMs = 0;
+    };
+
+    /** Shows the agent highlight overlay. Never adds an undo step or moves focus. */
+    void setUiHighlight(juce::String trackId, double startBeat, double endBeat,
+                        juce::String label, int ttlMs);
+    void clearUiHighlight();
+    const UiHighlight& getUiHighlight() const noexcept { return uiHighlight; }
+
     //==============================================================================
     // Quick Punch-In pre-capture
 
@@ -297,6 +314,7 @@ private:
     juce::String lastUndoSignature;
     juce::String audioDeviceReport;
     std::atomic<bool> audioFallbackNoticePending { false };
+    UiHighlight uiHighlight;
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };

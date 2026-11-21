@@ -506,8 +506,16 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a volume automation point at the playhead for the selected track."));
     add(makeCommand("kantus.automation.clear", "Clear Automation", "Automation",
                     "Clear every automation point on the selected track, one undo step."));
-    add(makeCommand("kantus.automation.setMode", "Cycle Automation Mode", "Automation",
-                    "Cycle Read, Touch, Latch and Write automation modes."));
+    add(makeCommand("kantus.automation.setMode", "Cycle Track Automation Mode", "Automation",
+                    "Cycle Off, Read, Touch, Latch and Write for the selected track."));
+    add(makeCommand("kantus.mixer.dimSolo", "Dim Solo", "Mix",
+                    "Attenuate non-soloed tracks instead of muting them."));
+    add(makeCommand("kantus.mix.snapshotSaveA", "Save Mix Snapshot A", "Mix",
+                    "Capture the current mix as snapshot A, one undo step."));
+    add(makeCommand("kantus.mix.snapshotSaveB", "Save Mix Snapshot B", "Mix",
+                    "Capture the current mix as snapshot B, one undo step."));
+    add(makeCommand("kantus.mix.snapshotToggleAb", "Toggle Mix Snapshot A/B", "Mix",
+                    "Recall the other snapshot with loudness matching on the master Trim."));
     add(makeCommand("kantus.view.searchLibrary", "Search Library", "View",
                     "Put the keyboard in the Library search field.", { ctrlKey('F') }));
     add(makeCommand("kantus.view.clearLibrarySearch", "Clear Library Search", "View",

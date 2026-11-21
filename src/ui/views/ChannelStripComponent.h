@@ -179,6 +179,7 @@ private:
     ProjectController& projectController;
     NormaLookAndFeel& laf;
     bool masterStrip = false;
+    bool automationGestureActive = false;
     te::SafeSelectable<te::AudioTrack> audioTrack;
     bool selected = false;
     bool updatingControls = false;

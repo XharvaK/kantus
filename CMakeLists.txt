@@ -132,6 +132,8 @@ target_sources(Kantus
         src/dsp/SoundFontLoader.cpp
         src/dsp/QuickSamplerPlugin.h
         src/dsp/QuickSamplerPlugin.cpp
+        src/dsp/TrimProcessor.h
+        src/dsp/TrimProcessor.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
         src/engine/CommandService.h
@@ -206,6 +208,8 @@ target_sources(Kantus
         src/engine/TempoMapController.cpp
         src/engine/UserSettingsStore.h
         src/engine/UserSettingsStore.cpp
+        src/engine/MixSnapshotController.h
+        src/engine/MixSnapshotController.cpp
         src/engine/SessionStateSerializer.h
         src/engine/SessionStateSerializer.cpp
         src/tests/TempoSelfTests.h
@@ -308,6 +312,8 @@ target_sources(Kantus
         src/tests/Phase2SelfTests.cpp
         src/tests/Phase3SelfTests.h
         src/tests/Phase3SelfTests.cpp
+        src/tests/Phase4SelfTests.h
+        src/tests/Phase4SelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h

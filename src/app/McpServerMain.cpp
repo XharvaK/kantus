@@ -145,8 +145,14 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "midi.transpose", "midi.quantize" }));
 
         list.push_back(makeTool("kantus.mixer", "Mixer",
-                                "Set volume, pan, mute, solo, arm, monitoring and sends.",
-                                { "mixer.set" }));
+                                "Set volume, pan, trim, mute, solo, arm, monitoring, sends and Dim Solo.",
+                                { "mixer.set", "mixer.setTrim", "mixer.setDimSolo" }));
+
+        list.push_back(makeTool("kantus.automation", "Automation",
+                                "Read and write track automation modes, points and region automation.",
+                                { "automation.setTrackMode", "automation.getTrackMode",
+                                  "automation.addPoint", "automation.clear",
+                                  "automation.regionSetPoints", "automation.convertScope" }));
 
         list.push_back(makeTool("kantus.plugin", "Plugins",
                                 "List and insert built-in or VST3 plugins, read and set parameters, bypass or remove.",
@@ -181,8 +187,13 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "analysis.measure" }));
 
         list.push_back(makeTool("kantus.project", "Project",
-                                "Save the open project bundle or edit file.",
-                                { "project.save" }));
+                                "Save the open project bundle, or manage loudness-matched mix snapshots.",
+                                { "project.save", "snapshot.save", "snapshot.recall", "snapshot.list",
+                                  "snapshot.delete", "snapshot.toggleAb" }));
+
+        list.push_back(makeTool("kantus.ui", "UI Overlay",
+                                "Show or clear the non-mutating agent highlight overlay.",
+                                { "ui.highlight", "ui.clearHighlight" }));
 
         list.push_back(makeTool("kantus.batch", "Batch",
                                 "Apply several ops atomically in one undo step, with dry run and confirmation.",

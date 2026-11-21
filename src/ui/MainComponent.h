@@ -185,6 +185,8 @@ private:
     void updatePaneButtonStates();
     void updateAgentPill();
     void showAgentPillMenu();
+    void showSnapshotMenu();
+    void updateSnapshotPill();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
     void rebuildLibraryRows();
@@ -230,6 +232,7 @@ private:
     void timerCallback() override;
     void onSessionMutated() override;
     void onEditReplaced(te::Edit&) override;
+    void onUiHighlightChanged() override;
 
     AudioSession& session;
     NormaLookAndFeel laf;
@@ -295,6 +298,7 @@ private:
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     juce::TextButton agentPillBtn { "No Agent" };
+    juce::TextButton snapshotBtn { "A/B" };
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
 

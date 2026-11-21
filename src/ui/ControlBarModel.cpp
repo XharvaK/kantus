@@ -74,6 +74,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // the loopback agent presence pill.
         { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
         { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.0f), 2, true, true },
+        { "snapshots", "Mix Snapshots", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };
     return items;
 }

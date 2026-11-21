@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/PluginScanWorker.h"
 #include "engine/UserSettingsStore.h"
@@ -200,6 +201,7 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
     pm.createBuiltInType<QuickSamplerPlugin>();
+    pm.createBuiltInType<TrimPlugin>();
 
     // Tracktion registers most of its effects itself, but these two are not in
     // PluginManager::createBuiltInTypes, so a project that contains one would fail

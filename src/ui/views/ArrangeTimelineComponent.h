@@ -144,6 +144,21 @@ public:
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
 
+    enum class AutomationScope {
+        track,
+        region
+    };
+
+    void setAutomationScope(AutomationScope scope);
+    AutomationScope getAutomationScope() const noexcept { return automationScope; }
+    /** Header parameter picker, keyed per track in "kantusActiveAutoParamId". */
+    void setActiveAutomationParameterForTrack(te::Track& track, const juce::String& paramId);
+    juce::String getActiveAutomationParameterIdForTrack(te::Track& track) const;
+
+    /** Non-focus-stealing agent highlight, painted above every lane. */
+    void setUiHighlightOverlay(bool active, const juce::String& trackId,
+                               double startBeat, double endBeat, const juce::String& label);
+
     RightClickTarget classifyRightClickTarget(juce::Point<int> pos) const;
     float getTrackVolumeSliderPos(te::Track& track) const;
     bool setTrackVolumeSliderPos(te::Track& track, float sliderPos);
@@ -489,9 +504,14 @@ private:
                                juce::Rectangle<int> laneRect,
                                juce::Point<int> pos) const;
     float evaluateAutomationYAt(const te::AutomationCurve& curve,
-                                const te::VolumeAndPanPlugin& vol,
+                                te::AutomatableParameter& parameter,
                                 double beat,
                                 juce::Rectangle<int> laneRect) const;
+    juce::Rectangle<int> getAutomationModePillBounds(juce::Rectangle<int> rowRect) const;
+    juce::Rectangle<int> getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const;
+    void showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos);
+    void advanceAutomationMode(te::Track& track);
+    void paintUiHighlight(juce::Graphics& g);
     float yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept;
     float normalizedAutomationToY(float value, juce::Rectangle<int> laneRect) const noexcept;
 
@@ -541,6 +561,12 @@ private:
     std::vector<float> trackPeaks;
     int selectedTrackIndex = 0;
     bool automationVisible = false;
+    AutomationScope automationScope = AutomationScope::track;
+    bool uiHighlightActive = false;
+    juce::String uiHighlightTrackId;
+    double uiHighlightStartBeat = 0.0;
+    double uiHighlightEndBeat = 0.0;
+    juce::String uiHighlightLabel;
     SecondaryTool secondaryTool = SecondaryTool::marquee;
     double snapDivisionBeats = 1.0;
 

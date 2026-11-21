@@ -213,6 +213,27 @@ void AudioSession::notifySessionMutated()
     listeners.call([](Listener& l) { l.onSessionMutated(); });
 }
 
+void AudioSession::setUiHighlight(juce::String trackId, double startBeat, double endBeat,
+                                  juce::String label, int ttlMs)
+{
+    uiHighlight.active = true;
+    uiHighlight.trackId = std::move(trackId);
+    uiHighlight.startBeat = std::min(startBeat, endBeat);
+    uiHighlight.endBeat = std::max(startBeat, endBeat);
+    uiHighlight.label = std::move(label);
+    uiHighlight.expiresAtMs = ttlMs > 0 ? juce::Time::currentTimeMillis() + ttlMs : 0;
+    listeners.call([](Listener& l) { l.onUiHighlightChanged(); });
+}
+
+void AudioSession::clearUiHighlight()
+{
+    if (! uiHighlight.active)
+        return;
+
+    uiHighlight = {};
+    listeners.call([](Listener& l) { l.onUiHighlightChanged(); });
+}
+
 juce::String AudioSession::makeUndoSignature() const
 {
     if (edit == nullptr)
@@ -1081,6 +1102,10 @@ void AudioSession::cancelRecordGates()
 
 void AudioSession::timerCallback()
 {
+    if (uiHighlight.active && uiHighlight.expiresAtMs > 0
+        && juce::Time::currentTimeMillis() >= uiHighlight.expiresAtMs)
+        clearUiHighlight();
+
     if (edit == nullptr || projectController == nullptr) {
         cancelRecordGates();
         return;
@@ -1465,7 +1490,7 @@ void AudioSession::setTrackMuted(int trackIndex, bool muted)
 bool AudioSession::isTrackSoloed(int trackIndex) const
 {
     if (auto* t = audioTrackAt(*edit, trackIndex))
-        return t->isSolo(false);
+        return projectController->isTrackSoloed(*t);
     return false;
 }
 

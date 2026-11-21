@@ -4,9 +4,11 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ChordController.h"
 #include "engine/CommentStore.h"
@@ -14,6 +16,7 @@
 #include "engine/ExportController.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
+#include "engine/MixSnapshotController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
@@ -1258,6 +1261,13 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
         controller.setTrackVolumeNormalized(*track,
                                             te::decibelsToVolumeFaderPosition(static_cast<float>(volumeDb)));
         setProp(entry, "volumeDb", volumeDb);
+
+        if (volumePlugin->volParam != nullptr
+            && volumePlugin->volParam->getCurve().getNumPoints() > 0)
+            addWarning(result, "mix.automation-shadow",
+                       "volumeDb is shadowed by the Volume automation curve on this track. "
+                       "Use mixer.setTrim for a static pre-fader gain that leaves automation untouched.",
+                       "volumeDb");
     }
 
     if (hasArg(args, "pan"))
@@ -1347,10 +1357,506 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     return result;
 }
 
+te::AutomatableParameter* findTrackParameter(te::Track& track, const juce::String& id)
+{
+    for (const auto& ref : AutomationController::collectParameters(track)) {
+        if (ref.parameter == nullptr)
+            continue;
+
+        if (id.isEmpty())
+            return ref.isVolume ? ref.parameter.get() : nullptr;
+
+        if (ref.parameter->paramID == id
+            || ref.name.equalsIgnoreCase(id)
+            || (id.equalsIgnoreCase("trim") && ref.isTrim)
+            || (id.equalsIgnoreCase("volume") && ref.isVolume)
+            || (id.equalsIgnoreCase("pan") && ref.isPan))
+            return ref.parameter.get();
+    }
+
+    return nullptr;
+}
+
+CommandResult handleAutomationSetTrackMode(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    const auto mode = AutomationController::modeFromString(argValue(args, "mode").toString());
+
+    if (! mode.has_value())
+        return badArgsResult("mode must be one of off, read, touch, latch or write", "mode");
+
+    AutomationController automation(edit);
+    automation.setTrackMode(*track, *mode);
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "mode", AutomationController::modeToString(*mode));
+    setProp(readback, "playbackActive", automation.isAutomationPlaybackActive(*track));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAutomationGetTrackMode(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    AutomationController automation(edit);
+    const auto mode = automation.getTrackMode(*track);
+    auto parameters = makeArray();
+
+    for (const auto& ref : AutomationController::collectParameters(*track)) {
+        if (ref.parameter == nullptr)
+            continue;
+
+        auto entry = makeObject();
+        setProp(entry, "id", ref.parameter->paramID);
+        setProp(entry, "name", ref.name);
+        setProp(entry, "owner", ref.ownerName);
+        setProp(entry, "isVolume", ref.isVolume);
+        setProp(entry, "isPan", ref.isPan);
+        setProp(entry, "isTrim", ref.isTrim);
+        setProp(entry, "pointCount", ref.parameter->getCurve().getNumPoints());
+        addToArray(parameters, entry);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "mode", AutomationController::modeToString(mode));
+    setProp(readback, "playbackActive", automation.isAutomationPlaybackActive(*track));
+    setProp(readback, "parameters", parameters);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAutomationAddPoint(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    const auto parameterId = argValue(args, "parameterId").toString();
+    auto* parameter = findTrackParameter(*track, parameterId);
+
+    if (parameter == nullptr)
+        return rejectedResult("rejected.not_found", "No matching automatable parameter.");
+
+    const double beat = static_cast<double>(argValue(args, "beat"));
+    float normalized = 0.0f;
+
+    if (hasArg(args, "normalized")) {
+        normalized = static_cast<float>(argValue(args, "normalized"));
+    } else if (hasArg(args, "value")) {
+        normalized = parameter->valueRange.convertTo0to1(static_cast<float>(argValue(args, "value")));
+    } else {
+        normalized = parameter->getCurrentNormalisedValue();
+    }
+
+    AutomationController automation(edit);
+    const bool added = automation.addPoint(*parameter, beat, normalized);
+
+    if (! added)
+        return rejectedResult("rejected.no_op", "The automation point could not be added.");
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "parameterId", parameter->paramID);
+    setProp(readback, "beat", beat);
+    setProp(readback, "normalized", static_cast<double>(normalized));
+
+    AutomationController::ParameterRef displayRef;
+    displayRef.parameter = parameter;
+    displayRef.name = parameter->getParameterName();
+    setProp(readback, "display",
+            AutomationController::formatParameterValue(displayRef, normalized));
+    setProp(readback, "pointCount", parameter->getCurve().getNumPoints());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAutomationClear(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    AutomationController automation(edit);
+    int cleared = 0;
+
+    if (hasArg(args, "parameterId")) {
+        auto* parameter = findTrackParameter(*track, argValue(args, "parameterId").toString());
+
+        if (parameter == nullptr)
+            return rejectedResult("rejected.not_found", "No matching automatable parameter.");
+
+        cleared = automation.clear(*parameter) ? 1 : 0;
+    } else {
+        cleared = automation.clearAll(*track);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "cleared", cleared);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAutomationSetRegionPoints(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = te::findClipForID(edit, te::EditItemID::fromString(argValue(args, "clipId").toString()));
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No clip with that id.");
+
+    const auto parameterId = argValue(args, "parameterId").toString();
+    auto* points = argValue(args, "points").getArray();
+
+    if (points == nullptr)
+        return badArgsResult("points must be an array", "points");
+
+    std::vector<AutomationController::RegionPoint> regionPoints;
+    regionPoints.reserve(static_cast<std::size_t>(points->size()));
+
+    for (const auto& item : *points) {
+        auto* object = item.getDynamicObject();
+
+        if (object == nullptr)
+            return badArgsResult("each point must be an object", "points");
+
+        AutomationController::RegionPoint point;
+        point.beat = static_cast<double>(object->getProperty("beat"));
+        point.value = static_cast<float>(object->getProperty("value"));
+        point.curve = static_cast<float>(object->getProperty("curve"));
+        regionPoints.push_back(point);
+    }
+
+    const bool stored = AutomationController::setRegionPoints(*clip, parameterId, regionPoints,
+                                                              "Set Region Automation");
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "parameterId", parameterId);
+    setProp(readback, "pointCount", static_cast<int>(regionPoints.size()));
+
+    if (! stored)
+        return rejectedResult("rejected.no_op", "Region automation could not be written.");
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAutomationConvertScope(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = te::findClipForID(edit, te::EditItemID::fromString(argValue(args, "clipId").toString()));
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No clip with that id.");
+
+    auto* track = clip->getTrack();
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "The clip has no track.");
+
+    const auto parameterId = argValue(args, "parameterId").toString();
+    const auto from = argValue(args, "from").toString().toLowerCase();
+    const auto to = argValue(args, "to").toString().toLowerCase();
+    AutomationController automation(edit);
+    bool converted = false;
+
+    if (from == "region" && to == "track")
+        converted = automation.convertRegionToTrack(*clip, *track, parameterId);
+    else if (from == "track" && to == "region")
+        converted = automation.convertTrackToRegion(*clip, *track, parameterId);
+
+    if (! converted)
+        return rejectedResult("rejected.no_op", "No automation points were converted.");
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "parameterId", parameterId);
+    setProp(readback, "from", from);
+    setProp(readback, "to", to);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMixerSetTrim(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+
+    if (! hasArg(args, "trimDb"))
+        return badArgsResult("trimDb is required", "trimDb");
+
+    const auto requested = static_cast<double>(argValue(args, "trimDb"));
+    const float trimDb = static_cast<float>(juce::jlimit(-24.0, 24.0, requested));
+
+    if (argValue(args, "master").isBool() && static_cast<bool>(argValue(args, "master"))) {
+        controller.setMasterTrimDb(trimDb);
+
+        CommandResult result;
+        auto entry = appliedEntry("mixer.setTrim");
+        setProp(entry, "master", true);
+        setProp(entry, "trimDb", static_cast<double>(controller.getMasterTrimDb()));
+        result.status = "applied_verified";
+        result.applied.add(entry);
+
+        auto readback = makeObject();
+        setProp(readback, "master", true);
+        setProp(readback, "trimDb", static_cast<double>(controller.getMasterTrimDb()));
+        result.readback = readback;
+        return result;
+    }
+
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    controller.setTrackTrimDb(*track, trimDb);
+
+    CommandResult result;
+    auto entry = appliedEntry("mixer.setTrim");
+    setProp(entry, "trackId", track->itemID.toString());
+    setProp(entry, "trimDb", static_cast<double>(controller.getTrackTrimDb(*track)));
+    result.status = "applied_verified";
+    result.applied.add(entry);
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "trimDb", static_cast<double>(controller.getTrackTrimDb(*track)));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMixerSetDimSolo(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& controller = session.getProjectController();
+
+    const bool enabled = hasArg(args, "enabled") ? static_cast<bool>(argValue(args, "enabled"))
+                                                 : controller.isDimSoloEnabled();
+    const float dimDb = hasArg(args, "dimDb")
+                            ? static_cast<float>(argValue(args, "dimDb"))
+                            : controller.getDimSoloDb();
+    controller.setDimSolo(enabled, dimDb);
+
+    CommandResult result;
+    auto entry = appliedEntry("mixer.setDimSolo");
+    setProp(entry, "enabled", controller.isDimSoloEnabled());
+    setProp(entry, "dimDb", static_cast<double>(controller.getDimSoloDb()));
+    result.status = "applied_verified";
+    result.applied.add(entry);
+
+    auto readback = makeObject();
+    setProp(readback, "enabled", controller.isDimSoloEnabled());
+    setProp(readback, "dimDb", static_cast<double>(controller.getDimSoloDb()));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSnapshotSave(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    MixSnapshotController snapshots(edit);
+    const auto name = argValue(args, "name").toString().trim();
+
+    if (name.isEmpty())
+        return badArgsResult("name is required", "name");
+
+    std::optional<double> lufs;
+
+    if (hasArg(args, "lufs"))
+        lufs = static_cast<double>(argValue(args, "lufs"));
+
+    if (! snapshots.save(name, lufs))
+        return rejectedResult("rejected.no_op", "The snapshot could not be saved.");
+
+    CommandResult result;
+    result.status = "applied_verified";
+
+    auto readback = makeObject();
+    setProp(readback, "name", name);
+    setProp(readback, "snapshotCount", static_cast<int>(snapshots.list().size()));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSnapshotRecall(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    MixSnapshotController snapshots(edit);
+    const auto name = argValue(args, "name").toString();
+
+    if (! snapshots.has(name))
+        return rejectedResult("rejected.not_found", "No snapshot named " + name);
+
+    const bool loudnessMatch = hasArg(args, "loudnessMatch")
+                                   && static_cast<bool>(argValue(args, "loudnessMatch"));
+    const auto reference = hasArg(args, "reference") ? argValue(args, "reference").toString()
+                                                     : snapshots.getActiveName();
+    const bool recalled = loudnessMatch && reference.isNotEmpty()
+                              ? snapshots.recallWithLoudnessMatch(name, reference)
+                              : snapshots.recall(name);
+
+    if (! recalled)
+        return rejectedResult("rejected.no_op", "The snapshot could not be recalled.");
+
+    CommandResult result;
+    result.status = "applied_verified";
+
+    auto readback = makeObject();
+    setProp(readback, "name", name);
+    setProp(readback, "active", snapshots.getActiveName());
+    setProp(readback, "loudnessMatched", loudnessMatch);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSnapshotList(CommandService& service, const juce::var&)
+{
+    auto& edit = service.getSession().getEdit();
+    MixSnapshotController snapshots(edit);
+    auto array = makeArray();
+
+    for (const auto& snapshot : snapshots.list()) {
+        auto entry = makeObject();
+        setProp(entry, "name", snapshot.name);
+        setProp(entry, "hasLufs", snapshot.hasLufs);
+
+        if (snapshot.hasLufs)
+            setProp(entry, "lufs", snapshot.lufs);
+
+        addToArray(array, entry);
+    }
+
+    CommandResult result;
+    result.status = "applied";
+
+    auto readback = makeObject();
+    setProp(readback, "snapshots", array);
+    setProp(readback, "active", snapshots.getActiveName());
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSnapshotDelete(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    MixSnapshotController snapshots(edit);
+    const auto name = argValue(args, "name").toString();
+
+    if (! snapshots.remove(name))
+        return rejectedResult("rejected.not_found", "No snapshot named " + name);
+
+    CommandResult result;
+    result.status = "applied_verified";
+
+    auto readback = makeObject();
+    setProp(readback, "name", name);
+    setProp(readback, "snapshotCount", static_cast<int>(snapshots.list().size()));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSnapshotToggleAb(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    MixSnapshotController snapshots(edit);
+    const auto a = argValue(args, "snapshotA").toString();
+    const auto b = argValue(args, "snapshotB").toString();
+
+    if (! snapshots.has(a) || ! snapshots.has(b))
+        return rejectedResult("rejected.not_found", "Both snapshots must exist.");
+
+    const bool loudnessMatch = ! hasArg(args, "loudnessMatch")
+                               || static_cast<bool>(argValue(args, "loudnessMatch"));
+
+    if (! snapshots.toggleAb(a, b, loudnessMatch))
+        return rejectedResult("rejected.no_op", "A/B recall failed.");
+
+    CommandResult result;
+    result.status = "applied_verified";
+
+    auto readback = makeObject();
+    setProp(readback, "active", snapshots.getActiveName());
+    setProp(readback, "loudnessMatched", loudnessMatch);
+    setProp(readback, "masterTrimDb",
+            static_cast<double>(service.getSession().getProjectController().getMasterTrimDb()));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleUiHighlight(CommandService& service, const juce::var& args)
+{
+    const double startBeat = hasArg(args, "startBeat") ? static_cast<double>(argValue(args, "startBeat")) : 0.0;
+    const double endBeat = hasArg(args, "endBeat") ? static_cast<double>(argValue(args, "endBeat")) : startBeat + 4.0;
+    const int ttlMs = hasArg(args, "ttlMs") ? juce::jlimit(200, 60000, static_cast<int>(argValue(args, "ttlMs")))
+                                            : 4000;
+    service.getSession().setUiHighlight(argValue(args, "trackId").toString(),
+                                        startBeat, endBeat,
+                                        argValue(args, "label").toString(),
+                                        ttlMs);
+
+    CommandResult result;
+    result.status = "applied";
+
+    auto readback = makeObject();
+    setProp(readback, "active", true);
+    setProp(readback, "startBeat", startBeat);
+    setProp(readback, "endBeat", endBeat);
+    setProp(readback, "ttlMs", ttlMs);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleUiClearHighlight(CommandService& service, const juce::var&)
+{
+    service.getSession().clearUiHighlight();
+
+    CommandResult result;
+    result.status = "applied";
+
+    auto readback = makeObject();
+    setProp(readback, "active", false);
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleMarkerAdd(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
-
     const auto name = argValue(args, "name").toString().trim();
 
     if (name.isEmpty())
@@ -3984,6 +4490,179 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMixerSet(service, args);
+                     } });
+
+    list.push_back({ "mixer.setTrim", "Set Pre-Fader Trim", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "master", booleanSchema() },
+                                      { "trimDb", numberSchema(-24.0, 24.0) }
+                                  },
+                                  { "trimDb" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMixerSetTrim(service, args);
+                     } });
+
+    list.push_back({ "mixer.setDimSolo", "Set Dim Solo", "reversible", "document",
+                     objectSchema({
+                                      { "enabled", booleanSchema() },
+                                      { "dimDb", numberSchema(-24.0, -3.0) }
+                                  },
+                                  { "enabled" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMixerSetDimSolo(service, args);
+                     } });
+
+    list.push_back({ "automation.setTrackMode", "Set Track Automation Mode", "reversible", "session",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "mode", enumSchema("string", { "off", "read", "touch", "latch", "write" }) }
+                                  },
+                                  { "trackId", "mode" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAutomationSetTrackMode(service, args);
+                     } });
+
+    list.push_back({ "automation.getTrackMode", "Get Track Automation Mode", "read", "session",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) }
+                                  },
+                                  { "trackId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAutomationGetTrackMode(service, args);
+                     } });
+
+    list.push_back({ "automation.addPoint", "Add Automation Point", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "parameterId", stringSchema(1) },
+                                      { "beat", numberSchema(0.0) },
+                                      { "normalized", numberSchema(0.0, 1.0) },
+                                      { "value", numberSchema() }
+                                  },
+                                  { "trackId", "parameterId", "beat" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAutomationAddPoint(service, args);
+                     } });
+
+    list.push_back({ "automation.clear", "Clear Automation", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "parameterId", stringSchema(1) }
+                                  },
+                                  { "trackId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAutomationClear(service, args);
+                     } });
+
+    list.push_back({ "automation.regionSetPoints", "Set Region Automation", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "parameterId", stringSchema(1) },
+                                      { "points", arraySchema(objectSchema({
+                                                                  { "beat", numberSchema(0.0) },
+                                                                  { "value", numberSchema(0.0, 1.0) },
+                                                                  { "curve", numberSchema(-1.0, 1.0) }
+                                                              },
+                                                              { "beat", "value" }),
+                                                              1) }
+                                  },
+                                  { "clipId", "parameterId", "points" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAutomationSetRegionPoints(service, args);
+                     } });
+
+    list.push_back({ "automation.convertScope", "Convert Automation Scope", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "parameterId", stringSchema(1) },
+                                      { "from", enumSchema("string", { "region", "track" }) },
+                                      { "to", enumSchema("string", { "region", "track" }) }
+                                  },
+                                  { "clipId", "parameterId", "from", "to" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAutomationConvertScope(service, args);
+                     } });
+
+    list.push_back({ "snapshot.save", "Save Mix Snapshot", "reversible", "document",
+                     objectSchema({
+                                      { "name", stringSchema(1) },
+                                      { "lufs", numberSchema() }
+                                  },
+                                  { "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSnapshotSave(service, args);
+                     } });
+
+    list.push_back({ "snapshot.recall", "Recall Mix Snapshot", "reversible", "document",
+                     objectSchema({
+                                      { "name", stringSchema(1) },
+                                      { "loudnessMatch", booleanSchema() },
+                                      { "reference", stringSchema(1) }
+                                  },
+                                  { "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSnapshotRecall(service, args);
+                     } });
+
+    list.push_back({ "snapshot.list", "List Mix Snapshots", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var&)
+                     {
+                         return handleSnapshotList(service, {});
+                     } });
+
+    list.push_back({ "snapshot.delete", "Delete Mix Snapshot", "reversible", "document",
+                     objectSchema({
+                                      { "name", stringSchema(1) }
+                                  },
+                                  { "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSnapshotDelete(service, args);
+                     } });
+
+    list.push_back({ "snapshot.toggleAb", "Toggle Snapshot A/B", "reversible", "document",
+                     objectSchema({
+                                      { "snapshotA", stringSchema(1) },
+                                      { "snapshotB", stringSchema(1) },
+                                      { "loudnessMatch", booleanSchema() }
+                                  },
+                                  { "snapshotA", "snapshotB" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSnapshotToggleAb(service, args);
+                     } });
+
+    list.push_back({ "ui.highlight", "Highlight Range", "read", "runtime",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "endBeat", numberSchema(0.0) },
+                                      { "label", stringSchema(1) },
+                                      { "ttlMs", integerSchema(200, 60000) }
+                                  },
+                                  { "startBeat", "endBeat" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleUiHighlight(service, args);
+                     } });
+
+    list.push_back({ "ui.clearHighlight", "Clear Highlight", "read", "runtime",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var&)
+                     {
+                         return handleUiClearHighlight(service, {});
                      } });
 
     list.push_back({ "marker.add", "Add Marker", "reversible", "document",

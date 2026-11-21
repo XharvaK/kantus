@@ -1,6 +1,7 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
 #include "engine/ChordController.h"
+#include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
 #include "engine/CycleController.h"
 #include "engine/ExportController.h"
@@ -432,6 +433,43 @@ void ArrangeTimelineComponent::setAutomationVisible(bool visible)
     repaint();
 }
 
+void ArrangeTimelineComponent::setAutomationScope(AutomationScope scope)
+{
+    automationScope = scope;
+    repaint();
+}
+
+void ArrangeTimelineComponent::setActiveAutomationParameterForTrack(te::Track& track,
+                                                                    const juce::String& paramId)
+{
+    if (edit == nullptr)
+        return;
+
+    AutomationController(*edit).setActiveAutomationParameter(track, paramId);
+    repaint();
+}
+
+juce::String ArrangeTimelineComponent::getActiveAutomationParameterIdForTrack(te::Track& track) const
+{
+    if (edit == nullptr)
+        return {};
+
+    const auto ref = AutomationController(*edit).getActiveAutomationParameter(track);
+    return ref.parameter != nullptr ? ref.parameter->paramID : juce::String();
+}
+
+void ArrangeTimelineComponent::setUiHighlightOverlay(bool active, const juce::String& trackId,
+                                                     double startBeat, double endBeat,
+                                                     const juce::String& label)
+{
+    uiHighlightActive = active;
+    uiHighlightTrackId = trackId;
+    uiHighlightStartBeat = std::min(startBeat, endBeat);
+    uiHighlightEndBeat = std::max(startBeat, endBeat);
+    uiHighlightLabel = label;
+    repaint();
+}
+
 void ArrangeTimelineComponent::setSecondaryTool(SecondaryTool tool)
 {
     secondaryTool = tool;
@@ -714,13 +752,16 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
 
         const auto pos1 = target->getPosition();
         if (t1 > pos1.getStart() + margin && t1 < pos1.getEnd() - margin) {
-            if (auto* rightHalf = track->splitClip(*target, t1))
+            if (auto* rightHalf = track->splitClip(*target, t1)) {
+                AutomationController::partitionRegionAutomationOnSplit(*target, *rightHalf, *edit);
                 target = rightHalf;
+            }
         }
 
         const auto pos2 = target->getPosition();
         if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin) {
-            track->splitClip(*target, t2);
+            if (auto* rightHalf = track->splitClip(*target, t2))
+                AutomationController::partitionRegionAutomationOnSplit(*target, *rightHalf, *edit);
         }
 
         result.add(target);
@@ -3457,7 +3498,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
             if (hasTakes) {
                 topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
-            } else {
+            } else if (! automationVisible) {
                 auto badgeBox = topLine.removeFromRight(px(kBadgeW)).withSizeKeepingCentre(px(kBadgeW), px(kIconLg));
                 g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
                 g.fillRoundedRectangle(badgeBox.toFloat(), kRadiusXs);
@@ -3471,7 +3512,12 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             // Clean track naming without redundant "1 · Audio 1" double-numbers
             g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
             g.setFont(laf.makeFont(norma::core::text::strong));
-            g.drawFittedText(track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
+            auto nameLine = topLine;
+
+            if (automationVisible)
+                nameLine.removeFromRight(px(kSpace24) * 2 + px(kSpace4) + gap4);
+
+            g.drawFittedText(track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
 
             // Stereo meter well below controls line
             inner.removeFromTop(gap2 + ctrlSm + gap4);
@@ -3492,6 +3538,39 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 peakL = peakR = trackPeaks[static_cast<std::size_t>(row.audioTrackIndex)];
             }
             paintMeterWell(g, meterRect, peakL, peakR);
+
+            if (automationVisible) {
+                AutomationController automation(*edit);
+                const auto mode = automation.getTrackMode(*track);
+                const auto modeRect = getAutomationModePillBounds(rowRect);
+                const auto scopeRect = getAutomationScopePillBounds(rowRect);
+
+                const std::uint32_t modeAccent = mode == AutomationController::Mode::off ? t.text_tertiary
+                                                   : mode == AutomationController::Mode::read ? d.track_audio
+                                                   : mode == AutomationController::Mode::touch ? d.cycle
+                                                   : mode == AutomationController::Mode::latch ? d.monitor
+                                                   : d.record;
+                const juce::String modeText = mode == AutomationController::Mode::off ? "O"
+                                                : mode == AutomationController::Mode::read ? "R"
+                                                : mode == AutomationController::Mode::touch ? "T"
+                                                : mode == AutomationController::Mode::latch ? "L"
+                                                : "W";
+
+                g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+                g.fillRoundedRectangle(modeRect.toFloat(), kRadiusXs);
+                g.setColour(NormaLookAndFeel::colour(modeAccent));
+                g.drawRoundedRectangle(modeRect.toFloat(), kRadiusXs, kBorderW);
+                g.setFont(laf.makeFont(norma::core::text::meta, true));
+                g.drawFittedText(modeText, modeRect, juce::Justification::centred, 1);
+
+                g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+                g.fillRoundedRectangle(scopeRect.toFloat(), kRadiusXs);
+                g.setColour(NormaLookAndFeel::colour(automationScope == AutomationScope::region ? d.track_midi
+                                                                                               : t.text_secondary));
+                g.drawRoundedRectangle(scopeRect.toFloat(), kRadiusXs, kBorderW);
+                g.drawFittedText(automationScope == AutomationScope::region ? "R" : "T",
+                                 scopeRect, juce::Justification::centred, 1);
+            }
         }
 
         // Bottom row divider (suppressed around selected row, NRM-LAY-011)
@@ -3702,6 +3781,59 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         g.fillRoundedRectangle(box.toFloat(), kRadiusXs);
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
         g.drawRoundedRectangle(box.toFloat(), kRadiusXs, kBorderW);
+    }
+
+    paintUiHighlight(g);
+}
+
+void ArrangeTimelineComponent::paintUiHighlight(juce::Graphics& g)
+{
+    if (! uiHighlightActive || uiHighlightEndBeat <= uiHighlightStartBeat || edit == nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    juce::Rectangle<float> highlight;
+
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::audioTrack)
+            continue;
+
+        if (uiHighlightTrackId.isNotEmpty() && row.trackId.toString() != uiHighlightTrackId)
+            continue;
+
+        const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
+        highlight = { beatToX(uiHighlightStartBeat), static_cast<float>(yScreen),
+                      std::max(kMinClipPx, beatToX(uiHighlightEndBeat) - beatToX(uiHighlightStartBeat)),
+                      static_cast<float>(row.height) };
+        break;
+    }
+
+    if (highlight.isEmpty())
+        return;
+
+    highlight = highlight.getIntersection(timelineBounds.toFloat());
+
+    if (highlight.isEmpty())
+        return;
+
+    g.setColour(NormaLookAndFeel::colour(t.line_ring).withAlpha(kAlphaMarqueeFill));
+    g.fillRoundedRectangle(highlight, kRadiusSm);
+    g.setColour(NormaLookAndFeel::colour(t.accent_text));
+    g.drawRoundedRectangle(highlight.reduced(kBorderW * 0.5f), kRadiusSm, kFocusW);
+
+    if (uiHighlightLabel.isNotEmpty()) {
+        auto pill = juce::Rectangle<float>(highlight.getX() + kSpace4,
+                                           highlight.getY() + kSpace4,
+                                           std::min(highlight.getWidth() - kSpace8,
+                                                    static_cast<float>(px(kAutoDbPillW * 2))),
+                                           static_cast<float>(px(kIconLg)));
+        g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+        g.fillRoundedRectangle(pill, kRadiusSm);
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.drawFittedText(uiHighlightLabel, pill.toNearestInt().reduced(px(kSpace4), 0),
+                         juce::Justification::centredLeft, 1);
     }
 }
 
@@ -4719,16 +4851,30 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
                                                       te::Track& track,
                                                       juce::Rectangle<int> laneRect)
 {
-    auto* vol = getTrackVolumePlugin(track);
-    if (vol == nullptr || vol->volParam == nullptr || edit == nullptr)
+    if (edit == nullptr)
+        return;
+
+    AutomationController automation(*edit);
+    const auto ref = automation.getActiveAutomationParameter(track);
+
+    if (ref.parameter == nullptr)
         return;
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-    const auto& curve = vol->volParam->getCurve();
+    const auto& curve = ref.parameter->getCurve();
 
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(kAlphaAutoVeil));
     g.fillRect(laneRect);
+
+    const juce::String badgeText = ref.isVolume ? "Vol"
+                                   : ref.isPan ? "Pan"
+                                   : ref.isTrim ? "Trim"
+                                   : ref.name.substring(0, 4);
+    const auto badgeCol = ref.isVolume ? d.cycle
+                          : ref.isPan ? d.track_midi
+                          : ref.isTrim ? d.solo
+                          : d.track_audio;
 
     auto badgeRect = juce::Rectangle<int>(laneRect.getX() + px(kSpace6),
                                           laneRect.getY() + px(kSpace4),
@@ -4736,16 +4882,72 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
                                           px(kIconSm + kSpace4));
     g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
     g.fillRoundedRectangle(badgeRect.toFloat(), kRadiusXs);
-    g.setColour(NormaLookAndFeel::colour(d.cycle));
+    g.setColour(NormaLookAndFeel::colour(badgeCol));
     g.drawRoundedRectangle(badgeRect.toFloat(), kRadiusXs, kBorderW);
     g.setFont(laf.makeFont(norma::core::text::meta));
-    g.drawFittedText("Vol", badgeRect, juce::Justification::centred, 1);
+    g.drawFittedText(badgeText, badgeRect, juce::Justification::centred, 1);
 
-    const auto curveCol = NormaLookAndFeel::colour(d.cycle);
+    const auto curveCol = NormaLookAndFeel::colour(badgeCol);
+
+    if (automationScope == AutomationScope::region) {
+        auto* clipOwner = dynamic_cast<te::ClipOwner*>(&track);
+
+        if (clipOwner == nullptr)
+            return;
+
+        for (auto* clip : clipOwner->getClips()) {
+            if (clip == nullptr)
+                continue;
+
+            const auto points = AutomationController::getRegionPoints(*clip, ref.parameter->paramID);
+
+            if (points.empty())
+                continue;
+
+            const auto clipRect = getClipRect(*clip, laneRect);
+            const double clipStart = te::toBeats(clip->getPosition().getStart(),
+                                                 edit->tempoSequence).inBeats();
+            juce::Graphics::ScopedSaveState clipClip(g);
+            g.reduceClipRegion(clipRect);
+            juce::Path regionPath;
+            bool started = false;
+
+            for (const auto& point : points) {
+                const float pxX = beatToX(clipStart + point.beat);
+                const float pxY = normalizedAutomationToY(point.value, laneRect);
+
+                if (! started) {
+                    regionPath.startNewSubPath(pxX, pxY);
+                    started = true;
+                } else {
+                    regionPath.lineTo(pxX, pxY);
+                }
+            }
+
+            if (started) {
+                g.setColour(curveCol);
+                g.strokePath(regionPath, juce::PathStrokeType(kFocusW));
+
+                for (const auto& point : points) {
+                    const float pxX = beatToX(clipStart + point.beat);
+                    const float pxY = normalizedAutomationToY(point.value, laneRect);
+                    g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+                    g.fillEllipse(pxX - kAutoNodeRadius, pxY - kAutoNodeRadius,
+                                  kAutoNodeRadius * 2.0f, kAutoNodeRadius * 2.0f);
+                    g.setColour(curveCol);
+                    g.drawEllipse(pxX - kAutoNodeRadius, pxY - kAutoNodeRadius,
+                                  kAutoNodeRadius * 2.0f, kAutoNodeRadius * 2.0f, kFocusW);
+                }
+            }
+        }
+
+        return;
+    }
+
     const int numPts = curve.getNumPoints();
 
     if (numPts == 0) {
-        const float y = normalizedAutomationToY(vol->getSliderPos(), laneRect);
+        const float y = normalizedAutomationToY(ref.parameter->getCurrentNormalisedValue(), laneRect);
         g.setColour(curveCol.withAlpha(0.75f));
         g.drawLine(static_cast<float>(laneRect.getX()), y,
                    static_cast<float>(laneRect.getRight()), y, kBorderW);
@@ -4801,7 +5003,8 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
             g.drawRoundedRectangle(pill.toFloat(), kRadiusXs, kBorderW);
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::meta, true));
-            g.drawFittedText(formatVolumeDb(curve.getPointValue(i)), pill, juce::Justification::centred, 1);
+            g.drawFittedText(AutomationController::formatParameterValue(ref, curve.getPointValue(i)),
+                             pill, juce::Justification::centred, 1);
         }
     }
 }
@@ -5132,17 +5335,17 @@ int ArrangeTimelineComponent::hitTestAutomationPoint(te::AutomationCurve& curve,
 }
 
 float ArrangeTimelineComponent::evaluateAutomationYAt(const te::AutomationCurve& curve,
-                                                      const te::VolumeAndPanPlugin& vol,
+                                                      te::AutomatableParameter& parameter,
                                                       double beat,
                                                       juce::Rectangle<int> laneRect) const
 {
     if (edit == nullptr || curve.getNumPoints() == 0)
-        return normalizedAutomationToY(vol.getSliderPos(), laneRect);
+        return normalizedAutomationToY(parameter.getCurrentNormalisedValue(), laneRect);
 
     const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
                              ? te::EditPosition(te::BeatPosition::fromBeats(beat))
                              : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat)));
-    const float val = curve.getValueAt(editPos, vol.getSliderPos());
+    const float val = curve.getValueAt(editPos, parameter.getCurrentNormalisedValue());
     return normalizedAutomationToY(val, laneRect);
 }
 
@@ -5162,6 +5365,88 @@ float ArrangeTimelineComponent::normalizedAutomationToY(float value, juce::Recta
     return bottom - clamped * (bottom - top);
 }
 
+juce::Rectangle<int> ArrangeTimelineComponent::getAutomationModePillBounds(juce::Rectangle<int> rowRect) const
+{
+    const int h = px(kControlSm);
+    const int w = px(kSpace24);
+    return { rowRect.getRight() - px(kSpace8) - w,
+             rowRect.getY() + px(kSpace4), w, h };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const
+{
+    const auto mode = getAutomationModePillBounds(rowRect);
+    const int w = px(kSpace24);
+    return mode.withX(mode.getX() - px(kSpace4) - w);
+}
+
+void ArrangeTimelineComponent::advanceAutomationMode(te::Track& track)
+{
+    if (edit == nullptr)
+        return;
+
+    AutomationController automation(*edit);
+    const auto current = automation.getTrackMode(track);
+    AutomationController::Mode next = AutomationController::Mode::read;
+
+    switch (current) {
+        case AutomationController::Mode::off: next = AutomationController::Mode::read; break;
+        case AutomationController::Mode::read: next = AutomationController::Mode::touch; break;
+        case AutomationController::Mode::touch: next = AutomationController::Mode::latch; break;
+        case AutomationController::Mode::latch: next = AutomationController::Mode::write; break;
+        case AutomationController::Mode::write: next = AutomationController::Mode::off; break;
+    }
+
+    automation.setTrackMode(track, next);
+
+    if (onEditChanged)
+        onEditChanged();
+
+    repaint();
+}
+
+void ArrangeTimelineComponent::showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos)
+{
+    if (edit == nullptr)
+        return;
+
+    juce::PopupMenu menu;
+    const auto parameters = AutomationController::collectParameters(track);
+    const auto active = getActiveAutomationParameterIdForTrack(track);
+
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+        const auto& ref = parameters[i];
+
+        if (ref.parameter == nullptr)
+            continue;
+
+        menu.addItem(static_cast<int>(i) + 1, ref.getDisplayName(), true,
+                     ref.parameter->paramID == active);
+    }
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    const te::EditItemID trackId = track.itemID;
+    menu.showMenuAsync(
+        juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, 1, 1 }),
+        [safeThis, trackId, parameters](int result) {
+            if (safeThis == nullptr || result <= 0
+                || result > static_cast<int>(parameters.size()))
+                return;
+
+            auto* target = te::findTrackForID(*safeThis->edit, trackId);
+
+            if (target == nullptr)
+                return;
+
+            const auto& ref = parameters[static_cast<std::size_t>(result - 1)];
+
+            if (ref.parameter != nullptr)
+                safeThis->setActiveAutomationParameterForTrack(*target, ref.parameter->paramID);
+
+            safeThis->repaint();
+        });
+}
+
 //==============================================================================
 void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& event)
 {
@@ -5173,6 +5458,28 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
     const auto* row = findRowAtHeaderY(event.getPosition().y);
     if (row == nullptr)
         return;
+
+    if (automationVisible && row->kind == RowKind::audioTrack) {
+        if (auto* track = te::findTrackForID(*edit, row->trackId)) {
+            const int scrollY = px(static_cast<float>(verticalScrollPx));
+            const auto rowRect = juce::Rectangle<int>(0, row->yTop - scrollY,
+                                                      headerHost.getWidth(), row->height);
+            const auto pos = event.getPosition();
+
+            if (getAutomationModePillBounds(rowRect).contains(pos)) {
+                advanceAutomationMode(*track);
+                return;
+            }
+
+            if (getAutomationScopePillBounds(rowRect).contains(pos)) {
+                automationScope = automationScope == AutomationScope::track
+                                      ? AutomationScope::region
+                                      : AutomationScope::track;
+                repaint();
+                return;
+            }
+        }
+    }
 
     if (row->kind == RowKind::chordLane)
         return;
@@ -5378,18 +5685,19 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
         if (row != nullptr && automationVisible) {
             if (auto* track = te::findTrackForID(*edit, row->trackId)) {
-                if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
+                const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+                if (activeRef.parameter != nullptr) {
                     const int scrollY = px(static_cast<float>(verticalScrollPx));
                     const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
                                                                timelineBounds.getY() + row->yTop - scrollY,
                                                                timelineBounds.getWidth(),
                                                                row->height);
-                    auto& curve = vol->volParam->getCurve();
+                    auto& curve = activeRef.parameter->getCurve();
                     const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
                     if (hitPt >= 0) {
                         edit->getUndoManager().beginNewTransaction("Remove Automation Point");
                         curve.removePoint(hitPt, &edit->getUndoManager());
-                        vol->volParam->curveHasChanged();
+                        activeRef.parameter->curveHasChanged();
                         if (onEditChanged)
                             onEditChanged();
                         repaint();
@@ -5632,8 +5940,19 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     // 3. Timeline Automation Overlay editing (guards double-click on MIDI clips!)
     if (automationVisible && !event.mods.isCommandDown()) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
-            if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
-                auto& curve = vol->volParam->getCurve();
+            const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+            if (activeRef.parameter != nullptr) {
+                const auto badgeRect = juce::Rectangle<int>(laneRect.getX() + px(kSpace6),
+                                                            laneRect.getY() + px(kSpace4),
+                                                            px(kAutoBadgeW),
+                                                            px(kIconSm + kSpace4));
+
+                if (badgeRect.contains(pos)) {
+                    showAutomationParameterMenu(*track, event.getScreenPosition());
+                    return;
+                }
+
+                auto& curve = activeRef.parameter->getCurve();
                 const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
 
                 if (hitPt >= 0) {
@@ -5652,7 +5971,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 juce::Rectangle<int> clipRect;
                 auto* clipUnder = findClipAt(pos, *row, clipRect);
                 const bool inClipHeader = (clipUnder != nullptr && (pos.y - clipRect.getY()) <= px(kClipHeaderH));
-                const float curveY = evaluateAutomationYAt(curve, *vol, dragStartBeat, laneRect);
+                const float curveY = evaluateAutomationYAt(curve, *activeRef.parameter, dragStartBeat, laneRect);
                 const bool nearCurveLine = std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone;
 
                 // Only create a new point on single-click when on empty lane or directly on the automation line
@@ -5666,7 +5985,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     edit->getUndoManager().beginNewTransaction("Add Automation Point");
                     dragTransactionOpened = true;
                     const int addedIdx = curve.addPoint(editPos, normVal, 0.0f, &edit->getUndoManager());
-                    vol->volParam->curveHasChanged();
+                    activeRef.parameter->curveHasChanged();
                     if (addedIdx >= 0) {
                         activeTrackId = row->trackId;
                         activeAutomationPointIndex = addedIdx;
@@ -5739,7 +6058,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)
                         && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)) {
                         edit->getUndoManager().beginNewTransaction("Scissors Split");
-                        ct->splitClip(*clip, splitTime);
+                        if (auto* rightHalf = ct->splitClip(*clip, splitTime))
+                            AutomationController::partitionRegionAutomationOnSplit(*clip, *rightHalf, *edit);
                         if (onEditChanged)
                             onEditChanged();
                         repaint();
@@ -5795,7 +6115,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (!targets.isEmpty()) {
                     edit->getUndoManager().beginNewTransaction("Split at Marquee");
                     for (auto& cp : targets)
-                        at->splitClip(*cp, splitTime);
+                        if (auto* rightHalf = at->splitClip(*cp, splitTime))
+                            AutomationController::partitionRegionAutomationOnSplit(*cp, *rightHalf, *edit);
                     if (onEditChanged)
                         onEditChanged();
                 }
@@ -6271,10 +6592,10 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             auto* track = te::findTrackForID(*edit, activeTrackId);
             if (track == nullptr)
                 break;
-            auto* vol = getTrackVolumePlugin(*track);
-            if (vol == nullptr || vol->volParam == nullptr)
+            const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+            if (activeRef.parameter == nullptr)
                 break;
-            auto& curve = vol->volParam->getCurve();
+            auto& curve = activeRef.parameter->getCurve();
             if (activeAutomationPointIndex >= curve.getNumPoints())
                 break;
 
@@ -6302,7 +6623,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
                         false,
                         &edit->getUndoManager());
                     activeAutomationValue = normVal;
-                    vol->volParam->curveHasChanged();
+                    activeRef.parameter->curveHasChanged();
                     break;
                 }
             }
@@ -6665,8 +6986,9 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
 
                 if (automationVisible) {
                     if (auto* track = te::findTrackForID(*edit, row->trackId)) {
-                        if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
-                            auto& curve = vol->volParam->getCurve();
+                        const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+                        if (activeRef.parameter != nullptr) {
+                            auto& curve = activeRef.parameter->getCurve();
                             const int hitPt = hitTestAutomationPoint(curve, laneRect, pos);
                             if (hitPt >= 0) {
                                 hoverTarget = HoverTarget::automationNode;
@@ -6675,7 +6997,8 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                                 standardCursor = juce::MouseCursor::DraggingHandCursor;
                                 handled = true;
                             } else {
-                                const float curveY = evaluateAutomationYAt(curve, *vol, xToBeat(static_cast<float>(pos.x)), laneRect);
+                                const float curveY = evaluateAutomationYAt(curve, *activeRef.parameter,
+                                                                          xToBeat(static_cast<float>(pos.x)), laneRect);
                                 if (std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone) {
                                     hoverTarget = HoverTarget::automationLine;
                                     hoverTrackId = row->trackId;

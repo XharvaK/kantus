@@ -1,4 +1,4 @@
-﻿#include "tests/Phase2SelfTests.h"
+#include "tests/Phase2SelfTests.h"
 
 #include "app/CommandLineMain.h"
 #include "app/McpServerMain.h"
@@ -1132,10 +1132,10 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
             "kantus.state", "kantus.transport", "kantus.track", "kantus.clip",
             "kantus.region", "kantus.midi", "kantus.mixer", "kantus.plugin",
             "kantus.marker", "kantus.player", "kantus.tempo", "kantus.render",
-            "kantus.analysis", "kantus.project", "kantus.batch"
+            "kantus.analysis", "kantus.project", "kantus.batch", "kantus.automation", "kantus.ui"
         };
 
-        bool toolsOk = names.size() >= 14 && names.size() <= 15;
+        bool toolsOk = names.size() >= 16 && names.size() <= 17;
 
         for (const auto& requiredName : required)
             toolsOk = toolsOk && names.contains(requiredName);

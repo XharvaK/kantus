@@ -192,6 +192,11 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.mix.separateStems"),
         separator(),
         command("kantus.mix.setMasterVolume"),
+        command("kantus.mix.snapshotSaveA"),
+        command("kantus.mix.snapshotSaveB"),
+        command("kantus.mix.snapshotToggleAb"),
+        separator(),
+        command("kantus.mixer.dimSolo"),
         command("kantus.mix.scanVst3")
     } });
 

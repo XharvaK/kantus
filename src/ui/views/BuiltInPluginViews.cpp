@@ -5,6 +5,7 @@
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInEffects.h"
+#include "engine/AutomationController.h"
 #include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
 
@@ -1812,11 +1813,35 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         row->slider.setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(theme.accent_fill));
         row->slider.setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(theme.surface_sunken));
         row->slider.onDragStart = [this, parameter] {
+            if (auto* track = plugin.getOwnerTrack()) {
+                AutomationController automation(plugin.edit);
+                const auto mode = automation.getTrackMode(*track);
+
+                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
+                    const double beat = te::toBeats(plugin.edit.getTransport().getPosition(),
+                                                     plugin.edit.tempoSequence).inBeats();
+                    automation.beginGesture(*parameter, beat);
+                    return;
+                }
+            }
+
             if (undoManager != nullptr)
                 undoManager->beginNewTransaction("Adjust " + parameter->getParameterName());
             parameter->parameterChangeGestureBegin();
         };
-        row->slider.onDragEnd = [parameter] {
+        row->slider.onDragEnd = [this, parameter] {
+            if (auto* track = plugin.getOwnerTrack()) {
+                AutomationController automation(plugin.edit);
+                const auto mode = automation.getTrackMode(*track);
+
+                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
+                    const double beat = te::toBeats(plugin.edit.getTransport().getPosition(),
+                                                     plugin.edit.tempoSequence).inBeats();
+                    automation.endGesture(*parameter, beat);
+                    return;
+                }
+            }
+
             parameter->parameterChangeGestureEnd();
         };
         row->slider.onValueChange = [rowPtr = row.get()] {

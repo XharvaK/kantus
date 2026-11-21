@@ -1,0 +1,152 @@
+#include "dsp/TrimProcessor.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+const juce::Identifier kTrimDbId { "trimDb" };
+
+juce::String formatDb(float value)
+{
+    return (value > 0.05f ? "+" : "") + juce::String(value, 1) + " dB";
+}
+
+} // namespace
+
+const char* TrimPlugin::xmlTypeName = "kantusTrim";
+
+float TrimPlugin::sanitizeDb(float value) noexcept
+{
+    if (! std::isfinite(value))
+        return 0.0f;
+    return juce::jlimit(kMinTrimDb, kMaxTrimDb, value);
+}
+
+TrimPlugin::TrimPlugin(te::PluginCreationInfo info)
+    : te::Plugin(info)
+{
+    auto* um = getUndoManager();
+    trimDbValue.referTo(state, kTrimDbId, um, 0.0f);
+
+    trimParam = addParam("trimDb", "Trim",
+                         juce::NormalisableRange<float> { kMinTrimDb, kMaxTrimDb, 0.1f },
+                         formatDb,
+                         [](const juce::String& text) {
+                             return juce::jlimit(kMinTrimDb, kMaxTrimDb, text.getFloatValue());
+                         });
+    trimParam->attachToCurrentValue(trimDbValue);
+
+    trimDbAtomic.store(sanitizeDb(trimDbValue.get()), std::memory_order_relaxed);
+    smoothedGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
+}
+
+TrimPlugin::~TrimPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void TrimPlugin::initialise(const te::PluginInitialisationInfo& info)
+{
+    audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0)
+                          ? info.sampleRate
+                          : 48000.0;
+    reset();
+}
+
+void TrimPlugin::deinitialise()
+{
+    reset();
+}
+
+void TrimPlugin::reset()
+{
+    smoothedGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
+}
+
+void TrimPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
+        return;
+
+    if (! isEnabled())
+        return;
+
+    juce::ScopedNoDenormals noDenormals;
+
+    auto& buffer = *fc.destBuffer;
+    const int numChannels = std::min(buffer.getNumChannels(), 2);
+    const int numSamples = fc.bufferNumSamples;
+    const int startSample = fc.bufferStartSample;
+
+    const float targetGain = juce::Decibels::decibelsToGain(getEffectiveGainDb());
+    const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.005 * audioSampleRate)));
+
+    for (int channel = 0; channel < numChannels; ++channel) {
+        auto* data = buffer.getWritePointer(channel, startSample);
+        float gain = smoothedGain;
+
+        for (int sample = 0; sample < numSamples; ++sample) {
+            gain += smoothAlpha * (targetGain - gain);
+            data[sample] *= gain;
+        }
+    }
+
+    smoothedGain += smoothAlpha * (targetGain - smoothedGain);
+}
+
+void TrimPlugin::setTrimDb(float db, juce::UndoManager* um)
+{
+    const float clamped = sanitizeDb(db);
+    state.setProperty(kTrimDbId, clamped, um);
+
+    if (trimParam != nullptr)
+        trimParam->updateFromAttachedValue();
+
+    trimDbAtomic.store(clamped, std::memory_order_relaxed);
+}
+
+void TrimPlugin::flushPluginStateToValueTree()
+{
+    te::Plugin::flushPluginStateToValueTree();
+}
+
+void TrimPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, trimDbValue);
+
+    if (trimParam != nullptr)
+        trimParam->updateFromAttachedValue();
+
+    trimDbAtomic.store(sanitizeDb(trimDbValue.get()), std::memory_order_relaxed);
+}
+
+void TrimPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop)
+{
+    if (tree == state && prop == kTrimDbId)
+        trimDbAtomic.store(sanitizeDb(static_cast<float>(tree.getProperty(prop))), std::memory_order_relaxed);
+
+    te::Plugin::valueTreePropertyChanged(tree, prop);
+}
+
+TrimPlugin* TrimPlugin::findOnTrack(te::Track& track)
+{
+    for (auto* plugin : track.pluginList) {
+        if (auto* trim = dynamic_cast<TrimPlugin*>(plugin))
+            return trim;
+    }
+    return nullptr;
+}
+
+const TrimPlugin* TrimPlugin::findOnTrack(const te::Track& track)
+{
+    for (auto* plugin : track.pluginList) {
+        if (auto* trim = dynamic_cast<const TrimPlugin*>(plugin))
+            return trim;
+    }
+    return nullptr;
+}
+
+} // namespace kantus

@@ -28,6 +28,7 @@
 #include "tests/CommandServiceSelfTests.h"
 #include "tests/Phase2SelfTests.h"
 #include "tests/Phase3SelfTests.h"
+#include "tests/Phase4SelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -940,6 +941,9 @@ int runHeadlessSelfTest()
 
     // 22. Phase 3 marker, comment and punch models
     kantus::tests::runPhase3SelfTests(session, check);
+
+    // 23. Phase 4 automation, trim layer and mix snapshots
+    kantus::tests::runPhase4SelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

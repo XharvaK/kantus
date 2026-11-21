@@ -15,6 +15,7 @@ namespace kantus {
 namespace te = tracktion;
 
 class PluginHostManager;
+class TrimPlugin;
 
 /** High-level DAW project, track, clip, take-folder, library patch, undo/redo, and bounce controller. */
 class ProjectController {
@@ -127,6 +128,26 @@ public:
     void setMasterVolumeNormalized(float normalized);
     void setMasterPan(float pan);
     void setAuxSendGainDb(te::AuxSendPlugin& send, float db);
+
+    // Pre-fader Trim stage (hidden internal plugin)
+    TrimPlugin* findTrackTrim(te::Track& track) const;
+    TrimPlugin* getOrCreateTrackTrim(te::AudioTrack& track, juce::UndoManager* um);
+    float getTrackTrimDb(const te::Track& track) const;
+    /** Writes Trim as one undo step unless an undo manager is supplied. */
+    void setTrackTrimDb(te::Track& track, float db, juce::UndoManager* um = nullptr);
+    TrimPlugin* findMasterTrim() const;
+    TrimPlugin* getOrCreateMasterTrim(juce::UndoManager* um);
+    float getMasterTrimDb() const;
+    void setMasterTrimDb(float db, juce::UndoManager* um = nullptr);
+
+    // Dim Solo: non-soloed tracks attenuate instead of muting
+    bool isDimSoloEnabled() const;
+    float getDimSoloDb() const;
+    bool isTrackSoloed(const te::Track& track) const;
+    /** Recomputes every Trim dim gain from the current solo state. */
+    void refreshDimSoloGains(juce::UndoManager* um);
+    /** Enables or disables Dim Solo and persists the attenuation in the Edit state. */
+    void setDimSolo(bool enabled, float dimDb);
 
     // Track classification helpers
     static bool isAuxBusTrack(const te::AudioTrack& track);
