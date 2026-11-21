@@ -461,16 +461,16 @@ int QuickSamplerPlugin::detectTransients(float thresholdDb, double minGapMs)
 
     const auto& audio = current->buffer->audio;
     const int numFrames = audio.getNumSamples();
-    const double sampleRate = current->buffer->sampleRate;
+    const double bufferSampleRate = current->buffer->sampleRate;
     if (numFrames <= 1)
         return 0;
 
     const float riseThresholdDb = juce::jlimit(1.0f, 60.0f, thresholdDb);
     const double minGapSeconds = juce::jlimit(0.001, 5.0, minGapMs * 0.001);
-    const int minGapSamples = juce::jmax(1, juce::roundToInt(minGapSeconds * sampleRate));
+    const int minGapSamples = juce::jmax(1, juce::roundToInt(minGapSeconds * bufferSampleRate));
 
     // 5 ms non-overlapping energy blocks. All of this runs on the message thread.
-    const int blockFrames = juce::jlimit(32, 4096, juce::roundToInt(0.005 * sampleRate));
+    const int blockFrames = juce::jlimit(32, 4096, juce::roundToInt(0.005 * bufferSampleRate));
     const int numBlocks = (numFrames + blockFrames - 1) / blockFrames;
 
     std::vector<double> blockPower(static_cast<std::size_t>(numBlocks), 0.0);

@@ -2525,14 +2525,14 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
         stems ? juce::String() : "*" + extension);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    const auto flags = stems
-                           ? (juce::FileBrowserComponent::saveMode
-                              | juce::FileBrowserComponent::canSelectDirectories)
-                           : (juce::FileBrowserComponent::saveMode
-                              | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting);
+    const auto chooserFlags = stems
+                                  ? (juce::FileBrowserComponent::saveMode
+                                     | juce::FileBrowserComponent::canSelectDirectories)
+                                  : (juce::FileBrowserComponent::saveMode
+                                     | juce::FileBrowserComponent::canSelectFiles
+                                     | juce::FileBrowserComponent::warnAboutOverwriting);
 
-    projectFileChooser->launchAsync(flags, [safeThis, settings, stems, extension](const juce::FileChooser& chooser) {
+    projectFileChooser->launchAsync(chooserFlags, [safeThis, settings, stems, extension](const juce::FileChooser& chooser) {
         if (safeThis == nullptr)
             return;
 

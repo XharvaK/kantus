@@ -1752,9 +1752,9 @@ void ArrangeTimelineComponent::launchImportAudioChooser(te::EditItemID targetTra
         "Import Audio File",
         juce::File::getSpecialLocation(juce::File::userMusicDirectory),
         "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3");
-    const int flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    const int chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
-    activeFileChooser->launchAsync(flags, [safeThis, targetTrackId, insertBeat](const juce::FileChooser& chooser) {
+    activeFileChooser->launchAsync(chooserFlags, [safeThis, targetTrackId, insertBeat](const juce::FileChooser& chooser) {
         if (safeThis == nullptr || safeThis->edit == nullptr)
             return;
         const juce::File file = chooser.getResult();
@@ -2347,7 +2347,7 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
     // Keyboard focus ring for the canvas itself (the dock and pop-out share this view).
     if (hasKeyboardFocus(true)) {
         g.setColour(NormaLookAndFeel::colour(t.line_ring));
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(px(norma::core::border::width)),
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
                                norma::core::radius::sm,
                                norma::core::focus::width);
     }
@@ -5444,7 +5444,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
     hoverTrackId = {};
     hoverAutoPointIndex = -1;
 
-    juce::MouseCursor::StandardCursorType cursor = juce::MouseCursor::NormalCursor;
+    juce::MouseCursor::StandardCursorType standardCursor = juce::MouseCursor::NormalCursor;
 
     if (rulerBounds.contains(pos)) {
         const auto hit = CycleStripModel::hitTest(
@@ -5452,23 +5452,23 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
         switch (hit) {
             case CycleStripModel::HitZone::pillLeftEdge:
                 hoverTarget = HoverTarget::rulerCycleLeft;
-                cursor = juce::MouseCursor::LeftRightResizeCursor;
+                standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                 break;
             case CycleStripModel::HitZone::pillRightEdge:
                 hoverTarget = HoverTarget::rulerCycleRight;
-                cursor = juce::MouseCursor::LeftRightResizeCursor;
+                standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                 break;
             case CycleStripModel::HitZone::pillBody:
                 hoverTarget = HoverTarget::rulerCycleBody;
-                cursor = juce::MouseCursor::DraggingHandCursor;
+                standardCursor = juce::MouseCursor::DraggingHandCursor;
                 break;
             case CycleStripModel::HitZone::emptyStrip:
                 hoverTarget = HoverTarget::rulerCycleStripEmpty;
-                cursor = juce::MouseCursor::CrosshairCursor;
+                standardCursor = juce::MouseCursor::CrosshairCursor;
                 break;
             case CycleStripModel::HitZone::lowerScrub:
                 hoverTarget = HoverTarget::rulerScrub;
-                cursor = juce::MouseCursor::PointingHandCursor;
+                standardCursor = juce::MouseCursor::PointingHandCursor;
                 break;
             case CycleStripModel::HitZone::none:
                 break;
@@ -5480,7 +5480,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
             hoverSnapBeat = snapBeat(rawB, mods.isShiftDown());
             if (secondaryTool == SecondaryTool::scissors) {
                 hoverTarget = HoverTarget::scissorsTool;
-                cursor = juce::MouseCursor::CrosshairCursor;
+                standardCursor = juce::MouseCursor::CrosshairCursor;
                 if (row != nullptr) {
                     juce::Rectangle<int> clipRect;
                     if (auto* clip = findClipAt(pos, *row, clipRect))
@@ -5488,13 +5488,13 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                 }
             } else {
                 hoverTarget = HoverTarget::marqueeTool;
-                cursor = juce::MouseCursor::CrosshairCursor;
+                standardCursor = juce::MouseCursor::CrosshairCursor;
             }
         } else if (row != nullptr) {
             if (row->kind == RowKind::takeLane) {
                 hoverTarget = HoverTarget::takeLane;
                 hoverTrackId = row->trackId;
-                cursor = juce::MouseCursor::IBeamCursor;
+                standardCursor = juce::MouseCursor::IBeamCursor;
             } else {
                 bool handled = false;
                 const int scrollY = px(static_cast<float>(verticalScrollPx));
@@ -5512,14 +5512,14 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                                 hoverTarget = HoverTarget::automationNode;
                                 hoverTrackId = row->trackId;
                                 hoverAutoPointIndex = hitPt;
-                                cursor = juce::MouseCursor::DraggingHandCursor;
+                                standardCursor = juce::MouseCursor::DraggingHandCursor;
                                 handled = true;
                             } else {
                                 const float curveY = evaluateAutomationYAt(curve, *vol, xToBeat(static_cast<float>(pos.x)), laneRect);
                                 if (std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone) {
                                     hoverTarget = HoverTarget::automationLine;
                                     hoverTrackId = row->trackId;
-                                    cursor = juce::MouseCursor::CrosshairCursor;
+                                    standardCursor = juce::MouseCursor::CrosshairCursor;
                                     handled = true;
                                 }
                             }
@@ -5540,7 +5540,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                                 hoverTarget = HoverTarget::takeFolderChooser;
                                 hoverTrackId = row->trackId;
                                 hoverTakeFolderId = folder.id;
-                                cursor = juce::MouseCursor::PointingHandCursor;
+                                standardCursor = juce::MouseCursor::PointingHandCursor;
                                 handled = true;
                                 break;
                             }
@@ -5549,7 +5549,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                                 hoverTarget = HoverTarget::takeFolderHeader;
                                 hoverTrackId = row->trackId;
                                 hoverTakeFolderId = folder.id;
-                                cursor = juce::MouseCursor::PointingHandCursor;
+                                standardCursor = juce::MouseCursor::PointingHandCursor;
                                 handled = true;
                                 break;
                             }
@@ -5569,24 +5569,24 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
 
                         if (audioClip != nullptr && nearLeft && inTopHalf) {
                             hoverTarget = HoverTarget::clipFadeIn;
-                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                            standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                         } else if (nearRight && inHeader && clip->canLoop()) {
                             hoverTarget = HoverTarget::clipLoop;
-                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                            standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                         } else if (audioClip != nullptr && nearRight && inTopHalf) {
                             hoverTarget = HoverTarget::clipFadeOut;
-                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                            standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                         } else if (nearLeft) {
                             hoverTarget = HoverTarget::clipTrimLeft;
-                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                            standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                         } else if (nearRight) {
                             hoverTarget = HoverTarget::clipTrimRight;
-                            cursor = juce::MouseCursor::LeftRightResizeCursor;
+                            standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                         } else {
                             hoverTarget = HoverTarget::clipBody;
-                            cursor = mods.isAltDown()
-                                         ? juce::MouseCursor::CopyingCursor
-                                         : juce::MouseCursor::NormalCursor;
+                            standardCursor = mods.isAltDown()
+                                                 ? juce::MouseCursor::CopyingCursor
+                                                 : juce::MouseCursor::NormalCursor;
                         }
                     }
                 }
@@ -5594,7 +5594,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
         }
     }
 
-    setMouseCursor(cursor);
+    setMouseCursor(standardCursor);
 
     if (hoverTarget != prevTarget
         || hoverClipId != prevClipId

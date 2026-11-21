@@ -325,9 +325,9 @@ te::TimeRange StemSeparationClient::resolveSourceRange() const
         && requestedRange->getLength() > te::TimeDuration::fromSeconds (0.0))
         return *requestedRange;
 
-    const auto& transport = edit.getTransport();
-    const auto loop = transport.getLoopRange();
-    if (transport.looping.get() && loop.getLength() > te::TimeDuration::fromSeconds (0.0))
+    const auto& editTransport = edit.getTransport();
+    const auto loop = editTransport.getLoopRange();
+    if (editTransport.looping.get() && loop.getLength() > te::TimeDuration::fromSeconds (0.0))
         return loop;
 
     if (edit.getLength() > te::TimeDuration::fromSeconds (0.0))

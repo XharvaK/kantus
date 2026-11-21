@@ -195,11 +195,11 @@ void QuickSamplerView::chooseSampleFile()
                                                       juce::File {},
                                                       "*.wav;*.aif;*.aiff;*.aifc;*.flac;*.mp3");
 
-    const int flags = juce::FileBrowserComponent::openMode
-                      | juce::FileBrowserComponent::canSelectFiles;
+    const int chooserFlags = juce::FileBrowserComponent::openMode
+                             | juce::FileBrowserComponent::canSelectFiles;
 
     juce::Component::SafePointer<QuickSamplerView> safeThis(this);
-    fileChooser->launchAsync(flags, [safeThis](const juce::FileChooser& chooser) {
+    fileChooser->launchAsync(chooserFlags, [safeThis](const juce::FileChooser& chooser) {
         if (safeThis.getComponent() == nullptr)
             return;
 

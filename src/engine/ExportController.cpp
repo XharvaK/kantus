@@ -506,11 +506,11 @@ bool ExportController::importMidi(te::Edit& edit,
     double endBeat = 0.0;
 
     for (int t = 0; t < midiFile.getNumTracks(); ++t) {
-        const auto* source = midiFile.getTrack(t);
-        if (source == nullptr)
+        const auto* midiTrack = midiFile.getTrack(t);
+        if (midiTrack == nullptr)
             continue;
 
-        auto sequence = *source;
+        auto sequence = *midiTrack;
         sequence.updateMatchedPairs();
         for (int i = 0; i < sequence.getNumEvents(); ++i) {
             auto* holder = sequence.getEventPointer(i);

@@ -775,7 +775,6 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
 {
     auto& session = service.getSession();
     auto& edit = session.getEdit();
-    auto& controller = session.getProjectController();
 
     const auto trackId = argValue(args, "trackId").toString();
     auto* track = findTrackById(edit, trackId);
