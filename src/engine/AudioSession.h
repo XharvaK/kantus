@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -240,6 +241,20 @@ public:
 
     /** Headless hook: pushes one synthetic input block while playback rolls. */
     void pushQuickPunchBlockForTest(int numSamples, float value);
+
+    /** Headless hook: runs the real audio device callback on caller-owned buffers. */
+    void simulateAudioCallbackForTest(const float* const* input, int numInputChannels,
+                                      float* const* output, int numOutputChannels, int numSamples);
+
+    /** Headless hook: runs the real MIDI input callback for one message. */
+    void simulateMidiMessageForTest(const juce::MidiMessage& message);
+
+    /** Storage of the Quick Punch ring, so the self-tests can prove it is never reallocated. */
+    struct RingStorageForTest {
+        std::array<const float*, 2> channel {};
+        std::size_t capacity = 0;
+    };
+    RingStorageForTest getQuickPunchRingStorageForTest() const;
 
     //==============================================================================
     // Rolling retrospective capture (last 60 seconds, audio and MIDI)

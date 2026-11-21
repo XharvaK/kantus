@@ -31,6 +31,7 @@
 #include "tests/Phase4SelfTests.h"
 #include "tests/Phase5SelfTests.h"
 #include "tests/Phase6SelfTests.h"
+#include "tests/RtSafetySelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -970,6 +971,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 25. Phase 6 arrange ergonomics, capture, headers and delivery
     kantus::tests::runPhase6SelfTests(session, check);
+
+    // 26. RT-01 real-time callback safety
+    kantus::tests::runRtSafetySelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

@@ -13,6 +13,7 @@
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
 #include <atomic>
@@ -88,6 +89,33 @@ bool writePhase3Wav(const juce::File& file, double seconds, double sampleRate)
                                          * static_cast<float>(i) / static_cast<float>(sampleRate)));
 
     return writer->writeFromAudioSampleBuffer(buffer, 0, samples);
+}
+
+double phase3FileSeconds(const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+    if (reader == nullptr || reader->sampleRate <= 0.0)
+        return 0.0;
+
+    return static_cast<double>(reader->lengthInSamples) / reader->sampleRate;
+}
+
+// Reads the first `samples` mono samples of a file and returns their value range.
+juce::Range<float> phase3LeadingRange(const juce::File& file, int samples)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+    if (reader == nullptr || reader->lengthInSamples < samples)
+        return {};
+
+    juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels), samples);
+    reader->read(&buffer, 0, samples, 0, true, true);
+    return buffer.findMinMax(0, 0, samples);
 }
 
 } // namespace
@@ -707,17 +735,30 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
                 session.endQuickPunchCapture();
                 const int clipsBefore = punchAudio->getClips().size();
                 const bool sourceOk = clipPtr != nullptr;
+                const double retainedSeconds = session.getQuickPunchCaptureInfo().retainedSeconds;
                 const bool merged = session.applyQuickPunchPreRoll();
-                double earliestStart = 1000.0;
 
-                for (auto* clip : punchAudio->getClips())
-                    if (clip != nullptr)
-                        earliestStart = std::min(
-                            earliestStart, clip->getPosition().getStart().inSeconds());
+                // The take keeps its own start and end; the pre-roll sits hidden behind the left edge.
+                auto* mergedClip = punchAudio->getClips().isEmpty() ? nullptr : punchAudio->getClips().getLast();
+                const bool startOk = mergedClip != nullptr
+                                     && std::abs(mergedClip->getPosition().getStart().inSeconds()
+                                                 - punchTime.inSeconds()) < 0.001;
+                const bool endOk = mergedClip != nullptr
+                                   && std::abs(mergedClip->getPosition().getEnd().inSeconds()
+                                               - endTime.inSeconds()) < 0.001;
+                const double offsetSeconds = mergedClip != nullptr
+                                                 ? mergedClip->getPosition().getOffset().inSeconds()
+                                                 : 0.0;
+                const bool offsetOk = std::abs(offsetSeconds - retainedSeconds) < 0.05
+                                      && offsetSeconds > 1.9;
+                const auto* mergedWave = dynamic_cast<te::WaveAudioClip*>(mergedClip);
+                const bool sourceLongerOk = mergedWave != nullptr
+                                            && phase3FileSeconds(mergedWave->getOriginalFile())
+                                                   >= 1.0 + retainedSeconds - 0.05;
 
                 mergedOk = sourceOk && merged
                            && punchAudio->getClips().size() == clipsBefore
-                           && earliestStart < punchTime.inSeconds() - 1.5;
+                           && startOk && endOk && offsetOk && sourceLongerOk;
             }
 
             session.getProjectController().setTrackArmed(*punchAudio, false);
@@ -727,6 +768,70 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
 
         session.resetQuickPunchCapture();
         check("Phase3_3D_QuickPunchMergesRetainedPreRollIntoTake", mergedOk);
+    }
+
+    // 3D. A take longer than the ten second ring must not erase the pre-roll.
+    {
+        auto* longAudio = session.getProjectController().addAudioTrack("Phase3 Long Punch Audio");
+        bool survivedOk = false;
+
+        if (longAudio != nullptr) {
+            session.getProjectController().setTrackArmed(*longAudio, true);
+            PunchController::setAllowQuickPunchIn(edit, nullptr, true);
+            edit.getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+            edit.getTransport().play(false);
+            const auto takeFile = tempDir.getChildFile("punch_long_take.wav");
+            const auto punchTime = edit.tempoSequence.toTime(
+                te::BeatPosition::fromBeats(4.0));
+            const auto endTime = punchTime + te::TimeDuration::fromSeconds(1.0);
+
+            if (writePhase3Wav(takeFile, 1.0, 48000.0)) {
+                longAudio->insertWaveClip(
+                    "Long Punch Take", takeFile, te::ClipPosition { { punchTime, endTime }, {} }, false);
+
+                session.resetQuickPunchCapture();
+
+                for (int block = 0; block < 20; ++block)
+                    session.pushQuickPunchBlockForTest(4800, 0.25f);
+
+                session.beginQuickPunchCapture(4.0);
+                const auto atPunch = session.getQuickPunchCaptureInfo();
+
+                // Fifteen seconds of different audio, longer than the ring holds.
+                for (int block = 0; block < 150; ++block)
+                    session.pushQuickPunchBlockForTest(4800, 0.5f);
+
+                session.endQuickPunchCapture();
+                const auto afterPunch = session.getQuickPunchCaptureInfo();
+                const bool merged = session.applyQuickPunchPreRoll();
+
+                auto* mergedClip = longAudio->getClips().isEmpty() ? nullptr : longAudio->getClips().getLast();
+                const auto* mergedWave = dynamic_cast<te::WaveAudioClip*>(mergedClip);
+                const double offsetSeconds = mergedClip != nullptr
+                                                 ? mergedClip->getPosition().getOffset().inSeconds()
+                                                 : 0.0;
+                const bool offsetOk = std::abs(offsetSeconds - atPunch.retainedSeconds) < 0.05
+                                      && atPunch.retainedSeconds > 1.9;
+
+                // The pre-roll region of the merged file must hold the pre-roll value only.
+                const auto preRollSamples = static_cast<int>(std::lround(offsetSeconds * 48000.0));
+                const auto range = mergedWave != nullptr
+                                       ? phase3LeadingRange(mergedWave->getOriginalFile(), preRollSamples)
+                                       : juce::Range<float> {};
+                const bool contentOk = range.getStart() > 0.24f && range.getEnd() < 0.26f;
+
+                survivedOk = merged && offsetOk && contentOk
+                             && afterPunch.capturedSamples == 720000
+                             && ! afterPunch.captureActive;
+            }
+
+            session.getProjectController().setTrackArmed(*longAudio, false);
+            PunchController::setAllowQuickPunchIn(edit, nullptr, false);
+            edit.getTransport().stop(false, false);
+        }
+
+        session.resetQuickPunchCapture();
+        check("Phase3_3D_QuickPunchPreRollSurvivesLongTake", survivedOk);
     }
 
     // 3D. The ruler splits into Cycle and Autopunch strips; punch drags stay

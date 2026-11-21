@@ -2182,6 +2182,30 @@ void AudioSession::pushQuickPunchBlockForTest(int numSamples, float value)
     appendQuickPunchInputBlock(pointers, kQuickPunchChannels, numSamples);
 }
 
+void AudioSession::simulateAudioCallbackForTest(const float* const* input, int numInputChannels,
+                                                float* const* output, int numOutputChannels,
+                                                int numSamples)
+{
+    audioDeviceIOCallbackWithContext(input, numInputChannels, output, numOutputChannels,
+                                     numSamples, juce::AudioIODeviceCallbackContext {});
+}
+
+void AudioSession::simulateMidiMessageForTest(const juce::MidiMessage& message)
+{
+    handleIncomingMidiMessage(nullptr, message);
+}
+
+AudioSession::RingStorageForTest AudioSession::getQuickPunchRingStorageForTest() const
+{
+    RingStorageForTest storage;
+
+    for (std::size_t channel = 0; channel < quickPunchRing.size(); ++channel)
+        storage.channel[channel] = quickPunchRing[channel].data();
+
+    storage.capacity = quickPunchRing[0].size();
+    return storage;
+}
+
 void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
 {
     appendRetrospectiveMidi(message);

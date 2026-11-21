@@ -330,6 +330,10 @@ target_sources(Kantus
         src/tests/Phase5SelfTests.cpp
         src/tests/Phase6SelfTests.h
         src/tests/Phase6SelfTests.cpp
+        src/tests/RtAllocationProbe.h
+        src/tests/RtAllocationProbe.cpp
+        src/tests/RtSafetySelfTests.h
+        src/tests/RtSafetySelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h
