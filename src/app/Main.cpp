@@ -1,6 +1,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/SoundFontLoader.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "app/CommandLineMain.h"
 #include "app/McpServerMain.h"
@@ -27,15 +28,18 @@
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "tests/W0SelfTests.h"
+#include "tests/SoundFontSelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <algorithm>
 #include <cmath>
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -217,6 +221,75 @@ int runFlexProbe()
 juce::File resolveCliFile(const juce::String& path)
 {
     return juce::File::getCurrentWorkingDirectory().getChildFile(path);
+}
+
+int runSf2Probe(const juce::StringArray& args)
+{
+    const int index = args.indexOf("--sf2-probe");
+    if (index < 0 || index + 1 >= args.size()) {
+        writeConsoleLine("Missing file after --sf2-probe");
+        return 2;
+    }
+
+    const juce::File file = resolveCliFile(args[index + 1]);
+    const int presetIndex = (index + 2 < args.size()) ? args[index + 2].getIntValue() : 0;
+
+    juce::String error;
+    const auto names = kantus::soundfont::readPresetNames(file, &error);
+
+    writeConsoleLine("SoundFont: " + file.getFullPathName());
+    writeConsoleLine("Presets: " + juce::String(names.size())
+                     + (error.isEmpty() ? juce::String {} : " (" + error + ")"));
+
+    for (int i = 0; i < juce::jmin(5, names.size()); ++i)
+        writeConsoleLine("  [" + juce::String(i) + "] " + names[i]);
+
+    kantus::soundfont::Preset preset;
+    if (! kantus::soundfont::loadPreset(file, presetIndex, preset, error, nullptr)) {
+        writeConsoleLine("Load failed: " + error);
+        return 1;
+    }
+
+    int c4Matches = 0;
+    int uniqueBuffers = 0;
+    std::vector<const juce::AudioBuffer<float>*> seenBuffers;
+    for (const auto& zone : preset.zones) {
+        if (zone.loKey <= 60 && zone.hiKey >= 60 && zone.loVel <= 100 && zone.hiVel >= 100)
+            ++c4Matches;
+
+        const auto* buffer = zone.audio.get();
+        if (buffer != nullptr
+            && std::find(seenBuffers.begin(), seenBuffers.end(), buffer) == seenBuffers.end()) {
+            seenBuffers.push_back(buffer);
+            ++uniqueBuffers;
+        }
+    }
+
+    writeConsoleLine("Loaded [" + juce::String(preset.listIndex) + "] "
+                     + juce::String(preset.bank) + ":" + juce::String(preset.program)
+                     + " " + preset.name + ", zones " + juce::String(preset.zones.size())
+                     + ", C4/vel100 matches " + juce::String(c4Matches)
+                     + ", unique samples " + juce::String(uniqueBuffers));
+
+
+    for (int i = 0; i < juce::jmin(8, static_cast<int>(preset.zones.size())); ++i) {
+        const auto& zone = preset.zones[static_cast<std::size_t>(i)];
+        writeConsoleLine("  zone " + juce::String(i)
+                         + " keys " + juce::String(zone.loKey) + "-" + juce::String(zone.hiKey)
+                         + " vel " + juce::String(zone.loVel) + "-" + juce::String(zone.hiVel)
+                         + " root " + juce::String(zone.rootKey)
+                         + " frames " + juce::String(zone.audio != nullptr
+                                                          ? zone.audio->getNumSamples() : 0)
+                         + " rate " + juce::String(zone.sampleRate, 0)
+                         + " modes " + juce::String(zone.sampleModes)
+                         + " loop " + (zone.loop ? "on " + juce::String(zone.loopStart)
+                                                       + "-" + juce::String(zone.loopEnd)
+                                                 : "off")
+                         + " tune " + juce::String(zone.tuneCents, 1) + "c"
+                         + " gain " + juce::String(zone.gainLinear, 3));
+    }
+
+    return 0;
 }
 
 int runMeasureCommand(const juce::StringArray& args)
@@ -513,6 +586,9 @@ int runHeadlessSelfTest()
     // 6b. W0 hotfix wave suite
     kantus::tests::runW0SelfTests(session, tempDir.getChildFile("W0"), check);
 
+    // 6c. Native SoundFont 2 loader
+    kantus::tests::runSoundFontSelfTests(session, tempDir.getChildFile("SoundFont"), check);
+
     tempDir.deleteRecursively();
 
     // 7. Tempo and time signature map (new file: src/tests/TempoSelfTests.cpp)
@@ -590,6 +666,7 @@ public:
                || args.contains("--measure")
                || args.contains("--evaluate")
                || args.contains("--list-devices")
+               || args.contains("--sf2-probe")
                || args.contains("--flex-probe");
     }
 
@@ -629,6 +706,13 @@ public:
 
         if (args.contains("--flex-probe")) {
             const int code = runFlexProbe();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--sf2-probe")) {
+            const int code = runSf2Probe(args);
             setApplicationReturnValue(code);
             quit();
             return;

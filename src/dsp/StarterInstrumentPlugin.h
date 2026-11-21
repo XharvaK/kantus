@@ -43,6 +43,19 @@ public:
     /** Decodes an SFZ bank on a background thread, then publishes it on the message
         thread. The callback runs on the message thread with the load result. */
     bool loadSfzFileAsync(const juce::File& sfzFile, std::function<void(bool)> callback = {});
+
+    // Native SoundFont 2 loader. presetIndex indexes readSf2PresetNames().
+    /** Reads the preset list without decoding samples (cheap enough for a picker). */
+    static juce::StringArray readSf2PresetNames(const juce::File& sf2File,
+                                               juce::String* error = nullptr);
+    bool loadSf2File(const juce::File& sf2File, int presetIndex = 0);
+    /** Decodes one SF2 preset on a background thread and publishes it on the
+        message thread; the callback runs there with the load result. */
+    bool loadSf2FileAsync(const juce::File& sf2File, int presetIndex,
+                          std::function<void(bool)> callback = {});
+    bool isSf2Loaded() const noexcept;
+    int getLoadedSf2Preset() const;
+    juce::String getLoadedSf2PresetName() const;
     bool isSfzLoadInProgress() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
     float getSfzLoadProgress() const noexcept { return sfzLoadProgress.load(std::memory_order_acquire); }
     /** True when the last decode actually ran off the message thread. */
@@ -143,12 +156,24 @@ private:
         float releaseSec = 0.25f;
         bool loopContinuous = false;
         bool releaseTrigger = false;
+        /** Inclusive loop frames inside audioData; loopEndFrame <= loopStartFrame
+            means "whole sample", which keeps old SFZ behaviour. */
+        int loopStartFrame = 0;
+        int loopEndFrame = -1;
+        float tuneCents = 0.0f;
         double sampleRate = 44100.0;
+        /** SF2 zones share one decoded buffer per sample; SFZ zones own theirs. */
+        std::shared_ptr<const juce::AudioBuffer<float>> sharedAudioData;
         juce::AudioBuffer<float> audioData;
     };
 
     struct SfzBank {
+        enum class Kind { sfz, sf2 };
+
         std::uint32_t generation = 0;
+        Kind kind = Kind::sfz;
+        int sf2PresetIndex = -1;
+        juce::String presetName;
         juce::File sourceFile;
         std::vector<SfzRegion> regions;
         std::array<std::vector<int>, 128> keyRegions;
@@ -224,12 +249,21 @@ private:
                            float& outL,
                            float& outR) noexcept;
 
-    // Message-thread SFZ bank lifecycle
+    // Message-thread sample-bank lifecycle
     bool decodeSfzBank(const juce::File& sfzFile,
                        std::shared_ptr<SfzBank>& outBank,
                        juce::String& error,
                        std::atomic<float>* progress);
-    bool recordSfzFailure(const juce::File& sfzFile, const juce::String& message);
+    bool decodeSf2Bank(const juce::File& sf2File,
+                       int presetIndex,
+                       std::shared_ptr<SfzBank>& outBank,
+                       juce::String& error,
+                       std::atomic<float>* progress);
+    bool loadBankSync(const juce::File& file, bool isSf2, int presetIndex);
+    bool startAsyncBankLoad(const juce::File& file, bool isSf2, int presetIndex,
+                            std::function<void(bool)> callback);
+    bool recordBankFailure(const juce::File& file, bool isSf2, int presetIndex,
+                           const juce::String& message);
     void publishSfzBank(std::shared_ptr<SfzBank> newBank);
     void reclaimRetiredSfzBanks();
 

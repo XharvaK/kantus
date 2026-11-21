@@ -128,6 +128,8 @@ target_sources(Kantus
         src/dsp/UtilityTunerProcessor.cpp
         src/dsp/StarterInstrumentPlugin.h
         src/dsp/StarterInstrumentPlugin.cpp
+        src/dsp/SoundFontLoader.h
+        src/dsp/SoundFontLoader.cpp
         src/dsp/QuickSamplerPlugin.h
         src/dsp/QuickSamplerPlugin.cpp
         src/engine/AudioSession.h
@@ -260,6 +262,8 @@ target_sources(Kantus
         src/tests/CycleTakeSelfTests.cpp
         src/tests/W0SelfTests.h
         src/tests/W0SelfTests.cpp
+        src/tests/SoundFontSelfTests.h
+        src/tests/SoundFontSelfTests.cpp
         src/tests/RecordArrangeSelfTests.h
         src/tests/RecordArrangeSelfTests.cpp
         src/tests/ControlBarSelfTests.h
