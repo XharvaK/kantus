@@ -131,6 +131,46 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         check("Cmd_TrackCreateReturnsIdAndOneUndo", ok);
     }
 
+    // 2b. midi.addNotes takes an array argument. JUCE marks arrays as objects
+    //     too, so this guards the validator against treating them as objects.
+    {
+        auto clipArgs = makeObject();
+        setProp(clipArgs, "trackId", midiTrackId);
+        setProp(clipArgs, "name", "Cmd Notes Clip");
+        auto start = makeObject();
+        setProp(start, "bar", 1);
+        setProp(clipArgs, "start", start);
+        setProp(clipArgs, "lengthBars", 1);
+
+        const auto clipResult = service.execute("clip.createMidi", clipArgs, "self-notes-clip");
+        const auto clipId = property(clipResult.readback, "clipId").toString();
+
+        auto note = makeObject();
+        setProp(note, "pitch", 60);
+        setProp(note, "startBeat", 0.0);
+        setProp(note, "lengthBeats", 1.0);
+        setProp(note, "velocity", 100);
+
+        juce::Array<juce::var> notes;
+        notes.add(note);
+
+        auto noteArgs = makeObject();
+        setProp(noteArgs, "clipId", clipId);
+        setProp(noteArgs, "notes", juce::var(notes));
+
+        const int undoBefore = undoDepthOf(session);
+        const auto noteResult = service.execute("midi.addNotes", noteArgs, "self-notes-add");
+
+        const bool ok = clipResult.status == "applied_verified"
+                        && clipId.isNotEmpty()
+                        && noteResult.status == "applied_verified"
+                        && static_cast<int>(property(noteResult.readback, "noteCount")) == 1
+                        && static_cast<int>(property(noteResult.readback, "added")) == 1
+                        && undoDepthOf(session) == undoBefore + 1;
+
+        check("Cmd_MidiAddNotesAcceptsArray", ok);
+    }
+
     // 3. A schema violation names the argument path.
     {
         auto args = makeObject();

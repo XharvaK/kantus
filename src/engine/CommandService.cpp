@@ -335,7 +335,7 @@ bool validateValue(const juce::var& value,
         auto* array = value.getArray();
         auto* itemSchema = schemaObject->getProperty("items").getDynamicObject();
 
-        if (schemaObject->hasProperty("minItems")
+        if (array != nullptr && schemaObject->hasProperty("minItems")
             && array->size() < static_cast<int>(schemaObject->getProperty("minItems")))
             return validationFailure(error, path,
                                      "must contain at least "
@@ -356,9 +356,15 @@ bool validateValue(const juce::var& value,
     if (schemaObject->hasProperty("required") && ! value.isObject())
         return validationFailure(error, path, "expected object");
 
-    if (value.isObject())
+    // JUCE represents an Array<var> with the object flag set as well, but
+    // getDynamicObject() is null for it. Treat arrays as arrays only, or the
+    // object branch below dereferences null for every array argument.
+    if (value.isObject() && ! value.isArray())
     {
         auto* object = value.getDynamicObject();
+        if (object == nullptr)
+            return validationFailure(error, path, "expected object");
+
         auto* properties = schemaObject->getProperty("properties").getDynamicObject();
         const bool additionalAllowed = schemaObject->hasProperty("additionalProperties")
                                        && static_cast<bool>(schemaObject->getProperty("additionalProperties"));

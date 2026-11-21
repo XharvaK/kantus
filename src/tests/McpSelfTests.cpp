@@ -274,6 +274,68 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
         check("Mcp_TrackCreateMapsToCommandService", ok);
     }
 
+    // 4b. The MCP midi tool accepts an array of notes. This is the path that
+    //     used to crash the server inside the array validator.
+    {
+        auto trackArgs = makeObject();
+        setProp(trackArgs, "name", "MCP Notes Track");
+        setProp(trackArgs, "kind", "midi");
+
+        auto trackRequest = makeObject();
+        setProp(trackRequest, "op", "track.create");
+        setProp(trackRequest, "args", trackArgs);
+
+        const auto trackResponse = toolCall(session, 32, "kantus.track", trackRequest);
+        const auto trackId = property(property(envelopeOf(trackResponse), "readback"),
+                                      "trackId").toString();
+
+        auto start = makeObject();
+        setProp(start, "bar", 1);
+
+        auto clipArgs = makeObject();
+        setProp(clipArgs, "trackId", trackId);
+        setProp(clipArgs, "name", "MCP Notes Clip");
+        setProp(clipArgs, "start", start);
+        setProp(clipArgs, "lengthBars", 1);
+
+        auto clipRequest = makeObject();
+        setProp(clipRequest, "op", "clip.createMidi");
+        setProp(clipRequest, "args", clipArgs);
+
+        const auto clipResponse = toolCall(session, 33, "kantus.clip", clipRequest);
+        const auto clipId = property(property(envelopeOf(clipResponse), "readback"),
+                                     "clipId").toString();
+
+        auto note = makeObject();
+        setProp(note, "pitch", 64);
+        setProp(note, "startBeat", 0.0);
+        setProp(note, "lengthBeats", 0.5);
+        setProp(note, "velocity", 90);
+
+        juce::Array<juce::var> notes;
+        notes.add(note);
+
+        auto noteArgs = makeObject();
+        setProp(noteArgs, "clipId", clipId);
+        setProp(noteArgs, "notes", juce::var(notes));
+
+        auto noteRequest = makeObject();
+        setProp(noteRequest, "op", "midi.addNotes");
+        setProp(noteRequest, "args", noteArgs);
+
+        const auto noteResponse = toolCall(session, 34, "kantus.midi", noteRequest);
+        const auto noteEnvelope = envelopeOf(noteResponse);
+
+        const bool ok = trackId.isNotEmpty()
+                        && clipId.isNotEmpty()
+                        && property(noteEnvelope, "status").toString() == "applied_verified"
+                        && static_cast<int>(property(property(noteEnvelope, "readback"),
+                                                     "noteCount")) == 1
+                        && ! isTrue(property(property(noteResponse, "result"), "isError"));
+
+        check("Mcp_MidiAddNotesAcceptsArray", ok);
+    }
+
     // 5. Read-only mode rejects writes with rejected.unsafe before CommandService,
     //    and leaves the session untouched. Reads still work.
     {
