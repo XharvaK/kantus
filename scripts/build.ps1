@@ -1,7 +1,9 @@
 param(
     [ValidateSet("RelWithDebInfo", "Debug", "Release")]
     [string]$Config = "RelWithDebInfo",
-    [switch]$Reconfigure
+    [switch]$Reconfigure,
+    # Extra -D cache entries, e.g. -CMakeOptions "-DKANTUS_ENABLE_ARA=ON".
+    [string[]]$CMakeOptions = @()
 )
 
 $ErrorActionPreference = "Stop"
@@ -59,7 +61,14 @@ if (-not $needConfigure -and (Test-Path $cache)) {
 
 if ($needConfigure) {
     Write-Host "Configuring Kantus ($Config)..."
-    cmake -S $Root -B $BuildDir -G Ninja "-DCMAKE_BUILD_TYPE=$Config" "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+    $cmakeArgs = @(
+        "-S", $Root,
+        "-B", $BuildDir,
+        "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=$Config",
+        "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+    ) + $CMakeOptions
+    & cmake @cmakeArgs
     if ($LASTEXITCODE -ne 0) {
         throw "CMake configure failed."
     }

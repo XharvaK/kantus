@@ -1244,11 +1244,18 @@ void runM2SelfTests(AudioSession& session,
         check("Chord_AddEditRemove", added && edited && removed);
     }
 
-    // M4b: Melodyne hosting scaffold, honest about the ARA build flag.
+    // M4b: Melodyne hosting scaffold, honest about the ARA build flag and about
+    // what the installed plugin actually advertises. Passes with ARA on or off.
     {
         const auto status = MelodyneSupport::probe(session.getPluginHostManager());
+        const bool claimIsBacked = status.araAvailable
+                                       ? (status.araCompiled && status.pluginInstalled
+                                          && status.pluginHasARAExtension)
+                                       : (status.reason.isNotEmpty()
+                                          && (!status.araCompiled || !status.pluginInstalled
+                                              || !status.pluginHasARAExtension));
         check("Melodyne_ScaffoldReportsStatus",
-              !status.araAvailable && !status.araCompiled
+              claimIsBacked
                   && status.reason.containsIgnoreCase("ARA")
                   && MelodyneSupport::fallbackInstructions().containsIgnoreCase("Melodyne"));
     }

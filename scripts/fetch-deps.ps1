@@ -37,6 +37,15 @@ $Deps = @(
         Name = "lame"
         Url = "https://github.com/auphonic/lame.git"
         Commit = "7d3e1a652281952f20c7e11806aef3f837f9b51d"
+    },
+    # ARA 2 SDK, host side. Melodyne's ARA editor needs this at compile time;
+    # it is fetched rather than committed because the repository is public.
+    @{
+        Name = "ARA_SDK"
+        Url = "https://github.com/Celemony/ARA_SDK.git"
+        Commit = "0005c532bb03eb210e7bb490329fc6d7ba1792c7"
+        # ARA_API and ARA_Library are git submodules of the SDK repository.
+        Submodules = $true
     }
 )
 
@@ -74,6 +83,20 @@ foreach ($dep in $Deps) {
         }
     } else {
         Write-Host "$($dep.Name) already at $($dep.Commit)"
+    }
+
+    if ($dep.Submodules) {
+        # Shallow submodule clones, pinned by the superproject commit.
+        $probe = Join-Path $dest "ARA_API\ARAInterface.h"
+        if (-not (Test-Path $probe)) {
+            Write-Host "Fetching submodules for $($dep.Name)..."
+            # Only the headers and host dispatch library; the example projects
+            # are large and this host does not build them.
+            Invoke-Git $dest @("submodule", "update", "--init", "--depth", "1", "ARA_API", "ARA_Library")
+            if ($LASTEXITCODE -ne 0) {
+                throw "Failed to fetch submodules for $($dep.Name)"
+            }
+        }
     }
 }
 Write-Host "All dependencies synced."

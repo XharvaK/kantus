@@ -12,11 +12,29 @@ endif()
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-# ARA 2 hosting is off by default. Turning it on expects the Celemony ARA SDK at
-# third_party/ARA_SDK and a Melodyne ARA build; both are a hardware pass item.
-option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" OFF)
+# ARA 2 hosting needs the Celemony ARA SDK at third_party/ARA_SDK
+# (scripts/fetch-deps.ps1 pins it). Default it on when the SDK is present so a
+# normal checkout builds Melodyne ARA support; missing SDK stays a hard error
+# only when someone explicitly asks for ARA.
+set(KANTUS_ARA_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ARA_SDK")
+if(EXISTS "${KANTUS_ARA_SDK_DIR}/ARA_API/ARAInterface.h")
+    set(KANTUS_ARA_DEFAULT ON)
+else()
+    set(KANTUS_ARA_DEFAULT OFF)
+endif()
+option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" ${KANTUS_ARA_DEFAULT})
 
 add_subdirectory(third_party/JUCE)
+
+if(KANTUS_ENABLE_ARA)
+    if(NOT EXISTS "${KANTUS_ARA_SDK_DIR}/ARA_API/ARAInterface.h")
+        message(FATAL_ERROR
+            "KANTUS_ENABLE_ARA is ON but the ARA SDK is missing. "
+            "Run scripts/fetch-deps.ps1 to fetch third_party/ARA_SDK.")
+    endif()
+    juce_set_ara_sdk_path("${KANTUS_ARA_SDK_DIR}")
+endif()
+
 add_subdirectory(third_party/tracktion_engine)
 
 add_library(kantus_ebur128 STATIC
@@ -305,8 +323,11 @@ if(MSVC)
 endif()
 
 if(KANTUS_ENABLE_ARA)
+    # TRACKTION_ENABLE_ARA must be visible while the tracktion_engine module
+    # sources compile (they are built as part of this target), and
+    # JUCE_PLUGINHOST_ARA enables JUCE's host-side ARA implementation.
     target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=1 JUCE_PLUGINHOST_ARA=1 TRACKTION_ENABLE_ARA=1)
-    target_include_directories(Kantus PRIVATE third_party/ARA_SDK)
+    target_include_directories(Kantus PRIVATE "${KANTUS_ARA_SDK_DIR}")
 else()
     target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=0)
 endif()
