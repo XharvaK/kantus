@@ -424,6 +424,256 @@ juce::StringArray StarterInstrumentPlugin::getPresetNames()
 }
 
 //==============================================================================
+// SFZ preprocessing: #include and $macros
+//
+// The curated pianos ship SFZ v2 with ARIA macros and included region files.
+// Expand includes against the main SFZ folder, collect #define values in order
+// and substitute them before the section parser runs. Without this the piano
+// files contain no <region> in the main file and decode as empty.
+//==============================================================================
+
+struct SfzMacroTable
+{
+    std::map<juce::String, juce::String> values;
+};
+
+juce::String expandSfzMacros (const juce::String& text, const SfzMacroTable& macros)
+{
+    juce::String result = text;
+
+    std::vector<std::pair<juce::String, juce::String>> ordered;
+    ordered.reserve (macros.values.size());
+
+    for (const auto& entry : macros.values)
+        ordered.push_back (entry);
+
+    // Longest names first so $OFF01 is not clipped by a shorter prefix.
+    std::sort (ordered.begin(), ordered.end(),
+               [] (const auto& a, const auto& b) { return a.first.length() > b.first.length(); });
+
+    for (int pass = 0; pass < 8; ++pass)
+    {
+        bool changed = false;
+
+        for (const auto& entry : ordered)
+        {
+            const auto token = "$" + entry.first;
+
+            if (result.contains (token))
+            {
+                result = result.replace (token, entry.second, false);
+                changed = true;
+            }
+        }
+
+        if (! changed)
+            break;
+    }
+
+    return result;
+}
+
+/** Consumes one #define on the line. `line` must start at the directive. */
+bool consumeSfzDefine (juce::String& line, SfzMacroTable& macros)
+{
+    const int start = line.indexOfIgnoreCase ("#define");
+
+    if (start < 0)
+        return false;
+
+    int pos = start + 7;
+
+    while (pos < line.length() && (line[pos] == ' ' || line[pos] == '\t'))
+        ++pos;
+
+    if (pos >= line.length() || line[pos] != '$')
+    {
+        line = line.substring (0, start) + line.substring (start + 7);
+        return false;
+    }
+
+    ++pos;
+    const int nameStart = pos;
+
+    while (pos < line.length())
+    {
+        const auto c = line[pos];
+        const bool valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                           || (c >= '0' && c <= '9') || c == '_';
+
+        if (! valid)
+            break;
+
+        ++pos;
+    }
+
+    const auto name = line.substring (nameStart, pos);
+
+    if (name.isEmpty())
+    {
+        line = line.substring (0, start) + line.substring (start + 7);
+        return false;
+    }
+
+    int valueEnd = line.length();
+    const auto rest = line.substring (pos);
+    const int nextInclude = rest.indexOfIgnoreCase ("#include");
+    const int nextDefine = rest.indexOfIgnoreCase ("#define");
+
+    if (nextInclude >= 0)
+        valueEnd = juce::jmin (valueEnd, pos + nextInclude);
+
+    if (nextDefine >= 0)
+        valueEnd = juce::jmin (valueEnd, pos + nextDefine);
+
+    auto value = line.substring (pos, valueEnd).trim();
+    const int comment = value.indexOf ("//");
+
+    if (comment >= 0)
+        value = value.substring (0, comment).trim();
+
+    if (value.length() >= 2 && value.startsWithChar ('"') && value.endsWithChar ('"'))
+        value = value.substring (1, value.length() - 1);
+
+    macros.values[name] = expandSfzMacros (value, macros);
+    line = line.substring (0, start) + line.substring (valueEnd);
+    return true;
+}
+
+bool preprocessSfzFile (const juce::File& file,
+                        const juce::File& root,
+                        SfzMacroTable& macros,
+                        juce::StringArray& includeStack,
+                        int depth,
+                        juce::String& out,
+                        juce::String& error)
+{
+    if (depth > 16)
+    {
+        error = "SFZ include depth exceeded at " + file.getFullPathName();
+        return false;
+    }
+
+    const auto path = file.getFullPathName();
+
+    if (includeStack.contains (path))
+    {
+        error = "SFZ include cycle at " + path;
+        return false;
+    }
+
+    if (! file.existsAsFile())
+    {
+        error = "Missing SFZ include: " + path;
+        return false;
+    }
+
+    const auto text = file.loadFileAsString();
+
+    if (text.isEmpty())
+        return true;
+
+    includeStack.add (path);
+
+    struct StackPop
+    {
+        juce::StringArray& stack;
+        juce::String value;
+        ~StackPop() { stack.removeString (value); }
+    } stackPop { includeStack, path };
+
+    juce::StringArray lines;
+    lines.addLines (text);
+
+    for (auto line : lines)
+    {
+        const int comment = line.indexOf ("//");
+
+        if (comment >= 0)
+            line = line.substring (0, comment);
+
+        juce::String built;
+        int guard = 0;
+
+        while (guard++ < 128)
+        {
+            const int definePos = line.indexOfIgnoreCase ("#define");
+            const int includePos = line.indexOfIgnoreCase ("#include");
+            int first = -1;
+            bool isInclude = false;
+
+            if (definePos >= 0 && includePos >= 0)
+            {
+                if (includePos < definePos)
+                {
+                    first = includePos;
+                    isInclude = true;
+                }
+                else
+                {
+                    first = definePos;
+                }
+            }
+            else if (definePos >= 0)
+            {
+                first = definePos;
+            }
+            else if (includePos >= 0)
+            {
+                first = includePos;
+                isInclude = true;
+            }
+
+            if (first < 0)
+            {
+                built << expandSfzMacros (line, macros);
+                break;
+            }
+
+            built << expandSfzMacros (line.substring (0, first), macros);
+
+            if (isInclude)
+            {
+                const int quote1 = line.indexOfChar (first + 8, '"');
+                const int quote2 = quote1 >= 0 ? line.indexOfChar (quote1 + 1, '"') : -1;
+
+                if (quote1 < 0 || quote2 < 0)
+                {
+                    error = "Malformed SFZ include in " + path;
+                    return false;
+                }
+
+                const auto includePath = expandSfzMacros (line.substring (quote1 + 1, quote2).trim(),
+                                                          macros);
+
+                if (includePath.isEmpty())
+                {
+                    error = "Empty SFZ include in " + path;
+                    return false;
+                }
+
+                juce::String included;
+
+                if (! preprocessSfzFile (root.getChildFile (includePath), root, macros,
+                                         includeStack, depth + 1, included, error))
+                    return false;
+
+                built << included;
+                line = line.substring (quote2 + 1);
+            }
+            else
+            {
+                line = line.substring (first);
+                consumeSfzDefine (line, macros);
+            }
+        }
+
+        out << built << "\n";
+    }
+
+    return true;
+}
+
 bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                                             std::shared_ptr<SfzBank>& outBank,
                                             juce::String& error,
@@ -436,7 +686,20 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         return false;
     }
 
-    const juce::String rawContent = sfzFile.loadFileAsString();
+    SfzMacroTable macros;
+    juce::StringArray includeStack;
+    juce::String preprocessed;
+    juce::String preprocessError;
+
+    if (! preprocessSfzFile (sfzFile, sfzFile.getParentDirectory(), macros,
+                             includeStack, 0, preprocessed, preprocessError))
+    {
+        error = preprocessError.isNotEmpty() ? preprocessError
+                                             : ("Could not preprocess SFZ: " + sfzFile.getFullPathName());
+        return false;
+    }
+
+    const juce::String rawContent = preprocessed;
     if (rawContent.isEmpty()) {
         error = "SFZ file is empty: " + sfzFile.getFullPathName();
         return false;

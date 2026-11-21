@@ -1588,9 +1588,24 @@ void MainComponent::applyLibraryPatch(int patchIndex)
 
 juce::File MainComponent::getContentRoot() const
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-        .getChildFile("Kantus")
-        .getChildFile("Content");
+    const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    const auto primary = documents.getChildFile("Kantus").getChildFile("Content");
+
+    if (primary.isDirectory())
+        return primary;
+
+    // Windows may redirect "Documents" to OneDrive while the content script and
+    // the user still use %USERPROFILE%\Documents. Keep the downloaded content
+    // visible in that case instead of silently scanning an empty known folder.
+    const auto legacy = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                            .getChildFile("Documents")
+                            .getChildFile("Kantus")
+                            .getChildFile("Content");
+
+    if (legacy.isDirectory())
+        return legacy;
+
+    return primary;
 }
 
 void MainComponent::rebuildLibraryRows()
@@ -1621,7 +1636,17 @@ void MainComponent::rebuildLibraryRows()
         libraryManifest.scanContentRoot(contentRoot);
         libraryManifest.saveToFile(manifestFile);
     } else if (!libraryManifest.loadFromFile(manifestFile)) {
+        libraryManifest = LibraryManifest{};
         libraryManifest.scanContentRoot(contentRoot);
+        libraryManifest.saveToFile(manifestFile);
+    } else {
+        // Pick up content downloaded after the first run. Ids are stable, so a
+        // rescan adds new items and leaves existing rows alone.
+        const auto before = static_cast<int>(libraryManifest.items().size());
+        const auto added = libraryManifest.scanContentRoot(contentRoot);
+
+        if (added > 0 || static_cast<int>(libraryManifest.items().size()) != before)
+            libraryManifest.saveToFile(manifestFile);
     }
 
     for (const auto& item : libraryManifest.items()) {
@@ -1713,6 +1738,21 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
             }
             if (starter == nullptr || !starter->loadSfzFile(file))
                 noteDialogRequest("library.sfzFailed." + row.manifestId);
+        } else if (ext == ".sf2") {
+            // The Library scans .sf2 content, but Kantus does not host a
+            // SoundFont player yet. Say so instead of doing nothing.
+            noteDialogRequest("library.sf2Unsupported." + row.manifestId);
+
+            if (!headlessDialogMode) {
+                juce::AlertWindow::showAsync(
+                    juce::MessageBoxOptions()
+                        .withIconType(juce::MessageBoxIconType::InfoIcon)
+                        .withTitle("SoundFont not supported")
+                        .withMessage("Kantus does not load .sf2 SoundFonts yet. "
+                                     "Use an SFZ instrument or insert a SoundFont player VST3.")
+                        .withButton("OK", 1),
+                    nullptr);
+            }
         } else if (ext == ".mid" || ext == ".midi") {
             juce::String error;
             if (!ExportController::importMidi(session.getEdit(), *track, file,

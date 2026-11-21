@@ -239,8 +239,8 @@ int runUxSelfTests(AudioSession& session,
         const int allLibraryPatches = view.getVisibleLibraryPatchCount();
         view.configureForScreenshotView("library-empty");
         const int emptyLibraryPatches = view.getVisibleLibraryPatchCount();
-        report("Library: the search filters five patches down to none",
-               allLibraryPatches == 5 && emptyLibraryPatches == 0);
+        report("Library: the search filters the built-in patches down to none",
+               allLibraryPatches >= 5 && emptyLibraryPatches == 0);
         view.configureForScreenshotView("library");
         view.configureForScreenshotView("arrange");
 

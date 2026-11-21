@@ -648,6 +648,42 @@ void runW0SelfTests(AudioSession& session,
     }
 
     //==============================================================================
+    // Item 4b: SFZ includes and $macros, as used by the Salamander and Splendid
+    // pianos. The main file has no <region> of its own; the regions and their
+    // sample paths come from included files and #define values.
+    {
+        auto* sfzTrack = controller.addAudioTrack("SFZ Include");
+        auto starterPtr = (sfzTrack != nullptr)
+                              ? host.insertBuiltInOnTrack(*sfzTrack, StarterInstrumentPlugin::xmlTypeName)
+                              : te::Plugin::Ptr{};
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(starterPtr.get());
+
+        const auto root = testRoot.getChildFile("SfzInclude");
+        root.createDirectory();
+        const auto samples = root.getChildFile("Samples");
+        samples.createDirectory();
+        const bool sampleOk = writeTestToneWav(samples.getChildFile("tone.wav"), 440.0f, 0.2);
+
+        root.getChildFile("macros.txt").replaceWithText("#define $VEL v1\n");
+        root.getChildFile("regions.txt").replaceWithText(
+            "<region> sample=$DIR/tone.$EXT pitch_keycenter=60 lokey=0 hikey=127\n");
+
+        const auto mainSfz = root.getChildFile("main.sfz");
+        mainSfz.replaceWithText(
+            "#define $EXT wav\n"
+            "#define $DIR Samples\n"
+            "<group> #include \"macros.txt\" lovel=1 hivel=127 #include \"regions.txt\"\n");
+
+        const bool loaded = sampleOk && starter != nullptr && starter->loadSfzFile(mainSfz);
+
+        check("Sfz_IncludesAndMacrosLoad",
+              loaded && starter != nullptr && starter->getSfzPath() == mainSfz.getFullPathName());
+
+        if (starterPtr != nullptr)
+            starterPtr->deleteFromParent();
+    }
+
+    //==============================================================================
     // Item 5: all velocity layers play, release triggers wait for note off, and
     // note-on uses the precomputed key table instead of scanning every region.
     {
