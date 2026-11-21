@@ -237,6 +237,12 @@ void LoopbackServer::setWriteGrant(bool granted) noexcept
     writeGrant.store(granted, std::memory_order_release);
 }
 
+void LoopbackServer::setDispatchTimeoutsForTests(int commandMs, int stopMs) noexcept
+{
+    commandTimeoutMs.store(commandMs, std::memory_order_release);
+    stopTimeoutMs.store(stopMs, std::memory_order_release);
+}
+
 juce::String LoopbackServer::getLastClientName() const
 {
     const juce::ScopedLock lock(clientLock);

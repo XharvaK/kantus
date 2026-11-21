@@ -51,6 +51,9 @@ public:
     bool hasWriteGrant() const noexcept { return writeGrant.load(std::memory_order_acquire); }
     void setWriteGrant(bool granted) noexcept;
 
+    /** Test hook: how long a socket thread waits for the message thread, in milliseconds. */
+    void setDispatchTimeoutsForTests(int commandMs, int stopMs) noexcept;
+
     /** Last client that identified itself over HTTP, or empty. */
     juce::String getLastClientName() const;
     int getConnectedClientCount() const noexcept;
@@ -116,6 +119,8 @@ private:
     juce::StreamingSocket listener;
     std::atomic<bool> writeGrant { false };
     std::atomic<bool> shuttingDown { false };
+    std::atomic<int> commandTimeoutMs { 15000 };
+    std::atomic<int> stopTimeoutMs { 2000 };
     std::atomic<int> boundPort { 0 };
     mutable juce::CriticalSection clientLock;
     juce::String lastClientName;
