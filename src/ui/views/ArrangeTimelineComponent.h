@@ -84,6 +84,9 @@ public:
                           int markerIndex,
                           int x,
                           bool beginTransaction = true);
+    /** Adds a warp marker at a canvas x. Returns its index, or -1. */
+    int addFlexMarkerAt(te::WaveAudioClip& clip, juce::Rectangle<int> clipRect, int x);
+    bool removeFlexMarker(te::WaveAudioClip& clip, int markerIndex);
 
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }

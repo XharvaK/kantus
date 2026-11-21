@@ -4403,6 +4403,22 @@ bool ArrangeTimelineComponent::moveFlexMarkerTo(te::WaveAudioClip& clip,
     return FlexController::moveMarker(clip, markerIndex, targetSeconds, beginTransaction);
 }
 
+int ArrangeTimelineComponent::addFlexMarkerAt(te::WaveAudioClip& clip,
+                                              juce::Rectangle<int> clipRect,
+                                              int x)
+{
+    const double sourceSeconds = getFlexMarkerSourceSecondsAt(clip, clipRect, x);
+    return FlexController::addMarker(clip, sourceSeconds, sourceSeconds);
+}
+
+bool ArrangeTimelineComponent::removeFlexMarker(te::WaveAudioClip& clip, int markerIndex)
+{
+    if (markerIndex < 0)
+        return false;
+
+    return FlexController::removeMarker(clip, markerIndex);
+}
+
 te::Clip* ArrangeTimelineComponent::findClipAt(juce::Point<int> pos,
                                                const DisplayRow& row,
                                                juce::Rectangle<int>& outClipRect) const
@@ -4778,6 +4794,38 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     setSingleClipSelection(clip->itemID);
                     repaint();
                 }
+
+                if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                    const int flexIndex = findFlexMarkerAt(*wave, clipRect, pos);
+                    if (flexIndex >= 0) {
+                        juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+                        const te::EditItemID clipId = clip->itemID;
+                        juce::PopupMenu markerMenu;
+                        markerMenu.addItem(1, "Remove Flex Marker");
+
+                        const auto screenPos = event.getScreenPosition();
+                        markerMenu.showMenuAsync(
+                            juce::PopupMenu::Options().withTargetScreenArea(
+                                { screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
+                            [safeThis, clipId, flexIndex](int result) {
+                                if (safeThis == nullptr || result != 1 || safeThis->edit == nullptr)
+                                    return;
+
+                                auto* target = dynamic_cast<te::WaveAudioClip*>(
+                                    te::findClipForID(*safeThis->edit, clipId));
+                                if (target == nullptr)
+                                    return;
+
+                                if (safeThis->removeFlexMarker(*target, flexIndex)) {
+                                    if (safeThis->onEditChanged)
+                                        safeThis->onEditChanged();
+                                    safeThis->repaint();
+                                }
+                            });
+                        return;
+                    }
+                }
+
                 showClipContextMenu(*clip, event.getScreenPosition());
                 return;
             }
@@ -5743,6 +5791,20 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     juce::Rectangle<int> clipRect;
     if (auto* clip = findClipAt(pos, *row, clipRect)) {
         setSingleClipSelection(clip->itemID);
+
+        // In Flex mode a double-click on the body adds a warp marker there.
+        if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+            wave != nullptr && FlexController::getMode(*wave) != FlexController::Mode::off) {
+            if (findFlexMarkerAt(*wave, clipRect, pos) < 0) {
+                if (addFlexMarkerAt(*wave, clipRect, pos.x) >= 0) {
+                    if (onEditChanged)
+                        onEditChanged();
+                    repaint();
+                }
+            }
+            return;
+        }
+
         if (onClipDoubleClicked)
             onClipDoubleClicked(clip);
         repaint();

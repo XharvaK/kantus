@@ -1295,6 +1295,32 @@ void runM2SelfTests(AudioSession& session,
                                      && std::abs(marker.warpSeconds - warpBefore) <= 0.02;
                 }
             }
+
+            // Double-click adds a marker; the marker menu removes it again.
+            bool addRemoveOk = false;
+            if (wave != nullptr && !clipRect.isEmpty()) {
+                const int beforeCount = static_cast<int>(FlexController::getMarkers(*wave).size());
+                const int addX = clipRect.getX() + clipRect.getWidth() / 4;
+                const double expected = timeline.getFlexMarkerSourceSecondsAt(*wave, clipRect, addX);
+                const int addedIndex = timeline.addFlexMarkerAt(*wave, clipRect, addX);
+
+                const auto withMarker = FlexController::getMarkers(*wave);
+                double actual = -1.0;
+                for (const auto& marker : withMarker)
+                    if (marker.index == addedIndex)
+                        actual = marker.sourceSeconds;
+
+                const bool inserted = addedIndex >= 0
+                                      && static_cast<int>(withMarker.size()) == beforeCount + 1
+                                      && std::abs(actual - expected) <= 0.05;
+
+                const bool removed = timeline.removeFlexMarker(*wave, addedIndex);
+                addRemoveOk = inserted && removed
+                              && static_cast<int>(FlexController::getMarkers(*wave).size())
+                                     == beforeCount;
+            }
+
+            check("Flex_ArrangeAddRemoveMarker", addRemoveOk);
         }
 
         check("Flex_ArrangeDragMovesMarker", dragOk);
