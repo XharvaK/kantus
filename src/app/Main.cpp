@@ -35,6 +35,7 @@
 #include "tests/AuditFixSelfTests.h"
 #include "tests/AuditLoopbackSelfTests.h"
 #include "tests/AuditTempoSelfTests.h"
+#include "tests/AuditBatchSelfTests.h"
 #include "tests/AuditRenderSelfTests.h"
 #include "tests/AuditAgentSelfTests.h"
 #include "tests/McpSelfTests.h"
@@ -988,6 +989,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 29. Code audit: tempo edits keep automation on the beat
     kantus::tests::runAuditTempoSelfTests(session, check);
+
+    // 31. Code audit: atomic batch.apply
+    kantus::tests::runAuditBatchSelfTests(session, check);
 
     // 32. Code audit: agent contract
     kantus::tests::runAuditAgentSelfTests(session, check);

@@ -344,6 +344,8 @@ target_sources(Kantus
         src/tests/AuditTempoSelfTests.cpp
         src/tests/AuditRenderSelfTests.h
         src/tests/AuditRenderSelfTests.cpp
+        src/tests/AuditBatchSelfTests.h
+        src/tests/AuditBatchSelfTests.cpp
         src/tests/AuditAgentSelfTests.h
         src/tests/AuditAgentSelfTests.cpp
         src/tests/McpSelfTests.h
