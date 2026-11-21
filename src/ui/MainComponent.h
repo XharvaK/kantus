@@ -31,6 +31,7 @@ class BounceDialog;
 class CommandPaletteOverlay;
 class LoopbackServer;
 class RegionInspectorComponent;
+class NoticeBanner;
 struct ExportSettings;
 struct ExportOutcome;
 
@@ -48,6 +49,7 @@ private:
 
 class MainComponent final : public juce::Component,
                             public juce::FileDragAndDropTarget,
+                            private juce::FocusChangeListener,
                             private juce::KeyListener,
                             private juce::Timer,
                             private AudioSession::Listener,
@@ -91,6 +93,14 @@ public:
     void popOutMixerWindow();
     void popOutPianoRollWindow();
     void openPluginEditor(te::Plugin& plugin);
+
+    /** Shows a non-blocking notice above the arrange area. The text is also kept for tests. */
+    void showNotice(const juce::String& message);
+    juce::String getLastNoticeForTest() const { return lastNoticeText; }
+    /** Builds a fresh shortcut sheet and returns how many command rows it lists. */
+    int getShortcutSheetRowCountForTest();
+    void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
+    juce::Slider& getMasterVolumeSliderForTest() noexcept { return masterVolumeSlider; }
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();
@@ -220,8 +230,12 @@ private:
     void updateWindowTitle();
     juce::String getProjectDisplayName() const;
     void showSaveFailure(const juce::File& target);
-    void noteDialogRequest(const juce::String& requestId);
+    void noteDialogRequest(const juce::String& requestId, const juce::String& noticeMessage = {});
     void performApplicationQuit();
+    void placeNoticeBanner();
+    void updateMasterVolumeTooltip();
+    bool isPianoRollEditFocused() const;
+    void globalFocusChanged(juce::Component* focusedComponent) override;
 
     void paintControlBar(juce::Graphics& g, juce::Rectangle<int> area);
     void paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area);
@@ -375,6 +389,11 @@ private:
     bool headlessDialogMode = false;
     bool surgeHintShown = false;
     juce::StringArray dialogRequests;
+    juce::String lastNoticeText;
+    std::unique_ptr<NoticeBanner> noticeBanner;
+    enum class EditorFocus { arrange, pianoRoll };
+    EditorFocus lastEditorFocus = EditorFocus::arrange;
+    bool masterVolumeGestureOpen = false;
     std::function<void()> applicationQuitAction;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

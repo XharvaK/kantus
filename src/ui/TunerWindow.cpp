@@ -7,6 +7,14 @@
 
 namespace kantus {
 
+namespace {
+
+// Within this many cents of the reference note the tuner reads "in tune" and
+// draws the needle green. One constant keeps the text and the colour in step.
+constexpr float kInTuneCents = 2.0f;
+
+} // namespace
+
 TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lookAndFeel)
     : tuner(tunerIn),
       laf(lookAndFeel)
@@ -20,7 +28,11 @@ TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lo
     referenceSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 20);
     referenceSlider.setTextValueSuffix(" Hz");
     referenceSlider.setTooltip("Reference pitch for A4");
-    referenceSlider.onValueChange = [this] { referenceHz = referenceSlider.getValue(); repaint(); };
+    referenceSlider.onValueChange = [this] {
+        referenceHz = referenceSlider.getValue();
+        updateNoteFromFrequency();
+        repaint();
+    };
     addAndMakeVisible(referenceSlider);
 
     startTimerHz(15);
@@ -35,6 +47,7 @@ void TunerComponent::setReferenceHz(double hz)
 {
     referenceHz = juce::jlimit(415.0, 466.0, hz);
     referenceSlider.setValue(referenceHz, juce::dontSendNotification);
+    updateNoteFromFrequency();
 }
 
 void TunerComponent::timerCallback()
@@ -42,15 +55,30 @@ void TunerComponent::timerCallback()
     const auto reading = tuner.getTunerReading();
     readingValid = reading.valid;
     frequencyHz = reading.freqHz;
-    midiNote = reading.midiNote;
-    centsOffset = reading.centsOffset;
+    updateNoteFromFrequency();
     repaint();
+}
+
+void TunerComponent::updateNoteFromFrequency()
+{
+    // The reading's own note is fixed to A4 = 440 Hz, so the note and cents are
+    // derived here from the detected frequency and the chosen A4 reference.
+    if (! readingValid || frequencyHz <= 0.0f || referenceHz <= 0.0)
+    {
+        midiNote = 69;
+        centsOffset = 0.0f;
+        return;
+    }
+
+    const double midiFloat = 69.0 + 12.0 * std::log2(static_cast<double>(frequencyHz) / referenceHz);
+    midiNote = juce::jlimit(0, 127, static_cast<int>(std::lround(midiFloat)));
+    centsOffset = static_cast<float>(juce::jlimit(-50.0, 50.0, (midiFloat - midiNote) * 100.0));
 }
 
 juce::String TunerComponent::noteNameForReading(int note, float cents) const
 {
     auto name = UtilityTunerPlugin::midiNoteToName(note);
-    if (std::abs(cents) < 1.0f)
+    if (std::abs(cents) < kInTuneCents)
         name << " in tune";
     else if (cents > 0.0f)
         name << " +" << juce::String(cents, 1) << " cents";
@@ -92,18 +120,12 @@ void TunerComponent::paint(juce::Graphics& g)
                    norma::core::border::width, norma::core::space::s6);
     }
 
-    const float cents = readingValid
-                            ? juce::jlimit(-50.0f, 50.0f,
-                                           static_cast<float>(1200.0
-                                                              * std::log2(frequencyHz
-                                                                          / (referenceHz
-                                                                             * std::pow(2.0, (midiNote - 69) / 12.0)))))
-                            : 0.0f;
+    const float cents = readingValid ? centsOffset : 0.0f;
     const float angle = juce::MathConstants<float>::halfPi * 0.55f * cents / 50.0f;
     const float needleX = centreX + std::sin(angle) * radius;
     const float needleY = centreY - std::cos(angle) * radius;
     g.setColour(NormaLookAndFeel::colour(readingValid
-                                             ? (std::abs(cents) < 5.0f ? d.meterSafe
+                                             ? (std::abs(cents) < kInTuneCents ? d.meterSafe
                                                                        : (std::abs(cents) < 20.0f
                                                                               ? d.meterWarn
                                                                               : d.meterClip))

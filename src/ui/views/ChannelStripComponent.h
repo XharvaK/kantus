@@ -25,13 +25,25 @@ class UtilityTunerPlugin;
  * Reusable Logic-style Channel Strip card for both the Inspector dual-strip
  * and the scrollable MixerViewComponent (plus pinned Stereo Out master strip).
  */
-class ChannelStripComponent final : public juce::Component {
+class ChannelStripComponent final : public juce::Component,
+                                   public juce::TooltipClient {
 public:
     enum class TrackKind {
         audio,
         midi,
         bus,
         master
+    };
+
+    /** Aux bus numbers run from 0 to kMaxAuxBusCount - 1 (the same limit ProjectController enforces). */
+    static constexpr int kMaxAuxBusCount = 32;
+
+    /** One row of an aux bus menu. A New Bus row has busIndex -1 and isNewBus set. */
+    struct AuxBusMenuEntry {
+        int busIndex = -1;
+        juce::String label;
+        bool isNewBus = false;
+        bool enabled = true;
     };
 
     ChannelStripComponent(te::Edit& edit,
@@ -53,6 +65,23 @@ public:
     void refreshFromTrack();
 
     static TrackKind classifyTrack(const te::AudioTrack& track);
+
+    /** Number of aux bus numbers claimed by any track in the edit. */
+    static int countAuxBusesInUse(te::Edit& edit);
+
+    /** Rows for the aux bus menus: buses 1 to 4 plus every bus in use, then a New Bus row. */
+    std::vector<AuxBusMenuEntry> getAuxBusMenuEntries() const;
+
+    /** Tooltip for the zone under the mouse, as the TooltipWindow asks for it. */
+    juce::String getTooltip() override;
+    /** Tooltip for the strip zone under a position in strip coordinates; empty outside known zones. */
+    juce::String getTooltipAt(juce::Point<int> position) const;
+
+    // Test hooks (used by UxAuditMixerSelfTests)
+    std::vector<te::Plugin*> collectInsertEffectsForTest() const { return collectInsertEffects(); }
+    juce::String getAuxSendLabelForTest() const { return getAuxSendLabel(); }
+    void insertQuickAddFxForTest(const juce::String& query) { insertQuickAddFx(query); }
+    juce::Rectangle<int> getMeterWellBoundsForTest() const noexcept { return layout.stereoMeterRect; }
 
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
@@ -150,6 +179,10 @@ private:
     std::vector<te::Plugin*> collectInsertEffects() const;
     te::AuxSendPlugin* findPrimaryAuxSend() const noexcept;
     bool isAuxSendPreFader(const te::AuxSendPlugin& send) const noexcept;
+    bool hasSafetyLimiter() const;
+    juce::String getFxSlotTooltip(int slotIdx) const;
+    juce::String getAuxBusLabel(int busIndex) const;
+    te::Plugin::Ptr insertPluginWithoutTransaction(const juce::ValueTree& state, int insertIndex);
 
     void attachLevelMeasurer();
     void detachLevelMeasurer();

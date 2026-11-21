@@ -26,6 +26,25 @@ CommandSpec makeCommand(const juce::String& id,
     return spec;
 }
 
+/** Appends a spec unless its id or one of its shortcuts is already in the catalog. */
+bool addUniqueCommand(std::vector<CommandSpec>& catalog, CommandSpec spec)
+{
+    for (const auto& existing : catalog) {
+        if (existing.id == spec.id)
+            return false;
+
+        for (const auto& candidate : spec.shortcuts) {
+            for (const auto& shortcut : existing.shortcuts) {
+                if (shortcut == candidate)
+                    return false;
+            }
+        }
+    }
+
+    catalog.push_back(std::move(spec));
+    return true;
+}
+
 } // namespace
 
 bool CommandRegistry::add(CommandSpec spec)
@@ -213,7 +232,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     std::vector<CommandSpec> catalog;
 
     auto add = [&catalog](CommandSpec spec) {
-        catalog.push_back(std::move(spec));
+        const bool added = addUniqueCommand(catalog, std::move(spec));
+        jassert(added); // A duplicate id or shortcut would silently drop a command in setupCommands.
+        juce::ignoreUnused(added);
     };
 
     // File
@@ -253,7 +274,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.edit.splitAtPlayhead", "Split at Playhead", "Edit",
                     "Split the selected regions at the playhead.", { ctrlKey('T') }));
     add(makeCommand("kantus.tool.menu", "Tool Menu", "Edit",
-                    "Choose the primary and secondary arrange tools. T opens the menu in the arrange view."));
+                    "Choose the primary and secondary arrange tools.", { key('T') }));
     add(makeCommand("kantus.edit.selectAll", "Select All", "Edit",
                     "Select every region on the tracks area.", { ctrlKey('A') }));
     add(makeCommand("kantus.edit.joinRegions", "Join Regions", "Edit",
@@ -352,7 +373,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.track.rename", "Rename Track", "Track",
                     "Rename the selected track inline in the track header."));
     add(makeCommand("kantus.track.toggleMute", "Mute Selected Track", "Track",
-                    "Mute or unmute the selected track."));
+                    "Mute or unmute the selected track.", { key('M') }));
     add(makeCommand("kantus.track.toggleSolo", "Solo Selected Track", "Track",
                     "Solo or unsolo the selected track.", { key('S') }));
     add(makeCommand("kantus.track.toggleArm", "Record Arm Selected Track", "Track",
@@ -431,9 +452,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.transport.panic", "Panic (All Notes Off)", "Record",
                     "Stop all sounding notes and clear stuck MIDI."));
     add(makeCommand("kantus.transport.setTempo", "Set Tempo...", "Record",
-                    "Edit the governing tempo at the playhead.", { key('T') }));
+                    "Edit the governing tempo at the playhead."));
     add(makeCommand("kantus.transport.setTimeSignature", "Time Signature...", "Record",
-                    "Edit the governing time signature at the playhead.", { key('M') }));
+                    "Edit the governing time signature at the playhead."));
     add(makeCommand("kantus.transport.typePosition", "Type Position...", "Record",
                     "Type a bar, beat, division and tick position in the LCD."));
     add(makeCommand("kantus.transport.addTempoChange", "Add Tempo Change at Playhead", "Record",

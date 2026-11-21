@@ -69,6 +69,8 @@ void MasteringWindow::apply()
 
     juce::String error;
     if (MasteringAssistant::applyPlan(session.getEdit(), session.getPluginHostManager(), plan, &error)) {
+        // refreshLabels() rewrites the status line, so the result text comes after it.
+        refreshLabels();
         status.setText("Applied. " + juce::String(plan.predictedLufs, 1) + " LUFS predicted.",
                        juce::dontSendNotification);
         if (onChanged)
@@ -82,11 +84,13 @@ void MasteringWindow::apply()
 void MasteringWindow::remove()
 {
     session.getEdit().getUndoManager().beginNewTransaction("Remove Mastering Assistant");
-    MasteringAssistant::removePlan(session.getEdit());
+    const bool removed = MasteringAssistant::removePlan(session.getEdit());
     plan = {};
-    applyButton.setEnabled(false);
-    status.setText("Mastering plugins and gain removed.", juce::dontSendNotification);
-    if (onChanged)
+    refreshLabels();
+    status.setText(removed ? "Mastering plugins and gain removed." : "Nothing to remove.",
+                   juce::dontSendNotification);
+
+    if (removed && onChanged)
         onChanged();
 }
 
@@ -111,6 +115,9 @@ void MasteringWindow::refreshLabels()
                                juce::dontSendNotification);
         status.setText("No AI, no cloud. Measurement plus rules.", juce::dontSendNotification);
     }
+
+    applyButton.setEnabled(plan.valid);
+    removeButton.setEnabled(MasteringAssistant::isApplied(session.getEdit()));
 }
 
 void MasteringWindow::paint(juce::Graphics& g)

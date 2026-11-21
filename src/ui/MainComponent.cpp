@@ -220,13 +220,107 @@ private:
     std::function<void()> onClose;
 };
 
-/** Read-only command and shortcut sheet built from the command registry. */
-class ShortcutSheetComponent final : public juce::Component {
+/** One line of the shortcut sheet: a category heading or a command with its keys. */
+struct ShortcutSheetRow {
+    bool isHeader = false;
+    bool isPlaceholder = false;
+    juce::String left;  // Category name or command label.
+    juce::String right; // Every shortcut of the command, joined with ", ".
+};
+
+/** Scrollable list of sheet rows. The owning sheet sets its width and rows. */
+class ShortcutSheetList final : public juce::Component {
+public:
+    explicit ShortcutSheetList(NormaLookAndFeel& lookAndFeel) : laf(lookAndFeel) {}
+
+    void setRows(std::vector<ShortcutSheetRow> newRows)
+    {
+        rows = std::move(newRows);
+        contentHeight = 0;
+        for (const auto& row : rows)
+            contentHeight += rowHeight(row);
+        repaint();
+    }
+
+    int getContentHeight() const noexcept { return contentHeight; }
+
+    int getCommandRowCount() const
+    {
+        return static_cast<int>(std::count_if(rows.begin(), rows.end(),
+                                              [](const ShortcutSheetRow& row) { return !row.isHeader; }));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        int y = 0;
+
+        for (const auto& row : rows) {
+            const juce::Rectangle<int> rowRect(0, y, getWidth(), rowHeight(row));
+            y += rowHeight(row);
+
+            if (row.isHeader) {
+                g.setColour(NormaLookAndFeel::colour(t.text_primary));
+                g.setFont(laf.makeFont(norma::core::text::strong));
+                g.drawText(row.left, rowRect, juce::Justification::centredLeft);
+                continue;
+            }
+
+            const auto keysFont = laf.makeFont(norma::core::text::label, true);
+            const int keysWidth = juce::jmin(getWidth() / 2,
+                                             juce::GlyphArrangement::getStringWidthInt(keysFont, row.right)
+                                                 + px(norma::core::space::s12));
+            auto labelArea = rowRect;
+            const auto keysArea = labelArea.removeFromRight(keysWidth);
+
+            g.setColour(NormaLookAndFeel::colour(row.isPlaceholder ? t.text_tertiary : t.text_secondary));
+            g.setFont(laf.makeFont(norma::core::text::label));
+            g.drawFittedText(row.left, labelArea.withTrimmedRight(px(norma::core::space::s12)),
+                             juce::Justification::centredLeft, 1);
+
+            g.setColour(NormaLookAndFeel::colour(row.isPlaceholder ? t.text_disabled : t.text_primary));
+            g.setFont(keysFont);
+            g.drawFittedText(row.right, keysArea.withTrimmedRight(px(norma::core::space::s6)),
+                             juce::Justification::centredRight, 1);
+        }
+    }
+
+private:
+    static int rowHeight(const ShortcutSheetRow& row) noexcept
+    {
+        return px(row.isHeader ? norma::core::space::s24 : norma::core::space::s20);
+    }
+
+    NormaLookAndFeel& laf;
+    std::vector<ShortcutSheetRow> rows;
+    int contentHeight = 0;
+};
+
+/** Searchable, scrollable command and shortcut sheet built from the command registry. */
+class ShortcutSheetComponent final : public juce::Component,
+                                     private juce::KeyListener {
 public:
     ShortcutSheetComponent(const commands::CommandRegistry& registry, NormaLookAndFeel& lookAndFeel)
-        : commandRegistry(registry), laf(lookAndFeel)
+        : commandRegistry(registry), laf(lookAndFeel), list(lookAndFeel)
     {
         setSize(px(norma::core::space::s48 * 16.0f), px(norma::core::space::s48 * 13.0f));
+
+        const auto& t = laf.theme();
+        searchBox.setFont(laf.makeFont(norma::core::text::body));
+        searchBox.setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+        searchBox.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        searchBox.setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+        searchBox.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.line_ring));
+        searchBox.setTextToShowWhenEmpty("Search commands", NormaLookAndFeel::colour(t.text_tertiary));
+        searchBox.onTextChange = [this] { rebuildRows(); };
+        searchBox.addKeyListener(this);
+        addAndMakeVisible(searchBox);
+
+        viewport.setViewedComponent(&list, false);
+        viewport.setScrollBarsShown(true, false);
+        addAndMakeVisible(viewport);
+
+        rebuildRows();
     }
 
     void paint(juce::Graphics& g) override
@@ -234,62 +328,121 @@ public:
         const auto& t = laf.theme();
         g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
 
-        auto area = getLocalBounds().reduced(px(norma::core::space::s20), px(norma::core::space::s16));
-        auto header = area.removeFromTop(px(norma::core::space::s32));
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::heading));
-        g.drawText("Keyboard Shortcuts", header, juce::Justification::centredLeft);
+        g.drawText("Keyboard Shortcuts", titleBounds, juce::Justification::centredLeft);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText("Every command is also available from the menu bar.",
-                   header, juce::Justification::centredRight);
+        g.drawText("Type to filter. Commands without a key run from the Command Palette (Ctrl+K).",
+                   hintBounds, juce::Justification::centredLeft);
 
-        area.removeFromTop(px(norma::core::space::s12));
         g.setColour(NormaLookAndFeel::colour(t.line_edge));
-        g.fillRect(area.getX(), area.getY(), area.getWidth(), px(norma::core::border::width));
-        area.removeFromTop(px(norma::core::space::s12));
-
-        const auto& all = commandRegistry.all();
-        const int rows = static_cast<int>(all.size());
-        const int rowH = px(norma::core::space::s20);
-        const int columnGap = px(norma::core::space::s24);
-        const int columnW = (area.getWidth() - columnGap) / 2;
-        const int rowsPerColumn = std::max(1, (area.getHeight() + rowH - 1) / rowH);
-
-        auto drawRow = [&](int rowIndex, int x, int y, int width) {
-            if (rowIndex < 0 || rowIndex >= rows)
-                return;
-            const auto& spec = all[static_cast<std::size_t>(rowIndex)];
-            const auto rowRect = juce::Rectangle<int>(x, y, width, rowH);
-            const bool isPlaceholder = spec.execute == nullptr;
-
-            g.setColour(NormaLookAndFeel::colour(isPlaceholder ? t.text_tertiary : t.text_secondary));
-            g.setFont(laf.makeFont(norma::core::text::label));
-            g.drawFittedText(spec.label,
-                             rowRect.withTrimmedRight(px(norma::core::space::s48)),
-                             juce::Justification::centredLeft, 1);
-
-            const auto shortcut = commandRegistry.shortcutText(spec.id);
-            g.setColour(NormaLookAndFeel::colour(isPlaceholder ? t.text_disabled : t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::label, true));
-            g.drawFittedText(shortcut,
-                             rowRect.withTrimmedLeft(width - px(norma::core::space::s48)).withTrimmedRight(px(norma::core::space::s6)),
-                             juce::Justification::centredRight, 1);
-        };
-
-        for (int i = 0; i < rows; ++i) {
-            const int column = i / rowsPerColumn;
-            const int row = i % rowsPerColumn;
-            if (column > 1)
-                break;
-            drawRow(i, area.getX() + column * (columnW + columnGap), area.getY() + row * rowH, columnW);
-        }
+        g.fillRect(separatorBounds);
     }
 
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s20), px(norma::core::space::s16));
+        titleBounds = area.removeFromTop(px(norma::core::space::s32));
+        hintBounds = area.removeFromTop(px(norma::core::space::s20));
+        area.removeFromTop(px(norma::core::space::s12));
+        searchBox.setBounds(area.removeFromTop(px(norma::core::size::controlMd)));
+        area.removeFromTop(px(norma::core::space::s12));
+        separatorBounds = area.removeFromTop(px(norma::core::border::width));
+        area.removeFromTop(px(norma::core::space::s12));
+        viewport.setBounds(area);
+        updateListLayout();
+    }
+
+    /** Puts the keyboard in the search field. */
+    void focusSearch() { searchBox.grabKeyboardFocus(); }
+
+    /** Number of command rows currently listed, for the self-tests. */
+    int getCommandRowCountForTest() const { return list.getCommandRowCount(); }
+
+    bool keyPressed(const juce::KeyPress& key) override { return closeOnEscape(key); }
+
 private:
+    bool keyPressed(const juce::KeyPress& key, juce::Component*) override { return closeOnEscape(key); }
+
+    bool closeOnEscape(const juce::KeyPress& key)
+    {
+        if (!(key == juce::KeyPress::escapeKey))
+            return false;
+
+        // Close after the key event returns: the window owns this sheet.
+        juce::Component::SafePointer<ShortcutSheetComponent> safeThis(this);
+        juce::MessageManager::callAsync([safeThis] {
+            if (safeThis == nullptr)
+                return;
+            if (auto* window = safeThis->findParentComponentOfClass<juce::DialogWindow>())
+                window->closeButtonPressed();
+        });
+        return true;
+    }
+
+    void updateListLayout()
+    {
+        list.setSize(viewport.getMaximumVisibleWidth(), list.getContentHeight());
+    }
+
+    void rebuildRows()
+    {
+        const auto filter = searchBox.getText().trim();
+        std::vector<ShortcutSheetRow> rows;
+
+        juce::StringArray categories;
+        for (const auto& spec : commandRegistry.all())
+            categories.addIfNotAlreadyThere(spec.category);
+
+        for (const auto& category : categories) {
+            std::vector<ShortcutSheetRow> commandRows;
+
+            for (const auto& spec : commandRegistry.all()) {
+                if (spec.category != category)
+                    continue;
+
+                juce::StringArray keys;
+                for (const auto& shortcut : spec.shortcuts)
+                    keys.add(commands::CommandRegistry::keyPressToText(shortcut));
+                const auto keysText = keys.joinIntoString(", ");
+
+                if (filter.isNotEmpty()
+                    && !spec.label.containsIgnoreCase(filter)
+                    && !category.containsIgnoreCase(filter)
+                    && !keysText.containsIgnoreCase(filter))
+                    continue;
+
+                ShortcutSheetRow row;
+                row.left = spec.label;
+                row.right = keysText;
+                row.isPlaceholder = spec.execute == nullptr;
+                commandRows.push_back(std::move(row));
+            }
+
+            if (commandRows.empty())
+                continue;
+
+            ShortcutSheetRow header;
+            header.isHeader = true;
+            header.left = category;
+            rows.push_back(std::move(header));
+            rows.insert(rows.end(), commandRows.begin(), commandRows.end());
+        }
+
+        list.setRows(std::move(rows));
+        updateListLayout();
+    }
+
     const commands::CommandRegistry& commandRegistry;
     NormaLookAndFeel& laf;
+    ShortcutSheetList list;
+    juce::TextEditor searchBox;
+    juce::Viewport viewport;
+    juce::Rectangle<int> titleBounds;
+    juce::Rectangle<int> hintBounds;
+    juce::Rectangle<int> separatorBounds;
 };
 
 /** Small About card. */
@@ -401,6 +554,86 @@ private:
 };
 
 } // namespace
+
+/** Non-blocking notice above the arrange area. Closes on Close, on a click or after a short timeout. */
+class NoticeBanner final : public juce::Component,
+                           private juce::Timer {
+public:
+    explicit NoticeBanner(NormaLookAndFeel& lookAndFeel) : laf(lookAndFeel)
+    {
+        closeBtn.setButtonText("Close");
+        closeBtn.setWantsKeyboardFocus(false);
+        closeBtn.setMouseClickGrabsKeyboardFocus(false);
+        closeBtn.onClick = [this] { dismiss(); };
+        addAndMakeVisible(closeBtn);
+        setWantsKeyboardFocus(false);
+        setVisible(false);
+    }
+
+    /** Shows the message, replacing any notice already on screen, and restarts the timeout. */
+    void show(const juce::String& newMessage)
+    {
+        message = newMessage;
+        setSize(preferredWidth(), px(norma::core::size::controlLg));
+        setVisible(true);
+        toFront(false);
+        startTimer(noticeTimeoutMs);
+        repaint();
+    }
+
+    void dismiss()
+    {
+        stopTimer();
+        setVisible(false);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        const auto box = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
+        const float radius = norma::core::radius::md;
+
+        g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+        g.fillRoundedRectangle(box, radius);
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(box, radius, norma::core::border::width);
+
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+        g.drawFittedText(message, textBounds(), juce::Justification::centredLeft, 1);
+    }
+
+    void resized() override
+    {
+        closeBtn.setBounds(getLocalBounds().reduced(px(norma::core::space::s4)).removeFromRight(buttonWidth()));
+    }
+
+    void mouseUp(const juce::MouseEvent&) override { dismiss(); }
+
+private:
+    static constexpr int noticeTimeoutMs = 6000;
+
+    int buttonWidth() const noexcept { return px(norma::core::space::s48 * 2.0f); }
+
+    int preferredWidth() const
+    {
+        const int pad = px(norma::core::space::s16);
+        const int maxWidth = px(norma::core::space::s48 * 14.0f);
+        const int textWidth = juce::GlyphArrangement::getStringWidthInt(laf.makeFont(norma::core::text::body), message);
+        return juce::jmin(maxWidth, pad + textWidth + pad + buttonWidth());
+    }
+
+    juce::Rectangle<int> textBounds() const
+    {
+        return getLocalBounds().withTrimmedRight(buttonWidth()).reduced(px(norma::core::space::s16), 0);
+    }
+
+    void timerCallback() override { dismiss(); }
+
+    NormaLookAndFeel& laf;
+    juce::TextButton closeBtn;
+    juce::String message;
+};
 
 class TunerDialogWindow final : public juce::DocumentWindow {
 public:
@@ -549,11 +782,15 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     session.setScreenshotProvider([this](const juce::File& file, int width, int height, float scale) {
         return renderToPng(file, width, height, scale);
     });
+    noticeBanner = std::make_unique<NoticeBanner>(laf);
+    addChildComponent(*noticeBanner);
+    juce::Desktop::getInstance().addFocusChangeListener(this);
     startTimerHz(30);
 }
 
 MainComponent::~MainComponent()
 {
+    juce::Desktop::getInstance().removeFocusChangeListener(this);
     session.setScreenshotProvider({});
     stopTimer();
     session.removeListener(this);
@@ -772,6 +1009,38 @@ void MainComponent::setupCommands()
     };
 
     auto selectedTrackEnabled = [this] { return getSelectedTrack() != nullptr; };
+    auto selectedTrackHasPlayerRegion = [this] {
+        auto* track = getSelectedTrack();
+        if (track == nullptr)
+            return false;
+
+        for (auto* clip : track->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                if (PlayerController::isPlayerRegion(*midi))
+                    return true;
+
+        return false;
+    };
+    auto unfrozenTrackSelected = [this] {
+        auto* track = getSelectedTrack();
+        return track != nullptr && !FreezeController::isFrozen(*track);
+    };
+    auto frozenTrackSelected = [this] {
+        auto* track = getSelectedTrack();
+        return track != nullptr && FreezeController::isFrozen(*track);
+    };
+    auto automationParameterActive = [this] {
+        auto* track = getSelectedTrack();
+        if (arrangeView == nullptr || track == nullptr)
+            return false;
+
+        AutomationController automation(session.getEdit());
+        return automation.getActiveAutomationParameter(*track).parameter != nullptr;
+    };
+    auto bothSnapshotsExist = [this] {
+        MixSnapshotController snapshots(session.getEdit());
+        return snapshots.has("A") && snapshots.has("B");
+    };
 
     // File
     bind("kantus.file.newProject", [this] { newProject(); });
@@ -846,6 +1115,20 @@ void MainComponent::setupCommands()
         return arrangeView != nullptr && arrangeView->hasSelectedClips();
     };
 
+    // The Edit menu acts on the editor that last had keyboard focus. With the
+    // piano roll focused, Cut, Copy, Paste, Delete, Select All, Repeat and Mute
+    // act on notes, and Join, Loop, Cycle to Selection, Duplicate, Split and
+    // Normalize are disabled.
+    auto notPianoRollEditing = [this] { return !isPianoRollEditFocused(); };
+    auto arrangeSelectionEnabled = [notPianoRollEditing, selectionEnabled] {
+        return notPianoRollEditing() && selectionEnabled();
+    };
+    auto cutCopyEnabled = [this, selectionEnabled] {
+        if (isPianoRollEditFocused())
+            return pianoRollView->hasNoteSelection();
+        return selectionEnabled();
+    };
+
     bind("kantus.edit.normalizeClip", [this] {
         if (arrangeView == nullptr)
             return;
@@ -857,31 +1140,104 @@ void MainComponent::setupCommands()
                 if (result.success)
                     refreshAfterCommand();
                 else
-                    noteDialogRequest("edit.normalizeFailed");
+                    noteDialogRequest("edit.normalizeFailed", "Could not normalize the region.");
 
                 break;
             }
         }
-    }, selectionEnabled);
+    }, arrangeSelectionEnabled);
 
-    bind("kantus.edit.cut", [this] { arrangeView->cutSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.edit.copy", [this] { arrangeView->copySelection(); }, selectionEnabled);
+    bind("kantus.edit.cut",
+         [this] {
+             if (isPianoRollEditFocused()) {
+                 pianoRollView->cutSelection();
+                 return;
+             }
+             arrangeView->cutSelection();
+             refreshAfterCommand();
+         },
+         cutCopyEnabled);
+    bind("kantus.edit.copy",
+         [this] {
+             if (isPianoRollEditFocused())
+                 pianoRollView->copySelection();
+             else
+                 arrangeView->copySelection();
+         },
+         cutCopyEnabled);
     bind("kantus.edit.paste",
-         [this] { arrangeView->pasteAtPlayhead(); refreshAfterCommand(); },
-         [this] { return arrangeView != nullptr && session.getProjectController().hasClipClipboard(); });
-    bind("kantus.edit.duplicate", [this] { arrangeView->duplicateSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.edit.delete", [this] { arrangeView->deleteSelection(); refreshAfterCommand(); }, selectionEnabled);
+         [this] {
+             if (isPianoRollEditFocused()) {
+                 pianoRollView->pasteAtPlayhead();
+                 return;
+             }
+             arrangeView->pasteAtPlayhead();
+             refreshAfterCommand();
+         },
+         [this] {
+             if (isPianoRollEditFocused())
+                 return pianoRollView->canPaste();
+             return arrangeView != nullptr && session.getProjectController().hasClipClipboard();
+         });
+    bind("kantus.edit.duplicate",
+         [this] { arrangeView->duplicateSelection(); refreshAfterCommand(); },
+         arrangeSelectionEnabled);
+    bind("kantus.edit.delete",
+         [this] {
+             if (isPianoRollEditFocused()) {
+                 pianoRollView->deleteSelection();
+                 return;
+             }
+             arrangeView->deleteSelection();
+             refreshAfterCommand();
+         },
+         cutCopyEnabled);
     bind("kantus.edit.splitAtPlayhead",
          [this] { arrangeView->splitAtPlayhead(); refreshAfterCommand(); },
-         [this] { return arrangeView != nullptr; });
+         [notPianoRollEditing, requireArrange] { return notPianoRollEditing() && requireArrange(); });
     bind("kantus.edit.selectAll",
-         [this] { arrangeView->selectAllClips(); },
-         [this] { return arrangeView != nullptr && !te::getAudioTracks(session.getEdit()).isEmpty(); });
-    bind("kantus.edit.joinRegions", [this] { arrangeView->joinSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.tool.menu", [this] { arrangeView->showToolMenu(false); });    bind("kantus.edit.repeatRegions", [this] { arrangeView->repeatSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.edit.toggleMuteRegions", [this] { arrangeView->toggleMuteSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.edit.toggleLoopRegions", [this] { arrangeView->toggleLoopSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.edit.cycleToSelection", [this] { arrangeView->setCycleToSelection(); refreshAfterCommand(); }, selectionEnabled);
+         [this] {
+             if (isPianoRollEditFocused()) {
+                 pianoRollView->selectAll();
+                 return;
+             }
+             arrangeView->selectAllClips();
+         },
+         [this] {
+             if (isPianoRollEditFocused())
+                 return pianoRollView->hasAnyNotes();
+             return arrangeView != nullptr && !te::getAudioTracks(session.getEdit()).isEmpty();
+         });
+    bind("kantus.edit.joinRegions",
+         [this] { arrangeView->joinSelection(); refreshAfterCommand(); },
+         arrangeSelectionEnabled);
+    bind("kantus.tool.menu", [this] { arrangeView->showToolMenu(false); }, requireArrange);
+    bind("kantus.edit.repeatRegions",
+         [this] {
+             if (isPianoRollEditFocused()) {
+                 pianoRollView->repeatSelection();
+                 return;
+             }
+             arrangeView->repeatSelection();
+             refreshAfterCommand();
+         },
+         cutCopyEnabled);
+    bind("kantus.edit.toggleMuteRegions",
+         [this] {
+             if (isPianoRollEditFocused()) {
+                 pianoRollView->toggleMuteSelection();
+                 return;
+             }
+             arrangeView->toggleMuteSelection();
+             refreshAfterCommand();
+         },
+         cutCopyEnabled);
+    bind("kantus.edit.toggleLoopRegions",
+         [this] { arrangeView->toggleLoopSelection(); refreshAfterCommand(); },
+         arrangeSelectionEnabled);
+    bind("kantus.edit.cycleToSelection",
+         [this] { arrangeView->setCycleToSelection(); refreshAfterCommand(); },
+         arrangeSelectionEnabled);
     bind("kantus.edit.quantize",
          [this] {
              if (pianoRollView != nullptr && showBottomPane && activeBottomTab == BottomTab::editor)
@@ -923,7 +1279,7 @@ void MainComponent::setupCommands()
             if (!surgeInserted) {
                 host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0);
                 if (!surgeHintShown) {
-                    noteDialogRequest("essentials.surge");
+                    noteDialogRequest("essentials.surge", "Surge XT is not installed, so the starter synth was used.");
                     surgeHintShown = true;
                 }
             }
@@ -952,6 +1308,9 @@ void MainComponent::setupCommands()
         auto* track = session.getProjectController().addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
         selectNewTrack(track);
         refreshAfterCommand();
+    }, [this] {
+        // Every aux bus number in use: the allocator would hand out a duplicate.
+        return ChannelStripComponent::countAuxBusesInUse(session.getEdit()) < ChannelStripComponent::kMaxAuxBusCount;
     });
     bind("kantus.player.insertDrummer", [this, selectNewTrack] {
         auto& edit = session.getEdit();
@@ -1014,7 +1373,7 @@ void MainComponent::setupCommands()
             }
         }
         refreshAfterCommand();
-    });
+    }, selectedTrackHasPlayerRegion);
     bind("kantus.player.convertToMidi", [this] {
         if (auto* track = getSelectedTrack()) {
             for (auto* clip : track->getClips()) {
@@ -1027,7 +1386,7 @@ void MainComponent::setupCommands()
             }
         }
         refreshAfterCommand();
-    });
+    }, selectedTrackHasPlayerRegion);
     bind("kantus.track.delete",
          [this] {
              if (auto* track = getSelectedTrack()) {
@@ -1115,7 +1474,9 @@ void MainComponent::setupCommands()
     bind("kantus.record.captureLastTake",
          [this] {
              CommandService service(session);
-             service.execute("record.captureLastTake", juce::var());
+             const auto result = service.execute("record.captureLastTake", juce::var());
+             if (result.status == "rejected")
+                 showNotice("There is no take to capture.");
              syncFromSession();
          });
     bind("kantus.transport.toggleCycle",
@@ -1431,7 +1792,7 @@ void MainComponent::setupCommands()
                     arrangeView->repaint();
             }
         }
-    }, requireArrange);
+    }, automationParameterActive);
     bind("kantus.automation.clear", [this] {
         if (auto* track = getSelectedTrack()) {
             AutomationController automation(session.getEdit());
@@ -1475,8 +1836,8 @@ void MainComponent::setupCommands()
         snapshots.toggleAb("A", "B", true);
         updateSnapshotPill();
         refreshAfterCommand();
-    });
-    bind("kantus.player.editDrummer", [this] { openDrummerEditor(); });
+    }, bothSnapshotsExist);
+    bind("kantus.player.editDrummer", [this] { openDrummerEditor(); }, selectedTrackHasPlayerRegion);
     bind("kantus.track.chordEditor", [this] { openChordEditor(); });
     bind("kantus.track.freeze", [this] {
         if (auto* track = getSelectedTrack()) {
@@ -1496,12 +1857,6 @@ void MainComponent::setupCommands()
             if (freezeController == nullptr)
                 freezeController = std::make_unique<FreezeController>(session.getEdit());
 
-            if (FreezeController::isFrozen(*track)) {
-                freezeController->unfreezeTrack(*track);
-                refreshAfterCommand();
-                return;
-            }
-
             juce::Component::SafePointer<MainComponent> safeThis(this);
             freezeController->freezeAsync(*track, true, false,
                                           [safeThis](bool, juce::String) {
@@ -1509,7 +1864,7 @@ void MainComponent::setupCommands()
                                                   safeThis->refreshAfterCommand();
                                           });
         }
-    });
+    }, unfrozenTrackSelected);
     bind("kantus.track.unfreeze", [this] {
         if (auto* track = getSelectedTrack()) {
             if (freezeController != nullptr && freezeController->isRunning()) {
@@ -1529,14 +1884,14 @@ void MainComponent::setupCommands()
             freezeController->unfreezeTrack(*track);
             refreshAfterCommand();
         }
-    });
+    }, frozenTrackSelected);
     bind("kantus.track.cancelFreeze", [this] {
         if (freezeController != nullptr && freezeController->isRunning()) {
             freezeController->cancelFreeze();
             refreshAfterCommand();
         }
-    });
-    bind("kantus.view.toggleTuner", [this] { toggleTuner(); });
+    }, [this] { return freezeController != nullptr && freezeController->isRunning(); });
+    bind("kantus.view.toggleTuner", [this] { toggleTuner(); }, selectedTrackEnabled);
     bind("kantus.help.essentials", [this] {
         if (essentialsWindow != nullptr) {
             essentialsWindow->toFront(true);
@@ -1661,7 +2016,14 @@ void MainComponent::showKeyboardShortcutsWindow()
     shortcutsWindow->centreAroundComponent(this, sheet->getWidth(), sheet->getHeight());
     shortcutsWindow->setResizable(true, true);
     shortcutsWindow->setVisible(true);
+    sheet->focusSearch();
     enableDarkTitleBarOnWindow(*shortcutsWindow);
+}
+
+int MainComponent::getShortcutSheetRowCountForTest()
+{
+    ShortcutSheetComponent sheet(commandRegistry, laf);
+    return sheet.getCommandRowCountForTest();
 }
 
 void MainComponent::showAboutWindow()
@@ -1854,11 +2216,25 @@ void MainComponent::setupControls()
     };
 
     masterVolumeSlider.setRange(0.0, 1.0, 0.001);
-    masterVolumeSlider.setDoubleClickReturnValue(true, 1.0);
-    masterVolumeSlider.setTooltip("Master volume");
+    masterVolumeSlider.setDoubleClickReturnValue(true, static_cast<double>(te::decibelsToVolumeFaderPosition(0.0f)));
     masterVolumeSlider.setWantsKeyboardFocus(true);
+    updateMasterVolumeTooltip();
+    masterVolumeSlider.onDragStart = [this] {
+        // One undo step for the whole drag.
+        session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
+        masterVolumeGestureOpen = true;
+    };
+    masterVolumeSlider.onValueChange = [this] {
+        if (masterVolumeGestureOpen) {
+            session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
+        } else {
+            // Keys and the wheel have no drag, so each change is its own undo step.
+            commandRegistry.invoke("kantus.mix.setMasterVolume");
+        }
+        updateMasterVolumeTooltip();
+    };
     masterVolumeSlider.onDragEnd = [this] {
-        commandRegistry.invoke("kantus.mix.setMasterVolume");
+        masterVolumeGestureOpen = false;
         syncFromSession();
     };
     addAndMakeVisible(masterVolumeSlider);
@@ -2371,7 +2747,8 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
             starter->setPreset(row.starterPreset);
         }
     } else if (row.missing) {
-        noteDialogRequest("library.missing." + row.manifestId);
+        noteDialogRequest("library.missing." + row.manifestId,
+                          "\"" + row.name + "\" is missing from disk.");
     } else {
         const juce::File file(row.filePath);
         const auto ext = file.getFileExtension().toLowerCase();
@@ -2383,7 +2760,8 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
                     starter = dynamic_cast<StarterInstrumentPlugin*>(p.get());
             }
             if (starter == nullptr || !starter->loadSfzFile(file))
-                noteDialogRequest("library.sfzFailed." + row.manifestId);
+                noteDialogRequest("library.sfzFailed." + row.manifestId,
+                                  "The SFZ instrument \"" + row.name + "\" could not be loaded.");
         } else if (ext == ".sf2") {
             auto* existing = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
             auto starter = existing != nullptr
@@ -2400,15 +2778,18 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
                                               session.getEdit().tempoSequence.toBeats(
                                                   session.getEdit().getTransport().getPosition()).inBeats(),
                                               &error))
-                noteDialogRequest("library.midiFailed." + row.manifestId);
+                noteDialogRequest("library.midiFailed." + row.manifestId,
+                                  "The MIDI file \"" + row.name + "\" could not be imported.");
         } else if (ext == ".wav" || ext == ".aiff" || ext == ".aif" || ext == ".flac"
                    || ext == ".mp3" || ext == ".ogg") {
             const double beat = session.getEdit().tempoSequence.toBeats(
                 session.getEdit().getTransport().getPosition()).inBeats();
             if (session.getProjectController().importAudioFile(*track, file, beat) == nullptr)
-                noteDialogRequest("library.audioFailed." + row.manifestId);
+                noteDialogRequest("library.audioFailed." + row.manifestId,
+                                  "The audio file \"" + row.name + "\" could not be imported.");
         } else if (row.pluginId.isNotEmpty()) {
-            noteDialogRequest("library.pluginRequired." + row.manifestId);
+            noteDialogRequest("library.pluginRequired." + row.manifestId,
+                              "\"" + row.name + "\" needs a plug-in that is not installed.");
         }
     }
 
@@ -2598,15 +2979,17 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
     }
 
     builtInPluginWindow.reset();
+    auto* shortcutListener = static_cast<juce::KeyListener*>(this);
     if (auto win = createBuiltInEditorWindow(plugin, laf, this, [this] {
             builtInPluginWindow.reset();
             syncFromSession();
-        })) {
+        }, shortcutListener)) {
         builtInPluginWindow = std::move(win);
         return;
     }
 
-    pluginEditorWindows.openPluginEditorWindow(plugin, laf);
+    if (!pluginEditorWindows.openPluginEditorWindow(plugin, laf, shortcutListener))
+        showNotice(plugin.getName() + " has no editor window.");
 }
 
 void MainComponent::openDrummerEditor()
@@ -3034,6 +3417,8 @@ void MainComponent::chooseAndOpenProject()
                 const auto recovery = SessionSafety::findRecovery(target);
                 if (recovery.isValid())
                     safeThis->promptForRecovery(recovery, nullptr);
+            } else {
+                safeThis->showNotice("Could not open " + target.getFileName() + ". The current project is still open.");
             }
         });
 }
@@ -3067,7 +3452,7 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
         .withButton("Recover", 1)
         .withButton("Discard", 2);
 
-    juce::AlertWindow::showAsync(options, [safeThis, info, afterChoice = std::move(afterChoice)](int result) {
+    juce::AlertWindow::showAsync(options, [safeThis, info, projectName, afterChoice = std::move(afterChoice)](int result) {
         if (safeThis == nullptr)
             return;
 
@@ -3080,6 +3465,8 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
                 safeThis->session.getSessionSafety().markEdited();
                 safeThis->refreshViewsAfterDocumentChange(true);
                 safeThis->updateWindowTitle();
+            } else {
+                safeThis->showNotice("Could not open " + projectName + ". The current project is still open.");
             }
         } else {
             if (info.autosaveFile.isDirectory())
@@ -3164,10 +3551,67 @@ void MainComponent::performApplicationQuit()
         app->quit();
 }
 
-void MainComponent::noteDialogRequest(const juce::String& requestId)
+void MainComponent::noteDialogRequest(const juce::String& requestId, const juce::String& noticeMessage)
 {
     if (!dialogRequests.contains(requestId))
         dialogRequests.add(requestId);
+
+    if (noticeMessage.isNotEmpty())
+        showNotice(noticeMessage);
+}
+
+void MainComponent::showNotice(const juce::String& message)
+{
+    lastNoticeText = message;
+
+    if (headlessDialogMode || noticeBanner == nullptr || message.isEmpty())
+        return;
+
+    noticeBanner->show(message);
+    placeNoticeBanner();
+}
+
+void MainComponent::placeNoticeBanner()
+{
+    if (noticeBanner == nullptr)
+        return;
+
+    const auto area = arrangeBounds.isEmpty() ? getLocalBounds() : arrangeBounds;
+    auto box = noticeBanner->getBounds();
+    box.setX(area.getCentreX() - box.getWidth() / 2);
+    box.setY(area.getBottom() - px(norma::core::space::s16) - box.getHeight());
+    noticeBanner->setBounds(box);
+    noticeBanner->toFront(false);
+}
+
+void MainComponent::updateMasterVolumeTooltip()
+{
+    const float db = te::volumeFaderPositionToDB(static_cast<float>(masterVolumeSlider.getValue()));
+    masterVolumeSlider.setTooltip("Master volume: " + juce::Decibels::toString(db, 1));
+}
+
+bool MainComponent::isPianoRollEditFocused() const
+{
+    return lastEditorFocus == EditorFocus::pianoRoll
+           && pianoRollView != nullptr
+           && showBottomPane
+           && activeBottomTab == BottomTab::editor;
+}
+
+void MainComponent::globalFocusChanged(juce::Component* focusedComponent)
+{
+    // Only the two arrange and piano roll editors change the Edit menu target.
+    // Focus on the menu bar or a button keeps the last editor.
+    if (focusedComponent == nullptr)
+        return;
+
+    if (pianoRollView != nullptr
+        && (focusedComponent == pianoRollView.get() || pianoRollView->isParentOf(focusedComponent))) {
+        lastEditorFocus = EditorFocus::pianoRoll;
+    } else if (arrangeView != nullptr
+               && (focusedComponent == arrangeView.get() || arrangeView->isParentOf(focusedComponent))) {
+        lastEditorFocus = EditorFocus::arrange;
+    }
 }
 
 void MainComponent::refreshViewsAfterDocumentChange(bool selectFirstTrack)
@@ -3422,6 +3866,7 @@ void MainComponent::syncFromSession()
     if (auto masterVol = session.getEdit().getMasterVolumePlugin()) {
         if (!masterVolumeSlider.isMouseButtonDown())
             masterVolumeSlider.setValue(masterVol->getSliderPos(), juce::dontSendNotification);
+        updateMasterVolumeTooltip();
     }
 
     const auto tracks = te::getAudioTracks(session.getEdit());
@@ -3472,6 +3917,9 @@ void MainComponent::cancelAndWaitForEditWork()
 {
     // Destroying the controller cancels its freeze worker and waits for it to exit.
     freezeController.reset();
+
+    // The Undo History window listens to the outgoing Edit's UndoManager; drop it before the swap.
+    undoHistoryWindow.reset();
 }
 
 void MainComponent::onEditReplaced(te::Edit&)
@@ -3804,14 +4252,18 @@ bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* origi
 
     // In a view, global and navigation commands go through the registry first.
     // Edit-category keys stay with the view so region and note editing keep
-    // their own context: Delete, Ctrl+C, L, U and the arrow keys.
+    // their own context: Delete, Ctrl+C, L, U and the arrow keys. Undo and Redo
+    // always go through the registry, which refreshes every view, including a
+    // piano roll or mixer popped out into its own window.
     const bool viewContext = dynamic_cast<ArrangeTimelineComponent*>(originatingComponent) != nullptr
                              || dynamic_cast<PianoRollComponent*>(originatingComponent) != nullptr
                              || dynamic_cast<MixerViewComponent*>(originatingComponent) != nullptr
                              || dynamic_cast<ChannelStripComponent*>(originatingComponent) != nullptr;
     if (viewContext) {
         const bool handled = commandRegistry.handleKeyPress(
-            key, true, [](const commands::CommandSpec& spec) { return spec.category != "Edit"; });
+            key, true, [](const commands::CommandSpec& spec) {
+                return spec.category != "Edit" || spec.id == "kantus.edit.undo" || spec.id == "kantus.edit.redo";
+            });
         if (handled)
             return true;
     }
@@ -4198,6 +4650,8 @@ void MainComponent::resized()
     } else {
         inlineEqOverlayFrameBounds = {};
     }
+
+    placeNoticeBanner();
 
     if (settingsPreview != nullptr) {
         const int panelW = std::min(px(norma::core::space::s48 * 12.0f), arrangeBounds.getWidth() - gap12 * 2);

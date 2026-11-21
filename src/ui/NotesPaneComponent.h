@@ -24,12 +24,13 @@ namespace te = tracktion;
     and an arrange selection.
 */
 class NotesPaneComponent final : public juce::Component,
-                                 private juce::ListBoxModel {
+                                 private juce::ListBoxModel,
+                                 private juce::KeyListener {
 public:
     enum class Filter { open, resolved, all };
 
     NotesPaneComponent(te::Edit& edit, NormaLookAndFeel& lookAndFeel);
-    ~NotesPaneComponent() override = default;
+    ~NotesPaneComponent() override;
 
     void setEdit(te::Edit& newEdit);
     /** Empty means the project bundle or the single edit sibling file. */
@@ -49,6 +50,10 @@ public:
     bool selectRowForTest(int row);
     bool addComment(const juce::String& body);
     bool replySelected(const juce::String& body);
+    /** Replies to the selected note with the composer text, then clears the composer. */
+    bool replyFromComposer();
+    juce::String getComposerText() const { return composer.getText(); }
+    void setComposerTextForTest(const juce::String& text) { composer.setText(text, true); }
     bool resolveSelected();
     bool reopenSelected();
     bool deleteSelected();
@@ -72,6 +77,7 @@ private:
                           bool rowIsSelected) override;
     void selectedRowsChanged(int lastRowSelected) override;
     void returnKeyPressed(int lastRowSelected) override;
+    bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
 
     juce::String filterName() const;
     int indexOfComment(const juce::String& id) const;

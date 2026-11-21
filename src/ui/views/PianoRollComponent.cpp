@@ -166,7 +166,7 @@ void PianoRollComponent::setupToolbarControls()
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
     dockMixerTabBtn.setWantsKeyboardFocus(true);
-    dockMixerTabBtn.setTooltip("Switch to Mixer Console (X)");
+    dockMixerTabBtn.setTooltip("Show the Mixer (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     dockMixerTabBtn.onClick = [this] {
         if (switchToMixerCallback)
@@ -177,7 +177,7 @@ void PianoRollComponent::setupToolbarControls()
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
     dockPianoRollTabBtn.setWantsKeyboardFocus(true);
-    dockPianoRollTabBtn.setTooltip("Piano Roll Editor (P)");
+    dockPianoRollTabBtn.setTooltip("Piano Roll (E)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addChildComponent(dockPianoRollTabBtn);
 
@@ -193,7 +193,7 @@ void PianoRollComponent::setupToolbarControls()
     gridCombo.onChange = [this] { repaint(); };
     addAndMakeVisible(gridCombo);
 
-    quantizeBtn.setTooltip("Quantize selected notes to grid (Q)");
+    quantizeBtn.setTooltip("Quantize the selected notes, or every note in the region when none are selected (Q)");
     quantizeBtn.setWantsKeyboardFocus(true);
     quantizeBtn.onClick = [this] { quantizeSelection(); };
     addAndMakeVisible(quantizeBtn);
@@ -773,6 +773,38 @@ void PianoRollComponent::cutSelection()
 {
     copySelection();
     deleteSelectedNotes();
+}
+
+bool PianoRollComponent::hasNoteSelection() const
+{
+    auto* clip = targetClip.get();
+    if (clip == nullptr || !clip->hasValidSequence())
+        return false;
+
+    auto& seq = clip->getSequence();
+    for (const auto& st : selectedNoteStates) {
+        if (st.isValid() && seq.getNoteFor(st) != nullptr)
+            return true;
+    }
+    return false;
+}
+
+bool PianoRollComponent::hasAnyNotes() const
+{
+    auto* clip = targetClip.get();
+    return clip != nullptr && clip->hasValidSequence() && !clip->getSequence().getNotes().isEmpty();
+}
+
+bool PianoRollComponent::canPaste() const
+{
+    // Mirrors pasteAtPlayhead(): the shared clipboard wins when it holds notes, else the local one.
+    return (projectController != nullptr && projectController->hasMidiNoteClipboard())
+           || !localNoteClipboard.empty();
+}
+
+juce::Point<float> PianoRollComponent::noteCentreForTest(const te::MidiNote& note) const
+{
+    return getNoteRect(note).getCentre();
 }
 
 void PianoRollComponent::pasteAtPlayhead()
@@ -2141,6 +2173,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     lastDragPos = pos;
     dragMode = DragMode::none;
     dragMutatedNotes = false;
+    dragDuplicatedNotes = false;
 
     // 1. Beat Ruler -> scrub playhead
     if (rulerBounds.toFloat().contains(pos)) {
@@ -2168,6 +2201,17 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
         edit->getUndoManager().beginNewTransaction("Edit MIDI Velocity");
         dragMode = DragMode::velocityEdit;
 
+        dragSnapshots.clear();
+        for (const auto* n : clip->getSequence().getNotes()) {
+            if (n != nullptr)
+                dragSnapshots.push_back({ n->state,
+                                          n->getStartBeat().inBeats(),
+                                          n->getLengthBeats().inBeats(),
+                                          n->getNoteNumber(),
+                                          n->getVelocity(),
+                                          n->isMute() });
+        }
+
         // If notes are selected and click is near a selected note stem, restrict sweep to selected notes
         velocityDragRespectsSelection = false;
         if (!selectedNoteStates.empty()) {
@@ -2192,6 +2236,16 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
 
     bool hitRightEdge = false;
     auto* hitNote = hitTestNote(pos, hitRightEdge);
+
+    if (event.mods.isPopupMenu()) {
+        if (hitNote != nullptr && !isNoteSelected(hitNote->state)) {
+            clearSelection();
+            addToSelection(hitNote->state);
+            repaint();
+        }
+        showNoteContextMenu(pos);
+        return;
+    }
 
     // Ctrl+Click on empty grid acts as Logic Pencil secondary tool to create note
     if (hitNote == nullptr && event.mods.isCommandDown()) {
@@ -2239,6 +2293,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
                     }
                 }
 
+                gestureStartSelection = selectedNoteStates;
                 clearSelection();
                 for (const auto& snap : origSnaps) {
                     if (auto* dup = seq.addNote(snap.pitch,
@@ -2261,6 +2316,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
                     }
                 }
                 dragMutatedNotes = true;
+                dragDuplicatedNotes = true;
             } else {
                 for (const auto& st : selectedNoteStates) {
                     if (const auto* n = seq.getNoteFor(st)) {
@@ -2296,6 +2352,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     // Empty grid click without Ctrl -> rubber-band marquee selection
     dragMode = DragMode::marquee;
     marqueeRect = { pos.x, pos.y, 0.0f, 0.0f };
+    gestureStartSelection = selectedNoteStates;
     if (event.mods.isShiftDown()) {
         marqueeInitialSelection = selectedNoteStates;
     } else {
@@ -2303,6 +2360,99 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
         clearSelection();
     }
     repaint();
+}
+
+void PianoRollComponent::showNoteContextMenu(juce::Point<float> pos)
+{
+    juce::PopupMenu menu;
+    menu.addItem(1, "Cut", hasNoteSelection());
+    menu.addItem(2, "Copy", hasNoteSelection());
+    menu.addItem(3, "Paste", canPaste());
+    menu.addItem(4, "Delete", hasNoteSelection());
+    menu.addSeparator();
+    menu.addItem(5, "Select All", hasAnyNotes());
+    menu.addSeparator();
+    menu.addItem(6, "Quantize", hasAnyNotes());
+    menu.addItem(7, "Mute", hasNoteSelection());
+
+    const auto screenPos = localPointToGlobal(pos.roundToInt());
+    juce::Component::SafePointer<PianoRollComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(
+                           juce::Rectangle<int>(screenPos.x, screenPos.y, 1, 1)),
+                       [safeThis](int result) {
+        if (safeThis == nullptr)
+            return;
+
+        switch (result) {
+            case 1: safeThis->cutSelection(); break;
+            case 2: safeThis->copySelection(); break;
+            case 3: safeThis->pasteAtPlayhead(); break;
+            case 4: safeThis->deleteSelectedNotes(); break;
+            case 5: safeThis->selectAllNotes(); break;
+            case 6: safeThis->quantizeSelection(); break;
+            case 7: safeThis->toggleMuteSelection(); break;
+            default: break;
+        }
+    });
+}
+
+void PianoRollComponent::cancelNoteGesture()
+{
+    auto* clip = targetClip.get();
+    const bool restoresNotes = dragMode == DragMode::moveNotes
+                               || dragMode == DragMode::resizeNotes
+                               || dragMode == DragMode::velocityEdit;
+
+    if (restoresNotes && edit != nullptr && clip != nullptr && clip->hasValidSequence()) {
+        auto& seq = clip->getSequence();
+        auto& um = edit->getUndoManager();
+        const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+
+        for (const auto& snap : dragSnapshots) {
+            auto* note = seq.getNoteFor(snap.state);
+            if (note == nullptr)
+                continue;
+
+            if (dragDuplicatedNotes) {
+                seq.removeNote(*note, &um);
+            } else if (dragMode == DragMode::velocityEdit) {
+                if (note->getVelocity() != snap.velocity)
+                    note->setVelocity(snap.velocity, &um);
+            } else {
+                note->setStartAndLength(te::BeatPosition::fromBeats(snap.startBeat),
+                                        te::BeatDuration::fromBeats(snap.lengthBeats),
+                                        &um);
+                note->setNoteNumber(snap.pitch, &um);
+            }
+        }
+    }
+
+    if (dragMode == DragMode::marquee || dragDuplicatedNotes)
+        selectedNoteStates = gestureStartSelection;
+
+    const bool mutated = dragMutatedNotes;
+
+    if (lastPreviewPitch >= 0) {
+        sendPreviewNote(lastPreviewPitch, 0);
+        lastPreviewPitch = -1;
+    }
+
+    dragMode = DragMode::none;
+    dragMutatedNotes = false;
+    dragDuplicatedNotes = false;
+    dragSnapshots.clear();
+    gestureStartSelection.clear();
+    marqueeInitialSelection.clear();
+    marqueeRect = {};
+    activeVelocityReadout = -1;
+    velocityDragRespectsSelection = false;
+
+    pruneSelection();
+    updateScrollBars();
+    repaint();
+
+    if (mutated)
+        notifyNotesChanged();
 }
 
 void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
@@ -2569,6 +2719,19 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
     const auto mods = key.getModifiers();
     const int code = key.getKeyCode();
 
+    if (key == juce::KeyPress::escapeKey) {
+        if (dragMode != DragMode::none) {
+            cancelNoteGesture();
+            return true;
+        }
+        if (!selectedNoteStates.empty()) {
+            clearSelection();
+            repaint();
+            return true;
+        }
+        return false;
+    }
+
     if (mods.isCommandDown()) {
         if (code == 'A' || code == 'a') {
             selectAll();
@@ -2614,25 +2777,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
             popOutCallback();
             return true;
         }
-        if (code == 'Z' || code == 'z') {
-            if (edit != nullptr) {
-                if (mods.isShiftDown())
-                    edit->getUndoManager().redo();
-                else
-                    edit->getUndoManager().undo();
-                refreshFromClip();
-                notifyNotesChanged();
-            }
-            return true;
-        }
-        if (code == 'Y' || code == 'y') {
-            if (edit != nullptr) {
-                edit->getUndoManager().redo();
-                refreshFromClip();
-                notifyNotesChanged();
-            }
-            return true;
-        }
+        // Undo and Redo are left to the app command registry, which refreshes every view.
         return false;
     }
 

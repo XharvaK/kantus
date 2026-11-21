@@ -22,6 +22,7 @@ public:
 
 private:
     void timerCallback() override;
+    void updateNoteFromFrequency();
     juce::String noteNameForReading(int midiNote, float cents) const;
 
     UtilityTunerPlugin& tuner;

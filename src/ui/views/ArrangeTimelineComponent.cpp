@@ -1,4 +1,5 @@
 #include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/ChannelStripComponent.h"
 
 #include "engine/ChordController.h"
 #include "engine/AutomationController.h"
@@ -10,6 +11,7 @@
 #include "engine/PunchController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <array>
@@ -315,14 +317,14 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     snapDivisionBeats = snapDivisionBeatLength(snapDivision, pixelsPerBeat);
 
     primaryToolBtn = std::make_unique<VectorIconButton>("Primary Tool", iconForArrangeTool(primaryTool), laf);
-    primaryToolBtn->setTooltip("Primary Tool: " + arrangeToolToString(primaryTool)
+    primaryToolBtn->setTooltip("Primary Tool: " + toolDisplayName(primaryTool)
                                + " (T opens the tool menu)");
     primaryToolBtn->setWantsKeyboardFocus(true);
     primaryToolBtn->onClick = [this] { showToolMenu(false); };
     addAndMakeVisible(*primaryToolBtn);
 
     secondaryToolBtn = std::make_unique<VectorIconButton>("Secondary Tool", iconForArrangeTool(secondaryTool), laf);
-    secondaryToolBtn->setTooltip("Secondary Tool: " + arrangeToolToString(secondaryTool)
+    secondaryToolBtn->setTooltip("Secondary Tool: " + toolDisplayName(secondaryTool)
                                  + " (Cmd or Ctrl click)");
     secondaryToolBtn->setWantsKeyboardFocus(true);
     secondaryToolBtn->onClick = [this] { showToolMenu(true); };
@@ -545,7 +547,7 @@ void ArrangeTimelineComponent::setPrimaryTool(PrimaryTool tool)
 
     if (primaryToolBtn != nullptr) {
         primaryToolBtn->setIcon(iconForArrangeTool(tool));
-        primaryToolBtn->setTooltip("Primary Tool: " + arrangeToolToString(tool)
+        primaryToolBtn->setTooltip("Primary Tool: " + toolDisplayName(tool)
                                    + " (T opens the tool menu)");
     }
 
@@ -570,7 +572,7 @@ void ArrangeTimelineComponent::setSecondaryTool(SecondaryTool tool)
 
     if (secondaryToolBtn != nullptr) {
         secondaryToolBtn->setIcon(iconForArrangeTool(tool));
-        secondaryToolBtn->setTooltip("Secondary Tool: " + arrangeToolToString(tool)
+        secondaryToolBtn->setTooltip("Secondary Tool: " + toolDisplayName(tool)
                                      + " (Cmd or Ctrl click)");
     }
 
@@ -597,9 +599,12 @@ void ArrangeTimelineComponent::showToolMenu(bool secondary)
     const auto names = arrangeToolNames();
     juce::PopupMenu menu;
 
-    for (int i = 0; i < names.size(); ++i)
-        menu.addItem(i + 1, juce::String(i + 1) + "  " + names[i], true,
+    for (int i = 0; i < names.size(); ++i) {
+        const auto tool = arrangeToolFromString(names[i]);
+        const juce::String label = tool.has_value() ? toolDisplayName(*tool) : names[i];
+        menu.addItem(i + 1, juce::String(i + 1) + "  " + label, true,
                      names[i] == arrangeToolToString(current));
+    }
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     auto options = juce::PopupMenu::Options();
@@ -746,6 +751,7 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
                 return false;
 
             selectedClipIds.clear();
+            clearMarkerSelection();
             selectedClipIds.push_back(partner->itemID);
             selectedClipIds.push_back(clip->itemID);
             joinSelection();
@@ -849,6 +855,197 @@ bool ArrangeTimelineComponent::dragFadeForTest(te::Clip& clip,
     return true;
 }
 
+bool ArrangeTimelineComponent::dragClipForTest(te::Clip& clip, double newStartBeat)
+{
+    auto* track = clip.getClipTrack();
+
+    if (edit == nullptr || track == nullptr)
+        return false;
+
+    edit->getUndoManager().beginNewTransaction("Move Clips");
+    clip.setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, newStartBeat))),
+                  false, true);
+    applyDragModeAfterMove(clip.itemID, track);
+
+    if (onEditChanged)
+        onEditChanged();
+
+    repaint();
+    return true;
+}
+
+bool ArrangeTimelineComponent::removeAutomationPointAtForTest(te::Track& track, double beat, float normalizedValue)
+{
+    if (edit == nullptr)
+        return false;
+
+    const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(track);
+
+    if (activeRef.parameter == nullptr)
+        return false;
+
+    for (const auto& row : displayRows) {
+        if (row.trackId != track.itemID || row.kind == RowKind::takeLane)
+            continue;
+
+        const int scrollY = px(static_cast<float>(verticalScrollPx));
+        const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
+                                                   timelineBounds.getY() + row.yTop - scrollY,
+                                                   timelineBounds.getWidth(),
+                                                   row.height);
+        const juce::Point<int> pos(juce::roundToInt(beatToX(beat)),
+                                   juce::roundToInt(normalizedAutomationToY(normalizedValue, laneRect)));
+
+        if (!removeAutomationPointAt(track, *activeRef.parameter, laneRect, pos))
+            return false;
+
+        if (onEditChanged)
+            onEditChanged();
+
+        repaint();
+        return true;
+    }
+
+    return false;
+}
+
+void ArrangeTimelineComponent::setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat)
+{
+    hasMarqueeRange = true;
+    marqueeTrackId = trackId;
+    marqueeStartBeat = std::min(startBeat, endBeat);
+    marqueeEndBeat = std::max(startBeat, endBeat);
+    repaint();
+}
+
+void ArrangeTimelineComponent::applyDragModeAfterMove(te::EditItemID clipId, te::Track* originalTrack)
+{
+    if (edit == nullptr || controller == nullptr
+        || controller->getDragModePolicy() == DragModePolicy::overlap)
+        return;
+
+    auto* clip = te::findClipForID(*edit, clipId);
+
+    // Policy edits only fit a region that stayed on its track.
+    if (clip == nullptr || originalTrack == nullptr || clip->getClipTrack() != originalTrack)
+        return;
+
+    const double startBeat = edit->tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+
+    // moveClipByPolicy opens its own transaction unless a batch is active, so this keeps the move's step.
+    undo::BatchScope batch;
+    controller->moveClipByPolicy(*clip, startBeat);
+}
+
+bool ArrangeTimelineComponent::findRegionAutomationPointAt(te::Track& track,
+                                                           const te::AutomatableParameter& parameter,
+                                                           juce::Rectangle<int> laneRect,
+                                                           juce::Point<int> pos,
+                                                           te::Clip*& clipOut,
+                                                           int& indexOut) const
+{
+    auto* clipOwner = dynamic_cast<te::ClipOwner*>(&track);
+
+    if (edit == nullptr || clipOwner == nullptr)
+        return false;
+
+    const float hitR = kHandleZone + kSpace2;
+
+    for (auto* clip : clipOwner->getClips()) {
+        if (clip == nullptr)
+            continue;
+
+        const auto points = AutomationController::getRegionPoints(*clip, parameter.paramID);
+        const double clipStart = te::toBeats(clip->getPosition().getStart(), edit->tempoSequence).inBeats();
+        int index = 0;
+
+        for (const auto& point : points) {
+            const float dx = static_cast<float>(pos.x) - beatToX(clipStart + point.beat);
+            const float dy = static_cast<float>(pos.y) - normalizedAutomationToY(point.value, laneRect);
+
+            if (dx * dx + dy * dy <= hitR * hitR) {
+                clipOut = clip;
+                indexOut = index;
+                return true;
+            }
+
+            ++index;
+        }
+    }
+
+    return false;
+}
+
+bool ArrangeTimelineComponent::isAutomationPointAt(te::Track& track,
+                                                   te::AutomatableParameter& parameter,
+                                                   juce::Rectangle<int> laneRect,
+                                                   juce::Point<int> pos) const
+{
+    if (automationScope == AutomationScope::region) {
+        te::Clip* clip = nullptr;
+        int index = -1;
+        return findRegionAutomationPointAt(track, parameter, laneRect, pos, clip, index);
+    }
+
+    return hitTestAutomationPoint(parameter.getCurve(), parameter, laneRect, pos) >= 0;
+}
+
+bool ArrangeTimelineComponent::removeAutomationPointAt(te::Track& track,
+                                                       te::AutomatableParameter& parameter,
+                                                       juce::Rectangle<int> laneRect,
+                                                       juce::Point<int> pos)
+{
+    if (edit == nullptr)
+        return false;
+
+    if (automationScope == AutomationScope::region) {
+        te::Clip* clip = nullptr;
+        int index = -1;
+
+        if (!findRegionAutomationPointAt(track, parameter, laneRect, pos, clip, index))
+            return false;
+
+        auto points = AutomationController::getRegionPoints(*clip, parameter.paramID);
+        points.erase(points.begin() + index);
+        return AutomationController::setRegionPoints(*clip, parameter.paramID, points,
+                                                     "Remove Automation Point");
+    }
+
+    auto& curve = parameter.getCurve();
+    const int hitPt = hitTestAutomationPoint(curve, parameter, laneRect, pos);
+
+    if (hitPt < 0)
+        return false;
+
+    edit->getUndoManager().beginNewTransaction("Remove Automation Point");
+    curve.removePoint(hitPt, &edit->getUndoManager());
+    parameter.curveHasChanged();
+    return true;
+}
+
+void ArrangeTimelineComponent::addRegionAutomationPoint(te::Clip& clip,
+                                                        te::AutomatableParameter& parameter,
+                                                        double absoluteBeat,
+                                                        float normalizedValue)
+{
+    const double clipStart = te::toBeats(clip.getPosition().getStart(), edit->tempoSequence).inBeats();
+    const double relativeBeat = std::clamp(absoluteBeat - clipStart, 0.0, clip.getLengthInBeats().inBeats());
+
+    auto points = AutomationController::getRegionPoints(clip, parameter.paramID);
+
+    AutomationController::RegionPoint point;
+    point.beat = relativeBeat;
+    point.value = normalizedValue;
+    point.curve = 0.0f;
+
+    const auto insertAt = std::find_if(points.begin(), points.end(),
+                                       [relativeBeat](const AutomationController::RegionPoint& existing) {
+                                           return existing.beat > relativeBeat;
+                                       });
+    points.insert(insertAt, point);
+    AutomationController::setRegionPoints(clip, parameter.paramID, points, "Add Automation Point");
+}
+
 void ArrangeTimelineComponent::setSnapDivisionBeats(double beats)
 {
     snapDivisionBeats = std::max(0.0, beats);
@@ -949,13 +1146,17 @@ void ArrangeTimelineComponent::showDragModeMenu()
 
 void ArrangeTimelineComponent::updateDragModeButtonLabel()
 {
+    juce::String stateName;
+
     switch (getDragModePolicy()) {
-        case DragModePolicy::overlap: dragModeBtn.setButtonText("OV"); break;
-        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("No"); break;
-        case DragModePolicy::xFade: dragModeBtn.setButtonText("XF"); break;
-        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("SL"); break;
-        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("SR"); break;
+        case DragModePolicy::overlap: dragModeBtn.setButtonText("OV"); stateName = "Overlap"; break;
+        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("No"); stateName = "No Overlap"; break;
+        case DragModePolicy::xFade: dragModeBtn.setButtonText("XF"); stateName = "Crossfade"; break;
+        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("SL"); stateName = "Shuffle Left"; break;
+        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("SR"); stateName = "Shuffle Right"; break;
     }
+
+    dragModeBtn.setTooltip("Drag mode: " + stateName + ". Click to change.");
 }
 
 
@@ -1269,18 +1470,17 @@ void ArrangeTimelineComponent::copySelection()
         return;
 
     if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        // The range is sliced so the clipboard holds exactly that audio, then the slice is reverted
+        // and discarded. Copy must not change the project or leave an undo or redo step, and the
+        // selection stays as it was.
         const auto sliced = sliceMarqueeRangeClips("Slice Marquee for Copy");
         if (!sliced.isEmpty()) {
             controller->copyClips(sliced);
-            selectedClipIds.clear();
-            for (auto* c : sliced) {
-                if (c != nullptr)
-                    selectedClipIds.push_back(c->itemID);
-            }
-            hasMarqueeRange = false;
-            marqueeTrackId = {};
-            if (onEditChanged)
-                onEditChanged();
+
+            auto& undoManager = edit->getUndoManager();
+            if (undoManager.getUndoDescription() == "Slice Marquee for Copy")
+                undoManager.undoCurrentTransactionOnly();
+
             repaint();
         }
         return;
@@ -1337,6 +1537,7 @@ void ArrangeTimelineComponent::pasteAtPlayhead()
     auto pastedIds = controller->pasteClipsAtPlayhead(*targetTrack, playheadBeat);
     if (!pastedIds.empty()) {
         selectedClipIds = std::move(pastedIds);
+        clearMarkerSelection();
         hasMarqueeRange = false;
         marqueeTrackId = {};
         if (onEditChanged)
@@ -1383,6 +1584,7 @@ void ArrangeTimelineComponent::duplicateSelection()
 
     if (!newIds.empty()) {
         selectedClipIds = std::move(newIds);
+        clearMarkerSelection();
         hasMarqueeRange = false;
         marqueeTrackId = {};
         if (onEditChanged)
@@ -1404,6 +1606,7 @@ void ArrangeTimelineComponent::repeatSelection()
     auto newIds = controller->repeatClips(clips);
     if (!newIds.empty()) {
         selectedClipIds = std::move(newIds);
+        clearMarkerSelection();
         hasMarqueeRange = false;
         marqueeTrackId = {};
         if (onEditChanged)
@@ -1436,9 +1639,18 @@ void ArrangeTimelineComponent::deleteSelection()
     const auto clips = getSelectedClips();
     if (!clips.isEmpty()) {
         edit->getUndoManager().beginNewTransaction("Delete Clips");
-        for (auto* c : clips) {
-            if (c != nullptr)
-                c->removeFromParent();
+        {
+            // One undo step for the whole delete, including any shuffle that closes the gap.
+            undo::BatchScope batch;
+            for (auto* c : clips) {
+                if (c == nullptr)
+                    continue;
+
+                if (controller != nullptr)
+                    controller->deleteClipByPolicy(*c);
+                else
+                    c->removeFromParent();
+            }
         }
         clearClipSelection();
         if (onEditChanged)
@@ -1458,6 +1670,7 @@ void ArrangeTimelineComponent::selectAllClips()
     if (edit == nullptr)
         return;
 
+    clearMarkerSelection();
     selectedClipIds.clear();
     for (auto* tr : te::getAudioTracks(*edit)) {
         if (tr == nullptr)
@@ -2780,7 +2993,8 @@ void ArrangeTimelineComponent::showAddTrackMenu()
     juce::PopupMenu menu;
     menu.addItem(1, "New Audio Track");
     menu.addItem(2, "New MIDI / Instrument Track");
-    menu.addItem(3, "New Aux Bus Track");
+    const bool auxBusesFull = ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount;
+    menu.addItem(3, auxBusesFull ? "New Aux Bus Track (all 32 buses in use)" : "New Aux Bus Track", !auxBusesFull);
     menu.addSeparator();
     menu.addItem(4, "Create Summing Track Stack (Selected)");
     menu.addItem(5, "Create Folder Track Stack (Selected)");
@@ -2805,6 +3019,8 @@ void ArrangeTimelineComponent::showAddTrackMenu()
             if (self.onEditChanged)
                 self.onEditChanged();
         } else if (result == 3) {
+            if (ChannelStripComponent::countAuxBusesInUse(*self.edit) >= ChannelStripComponent::kMaxAuxBusCount)
+                return;
             const int nextBus = self.controller->allocateNextAuxBusNumber();
             self.controller->addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
             self.refreshFromEdit();
@@ -2900,7 +3116,7 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     menu.addItem(7, "Rename Track");
     menu.addSeparator();
     menu.addItem(8, "Mute", true, track.isMuted(false));
-    menu.addItem(9, "Solo", true, track.isSolo(false));
+    menu.addItem(9, "Solo (S)", true, track.isSolo(false));
     if (isAudioTrack && !isBus)
         menu.addItem(10, "Record Arm", true, isTrackArmed(*audioTrack));
     menu.addSeparator();
@@ -3026,7 +3242,7 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addItem(7, "Loop On/Off (L)", clip.canLoop(), isLooping);
     menu.addItem(8, "Mute/Unmute Region (Ctrl+M)", true, isMuted);
     menu.addItem(9, "Join Selected MIDI Regions (Ctrl+J)", midiCountOnSameTrack >= 2);
-    menu.addItem(10, "Set Cycle to Region (U)");
+    menu.addItem(10, "Set Cycle to Selection (Ctrl+U)");
     if (isMidi) {
         menu.addItem(11, "Open in Piano Roll");
         menu.addItem(13, "Create Alias");
@@ -3181,8 +3397,8 @@ void ArrangeTimelineComponent::showRulerContextMenu(juce::Point<int> screenPos)
     const bool cycleOn = edit->getTransport().looping.get();
     const bool punchOn = PunchController::getSettings(*edit).enabled;
     juce::PopupMenu menu;
-    menu.addItem(1, "Cycle On/Off", true, cycleOn);
-    menu.addItem(2, "Set Cycle to Selection (U)");
+    menu.addItem(1, "Cycle On/Off (C)", true, cycleOn);
+    menu.addItem(2, "Set Cycle to Selection (Ctrl+U)");
     menu.addSeparator();
     menu.addItem(3, "Autopunch On/Off", true, punchOn);
     menu.addItem(4, "Set Punch Locators by Selection");
@@ -5870,6 +6086,7 @@ bool ArrangeTimelineComponent::isClipSelected(te::EditItemID id) const noexcept
 
 void ArrangeTimelineComponent::setSingleClipSelection(te::EditItemID id)
 {
+    clearMarkerSelection();
     selectedClipIds.clear();
     if (id.isValid())
         selectedClipIds.push_back(id);
@@ -5877,7 +6094,34 @@ void ArrangeTimelineComponent::setSingleClipSelection(te::EditItemID id)
 
 void ArrangeTimelineComponent::clearClipSelection()
 {
+    clearMarkerSelection();
     selectedClipIds.clear();
+}
+
+void ArrangeTimelineComponent::clearMarkerSelection()
+{
+    if (selectedMarkerId < 0)
+        return;
+
+    selectedMarkerId = -1;
+    repaint();
+}
+
+juce::String ArrangeTimelineComponent::toolDisplayName(ArrangeTool tool)
+{
+    switch (tool) {
+        case ArrangeTool::pointer: return "Pointer Tool";
+        case ArrangeTool::pencil: return "Pencil Tool";
+        case ArrangeTool::eraser: return "Eraser Tool";
+        case ArrangeTool::scissors: return "Scissors Tool";
+        case ArrangeTool::join: return "Glue Tool";
+        case ArrangeTool::mute: return "Mute Tool";
+        case ArrangeTool::solo: return "Solo Tool";
+        case ArrangeTool::marquee: return "Marquee Tool";
+        case ArrangeTool::fade: return "Fade Tool";
+    }
+
+    return "Pointer Tool";
 }
 
 juce::Array<te::Clip*> ArrangeTimelineComponent::getSelectedClips() const
@@ -6061,6 +6305,7 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
 {
     grabKeyboardFocus();
     commitInlineRename(true);
+    clearMarkerSelection();
     if (edit == nullptr)
         return;
 
@@ -6267,6 +6512,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         return;
 
     const auto pos = event.getPosition();
+    clearMarkerSelection();
     dragMode = DragMode::none;
     dragStartPos = pos;
     dragCurrentPos = pos;
@@ -6333,12 +6579,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                                                                timelineBounds.getY() + row->yTop - scrollY,
                                                                timelineBounds.getWidth(),
                                                                row->height);
-                    auto& curve = activeRef.parameter->getCurve();
-                    const int hitPt = hitTestAutomationPoint(curve, *activeRef.parameter, laneRect, pos);
-                    if (hitPt >= 0) {
-                        edit->getUndoManager().beginNewTransaction("Remove Automation Point");
-                        curve.removePoint(hitPt, &edit->getUndoManager());
-                        activeRef.parameter->curveHasChanged();
+                    if (removeAutomationPointAt(*track, *activeRef.parameter, laneRect, pos)) {
                         if (onEditChanged)
                             onEditChanged();
                         repaint();
@@ -6603,54 +6844,82 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     return;
                 }
 
-                auto& curve = activeRef.parameter->getCurve();
-                const int hitPt = hitTestAutomationPoint(curve, *activeRef.parameter, laneRect, pos);
+                if (automationScope == AutomationScope::region) {
+                    // Region scope edits the clip curve that paintAutomationOverlay draws.
+                    // Region points are not dragged, so a press on one selects nothing;
+                    // double-click removes it.
+                    te::Clip* regionClip = nullptr;
+                    int regionIndex = -1;
 
-                if (hitPt >= 0) {
-                    // On second click of double-click, let mouseDoubleClick remove the node cleanly
-                    if (event.getNumberOfClicks() >= 2)
+                    if (findRegionAutomationPointAt(*track, *activeRef.parameter, laneRect, pos,
+                                                    regionClip, regionIndex))
                         return;
 
-                    activeTrackId = row->trackId;
-                    activeAutomationPointIndex = hitPt;
-                    activeAutomationValue = AutomationController::toNormalizedValue(
-                        *activeRef.parameter, curve.getPointValue(hitPt));
-                    dragMode = DragMode::automationPoint;
-                    repaint();
-                    return;
-                }
+                    juce::Rectangle<int> regionClipRect;
+                    auto* regionClipUnder = findClipAt(pos, *row, regionClipRect);
+                    const bool inRegionHeader = regionClipUnder != nullptr
+                                                && (pos.y - regionClipRect.getY()) <= px(kClipHeaderH);
 
-                juce::Rectangle<int> clipRect;
-                auto* clipUnder = findClipAt(pos, *row, clipRect);
-                const bool inClipHeader = (clipUnder != nullptr && (pos.y - clipRect.getY()) <= px(kClipHeaderH));
-                const float curveY = evaluateAutomationYAt(curve, *activeRef.parameter, dragStartBeat, laneRect);
-                const bool nearCurveLine = std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone;
-
-                // Only create a new point on single-click when on empty lane or directly on the automation line
-                // (never on double-click or clip header so double-clicking a MIDI clip opens Piano Roll!)
-                if (event.getNumberOfClicks() == 1 && !inClipHeader && (clipUnder == nullptr || nearCurveLine)) {
-                    const double b = snapBeat(dragStartBeat, ignoreSnap);
-                    const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
-                    const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
-                                             ? te::EditPosition(te::BeatPosition::fromBeats(b))
-                                             : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(b)));
-                    edit->getUndoManager().beginNewTransaction("Add Automation Point");
-                    dragTransactionOpened = true;
-                    const int addedIdx = curve.addPoint(
-                        editPos,
-                        AutomationController::toParameterValue(*activeRef.parameter, normVal),
-                        0.0f, &edit->getUndoManager());
-                    activeRef.parameter->curveHasChanged();
-                    if (addedIdx >= 0) {
-                        activeTrackId = row->trackId;
-                        activeAutomationPointIndex = addedIdx;
-                        activeAutomationValue = normVal;
-                        dragMode = DragMode::automationPoint;
+                    // A single click on a clip body adds a clip-local point at the snapped beat.
+                    if (event.getNumberOfClicks() == 1 && regionClipUnder != nullptr && !inRegionHeader) {
+                        const double b = snapBeat(dragStartBeat, ignoreSnap);
+                        const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
+                        addRegionAutomationPoint(*regionClipUnder, *activeRef.parameter, b, normVal);
+                        if (onEditChanged)
+                            onEditChanged();
+                        repaint();
+                        return;
                     }
-                    if (onEditChanged)
-                        onEditChanged();
-                    repaint();
-                    return;
+                } else {
+                    auto& curve = activeRef.parameter->getCurve();
+                    const int hitPt = hitTestAutomationPoint(curve, *activeRef.parameter, laneRect, pos);
+
+                    if (hitPt >= 0) {
+                        // On second click of double-click, let mouseDoubleClick remove the node cleanly
+                        if (event.getNumberOfClicks() >= 2)
+                            return;
+
+                        activeTrackId = row->trackId;
+                        activeAutomationPointIndex = hitPt;
+                        activeAutomationValue = AutomationController::toNormalizedValue(
+                            *activeRef.parameter, curve.getPointValue(hitPt));
+                        dragMode = DragMode::automationPoint;
+                        repaint();
+                        return;
+                    }
+
+                    juce::Rectangle<int> clipRect;
+                    auto* clipUnder = findClipAt(pos, *row, clipRect);
+                    const bool inClipHeader = (clipUnder != nullptr && (pos.y - clipRect.getY()) <= px(kClipHeaderH));
+                    const float curveY = evaluateAutomationYAt(curve, *activeRef.parameter, dragStartBeat, laneRect);
+                    const bool nearCurveLine = std::abs(static_cast<float>(pos.y) - curveY) <= kHandleZone;
+
+                    // Only create a new point on single-click when on empty lane or directly on the automation line
+                    // (never on double-click or clip header so double-clicking a MIDI clip opens Piano Roll!)
+                    if (event.getNumberOfClicks() == 1 && !inClipHeader && (clipUnder == nullptr || nearCurveLine)) {
+                        const double b = snapBeat(dragStartBeat, ignoreSnap);
+                        const float normVal = yToNormalizedAutomation(static_cast<float>(pos.y), laneRect);
+                        const auto editPos = (curve.timeBase == te::AutomationCurve::TimeBase::beats)
+                                                 ? te::EditPosition(te::BeatPosition::fromBeats(b))
+                                                 : te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(b)));
+                        edit->getUndoManager().beginNewTransaction("Add Automation Point");
+                        dragTransactionOpened = true;
+                        const int addedIdx = curve.addPoint(
+                            editPos,
+                            AutomationController::toParameterValue(*activeRef.parameter, normVal),
+                            0.0f, &edit->getUndoManager());
+                        activeRef.parameter->curveHasChanged();
+                        if (addedIdx >= 0) {
+                            activeTrackId = row->trackId;
+                            activeAutomationPointIndex = addedIdx;
+                            activeAutomationValue = normVal;
+                            dragMode = DragMode::automationPoint;
+                        }
+                        if (onEditChanged)
+                            onEditChanged();
+                        repaint();
+                        return;
+                    }
                 }
             }
         }
@@ -7430,6 +7699,16 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                    || finishedMode == DragMode::loopClip
                    || finishedMode == DragMode::flexMarker
                    || finishedMode == DragMode::automationPoint)) {
+        // A single region moved on its own track gets the drag mode policy, in the move's transaction.
+        if (finishedMode == DragMode::moveClips && didMove && initialClipStates.size() == 1) {
+            const auto audioTracks = te::getAudioTracks(*edit);
+            const int originalIdx = initialClipStates.front().audioTrackIndex;
+            te::Track* originalTrack = (originalIdx >= 0 && originalIdx < audioTracks.size())
+                                           ? audioTracks.getUnchecked(originalIdx)
+                                           : nullptr;
+            applyDragModeAfterMove(initialClipStates.front().clipId, originalTrack);
+        }
+
         if (onEditChanged)
             onEditChanged();
     }
@@ -7490,18 +7769,14 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     // Double-click existing automation node removes it cleanly
     if (automationVisible) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
-            if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
+            const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+            if (activeRef.parameter != nullptr) {
                 const int scrollY = px(static_cast<float>(verticalScrollPx));
                 const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
                                                            timelineBounds.getY() + row->yTop - scrollY,
                                                            timelineBounds.getWidth(),
                                                            row->height);
-                auto& curve = vol->volParam->getCurve();
-                const int hitPt = hitTestAutomationPoint(curve, *vol->volParam, laneRect, pos);
-                if (hitPt >= 0) {
-                    edit->getUndoManager().beginNewTransaction("Remove Automation Point");
-                    curve.removePoint(hitPt, &edit->getUndoManager());
-                    vol->volParam->curveHasChanged();
+                if (removeAutomationPointAt(*track, *activeRef.parameter, laneRect, pos)) {
                     if (onEditChanged)
                         onEditChanged();
                     repaint();
@@ -7665,7 +7940,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                                                            timelineBounds.getWidth(),
                                                            row->height);
 
-                if (automationVisible) {
+                if (automationVisible && automationScope == AutomationScope::track) {
                     if (auto* track = te::findTrackForID(*edit, row->trackId)) {
                         const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
                         if (activeRef.parameter != nullptr) {
@@ -8457,14 +8732,14 @@ ArrangeTimelineComponent::RightClickTarget ArrangeTimelineComponent::classifyRig
 
     if (row != nullptr && automationVisible) {
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
-            if (auto* vol = getTrackVolumePlugin(*track); vol != nullptr && vol->volParam != nullptr) {
+            const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
+            if (activeRef.parameter != nullptr) {
                 const int scrollY = px(static_cast<float>(verticalScrollPx));
                 const auto laneRect = juce::Rectangle<int>(timelineBounds.getX(),
                                                            timelineBounds.getY() + row->yTop - scrollY,
                                                            timelineBounds.getWidth(),
                                                            row->height);
-                auto& curve = vol->volParam->getCurve();
-                if (hitTestAutomationPoint(curve, *vol->volParam, laneRect, pos) >= 0)
+                if (isAutomationPointAt(*track, *activeRef.parameter, laneRect, pos))
                     return RightClickTarget::automationPoint;
             }
         }

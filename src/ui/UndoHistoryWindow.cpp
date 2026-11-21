@@ -1,33 +1,77 @@
 #include "ui/UndoHistoryWindow.h"
 
+#include <cmath>
+
 namespace kantus {
 
+namespace {
+
+constexpr float kRowsPerWheelUnit = 8.0f;
+
+} // namespace
+
 UndoHistoryWindow::UndoHistoryWindow(te::Edit& editToUse, NormaLookAndFeel& lookAndFeel)
-    : edit(editToUse),
+    : edit(&editToUse),
       laf(lookAndFeel)
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
+    attachedUndoManager = &editToUse.getUndoManager();
+    attachedUndoManager->addChangeListener(this);
     refresh();
+    selectedRow = currentRow;
     setSize(420, 360);
+}
+
+UndoHistoryWindow::~UndoHistoryWindow()
+{
+    if (attachedUndoManager != nullptr)
+        attachedUndoManager->removeChangeListener(this);
+}
+
+void UndoHistoryWindow::detachFromEdit()
+{
+    if (attachedUndoManager != nullptr)
+        attachedUndoManager->removeChangeListener(this);
+
+    attachedUndoManager = nullptr;
+    edit = nullptr;
+    refresh();
+}
+
+void UndoHistoryWindow::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    if (! ignoreChanges)
+        refresh();
+}
+
+void UndoHistoryWindow::visibilityChanged()
+{
+    if (isVisible())
+        refresh();
 }
 
 void UndoHistoryWindow::refresh()
 {
-    const auto undo = edit.getUndoManager().getUndoDescriptions();
-    const auto redo = edit.getUndoManager().getRedoDescriptions();
     entries.clear();
+    currentRow = 0;
 
-    for (const auto& description : undo)
-        entries.push_back({ description, false });
+    if (edit != nullptr)
+    {
+        const auto undo = edit->getUndoManager().getUndoDescriptions();
+        const auto redo = edit->getUndoManager().getRedoDescriptions();
 
-    currentRow = static_cast<int>(entries.size());
+        for (const auto& description : undo)
+            entries.push_back({ description, false });
 
-    for (int i = redo.size() - 1; i >= 0; --i)
-        entries.push_back({ redo[i], true });
+        currentRow = static_cast<int>(entries.size());
 
-    firstVisibleRow = juce::jlimit(0, juce::jmax(0, static_cast<int>(entries.size()) - 1),
-                                   firstVisibleRow);
+        for (int i = redo.size() - 1; i >= 0; --i)
+            entries.push_back({ redo[i], true });
+    }
+
+    selectedRow = juce::jlimit(0, static_cast<int>(entries.size()), selectedRow);
+    clampFirstVisibleRow();
     repaint();
 }
 
@@ -45,20 +89,59 @@ juce::Rectangle<int> UndoHistoryWindow::getRowBounds(int row) const
     return { 0, (row - firstVisibleRow) * rowHeight, getWidth(), rowHeight };
 }
 
+int UndoHistoryWindow::getRowAt(int y) const
+{
+    const int row = firstVisibleRow + y / juce::jmax(1, rowHeight);
+    return (row >= 0 && row < static_cast<int>(entries.size())) ? row : -1;
+}
+
+int UndoHistoryWindow::getVisibleRowCount() const
+{
+    return juce::jmax(1, getHeight() / juce::jmax(1, rowHeight));
+}
+
+void UndoHistoryWindow::clampFirstVisibleRow()
+{
+    const int maxFirst = juce::jmax(0, static_cast<int>(entries.size()) - getVisibleRowCount());
+    firstVisibleRow = juce::jlimit(0, maxFirst, firstVisibleRow);
+}
+
+void UndoHistoryWindow::ensureSelectedRowVisible()
+{
+    const int visibleRows = getVisibleRowCount();
+
+    if (selectedRow < firstVisibleRow)
+        firstVisibleRow = selectedRow;
+    else if (selectedRow >= firstVisibleRow + visibleRows)
+        firstVisibleRow = selectedRow - visibleRows + 1;
+
+    clampFirstVisibleRow();
+}
+
 bool UndoHistoryWindow::jumpToIndex(int index)
 {
+    if (edit == nullptr)
+        return false;
+
+    auto& undoManager = edit->getUndoManager();
     index = juce::jlimit(0, static_cast<int>(entries.size()), index);
 
-    while (currentRow > index) {
-        if (! edit.getUndoManager().undo())
-            break;
-        --currentRow;
-    }
+    {
+        // Each undo or redo sends a change message; the loop tracks the row itself
+        // and refresh() below reads the final state once.
+        juce::ScopedValueSetter<bool> ignore(ignoreChanges, true);
 
-    while (currentRow < index) {
-        if (! edit.getUndoManager().redo())
-            break;
-        ++currentRow;
+        while (currentRow > index) {
+            if (! undoManager.undo())
+                break;
+            --currentRow;
+        }
+
+        while (currentRow < index) {
+            if (! undoManager.redo())
+                break;
+            ++currentRow;
+        }
     }
 
     refresh();
@@ -69,9 +152,16 @@ void UndoHistoryWindow::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
-    g.setFont(laf.makeFont(norma::core::text::label));
 
-    const int visibleRows = juce::jmax(1, getHeight() / juce::jmax(1, rowHeight));
+    if (entries.empty()) {
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+        g.drawText("No changes yet.", getLocalBounds(), juce::Justification::centred, true);
+        return;
+    }
+
+    g.setFont(laf.makeFont(norma::core::text::label));
+    const int visibleRows = getVisibleRowCount();
 
     for (int row = firstVisibleRow;
          row < static_cast<int>(entries.size()) && row < firstVisibleRow + visibleRows; ++row) {
@@ -82,35 +172,92 @@ void UndoHistoryWindow::paint(juce::Graphics& g)
             g.fillRect(bounds);
         }
 
+        if (row == hoverRow) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillRect(bounds);
+        }
+
+        if (row == selectedRow) {
+            g.setColour(NormaLookAndFeel::colour(t.state_selected));
+            g.fillRect(bounds);
+        }
+
         if (entries[static_cast<std::size_t>(row)].redo)
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         else
-            g.setColour(NormaLookAndFeel::colour(row == currentRow ? t.text_primary
-                                                                   : t.text_secondary));
+            g.setColour(NormaLookAndFeel::colour(row == currentRow || row == selectedRow
+                                                     ? t.text_primary
+                                                     : t.text_secondary));
 
-        g.drawText(getRowText(row), bounds.reduced(8, 0), juce::Justification::centredLeft, true);
+        g.drawText(getRowText(row), bounds.reduced(static_cast<int>(norma::core::space::s8), 0),
+                   juce::Justification::centredLeft, true);
     }
 }
 
 void UndoHistoryWindow::resized()
 {
+    clampFirstVisibleRow();
 }
 
 void UndoHistoryWindow::mouseDown(const juce::MouseEvent& event)
 {
-    const int row = firstVisibleRow + event.getPosition().y / juce::jmax(1, rowHeight);
+    // Only a left click jumps; a right click (context menu) must leave the history alone.
+    if (! event.mods.isLeftButtonDown() || event.mods.isPopupMenu())
+        return;
 
-    if (row >= 0 && row < static_cast<int>(entries.size()))
+    const int row = getRowAt(event.getPosition().y);
+
+    if (row >= 0) {
+        selectedRow = row;
         jumpToIndex(row);
+    }
+}
+
+void UndoHistoryWindow::mouseMove(const juce::MouseEvent& event)
+{
+    const int row = getRowAt(event.getPosition().y);
+
+    if (row != hoverRow) {
+        hoverRow = row;
+        repaint();
+    }
+}
+
+void UndoHistoryWindow::mouseExit(const juce::MouseEvent&)
+{
+    if (hoverRow != -1) {
+        hoverRow = -1;
+        repaint();
+    }
 }
 
 void UndoHistoryWindow::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
 {
-    const int visibleRows = juce::jmax(1, getHeight() / juce::jmax(1, rowHeight));
-    const int maxFirst = juce::jmax(0, static_cast<int>(entries.size()) - visibleRows);
-    firstVisibleRow = juce::jlimit(0, maxFirst,
-                                   firstVisibleRow + (wheel.deltaY > 0.0f ? -2 : 2));
+    if (wheel.deltaY == 0.0f)
+        return;
+
+    const int rows = juce::jmax(1, juce::roundToInt(std::abs(wheel.deltaY) * kRowsPerWheelUnit));
+    firstVisibleRow += wheel.deltaY > 0.0f ? -rows : rows;
+    clampFirstVisibleRow();
     repaint();
+}
+
+bool UndoHistoryWindow::keyPressed(const juce::KeyPress& key)
+{
+    if (key.getKeyCode() == juce::KeyPress::upKey || key.getKeyCode() == juce::KeyPress::downKey) {
+        const int step = key.getKeyCode() == juce::KeyPress::upKey ? -1 : 1;
+        selectedRow = juce::jlimit(0, static_cast<int>(entries.size()), selectedRow + step);
+        ensureSelectedRowVisible();
+        repaint();
+        return true;
+    }
+
+    if (key == juce::KeyPress::returnKey) {
+        jumpToIndex(selectedRow);
+        return true;
+    }
+
+    return false;
 }
 
 } // namespace kantus

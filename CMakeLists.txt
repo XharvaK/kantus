@@ -352,6 +352,22 @@ target_sources(Kantus
         src/tests/LibrarySelfTests.cpp
         src/tests/EssentialsSelfTests.h
         src/tests/EssentialsSelfTests.cpp
+        src/ui/craft/CraftCheck.h
+        src/ui/craft/CraftCheck.cpp
+        src/tests/CraftCheckSelfTests.h
+        src/tests/CraftCheckSelfTests.cpp
+        src/tests/UxAuditArrangeSelfTests.h
+        src/tests/UxAuditArrangeSelfTests.cpp
+        src/tests/UxAuditMainSelfTests.h
+        src/tests/UxAuditMainSelfTests.cpp
+        src/tests/UxAuditEditorsSelfTests.h
+        src/tests/UxAuditEditorsSelfTests.cpp
+        src/tests/UxAuditMixerSelfTests.h
+        src/tests/UxAuditMixerSelfTests.cpp
+        src/tests/UxAuditDialogsSelfTests.h
+        src/tests/UxAuditDialogsSelfTests.cpp
+        src/tests/UxAuditPluginsSelfTests.h
+        src/tests/UxAuditPluginsSelfTests.cpp
 )
 
 target_include_directories(Kantus

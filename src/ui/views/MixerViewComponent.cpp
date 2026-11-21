@@ -99,7 +99,7 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(false, juce::dontSendNotification);
     dockPianoRollTabBtn.setWantsKeyboardFocus(true);
-    dockPianoRollTabBtn.setTooltip("Switch to Piano Roll Editor (P)");
+    dockPianoRollTabBtn.setTooltip("Piano Roll (E)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     dockPianoRollTabBtn.onClick = [this] {
         if (switchToPianoRollCallback)
@@ -306,14 +306,20 @@ void MixerViewComponent::addAuxBusTrack()
     if (edit == nullptr)
         return;
 
+    // The button is disabled with every bus in use; a stale click must not reach the allocator either.
+    if (ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount)
+        return;
+
     const int nextBus = projectController.allocateNextAuxBusNumber();
-    if (auto* newBus = projectController.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus)) {
-        const int idx = findAudioTrackIndex(newBus);
-        if (idx >= 0) {
-            selectedTrackIndex = idx;
-            if (trackSelectedCallback)
-                trackSelectedCallback(idx);
-        }
+    auto* newBus = projectController.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
+    if (newBus == nullptr)
+        return;
+
+    const int idx = findAudioTrackIndex(newBus);
+    if (idx >= 0) {
+        selectedTrackIndex = idx;
+        if (trackSelectedCallback)
+            trackSelectedCallback(idx);
     }
 
     refreshTracks();
@@ -325,6 +331,12 @@ void MixerViewComponent::refreshTracks()
 {
     if (edit == nullptr || stripRack == nullptr)
         return;
+
+    const bool auxBusesFull = ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount;
+    addAuxBusBtn.setEnabled(! auxBusesFull);
+    addAuxBusBtn.setTooltip(auxBusesFull
+                                ? "All " + juce::String(ChannelStripComponent::kMaxAuxBusCount) + " buses are in use."
+                                : "Create a new Aux Bus return track");
 
     const auto savedScrollPos = stripsViewport.getViewPosition();
 

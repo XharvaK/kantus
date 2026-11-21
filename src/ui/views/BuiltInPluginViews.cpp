@@ -32,6 +32,7 @@ constexpr float kMaxTunerCents = 50.0f;
 constexpr float kInTuneThresholdCents = 5.0f;
 constexpr float kNearTuneThresholdCents = 20.0f;
 constexpr int kUiRefreshHz = 30;
+constexpr double kWheelGestureGapMs = 500.0;
 
 juce::String formatFrequencyHz(float hz)
 {
@@ -194,6 +195,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
         auto* p = eqPlugin.get();
         if (p == nullptr)
             return;
+        beginGestureTransaction(p, "Flatten EQ");
         p->resetBands();
         syncControlsFromSelectedBand();
         repaint();
@@ -281,6 +283,8 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
 
     const bool eqEnabled = p->isEnabled();
     bypassButton.setButtonText(eqEnabled ? "Active" : "Bypassed");
+    bypassButton.setTooltip(eqEnabled ? "Channel EQ is active. Click to bypass it."
+                                      : "Channel EQ is bypassed. Click to make it active.");
     styleTogglePill(bypassButton, laf, eqEnabled, d.meterSafe, t.solid_onFill);
 
     for (int i = 0; i < kNumBands; ++i) {
@@ -296,6 +300,8 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
 
     const auto band = p->getBand(selectedBand);
     bandEnableButton.setButtonText(band.enabled ? "Band On" : "Band Off");
+    bandEnableButton.setTooltip(band.enabled ? "Selected band is on. Click to turn it off."
+                                             : "Selected band is off. Click to turn it on.");
     styleTogglePill(bandEnableButton, laf, band.enabled, d.meterSafe, t.solid_onFill);
 
     bandTypeBox.setSelectedId(std::clamp(band.type, 0, 4) + 1, juce::dontSendNotification);
@@ -788,6 +794,13 @@ void ChannelEqEditorView::mouseWheelMove(const juce::MouseEvent& event, const ju
     const int target = (hit >= 0) ? hit : selectedBand;
     selectBand(target);
 
+    // A wheel gesture is one undo step: the first tick, or a tick after a pause, opens it.
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    if (!wheelGestureOpen || nowMs - lastWheelTickMs > kWheelGestureGapMs)
+        beginGestureTransaction(p, "Change EQ Q");
+    wheelGestureOpen = true;
+    lastWheelTickMs = nowMs;
+
     auto band = p->getBand(target);
     const float factor = std::pow(1.18f, wheel.deltaY * 4.0f);
     band.q = std::clamp(band.q * factor, 0.25f, 12.0f);
@@ -836,28 +849,28 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         addAndMakeVisible(btn);
     };
 
-    setupToggle(bypassButton, "Enable or bypass Channel Dynamics", [this] {
+    setupToggle(bypassButton, "Channel Dynamics is active. Click to bypass it.", [this] {
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
         p->setEnabled(bypassButton.getToggleState());
         syncFromPlugin();
     });
-    setupToggle(gateEnableButton, "Enable or bypass Noise Gate", [this] {
+    setupToggle(gateEnableButton, "Gate is off. Click to turn it on.", [this] {
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
         p->setGateEnabled(gateEnableButton.getToggleState());
         syncFromPlugin();
     });
-    setupToggle(compEnableButton, "Enable or bypass Compressor", [this] {
+    setupToggle(compEnableButton, "Compressor is off. Click to turn it on.", [this] {
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
         p->setCompEnabled(compEnableButton.getToggleState());
         syncFromPlugin();
     });
-    setupToggle(limiterEnableButton, "Enable or bypass Safety Limiter", [this] {
+    setupToggle(limiterEnableButton, "Limiter is off. Click to turn it on.", [this] {
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
             return;
@@ -865,31 +878,38 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         syncFromPlugin();
     });
 
-    configureRow(gateThresholdRow, "Threshold", -80.0, 0.0, 0.5, -50.0, [this](double v) {
+    configureRow(gateThresholdRow, "Threshold", -80.0, 0.0, 0.5, -50.0,
+                  "Gate threshold. Signal below this level is muted. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setGateThresholdDb(static_cast<float>(v));
     });
-    configureRow(compThresholdRow, "Threshold", -60.0, 0.0, 0.5, -18.0, [this](double v) {
+    configureRow(compThresholdRow, "Threshold", -60.0, 0.0, 0.5, -18.0,
+                  "Compressor threshold. Gain reduction starts above this level. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setThresholdDb(static_cast<float>(v));
     });
-    configureRow(compRatioRow, "Ratio", 1.0, 20.0, 0.1, 3.0, [this](double v) {
+    configureRow(compRatioRow, "Ratio", 1.0, 20.0, 0.1, 3.0,
+                  "Compressor ratio. How strongly levels above the threshold are reduced. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setRatio(static_cast<float>(v));
     });
-    configureRow(compAttackRow, "Attack", 0.5, 100.0, 0.5, 10.0, [this](double v) {
+    configureRow(compAttackRow, "Attack", 0.5, 100.0, 0.5, 10.0,
+                  "Compressor attack. How fast gain reduction starts, in milliseconds. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setAttackMs(static_cast<float>(v));
     });
-    configureRow(compReleaseRow, "Release", 10.0, 1000.0, 1.0, 120.0, [this](double v) {
+    configureRow(compReleaseRow, "Release", 10.0, 1000.0, 1.0, 120.0,
+                  "Compressor release. How fast gain returns after the signal drops, in milliseconds. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setReleaseMs(static_cast<float>(v));
     });
-    configureRow(compMakeupRow, "Makeup", 0.0, 24.0, 0.1, 0.0, [this](double v) {
+    configureRow(compMakeupRow, "Makeup", 0.0, 24.0, 0.1, 0.0,
+                  "Compressor makeup gain. Raises the output level after compression, in dB. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setMakeupDb(static_cast<float>(v));
     });
-    configureRow(limiterCeilingRow, "Ceiling", -12.0, 0.0, 0.1, -0.5, [this](double v) {
+    configureRow(limiterCeilingRow, "Ceiling", -12.0, 0.0, 0.1, -0.5,
+                  "Limiter ceiling. The highest output level the limiter allows, in dB. Double-click to reset.", [this](double v) {
         if (auto* p = dynamicsPlugin.get())
             p->setCeilingDb(static_cast<float>(v));
     });
@@ -911,6 +931,7 @@ void ChannelDynamicsEditorView::configureRow(ParamRow& row,
                                              double maxVal,
                                              double step,
                                              double defaultVal,
+                                             const juce::String& tooltipText,
                                              std::function<void(double)> onChange)
 {
     row.label = labelText;
@@ -919,6 +940,7 @@ void ChannelDynamicsEditorView::configureRow(ParamRow& row,
     row.slider.setRange(minVal, maxVal, step);
     row.slider.setDoubleClickReturnValue(true, defaultVal);
     row.slider.setWantsKeyboardFocus(true);
+    row.slider.setTooltip(tooltipText);
     row.slider.onDragStart = [this] { beginGestureTransaction(dynamicsPlugin.get(), "Adjust Channel Dynamics"); };
     row.slider.onValueChange = [this, &row, cb = std::move(onChange)] {
         if (updatingControls)
@@ -942,18 +964,23 @@ void ChannelDynamicsEditorView::syncFromPlugin()
 
     const bool active = p->isEnabled();
     bypassButton.setButtonText(active ? "Active" : "Bypassed");
+    bypassButton.setTooltip(active ? "Channel Dynamics is active. Click to bypass it."
+                                   : "Channel Dynamics is bypassed. Click to make it active.");
     styleTogglePill(bypassButton, laf, active, d.meterSafe, t.solid_onFill);
 
     const bool gateOn = p->isGateEnabled();
     gateEnableButton.setButtonText(gateOn ? "Gate On" : "Gate Off");
+    gateEnableButton.setTooltip(gateOn ? "Gate is on. Click to turn it off." : "Gate is off. Click to turn it on.");
     styleTogglePill(gateEnableButton, laf, gateOn, d.meterSafe, t.solid_onFill);
 
     const bool compOn = p->isCompEnabled();
     compEnableButton.setButtonText(compOn ? "Comp On" : "Comp Off");
+    compEnableButton.setTooltip(compOn ? "Compressor is on. Click to turn it off." : "Compressor is off. Click to turn it on.");
     styleTogglePill(compEnableButton, laf, compOn, d.meterSafe, t.solid_onFill);
 
     const bool limOn = p->isLimiterEnabled();
     limiterEnableButton.setButtonText(limOn ? "Limiter On" : "Limiter Off");
+    limiterEnableButton.setTooltip(limOn ? "Limiter is on. Click to turn it off." : "Limiter is off. Click to turn it on.");
     styleTogglePill(limiterEnableButton, laf, limOn, d.monitor, t.solid_onFill);
 
     gateThresholdRow.slider.setValue(p->getGateThresholdDb(), juce::dontSendNotification);
@@ -1280,16 +1307,22 @@ void UtilityTunerEditorView::syncFromPlugin()
 
     const bool active = p->isEnabled();
     bypassButton.setButtonText(active ? "Active" : "Bypassed");
+    bypassButton.setTooltip(active ? "Utility & Vocal Tuner is active. Click to bypass it."
+                                   : "Utility & Vocal Tuner is bypassed. Click to make it active.");
     styleTogglePill(bypassButton, laf, active, d.meterSafe, t.solid_onFill);
 
     const bool inverted = p->getPolarityInvert();
     polarityButton.setButtonText(inverted
                                      ? juce::String::fromUTF8("\xc3\x98" " Inverted")
                                      : juce::String::fromUTF8("\xc3\x98" " Normal"));
+    polarityButton.setTooltip(inverted ? "Polarity is inverted. Click to restore normal polarity."
+                                       : "Polarity is normal. Click to invert it.");
     styleTogglePill(polarityButton, laf, inverted, d.monitor, t.solid_onFill);
 
     const bool mono = p->getMonoSum();
     monoButton.setButtonText(mono ? "Mono Sum" : "Stereo");
+    monoButton.setTooltip(mono ? "Output is summed to mono. Click to return to stereo."
+                               : "Output is stereo. Click to sum it to mono.");
     styleTogglePill(monoButton, laf, mono, t.accent_fill, t.accent_onFill);
 
     gainSlider.setValue(p->getGainDb(), juce::dontSendNotification);
@@ -1414,8 +1447,8 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::strong, true));
     const juce::String sep = juce::String::fromUTF8("  \xc2\xb7  ");
     const juce::String centsStr = tunerValid
-                                      ? ((smoothedCents >= 0.0f ? "+" : "") + juce::String(smoothedCents, 1) + " ct")
-                                      : juce::String::fromUTF8("\xc2\xb1" "0.0 ct");
+                                      ? ((smoothedCents >= 0.0f ? "+" : "") + juce::String(smoothedCents, 1) + " cents")
+                                      : juce::String::fromUTF8("\xc2\xb1" "0.0 cents");
     const juce::String freqStr = tunerValid
                                      ? (juce::String(tunerFreqHz, 1) + " Hz")
                                      : (juce::String("--") + " Hz");
@@ -1458,13 +1491,13 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
                norma::core::border::width,
                gaugeTrack.getHeight() + norma::core::space::s4);
 
-    // Scale labels (-50, 0, +50)
+    // Scale labels (-50 cents, 0, +50 cents)
     auto scaleRow = inner.removeFromTop(px(norma::core::font::lineHeight::xs + norma::core::space::s4));
     g.setFont(laf.makeFont(norma::core::text::meta, true));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.drawFittedText("-50", scaleRow, juce::Justification::centredLeft, 1);
+    g.drawFittedText("-50 cents", scaleRow, juce::Justification::centredLeft, 1);
     g.drawFittedText("0", scaleRow, juce::Justification::centred, 1);
-    g.drawFittedText("+50", scaleRow, juce::Justification::centredRight, 1);
+    g.drawFittedText("+50 cents", scaleRow, juce::Justification::centredRight, 1);
 
     // Controls card
     const auto cardF = controlsCardBounds.toFloat();
@@ -1543,6 +1576,7 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
                          NormaLookAndFeel::colour(theme.text_primary));
     syncButton.setColour(juce::ToggleButton::tickColourId,
                          NormaLookAndFeel::colour(theme.accent_fill));
+    syncButton.setTooltip("Lock the delay time to the project tempo.");
     syncButton.onClick = [this] { setSyncEnabled(syncButton.getToggleState()); };
     addAndMakeVisible(syncButton);
 
@@ -1567,6 +1601,7 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
     activeDivision = divisionBox.getText().isNotEmpty() ? divisionBox.getText()
                                                         : juce::String("1/4");
 
+    divisionBox.setTooltip("Delay time as a note value. T is a triplet, a dot is dotted.");
     divisionBox.onChange = [this] {
         if (! updating)
             setDivision(divisionBox.getText());
@@ -1618,6 +1653,11 @@ void DelaySyncBar::refreshReadout()
 
     if (delay == nullptr) {
         readout.setText("Delay unavailable", juce::dontSendNotification);
+        return;
+    }
+
+    if (! syncButton.getToggleState()) {
+        readout.setText("Sync off", juce::dontSendNotification);
         return;
     }
 
@@ -1748,6 +1788,11 @@ int GenericPluginEditorView::getDelayLengthMsForTests() const
     return -1;
 }
 
+juce::String GenericPluginEditorView::getDelayReadoutTextForTests() const
+{
+    return delaySync != nullptr ? delaySync->getReadoutTextForTests() : juce::String();
+}
+
 struct GenericPluginEditorView::ParameterRow
 {
     te::AutomatableParameter* parameter = nullptr;
@@ -1755,6 +1800,14 @@ struct GenericPluginEditorView::ParameterRow
     juce::Label value;
     juce::Slider slider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
 };
+
+juce::String GenericPluginEditorView::getParameterRowTooltipForTests(int rowIndex) const
+{
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(rows.size()) || rows[static_cast<std::size_t>(rowIndex)] == nullptr)
+        return {};
+
+    return rows[static_cast<std::size_t>(rowIndex)]->slider.getTooltip();
+}
 
 GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
                                                  NormaLookAndFeel& lafIn,
@@ -1793,7 +1846,14 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         if (parameter->hasAutomationPoints())
             name << " (auto)";
 
+        const bool automated = parameter->hasAutomationPoints();
+        const auto defaultValue = parameter->getDefaultValue();
+        const juce::String rowTooltip = parameter->getParameterName() + ". "
+                                        + (automated ? "Automated. " : "")
+                                        + (defaultValue ? "Double-click to reset." : juce::String());
+
         row->name.setText(name, juce::dontSendNotification);
+        row->name.setTooltip(rowTooltip.trimEnd());
         row->name.setFont(laf.makeFont(norma::core::text::body));
         row->name.setColour(juce::Label::textColourId,
                             NormaLookAndFeel::colour(parameter->hasAutomationPoints()
@@ -1810,6 +1870,9 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
 
         row->slider.setRange(0.0, 1.0, 0.0);
         row->slider.setValue(parameter->getCurrentNormalisedValue(), juce::dontSendNotification);
+        row->slider.setTooltip(rowTooltip.trimEnd());
+        if (defaultValue)
+            row->slider.setDoubleClickReturnValue(true, parameter->valueRange.convertTo0to1(*defaultValue));
         row->slider.setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(theme.accent_fill));
         row->slider.setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(theme.surface_sunken));
         row->slider.onDragStart = [this, parameter] {

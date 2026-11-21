@@ -117,6 +117,22 @@ bool ListEditorModel::parseBarBeat(const te::Edit& edit, const juce::String& tex
     return true;
 }
 
+juce::Array<int> ListEditorModel::columnWidths(Tab tab, EventLevel level)
+{
+    switch (tab) {
+        case Tab::events:
+            if (level == EventLevel::regions)
+                return { 50, 92, 54, 44 };
+            return { 54, 48, 20, 58, 30, 40 };
+        case Tab::markers:
+            return { 96, 66, 44, 48 };
+        case Tab::tempo:
+        case Tab::signature:
+            return { 74, 74 };
+    }
+    return {};
+}
+
 juce::String ListEditorModel::formatLength(double beats)
 {
     auto text = juce::String(std::max(0.0, beats), 2);
@@ -125,6 +141,24 @@ juce::String ListEditorModel::formatLength(double beats)
         text = text.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
 
     return text;
+}
+
+bool ListEditorModel::isEditedText(const juce::String& originalText, const juce::String& editedText)
+{
+    return originalText.trim() != editedText.trim();
+}
+
+bool ListEditorModel::applyNoteLengthEdit(te::MidiNote& note,
+                                          const juce::String& originalText,
+                                          const juce::String& editedText,
+                                          juce::UndoManager& um)
+{
+    if (!isEditedText(originalText, editedText))
+        return false;
+
+    const double length = juce::jmax(0.001, editedText.trim().getDoubleValue());
+    note.setStartAndLength(note.getStartBeat(), te::BeatDuration::fromBeats(length), &um);
+    return true;
 }
 
 juce::String ListEditorModel::noteName(int midiNote)
@@ -175,7 +209,11 @@ std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Op
                         row.startBeat = start;
                         row.endBeat = end;
                         row.clipId = clip->itemID;
-                        row.cells = { track->getName(), clip->getName(),
+                        auto regionName = clip->getName().trim();
+                        if (regionName.isEmpty())
+                            regionName = "Untitled Region";
+
+                        row.cells = { track->getName(), regionName,
                                       formatBarBeat(edit, start), formatLength(end - start) };
                         rows.push_back(std::move(row));
                     }
