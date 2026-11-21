@@ -219,6 +219,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.window.mixerPopOut"),
         command("kantus.window.pianoRollPopOut"),
         separator(),
+        command("kantus.edit.undoHistory"),
         command("kantus.window.audioMidiSettings")
     } });
 

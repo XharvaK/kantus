@@ -298,6 +298,13 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     addAndMakeVisible(dragModeBtn);
     updateDragModeButtonLabel();
 
+    catchBtn.setClickingTogglesState(true);
+    catchBtn.setToggleState(catchPlayhead, juce::dontSendNotification);
+    catchBtn.setTooltip("Catch Playhead");
+    catchBtn.setWantsKeyboardFocus(true);
+    catchBtn.onClick = [this] { setCatchPlayhead(catchBtn.getToggleState()); };
+    addAndMakeVisible(catchBtn);
+
     const auto savedTools = loadToolSettings(editRef);
     primaryTool = savedTools.primary;
     secondaryTool = savedTools.secondary;
@@ -884,6 +891,20 @@ void ArrangeTimelineComponent::setSnapDivision(SnapDivision division, bool relat
     }
 
     updateSnapButtonLabel();
+    repaint();
+}
+
+void ArrangeTimelineComponent::setCatchPlayhead(bool enabled)
+{
+    catchPlayhead = enabled;
+    catchBtn.setToggleState(enabled, juce::dontSendNotification);
+}
+
+void ArrangeTimelineComponent::setViewState(double newPixelsPerBeat, double newScrollBeats)
+{
+    pixelsPerBeat = std::max(2.0, newPixelsPerBeat);
+    scrollBeats = std::max(0.0, newScrollBeats);
+    updateScrollBars();
     repaint();
 }
 
@@ -2181,6 +2202,10 @@ void ArrangeTimelineComponent::rebuildRows()
         if (te::TrackList::isFixedTrack(track.state) || track.isHidden())
             return;
 
+        if (controller != nullptr && controller->isTrackHidden(track)
+            && ! controller->areHiddenTracksShown())
+            return;
+
         if (auto* folder = dynamic_cast<te::FolderTrack*>(&track)) {
             DisplayRow row;
             row.kind = RowKind::folderStack;
@@ -3405,6 +3430,9 @@ void ArrangeTimelineComponent::resized()
     dragModeBtn.setBounds(toolbarInner.removeFromRight(px(kSpace32 + kSpace4))
                               .withSizeKeepingCentre(px(kSpace32 + kSpace4), ctrlSm));
     toolbarInner.removeFromRight(gap4);
+    catchBtn.setBounds(toolbarInner.removeFromRight(px(kSpace24))
+                           .withSizeKeepingCentre(px(kSpace24), ctrlSm));
+    toolbarInner.removeFromRight(gap4);
 
     if (secondaryToolBtn != nullptr) {
         secondaryToolBtn->setBounds(toolbarInner.removeFromRight(ctrlSm)
@@ -4008,11 +4036,25 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.fillRect(rowRect.getX(), rowRect.getY(), px(norma::core::focus::width), rowRect.getHeight());
         }
 
-        const std::uint32_t stripeColor = trackAccentColor(*track, d);
+        if (controller != nullptr && ! controller->isTrackPowered(*track)) {
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
+            g.fillRect(rowRect);
+        }
+
+        const auto customColour = controller != nullptr ? controller->getTrackColour(*track, 0) : 0;
+        const std::uint32_t stripeColor = customColour != 0 ? customColour : trackAccentColor(*track, d);
         g.setColour(NormaLookAndFeel::colour(stripeColor));
         g.fillRect(indent, yLocal, gap4, row.height);
 
         auto inner = rowRect.withTrimmedLeft(indent + gap4).reduced(gap8, gap4);
+
+        if (row.kind == RowKind::audioTrack) {
+            auto numberArea = inner.removeFromLeft(px(kSpace16));
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.drawFittedText(juce::String(row.audioTrackIndex + 1),
+                             numberArea.withHeight(ctrlSm), juce::Justification::centred, 1);
+        }
         auto topLine = inner.removeFromTop(ctrlSm);
 
         if (row.kind == RowKind::folderStack) {
@@ -4041,6 +4083,14 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
                 g.setFont(laf.makeFont(norma::core::text::meta));
                 g.drawFittedText(trackTypeBadge(*track), badgeBox, juce::Justification::centred, 1);
+
+                if (controller != nullptr && controller->isTrackProtected(*track)) {
+                    auto lockArea = badgeBox.toFloat().translated(-static_cast<float>(ctrlSm), 0.0f)
+                                        .reduced(3.0f);
+                    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+                    g.strokePath(makeKantusIconPath(KantusIcon::lock, lockArea),
+                                 juce::PathStrokeType(norma::core::border::width));
+                }
             }
 
             // Clean track naming without redundant "1 · Audio 1" double-numbers
@@ -4650,7 +4700,7 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
         auto iconArea = titleArea.removeFromRight(iconSize).toFloat().reduced(1.0f);
         g.setColour(NormaLookAndFeel::colour(t.accent_text));
         g.strokePath(makeKantusIconPath(KantusIcon::paperclip, iconArea),
-                     juce::PathStrokeType(static_cast<float>(px(1.4f))));
+                     juce::PathStrokeType(norma::core::border::width * 1.4f));
     }
 
     g.drawFittedText(title,
@@ -7859,7 +7909,7 @@ void ArrangeTimelineComponent::timerCallback()
         needsRepaint = true;
 
         // Catch Playhead Auto-Scroll during playback/recording
-        if (dragMode == DragMode::none && timelineBounds.getWidth() > px(kSpace48)) {
+        if (catchPlayhead && dragMode == DragMode::none && timelineBounds.getWidth() > px(kSpace48)) {
             const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
             const double visibleBeats = static_cast<double>(timelineBounds.getWidth()) / std::max(1.0, pixelsPerBeat);
             const double rightThreshold = scrollBeats + visibleBeats * 0.92;

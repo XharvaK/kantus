@@ -489,6 +489,16 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             break;
         }
 
+        case KantusIcon::lock: {
+            // Padlock body and shackle.
+            p.addRoundedRectangle(x + w * 0.24f, y + h * 0.44f, w * 0.52f, h * 0.40f, w * 0.08f);
+            p.addCentredArc(x + w * 0.50f, y + h * 0.44f, w * 0.20f, h * 0.20f, 0.0f,
+                            kPi * 0.0f, kPi, true);
+            p.startNewSubPath(pt(0.50f, 0.58f));
+            p.lineTo(pt(0.50f, 0.70f));
+            break;
+        }
+
         case KantusIcon::power: {
             // Classic IEC power ring + vertical stem at 12 o'clock
             const float cx = x + w * 0.50f;

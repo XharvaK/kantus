@@ -1,5 +1,6 @@
 #include "ui/MainComponent.h"
 
+#include "ui/UndoHistoryWindow.h"
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
@@ -9,6 +10,7 @@
 #include "engine/CycleController.h"
 #include "engine/CommandService.h"
 #include "engine/CommentStore.h"
+#include "engine/ScreensetStore.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
@@ -1254,6 +1256,9 @@ void MainComponent::setupCommands()
         if (MarkerController::setLaneVisible(session.getEdit(), ! visible).ok)
             refreshAfterCommand();
     });
+
+    bind("kantus.view.screensets", [this] { showScreensetsMenu(); });
+    bind("kantus.edit.undoHistory", [this] { showUndoHistoryWindow(); });
 
     bind("kantus.comment.addAtSelection", [this] {
         if (rightPane == nullptr)
@@ -5780,6 +5785,102 @@ juce::String MainComponent::countInModeTextForMenuId(int result)
     if (result == 202)
         return "2 beats";
     return "off";
+}
+
+void MainComponent::showScreensetsMenu()
+{
+    juce::PopupMenu menu;
+
+    for (int index = 1; index <= ScreensetStore::kCount; ++index) {
+        juce::PopupMenu sub;
+        sub.addItem((index - 1) * 2 + 1, "Save Screenset " + juce::String(index));
+        sub.addItem((index - 1) * 2 + 2, "Recall Screenset " + juce::String(index),
+                    ScreensetStore::has(session.getEdit(), index));
+        menu.addSubMenu("Screenset " + juce::String(index), sub);
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options(), [safeThis](int result) {
+        if (safeThis == nullptr || result <= 0)
+            return;
+
+        const int index = (result - 1) / 2 + 1;
+        const bool recall = (result % 2) == 0;
+        auto& self = *safeThis;
+        auto& edit = self.session.getEdit();
+
+        if (! recall) {
+            Screenset screenset;
+            screenset.inspectorOpen = self.isInspectorVisible();
+            screenset.mixerOpen = self.isMixerVisible();
+            screenset.pianoRollOpen = self.isPianoRollVisible();
+            screenset.rightPane = self.isRightPaneVisible() ? "visible" : "hidden";
+            screenset.zoom = self.arrangeView != nullptr ? self.arrangeView->getPixelsPerBeat() : 1.0;
+            screenset.scrollBeats = self.arrangeView != nullptr ? self.arrangeView->getScrollBeats() : 0.0;
+            ScreensetStore::save(edit, index, screenset);
+            return;
+        }
+
+        const auto screenset = ScreensetStore::load(edit, index);
+
+        if (! screenset.has_value())
+            return;
+
+        if (screenset->inspectorOpen != self.isInspectorVisible())
+            self.toggleInspectorPane();
+
+        if (screenset->mixerOpen != self.isMixerVisible())
+            self.toggleMixerPane();
+
+        if (screenset->pianoRollOpen != self.isPianoRollVisible())
+            self.toggleEditorPane();
+
+        if ((screenset->rightPane == "visible") != self.isRightPaneVisible())
+            self.toggleRightPane();
+
+        if (self.arrangeView != nullptr)
+            self.arrangeView->setViewState(screenset->zoom, screenset->scrollBeats);
+    });
+}
+
+class UndoHistoryDocumentWindow final : public juce::DocumentWindow {
+public:
+    explicit UndoHistoryDocumentWindow(const juce::String& title)
+        : juce::DocumentWindow(title, NormaLookAndFeel::colour(norma::kantus::dark_standard::surface_chrome),
+                               juce::DocumentWindow::closeButton)
+    {
+    }
+
+    std::function<void()> onClose;
+
+    void closeButtonPressed() override
+    {
+        if (onClose)
+            onClose();
+    }
+};
+
+void MainComponent::showUndoHistoryWindow()
+{
+    if (undoHistoryWindow != nullptr) {
+        undoHistoryWindow->setVisible(true);
+        undoHistoryWindow->toFront(true);
+        return;
+    }
+
+    auto window = std::make_unique<UndoHistoryDocumentWindow>("Undo History");
+    auto* history = new UndoHistoryWindow(session.getEdit(), laf);
+    window->setUsingNativeTitleBar(true);
+    window->setContentOwned(history, true);
+    window->setResizable(true, false);
+    window->setSize(420, 380);
+    window->centreWithSize(420, 380);
+    window->onClose = [this] {
+        if (undoHistoryWindow != nullptr)
+            undoHistoryWindow->setVisible(false);
+    };
+    window->setVisible(true);
+    undoHistoryWindow = std::move(window);
 }
 
 } // namespace kantus

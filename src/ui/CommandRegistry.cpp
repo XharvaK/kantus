@@ -528,7 +528,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.fullScreen", "Full Screen", "View",
                     "Toggle full screen. Not available in this build."));
     add(makeCommand("kantus.view.screensets", "Screensets", "View",
-                    "Save and recall window layouts. Not available in this build."));
+                    "Save and recall window layouts with the 1 to 9 screenset keys."));
+    add(makeCommand("kantus.edit.undoHistory", "Undo History...", "Window",
+                    "Open the undo history and jump to any earlier state."));
 
     // Window
     add(makeCommand("kantus.window.mixerPopOut", "Mixer in New Window", "Window",

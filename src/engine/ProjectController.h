@@ -123,6 +123,20 @@ public:
     void setTrackMuted(te::Track& track, bool muted);
     void setTrackSoloed(te::Track& track, bool soloed);
 
+    // Arrange header state (power, protect, hide, colour, pan)
+    void setTrackPowered(te::Track& track, bool powered);
+    bool isTrackPowered(const te::Track& track) const;
+    void setTrackProtected(te::Track& track, bool protectedFlag);
+    bool isTrackProtected(const te::Track& track) const;
+    void setTrackHidden(te::Track& track, bool hidden);
+    bool isTrackHidden(const te::Track& track) const;
+    void setShowHiddenTracks(bool show);
+    bool areHiddenTracksShown() const;
+    void setTrackColour(te::Track& track, juce::uint32 argb);
+    juce::uint32 getTrackColour(const te::Track& track, juce::uint32 fallback) const;
+    void setTrackPan(te::Track& track, float pan);
+    float getTrackPan(const te::Track& track) const;
+
     // Undoable level controls. Tracktion's setSliderPos / setPan write the parameter
     // value with a null UndoManager, so the state property is written directly.
     void setTrackVolumeNormalized(te::AudioTrack& track, float normalized);

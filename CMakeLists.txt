@@ -150,6 +150,8 @@ target_sources(Kantus
         src/engine/EvidenceRenderer.cpp
         src/engine/ScoreLinter.h
         src/engine/ScoreLinter.cpp
+        src/engine/ScreensetStore.h
+        src/engine/ScreensetStore.cpp
         src/engine/AutomationController.h
         src/engine/AutomationController.cpp
         src/engine/ChordController.h
@@ -266,6 +268,8 @@ target_sources(Kantus
         src/ui/ChordEditorWindow.cpp
         src/ui/StemSeparationWindow.h
         src/ui/StemSeparationWindow.cpp
+        src/ui/UndoHistoryWindow.h
+        src/ui/UndoHistoryWindow.cpp
         src/ui/TunerWindow.h
         src/ui/TunerWindow.cpp
         src/ui/MainComponent.h

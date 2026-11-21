@@ -79,6 +79,8 @@ public:
     void toggleMixerPane();
     void toggleEditorPane();
     void toggleRightPane();
+    void showScreensetsMenu();
+    void showUndoHistoryWindow();
     void openAudioMidiSettings();
     void toggleTuner();
     void openDrummerEditor();
@@ -241,6 +243,7 @@ private:
     std::unique_ptr<menus::MainMenuModel> menuModel;
     juce::MenuBarComponent menuBar;
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+    std::unique_ptr<juce::DocumentWindow> undoHistoryWindow;
 
     // Pane visibility state
     bool showLibrary = false;

@@ -37,6 +37,7 @@ enum class KantusIcon {
     soloTool,
     fadeTool,
     paperclip,
+    lock,
     power,
     chevronDown,
     search,

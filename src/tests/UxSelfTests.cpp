@@ -256,7 +256,9 @@ int runUxSelfTests(AudioSession& session,
         view.configureForScreenshotView("arrange");
 
         report("Commands: placeholder commands refuse headless invocation",
-               !registry.invoke("kantus.view.screensets"));
+               !registry.invoke("kantus.view.fullScreen"));
+        report("Commands: screensets are implemented",
+               !registry.isPlaceholder("kantus.view.screensets"));
 
         report("Commands: disabled commands refuse headless invocation",
                !registry.invoke("kantus.edit.cut"));

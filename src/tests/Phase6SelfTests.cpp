@@ -3,9 +3,11 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/ProjectController.h"
+#include "engine/ScreensetStore.h"
 #include "engine/ToolSettings.h"
 
 #include "ui/NormaLookAndFeel.h"
+#include "ui/UndoHistoryWindow.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -460,6 +462,81 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
 
         check("Phase6_6C_AliasClipsPropagateEditsAndConvertToReal", aliasOk && detachOk);
         check("Phase6_6C_RetroactiveMidiAndAudioCapture", midiCaptureOk && audioCaptureOk);
+    }
+
+    // 6D. Track header state, catch playhead, undo history and screensets.
+    {
+        bool headerOk = false;
+        bool hiddenOk = false;
+        bool catchOk = false;
+        bool undoWindowOk = false;
+        bool screensetOk = false;
+
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Header"))) {
+            controller.setTrackPowered(*track, false);
+            const bool poweredOff = ! controller.isTrackPowered(*track);
+            controller.undo();
+            const bool poweredBack = controller.isTrackPowered(*track);
+
+            controller.setTrackProtected(*track, true);
+            const bool protectedOn = controller.isTrackProtected(*track);
+            controller.undo();
+            const bool protectedOff = ! controller.isTrackProtected(*track);
+
+            controller.setTrackColour(*track, 0xff3366aau);
+            const bool colourSet = controller.getTrackColour(*track, 0) == 0xff3366aau;
+            controller.undo();
+            const bool colourBack = controller.getTrackColour(*track, 0) == 0;
+
+            controller.setTrackPan(*track, -0.5f);
+            const bool panSet = nearly(static_cast<double>(controller.getTrackPan(*track)), -0.5);
+            controller.setTrackPan(*track, 0.0f);
+            const bool panBack = nearly(static_cast<double>(controller.getTrackPan(*track)), 0.0);
+
+            controller.setTrackHidden(*track, true);
+            const bool hiddenSet = controller.isTrackHidden(*track)
+                                   && ! controller.areHiddenTracksShown();
+            controller.setShowHiddenTracks(true);
+            hiddenOk = hiddenSet && controller.areHiddenTracksShown();
+            controller.setShowHiddenTracks(false);
+
+            headerOk = poweredOff && poweredBack && protectedOn && protectedOff && colourSet
+                       && colourBack && panSet && panBack;
+        }
+
+        {
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent view(edit, controller, laf);
+            view.setSize(1400, 900);
+            view.setCatchPlayhead(false);
+            const bool catchOff = ! view.isCatchPlayheadEnabled();
+            view.setCatchPlayhead(true);
+            catchOk = catchOff && view.isCatchPlayheadEnabled();
+
+            UndoHistoryWindow history(edit, laf);
+            const int rows = history.getRowCount();
+            const int current = history.getCurrentRow();
+            const bool jumped = current > 0 ? history.jumpToIndex(current - 1) : true;
+            const bool restored = history.jumpToIndex(current);
+            undoWindowOk = rows > 0 && jumped && restored && history.getRowText(0).isNotEmpty();
+        }
+
+        Screenset saved;
+        saved.inspectorOpen = true;
+        saved.mixerOpen = true;
+        saved.pianoRollOpen = false;
+        saved.rightPane = "visible";
+        saved.zoom = 48.0;
+        saved.scrollBeats = 12.0;
+        ScreensetStore::save(edit, 4, saved);
+        const auto loaded = ScreensetStore::load(edit, 4);
+        screensetOk = loaded.has_value() && loaded->inspectorOpen && loaded->mixerOpen
+                      && ! loaded->pianoRollOpen && loaded->rightPane == "visible"
+                      && nearly(loaded->zoom, 48.0) && nearly(loaded->scrollBeats, 12.0);
+
+        check("Phase6_6D_TrackHeaderControlsComplete", headerOk && hiddenOk);
+        check("Phase6_6D_CatchPlayheadToggleAndUndoHistoryWindowAndScreensets",
+              catchOk && undoWindowOk && screensetOk);
     }
 }
 

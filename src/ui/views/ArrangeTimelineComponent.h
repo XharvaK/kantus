@@ -104,6 +104,9 @@ public:
     juce::Rectangle<int> getClipBoundsInCanvas(const te::Clip& clip, int audioTrackIndex) const;
     juce::Rectangle<int> getEmptyCanvasBounds() const noexcept;
     float getBeatXInCanvas(double beat) const noexcept { return beatToX(beat); }
+    double getPixelsPerBeat() const noexcept { return pixelsPerBeat; }
+    double getScrollBeats() const noexcept { return scrollBeats; }
+    void setViewState(double newPixelsPerBeat, double newScrollBeats);
 
     // Flex warp marker geometry and editing (also the arrange mouse path).
     float getFlexMarkerX(const te::WaveAudioClip& clip,
@@ -213,6 +216,10 @@ public:
     double getEffectiveSnapBeats() const noexcept;
     double snapBeatForTest(double beat) const { return snapBeat(beat, false); }
     double snapDeltaForTest(double delta) const { return snapDeltaBeats(delta, false); }
+
+    /** Catch Playhead follows the transport during playback when enabled. */
+    void setCatchPlayhead(bool enabled);
+    bool isCatchPlayheadEnabled() const noexcept { return catchPlayhead; }
 
     void cancelActiveDrag();
     void zoomToSelection();
@@ -565,6 +572,7 @@ private:
     juce::TextButton automationBtn { "A" };
     juce::TextButton snapBtn { "Beat" };
     juce::TextButton dragModeBtn { "OV" };
+    juce::TextButton catchBtn { "C" };
     std::unique_ptr<VectorIconButton> primaryToolBtn;
     std::unique_ptr<VectorIconButton> secondaryToolBtn;
 
@@ -610,6 +618,7 @@ private:
     PrimaryTool primaryTool = PrimaryTool::pointer;
     SnapDivision snapDivision = SnapDivision::beat;
     bool snapRelative = true;
+    bool catchPlayhead = true;
     double snapDivisionBeats = 1.0;
 
     // Zoom & scroll state (including Z two-way toggle memory)

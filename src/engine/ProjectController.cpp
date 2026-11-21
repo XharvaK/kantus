@@ -1055,6 +1055,107 @@ void ProjectController::setTrackSoloed(te::Track& track, bool soloed)
     track.state.setProperty(te::IDs::solo, soloed, &edit->getUndoManager());
 }
 
+void ProjectController::setTrackPowered(te::Track& track, bool powered)
+{
+    if (edit == nullptr)
+        return;
+
+    undo::beginTransaction(*edit, powered ? "Power Track On" : "Power Track Off");
+    track.state.setProperty(juce::Identifier("kantusTrackPower"), powered,
+                            &edit->getUndoManager());
+}
+
+bool ProjectController::isTrackPowered(const te::Track& track) const
+{
+    return static_cast<bool>(track.state.getProperty(juce::Identifier("kantusTrackPower"), true));
+}
+
+void ProjectController::setTrackProtected(te::Track& track, bool protectedFlag)
+{
+    if (edit == nullptr)
+        return;
+
+    undo::beginTransaction(*edit, protectedFlag ? "Protect Track" : "Unprotect Track");
+    track.state.setProperty(juce::Identifier("kantusTrackProtected"), protectedFlag,
+                            &edit->getUndoManager());
+}
+
+bool ProjectController::isTrackProtected(const te::Track& track) const
+{
+    return static_cast<bool>(
+        track.state.getProperty(juce::Identifier("kantusTrackProtected"), false));
+}
+
+void ProjectController::setTrackHidden(te::Track& track, bool hidden)
+{
+    if (edit == nullptr)
+        return;
+
+    undo::beginTransaction(*edit, hidden ? "Hide Track" : "Show Track");
+    track.state.setProperty(juce::Identifier("kantusTrackHidden"), hidden,
+                            &edit->getUndoManager());
+}
+
+bool ProjectController::isTrackHidden(const te::Track& track) const
+{
+    return static_cast<bool>(
+        track.state.getProperty(juce::Identifier("kantusTrackHidden"), false));
+}
+
+void ProjectController::setShowHiddenTracks(bool show)
+{
+    if (edit == nullptr)
+        return;
+
+    undo::beginTransaction(*edit, show ? "Show Hidden Tracks" : "Hide Hidden Tracks");
+    edit->state.setProperty(juce::Identifier("kantusShowHiddenTracks"), show,
+                            &edit->getUndoManager());
+}
+
+bool ProjectController::areHiddenTracksShown() const
+{
+    return edit != nullptr
+           && static_cast<bool>(
+               edit->state.getProperty(juce::Identifier("kantusShowHiddenTracks"), false));
+}
+
+void ProjectController::setTrackColour(te::Track& track, juce::uint32 argb)
+{
+    if (edit == nullptr)
+        return;
+
+    undo::beginTransaction(*edit, "Set Track Colour");
+    track.state.setProperty(juce::Identifier("kantusTrackColour"), static_cast<juce::int64>(argb),
+                            &edit->getUndoManager());
+}
+
+juce::uint32 ProjectController::getTrackColour(const te::Track& track,
+                                               juce::uint32 fallback) const
+{
+    const auto value = track.state.getProperty(juce::Identifier("kantusTrackColour"));
+    return value.isVoid() ? fallback : static_cast<juce::uint32>(static_cast<juce::int64>(value));
+}
+
+void ProjectController::setTrackPan(te::Track& track, float pan)
+{
+    if (edit == nullptr)
+        return;
+
+    if (auto* volume = track.pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>()) {
+        undo::beginTransaction(*edit, "Set Track Pan");
+        volume->setPan(juce::jlimit(-1.0f, 1.0f, pan));
+    }
+}
+
+float ProjectController::getTrackPan(const te::Track& track) const
+{
+    if (auto* volume =
+            const_cast<te::Track&>(track).pluginList.findFirstPluginOfType<te::VolumeAndPanPlugin>())
+        return volume->getPan();
+
+    return 0.0f;
+}
+
 TrimPlugin* ProjectController::findTrackTrim(te::Track& track) const
 {
     return TrimPlugin::findOnTrack(track);
