@@ -37,6 +37,11 @@ public:
     explicit AudioSession(bool openHardwareDevices = true);
     ~AudioSession() override;
 
+    /** Tears down the edit and waits for Tracktion's asynchronous plugin
+        deletion while the engine is still alive. Call before session
+        destruction when an ARA plugin (Melodyne) was used. Safe to repeat. */
+    void prepareForShutdown();
+
     AudioSession(const AudioSession&) = delete;
     AudioSession& operator=(const AudioSession&) = delete;
 
@@ -200,6 +205,7 @@ private:
     void detachUndoRevisionListener();
     juce::String makeUndoSignature() const;
 
+    bool shutdownPrepared = false;
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<PluginHostManager> pluginHost;

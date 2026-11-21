@@ -8,6 +8,7 @@
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/MelodyneSupport.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "tests/TempoSelfTests.h"
@@ -35,6 +36,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <array>
 #include <cstdio>
@@ -221,6 +223,160 @@ int runFlexProbe()
 juce::File resolveCliFile(const juce::String& path)
 {
     return juce::File::getCurrentWorkingDirectory().getChildFile(path);
+}
+
+int runVst3ScanCommand()
+{
+    kantus::AudioSession session(false);
+    auto& host = session.getPluginHostManager();
+
+    std::atomic<bool> done { false };
+    int found = 0;
+    host.startAsyncScan([&done, &found](int count, bool complete) {
+        found = count;
+        if (complete)
+            done.store(true, std::memory_order_release);
+    });
+
+    auto* mm = juce::MessageManager::getInstance();
+    const auto deadline = juce::Time::getMillisecondCounter() + 120000;
+    while (! done.load(std::memory_order_acquire)
+           && juce::Time::getMillisecondCounter() < deadline) {
+        mm->runDispatchLoopUntil(50);
+    }
+
+    const bool finished = done.load(std::memory_order_acquire);
+    writeConsoleLine("Scan " + juce::String(finished ? "complete" : "timed out")
+                     + ": " + juce::String(found) + " plugins");
+
+    auto printList = [](const juce::Array<juce::PluginDescription>& descriptions) {
+        for (const auto& description : descriptions) {
+            writeConsoleLine("  " + description.name
+                             + " | " + description.pluginFormatName
+                             + " | instrument=" + juce::String(static_cast<int>(description.isInstrument))
+                             + " | ara=" + juce::String(static_cast<int>(description.hasARAExtension))
+                             + " | " + description.fileOrIdentifier);
+        }
+    };
+
+    printList(host.getAvailableInstruments());
+    printList(host.getAvailableEffects());
+    return finished ? 0 : 1;
+}
+
+int runMelodyneStatusCommand()
+{
+    kantus::AudioSession session(false);
+    const auto status = kantus::MelodyneSupport::probe(session.getPluginHostManager());
+    writeConsoleLine(juce::JSON::toString(kantus::MelodyneSupport::toVar(status), true));
+    return status.araAvailable ? 0 : 1;
+}
+
+int runAraFactoryProbe()
+{
+    kantus::AudioSession session(false);
+    auto& host = session.getPluginHostManager();
+    const auto description = kantus::MelodyneSupport::findPlugin(host, true);
+
+    if (! description.hasARAExtension) {
+        writeConsoleLine("No ARA Melodyne found");
+        return 1;
+    }
+
+    juce::ARAFactoryResult result;
+    session.getEngine().getPluginManager().pluginFormatManager.createARAFactoryAsync(
+        description, [&result](juce::ARAFactoryResult factory) {
+            result = std::move(factory);
+        });
+
+    writeConsoleLine(result.araFactory.get() != nullptr ? "ARA factory loaded" : "ARA factory failed");
+    writeConsoleLine("error: " + result.errorMessage);
+    return result.araFactory.get() != nullptr ? 0 : 1;
+}
+
+int runAraProbe(const juce::StringArray& args)
+{
+    const int index = args.indexOf("--ara-probe");
+    if (index < 0 || index + 1 >= args.size()) {
+        writeConsoleLine("Missing WAV file after --ara-probe");
+        return 2;
+    }
+
+    const juce::File file = resolveCliFile(args[index + 1]);
+    if (! file.existsAsFile()) {
+        writeConsoleLine("Missing file: " + file.getFullPathName());
+        return 2;
+    }
+
+    kantus::AudioSession session(false);
+    auto* track = session.getProjectController().addAudioTrack("ARA Probe");
+    if (track == nullptr) {
+        writeConsoleLine("Could not create the probe track");
+        return 1;
+    }
+
+    auto clipPtr = track->insertWaveClip(
+        "ARA Vocal",
+        file,
+        te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                             te::TimePosition::fromSeconds(8.0) }, {} },
+        false);
+
+    auto* clip = clipPtr.get();
+    if (clip == nullptr) {
+        writeConsoleLine("Could not create the probe clip");
+        return 1;
+    }
+
+    const bool useInsert = args.contains("--insert");
+    juce::String error;
+    bool applied = false;
+
+    if (useInsert) {
+        applied = kantus::MelodyneSupport::insertAsInsert(
+                      session.getPluginHostManager(), *track) != nullptr;
+    } else {
+        applied = kantus::MelodyneSupport::applyARAToClip(
+            session.getPluginHostManager(), *clip, error,
+            args.contains("--show"));
+    }
+
+    writeConsoleLine("Melodyne " + juce::String(useInsert ? "insert" : "ARA")
+                     + " applied: " + juce::String(static_cast<int>(applied)));
+    writeConsoleLine("clip uses ARA: " + juce::String(static_cast<int>(clip->isUsingARA())));
+
+    if (const auto proxy = clip->getARAProxy()) {
+        writeConsoleLine("proxy valid: " + juce::String(static_cast<int>(proxy->isValid()))
+                         + ", playback regions: " + juce::String(proxy->getNumPlaybackRegions())
+                         + ", archive ID: " + proxy->getDocumentArchiveID()
+                         + ", source ID: " + proxy->getAudioSourcePersistentID()
+                         + ", analysing: " + juce::String(static_cast<int>(proxy->isAnalysingContent())));
+    } else {
+        writeConsoleLine("proxy: none");
+    }
+
+    if (! applied)
+        writeConsoleLine("error: " + error);
+
+    // Let Melodyne finish its analysis before the session is torn down.
+    if (auto proxy = clip->getARAProxy()) {
+        auto* mm = juce::MessageManager::getInstance();
+        const auto deadline = juce::Time::getMillisecondCounter() + 15000;
+        while (proxy->isAnalysingContent()
+               && juce::Time::getMillisecondCounter() < deadline) {
+            mm->runDispatchLoopUntil(50);
+        }
+
+        writeConsoleLine("analysis finished: "
+                         + juce::String(static_cast<int>(! proxy->isAnalysingContent())));
+    }
+
+    clip->tearDownARA();
+    clip = nullptr;
+    clipPtr = nullptr;
+    session.prepareForShutdown();
+    writeConsoleLine("session prepared for shutdown");
+    return applied ? 0 : 1;
 }
 
 int runSf2Probe(const juce::StringArray& args)
@@ -666,12 +822,24 @@ public:
                || args.contains("--measure")
                || args.contains("--evaluate")
                || args.contains("--list-devices")
+               || args.contains("--scan-vst3")
+               || args.contains("--melodyne-status")
+               || args.contains("--ara-factory")
+               || args.contains("--ara-probe")
                || args.contains("--sf2-probe")
                || args.contains("--flex-probe");
     }
 
     void initialise(const juce::String&) override
     {
+        // Keep a stack trace when a plugin or the engine crashes on shutdown.
+        juce::SystemStats::setApplicationCrashHandler([](void*) {
+            const auto trace = juce::SystemStats::getStackBacktrace();
+            juce::File::getSpecialLocation(juce::File::tempDirectory)
+                .getChildFile("kantus-crash.txt")
+                .replaceWithText(trace);
+        });
+
         const auto args = getCommandLineParameterArray();
 
         if (kantus::isMcpRequest(args)) {
@@ -713,6 +881,34 @@ public:
 
         if (args.contains("--sf2-probe")) {
             const int code = runSf2Probe(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--scan-vst3")) {
+            const int code = runVst3ScanCommand();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--melodyne-status")) {
+            const int code = runMelodyneStatusCommand();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--ara-factory")) {
+            const int code = runAraFactoryProbe();
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--ara-probe")) {
+            const int code = runAraProbe(args);
             setApplicationReturnValue(code);
             quit();
             return;

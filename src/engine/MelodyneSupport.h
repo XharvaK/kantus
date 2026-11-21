@@ -37,7 +37,7 @@ public:
         plugin description) and opens Melodyne's ARA editor. Returns false and sets
         error when ARA is not compiled in or no ARA-capable Melodyne is installed. */
     static bool applyARAToClip(PluginHostManager& host, te::AudioClipBase& clip,
-                               juce::String& error);
+                               juce::String& error, bool showEditor = true);
 
     static juce::String fallbackInstructions();
     static juce::var toVar(const MelodyneStatus& status);

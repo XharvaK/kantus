@@ -109,8 +109,13 @@ AudioSession::AudioSession(bool openHardwareDevices)
     attachUndoRevisionListener();
 }
 
-AudioSession::~AudioSession()
+void AudioSession::prepareForShutdown()
 {
+    if (shutdownPrepared)
+        return;
+
+    shutdownPrepared = true;
+
     cancelRecordGates();
     detachMasterLevelClient();
 
@@ -134,8 +139,32 @@ AudioSession::~AudioSession()
 
     sessionSafety.reset();
     projectController.reset();
-    pluginHost.reset();
     edit.reset();
+
+    // ARA-bound plugin instances are deleted asynchronously; the ARA module
+    // must not be uninitialised while any instance is still alive.
+    if (engine != nullptr) {
+        std::atomic<bool> ready { false };
+        engine->prepareForShutdown([&ready] {
+            ready.store(true, std::memory_order_release);
+        });
+
+        if (auto* mm = juce::MessageManager::getInstanceWithoutCreating()) {
+            const auto deadline = juce::Time::getMillisecondCounter() + 15000;
+            while (! ready.load(std::memory_order_acquire)
+                   && juce::Time::getMillisecondCounter() < deadline) {
+                mm->runDispatchLoopUntil(10);
+            }
+        }
+    }
+
+}
+
+AudioSession::~AudioSession()
+{
+    prepareForShutdown();
+
+    pluginHost.reset();
     if (engine != nullptr)
         engine->getTemporaryFileManager().getTempDirectory().deleteRecursively();
     engine.reset();

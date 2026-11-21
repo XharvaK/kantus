@@ -1,0 +1,28 @@
+diff --git a/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatHeadless.cpp b/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatHeadless.cpp
+index cef9131..245f631 100644
+--- a/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatHeadless.cpp
++++ b/modules/juce_audio_processors_headless/format_types/juce_VST3PluginFormatHeadless.cpp
+@@ -81,6 +81,15 @@ void VST3PluginFormatHeadless::findAllTypesForFile (OwnedArray<PluginDescription
+     }
+ }
+ 
++static std::map<String, RefCountedDllHandle::Ptr>& getARAFactoryHandles()
++{
++    // The ARA factory keeps a component of the plugin module alive, but not the
++    // module itself. Pin the DLL handle for as long as the process runs so the
++    // factory can release its component without the module having been unloaded.
++    static std::map<String, RefCountedDllHandle::Ptr> handles;
++    return handles;
++}
++
+ void VST3PluginFormatHeadless::createARAFactoryAsync (const PluginDescription& description, ARAFactoryCreationCallback callback)
+ {
+     if (! description.hasARAExtension)
+@@ -91,6 +100,7 @@ void VST3PluginFormatHeadless::createARAFactoryAsync (const PluginDescription& d
+ 
+     const File file (description.fileOrIdentifier);
+     auto handle = RefCountedDllHandle::getHandle (file.getFullPathName());
++    getARAFactoryHandles()[file.getFullPathName()] = handle;
+     auto pluginFactory = handle->getPluginFactory();
+     const auto* pluginName = description.name.toRawUTF8();
+ 

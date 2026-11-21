@@ -1051,6 +1051,39 @@ void MainComponent::setupCommands()
          [this, insertBuiltIn] { insertBuiltIn(UtilityTunerPlugin::xmlTypeName, "Insert Utility Tuner"); },
          selectedTrackEnabled);
     bind("kantus.mix.insertMelodyne", [this] {
+        // A selected audio clip gets Melodyne's ARA editor. Without a clip
+        // selection, keep the normal VST3 insert workflow as the fallback.
+        te::AudioClipBase* targetClip = nullptr;
+        if (arrangeView != nullptr) {
+            for (auto* clip : arrangeView->getSelectedClipsSnapshot()) {
+                if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip)) {
+                    targetClip = audio;
+                    break;
+                }
+            }
+        }
+
+        if (targetClip != nullptr) {
+            juce::String error;
+            if (MelodyneSupport::applyARAToClip(session.getPluginHostManager(),
+                                                *targetClip, error)) {
+                refreshAfterCommand();
+                return;
+            }
+
+            noteDialogRequest("melodyne.araFailed");
+            if (!headlessDialogMode) {
+                juce::AlertWindow::showAsync(
+                    juce::MessageBoxOptions()
+                        .withIconType(juce::MessageBoxIconType::WarningIcon)
+                        .withTitle("Melodyne ARA")
+                        .withMessage(error)
+                        .withButton("OK", 1),
+                    nullptr);
+            }
+            return;
+        }
+
         if (auto* track = getSelectedTrack()) {
             const auto plugin = MelodyneSupport::insertAsInsert(session.getPluginHostManager(), *track);
 
@@ -1064,7 +1097,8 @@ void MainComponent::setupCommands()
                         juce::MessageBoxOptions()
                             .withIconType(juce::MessageBoxIconType::InfoIcon)
                             .withTitle("Melodyne not found")
-                            .withMessage("Install Melodyne as a VST3 to use it as an insert.")
+                            .withMessage("Install Melodyne as a VST3, or select an audio clip "
+                                         "to open Melodyne's ARA editor.")
                             .withButton("OK", 1),
                         nullptr);
                 }

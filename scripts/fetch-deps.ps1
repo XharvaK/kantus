@@ -99,4 +99,36 @@ foreach ($dep in $Deps) {
         }
     }
 }
+
+# Local patches for pinned dependencies. Each patch is applied once and left in
+# the checkout; rerunning the script detects an already-applied patch.
+$patches = @(
+    @{
+        Dep = "JUCE"
+        File = "juce-ara-factory-module-pin.patch"
+        Why = "pin the plugin module while an ARA factory exists"
+    }
+)
+
+foreach ($entry in $patches) {
+    $depDir = Join-Path $ThirdParty $entry.Dep
+    $patchFile = Join-Path $Root (Join-Path "scripts\patches" $entry.File)
+
+    if (-not (Test-Path $patchFile) -or -not (Test-Path (Join-Path $depDir ".git"))) {
+        continue
+    }
+
+    Invoke-Git $depDir @("apply", "--reverse", "--check", $patchFile) 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "$($entry.Dep) patch already applied"
+        continue
+    }
+
+    Write-Host "Applying $($entry.Dep) patch: $($entry.Why)..."
+    Invoke-Git $depDir @("apply", $patchFile)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to apply $($entry.File) to $($entry.Dep)"
+    }
+}
+
 Write-Host "All dependencies synced."

@@ -98,7 +98,7 @@ te::Plugin::Ptr MelodyneSupport::insertAsInsert(PluginHostManager& host, te::Aud
 }
 
 bool MelodyneSupport::applyARAToClip(PluginHostManager& host, te::AudioClipBase& clip,
-                                     juce::String& error)
+                                     juce::String& error, bool showEditor)
 {
    #if defined(KANTUS_ENABLE_ARA) && KANTUS_ENABLE_ARA \
        && defined(TRACKTION_ENABLE_ARA) && TRACKTION_ENABLE_ARA
@@ -116,15 +116,23 @@ bool MelodyneSupport::applyARAToClip(PluginHostManager& host, te::AudioClipBase&
     clip.araPluginDescription = description;
     clip.setTimeStretchMode(te::TimeStretcher::ara);
 
-    if (! clip.setupARA(false)) {
+    if (! clip.setupARA(true)) {
         error = "Melodyne was found, but the ARA document could not be created.";
         return false;
     }
 
-    te::showARAWindow(clip);
+    const auto proxy = clip.getARAProxy();
+    if (proxy == nullptr || ! proxy->isValid()) {
+        error = "Melodyne was found, but no ARA playback proxy was created.";
+        return false;
+    }
+
+    if (showEditor)
+        te::showARAWindow(clip);
+
     return true;
    #else
-    juce::ignoreUnused(host, clip);
+    juce::ignoreUnused(host, clip, showEditor);
     error = "This build has no ARA 2 hosting. Melodyne runs as a normal insert.";
     return false;
    #endif
