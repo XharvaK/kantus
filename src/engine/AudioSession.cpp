@@ -1221,6 +1221,11 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
 
 void AudioSession::stop()
 {
+    stop(true);
+}
+
+void AudioSession::stop(bool returnToStartWhenStopped)
+{
     if (edit == nullptr)
         return;
 
@@ -1231,17 +1236,11 @@ void AudioSession::stop()
         finishActiveRecording(true);
     else if (transport.isPlaying())
         transport.stop(false, false);
-    else
+    else if (returnToStartWhenStopped)
         rewindToStart();
 
     updateQuickPunchRollingState();
     notifySessionMutated();
-}
-
-void AudioSession::stop(bool returnToStartWhenStopped)
-{
-    juce::ignoreUnused(returnToStartWhenStopped);
-    stop();
 }
 
 void AudioSession::rewindToStart()

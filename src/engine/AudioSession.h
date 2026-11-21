@@ -141,8 +141,10 @@ public:
 
     // Transport and session controls
     void togglePlay();
+    /** Stop for the UI: a second Stop while stopped returns the playhead to the start. */
     void stop();
-    /** Red stub: the flag is not honoured yet. */
+    /** With returnToStartWhenStopped false a Stop while already stopped leaves the playhead
+        where it is. Agents use this so a repeated stop does not move the playhead. */
     void stop(bool returnToStartWhenStopped);
     void rewindToStart();
     void toggleRecord(int preferredTrackIndex = -1);

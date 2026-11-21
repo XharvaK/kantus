@@ -647,6 +647,18 @@ int redoDepthOf(te::Edit& edit)
     return edit.getUndoManager().getRedoDescriptions().size();
 }
 
+// Names the newest undo step by its label and the time its first action ran. Unlike the history
+// position signature it leaves out the depth, which stops growing once the history limit trims the
+// oldest steps, so an agent step keeps its name while newer steps pile up above it.
+juce::String newestUndoStepId(const juce::UndoManager& undoManager)
+{
+    if (! undoManager.canUndo())
+        return {};
+
+    return undoManager.getUndoDescription() + "|"
+           + juce::String(undoManager.getTimeOfUndoTransaction().toMilliseconds());
+}
+
 double currentPlayheadBeat(te::Edit& edit)
 {
     return edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
@@ -823,12 +835,14 @@ CommandResult handleTransportPlay(CommandService& service, const juce::var&)
     return result;
 }
 
-CommandResult handleTransportStop(CommandService& service, const juce::var&)
+CommandResult handleTransportStop(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
     auto& edit = session.getEdit();
 
-    session.stop();
+    // Agents get no rewind on a repeated stop unless they ask for it (the UI button keeps Logic's double Stop).
+    const bool returnToStart = hasArg(args, "returnToStart") && static_cast<bool>(argValue(args, "returnToStart"));
+    session.stop(returnToStart);
 
     auto readback = makeObject();
     setProp(readback, "playing", session.isPlaying());
@@ -3542,12 +3556,44 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
     if (steps < 1)
         return badArgsResult("steps must be at least 1", "steps");
 
+    // Without force an agent undo only reverts steps the agent made. A step the human made stops it,
+    // so the agent cannot revert the user's work by accident. force keeps the old position-only undo.
+    const bool force = hasArg(args, "force") && static_cast<bool>(argValue(args, "force"));
+
     auto& edit = service.getSession().getEdit();
     auto& undoManager = edit.getUndoManager();
     int undone = 0;
+    juce::String stopReason;
+    juce::String blockingLabel;
 
-    while (undone < steps && undoManager.undo())
+    while (undone < steps && undoManager.canUndo())
+    {
+        if (! force && ! service.isNewestUndoStepAgents())
+        {
+            blockingLabel = undoManager.getUndoDescription();
+            stopReason = "The newest undo step (" + blockingLabel
+                         + ") was not made by the agent. Pass force: true to undo it anyway.";
+            break;
+        }
+
+        // The undone step stays in the agent's ledger, so redoing it makes it the agent's again.
+        if (! undoManager.undo())
+            break;
+
         ++undone;
+    }
+
+    if (undone == 0 && stopReason.isNotEmpty())
+    {
+        auto readback = makeObject();
+        setProp(readback, "undoLabel", blockingLabel);
+        setProp(readback, "undoDepth", undoDepthOf(edit));
+        setProp(readback, "redoDepth", redoDepthOf(edit));
+
+        auto result = rejectedResult("rejected.unsafe", stopReason);
+        result.readback = readback;
+        return result;
+    }
 
     if (undone == 0)
         return rejectedResult("rejected.nothing_to_undo", "There is no undo step to reverse.");
@@ -3560,6 +3606,13 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
     CommandResult result;
     result.status = "applied";
     result.applied.add(appliedEntry("history.undo"));
+
+    if (stopReason.isNotEmpty())
+    {
+        setProp(readback, "undoLabel", blockingLabel);
+        addWarning(result, "rejected.unsafe", stopReason, "steps");
+    }
+
     result.readback = readback;
     return result;
 }
@@ -3575,6 +3628,8 @@ CommandResult handleHistoryRedo(CommandService& service, const juce::var& args)
     auto& undoManager = edit.getUndoManager();
     int redone = 0;
 
+    // A redone step keeps its name, so a redone agent step is the agent's again and a redone
+    // human step stays the human's. The ledger needs no update here.
     while (redone < steps && undoManager.redo())
         ++redone;
 
@@ -5718,6 +5773,12 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
     std::map<juce::String, std::shared_ptr<RenderJob>> jobs;
     std::map<juce::String, StoredResult> idempotentResults;
     std::deque<juce::String> idempotentOrder; // insertion order, oldest first
+
+    // Names (newestUndoStepId) of the undo steps the agent's own commands made, oldest first.
+    // history.undo only steps back over these unless force is passed. Bounded by the largest
+    // undo history limit (SessionSafety::applyUndoHistoryLimit clamps it to 1000).
+    static constexpr std::size_t maxAgentStepIds = 1000;
+    std::deque<juce::String> agentStepIds;
     std::atomic<bool> lastCallOffMessageThread { false };
     bool dryRunCall = false;
     bool confirmedCall = false;
@@ -5791,7 +5852,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "history.undo", "Undo", "reversible", "document",
-                     objectSchema({ { "steps", integerSchema(1, 100) } }),
+                     objectSchema({ { "steps", integerSchema(1, 100) }, { "force", booleanSchema() } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleHistoryUndo(service, args);
@@ -5812,7 +5873,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "transport.stop", "Stop", "runtime", "runtime",
-                     objectSchema({}),
+                     objectSchema({ { "returnToStart", booleanSchema() } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleTransportStop(service, args);
@@ -7328,6 +7389,13 @@ CommandResult CommandService::execute(const juce::String& id,
                                  && ! dryRun
                                  && ! undo::isBatchActive();
 
+    // L7: the undo step a top-level document command or batch.apply makes belongs to the agent.
+    // history.undo and history.redo manage the ledger themselves.
+    const bool recordsAgentStep = settlesDocument && spec->id != "history.undo" && spec->id != "history.redo";
+    const auto historyBefore = recordsAgentStep
+                                   ? undo::makeHistoryPositionSignature(session.getEdit().getUndoManager())
+                                   : juce::String();
+
     CommandResult result;
 
     try
@@ -7350,6 +7418,10 @@ CommandResult CommandService::execute(const juce::String& id,
     if (settlesDocument
         && (result.status == "applied" || result.status == "applied_verified"))
         settleDocumentRevision(session, revisionNow);
+
+    if (recordsAgentStep
+        && (result.status == "applied" || result.status == "applied_verified"))
+        recordAgentCommand(historyBefore);
 
     finishEnvelope(result, spec->stateClass);
     remember(result);
@@ -7422,6 +7494,39 @@ bool CommandService::lastCallWasOffMessageThread() const
 bool CommandService::isInBatch() const
 {
     return undo::isBatchActive();
+}
+
+void CommandService::recordAgentCommand(const juce::String& historyBefore)
+{
+    auto& undoManager = session.getEdit().getUndoManager();
+
+    if (undo::makeHistoryPositionSignature(undoManager) == historyBefore || ! undoManager.canUndo())
+        return;
+
+    const auto stepId = newestUndoStepId(undoManager);
+    const juce::ScopedLock lockGuard(impl->lock);
+
+    if (std::find(impl->agentStepIds.begin(), impl->agentStepIds.end(), stepId) != impl->agentStepIds.end())
+        return;
+
+    impl->agentStepIds.push_back(stepId);
+
+    while (impl->agentStepIds.size() > Impl::maxAgentStepIds)
+        impl->agentStepIds.pop_front();
+}
+
+bool CommandService::isNewestUndoStepAgents() const
+{
+    // Membership, not position: a human undo and redo that brings an agent step back to the top
+    // makes it undoable by the agent again (same name), which is intended. A step the human made
+    // has a name the ledger never saw. Names of steps that left the history are never reused.
+    const auto stepId = newestUndoStepId(session.getEdit().getUndoManager());
+
+    if (stepId.isEmpty())
+        return false;
+
+    const juce::ScopedLock lockGuard(impl->lock);
+    return std::find(impl->agentStepIds.begin(), impl->agentStepIds.end(), stepId) != impl->agentStepIds.end();
 }
 
 bool CommandService::isDryRunCall() const

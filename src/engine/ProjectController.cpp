@@ -5,6 +5,7 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
@@ -24,6 +25,7 @@
 namespace kantus {
 
 const juce::Identifier ProjectController::kTrackKindProp { "kantusTrackKind" };
+const juce::Identifier ProjectController::kFormatVersionProp { "kantusFormatVersion" };
 const juce::Identifier ProjectController::kBusNumberProp { "kantusBusNumber" };
 const juce::Identifier ProjectController::kTrackArmedProp { "kantusTrackArmed" };
 const juce::Identifier ProjectController::kTrackMonitoringProp { "kantusTrackMonitoring" };
@@ -1547,12 +1549,16 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     if (! editFile.existsAsFile() && ! editFile.create().wasOk())
         return false;
 
+    // Captured before the retriever moves, so a Save As can still find assets that an
+    // earlier save stored relative to the old bundle.
+    const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+
     if (markSaved) {
         edit->editFileRetriever = [editFile] { return editFile; };
         edit->alwaysUseRelativePaths = true;
     }
 
-    if (!bundleAudioAssets(bundleDir, markSaved))
+    if (!bundleAudioAssets(bundleDir, markSaved, previousEditFile))
         return false;
 
     if (!writeEditStateAtomically(editFile))
@@ -1564,7 +1570,8 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     return true;
 }
 
-bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repointReferences)
+bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repointReferences,
+                                          const juce::File& previousEditFile)
 {
     if (edit == nullptr)
         return false;
@@ -1589,6 +1596,18 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
         return sourceFile.copyFileTo(destination);
     };
 
+    // A Save As points the Edit at the new bundle before this runs, so a relative path written
+    // by an earlier save resolves inside the new, still empty bundle. Look beside the previous
+    // Edit file instead when that is where the asset still is.
+    auto fromPreviousLocation = [&previousEditFile](const juce::File& resolved, const juce::String& stored) {
+        if (resolved.existsAsFile() || stored.isEmpty() || juce::File::isAbsolutePath(stored)
+            || previousEditFile == juce::File{})
+            return resolved;
+
+        const juce::File candidate = previousEditFile.getParentDirectory().getChildFile(stored);
+        return candidate.existsAsFile() ? candidate : resolved;
+    };
+
     // Bundle all audio clip assets and vocal take files into bundleDir/Audio.
     for (auto* track : te::getAudioTracks(*edit)) {
         if (track == nullptr)
@@ -1596,7 +1615,8 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
 
         for (auto* clip : track->getClips()) {
             if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
-                const juce::File src = waveClip->getOriginalFile();
+                const juce::File src = fromPreviousLocation(waveClip->getOriginalFile(),
+                                                            waveClip->getSourceFileReference().source.get());
                 if (!src.existsAsFile())
                     continue;
 
@@ -1628,7 +1648,7 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
                 if (stored.isEmpty())
                     continue;
 
-                const juce::File src = resolveTakeFilePath(stored);
+                const juce::File src = fromPreviousLocation(resolveTakeFilePath(stored), stored);
                 if (!src.existsAsFile())
                     continue;
 
@@ -1655,6 +1675,39 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
             return false;
     }
 
+    // Quick Sampler keeps its sample as a path on the plugin, so it is bundled like a clip.
+    // getAllTracks also reaches folder and return tracks; master plugins live in their own list.
+    auto bundleSampler = [&](QuickSamplerPlugin& sampler) -> bool {
+        const juce::String stored = sampler.getSamplePath();
+        const juce::File src = fromPreviousLocation(QuickSamplerPlugin::resolveSamplePath(*edit, stored), stored);
+        if (!src.existsAsFile())
+            return true;
+
+        if (repointReferences) {
+            const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
+            if (bundled.existsAsFile())
+                sampler.setStoredSamplePath(encodeTakeFilePath(bundled, bundleDir));
+            return true;
+        }
+
+        return copyPreservingName(src, audioDir);
+    };
+
+    for (auto* track : te::getAllTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* plugin : track->pluginList) {
+            if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin); sampler != nullptr && !bundleSampler(*sampler))
+                return false;
+        }
+    }
+
+    for (auto* plugin : edit->getMasterPluginList()) {
+        if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin); sampler != nullptr && !bundleSampler(*sampler))
+            return false;
+    }
+
     return true;
 }
 
@@ -1668,6 +1721,8 @@ bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
     ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
     LowLatencyMigration::markFixed(*edit);
+    // Like the migration marker, the format version is written without an undo step.
+    edit->state.setProperty(kFormatVersionProp, kProjectFormatVersion, nullptr);
     edit->flushState();
 
     const auto xml = edit->state.createXml();
@@ -1740,7 +1795,50 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     AutomationController::migrateLegacyRegionAutomation(*loaded);
     // Track modes live on the track state, so the curve bypass is re-applied from them, region curves included.
     AutomationController(*loaded).refreshAllBypass();
+
+    // Missing means the project predates versioning (0). See migrateProject for why that needs no data change.
+    const int storedVersion = static_cast<int>(loaded->state.getProperty(kFormatVersionProp, 0));
+    migrateProject(*loaded, storedVersion);
+
+    loadedFormatState = loaded->state;
+    loadedFormatVersion = storedVersion;
+    loadedFormatWarning = storedVersion > kProjectFormatVersion
+                              ? juce::String("This project was saved by a newer Kantus (format ")
+                                    + juce::String(storedVersion) + "). This build reads format "
+                                    + juce::String(kProjectFormatVersion)
+                                    + ", so some data may not load correctly."
+                              : juce::String {};
     return loaded;
+}
+
+int ProjectController::getLoadedFormatVersion() const
+{
+    if (edit == nullptr || !(edit->state == loadedFormatState))
+        return kProjectFormatVersion;
+
+    return loadedFormatVersion;
+}
+
+juce::String ProjectController::getLoadedFormatWarning() const
+{
+    if (edit == nullptr || !(edit->state == loadedFormatState))
+        return {};
+
+    return loadedFormatWarning;
+}
+
+void ProjectController::migrateProject(te::Edit& editToMigrate, int fromVersion)
+{
+    // DS-M5 decision: automation curves store parameter units from version 1 on. The DeepSeek
+    // pass already stores curve values in parameter units and migrates the old region automation
+    // nodes on load (AutomationController::migrateLegacyRegionAutomation), so projects without a
+    // version are read as version 1 data and version 0 needs no data change here.
+    juce::ignoreUnused(editToMigrate);
+
+    if (fromVersion >= kProjectFormatVersion)
+        return;
+
+    // Steps for versions above 0 go here, oldest first, each guarded by its version number.
 }
 
 bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::TimeRange> range)

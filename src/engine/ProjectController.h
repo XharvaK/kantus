@@ -22,6 +22,10 @@ class TrimPlugin;
 /** High-level DAW project, track, clip, take-folder, library patch, undo/redo, and bounce controller. */
 class ProjectController {
 public:
+    /** Version of the stored project format. Bump it when stored data changes meaning and add the
+        step to migrateProject. A project saved before versioning has no version and reads as 0. */
+    static constexpr int kProjectFormatVersion = 1;
+
     struct CompSegment {
         int takeIndex = 0;
         double startBeat = 0.0;
@@ -171,6 +175,13 @@ public:
 
     // Project save/load & WAV bounce
     bool saveProjectBundle(const juce::File& bundleDir);
+    /** Format version of the project last loaded into this controller. A different edit
+        (a new project) reports the current version. */
+    int getLoadedFormatVersion() const;
+    /** Empty unless the loaded project was saved by a newer Kantus build, then it says so. */
+    juce::String getLoadedFormatWarning() const;
+    /** Applies the data steps from fromVersion up to kProjectFormatVersion. Called once after load. */
+    static void migrateProject(te::Edit& editToMigrate, int fromVersion);
     /** Installs runtime-only bypass hooks so every save, render and export writes a
         project with every plugin at its saved enabled value and then restores the
         runtime bypass. Called by AudioSession; tests may leave them empty. */
@@ -337,6 +348,7 @@ private:
     };
 
     static const juce::Identifier kTrackKindProp;
+    static const juce::Identifier kFormatVersionProp;
     static const juce::Identifier kBusNumberProp;
     static const juce::Identifier kTrackArmedProp;
     static const juce::Identifier kTrackMonitoringProp;
@@ -371,7 +383,10 @@ private:
     /** Copies the audio assets of the edit into <bundle>/Audio. With repointReferences
         the clips are rewritten to the bundled files (manual save); without it the file
         names are preserved so an autosave copy resolves the same relative paths. */
-    bool bundleAudioAssets(const juce::File& bundleDir, bool repointReferences);
+    /** previousEditFile is where the Edit was saved before this save (empty when it never was).
+        Relative asset paths that no longer resolve after a Save As are looked up beside it. */
+    bool bundleAudioAssets(const juce::File& bundleDir, bool repointReferences,
+                           const juce::File& previousEditFile = {});
     void writeCompSegments(juce::ValueTree& folderTree,
                            const std::vector<CompSegment>& segments,
                            juce::UndoManager* um) const;
@@ -390,6 +405,11 @@ private:
 
     te::Engine* engine = nullptr;
     te::Edit* edit = nullptr;
+
+    // Set by loadProjectBundle. The state handle identifies the edit the load produced.
+    juce::ValueTree loadedFormatState;
+    int loadedFormatVersion = kProjectFormatVersion;
+    juce::String loadedFormatWarning;
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;

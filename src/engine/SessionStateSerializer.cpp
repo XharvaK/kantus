@@ -219,7 +219,13 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     root->setProperty("rightPane", RightPaneHost::StateStore::toJson(edit));
     root->setProperty("audio", juce::var(audioObj.release()));
     root->setProperty("undo", juce::var(undoObj.release()));
-    root->setProperty("session", session.getSessionSafety().toJson());
+    // The project section carries the loaded format version; the other keys stay as they were.
+    auto sessionJson = session.getSessionSafety().toJson();
+    if (auto* sessionObj = sessionJson.getDynamicObject()) {
+        sessionObj->setProperty("formatVersion", controller.getLoadedFormatVersion());
+        sessionObj->setProperty("formatWarning", controller.getLoadedFormatWarning());
+    }
+    root->setProperty("session", sessionJson);
     root->setProperty("tracks", serializeTracks(edit, controller));
     root->setProperty("mixer", serializeMixer(edit, controller));
 

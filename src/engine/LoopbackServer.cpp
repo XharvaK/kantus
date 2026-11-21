@@ -958,7 +958,8 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
 
         auto pending = std::make_shared<PendingRequest>();
         pending->work = [this] {
-            session.stop();
+            // The panic stop never rewinds: a stop while already stopped keeps the playhead.
+            session.stop(false);
             session.panicSilence();
         };
 

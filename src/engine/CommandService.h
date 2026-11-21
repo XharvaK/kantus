@@ -124,6 +124,13 @@ public:
     /** The document revision the service will stamp on the next envelope. */
     std::uint64_t getRevision() const;
 
+    /** Undo ledger for history.undo (L7). recordAgentCommand remembers the newest undo step when a
+        command changed the history (historyBefore is undo::makeHistoryPositionSignature from before
+        it ran). isNewestUndoStepAgents tells whether the newest step is one of those. Undo and redo
+        keep a step's name, so neither needs to update the ledger. */
+    void recordAgentCommand(const juce::String& historyBefore);
+    bool isNewestUndoStepAgents() const;
+
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }
 

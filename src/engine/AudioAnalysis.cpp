@@ -1,6 +1,7 @@
 #include "engine/AudioAnalysis.h"
 
 #include "engine/ProjectController.h"
+#include "engine/RenderThreading.h"
 
 #include <ebur128.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -551,7 +552,10 @@ bool renderTrackToFile(te::Edit& edit,
                        const te::TimeRange& range,
                        const juce::File& dest)
 {
-    const te::Edit::ScopedRenderStatus scopedRender(edit, true);
+    // Analysis can run on a worker, so the render status is taken through the message thread helper.
+    const MessageThreadRenderStatus scopedRender(edit);
+    if (!scopedRender.isHeld())
+        return false;
 
     te::Renderer::Parameters params(edit);
     params.destFile = dest;
@@ -567,11 +571,18 @@ bool renderTrackToFile(te::Edit& edit,
     params.checkNodesForAudio = false;
 
     dest.deleteFile();
-    te::Renderer::RenderTask task("Kantus measure", params, nullptr, nullptr);
-    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
-    }
 
-    return dest.existsAsFile() && dest.getSize() > 0 && task.errorMessage.isEmpty();
+    try {
+        te::Renderer::RenderTask task("Kantus measure", params, nullptr, nullptr);
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        }
+
+        return dest.existsAsFile() && dest.getSize() > 0 && task.errorMessage.isEmpty();
+    } catch (const std::exception&) {
+        // The message thread could not be reached because this worker is being asked to exit.
+        dest.deleteFile();
+        return false;
+    }
 }
 
 } // namespace
