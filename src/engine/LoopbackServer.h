@@ -81,6 +81,9 @@ public:
     /** Proxies one MCP JSON-RPC line to a live instance. */
     static juce::var proxyMcpLine(const LiveDiscovery& discovery, const juce::String& line);
 
+    /** Queues one named SSE event for every attached /events client. */
+    static void queueEvent(const juce::String& eventName, const juce::var& payload);
+
     /** True when the discovery JSON names a process that is still alive. */
     static bool isProcessAlive(int pid);
 

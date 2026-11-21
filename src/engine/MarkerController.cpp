@@ -1,8 +1,9 @@
-#include "engine/MarkerController.h"
+﻿#include "engine/MarkerController.h"
 
 #include "engine/AudioSession.h"
 #include "engine/CycleController.h"
 #include "engine/SessionSafety.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,6 +11,10 @@
 namespace kantus {
 
 namespace {
+
+const juce::Identifier kMarkerColorProp { "kantusMarkerColor" };
+const juce::Identifier kMarkerTextProp { "kantusMarkerText" };
+const juce::Identifier kMarkerLaneVisibleProp { "kantusShowMarkerLane" };
 
 std::vector<te::MarkerClip*> collectMarkerClips(const te::Edit& edit)
 {
@@ -89,7 +94,10 @@ juce::StringArray MarkerController::getCommandIds()
         "kantus.marker.remove",
         "kantus.marker.gotoNext",
         "kantus.marker.gotoPrevious",
-        "kantus.marker.cycleToMarker"
+        "kantus.marker.cycleToMarker",
+        "kantus.marker.setColor",
+        "kantus.marker.setNotes",
+        "kantus.marker.gotoByNumber"
     };
 }
 
@@ -116,6 +124,12 @@ juce::var MarkerController::describeCommands()
     addCmd("kantus.marker.gotoPrevious", "Move the playhead to the previous marker.", {});
     addCmd("kantus.marker.cycleToMarker", "Set the cycle range from a marker to the next marker.",
            { "markerId", "index" });
+    addCmd("kantus.marker.setColor", "Set a marker colour. Arguments: markerId or index, argb.",
+           { "markerId", "index", "argb" });
+    addCmd("kantus.marker.setNotes", "Set multi-line marker notes. Arguments: markerId or index, text.",
+           { "markerId", "index", "text" });
+    addCmd("kantus.marker.gotoByNumber", "Move the playhead to marker 1..9 in start order.",
+           { "number" });
     return juce::var(list);
 }
 
@@ -133,6 +147,9 @@ std::vector<MarkerController::MarkerInfo> MarkerController::getMarkers(const te:
         info.startBeat = edit.tempoSequence.toBeats(position.getStart()).inBeats();
         info.lengthBeats = std::max(0.0, edit.tempoSequence.toBeats(position.getEnd()).inBeats() - info.startBeat);
         info.startSeconds = position.getStart().inSeconds();
+        info.colorArgb = static_cast<juce::uint32>(
+            static_cast<juce::int64>(marker->state.getProperty(kMarkerColorProp, 0)));
+        info.text = marker->state.getProperty(kMarkerTextProp).toString();
         result.push_back(std::move(info));
     }
     return result;
@@ -162,8 +179,7 @@ MarkerController::Result MarkerController::add(te::Edit& edit,
                             ? edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat + lengthBeats)) - start
                             : te::TimeDuration();
 
-    auto& um = edit.getUndoManager();
-    um.beginNewTransaction("Add Marker");
+    undo::beginTransaction(edit, "Add Marker");
 
     const int nextId = edit.getMarkerManager().getNextUniqueID();
     auto markerPtr = edit.getMarkerManager().createMarker(nextId, start, length, te::Clip::syncBarsBeats, nullptr);
@@ -185,10 +201,74 @@ MarkerController::Result MarkerController::rename(te::Edit& edit, int markerId, 
     if (trimmed.isEmpty())
         return Result::failure("kantus.marker.rename", "emptyName", "Marker name must not be empty.");
 
-    edit.getUndoManager().beginNewTransaction("Rename Marker");
+    undo::beginTransaction(edit, "Rename Marker");
     marker->setName(trimmed);
     return Result::success("kantus.marker.rename", "Rename Marker", markerId,
                            edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats());
+}
+
+MarkerController::Result MarkerController::setColor(te::Edit& edit, int markerId, juce::uint32 argb)
+{
+    auto* marker = findMarker(edit, markerId);
+    if (marker == nullptr)
+        return Result::failure("kantus.marker.setColor", "unknownMarker", "No marker with id " + juce::String(markerId));
+
+    undo::beginTransaction(edit, "Set Marker Colour");
+    marker->state.setProperty(kMarkerColorProp,
+                              static_cast<juce::int64>(argb),
+                              &edit.getUndoManager());
+    return Result::success("kantus.marker.setColor", "Set Marker Colour", markerId,
+                           edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats());
+}
+
+MarkerController::Result MarkerController::setNotes(te::Edit& edit, int markerId, const juce::String& text)
+{
+    auto* marker = findMarker(edit, markerId);
+    if (marker == nullptr)
+        return Result::failure("kantus.marker.setNotes", "unknownMarker", "No marker with id " + juce::String(markerId));
+
+    undo::beginTransaction(edit, "Set Marker Notes");
+    marker->state.setProperty(kMarkerTextProp, text, &edit.getUndoManager());
+    return Result::success("kantus.marker.setNotes", "Set Marker Notes", markerId,
+                           edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats());
+}
+
+MarkerController::Result MarkerController::gotoByNumber(te::Edit& edit, int oneBasedIndex)
+{
+    const auto markers = collectMarkerClips(edit);
+
+    if (oneBasedIndex < 1 || oneBasedIndex > 9)
+        return Result::failure("kantus.marker.gotoByNumber", "badNumber", "Marker number must be 1..9.");
+
+    if (oneBasedIndex > static_cast<int>(markers.size()))
+        return Result::failure("kantus.marker.gotoByNumber", "noSuchMarker",
+                               "There are only " + juce::String(static_cast<int>(markers.size()))
+                                   + " markers.");
+
+    auto* marker = markers[static_cast<std::size_t>(oneBasedIndex - 1)];
+
+    if (marker == nullptr)
+        return Result::failure("kantus.marker.gotoByNumber", "noSuchMarker", "Marker not found.");
+
+    const auto position = marker->getPosition().getStart();
+    edit.getTransport().setPosition(position);
+    return Result::success("kantus.marker.gotoByNumber", "Go to Marker " + juce::String(oneBasedIndex),
+                           marker->getMarkerID(),
+                           edit.tempoSequence.toBeats(position).inBeats());
+}
+
+MarkerController::Result MarkerController::setLaneVisible(te::Edit& edit, bool visible)
+{
+    undo::beginTransaction(edit, visible ? "Show Marker Lane" : "Hide Marker Lane");
+    edit.state.setProperty(kMarkerLaneVisibleProp, visible, &edit.getUndoManager());
+    return Result::success("kantus.view.toggleMarkerLane",
+                           visible ? "Marker Lane Shown" : "Marker Lane Hidden",
+                           0, 0.0);
+}
+
+bool MarkerController::isLaneVisible(const te::Edit& edit)
+{
+    return static_cast<bool>(edit.state.getProperty(kMarkerLaneVisibleProp, true));
 }
 
 MarkerController::Result MarkerController::move(te::Edit& edit, int markerId, double startBeat)
@@ -200,7 +280,7 @@ MarkerController::Result MarkerController::move(te::Edit& edit, int markerId, do
         return Result::failure("kantus.marker.move", "badBeat", "Marker position must be zero or greater.");
 
     const auto position = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
-    edit.getUndoManager().beginNewTransaction("Move Marker");
+    undo::beginTransaction(edit, "Move Marker");
     marker->setStart(position, true, true);
     return Result::success("kantus.marker.move", "Move Marker", markerId, startBeat);
 }
@@ -221,7 +301,7 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
                              ? edit.tempoSequence.getTempoAt(start).getMatchingTimeSig().numerator.get()
                              : lengthBeats;
 
-    edit.getUndoManager().beginNewTransaction("Resize Marker");
+    undo::beginTransaction(edit, "Resize Marker");
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
     return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
 }
@@ -233,7 +313,7 @@ MarkerController::Result MarkerController::remove(te::Edit& edit, int markerId)
         return Result::failure("kantus.marker.remove", "unknownMarker", "No marker with id " + juce::String(markerId));
 
     const double beat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
-    edit.getUndoManager().beginNewTransaction("Delete Marker");
+    undo::beginTransaction(edit, "Delete Marker");
     marker->removeFromParent();
     return Result::success("kantus.marker.remove", "Delete Marker", markerId, beat);
 }
@@ -389,6 +469,35 @@ MarkerController::Result MarkerController::applyCommand(te::Edit& edit,
         return cycleToMarker(edit, safety, marker->getMarkerID());
     }
 
+    if (commandId == "kantus.marker.setColor") {
+        auto* marker = resolveMarker(edit, args);
+        if (marker == nullptr)
+            return Result::failure(commandId, "unknownMarker", "No marker selected.");
+        const auto argb = static_cast<juce::uint32>(static_cast<juce::int64>(args.getProperty("argb", 0)));
+        auto result = setColor(edit, marker->getMarkerID(), argb);
+        if (result.ok && safety != nullptr)
+            safety->markEdited();
+        return result;
+    }
+
+    if (commandId == "kantus.marker.setNotes") {
+        auto* marker = resolveMarker(edit, args);
+        if (marker == nullptr)
+            return Result::failure(commandId, "unknownMarker", "No marker selected.");
+        auto result = setNotes(edit, marker->getMarkerID(), args.getProperty("text", "").toString());
+        if (result.ok && safety != nullptr)
+            safety->markEdited();
+        return result;
+    }
+
+    if (commandId == "kantus.marker.gotoByNumber") {
+        const int number = static_cast<int>(args.getProperty("number", 0));
+        auto result = gotoByNumber(edit, number);
+        if (result.ok && safety != nullptr)
+            safety->markEdited();
+        return result;
+    }
+
     return Result::failure(commandId, "unknownCommand", "Unknown marker command: " + commandId);
 }
 
@@ -402,6 +511,8 @@ juce::var MarkerController::toJson(const te::Edit& edit)
         obj->setProperty("startBeat", info.startBeat);
         obj->setProperty("lengthBeats", info.lengthBeats);
         obj->setProperty("startSeconds", info.startSeconds);
+        obj->setProperty("color", static_cast<juce::int64>(info.colorArgb));
+        obj->setProperty("text", info.text);
         markers.add(juce::var(obj.release()));
     }
 
@@ -413,3 +524,4 @@ juce::var MarkerController::toJson(const te::Edit& edit)
 }
 
 } // namespace kantus
+

@@ -1165,6 +1165,19 @@ void MainComponent::setupCommands()
         });
     }
 
+    for (int markerNumber = 1; markerNumber <= 9; ++markerNumber) {
+        bind("kantus.marker.goto" + juce::String(markerNumber), [this, markerNumber] {
+            if (MarkerController::gotoByNumber(session.getEdit(), markerNumber).ok)
+                refreshAfterCommand();
+        });
+    }
+
+    bind("kantus.view.toggleMarkerLane", [this] {
+        const bool visible = MarkerController::isLaneVisible(session.getEdit());
+        if (MarkerController::setLaneVisible(session.getEdit(), ! visible).ok)
+            refreshAfterCommand();
+    });
+
     // Mix
     auto insertBuiltIn = [this](const juce::String& xmlType, const juce::String& transactionLabel) {
         if (auto* track = getSelectedTrack()) {
@@ -4942,6 +4955,35 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             commandPalette->rebuildItems();
             commandPalette->open();
             commandPalette->setQueryForTest({});
+        }
+    } else if (mode == "markers") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        auto markers = MarkerController::getMarkers(session.getEdit());
+
+        if (markers.size() < 3) {
+            MarkerController::add(session.getEdit(), "Intro", 0.0, 4.0);
+            MarkerController::add(session.getEdit(), "Verse", 8.0, 8.0);
+            MarkerController::add(session.getEdit(), "Chorus", 20.0, 8.0);
+            markers = MarkerController::getMarkers(session.getEdit());
+        }
+
+        const std::array<juce::uint32, 3> colours {
+            laf.daw().cycle, laf.daw().record, laf.daw().track_midi
+        };
+
+        for (std::size_t i = 0; i < markers.size() && i < 3; ++i) {
+            MarkerController::setColor(session.getEdit(), markers[i].markerId, colours[i]);
+            MarkerController::setNotes(session.getEdit(), markers[i].markerId,
+                                       i == 0 ? "Opening ambience\nNo drums" : "Section note");
+        }
+
+        if (! markers.empty() && arrangeView != nullptr) {
+            arrangeView->setSelectedMarkerIdForTest(markers.front().markerId);
+            arrangeView->refreshFromEdit();
         }
     } else if (mode == "library") {
         showLibrary = true;

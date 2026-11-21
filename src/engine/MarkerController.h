@@ -27,6 +27,8 @@ public:
         double startBeat = 0.0;
         double lengthBeats = 0.0;
         double startSeconds = 0.0;
+        juce::uint32 colorArgb = 0;
+        juce::String text;
     };
 
     struct Result {
@@ -51,6 +53,11 @@ public:
 
     static Result add(te::Edit& edit, const juce::String& name, double startBeat, double lengthBeats = 0.0);
     static Result rename(te::Edit& edit, int markerId, const juce::String& name);
+    static Result setColor(te::Edit& edit, int markerId, juce::uint32 argb);
+    static Result setNotes(te::Edit& edit, int markerId, const juce::String& text);
+    static Result gotoByNumber(te::Edit& edit, int oneBasedIndex);
+    static Result setLaneVisible(te::Edit& edit, bool visible);
+    static bool isLaneVisible(const te::Edit& edit);
     static Result move(te::Edit& edit, int markerId, double startBeat);
     /** Sets the marker span. Zero gives the one-bar default the marker track uses. */
     static Result resize(te::Edit& edit, int markerId, double lengthBeats);

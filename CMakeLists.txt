@@ -146,6 +146,8 @@ target_sources(Kantus
         src/engine/AutomationController.cpp
         src/engine/ChordController.h
         src/engine/ChordController.cpp
+        src/engine/CommentStore.h
+        src/engine/CommentStore.cpp
         src/engine/BuiltInEffects.h
         src/engine/BuiltInEffects.cpp
         src/engine/ExportController.h
@@ -302,6 +304,8 @@ target_sources(Kantus
         src/tests/CommandServiceSelfTests.cpp
         src/tests/Phase2SelfTests.h
         src/tests/Phase2SelfTests.cpp
+        src/tests/Phase3SelfTests.h
+        src/tests/Phase3SelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h

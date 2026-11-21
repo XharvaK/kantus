@@ -407,6 +407,8 @@ public:
         if (cell < 0 || cell >= static_cast<int>(row.cells.size()))
             return;
 
+        juce::ignoreUnused(rowIsSelected);
+
         const bool primary = isPrimaryColumn(row.kind, columnId);
 
         g.setColour(NormaLookAndFeel::colour(primary ? laf.theme().text_primary

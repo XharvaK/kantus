@@ -9,8 +9,10 @@
 #include "engine/AudioSession.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/ChordController.h"
+#include "engine/CommentStore.h"
 #include "engine/CycleController.h"
 #include "engine/ExportController.h"
+#include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
@@ -2465,6 +2467,64 @@ CommandResult handleMarkerRename(CommandService& service, const juce::var& args)
                                  "marker.rename");
 }
 
+CommandResult handleMarkerSetColor(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto argb = static_cast<juce::uint32>(static_cast<juce::int64>(argValue(args, "argb")));
+    return markerResultToCommand(MarkerController::setColor(edit,
+                                                             static_cast<int>(argValue(args, "markerId")),
+                                                             argb),
+                                 "marker.setColor");
+}
+
+CommandResult handleMarkerSetNotes(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    return markerResultToCommand(MarkerController::setNotes(edit,
+                                                             static_cast<int>(argValue(args, "markerId")),
+                                                             argValue(args, "text").toString()),
+                                 "marker.setNotes");
+}
+
+CommandResult handleMarkerGotoNumber(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto result = MarkerController::gotoByNumber(edit,
+                                                       static_cast<int>(argValue(args, "number")));
+
+    if (! result.ok)
+        return rejectedResult("rejected.not_found", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "markerId", result.markerId);
+    setProp(readback, "positionBeat", currentPlayheadBeat(edit));
+
+    CommandResult commandResult;
+    commandResult.status = "applied";
+    commandResult.applied.add(appliedEntry("marker.gotoByNumber"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleMarkerSetLaneVisible(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto result = MarkerController::setLaneVisible(edit,
+                                                         static_cast<bool>(argValue(args, "visible")));
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "visible", MarkerController::isLaneVisible(edit));
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(appliedEntry("marker.setLaneVisible"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
 CommandResult handleMarkerMove(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -3164,6 +3224,187 @@ CommandResult handlePluginRemove(CommandService& service, const juce::var& args)
     CommandResult result;
     result.status = "applied_verified";
     result.applied.add(appliedEntry("plugin.remove"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleCommentAdd(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto body = argValue(args, "body").toString();
+
+    if (body.trim().isEmpty())
+        return badArgsResult("body is required", "body");
+
+    CommentStore store(edit, CommentStore::pathForSession(session));
+    CommentStore::Anchor anchor;
+    const auto anchorVar = argValue(args, "anchor");
+
+    if (anchorVar.isObject())
+    {
+        anchor.kind = argValue(anchorVar, "kind").toString().isNotEmpty()
+                          ? argValue(anchorVar, "kind").toString()
+                          : juce::String("timeline");
+        anchor.trackId = argValue(anchorVar, "trackId").toString();
+        anchor.clipId = argValue(anchorVar, "clipId").toString();
+        anchor.startBeat = static_cast<double>(argValue(anchorVar, "startBeat"));
+        anchor.endBeat = static_cast<double>(argValue(anchorVar, "endBeat"));
+
+        if (auto* tuples = argValue(anchorVar, "noteTuples").getArray())
+        {
+            for (const auto& tupleVar : *tuples)
+            {
+                if (auto* tuple = tupleVar.getArray(); tuple != nullptr && tuple->size() == 3)
+                    anchor.noteTuples.push_back({
+                        static_cast<int>(tuple->getUnchecked(0)),
+                        static_cast<int>(tuple->getUnchecked(1)),
+                        static_cast<int>(tuple->getUnchecked(2))
+                    });
+            }
+        }
+    }
+
+    if (anchor.kind == "notes" && anchor.noteTuples.empty() && anchor.clipId.isNotEmpty())
+    {
+        if (auto* midi = findMidiClipById(edit, anchor.clipId))
+        {
+            for (auto* note : midi->getSequence().getNotes())
+            {
+                if (note == nullptr)
+                    continue;
+
+                anchor.noteTuples.push_back({
+                    juce::roundToInt(note->getStartBeat().inBeats() * 960.0),
+                    juce::roundToInt(note->getLengthBeats().inBeats() * 960.0),
+                    note->getNoteNumber()
+                });
+            }
+        }
+    }
+
+    const auto id = store.add(body, argValue(args, "author").toString(), anchor);
+    const auto* stored = store.find(id);
+
+    auto readback = makeObject();
+    setProp(readback, "id", id);
+    setProp(readback, "status", stored != nullptr ? stored->status : juce::String("open"));
+    setProp(readback, "anchorState", stored != nullptr ? stored->anchorState : juce::String("exact"));
+
+    if (stored != nullptr)
+        LoopbackServer::queueEvent("comment.added", CommentStore::commentToVar(*stored));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("comment.add"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleCommentList(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    CommentStore store(edit, CommentStore::pathForSession(service.getSession()));
+    const auto filter = hasArg(args, "filter") ? argValue(args, "filter").toString()
+                                               : juce::String("all");
+
+    auto comments = makeArray();
+
+    for (const auto& comment : store.list(filter))
+        addToArray(comments, CommentStore::commentToVar(comment));
+
+    auto readback = makeObject();
+    setProp(readback, "filter", filter);
+    setProp(readback, "count", comments.getArray() != nullptr ? comments.getArray()->size() : 0);
+    setProp(readback, "comments", comments);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleCommentReply(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    CommentStore store(edit, CommentStore::pathForSession(service.getSession()));
+    const auto id = argValue(args, "id").toString();
+
+    if (! store.reply(id, argValue(args, "author").toString(), argValue(args, "body").toString()))
+        return rejectedResult("rejected.not_found", "No comment with id " + id);
+
+    auto readback = makeObject();
+    setProp(readback, "id", id);
+    setProp(readback, "replied", true);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("comment.reply"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleCommentResolve(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    CommentStore store(edit, CommentStore::pathForSession(service.getSession()));
+    const auto id = argValue(args, "id").toString();
+
+    if (! store.resolve(id))
+        return rejectedResult("rejected.not_found", "No comment with id " + id);
+
+    auto payload = makeObject();
+    setProp(payload, "id", id);
+    setProp(payload, "status", "resolved");
+    LoopbackServer::queueEvent("comment.resolved", payload);
+
+    auto readback = makeObject();
+    setProp(readback, "id", id);
+    setProp(readback, "status", "resolved");
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("comment.resolve"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleCommentReopen(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    CommentStore store(edit, CommentStore::pathForSession(service.getSession()));
+    const auto id = argValue(args, "id").toString();
+
+    if (! store.reopen(id))
+        return rejectedResult("rejected.not_found", "No comment with id " + id);
+
+    auto readback = makeObject();
+    setProp(readback, "id", id);
+    setProp(readback, "status", "open");
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("comment.reopen"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleCommentDelete(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    CommentStore store(edit, CommentStore::pathForSession(service.getSession()));
+    const auto id = argValue(args, "id").toString();
+
+    if (! store.remove(id))
+        return rejectedResult("rejected.not_found", "No comment with id " + id);
+
+    auto readback = makeObject();
+    setProp(readback, "id", id);
+    setProp(readback, "deleted", true);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("comment.delete"));
     result.readback = readback;
     return result;
 }
@@ -3993,6 +4234,42 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleMarkerRename(service, args);
                      } });
 
+    list.push_back({ "marker.setColor", "Set Marker Colour", "reversible", "document",
+                     objectSchema({
+                                      { "markerId", integerSchema(1) },
+                                      { "argb", integerSchema(0) }
+                                  },
+                                  { "markerId", "argb" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerSetColor(service, args);
+                     } });
+
+    list.push_back({ "marker.setNotes", "Set Marker Notes", "reversible", "document",
+                     objectSchema({
+                                      { "markerId", integerSchema(1) },
+                                      { "text", stringSchema(0) }
+                                  },
+                                  { "markerId", "text" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerSetNotes(service, args);
+                     } });
+
+    list.push_back({ "marker.gotoByNumber", "Go to Marker Number", "runtime", "runtime",
+                     objectSchema({ { "number", integerSchema(1, 9) } }, { "number" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerGotoNumber(service, args);
+                     } });
+
+    list.push_back({ "marker.setLaneVisible", "Show or Hide Marker Lane", "reversible", "document",
+                     objectSchema({ { "visible", booleanSchema() } }, { "visible" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerSetLaneVisible(service, args);
+                     } });
+
     list.push_back({ "marker.move", "Move Marker", "reversible", "document",
                      withAnyOf(objectSchema({
                                    { "markerId", integerSchema(1) },
@@ -4214,6 +4491,60 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePluginRemove(service, args);
+                     } });
+
+    list.push_back({ "comment.add", "Add Comment", "reversible", "document",
+                     objectSchema({
+                                      { "body", stringSchema(1) },
+                                      { "author", stringSchema(0) },
+                                      { "anchor", objectSchema({}, {}, true) }
+                                  },
+                                  { "body" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCommentAdd(service, args);
+                     } });
+
+    list.push_back({ "comment.list", "List Comments", "read", "document",
+                     objectSchema({
+                                      { "filter", enumSchema("string", { "all", "open", "resolved" }) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCommentList(service, args);
+                     } });
+
+    list.push_back({ "comment.reply", "Reply to Comment", "reversible", "document",
+                     objectSchema({
+                                      { "id", stringSchema(1) },
+                                      { "body", stringSchema(1) },
+                                      { "author", stringSchema(0) }
+                                  },
+                                  { "id", "body" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCommentReply(service, args);
+                     } });
+
+    list.push_back({ "comment.resolve", "Resolve Comment", "reversible", "document",
+                     objectSchema({ { "id", stringSchema(1) } }, { "id" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCommentResolve(service, args);
+                     } });
+
+    list.push_back({ "comment.reopen", "Reopen Comment", "reversible", "document",
+                     objectSchema({ { "id", stringSchema(1) } }, { "id" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCommentReopen(service, args);
+                     } });
+
+    list.push_back({ "comment.delete", "Delete Comment", "reversible", "document",
+                     objectSchema({ { "id", stringSchema(1) } }, { "id" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCommentDelete(service, args);
                      } });
 
     return list;

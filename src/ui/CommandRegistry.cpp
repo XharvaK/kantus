@@ -203,6 +203,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     constexpr auto ctrl = juce::ModifierKeys::commandModifier;
     constexpr auto ctrlShift = static_cast<Flags>(juce::ModifierKeys::commandModifier
                                                   | juce::ModifierKeys::shiftModifier);
+    constexpr auto ctrlAlt = static_cast<Flags>(juce::ModifierKeys::commandModifier
+                                                | juce::ModifierKeys::altModifier);
 
     const auto ctrlKey = [](juce::juce_wchar ch) {
         return key(ch, juce::ModifierKeys::commandModifier);
@@ -298,6 +300,16 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Move the playhead to the previous marker."));
     add(makeCommand("kantus.marker.cycleToMarker", "Cycle to Marker", "Navigate",
                     "Set the cycle range from a marker to the next marker. Arguments: markerId or index."));
+
+    for (int index = 1; index <= 9; ++index) {
+        add(makeCommand("kantus.marker.goto" + juce::String(index),
+                        "Go to Marker " + juce::String(index), "Navigate",
+                        "Move the playhead to marker " + juce::String(index) + " in start order.",
+                        { key('0' + index, ctrlAlt) }));
+    }
+
+    add(makeCommand("kantus.view.toggleMarkerLane", "Marker Lane", "View",
+                    "Show or hide the global Marker lane above the tracks."));
 
     // Track
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",

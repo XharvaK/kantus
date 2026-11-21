@@ -56,7 +56,7 @@ juce::StringArray ListEditorModel::columnTitles(Tab tab, EventLevel level)
                 return { "Track", "Region", "Position", "Length" };
             return { "Position", "Status", "Ch", "Number", "Value", "Length" };
         case Tab::markers:
-            return { "Name", "Position", "Length" };
+            return { "Name", "Position", "Length", "Text" };
         case Tab::tempo:
             return { "Position", "Tempo" };
         case Tab::signature:
@@ -243,7 +243,7 @@ std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Op
                 row.endBeat = marker.startBeat + marker.lengthBeats;
                 row.markerId = marker.markerId;
                 row.cells = { marker.name, formatBarBeat(edit, marker.startBeat),
-                              formatLength(marker.lengthBeats) };
+                              formatLength(marker.lengthBeats), marker.text };
                 rows.push_back(std::move(row));
             }
             break;

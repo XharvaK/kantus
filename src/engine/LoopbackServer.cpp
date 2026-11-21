@@ -128,6 +128,20 @@ struct LoopbackServer::SseClient {
     std::unique_ptr<juce::StreamingSocket> socket;
 };
 
+namespace {
+juce::CriticalSection& eventQueueLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
+
+std::vector<std::pair<juce::String, juce::var>>& eventQueue()
+{
+    static std::vector<std::pair<juce::String, juce::var>> queue;
+    return queue;
+}
+} // namespace
+
 LoopbackServer::LoopbackServer(AudioSession& sessionToServe,
                                juce::File runDirOverrideIn,
                                bool grantWriteByDefault)
@@ -755,6 +769,30 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
 
 void LoopbackServer::emitPendingEvents()
 {
+    std::vector<std::pair<juce::String, juce::var>> pendingEvents;
+
+    {
+        const juce::ScopedLock lock(eventQueueLock());
+        pendingEvents.swap(eventQueue());
+    }
+
+    for (const auto& event : pendingEvents)
+    {
+        const auto message = "event: " + event.first + "\n"
+                             + "data: " + juce::JSON::toString(event.second, false) + "\n\n";
+        const auto bytes = message.getNumBytesAsUTF8();
+        const juce::ScopedLock lock(clientLock);
+
+        for (int i = static_cast<int>(sseClients.size()); --i >= 0;)
+        {
+            auto& client = sseClients[static_cast<std::size_t>(i)];
+
+            if (client == nullptr || client->socket == nullptr
+                || client->socket->write(message.toRawUTF8(), static_cast<int>(bytes)) <= 0)
+                sseClients.erase(sseClients.begin() + i);
+        }
+    }
+
     const auto revision = session.getStateRevision();
     const bool playing = session.isPlaying();
     const bool recording = session.isRecording();
@@ -923,6 +961,12 @@ juce::var LoopbackServer::proxyMcpLine(const LiveDiscovery& discovery, const juc
         return {};
 
     return postJson(discovery, "/mcp", message);
+}
+
+void LoopbackServer::queueEvent(const juce::String& eventName, const juce::var& payload)
+{
+    const juce::ScopedLock lock(eventQueueLock());
+    eventQueue().emplace_back(eventName, payload);
 }
 
 } // namespace kantus

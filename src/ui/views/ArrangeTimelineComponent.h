@@ -72,6 +72,12 @@ public:
     // Canvas probing for headless visual self-tests (component coordinates).
     juce::Rectangle<int> getTimelineCanvasBounds() const noexcept { return timelineBounds; }
     juce::Rectangle<int> getMarkerLaneBounds() const noexcept;
+    juce::Rectangle<int> getMarkerHeaderBounds() const noexcept;
+    juce::Rectangle<int> getMarkerAddBounds() const noexcept;
+    juce::Rectangle<int> getMarkerHideBounds() const noexcept;
+    enum class MarkerHeaderControl { none, add, hide };
+    MarkerHeaderControl hitTestMarkerHeaderControl(juce::Point<int> pos) const;
+    juce::Rectangle<int> getMarkerChipRect(const te::MarkerClip& marker) const;
     juce::Rectangle<int> getChordLaneBounds() const noexcept;
     juce::Rectangle<int> getTrackLaneBounds(int audioTrackIndex) const noexcept;
     /** Exact canvas bounds of a clip on a track, for headless probing. */
@@ -99,6 +105,15 @@ public:
     /** Adds a warp marker at a canvas x. Returns its index, or -1. */
     int addFlexMarkerAt(te::WaveAudioClip& clip, juce::Rectangle<int> clipRect, int x);
     bool removeFlexMarker(te::WaveAudioClip& clip, int markerIndex);
+
+    /** Marker selection and inline rename, exposed for headless checks. */
+    void setSelectedMarkerIdForTest(int markerId) { selectedMarkerId = markerId; }
+    int getSelectedMarkerIdForTest() const noexcept { return selectedMarkerId; }
+    void beginMarkerRenameForTest(int markerId);
+    void commitMarkerRenameForTest(const juce::String& name);
+    bool isMarkerRenameActiveForTest() const noexcept { return markerRenameEditor != nullptr; }
+    void deleteSelectedMarkerForTest();
+    juce::String getMarkerHeaderLabelForTest() const { return "Marker"; }
 
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
@@ -248,7 +263,9 @@ private:
         automationPoint,
         flexMarker,
         tempoLaneMove,
-        signatureLaneMove
+        signatureLaneMove,
+        markerMove,
+        markerResize
     };
 
     enum class HoverTarget {
@@ -547,6 +564,12 @@ private:
     te::EditItemID activeFlexClipId;
     int activeFlexMarkerIndex = -1;
     juce::Rectangle<int> flexMarkerDragRect;
+    int selectedMarkerId = -1;
+    int activeMarkerId = -1;
+    double markerDragInitialStart = 0.0;
+    double markerDragInitialLength = 0.0;
+    std::unique_ptr<juce::TextEditor> markerRenameEditor;
+    int renamingMarkerId = -1;
     std::vector<InitialClipDragState> initialClipStates;
 
     // Tempo / signature lane state

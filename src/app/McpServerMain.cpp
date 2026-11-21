@@ -156,7 +156,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 "Add, list, rename, move, resize or remove markers and navigate between them.",
                                 { "marker.add", "marker.list", "marker.rename", "marker.move",
                                   "marker.resize", "marker.remove", "marker.gotoNext",
-                                  "marker.gotoPrevious", "marker.cycleToMarker" }));
+                                  "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
+                                  "marker.setNotes", "marker.gotoByNumber",
+                                  "comment.add", "comment.list", "comment.reply",
+                                  "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.player", "Players",
                                 "Insert Drummer regions, change parameters, regenerate or convert to MIDI.",

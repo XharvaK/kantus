@@ -27,6 +27,7 @@
 #include "tests/QuickSamplerSelfTests.h"
 #include "tests/CommandServiceSelfTests.h"
 #include "tests/Phase2SelfTests.h"
+#include "tests/Phase3SelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -936,6 +937,9 @@ int runHeadlessSelfTest()
 
     // 21. Phase 2 loopback server, batch spine and command palette
     kantus::tests::runPhase2SelfTests(session, check);
+
+    // 22. Phase 3 marker, comment and punch models
+    kantus::tests::runPhase3SelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
