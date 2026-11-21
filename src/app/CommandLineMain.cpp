@@ -348,6 +348,48 @@ int runCommandLine(AudioSession& session, const juce::StringArray& args)
                         || result.status == "runtime")
                            ? 0
                            : 1;
+
+            // A render is asynchronous by contract. A command line invocation is
+            // short lived, so wait for the job while pumping the message loop the
+            // renderer needs; otherwise the service destructor joins a worker
+            // that is blocked waiting for the message thread.
+            if (commandId == "render.export"
+                && ! dryRun
+                && result.status == "applied")
+            {
+                auto* readback = result.readback.getDynamicObject();
+                const auto jobId = readback != nullptr
+                                       ? readback->getProperty("jobId").toString()
+                                       : juce::String();
+
+                if (jobId.isNotEmpty())
+                {
+                    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+                    for (;;)
+                    {
+                        if (messageManager != nullptr)
+                            messageManager->runDispatchLoopUntil(10);
+
+                        auto statusArgs = juce::var(new juce::DynamicObject());
+                        statusArgs.getDynamicObject()->setProperty("jobId", jobId);
+
+                        const auto status = service.execute("render.status", statusArgs);
+                        output = status.toVar();
+
+                        auto* statusReadback = status.readback.getDynamicObject();
+                        const auto state = statusReadback != nullptr
+                                               ? statusReadback->getProperty("state").toString()
+                                               : juce::String();
+
+                        if (state != "running")
+                        {
+                            exitCode = state == "succeeded" ? 0 : 1;
+                            break;
+                        }
+                    }
+                }
+            }
             break;
         }
 

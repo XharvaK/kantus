@@ -19,7 +19,10 @@
 #if JUCE_WINDOWS
  #include <fcntl.h>
  #include <io.h>
+ #include <windows.h>
 #endif
+
+#include <juce_events/juce_events.h>
 
 namespace kantus {
 
@@ -549,6 +552,116 @@ void configureBinaryStdio()
 #endif
 }
 
+//==============================================================================
+// stdin polling
+//
+// The MCP server must keep the JUCE message loop running while it waits for
+// the next request. A render command runs on a worker thread and Tracktion
+// needs the message thread to service its render graph; blocking in
+// std::getline would deadlock it. On Windows, poll the stdin pipe instead so
+// the loop can pump. Non-pipe (console) input keeps the blocking fallback.
+//==============================================================================
+
+#if JUCE_WINDOWS
+class StdinLinePoller final
+{
+public:
+    StdinLinePoller()
+        : handle (GetStdHandle (STD_INPUT_HANDLE))
+    {
+        isPipe = GetFileType (handle) == FILE_TYPE_PIPE;
+    }
+
+    /** Returns true with one complete line, false when no line is ready. */
+    bool poll (std::string& line, bool& finished)
+    {
+        finished = false;
+
+        if (eof)
+        {
+            finished = true;
+            return false;
+        }
+
+        if (! isPipe)
+        {
+            if (std::getline (std::cin, line))
+                return true;
+
+            eof = true;
+            finished = true;
+            return false;
+        }
+
+        for (;;)
+        {
+            DWORD available = 0;
+
+            if (! PeekNamedPipe (handle, nullptr, 0, nullptr, &available, nullptr))
+            {
+                if (GetLastError() == ERROR_BROKEN_PIPE)
+                {
+                    eof = true;
+                    finished = true;
+                    return false;
+                }
+
+                // Not a pipe after all; fall back to the blocking reader.
+                isPipe = false;
+                return poll (line, finished);
+            }
+
+            if (available == 0)
+                return false;
+
+            char buffer[4096];
+            DWORD read = 0;
+            const DWORD bufferSize = static_cast<DWORD> (sizeof (buffer));
+            const DWORD wanted = available < bufferSize ? available : bufferSize;
+
+            if (! ReadFile (handle, buffer, wanted, &read, nullptr))
+            {
+                if (GetLastError() == ERROR_BROKEN_PIPE)
+                {
+                    eof = true;
+                    finished = true;
+                    return false;
+                }
+
+                return false;
+            }
+
+            if (read == 0)
+            {
+                eof = true;
+                finished = true;
+                return false;
+            }
+
+            pending.append (buffer, static_cast<std::size_t> (read));
+
+            const auto newline = pending.find ('\n');
+            if (newline != std::string::npos)
+            {
+                line = pending.substr (0, newline);
+                pending.erase (0, newline + 1);
+
+                if (! line.empty() && line.back() == '\r')
+                    line.pop_back();
+
+                return true;
+            }
+        }
+    }
+
+private:
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    bool isPipe = false;
+    bool eof = false;
+    std::string pending;
+};
+#endif
+
 juce::File resolveFilePath(const juce::String& path)
 {
     juce::File file(path);
@@ -749,6 +862,52 @@ int runMcpServer(AudioSession& session, const juce::StringArray& args)
 
     std::string rawLine;
 
+    auto handleLine = [&](juce::String line) -> bool
+    {
+        if (line.startsWithChar(static_cast<juce::juce_wchar>(0xFEFF)))
+            line = line.substring(1);
+
+        if (line.trim().isEmpty())
+            return true;
+
+        if (isExitNotification(line))
+            return false;
+
+        const auto response = processLine(line, session, readOnly);
+
+        if (! response.isVoid())
+            writeStdoutLine(juce::JSON::toString(response, true));
+
+        return true;
+    };
+
+   #if JUCE_WINDOWS
+    StdinLinePoller poller;
+    bool exitRequested = false;
+    bool inputFinished = false;
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+    while (! exitRequested && ! inputFinished)
+    {
+        // Let a render worker service its Tracktion graph while stdin is idle.
+        if (messageManager != nullptr)
+            messageManager->runDispatchLoopUntil(10);
+
+        bool finished = false;
+
+        while (! exitRequested && poller.poll(rawLine, finished))
+        {
+            auto line = juce::String::fromUTF8(rawLine.c_str(),
+                                               static_cast<int>(rawLine.size()));
+
+            if (! handleLine(line))
+                exitRequested = true;
+        }
+
+        if (finished)
+            inputFinished = true;
+    }
+   #else
     while (std::getline(std::cin, rawLine))
     {
         if (! rawLine.empty() && rawLine.back() == '\r')
@@ -757,20 +916,10 @@ int runMcpServer(AudioSession& session, const juce::StringArray& args)
         auto line = juce::String::fromUTF8(rawLine.c_str(),
                                            static_cast<int>(rawLine.size()));
 
-        if (line.startsWithChar(static_cast<juce::juce_wchar>(0xFEFF)))
-            line = line.substring(1);
-
-        if (line.trim().isEmpty())
-            continue;
-
-        if (isExitNotification(line))
+        if (! handleLine(line))
             break;
-
-        const auto response = processLine(line, session, readOnly);
-
-        if (! response.isVoid())
-            writeStdoutLine(juce::JSON::toString(response, true));
     }
+   #endif
 
     writeStderrLine("Kantus MCP: stdin closed; stopping.");
     resetMcpProtocolState(session);
