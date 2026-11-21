@@ -264,6 +264,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the cycle range to the selected regions.", { ctrlKey('U') }));
     add(makeCommand("kantus.edit.quantize", "Quantize", "Edit",
                     "Quantize the selected notes to the current grid.", { key('Q') }));
+    add(makeCommand("kantus.edit.normalizeClip", "Normalize Clip", "Edit",
+                    "Peak-normalize the first selected audio region to -1 dBTP."));
     add(makeCommand("kantus.take.selectActive", "Select Active Take", "Edit",
                     "Select a specific take inside a take folder. Arguments: trackIndex, folderId, takeIndex."));
     add(makeCommand("kantus.take.next", "Select Next Take", "Edit",

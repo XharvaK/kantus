@@ -109,7 +109,8 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.edit.toggleLoopRegions"),
         command("kantus.edit.cycleToSelection"),
         separator(),
-        command("kantus.edit.quantize")
+        command("kantus.edit.quantize"),
+        command("kantus.edit.normalizeClip")
     } });
 
     menus.push_back({ "Track", {

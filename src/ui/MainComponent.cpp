@@ -14,6 +14,7 @@
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
+#include "engine/GainStaging.h"
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
@@ -646,6 +647,24 @@ void MainComponent::setupCommands()
     auto selectionEnabled = [this] {
         return arrangeView != nullptr && arrangeView->hasSelectedClips();
     };
+
+    bind("kantus.edit.normalizeClip", [this] {
+        if (arrangeView == nullptr)
+            return;
+
+        for (auto* clip : arrangeView->getSelectedClipsSnapshot()) {
+            if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip)) {
+                const auto result = GainStaging::normalizeClip(*wave, std::nullopt, -1.0, -1.0);
+
+                if (result.success)
+                    refreshAfterCommand();
+                else
+                    noteDialogRequest("edit.normalizeFailed");
+
+                break;
+            }
+        }
+    }, selectionEnabled);
 
     bind("kantus.edit.cut", [this] { arrangeView->cutSelection(); refreshAfterCommand(); }, selectionEnabled);
     bind("kantus.edit.copy", [this] { arrangeView->copySelection(); }, selectionEnabled);

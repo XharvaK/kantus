@@ -53,6 +53,7 @@ public:
     void setTakeMenuPreviewFolderId(te::EditItemID trackId, const juce::String& folderId);
     void prewarmTakeThumbnailsSync();
     bool hasSelectedClips() const noexcept { return !selectedClipIds.empty(); }
+    juce::Array<te::Clip*> getSelectedClipsSnapshot() const { return getSelectedClips(); }
 
     // Canvas probing for headless visual self-tests (component coordinates).
     juce::Rectangle<int> getTimelineCanvasBounds() const noexcept { return timelineBounds; }
