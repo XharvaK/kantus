@@ -902,6 +902,12 @@ AutomationController::TempoGuard::~TempoGuard()
     restore();
 }
 
+void AutomationController::TempoGuard::restoreNow()
+{
+    restore();
+    active = false;
+}
+
 void AutomationController::TempoGuard::snapshot()
 {
     entries.clear();

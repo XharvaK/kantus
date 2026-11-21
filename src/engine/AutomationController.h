@@ -134,6 +134,9 @@ public:
         explicit TempoGuard(te::Edit&);
         ~TempoGuard();
 
+        /** Restores now, inside the caller's undo transaction, and disarms the destructor. */
+        void restoreNow();
+
         TempoGuard(const TempoGuard&) = delete;
         TempoGuard& operator=(const TempoGuard&) = delete;
 

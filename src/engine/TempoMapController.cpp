@@ -320,6 +320,10 @@ TempoMapController::MusicalSnapshot TempoMapController::captureMusicalPositions(
 {
     MusicalSnapshot snapshot;
 
+    // Automation curves are time based, so their beats must be captured before any
+    // tempo change. Every tempo and signature mutator calls this first.
+    snapshot.automation = std::make_shared<AutomationController::TempoGuard>(edit);
+
     for (auto* track : te::getAllTracks(edit)) {
         auto* clipTrack = dynamic_cast<te::ClipTrack*>(track);
         if (clipTrack == nullptr)
@@ -399,6 +403,10 @@ void TempoMapController::restoreMusicalPositions(const MusicalSnapshot& snapshot
         transport.startPosition = newStartPosition;
         transport.setPosition(newPlayhead);
     }
+
+    // Last, so the automation rewrite lands in the same undo transaction as the tempo edit.
+    if (snapshot.automation != nullptr)
+        snapshot.automation->restoreNow();
 }
 
 void TempoMapController::normaliseOrder()
@@ -837,9 +845,8 @@ TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
 
     TempoMapController controller(edit);
 
-    // Automation curves are time based in the engine. Keep their musical
-    // positions stable across any tempo or signature edit made through here.
-    AutomationController::TempoGuard automationTempoGuard(edit);
+    // No automation guard here: every mutator restores automation itself, so
+    // edits made through this dispatcher and through the direct API behave alike.
 
     auto require = [&](const juce::String& name) -> std::optional<Result> {
         if (args.getProperty(name, juce::var()).isVoid())

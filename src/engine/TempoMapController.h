@@ -3,6 +3,9 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "engine/AutomationController.h"
+
+#include <memory>
 #include <vector>
 
 namespace kantus {
@@ -159,6 +162,8 @@ private:
         te::TimeRange oldLoopRange;
         te::TimePosition oldPlayhead;
         te::TimePosition oldStartPosition;
+        /** Automation beats captured before the tempo edit; restored with the musical positions. */
+        std::shared_ptr<AutomationController::TempoGuard> automation;
         bool valid = false;
     };
 
