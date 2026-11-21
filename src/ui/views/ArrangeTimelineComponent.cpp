@@ -12,6 +12,7 @@
 #include "engine/TempoMapController.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -22,6 +23,23 @@ namespace {
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
+}
+
+KantusIcon iconForArrangeTool(ArrangeTool tool) noexcept
+{
+    switch (tool) {
+        case ArrangeTool::pointer: return KantusIcon::pointer;
+        case ArrangeTool::pencil: return KantusIcon::pencil;
+        case ArrangeTool::eraser: return KantusIcon::eraser;
+        case ArrangeTool::scissors: return KantusIcon::scissors;
+        case ArrangeTool::join: return KantusIcon::join;
+        case ArrangeTool::mute: return KantusIcon::muteTool;
+        case ArrangeTool::solo: return KantusIcon::soloTool;
+        case ArrangeTool::marquee: return KantusIcon::marquee;
+        case ArrangeTool::fade: return KantusIcon::fadeTool;
+    }
+
+    return KantusIcon::pointer;
 }
 
 // All UI geometry derived strictly from norma::core tokens (NRM-LAY-001).
@@ -273,6 +291,35 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     snapBtn.setWantsKeyboardFocus(true);
     snapBtn.onClick = [this] { showSnapMenu(); };
     addAndMakeVisible(snapBtn);
+
+    dragModeBtn.setTooltip("Clip Drag Mode");
+    dragModeBtn.setWantsKeyboardFocus(true);
+    dragModeBtn.onClick = [this] { showDragModeMenu(); };
+    addAndMakeVisible(dragModeBtn);
+    updateDragModeButtonLabel();
+
+    const auto savedTools = loadToolSettings(editRef);
+    primaryTool = savedTools.primary;
+    secondaryTool = savedTools.secondary;
+
+    const auto savedPreferences = loadArrangePreferences(editRef);
+    snapDivision = savedPreferences.snapDivision;
+    snapRelative = savedPreferences.snapRelative;
+    snapDivisionBeats = snapDivisionBeatLength(snapDivision, pixelsPerBeat);
+
+    primaryToolBtn = std::make_unique<VectorIconButton>("Primary Tool", iconForArrangeTool(primaryTool), laf);
+    primaryToolBtn->setTooltip("Primary Tool: " + arrangeToolToString(primaryTool)
+                               + " (T opens the tool menu)");
+    primaryToolBtn->setWantsKeyboardFocus(true);
+    primaryToolBtn->onClick = [this] { showToolMenu(false); };
+    addAndMakeVisible(*primaryToolBtn);
+
+    secondaryToolBtn = std::make_unique<VectorIconButton>("Secondary Tool", iconForArrangeTool(secondaryTool), laf);
+    secondaryToolBtn->setTooltip("Secondary Tool: " + arrangeToolToString(secondaryTool)
+                                 + " (Cmd or Ctrl click)");
+    secondaryToolBtn->setWantsKeyboardFocus(true);
+    secondaryToolBtn->onClick = [this] { showToolMenu(true); };
+    addAndMakeVisible(*secondaryToolBtn);
     updateSnapButtonLabel();
 
     addAndMakeVisible(headerHost);
@@ -324,6 +371,18 @@ void ArrangeTimelineComponent::setSelectedTrackIndex(int index)
         selectedTrackIndex = clamped;
         headerHost.repaint();
         repaint();
+    }
+}
+
+void ArrangeTimelineComponent::scrollToTrack(int audioTrackIndex)
+{
+    for (const auto& row : displayRows) {
+        if (row.kind == RowKind::audioTrack && row.audioTrackIndex == audioTrackIndex) {
+            verticalScrollPx = juce::jmax(0.0, static_cast<double>(row.yTop - trackRowHeight));
+            updateScrollBars();
+            repaint();
+            return;
+        }
     }
 }
 
@@ -470,19 +529,423 @@ void ArrangeTimelineComponent::setUiHighlightOverlay(bool active, const juce::St
     repaint();
 }
 
-void ArrangeTimelineComponent::setSecondaryTool(SecondaryTool tool)
+void ArrangeTimelineComponent::setPrimaryTool(PrimaryTool tool)
 {
-    secondaryTool = tool;
+    if (primaryTool == tool)
+        return;
+
+    primaryTool = tool;
+
+    if (primaryToolBtn != nullptr) {
+        primaryToolBtn->setIcon(iconForArrangeTool(tool));
+        primaryToolBtn->setTooltip("Primary Tool: " + arrangeToolToString(tool)
+                                   + " (T opens the tool menu)");
+    }
+
+    if (edit != nullptr) {
+        auto settings = loadToolSettings(*edit);
+        settings.primary = tool;
+        saveToolSettings(*edit, settings);
+    }
+
     if (mouseInside)
         updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
+
     repaint();
+}
+
+void ArrangeTimelineComponent::setSecondaryTool(SecondaryTool tool)
+{
+    if (secondaryTool == tool)
+        return;
+
+    secondaryTool = tool;
+
+    if (secondaryToolBtn != nullptr) {
+        secondaryToolBtn->setIcon(iconForArrangeTool(tool));
+        secondaryToolBtn->setTooltip("Secondary Tool: " + arrangeToolToString(tool)
+                                     + " (Cmd or Ctrl click)");
+    }
+
+    if (edit != nullptr) {
+        auto settings = loadToolSettings(*edit);
+        settings.secondary = tool;
+        saveToolSettings(*edit, settings);
+    }
+
+    if (mouseInside)
+        updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
+
+    repaint();
+}
+
+void ArrangeTimelineComponent::showToolMenu(bool secondary)
+{
+    auto* target = secondary ? secondaryToolBtn.get() : primaryToolBtn.get();
+
+    if (target == nullptr)
+        return;
+
+    const auto current = secondary ? secondaryTool : primaryTool;
+    const auto names = arrangeToolNames();
+    juce::PopupMenu menu;
+
+    for (int i = 0; i < names.size(); ++i)
+        menu.addItem(i + 1, juce::String(i + 1) + "  " + names[i], true,
+                     names[i] == arrangeToolToString(current));
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    auto options = juce::PopupMenu::Options();
+
+    if (isMouseOver(true)) {
+        const auto screen = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
+        options = options.withTargetScreenArea({ juce::roundToInt(screen.x),
+                                                 juce::roundToInt(screen.y), 1, 1 });
+    } else {
+        options = options.withTargetComponent(target);
+    }
+
+    menu.showMenuAsync(options, [safeThis, secondary](int result) {
+        if (safeThis != nullptr && result > 0)
+            safeThis->selectToolForMenuTest(secondary, result);
+    });
+}
+
+bool ArrangeTimelineComponent::selectToolForMenuTest(bool secondary, int menuId)
+{
+    const auto names = arrangeToolNames();
+
+    if (menuId < 1 || menuId > names.size())
+        return false;
+
+    auto tool = arrangeToolFromString(names[menuId - 1]);
+
+    if (! tool.has_value())
+        return false;
+
+    if (secondary)
+        setSecondaryTool(*tool);
+    else
+        setPrimaryTool(*tool);
+
+    return true;
+}
+
+bool ArrangeTimelineComponent::applyToolAtForTest(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap)
+{
+    return applyToolAt(tool, pos, ignoreSnap);
+}
+
+bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap)
+{
+    if (edit == nullptr || ! timelineBounds.contains(pos))
+        return false;
+
+    const auto* row = findRowAtTimelineY(pos.y);
+
+    if (row == nullptr || row->kind != RowKind::audioTrack)
+        return false;
+
+    auto* track = te::findAudioTrackForID(*edit, row->trackId);
+
+    if (track == nullptr)
+        return false;
+
+    juce::Rectangle<int> clipRect;
+    auto* clip = findClipAt(pos, *row, clipRect);
+    const double beat = snapBeat(xToBeat(static_cast<float>(pos.x)), ignoreSnap);
+
+    switch (tool) {
+        case ArrangeTool::pencil:
+            if (clip != nullptr)
+                return false;
+
+            insertBlankMidiRegionOnTrack(*track, beat);
+            return true;
+
+        case ArrangeTool::eraser:
+            if (clip == nullptr)
+                return false;
+
+            edit->getUndoManager().beginNewTransaction("Erase Clip");
+            clip->removeFromParent();
+
+            if (onEditChanged)
+                onEditChanged();
+
+            refreshFromEdit();
+            return true;
+
+        case ArrangeTool::scissors: {
+            if (clip == nullptr)
+                return false;
+
+            const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat));
+            auto* clipTrack = clip->getClipTrack();
+
+            if (clipTrack == nullptr)
+                return false;
+
+            const auto clipPos = clip->getPosition();
+            const auto edge = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
+
+            if (splitTime <= clipPos.getStart() + edge || splitTime >= clipPos.getEnd() - edge)
+                return false;
+
+            edit->getUndoManager().beginNewTransaction("Scissors Split");
+
+            if (auto* rightHalf = clipTrack->splitClip(*clip, splitTime))
+                AutomationController::partitionRegionAutomationOnSplit(*clip, *rightHalf, *edit);
+
+            if (onEditChanged)
+                onEditChanged();
+
+            refreshFromEdit();
+            return true;
+        }
+
+        case ArrangeTool::join: {
+            if (clip == nullptr)
+                return false;
+
+            te::Clip* partner = nullptr;
+
+            for (auto* other : track->getClips()) {
+                if (other == nullptr || other == clip)
+                    continue;
+
+                if (other->getPosition().getStart() >= clip->getPosition().getEnd()
+                                                          - te::TimeDuration::fromSeconds(1.0e-6)) {
+                    if (partner == nullptr
+                        || other->getPosition().getStart() < partner->getPosition().getStart())
+                        partner = other;
+                }
+            }
+
+            if (partner == nullptr) {
+                for (auto* other : track->getClips()) {
+                    if (other == nullptr || other == clip)
+                        continue;
+
+                    if (other->getPosition().getEnd() <= clip->getPosition().getStart()
+                                                        + te::TimeDuration::fromSeconds(1.0e-6)) {
+                        if (partner == nullptr
+                            || other->getPosition().getEnd() > partner->getPosition().getEnd())
+                            partner = other;
+                    }
+                }
+            }
+
+            if (partner == nullptr)
+                return false;
+
+            selectedClipIds.clear();
+            selectedClipIds.push_back(partner->itemID);
+            selectedClipIds.push_back(clip->itemID);
+            joinSelection();
+            return true;
+        }
+
+        case ArrangeTool::mute:
+            if (clip == nullptr)
+                return false;
+
+            edit->getUndoManager().beginNewTransaction("Mute Clip");
+            clip->setMuted(! clip->isMuted());
+
+            if (onEditChanged)
+                onEditChanged();
+
+            refreshFromEdit();
+            return true;
+
+        case ArrangeTool::solo:
+            controller->setTrackSoloed(*track, ! controller->isTrackSoloed(*track));
+
+            if (onEditChanged)
+                onEditChanged();
+
+            refreshFromEdit();
+            return true;
+
+        case ArrangeTool::fade:
+            if (clip == nullptr)
+                return false;
+
+            if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip)) {
+                InitialClipDragState state;
+                state.clipId = clip->itemID;
+                state.startBeat = clip->getStartBeat().inBeats();
+                state.lengthBeats = clip->getLengthInBeats().inBeats();
+                state.offsetSeconds = clip->getPosition().getOffset().inSeconds();
+                state.audioTrackIndex = row->audioTrackIndex;
+                state.wasLooping = clip->isLooping();
+                state.loopStartBeats = clip->getLoopStartBeats().inBeats();
+                state.loopLengthBeats = clip->getLoopLengthBeats().inBeats();
+                state.loopStartSeconds = clip->getLoopStart().inSeconds();
+                state.loopLengthSeconds = clip->getLoopLength().inSeconds();
+                state.fadeInSeconds = audio->getFadeIn().inSeconds();
+                state.fadeOutSeconds = audio->getFadeOut().inSeconds();
+                initialClipStates.clear();
+                initialClipStates.push_back(state);
+                dragMode = pos.x < clipRect.getCentreX() ? DragMode::fadeIn : DragMode::fadeOut;
+                dragTransactionOpened = false;
+                repaint();
+                return true;
+            }
+
+            return false;
+
+        case ArrangeTool::marquee:
+        case ArrangeTool::pointer:
+            return false;
+    }
+
+    return false;
+}
+
+void ArrangeTimelineComponent::applyFadeDrag(te::Clip& clip, bool fadeIn, double seconds)
+{
+    auto* audio = dynamic_cast<te::AudioClipBase*>(&clip);
+
+    if (audio == nullptr)
+        return;
+
+    const auto duration = te::TimeDuration::fromSeconds(juce::jmax(0.0, seconds));
+
+    if (fadeIn)
+        audio->setFadeIn(duration);
+    else
+        audio->setFadeOut(duration);
+}
+
+bool ArrangeTimelineComponent::dragFadeForTest(te::Clip& clip,
+                                               bool fadeIn,
+                                               double startBeat,
+                                               double endBeat)
+{
+    if (edit == nullptr || dynamic_cast<te::AudioClipBase*>(&clip) == nullptr)
+        return false;
+
+    const double from = juce::jmax(0.0, juce::jmin(startBeat, endBeat));
+    const double to = juce::jmax(0.0, juce::jmax(startBeat, endBeat));
+    const auto fromTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(from));
+    const auto toTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(to));
+    const double seconds = (toTime - fromTime).inSeconds();
+
+    edit->getUndoManager().beginNewTransaction(fadeIn ? "Fade In" : "Fade Out");
+    applyFadeDrag(clip, fadeIn, seconds);
+
+    if (onEditChanged)
+        onEditChanged();
+
+    repaint();
+    return true;
 }
 
 void ArrangeTimelineComponent::setSnapDivisionBeats(double beats)
 {
     snapDivisionBeats = std::max(0.0, beats);
+
+    if (snapDivisionBeats <= kBeatEpsilon)
+        snapDivision = SnapDivision::off;
+    else if (snapDivisionBeats >= 3.5)
+        snapDivision = SnapDivision::bar;
+    else if (snapDivisionBeats >= 0.9)
+        snapDivision = SnapDivision::beat;
+    else if (snapDivisionBeats >= 0.49)
+        snapDivision = SnapDivision::eighth;
+    else if (snapDivisionBeats >= 0.24)
+        snapDivision = SnapDivision::sixteenth;
+    else if (snapDivisionBeats >= 0.1)
+        snapDivision = SnapDivision::thirtySecond;
+
+    if (edit != nullptr) {
+        auto preferences = loadArrangePreferences(*edit);
+        preferences.snapDivision = snapDivision;
+        saveArrangePreferences(*edit, preferences);
+    }
+
     updateSnapButtonLabel();
     repaint();
+}
+
+void ArrangeTimelineComponent::setSnapDivision(SnapDivision division, bool relative)
+{
+    snapDivision = division;
+    snapRelative = relative;
+    snapDivisionBeats = snapDivisionBeatLength(division, pixelsPerBeat);
+
+    if (edit != nullptr) {
+        auto preferences = loadArrangePreferences(*edit);
+        preferences.snapDivision = division;
+        preferences.snapRelative = relative;
+        saveArrangePreferences(*edit, preferences);
+    }
+
+    updateSnapButtonLabel();
+    repaint();
+}
+
+void ArrangeTimelineComponent::setDragModePolicy(DragModePolicy policy)
+{
+    if (controller != nullptr)
+        controller->setDragModePolicy(policy);
+
+    updateDragModeButtonLabel();
+    repaint();
+}
+
+DragModePolicy ArrangeTimelineComponent::getDragModePolicy() const
+{
+    return controller != nullptr ? controller->getDragModePolicy() : DragModePolicy::overlap;
+}
+
+void ArrangeTimelineComponent::showDragModeMenu()
+{
+    const auto policy = getDragModePolicy();
+    juce::PopupMenu menu;
+    menu.addItem(1, "Overlap", true, policy == DragModePolicy::overlap);
+    menu.addItem(2, "No Overlap (trim)", true, policy == DragModePolicy::noOverlap);
+    menu.addItem(3, "Crossfade", true, policy == DragModePolicy::xFade);
+    menu.addItem(4, "Shuffle Left", true, policy == DragModePolicy::shuffleLeft);
+    menu.addItem(5, "Shuffle Right", true, policy == DragModePolicy::shuffleRight);
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&dragModeBtn), [safeThis](int result) {
+        if (safeThis == nullptr || result < 1 || result > 5)
+            return;
+
+        switch (result) {
+            case 1: safeThis->setDragModePolicy(DragModePolicy::overlap); break;
+            case 2: safeThis->setDragModePolicy(DragModePolicy::noOverlap); break;
+            case 3: safeThis->setDragModePolicy(DragModePolicy::xFade); break;
+            case 4: safeThis->setDragModePolicy(DragModePolicy::shuffleLeft); break;
+            case 5: safeThis->setDragModePolicy(DragModePolicy::shuffleRight); break;
+            default: break;
+        }
+    });
+}
+
+void ArrangeTimelineComponent::updateDragModeButtonLabel()
+{
+    switch (getDragModePolicy()) {
+        case DragModePolicy::overlap: dragModeBtn.setButtonText("OV"); break;
+        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("No"); break;
+        case DragModePolicy::xFade: dragModeBtn.setButtonText("XF"); break;
+        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("SL"); break;
+        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("SR"); break;
+    }
+}
+
+
+
+double ArrangeTimelineComponent::getEffectiveSnapBeats() const noexcept
+{
+    if (snapDivision == SnapDivision::smart)
+        return snapDivisionBeatLength(SnapDivision::smart, pixelsPerBeat);
+
+    return snapDivisionBeats;
 }
 
 void ArrangeTimelineComponent::cancelActiveDrag()
@@ -699,6 +1162,20 @@ void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
     thumbnails.clear();
 
     edit = &newEdit;
+    const auto savedTools = loadToolSettings(newEdit);
+    primaryTool = savedTools.primary;
+    secondaryTool = savedTools.secondary;
+
+    const auto savedPreferences = loadArrangePreferences(newEdit);
+    snapDivision = savedPreferences.snapDivision;
+    snapRelative = savedPreferences.snapRelative;
+    snapDivisionBeats = snapDivisionBeatLength(snapDivision, pixelsPerBeat);
+
+    if (primaryToolBtn != nullptr)
+        primaryToolBtn->setIcon(iconForArrangeTool(primaryTool));
+    if (secondaryToolBtn != nullptr)
+        secondaryToolBtn->setIcon(iconForArrangeTool(secondaryTool));
+
     selectedClipIds.clear();
     collapsedFolderIds.clear();
     trackPeaks.clear();
@@ -1182,20 +1659,25 @@ double ArrangeTimelineComponent::xToBeat(float x) const noexcept
 double ArrangeTimelineComponent::snapBeat(double beat, bool ignoreSnap) const noexcept
 {
     const double clamped = std::max(0.0, beat);
-    if (ignoreSnap || snapDivisionBeats <= kBeatEpsilon)
+    const double division = getEffectiveSnapBeats();
+
+    if (ignoreSnap || division <= kBeatEpsilon)
         return clamped;
 
-    if (edit != nullptr && snapDivisionBeats >= (kBeatsPerBarSnap - kBeatEpsilon))
+    if (edit != nullptr && division >= (kBeatsPerBarSnap - kBeatEpsilon))
         return tempoGrid::snapToBar(edit->tempoSequence, clamped);
 
-    return tempoGrid::snapToDivision(clamped, snapDivisionBeats);
+    return tempoGrid::snapToDivision(clamped, division);
 }
 
 double ArrangeTimelineComponent::snapDeltaBeats(double delta, bool ignoreSnap) const noexcept
 {
-    if (ignoreSnap || snapDivisionBeats <= kBeatEpsilon)
+    const double division = getEffectiveSnapBeats();
+
+    if (ignoreSnap || division <= kBeatEpsilon)
         return delta;
-    return std::round(delta / snapDivisionBeats) * snapDivisionBeats;
+
+    return std::round(delta / division) * division;
 }
 
 double ArrangeTimelineComponent::getTotalTimelineBeats() const
@@ -2188,14 +2670,18 @@ void ArrangeTimelineComponent::updateScrollBars()
 
 void ArrangeTimelineComponent::updateSnapButtonLabel()
 {
-    if (snapDivisionBeats <= kBeatEpsilon)
-        snapBtn.setButtonText("Off");
-    else if (snapDivisionBeats >= 3.5)
-        snapBtn.setButtonText("Bar");
-    else if (snapDivisionBeats >= 0.9)
-        snapBtn.setButtonText("Beat");
-    else
-        snapBtn.setButtonText("1/16");
+    switch (snapDivision) {
+        case SnapDivision::smart: snapBtn.setButtonText("Smart"); break;
+        case SnapDivision::bar: snapBtn.setButtonText("Bar"); break;
+        case SnapDivision::beat: snapBtn.setButtonText("Beat"); break;
+        case SnapDivision::eighth: snapBtn.setButtonText("1/8"); break;
+        case SnapDivision::sixteenth: snapBtn.setButtonText("1/16"); break;
+        case SnapDivision::thirtySecond: snapBtn.setButtonText("1/32"); break;
+        case SnapDivision::eighthTriplet: snapBtn.setButtonText("1/8T"); break;
+        case SnapDivision::sixteenthTriplet: snapBtn.setButtonText("1/16T"); break;
+        case SnapDivision::ticks: snapBtn.setButtonText("Ticks"); break;
+        case SnapDivision::off: snapBtn.setButtonText("Off"); break;
+    }
 }
 
 //==============================================================================
@@ -2331,24 +2817,36 @@ void ArrangeTimelineComponent::showAddTrackMenu()
 
 void ArrangeTimelineComponent::showSnapMenu()
 {
+    static const std::array<SnapDivision, 10> kDivisions {
+        SnapDivision::smart, SnapDivision::bar, SnapDivision::beat, SnapDivision::eighth,
+        SnapDivision::sixteenth, SnapDivision::thirtySecond, SnapDivision::eighthTriplet,
+        SnapDivision::sixteenthTriplet, SnapDivision::ticks, SnapDivision::off
+    };
+    static const std::array<const char*, 10> kLabels {
+        "Smart (zoom adaptive)", "Bar", "Beat", "1/8 Note", "1/16 Note",
+        "1/32 Note", "1/8 Triplet", "1/16 Triplet", "Ticks", "Off"
+    };
     juce::PopupMenu menu;
-    menu.addItem(1, "Snap: Bar", true, snapDivisionBeats >= 3.5);
-    menu.addItem(2, "Snap: Beat", true, snapDivisionBeats >= 0.9 && snapDivisionBeats < 3.5);
-    menu.addItem(3, "Snap: 1/16 Note", true, snapDivisionBeats > kBeatEpsilon && snapDivisionBeats < 0.9);
-    menu.addItem(4, "Snap: Off", true, snapDivisionBeats <= kBeatEpsilon);
+
+    for (std::size_t i = 0; i < kDivisions.size(); ++i)
+        menu.addItem(static_cast<int>(i) + 1, kLabels[i], true, kDivisions[i] == snapDivision);
+
+    menu.addSeparator();
+    menu.addItem(20, "Snap Edits to Relative Value", true, snapRelative);
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&snapBtn), [safeThis](int result) {
         if (safeThis == nullptr || result == 0)
             return;
-        if (result == 1)
-            safeThis->setSnapDivisionBeats(4.0);
-        else if (result == 2)
-            safeThis->setSnapDivisionBeats(1.0);
-        else if (result == 3)
-            safeThis->setSnapDivisionBeats(0.25);
-        else if (result == 4)
-            safeThis->setSnapDivisionBeats(0.0);
+
+        if (result == 20) {
+            safeThis->setSnapDivision(safeThis->snapDivision, ! safeThis->snapRelative);
+            return;
+        }
+
+        if (result >= 1 && result <= static_cast<int>(kDivisions.size()))
+            safeThis->setSnapDivision(kDivisions[static_cast<std::size_t>(result - 1)],
+                                      safeThis->snapRelative);
     });
 }
 
@@ -2881,6 +3379,20 @@ void ArrangeTimelineComponent::resized()
     automationBtn.setBounds(toolbarInner.removeFromRight(ctrlSm).withSizeKeepingCentre(ctrlSm, ctrlSm));
     toolbarInner.removeFromRight(gap4);
     snapBtn.setBounds(toolbarInner.removeFromRight(px(kSnapBtnW)).withSizeKeepingCentre(px(kSnapBtnW), ctrlSm));
+    toolbarInner.removeFromRight(gap4);
+    dragModeBtn.setBounds(toolbarInner.removeFromRight(px(kSpace32 + kSpace4))
+                              .withSizeKeepingCentre(px(kSpace32 + kSpace4), ctrlSm));
+    toolbarInner.removeFromRight(gap4);
+
+    if (secondaryToolBtn != nullptr) {
+        secondaryToolBtn->setBounds(toolbarInner.removeFromRight(ctrlSm)
+                                        .withSizeKeepingCentre(ctrlSm, ctrlSm));
+        toolbarInner.removeFromRight(gap4);
+    }
+
+    if (primaryToolBtn != nullptr)
+        primaryToolBtn->setBounds(toolbarInner.removeFromRight(ctrlSm)
+                                      .withSizeKeepingCentre(ctrlSm, ctrlSm));
 
     auto bottomStrip = area.removeFromBottom(scrollW);
     trackHeaderColumnBounds = area.removeFromLeft(headerW);
@@ -5552,6 +6064,11 @@ bool ArrangeTimelineComponent::keyPressed(const juce::KeyPress& key)
     const int code = key.getKeyCode();
     const int lowerCode = (code >= 'A' && code <= 'Z') ? (code - 'A' + 'a') : code;
 
+    if (lowerCode == 't' && ! mods.isAnyModifierKeyDown()) {
+        showToolMenu(false);
+        return true;
+    }
+
     if (selectedMarkerId >= 0
         && (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
         && ! mods.isAnyModifierKeyDown()) {
@@ -5779,6 +6296,15 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             onCommentPinClicked(commentId);
 
         return;
+    }
+
+    // 0b. Primary and secondary tools act on a single click inside the canvas.
+    const auto activeTool = event.mods.isCommandDown() ? secondaryTool : primaryTool;
+
+    if (timelineBounds.contains(pos) && activeTool != ArrangeTool::pointer
+        && activeTool != ArrangeTool::marquee) {
+        if (applyToolAt(activeTool, pos, ignoreSnap))
+            return;
     }
 
     // 0a. Marker lane header: add at the playhead or hide the lane.
@@ -6046,8 +6572,22 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
     }
 
+    // 4b. The Marquee primary tool starts a range on a plain left drag.
+    if (! event.mods.isCommandDown() && primaryTool == ArrangeTool::marquee
+        && row != nullptr && row->kind == RowKind::audioTrack) {
+        hasMarqueeRange = true;
+        marqueeTrackId = row->trackId;
+        const double b = snapBeat(dragStartBeat, ignoreSnap);
+        marqueeStartBeat = b;
+        marqueeEndBeat = b;
+        dragStartBeat = b;
+        dragMode = DragMode::marqueeRange;
+        repaint();
+        return;
+    }
+
     // 5. Ctrl+Click activates Secondary Tool (Marquee range or Scissors split)
-    if (event.mods.isCommandDown()) {
+    if (event.mods.isCommandDown() && secondaryTool != SecondaryTool::pointer) {
         if (secondaryTool == SecondaryTool::scissors) {
             juce::Rectangle<int> clipRect;
             if (auto* clip = findClipAt(pos, *row, clipRect)) {
@@ -6956,7 +7496,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
         }
     } else if (timelineBounds.contains(pos)) {
         const auto* row = findRowAtTimelineY(pos.y);
-        if (mods.isCommandDown()) {
+        if (mods.isCommandDown() && secondaryTool != SecondaryTool::pointer) {
             const double rawB = xToBeat(static_cast<float>(pos.x));
             hoverSnapBeat = snapBeat(rawB, mods.isShiftDown());
             if (secondaryTool == SecondaryTool::scissors) {
@@ -6970,6 +7510,17 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
             } else {
                 hoverTarget = HoverTarget::marqueeTool;
                 standardCursor = juce::MouseCursor::CrosshairCursor;
+            }
+        } else if (row != nullptr && primaryTool != ArrangeTool::pointer) {
+            hoverSnapBeat = snapBeat(xToBeat(static_cast<float>(pos.x)), mods.isShiftDown());
+            hoverTarget = primaryTool == ArrangeTool::marquee ? HoverTarget::marqueeTool
+                                                              : HoverTarget::scissorsTool;
+            standardCursor = juce::MouseCursor::CrosshairCursor;
+
+            if (row->kind == RowKind::audioTrack) {
+                juce::Rectangle<int> clipRect;
+                if (auto* clip = findClipAt(pos, *row, clipRect))
+                    hoverClipId = clip->itemID;
             }
         } else if (row != nullptr) {
             if (row->kind == RowKind::takeLane) {

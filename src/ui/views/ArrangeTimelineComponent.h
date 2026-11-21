@@ -2,6 +2,8 @@
 
 #include "engine/CycleStripModel.h"
 #include "engine/ProjectController.h"
+#include "engine/ToolSettings.h"
+#include "ui/KantusIcons.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -29,7 +31,8 @@ class ArrangeTimelineComponent final : public juce::Component,
                                        private juce::ChangeListener,
                                        private juce::Timer {
 public:
-    enum class SecondaryTool { marquee, scissors };
+    using PrimaryTool = ArrangeTool;
+    using SecondaryTool = ArrangeTool;
     enum class RightClickTarget {
         none,
         tempoLane,
@@ -67,6 +70,8 @@ public:
     // Public controls / API
     void setSelectedTrackIndex(int index);
     int getSelectedTrackIndex() const noexcept { return selectedTrackIndex; }
+    /** Scrolls the arrange canvas so the lane for this audio track is visible. */
+    void scrollToTrack(int audioTrackIndex);
     juce::String getSelectedTakeFolderId() const noexcept { return selectedTakeFolderId; }
     void setSelectedTakeFolderId(te::EditItemID trackId, const juce::String& folderId);
     void setTakeMenuPreviewFolderId(te::EditItemID trackId, const juce::String& folderId);
@@ -173,12 +178,41 @@ public:
         Returns the number of files accepted. */
     int handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis);
 
+    void setPrimaryTool(PrimaryTool tool);
+    PrimaryTool getPrimaryTool() const noexcept { return primaryTool; }
     void setSecondaryTool(SecondaryTool tool);
     SecondaryTool getSecondaryTool() const noexcept { return secondaryTool; }
+
+    /** Opens the Logic-style tool menu at the pointer, or below the toolbar button. */
+    void showToolMenu(bool secondary = false);
+    /** Applies a tool menu choice by menu id (1 to 9) for headless checks. */
+    bool selectToolForMenuTest(bool secondary, int menuId);
+
+    /**
+        Applies a tool at a canvas point exactly as a click would. Exposed for
+        headless checks; returns true when the tool consumed the click.
+    */
+    bool applyToolAtForTest(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap = false);
+    /** Applies a fade drag from a start beat to an end beat in one undo step. */
+    bool dragFadeForTest(te::Clip& clip, bool fadeIn, double startBeat, double endBeat);
+
+    /** Drag mode policy for clip moves, persisted in the Edit state. */
+    void setDragModePolicy(DragModePolicy policy);
+    DragModePolicy getDragModePolicy() const;
+    void showDragModeMenu();
 
     /** Snap grid division in beats: 4.0 = Bar, 1.0 = Beat, 0.25 = 1/16, 0.0 = Off. */
     void setSnapDivisionBeats(double beats);
     double getSnapDivisionBeats() const noexcept { return snapDivisionBeats; }
+
+    /** Logic-style snap division, persisted in the Edit state. */
+    void setSnapDivision(SnapDivision division, bool relative = true);
+    SnapDivision getSnapDivision() const noexcept { return snapDivision; }
+    bool isSnapRelative() const noexcept { return snapRelative; }
+    /** Current effective division after Smart zoom adaptation. */
+    double getEffectiveSnapBeats() const noexcept;
+    double snapBeatForTest(double beat) const { return snapBeat(beat, false); }
+    double snapDeltaForTest(double delta) const { return snapDeltaBeats(delta, false); }
 
     void cancelActiveDrag();
     void zoomToSelection();
@@ -380,6 +414,7 @@ private:
     void detachAllTrackMeters();
     void updateScrollBars();
     void updateSnapButtonLabel();
+    void updateDragModeButtonLabel();
     void notifyTrackValueChanged();
 
     // Menus & clip insertion
@@ -393,6 +428,8 @@ private:
     te::MarkerClip* findMarkerClipAt(juce::Point<int> pos, const DisplayRow& row) const;
     void insertBlankMidiRegionOnTrack(te::AudioTrack& track, double startBeat);
     void launchImportAudioChooser(te::EditItemID targetTrackId, double insertBeat);
+    bool applyToolAt(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap);
+    void applyFadeDrag(te::Clip& clip, bool fadeIn, double seconds);
 
     // Track state & safety helpers
     bool isTrackArmed(const te::AudioTrack& track) const;
@@ -403,7 +440,6 @@ private:
     bool canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const;
     juce::Rectangle<int> getTrackTitleRect(const DisplayRow& row) const;
     juce::Array<te::Clip*> sliceMarqueeRangeClips(const juce::String& transactionName);
-
     // Inline track rename
     void beginInlineRename(te::Track& track, juce::Rectangle<int> titleRectInHeaderHost);
     void commitInlineRename(bool apply);
@@ -528,6 +564,9 @@ private:
     juce::TextButton addTrackBtn { "+" };
     juce::TextButton automationBtn { "A" };
     juce::TextButton snapBtn { "Beat" };
+    juce::TextButton dragModeBtn { "OV" };
+    std::unique_ptr<VectorIconButton> primaryToolBtn;
+    std::unique_ptr<VectorIconButton> secondaryToolBtn;
 
     // Clipped track header host & per-track dynamic widgets
     HeaderHostComponent headerHost { *this };
@@ -568,6 +607,9 @@ private:
     double uiHighlightEndBeat = 0.0;
     juce::String uiHighlightLabel;
     SecondaryTool secondaryTool = SecondaryTool::marquee;
+    PrimaryTool primaryTool = PrimaryTool::pointer;
+    SnapDivision snapDivision = SnapDivision::beat;
+    bool snapRelative = true;
     double snapDivisionBeats = 1.0;
 
     // Zoom & scroll state (including Z two-way toggle memory)

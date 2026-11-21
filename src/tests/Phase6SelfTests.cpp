@@ -1,0 +1,367 @@
+#include "tests/Phase6SelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/ProjectController.h"
+#include "engine/ToolSettings.h"
+
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <cmath>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+juce::var makeObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+void setProp(juce::var& target, const char* name, const juce::var& value)
+{
+    if (auto* object = target.getDynamicObject())
+        object->setProperty(name, value);
+}
+
+juce::var property(const juce::var& source, const char* name)
+{
+    if (auto* object = source.getDynamicObject())
+        return object->getProperty(name);
+
+    return {};
+}
+
+int counter = 0;
+
+juce::String uniqueName(const juce::String& prefix)
+{
+    return prefix + " " + juce::String(juce::Time::currentTimeMillis() % 100000)
+           + juce::String(++counter);
+}
+
+int undoDepth(te::Edit& edit)
+{
+    return static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
+}
+
+bool nearly(double a, double b, double tolerance = 1.0e-3)
+{
+    return std::abs(a - b) <= tolerance;
+}
+
+bool writeTestWav(const juce::File& file, float frequency, double seconds)
+{
+    file.deleteFile();
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        format.createWriterFor(stream,
+                               juce::AudioFormatWriterOptions {}
+                                   .withSampleRate(48000.0)
+                                   .withNumChannels(1)
+                                   .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const int numSamples = static_cast<int>(48000.0 * seconds);
+    juce::AudioBuffer<float> buffer(1, numSamples);
+
+    for (int i = 0; i < numSamples; ++i)
+        buffer.setSample(0, i, 0.25f * static_cast<float>(std::sin(
+                                                   2.0 * juce::MathConstants<double>::pi
+                                                        * static_cast<double>(frequency)
+                                                        * static_cast<double>(i) / 48000.0)));
+
+    const bool ok = writer->writeFromAudioSampleBuffer(buffer, 0, numSamples);
+    writer.reset();
+    return ok;
+}
+
+te::MidiClip* createMidiClip(te::Edit& edit,
+                             te::AudioTrack& track,
+                             double startBeat,
+                             double lengthBeats)
+{
+    const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + lengthBeats));
+    edit.getUndoManager().beginNewTransaction("Phase6 Test Clip");
+    auto clip = track.insertMIDIClip("Tool Clip", { start, end }, nullptr);
+    return clip.get();
+}
+
+} // namespace
+
+void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    CommandService service(session);
+
+    // 6A. Primary and secondary tools act on clicks, persist in the Edit state
+    // and are reachable through the command service.
+    {
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(edit, controller, laf);
+        view.setSize(1400, 900);
+
+        auto* midiTrack = controller.addMidiTrack(uniqueName("Phase6 Tools"));
+        bool pencilOk = false;
+        bool eraserOk = false;
+        bool scissorsOk = false;
+        bool muteOk = false;
+        bool joinOk = false;
+        bool fadeOk = false;
+        bool commandOk = false;
+        bool persistOk = false;
+        bool menuOk = false;
+
+        if (midiTrack != nullptr) {
+            view.refreshFromEdit();
+            const int trackIndex = te::getAudioTracks(edit).indexOf(midiTrack);
+            view.scrollToTrack(trackIndex);
+            const auto lane = view.getTrackLaneBounds(trackIndex);
+
+            // Pencil creates a MIDI region on an empty lane point in one undo step.
+            view.setPrimaryTool(ArrangeTool::pencil);
+            const int pencilClipsBefore = midiTrack->getClips().size();
+            const int pencilUndoBefore = undoDepth(edit);
+            const int pencilX = juce::roundToInt(view.getBeatXInCanvas(12.0));
+            const bool pencilApplied = view.applyToolAtForTest(ArrangeTool::pencil,
+                                                               { pencilX, lane.getCentreY() });
+            pencilOk = pencilApplied && midiTrack->getClips().size() == pencilClipsBefore + 1
+                       && undoDepth(edit) == pencilUndoBefore + 1;
+
+            // Eraser deletes that region in one undo step.
+            if (pencilOk) {
+                auto* pencilClip = midiTrack->getClips().getLast();
+                const auto clipRect = view.getClipBoundsInCanvas(*pencilClip, trackIndex);
+                const int eraserUndoBefore = undoDepth(edit);
+                const bool erased = view.applyToolAtForTest(ArrangeTool::eraser, clipRect.getCentre());
+                eraserOk = erased && midiTrack->getClips().size() == pencilClipsBefore
+                           && undoDepth(edit) == eraserUndoBefore + 1;
+            }
+
+            // Scissors splits the clicked region at the snapped beat.
+            if (auto* splitClip = createMidiClip(edit, *midiTrack, 0.0, 4.0)) {
+                view.refreshFromEdit();
+                view.scrollToTrack(trackIndex);
+                const int before = midiTrack->getClips().size();
+                const int undoBefore = undoDepth(edit);
+                const int splitX = juce::roundToInt(view.getBeatXInCanvas(2.0));
+                const auto splitRect = view.getClipBoundsInCanvas(*splitClip, trackIndex);
+                const bool split = view.applyToolAtForTest(ArrangeTool::scissors,
+                                                           { splitX, splitRect.getCentreY() });
+                scissorsOk = split && midiTrack->getClips().size() == before + 1
+                             && undoDepth(edit) == undoBefore + 1;
+
+                // Mute toggles the clicked region.
+                auto* left = midiTrack->getClips().getFirst();
+                if (left != nullptr) {
+                    const auto muteRect = view.getClipBoundsInCanvas(*left, trackIndex);
+                    const bool muted = view.applyToolAtForTest(ArrangeTool::mute, muteRect.getCentre());
+                    muteOk = muted && left->isMuted();
+                }
+            }
+
+            // Join glues the clicked region to its next neighbour.
+            createMidiClip(edit, *midiTrack, 20.0, 4.0);
+            auto* joinFirst = createMidiClip(edit, *midiTrack, 24.0, 4.0);
+            view.refreshFromEdit();
+            view.scrollToTrack(trackIndex);
+
+            if (joinFirst != nullptr) {
+                const int before = midiTrack->getClips().size();
+                const auto joinRect = view.getClipBoundsInCanvas(*joinFirst, trackIndex);
+                const bool joined = view.applyToolAtForTest(ArrangeTool::join, joinRect.getCentre());
+                joinOk = joined && midiTrack->getClips().size() == before - 1;
+            }
+
+            // Fade pulls a fade curve across the dragged span in one undo step.
+            const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                     .getChildFile("KantusPhase6");
+            tempDir.createDirectory();
+            const auto wav = tempDir.getChildFile("fade_440.wav");
+
+            if (writeTestWav(wav, 440.0f, 2.0)) {
+                if (auto* audioTrack = controller.addAudioTrack(uniqueName("Phase6 Fade"))) {
+                    auto clipPtr = audioTrack->insertWaveClip(
+                        "Fade", wav,
+                        te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                             te::TimePosition::fromSeconds(2.0) },
+                                           {} },
+                        false);
+                    auto* fadeClip = clipPtr.get();
+
+                    if (fadeClip != nullptr) {
+                        view.refreshFromEdit();
+                        const int undoBefore = undoDepth(edit);
+                        const bool faded = view.dragFadeForTest(*fadeClip, true, 0.0, 2.0);
+                        fadeOk = faded && fadeClip->getFadeIn().inSeconds() > 0.4
+                                 && undoDepth(edit) == undoBefore + 1;
+                    }
+                }
+            }
+
+            tempDir.deleteRecursively();
+
+            // Command service surface and persistence across a fresh component.
+            auto setArgs = makeObject();
+            setProp(setArgs, "primary", "scissors");
+            setProp(setArgs, "secondary", "fade");
+            const auto setResult = service.execute("tool.set", setArgs);
+            const auto getResult = service.execute("tool.get", juce::var());
+            commandOk = setResult.status == "applied"
+                        && property(getResult.readback, "primary").toString() == "scissors"
+                        && property(getResult.readback, "secondary").toString() == "fade";
+
+            ArrangeTimelineComponent reloaded(edit, controller, laf);
+            reloaded.setSize(1400, 900);
+            persistOk = reloaded.getPrimaryTool() == ArrangeTool::scissors
+                        && reloaded.getSecondaryTool() == ArrangeTool::fade;
+            menuOk = reloaded.selectToolForMenuTest(false, 2)
+                     && reloaded.getPrimaryTool() == ArrangeTool::pencil;
+        }
+
+        check("Phase6_6A_PrimaryAndSecondaryToolSwitchingAndPersistence",
+              pencilOk && eraserOk && scissorsOk && muteOk && joinOk && fadeOk && commandOk
+                  && persistOk && menuOk);
+    }
+
+    // 6B. Drag modes trim, crossfade and shuffle clips, and the expanded snap
+    // grid persists across reloads.
+    {
+        bool overlapOk = false;
+        bool noOverlapOk = false;
+        bool xFadeOk = false;
+        bool shuffleLeftOk = false;
+        bool shuffleRightOk = false;
+
+        auto startBeatOf = [](const te::Clip& clip) { return clip.getStartBeat().inBeats(); };
+        auto lengthBeatOf = [](const te::Clip& clip) { return clip.getLengthInBeats().inBeats(); };
+
+        // Overlap leaves the neighbour untouched.
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Drag Overlap"))) {
+            auto* a = createMidiClip(edit, *track, 0.0, 4.0);
+            auto* b = createMidiClip(edit, *track, 4.0, 4.0);
+            controller.setDragModePolicy(DragModePolicy::overlap);
+            overlapOk = controller.moveClipByPolicy(*a, 2.0)
+                        && nearly(startBeatOf(*a), 2.0) && nearly(startBeatOf(*b), 4.0)
+                        && nearly(lengthBeatOf(*b), 4.0);
+        }
+
+        // No overlap trims the neighbour to the moved region's end.
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Drag NoOverlap"))) {
+            auto* a = createMidiClip(edit, *track, 0.0, 4.0);
+            auto* b = createMidiClip(edit, *track, 4.0, 4.0);
+            controller.setDragModePolicy(DragModePolicy::noOverlap);
+            noOverlapOk = controller.moveClipByPolicy(*a, 2.0)
+                          && nearly(startBeatOf(*a), 2.0)
+                          && nearly(startBeatOf(*b), 6.0) && nearly(lengthBeatOf(*b), 2.0);
+        }
+
+        // Shuffle left closes the gap after a delete.
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Drag ShuffleL"))) {
+            auto* a = createMidiClip(edit, *track, 0.0, 4.0);
+            auto* b = createMidiClip(edit, *track, 4.0, 4.0);
+            controller.setDragModePolicy(DragModePolicy::shuffleLeft);
+            shuffleLeftOk = controller.deleteClipByPolicy(*a)
+                            && nearly(startBeatOf(*b), 0.0) && nearly(lengthBeatOf(*b), 4.0);
+        }
+
+        // Shuffle right pushes the neighbour to the moved region's end.
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Drag ShuffleR"))) {
+            auto* a = createMidiClip(edit, *track, 0.0, 4.0);
+            auto* b = createMidiClip(edit, *track, 4.0, 4.0);
+            controller.setDragModePolicy(DragModePolicy::shuffleRight);
+            shuffleRightOk = controller.moveClipByPolicy(*a, 2.0)
+                             && nearly(startBeatOf(*a), 2.0)
+                             && nearly(startBeatOf(*b), 6.0) && nearly(lengthBeatOf(*b), 4.0);
+        }
+
+        // Crossfade sets symmetric fades across the overlap of two audio clips.
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("KantusPhase6");
+        tempDir.createDirectory();
+        const auto lowWav = tempDir.getChildFile("cross_a.wav");
+        const auto highWav = tempDir.getChildFile("cross_b.wav");
+        const bool wavsOk = writeTestWav(lowWav, 220.0f, 2.0) && writeTestWav(highWav, 440.0f, 2.0);
+
+        if (wavsOk) {
+            if (auto* audioTrack = controller.addAudioTrack(uniqueName("Phase6 Drag XFade"))) {
+                auto aPtr = audioTrack->insertWaveClip(
+                    "A", lowWav,
+                    te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                         te::TimePosition::fromSeconds(2.0) },
+                                       {} },
+                    false);
+                auto bPtr = audioTrack->insertWaveClip(
+                    "B", highWav,
+                    te::ClipPosition { { te::TimePosition::fromSeconds(2.0),
+                                         te::TimePosition::fromSeconds(4.0) },
+                                       {} },
+                    false);
+                auto* a = aPtr.get();
+                auto* b = bPtr.get();
+
+                if (a != nullptr && b != nullptr) {
+                    controller.setDragModePolicy(DragModePolicy::xFade);
+                    const bool moved = controller.moveClipByPolicy(*a, 2.0);
+                    const double fadeOut = a->getFadeOut().inSeconds();
+                    const double fadeIn = b->getFadeIn().inSeconds();
+                    xFadeOk = moved && fadeOut > 0.4 && fadeIn > 0.4
+                              && std::abs(fadeOut - fadeIn) < 0.05;
+                }
+            }
+        }
+
+        tempDir.deleteRecursively();
+
+        bool snapOk = false;
+        bool commandOk = false;
+
+        {
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent view(edit, controller, laf);
+            view.setSize(1400, 900);
+            view.setSnapDivision(SnapDivision::sixteenth, false);
+
+            const double snapped = view.snapBeatForTest(0.62);
+            const double delta = view.snapDeltaForTest(0.62);
+            const bool valuesOk = nearly(snapped, 0.5) && nearly(delta, 0.5);
+
+            view.setSnapDivision(SnapDivision::eighthTriplet, true);
+            const bool tripletOk = nearly(view.snapBeatForTest(0.40), 1.0 / 3.0);
+
+            view.setSnapDivision(SnapDivision::smart, false);
+            ArrangeTimelineComponent reloaded(edit, controller, laf);
+            reloaded.setSize(1400, 900);
+            snapOk = valuesOk && tripletOk
+                     && reloaded.getSnapDivision() == SnapDivision::smart
+                     && ! reloaded.isSnapRelative();
+
+            auto args = makeObject();
+            setProp(args, "division", "1/32");
+            setProp(args, "relative", true);
+            const auto set = service.execute("arrange.setSnap", args);
+            const auto get = service.execute("arrange.getState", juce::var());
+            commandOk = set.status == "applied"
+                        && property(get.readback, "snapDivision").toString() == "1/32"
+                        && static_cast<bool>(property(get.readback, "snapRelative"));
+        }
+
+        check("Phase6_6B_DragModesNoOverlapXFadeShuffle",
+              overlapOk && noOverlapOk && xFadeOk && shuffleLeftOk && shuffleRightOk);
+        check("Phase6_6B_ExpandedSnapDivisionsAndRelativePersistence", snapOk && commandOk);
+    }
+}
+
+} // namespace kantus::tests

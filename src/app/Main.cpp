@@ -30,6 +30,7 @@
 #include "tests/Phase3SelfTests.h"
 #include "tests/Phase4SelfTests.h"
 #include "tests/Phase5SelfTests.h"
+#include "tests/Phase6SelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -699,6 +700,14 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         return (failed == 0) ? 0 : 1;
     }
 
+    if (args.contains("--self-test-phase6")) {
+        kantus::tests::runPhase6SelfTests(session, check);
+        writeConsoleLine("---------------------------------------------------------------");
+        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
+                          + juce::String(failed) + " failed.");
+        return (failed == 0) ? 0 : 1;
+    }
+
     check("Headless AudioSession initialized with playInStopEnabled == false",
           !edit.playInStopEnabled.get());
 
@@ -959,6 +968,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     // 24. Phase 5 compose DSL, score linter, sheets, evidence and screenshot
     kantus::tests::runPhase5SelfTests(session, check);
 
+    // 25. Phase 6 arrange ergonomics, capture, headers and delivery
+    kantus::tests::runPhase6SelfTests(session, check);
+
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
@@ -981,6 +993,7 @@ public:
                || kantus::isMcpRequest(args)
                || args.contains("--self-test")
                || args.contains("--self-test-phase5")
+               || args.contains("--self-test-phase6")
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--evaluate")
@@ -1042,7 +1055,8 @@ public:
             return;
         }
 
-        if (args.contains("--self-test") || args.contains("--self-test-phase5")) {
+        if (args.contains("--self-test") || args.contains("--self-test-phase5")
+            || args.contains("--self-test-phase6")) {
             const int code = runHeadlessSelfTest(args);
             setApplicationReturnValue(code);
             quit();

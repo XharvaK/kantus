@@ -384,6 +384,95 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             break;
         }
 
+        case KantusIcon::pointer: {
+            // Classic arrow cursor with a short tail.
+            p.startNewSubPath(pt(0.28f, 0.16f));
+            p.lineTo(pt(0.28f, 0.78f));
+            p.lineTo(pt(0.44f, 0.62f));
+            p.lineTo(pt(0.55f, 0.86f));
+            p.lineTo(pt(0.66f, 0.80f));
+            p.lineTo(pt(0.55f, 0.57f));
+            p.lineTo(pt(0.76f, 0.55f));
+            p.closeSubPath();
+            break;
+        }
+
+        case KantusIcon::pencil: {
+            // Pencil body with a sharpened tip and an eraser band.
+            p.startNewSubPath(pt(0.22f, 0.78f));
+            p.lineTo(pt(0.30f, 0.56f));
+            p.lineTo(pt(0.68f, 0.18f));
+            p.lineTo(pt(0.82f, 0.32f));
+            p.lineTo(pt(0.44f, 0.70f));
+            p.closeSubPath();
+            p.startNewSubPath(pt(0.30f, 0.56f));
+            p.lineTo(pt(0.44f, 0.70f));
+            p.startNewSubPath(pt(0.62f, 0.24f));
+            p.lineTo(pt(0.76f, 0.38f));
+            break;
+        }
+
+        case KantusIcon::eraser: {
+            // Tilted eraser block with a bold base line.
+            p.startNewSubPath(pt(0.20f, 0.66f));
+            p.lineTo(pt(0.52f, 0.20f));
+            p.lineTo(pt(0.80f, 0.36f));
+            p.lineTo(pt(0.48f, 0.82f));
+            p.closeSubPath();
+            p.startNewSubPath(pt(0.34f, 0.58f));
+            p.lineTo(pt(0.62f, 0.74f));
+            p.startNewSubPath(pt(0.24f, 0.86f));
+            p.lineTo(pt(0.86f, 0.86f));
+            break;
+        }
+
+        case KantusIcon::join: {
+            // Two regions meeting at a glue seam.
+            p.addRoundedRectangle(x + w * 0.10f, y + h * 0.34f, w * 0.32f, h * 0.32f, w * 0.05f);
+            p.addRoundedRectangle(x + w * 0.58f, y + h * 0.34f, w * 0.32f, h * 0.32f, w * 0.05f);
+            p.startNewSubPath(pt(0.46f, 0.50f));
+            p.lineTo(pt(0.54f, 0.50f));
+            p.startNewSubPath(pt(0.50f, 0.40f));
+            p.lineTo(pt(0.50f, 0.60f));
+            break;
+        }
+
+        case KantusIcon::muteTool: {
+            // Speaker cone with a mute slash.
+            p.startNewSubPath(pt(0.18f, 0.40f));
+            p.lineTo(pt(0.34f, 0.40f));
+            p.lineTo(pt(0.52f, 0.22f));
+            p.lineTo(pt(0.52f, 0.78f));
+            p.lineTo(pt(0.34f, 0.60f));
+            p.lineTo(pt(0.18f, 0.60f));
+            p.closeSubPath();
+            p.startNewSubPath(pt(0.64f, 0.34f));
+            p.lineTo(pt(0.86f, 0.66f));
+            p.startNewSubPath(pt(0.86f, 0.34f));
+            p.lineTo(pt(0.64f, 0.66f));
+            break;
+        }
+
+        case KantusIcon::soloTool: {
+            // Headphones: headband plus two ear cups.
+            const float cx = x + w * 0.50f;
+            const float cy = y + h * 0.58f;
+            const float radius = w * 0.30f;
+            p.addCentredArc(cx, cy, radius, radius, 0.0f, kPi * 1.08f, kPi * 1.92f, true);
+            p.addRoundedRectangle(x + w * 0.14f, y + h * 0.54f, w * 0.16f, h * 0.26f, w * 0.05f);
+            p.addRoundedRectangle(x + w * 0.70f, y + h * 0.54f, w * 0.16f, h * 0.26f, w * 0.05f);
+            break;
+        }
+
+        case KantusIcon::fadeTool: {
+            // Opposing fade curves crossing in the middle.
+            p.startNewSubPath(pt(0.14f, 0.78f));
+            p.cubicTo(pt(0.34f, 0.78f), pt(0.56f, 0.24f), pt(0.86f, 0.24f));
+            p.startNewSubPath(pt(0.14f, 0.24f));
+            p.cubicTo(pt(0.44f, 0.24f), pt(0.66f, 0.78f), pt(0.86f, 0.78f));
+            break;
+        }
+
         case KantusIcon::power: {
             // Classic IEC power ring + vertical stem at 12 o'clock
             const float cx = x + w * 0.50f;

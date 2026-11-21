@@ -871,7 +871,7 @@ void MainComponent::setupCommands()
          [this] { arrangeView->selectAllClips(); },
          [this] { return arrangeView != nullptr && !te::getAudioTracks(session.getEdit()).isEmpty(); });
     bind("kantus.edit.joinRegions", [this] { arrangeView->joinSelection(); refreshAfterCommand(); }, selectionEnabled);
-    bind("kantus.edit.repeatRegions", [this] { arrangeView->repeatSelection(); refreshAfterCommand(); }, selectionEnabled);
+    bind("kantus.tool.menu", [this] { arrangeView->showToolMenu(false); });    bind("kantus.edit.repeatRegions", [this] { arrangeView->repeatSelection(); refreshAfterCommand(); }, selectionEnabled);
     bind("kantus.edit.toggleMuteRegions", [this] { arrangeView->toggleMuteSelection(); refreshAfterCommand(); }, selectionEnabled);
     bind("kantus.edit.toggleLoopRegions", [this] { arrangeView->toggleLoopSelection(); refreshAfterCommand(); }, selectionEnabled);
     bind("kantus.edit.cycleToSelection", [this] { arrangeView->setCycleToSelection(); refreshAfterCommand(); }, selectionEnabled);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/ToolSettings.h"
+
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
@@ -223,6 +225,14 @@ public:
     te::Clip* duplicateClip(te::Clip& clip);
     void setClipFades(te::AudioClipBase& clip, double fadeInSec, double fadeOutSec);
     void setClipLooping(te::Clip& clip, bool enabled, te::TimeDuration totalLength);
+
+    // Arrange drag mode policies, persisted in the Edit state.
+    void setDragModePolicy(DragModePolicy policy);
+    DragModePolicy getDragModePolicy() const;
+    /** Moves a clip, applying overlap, no-overlap, crossfade or shuffle right policy. */
+    bool moveClipByPolicy(te::Clip& clip, double newStartBeat);
+    /** Deletes a clip, closing the gap when shuffle left is active. */
+    bool deleteClipByPolicy(te::Clip& clip);
 
     bool copyClips(const juce::Array<te::Clip*>& clips);
     bool cutClips(const juce::Array<te::Clip*>& clips);

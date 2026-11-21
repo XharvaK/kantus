@@ -29,6 +29,7 @@
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoMapController.h"
+#include "engine/ToolSettings.h"
 #include "engine/UndoScope.h"
 
 #include <juce_events/juce_events.h>
@@ -1853,6 +1854,140 @@ CommandResult handleUiClearHighlight(CommandService& service, const juce::var&)
 
     auto readback = makeObject();
     setProp(readback, "active", false);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleToolGet(CommandService& service, const juce::var&)
+{
+    const auto settings = loadToolSettings(service.getSession().getEdit());
+
+    auto readback = makeObject();
+    setProp(readback, "primary", arrangeToolToString(settings.primary));
+    setProp(readback, "secondary", arrangeToolToString(settings.secondary));
+    juce::Array<juce::var> available;
+
+    for (const auto& name : arrangeToolNames())
+        available.add(name);
+
+    setProp(readback, "available", juce::var(available));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleToolSet(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto settings = loadToolSettings(edit);
+
+    if (hasArg(args, "primary")) {
+        const auto tool = arrangeToolFromString(argValue(args, "primary").toString());
+
+        if (! tool.has_value())
+            return badArgsResult("primary must be a known arrange tool", "primary");
+
+        settings.primary = *tool;
+    }
+
+    if (hasArg(args, "secondary")) {
+        const auto tool = arrangeToolFromString(argValue(args, "secondary").toString());
+
+        if (! tool.has_value())
+            return badArgsResult("secondary must be a known arrange tool", "secondary");
+
+        settings.secondary = *tool;
+    }
+
+    saveToolSettings(edit, settings);
+
+    auto readback = makeObject();
+    setProp(readback, "primary", arrangeToolToString(settings.primary));
+    setProp(readback, "secondary", arrangeToolToString(settings.secondary));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleArrangeGetState(CommandService& service, const juce::var&)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto preferences = loadArrangePreferences(edit);
+
+    auto readback = makeObject();
+    setProp(readback, "dragMode", dragModePolicyToString(preferences.dragMode));
+    setProp(readback, "snapDivision", snapDivisionToString(preferences.snapDivision));
+    setProp(readback, "snapRelative", preferences.snapRelative);
+
+    juce::Array<juce::var> modes;
+
+    for (const auto& name : dragModePolicyNames())
+        modes.add(name);
+
+    setProp(readback, "dragModes", juce::var(modes));
+
+    juce::Array<juce::var> divisions;
+
+    for (const auto& name : snapDivisionNames())
+        divisions.add(name);
+
+    setProp(readback, "snapDivisions", juce::var(divisions));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleArrangeSetDragMode(CommandService& service, const juce::var& args)
+{
+    const auto policy = dragModePolicyFromString(argValue(args, "mode").toString());
+
+    if (! policy.has_value())
+        return badArgsResult("mode must be overlap, noOverlap, xFade, shuffleLeft or shuffleRight", "mode");
+
+    auto& controller = service.getSession().getProjectController();
+    controller.setDragModePolicy(*policy);
+
+    auto readback = makeObject();
+    setProp(readback, "dragMode", dragModePolicyToString(*policy));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleArrangeSetSnap(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto preferences = loadArrangePreferences(edit);
+
+    if (hasArg(args, "division")) {
+        const auto division = snapDivisionFromString(argValue(args, "division").toString());
+
+        if (! division.has_value())
+            return badArgsResult("division must be smart, bar, beat, 1/8, 1/16, 1/32, 1/8T, 1/16T, ticks or off",
+                                 "division");
+
+        preferences.snapDivision = *division;
+    }
+
+    if (hasArg(args, "relative"))
+        preferences.snapRelative = static_cast<bool>(argValue(args, "relative"));
+
+    saveArrangePreferences(edit, preferences);
+
+    auto readback = makeObject();
+    setProp(readback, "snapDivision", snapDivisionToString(preferences.snapDivision));
+    setProp(readback, "snapRelative", preferences.snapRelative);
+
+    CommandResult result;
+    result.status = "applied";
     result.readback = readback;
     return result;
 }
@@ -5837,6 +5972,57 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleUiScreenshot(service, args);
+                     } });
+
+    list.push_back({ "tool.get", "Get Arrange Tool", "read", "session",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleToolGet(service, args);
+                     } });
+
+    list.push_back({ "tool.set", "Set Arrange Tool", "runtime", "session",
+                     objectSchema({
+                                      { "primary", enumSchema("string", { "pointer", "pencil", "eraser",
+                                                                          "scissors", "join", "mute",
+                                                                          "solo", "marquee", "fade" }) },
+                                      { "secondary", enumSchema("string", { "pointer", "pencil", "eraser",
+                                                                            "scissors", "join", "mute",
+                                                                            "solo", "marquee", "fade" }) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleToolSet(service, args);
+                     } });
+
+    list.push_back({ "arrange.getState", "Get Arrange State", "read", "session",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleArrangeGetState(service, args);
+                     } });
+
+    list.push_back({ "arrange.setDragMode", "Set Drag Mode", "runtime", "session",
+                     objectSchema({
+                                      { "mode", enumSchema("string", { "overlap", "noOverlap", "xFade",
+                                                                        "shuffleLeft", "shuffleRight" }) }
+                                  },
+                                  { "mode" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleArrangeSetDragMode(service, args);
+                     } });
+
+    list.push_back({ "arrange.setSnap", "Set Snap Division", "runtime", "session",
+                     objectSchema({
+                                      { "division", enumSchema("string", { "smart", "bar", "beat", "1/8",
+                                                                            "1/16", "1/32", "1/8T", "1/16T",
+                                                                            "ticks", "off" }) },
+                                      { "relative", booleanSchema() }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleArrangeSetSnap(service, args);
                      } });
 
     list.push_back({ "project.save", "Save Project", "reversible", "session",

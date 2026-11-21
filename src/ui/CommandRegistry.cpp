@@ -252,6 +252,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Delete the selected regions.", { key(juce::KeyPress::deleteKey) }));
     add(makeCommand("kantus.edit.splitAtPlayhead", "Split at Playhead", "Edit",
                     "Split the selected regions at the playhead.", { ctrlKey('T') }));
+    add(makeCommand("kantus.tool.menu", "Tool Menu", "Edit",
+                    "Choose the primary and secondary arrange tools. T opens the menu in the arrange view."));
     add(makeCommand("kantus.edit.selectAll", "Select All", "Edit",
                     "Select every region on the tracks area.", { ctrlKey('A') }));
     add(makeCommand("kantus.edit.joinRegions", "Join Regions", "Edit",

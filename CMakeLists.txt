@@ -212,6 +212,8 @@ target_sources(Kantus
         src/engine/TempoGrid.cpp
         src/engine/TempoMapController.h
         src/engine/TempoMapController.cpp
+        src/engine/ToolSettings.h
+        src/engine/ToolSettings.cpp
         src/engine/UserSettingsStore.h
         src/engine/UserSettingsStore.cpp
         src/engine/MixSnapshotController.h
@@ -322,6 +324,8 @@ target_sources(Kantus
         src/tests/Phase4SelfTests.cpp
         src/tests/Phase5SelfTests.h
         src/tests/Phase5SelfTests.cpp
+        src/tests/Phase6SelfTests.h
+        src/tests/Phase6SelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h

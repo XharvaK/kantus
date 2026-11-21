@@ -202,8 +202,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "snapshot.delete", "snapshot.toggleAb" }));
 
         list.push_back(makeTool("kantus.ui", "UI Overlay",
-                                "Show or clear the non-mutating agent highlight overlay, or capture a screenshot.",
-                                { "ui.highlight", "ui.clearHighlight", "ui.screenshot" }));
+                                "Show or clear the non-mutating agent highlight overlay, capture a screenshot, or read and choose the arrange tools, drag mode and snap grid.",
+                                { "ui.highlight", "ui.clearHighlight", "ui.screenshot", "tool.get", "tool.set",
+                                  "arrange.getState", "arrange.setDragMode", "arrange.setSnap" }));
 
         list.push_back(makeTool("kantus.batch", "Batch",
                                 "Apply several ops atomically in one undo step, with dry run and confirmation.",

@@ -3886,4 +3886,155 @@ std::vector<ProjectController::CompSegment> ProjectController::readCompSegments(
     return result;
 }
 
+void ProjectController::setDragModePolicy(DragModePolicy policy)
+{
+    if (edit == nullptr)
+        return;
+
+    auto preferences = loadArrangePreferences(*edit);
+    preferences.dragMode = policy;
+    saveArrangePreferences(*edit, preferences);
+}
+
+DragModePolicy ProjectController::getDragModePolicy() const
+{
+    return edit != nullptr ? loadArrangePreferences(*edit).dragMode : DragModePolicy::overlap;
+}
+
+bool ProjectController::moveClipByPolicy(te::Clip& clip, double newStartBeat)
+{
+    if (edit == nullptr)
+        return false;
+
+    auto* track = clip.getClipTrack();
+
+    if (track == nullptr)
+        return false;
+
+    const auto policy = getDragModePolicy();
+    const auto newStart = edit->tempoSequence.toTime(
+        te::BeatPosition::fromBeats(std::max(0.0, newStartBeat)));
+    const auto newEnd = newStart + clip.getPosition().getLength();
+
+    undo::beginTransaction(*edit, "Move Clip");
+    clip.setStart(newStart, false, true);
+
+    std::vector<te::Clip*> overlapping;
+    std::vector<te::Clip*> later;
+
+    for (auto* other : track->getClips()) {
+        if (other == nullptr || other == &clip)
+            continue;
+
+        const auto otherStart = other->getPosition().getStart();
+        const auto otherEnd = other->getPosition().getEnd();
+
+        if (otherEnd <= newStart || otherStart >= newEnd)
+            continue;
+
+        overlapping.push_back(other);
+
+        if (otherStart >= newStart)
+            later.push_back(other);
+    }
+
+    std::sort(later.begin(), later.end(), [](const te::Clip* a, const te::Clip* b) {
+        return a->getPosition().getStart() < b->getPosition().getStart();
+    });
+
+    for (auto* other : overlapping) {
+        const auto otherStart = other->getPosition().getStart();
+        const auto otherEnd = other->getPosition().getEnd();
+
+        switch (policy) {
+            case DragModePolicy::overlap:
+                break;
+
+            case DragModePolicy::noOverlap:
+                if (otherStart < newStart) {
+                    other->setEnd(newStart, true);
+                } else if (otherEnd > newEnd) {
+                    other->setStart(newEnd, false, false);
+                } else {
+                    other->removeFromParent();
+                }
+                break;
+
+            case DragModePolicy::xFade: {
+                auto* movedAudio = dynamic_cast<te::AudioClipBase*>(&clip);
+                auto* otherAudio = dynamic_cast<te::AudioClipBase*>(other);
+
+                if (movedAudio == nullptr || otherAudio == nullptr)
+                    break;
+
+                const auto overlapStart = std::max(newStart, otherStart);
+                const auto overlapEnd = std::min(newEnd, otherEnd);
+                const double seconds = (overlapEnd - overlapStart).inSeconds();
+
+                if (seconds <= 0.0)
+                    break;
+
+                const auto duration = te::TimeDuration::fromSeconds(seconds);
+
+                if (newStart <= otherStart) {
+                    movedAudio->setFadeOut(duration);
+                    otherAudio->setFadeIn(duration);
+                } else {
+                    movedAudio->setFadeIn(duration);
+                    otherAudio->setFadeOut(duration);
+                }
+                break;
+            }
+
+            case DragModePolicy::shuffleLeft:
+                break;
+
+            case DragModePolicy::shuffleRight:
+                break;
+        }
+    }
+
+    if (policy == DragModePolicy::shuffleRight) {
+        auto cursor = newEnd;
+
+        for (auto* other : later) {
+            const auto length = other->getPosition().getLength();
+            other->setStart(cursor, false, true);
+            cursor = cursor + length;
+        }
+    }
+
+    return true;
+}
+
+bool ProjectController::deleteClipByPolicy(te::Clip& clip)
+{
+    if (edit == nullptr)
+        return false;
+
+    auto* track = clip.getClipTrack();
+
+    if (track == nullptr)
+        return false;
+
+    const auto policy = getDragModePolicy();
+    const auto removedEnd = clip.getPosition().getEnd();
+    const auto removedLength = removedEnd - clip.getPosition().getStart();
+
+    undo::beginTransaction(*edit, "Delete Clip");
+    clip.removeFromParent();
+
+    if (policy == DragModePolicy::shuffleLeft) {
+        for (auto* other : track->getClips()) {
+            if (other == nullptr)
+                continue;
+
+            if (other->getPosition().getStart() >= removedEnd)
+                other->setStart(other->getPosition().getStart() - removedLength, false, true);
+        }
+    }
+
+    return true;
+}
+
 } // namespace kantus
