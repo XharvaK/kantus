@@ -2045,6 +2045,8 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                      flexMode == FlexController::Mode::slicing);
     flexMenu.addItem(24, "Speed", waveClip != nullptr,
                      flexMode == FlexController::Mode::speed);
+    flexMenu.addSeparator();
+    flexMenu.addItem(25, "Clear Warp Markers", waveClip != nullptr);
     menu.addSubMenu("Flex Time", flexMenu, waveClip != nullptr);
 
     menu.addSeparator();
@@ -2085,6 +2087,18 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                     if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
                         FlexController::setMode(*targetWave,
                                                 static_cast<FlexController::Mode>(result - 20));
+                        self.refreshFromEdit();
+                        self.repaint();
+                    }
+                }
+                break;
+            }
+            case 25: {
+                if (auto* targetClip = te::findClipForID(*self.edit, cid)) {
+                    if (auto* targetWave = dynamic_cast<te::WaveAudioClip*>(targetClip)) {
+                        const auto markers = FlexController::getMarkers(*targetWave);
+                        for (int i = static_cast<int>(markers.size()) - 1; i >= 0; --i)
+                            FlexController::removeMarker(*targetWave, i);
                         self.refreshFromEdit();
                         self.repaint();
                     }
@@ -3275,6 +3289,26 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
             g.fillRect(clipF.getX(), clipF.getY() + kClipHeaderH, kFocusW, clipF.getHeight() - kClipHeaderH);
         } else if (hoverTarget == HoverTarget::clipTrimRight) {
             g.fillRect(clipF.getRight() - kFocusW, clipF.getY() + kClipHeaderH, kFocusW, clipF.getHeight() - kClipHeaderH);
+        }
+    }
+
+    // Flex warp markers sit on the waveform body and are clip-local seconds.
+    if (FlexController::getMode(clip) != FlexController::Mode::off) {
+        const auto markers = FlexController::getMarkers(clip);
+        const double clipLenSec = std::max(0.0001, clip.getPosition().getLength().inSeconds());
+        const auto markerBounds = clipRect.withTrimmedTop(px(kClipHeaderH)).reduced(0, 1);
+
+        if (! markers.empty() && ! markerBounds.isEmpty()) {
+            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+
+            for (const auto& marker : markers) {
+                const auto proportion = juce::jlimit(0.0, 1.0, marker.warpSeconds / clipLenSec);
+                const int x = markerBounds.getX()
+                              + juce::roundToInt(proportion * markerBounds.getWidth());
+                g.fillRect(x, markerBounds.getY(), px(kBorderW), markerBounds.getHeight());
+                g.fillEllipse(static_cast<float>(x) - 2.0f,
+                              static_cast<float>(markerBounds.getY()), 4.0f, 4.0f);
+            }
         }
     }
 }
