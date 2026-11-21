@@ -133,6 +133,8 @@ public:
     // Undo and record-finish path
     /** Opens the one named transaction that one record pass shares from start to stop. */
     static void beginRecordPass(te::Edit& edit);
+    /** True while the current undo transaction is a record pass ("Record" or "Record ..."). */
+    static bool isInsideRecordPass(const te::Edit& edit);
     /** Runs the same finish path the AudioSession recordingFinished callback uses. */
     static bool finishRecordPass(te::Edit& edit,
                                  ProjectController& controller,
