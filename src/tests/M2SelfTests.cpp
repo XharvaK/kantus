@@ -366,6 +366,35 @@ void runM2SelfTests(AudioSession& session,
         check("Effects_DelayTempoSync", mapped && applied);
     }
 
+    // The stock Delay panel carries a live tempo sync control.
+    {
+        auto& edit = session.getEdit();
+        auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, te::DelayPlugin::xmlTypeName);
+        auto delayPtr = edit.getPluginCache().createNewPlugin(state);
+        auto* delay = dynamic_cast<te::DelayPlugin*>(delayPtr.get());
+
+        if (delay != nullptr) {
+            NormaLookAndFeel laf;
+            GenericPluginEditorView view(*delay, laf, &edit.getUndoManager());
+            view.setSize(540, 560);
+            view.resized();
+
+            const auto bpm = edit.tempoSequence.getTempoAt(
+                te::BeatPosition::fromBeats(0.0)).getBpm();
+            const int expectedMs = static_cast<int>(std::lround(
+                effects::delayLengthMsForDivision(bpm, "1/8")));
+
+            const bool controls = view.hasDelaySyncControls();
+            view.setDelaySyncEnabledForTests(true);
+            const bool divisionSet = view.setDelayDivisionForTests("1/8");
+            const bool applied = view.getDelayLengthMsForTests() == expectedMs;
+
+            check("Effects_DelayPanelHasTempoSync", controls && divisionSet && applied);
+        } else {
+            check("Effects_DelayPanelHasTempoSync", false);
+        }
+    }
+
     // Stock chain inserts as one transaction and one undo removes it.
     {
         auto& controller = session.getProjectController();

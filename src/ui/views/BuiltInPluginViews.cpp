@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/BuiltInEffects.h"
 #include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
 
@@ -1517,6 +1518,228 @@ void UtilityTunerEditorView::timerCallback()
 // createBuiltInEditorWindow
 //==============================================================================
 
+//==============================================================================
+// DelaySyncBar
+//==============================================================================
+
+namespace {
+
+const juce::Identifier kDelaySyncProperty("kantusDelaySync");
+const juce::Identifier kDelaySyncDivisionProperty("kantusDelaySyncDivision");
+
+} // namespace
+
+DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
+    : delayPlugin(&pluginIn),
+      laf(lafIn)
+{
+    const auto& theme = laf.theme();
+
+    syncButton.setClickingTogglesState(true);
+    syncButton.setToggleState(static_cast<bool>(pluginIn.state.getProperty(kDelaySyncProperty, false)),
+                              juce::dontSendNotification);
+    syncButton.setColour(juce::ToggleButton::textColourId,
+                         NormaLookAndFeel::colour(theme.text_primary));
+    syncButton.setColour(juce::ToggleButton::tickColourId,
+                         NormaLookAndFeel::colour(theme.accent_fill));
+    syncButton.onClick = [this] { setSyncEnabled(syncButton.getToggleState()); };
+    addAndMakeVisible(syncButton);
+
+    for (auto* division : { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32",
+                            "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16." })
+        divisionBox.addItem(division, divisionBox.getNumItems() + 1);
+
+    const auto saved = pluginIn.state.getProperty(kDelaySyncDivisionProperty, "1/4").toString();
+
+    for (int i = 1; i <= divisionBox.getNumItems(); ++i) {
+        if (divisionBox.getItemText(i) == saved) {
+            divisionBox.setSelectedId(i, juce::dontSendNotification);
+            break;
+        }
+    }
+
+    if (divisionBox.getSelectedId() == 0)
+        divisionBox.setSelectedId(3, juce::dontSendNotification); // 1/4
+
+    activeDivision = divisionBox.getText().isNotEmpty() ? divisionBox.getText()
+                                                        : juce::String("1/4");
+
+    divisionBox.onChange = [this] {
+        if (! updating)
+            setDivision(divisionBox.getText());
+    };
+    addAndMakeVisible(divisionBox);
+
+    readout.setFont(laf.makeFont(norma::core::text::meta));
+    readout.setColour(juce::Label::textColourId,
+                      NormaLookAndFeel::colour(theme.text_tertiary));
+    readout.setJustificationType(juce::Justification::centredLeft);
+    addAndMakeVisible(readout);
+
+    lastDivision = divisionBox.getText();
+    refreshReadout();
+    startTimerHz(4);
+}
+
+void DelaySyncBar::paint(juce::Graphics& g)
+{
+    g.setColour(NormaLookAndFeel::colour(laf.theme().surface_sunken));
+    g.fillRoundedRectangle(getLocalBounds().toFloat(), norma::core::radius::md);
+}
+
+void DelaySyncBar::resized()
+{
+    auto area = getLocalBounds().reduced(px(norma::core::space::s8), px(norma::core::space::s4));
+    syncButton.setBounds(area.removeFromLeft(px(norma::core::space::s48 * 1.15f)));
+    area.removeFromLeft(px(norma::core::space::s8));
+    divisionBox.setBounds(area.removeFromLeft(px(norma::core::space::s48 * 1.35f)));
+    area.removeFromLeft(px(norma::core::space::s8));
+    readout.setBounds(area);
+}
+
+double DelaySyncBar::currentBpm() const
+{
+    auto* delay = delayPlugin.get();
+
+    if (delay == nullptr)
+        return 120.0;
+
+    const auto beat = delay->edit.tempoSequence.toBeats(
+        delay->edit.getTransport().getPosition());
+    return delay->edit.tempoSequence.getTempoAt(beat).getBpm();
+}
+
+void DelaySyncBar::refreshReadout()
+{
+    auto* delay = delayPlugin.get();
+
+    if (delay == nullptr) {
+        readout.setText("Delay unavailable", juce::dontSendNotification);
+        return;
+    }
+
+    const auto division = getDivision().isNotEmpty() ? getDivision() : juce::String("1/4");
+    const int ms = static_cast<int>(std::lround(
+        effects::delayLengthMsForDivision(currentBpm(), division)));
+
+    readout.setText(juce::String(ms) + " ms at " + juce::String(currentBpm(), 1) + " BPM",
+                    juce::dontSendNotification);
+}
+
+bool DelaySyncBar::applyToPlugin()
+{
+    auto* delay = delayPlugin.get();
+
+    if (delay == nullptr)
+        return false;
+
+    const auto division = getDivision();
+
+    if (division.isEmpty() || ! effects::applyDelaySync(*delay, currentBpm(), division))
+        return false;
+
+    lastBpm = currentBpm();
+    lastDivision = division;
+    refreshReadout();
+    return true;
+}
+
+bool DelaySyncBar::setDivision(const juce::String& division)
+{
+    int id = 0;
+
+    for (int i = 1; i <= divisionBox.getNumItems(); ++i) {
+        if (divisionBox.getItemText(i) == division) {
+            id = i;
+            break;
+        }
+    }
+
+    if (id == 0)
+        return false;
+
+    updating = true;
+    divisionBox.setSelectedId(id, juce::dontSendNotification);
+    updating = false;
+    activeDivision = division;
+
+    auto* delay = delayPlugin.get();
+
+    if (delay == nullptr)
+        return true;
+
+    if (syncButton.getToggleState()) {
+        auto& um = delay->edit.getUndoManager();
+        um.beginNewTransaction("Sync Delay to Tempo");
+        delay->state.setProperty(kDelaySyncDivisionProperty, division, &um);
+        applyToPlugin();
+    } else {
+        delay->state.setProperty(kDelaySyncDivisionProperty, division, nullptr);
+        lastDivision = division;
+        refreshReadout();
+    }
+
+    return true;
+}
+
+void DelaySyncBar::setSyncEnabled(bool enabled)
+{
+    auto* delay = delayPlugin.get();
+
+    if (delay == nullptr)
+        return;
+
+    auto& um = delay->edit.getUndoManager();
+    um.beginNewTransaction(enabled ? "Enable Delay Tempo Sync"
+                                   : "Disable Delay Tempo Sync");
+    delay->state.setProperty(kDelaySyncProperty, enabled, &um);
+
+    if (syncButton.getToggleState() != enabled) {
+        updating = true;
+        syncButton.setToggleState(enabled, juce::dontSendNotification);
+        updating = false;
+    }
+
+    if (enabled)
+        applyToPlugin();
+
+    refreshReadout();
+}
+
+void DelaySyncBar::timerCallback()
+{
+    if (! syncButton.getToggleState())
+        return;
+
+    // Follow tempo and expression changes without touching the DSP.
+    if (std::abs(currentBpm() - lastBpm) > 0.001
+        || getDivision() != lastDivision)
+        applyToPlugin();
+}
+
+bool GenericPluginEditorView::setDelayDivisionForTests(const juce::String& division)
+{
+    if (delaySync == nullptr)
+        return false;
+
+    delaySync->setDivision(division);
+    return delaySync->getDivision() == division;
+}
+
+void GenericPluginEditorView::setDelaySyncEnabledForTests(bool enabled)
+{
+    if (delaySync != nullptr)
+        delaySync->setSyncEnabled(enabled);
+}
+
+int GenericPluginEditorView::getDelayLengthMsForTests() const
+{
+    if (auto* delay = dynamic_cast<te::DelayPlugin*>(&plugin))
+        return delay->lengthMs.get();
+
+    return -1;
+}
+
 struct GenericPluginEditorView::ParameterRow
 {
     te::AutomatableParameter* parameter = nullptr;
@@ -1540,6 +1763,11 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(titleLabel);
+
+    if (auto* delay = dynamic_cast<te::DelayPlugin*>(&pluginIn)) {
+        delaySync = std::make_unique<DelaySyncBar>(*delay, laf);
+        addAndMakeVisible(*delaySync);
+    }
 
     rowHeight = juce::jmax(28, juce::roundToInt(norma::core::space::s24));
     addAndMakeVisible(viewport);
@@ -1616,6 +1844,12 @@ void GenericPluginEditorView::resized()
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s12));
     titleLabel.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s32)));
     area.removeFromTop(juce::roundToInt(norma::core::space::s8));
+
+    if (delaySync != nullptr) {
+        delaySync->setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s48)));
+        area.removeFromTop(juce::roundToInt(norma::core::space::s8));
+    }
+
     viewport.setBounds(area);
 
     const int nameW = juce::roundToInt(norma::core::space::s48 * 3.4f);

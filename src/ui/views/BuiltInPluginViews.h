@@ -17,6 +17,45 @@ class ChannelEqPlugin;
 class ChannelDynamicsPlugin;
 class UtilityTunerPlugin;
 
+/** Tempo sync controls for Tracktion's stock Delay: a division picker that follows the edit tempo. */
+class DelaySyncBar final : public juce::Component,
+                           private juce::Timer {
+public:
+    DelaySyncBar(te::DelayPlugin& plugin, NormaLookAndFeel& laf);
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+    bool isSyncEnabled() const noexcept { return syncButton.getToggleState(); }
+    juce::String getDivision() const { return activeDivision; }
+
+    /** Sets the division and applies it when sync is on. Returns false for an unknown division. */
+    bool setDivision(const juce::String& division);
+    /** Turns tempo sync on or off. Applying is one undo step. */
+    void setSyncEnabled(bool enabled);
+    /** Writes the current division at the current tempo. */
+    bool applyToPlugin();
+
+private:
+    void timerCallback() override;
+    double currentBpm() const;
+    void refreshReadout();
+
+    te::SafeSelectable<te::DelayPlugin> delayPlugin;
+    NormaLookAndFeel& laf;
+
+    juce::ToggleButton syncButton { "Sync" };
+    juce::ComboBox divisionBox;
+    juce::Label readout;
+
+    bool updating = false;
+    double lastBpm = 0.0;
+    juce::String activeDivision = "1/4";
+    juce::String lastDivision;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DelaySyncBar)
+};
+
 /** Generic parameter panel for any plugin without a custom view (stock effects, Airwindows, VST3 fallback). */
 class GenericPluginEditorView final : public juce::Component,
                                       private juce::Timer {
@@ -29,6 +68,15 @@ public:
     /** Number of parameter rows the panel built for this plugin. */
     int getParameterRowCount() const noexcept { return static_cast<int>(rows.size()); }
 
+    /** True when the plugin is Tracktion's Delay and the tempo sync bar was built. */
+    bool hasDelaySyncControls() const noexcept { return delaySync != nullptr; }
+
+    /** Test seam: selects a division through the real control. */
+    bool setDelayDivisionForTests(const juce::String& division);
+    /** Test seam: turns the tempo sync control on or off. */
+    void setDelaySyncEnabledForTests(bool enabled);
+    int getDelayLengthMsForTests() const;
+
 private:
     struct ParameterRow;
     void timerCallback() override;
@@ -40,6 +88,7 @@ private:
     juce::Viewport viewport;
     juce::Component content;
     juce::Label titleLabel;
+    std::unique_ptr<DelaySyncBar> delaySync;
     std::vector<std::unique_ptr<ParameterRow>> rows;
     int rowHeight = 0;
 
