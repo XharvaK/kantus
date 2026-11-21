@@ -2485,6 +2485,7 @@ CommandResult handlePunchSetAllowQuickPunchIn(CommandService& service, const juc
                              : ! PunchController::getAllowQuickPunchIn(edit);
 
     PunchController::setAllowQuickPunchIn(edit, &session.getSessionSafety(), enabled);
+    session.notifySessionMutated();
 
     auto readback = makeObject();
     setProp(readback, "allowQuickPunchIn", PunchController::getAllowQuickPunchIn(edit));

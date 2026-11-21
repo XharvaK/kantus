@@ -27,6 +27,7 @@ class SessionSafety;
 class AudioSession final : private juce::MidiInputCallback,
                            private te::TransportControl::Listener,
                            private juce::ChangeListener,
+                           private juce::AudioIODeviceCallback,
                            private juce::Timer {
 public:
     class Listener {
@@ -228,6 +229,19 @@ private:
 
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
+
+    void audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
+                                          int numInputChannels,
+                                          float* const* outputChannelData,
+                                          int numOutputChannels,
+                                          int numSamples,
+                                          const juce::AudioIODeviceCallbackContext& context) override;
+    void audioDeviceAboutToStart(juce::AudioIODevice* device) override;
+    void audioDeviceStopped() override;
+
+    void updateQuickPunchRollingState();
+    void prepareQuickPunchRing();
+    void writeQuickPunchBlock(const float* const* channels, int numChannels, int numSamples);
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
@@ -255,6 +269,10 @@ private:
     bool manualCountInActive = false;
     bool punchGateActive = false;
     bool quickPunchCaptureActive = false;
+    bool quickPunchInputCallbackAttached = false;
+    std::atomic<bool> quickPunchRollingArmed { false };
+    std::atomic<bool> quickPunchPlaybackActive { false };
+    mutable juce::SpinLock quickPunchLock;
     std::array<std::vector<float>, 2> quickPunchRing;
     juce::int64 quickPunchRingWriteIndex = 0;
     juce::int64 quickPunchRingTotalSamples = 0;

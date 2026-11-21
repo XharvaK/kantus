@@ -112,6 +112,17 @@ AudioSession::AudioSession(bool openHardwareDevices)
     sessionSafety = std::make_unique<SessionSafety>(*projectController, *edit);
     sessionSafety->loadSettingsFromStore();
     attachUndoRevisionListener();
+
+    if (hardwareDevicesOpened && engine != nullptr) {
+        auto& juceDm = getJuceDeviceManager();
+
+        if (juceDm.getCurrentAudioDevice() != nullptr && ! quickPunchInputCallbackAttached) {
+            juceDm.addAudioCallback(this);
+            quickPunchInputCallbackAttached = true;
+        }
+    }
+
+    updateQuickPunchRollingState();
 }
 
 void AudioSession::prepareForShutdown()
@@ -130,6 +141,10 @@ void AudioSession::prepareForShutdown()
             juceDm.removeMidiInputDeviceCallback({}, this);
         if (deviceManagerListenerRegistered)
             juceDm.removeChangeListener(this);
+        if (quickPunchInputCallbackAttached) {
+            juceDm.removeAudioCallback(this);
+            quickPunchInputCallbackAttached = false;
+        }
     }
 
     inputLevelMeter = nullptr;
@@ -190,6 +205,7 @@ void AudioSession::removeListener(Listener* listener)
 void AudioSession::notifySessionMutated()
 {
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
+    updateQuickPunchRollingState();
 
     if (sessionSafety != nullptr)
         sessionSafety->noteStateChanged();
@@ -672,6 +688,12 @@ bool AudioSession::applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot,
     audioDeviceReport = AudioDeviceSettings::formatRequestedVersusActual(
         setup.bufferSize, actual.bufferSize, setup.sampleRate, actual.sampleRate);
     AudioDeviceSettings(AudioDeviceSettings::getDefaultFile()).save(actual);
+
+    if (! quickPunchInputCallbackAttached) {
+        juceDm.addAudioCallback(this);
+        quickPunchInputCallbackAttached = true;
+    }
+
     return true;
 }
 
@@ -867,6 +889,8 @@ void AudioSession::togglePlay()
         transport.stop(false, false);
     else
         transport.play(false);
+
+    updateQuickPunchRollingState();
 }
 
 void AudioSession::finishActiveRecording(bool stopPlayback)
@@ -923,6 +947,7 @@ void AudioSession::stop()
     else
         rewindToStart();
 
+    updateQuickPunchRollingState();
     notifySessionMutated();
 }
 
@@ -1061,6 +1086,7 @@ void AudioSession::timerCallback()
         return;
     }
 
+    updateQuickPunchRollingState();
     auto& transport = edit->getTransport();
     const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     constexpr double kEpsilon = 1.0e-4;
@@ -1547,24 +1573,30 @@ void AudioSession::appendQuickPunchInputBlock(const float* const* channels,
     if (! anyArmed)
         return;
 
-    const auto capacity = static_cast<juce::int64>(kQuickPunchSampleRate * kQuickPunchMaxSeconds);
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
 
-    if (quickPunchRing[0].size() != static_cast<std::size_t>(capacity)) {
-        for (auto& ring : quickPunchRing)
-            ring.assign(static_cast<std::size_t>(capacity), 0.0f);
+    if (quickPunchRing[0].empty())
+        prepareQuickPunchRing();
 
-        quickPunchRingWriteIndex = 0;
-        quickPunchRingTotalSamples = 0;
-        quickPunchCapturedSamples = 0;
-        quickPunchRetainedSeconds = 0.0;
-        quickPunchCaptureActive = false;
-    }
+    writeQuickPunchBlock(channels, numChannels, numSamples);
+}
 
+void AudioSession::writeQuickPunchBlock(const float* const* channels,
+                                        int numChannels,
+                                        int numSamples)
+{
+    if (quickPunchRing[0].empty() || numSamples <= 0)
+        return;
+
+    const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
     const int channelCount = juce::jmin(numChannels, kQuickPunchChannels);
     const auto writeStart = quickPunchRingWriteIndex;
 
     for (int channel = 0; channel < channelCount; ++channel) {
         auto& ring = quickPunchRing[static_cast<std::size_t>(channel)];
+
+        if (channels[channel] == nullptr)
+            continue;
 
         for (int sample = 0; sample < numSamples; ++sample) {
             const auto index = (writeStart + sample) % capacity;
@@ -1579,12 +1611,88 @@ void AudioSession::appendQuickPunchInputBlock(const float* const* channels,
         quickPunchCapturedSamples += numSamples;
 }
 
+void AudioSession::prepareQuickPunchRing()
+{
+    const auto capacity = static_cast<std::size_t>(kQuickPunchSampleRate * kQuickPunchMaxSeconds);
+
+    for (auto& ring : quickPunchRing) {
+        ring.assign(capacity, 0.0f);
+    }
+
+    quickPunchRingWriteIndex = 0;
+    quickPunchRingTotalSamples = 0;
+    quickPunchCapturedSamples = 0;
+    quickPunchRetainedSeconds = 0.0;
+    quickPunchCaptureActive = false;
+}
+
+void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice*)
+{
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+    prepareQuickPunchRing();
+}
+
+void AudioSession::audioDeviceStopped()
+{
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+    quickPunchCaptureActive = false;
+    quickPunchRollingArmed.store(false, std::memory_order_release);
+    quickPunchPlaybackActive.store(false, std::memory_order_release);
+}
+
+void AudioSession::audioDeviceIOCallbackWithContext(
+    const float* const* inputChannelData,
+    int numInputChannels,
+    float* const* outputChannelData,
+    int numOutputChannels,
+    int numSamples,
+    const juce::AudioIODeviceCallbackContext&)
+{
+    for (int channel = 0; channel < numOutputChannels; ++channel) {
+        if (outputChannelData[channel] != nullptr)
+            juce::zeromem(outputChannelData[channel],
+                          static_cast<std::size_t>(numSamples) * sizeof(float));
+    }
+
+    if (inputChannelData == nullptr
+        || ! quickPunchRollingArmed.load(std::memory_order_acquire)
+        || ! quickPunchPlaybackActive.load(std::memory_order_acquire))
+        return;
+
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+    writeQuickPunchBlock(inputChannelData, numInputChannels, numSamples);
+}
+
+void AudioSession::updateQuickPunchRollingState()
+{
+    if (edit == nullptr || projectController == nullptr) {
+        quickPunchRollingArmed.store(false, std::memory_order_release);
+        quickPunchPlaybackActive.store(false, std::memory_order_release);
+        return;
+    }
+
+    bool armed = false;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track != nullptr && projectController->isTrackArmed(*track)) {
+            armed = true;
+            break;
+        }
+    }
+
+    quickPunchRollingArmed.store(PunchController::getAllowQuickPunchIn(*edit) && armed,
+                                 std::memory_order_release);
+    quickPunchPlaybackActive.store(edit->getTransport().isPlaying(),
+                                   std::memory_order_release);
+}
+
 void AudioSession::beginQuickPunchCapture(double punchInBeat)
 {
     if (edit == nullptr)
         return;
 
-    const auto capacity = static_cast<juce::int64>(kQuickPunchSampleRate * kQuickPunchMaxSeconds);
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+    const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
     const auto available = juce::jmin(quickPunchRingTotalSamples, capacity);
     quickPunchRetainedSeconds = static_cast<double>(available) / kQuickPunchSampleRate;
     quickPunchPunchInBeat = std::max(0.0, punchInBeat);
@@ -1600,14 +1708,13 @@ void AudioSession::beginQuickPunchCapture(double punchInBeat)
 
 void AudioSession::endQuickPunchCapture()
 {
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
     quickPunchCaptureActive = false;
 }
 
 void AudioSession::resetQuickPunchCapture()
 {
-    for (auto& ring : quickPunchRing)
-        ring.clear();
-
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
     quickPunchRingWriteIndex = 0;
     quickPunchRingTotalSamples = 0;
     quickPunchCaptureActive = false;
@@ -1615,10 +1722,14 @@ void AudioSession::resetQuickPunchCapture()
     quickPunchCaptureStartBeat = 0.0;
     quickPunchPunchInBeat = 0.0;
     quickPunchCapturedSamples = 0;
+
+    for (auto& ring : quickPunchRing)
+        std::fill(ring.begin(), ring.end(), 0.0f);
 }
 
 AudioSession::QuickPunchCaptureInfo AudioSession::getQuickPunchCaptureInfo() const
 {
+    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
     QuickPunchCaptureInfo info;
     info.enabled = edit != nullptr && PunchController::getAllowQuickPunchIn(*edit);
     info.captureActive = quickPunchCaptureActive;
