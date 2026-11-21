@@ -465,6 +465,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Open the free plugin pack page and the install script."));
     add(makeCommand("kantus.mix.masteringAssistant", "Mastering Assistant...", "Mix",
                     "Measure, preview and apply a modest mastering plan."));
+    add(makeCommand("kantus.mix.gainStaging", "Gain Staging...", "Mix",
+                    "Measure every track and apply the suggested fader moves as one undo step."));
 
     // Automation
     add(makeCommand("kantus.automation.showLane", "Show Automation Lane", "Automation",

@@ -279,10 +279,15 @@ void runCommandWiringSelfTests(AudioSession& session,
     view.clearDialogRequests();
     const bool midiExportRan = registry.invoke("kantus.file.exportMidi");
     const bool midiExportRequested = view.hasDialogRequest("kantus.file.exportMidi");
+    view.clearDialogRequests();
+    const bool gainStagingRan = registry.invoke("kantus.mix.gainStaging");
+    const bool gainStagingRequested = view.hasDialogRequest("gainStaging");
 
     check("Wiring: Open Project and Export WAV request their file dialogs",
           openRan && openRequested && exportRan && exportRequested);
     check("Wiring: Export MIDI requests its file dialog", midiExportRan && midiExportRequested);
+    check("Wiring: Gain Staging requests its window",
+          gainStagingRan && gainStagingRequested);
 
     // 9. Quit request path with and without unsaved changes.
     int quitRequests = 0;

@@ -184,6 +184,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.mix.insertMelodyne"),
         separator(),
         command("kantus.mix.masteringAssistant"),
+        command("kantus.mix.gainStaging"),
         separator(),
         command("kantus.mix.setMasterVolume"),
         command("kantus.mix.scanVst3")

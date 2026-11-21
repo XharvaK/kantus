@@ -22,6 +22,7 @@
 #include "engine/UserSettingsStore.h"
 #include "ui/MainComponent.h"
 #include "ui/ControlBarModel.h"
+#include "ui/GainStagingWindow.h"
 #include "ui/views/DrummerEditorView.h"
 #include "ui/views/BuiltInPluginViews.h"
 
@@ -1005,6 +1006,45 @@ void runM2SelfTests(AudioSession& session,
             check("GainStage_NormalizeIsIdempotent", idempotent);
         } else {
             check("GainStage_NormalizeIsIdempotent", false);
+        }
+
+        // Gain staging applies one undoable fader move and restores it.
+        if (track != nullptr) {
+            const auto volume = track->getVolumePlugin();
+            const float before = volume ? volume->getVolumeDb() : 0.0f;
+
+            TrackGainProposal ours;
+            ours.trackId = track->itemID;
+            ours.name = track->getName();
+            ours.deltaDb = -3.0;
+
+            const int undoBeforeApply = edit.getUndoManager().getUndoDescriptions().size();
+            const bool applied = GainStaging::apply(edit, { ours });
+            const float after = volume ? volume->getVolumeDb() : 0.0f;
+            const bool moved = std::abs((after - before) - (-3.0f)) < 0.05f;
+            const int undoAfterApply = edit.getUndoManager().getUndoDescriptions().size();
+            const bool oneUndo = undoAfterApply == undoBeforeApply + 1;
+            edit.undo();
+
+            if (volume != nullptr)
+                for (auto* parameter : volume->getAutomatableParameters())
+                    if (parameter != nullptr)
+                        parameter->updateFromAttachedValue();
+
+            const float restored = volume ? volume->getVolumeDb() : 0.0f;
+            const bool restoredOk = std::abs(restored - before) < 0.01f;
+
+            check("GainStage_ApplyAndUndo", applied && moved && oneUndo && restoredOk);
+        } else {
+            check("GainStage_ApplyAndUndo", false);
+        }
+
+        {
+            NormaLookAndFeel laf;
+            GainStagingWindow window(session, laf);
+            window.setSize(504, 384);
+            window.analyse();
+            check("GainStage_WindowBuildsAndProposes", window.getProposalCount() > 0);
         }
 
         const int masterBefore = edit.getMasterPluginList().size();

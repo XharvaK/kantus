@@ -19,6 +19,7 @@
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
+#include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/DrummerEditorView.h"
@@ -1239,6 +1240,35 @@ void MainComponent::setupCommands()
         masteringWindow->setResizable(false, false);
         masteringWindow->setVisible(true);
         enableDarkTitleBarOnWindow(*masteringWindow);
+    });
+    bind("kantus.mix.gainStaging", [this] {
+        if (headlessDialogMode) {
+            noteDialogRequest("gainStaging");
+            return;
+        }
+
+        if (gainStagingWindow != nullptr) {
+            gainStagingWindow->toFront(true);
+            return;
+        }
+
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        auto* content = new GainStagingWindow(session, laf, [safeThis] {
+            if (safeThis != nullptr)
+                safeThis->refreshAfterCommand();
+        });
+        content->setLookAndFeel(&laf);
+
+        gainStagingWindow = std::make_unique<InfoDialogWindow>(
+            "Gain Staging",
+            NormaLookAndFeel::colour(laf.theme().surface_chrome),
+            [this] { gainStagingWindow.reset(); });
+        gainStagingWindow->setLookAndFeel(&laf);
+        gainStagingWindow->setContentOwned(content, true);
+        gainStagingWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+        gainStagingWindow->setResizable(false, false);
+        gainStagingWindow->setVisible(true);
+        enableDarkTitleBarOnWindow(*gainStagingWindow);
     });
     bind("kantus.view.searchLibrary", [this] { focusLibrarySearch(); });    bind("kantus.view.clearLibrarySearch", [this] {
         librarySearch.clear();

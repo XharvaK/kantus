@@ -210,6 +210,8 @@ target_sources(Kantus
         src/ui/BounceDialog.cpp
         src/ui/MasteringWindow.h
         src/ui/MasteringWindow.cpp
+        src/ui/GainStagingWindow.h
+        src/ui/GainStagingWindow.cpp
         src/ui/TunerWindow.h
         src/ui/TunerWindow.cpp
         src/ui/MainComponent.h
