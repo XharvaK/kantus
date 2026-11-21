@@ -1,0 +1,18 @@
+diff --git a/modules/tracktion_engine/model/edit/tracktion_SourceFileReference.cpp b/modules/tracktion_engine/model/edit/tracktion_SourceFileReference.cpp
+index ff097d1..56fcb73 100644
+--- a/modules/tracktion_engine/model/edit/tracktion_SourceFileReference.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_SourceFileReference.cpp
+@@ -83,6 +83,13 @@ bool shouldUseRelativePath (Edit& edit, const juce::File& audioFile, const juce:
+     if (editFile == juce::File())
+         return false;
+ 
++    // A path relative to a missing edit file cannot be resolved reliably: the
++    // engine treats the absent file as a directory when writing the relative
++    // path, but resolves it as a file's sibling later. Store absolute paths
++    // until the project file exists.
++    if (! editFile.existsAsFile())
++        return false;
++
+    #if JUCE_WINDOWS
+     // Different drive letters -> absolute
+     if (editFile.getFullPathName()[0] != audioFile.getFullPathName()[0])

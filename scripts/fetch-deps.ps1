@@ -107,6 +107,11 @@ $patches = @(
         Dep = "JUCE"
         File = "juce-ara-factory-module-pin.patch"
         Why = "pin the plugin module while an ARA factory exists"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-relative-path-missing-edit.patch"
+        Why = "store absolute source paths while the project file is missing"
     }
 )
 
