@@ -901,8 +901,33 @@ void runM2SelfTests(AudioSession& session,
                   applied && tagged && masterAfterApply >= masterBefore + 2
                       && masterAfterUndo == masterBefore
                       && !MasteringAssistant::isApplied(edit));
+
+            const auto master = edit.getMasterVolumePlugin();
+            const double gainBefore = master ? master->getVolumeDb() : 0.0;
+
+            juce::String firstError;
+            const bool firstApplied = MasteringAssistant::applyPlan(
+                edit, session.getPluginHostManager(), plan, &firstError);
+
+            juce::String secondError;
+            const bool secondApplied = MasteringAssistant::applyPlan(
+                edit, session.getPluginHostManager(), plan, &secondError);
+
+            const double gainAfterReapply = master ? master->getVolumeDb() : 0.0;
+            const bool notDoubled = std::abs((gainAfterReapply - gainBefore)
+                                             - static_cast<double>(plan.gainDb)) < 0.05;
+
+            edit.getUndoManager().beginNewTransaction("Remove Mastering Assistant");
+            const bool removed = MasteringAssistant::removePlan(edit);
+            const double gainAfterRemove = master ? master->getVolumeDb() : 0.0;
+            const bool gainRestored = std::abs(gainAfterRemove - gainBefore) < 0.05;
+
+            check("Master_ReapplyAndRemoveKeepGain",
+                  firstApplied && secondApplied && removed && notDoubled
+                      && gainRestored && !MasteringAssistant::isApplied(edit));
         } else {
             check("Master_ApplyThenUndoRestoresChain", false);
+            check("Master_ReapplyAndRemoveKeepGain", false);
         }
     }
 

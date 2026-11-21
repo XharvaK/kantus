@@ -10,6 +10,7 @@ namespace kantus {
 namespace {
 
 const juce::Identifier kMasteringProperty("kantusMasteringAssistant");
+const juce::Identifier kMasteringGainProperty("kantusMasteringGainDb");
 
 bool isPlanPlugin(const te::Plugin& plugin)
 {
@@ -81,6 +82,20 @@ bool MasteringAssistant::isApplied(const te::Edit& edit)
 bool MasteringAssistant::removePlan(te::Edit& edit)
 {
     bool removed = false;
+    auto& um = edit.getUndoManager();
+
+    // A plan owns both the tagged master plugins and the master gain it added.
+    // Remove the gain first so Remove and a repeated Apply are idempotent.
+    const double appliedGain = static_cast<double>(edit.state.getProperty(kMasteringGainProperty, 0.0));
+
+    if (std::abs(appliedGain) > 1.0e-9) {
+        if (auto master = edit.getMasterVolumePlugin()) {
+            master->setVolumeDb(master->getVolumeDb() - static_cast<float>(appliedGain));
+            edit.state.removeProperty(kMasteringGainProperty, &um);
+            removed = true;
+        }
+    }
+
     for (auto* plugin : edit.getMasterPluginList().getPlugins()) {
         if (plugin != nullptr && isPlanPlugin(*plugin)) {
             plugin->deleteFromParent();
@@ -149,8 +164,10 @@ bool MasteringAssistant::applyPlan(te::Edit& edit,
     dynamics->setCeilingDb(plan.ceilingDb);
     tagPlanPlugin(*dynamics, &um);
 
-    if (auto master = edit.getMasterVolumePlugin())
+    if (auto master = edit.getMasterVolumePlugin()) {
         master->setVolumeDb(master->getVolumeDb() + plan.gainDb);
+        edit.state.setProperty(kMasteringGainProperty, plan.gainDb, &um);
+    }
 
     return true;
 }

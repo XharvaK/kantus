@@ -81,10 +81,11 @@ void MasteringWindow::apply()
 
 void MasteringWindow::remove()
 {
+    session.getEdit().getUndoManager().beginNewTransaction("Remove Mastering Assistant");
     MasteringAssistant::removePlan(session.getEdit());
     plan = {};
     applyButton.setEnabled(false);
-    status.setText("Mastering plugins removed.", juce::dontSendNotification);
+    status.setText("Mastering plugins and gain removed.", juce::dontSendNotification);
     if (onChanged)
         onChanged();
 }
