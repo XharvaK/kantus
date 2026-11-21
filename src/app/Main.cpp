@@ -579,10 +579,18 @@ public:
     bool moreThanOneInstanceAllowed() override
     {
         const auto args = getCommandLineParameterArray();
-        // The scanner worker and the headless command line are separate processes.
+        // The scanner worker, the headless command line and the analysis and
+        // screenshot modes are separate processes. Without this an open Kantus
+        // window makes --self-test, --screenshot and --measure exit silently.
         return args.contains(kantus::PluginScanWorker::workerFlag)
                || kantus::isCommandLineRequest(args)
-               || kantus::isMcpRequest(args);
+               || kantus::isMcpRequest(args)
+               || args.contains("--self-test")
+               || args.contains("--screenshot")
+               || args.contains("--measure")
+               || args.contains("--evaluate")
+               || args.contains("--list-devices")
+               || args.contains("--flex-probe");
     }
 
     void initialise(const juce::String&) override
