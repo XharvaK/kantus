@@ -1130,6 +1130,12 @@ void MainComponent::setupCommands()
             refreshAfterCommand();
         }
     });
+    bind("kantus.track.cancelFreeze", [this] {
+        if (freezeController != nullptr && freezeController->isRunning()) {
+            freezeController->cancelFreeze();
+            refreshAfterCommand();
+        }
+    });
     bind("kantus.view.toggleTuner", [this] { toggleTuner(); });
     bind("kantus.help.essentials", [this] {
         if (essentialsWindow != nullptr) {

@@ -82,6 +82,7 @@ struct FreezeController::Work final : public juce::Thread {
 
     ~Work() override
     {
+        alive->store(false, std::memory_order_release);
         signalThreadShouldExit();
         stopThread(4000);
     }
@@ -102,6 +103,7 @@ struct FreezeController::Work final : public juce::Thread {
 
     std::atomic<bool> cancelled { false };
     std::atomic<float> progress { 0.0f };
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     State result;
     juce::String error;
 };
@@ -469,11 +471,22 @@ void FreezeController::Work::run()
 
     progress.store(1.0f, std::memory_order_release);
 
-    auto deliver = [this, audioTrack] {
-        if (cancelled.load(std::memory_order_acquire))
+    auto deliver = [this, trackId = trackId, alive = alive] {
+        if (! alive->load(std::memory_order_acquire)
+            || cancelled.load(std::memory_order_acquire))
             return;
 
+        auto* track = te::findTrackForID(owner.edit, trackId);
+        auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
+
+        if (audioTrack == nullptr) {
+            if (callback)
+                callback(false, "The track was deleted before the freeze finished.");
+            return;
+        }
+
         owner.applyFrozenState(*audioTrack, result);
+
         if (callback)
             callback(true, {});
     };

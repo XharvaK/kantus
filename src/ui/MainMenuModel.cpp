@@ -126,6 +126,7 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.track.freeze"),
         command("kantus.track.unfreeze"),
+        command("kantus.track.cancelFreeze"),
         separator(),
         command("kantus.track.delete"),
         command("kantus.track.rename"),
