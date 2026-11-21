@@ -36,6 +36,7 @@
 #include "tests/AuditLoopbackSelfTests.h"
 #include "tests/AuditTempoSelfTests.h"
 #include "tests/AuditRenderSelfTests.h"
+#include "tests/AuditAgentSelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -987,6 +988,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 29. Code audit: tempo edits keep automation on the beat
     kantus::tests::runAuditTempoSelfTests(session, check);
+
+    // 32. Code audit: agent contract
+    kantus::tests::runAuditAgentSelfTests(session, check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown

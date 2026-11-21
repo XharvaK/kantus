@@ -13,6 +13,12 @@ namespace kantus {
 class AudioSession;
 class CommandService;
 
+/** Folder that agent-requested files (screenshots, render evidence) are written under. */
+juce::File getAgentOutputRoot();
+
+/** Resolves a file path an agent asked to write. */
+bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved);
+
 /**
     Result envelope for one engine command (report 15 section 4.4).
 

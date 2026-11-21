@@ -51,6 +51,22 @@ namespace kantus {
 
 namespace te = tracktion;
 
+juce::File getAgentOutputRoot()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("Kantus")
+        .getChildFile("agent-output");
+}
+
+bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved)
+{
+    // Not confined yet: relative paths follow the working directory, as ui.screenshot does today.
+    resolved = juce::File::isAbsolutePath(pathText)
+                   ? juce::File(pathText)
+                   : juce::File::getCurrentWorkingDirectory().getChildFile(pathText);
+    return true;
+}
+
 namespace {
 
 //==============================================================================
