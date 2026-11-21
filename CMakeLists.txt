@@ -224,6 +224,8 @@ target_sources(Kantus
         src/ui/PluginEditorWindowManager.cpp
         src/ui/RightPaneHost.h
         src/ui/RightPaneHost.cpp
+        src/ui/ListEditorModel.h
+        src/ui/ListEditorModel.cpp
         src/ui/EssentialsWindow.h
         src/ui/EssentialsWindow.cpp
         src/ui/BounceDialog.h

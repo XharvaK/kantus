@@ -1,0 +1,250 @@
+#include "ui/ListEditorModel.h"
+
+#include "engine/MarkerController.h"
+#include "engine/TempoGrid.h"
+#include "engine/TempoMapController.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+juce::String formatBeatPart(double inBar)
+{
+    const double clamped = std::max(0.0, inBar);
+    int whole = static_cast<int>(std::floor(clamped));
+    int fraction = static_cast<int>(std::lround((clamped - whole) * 100.0));
+
+    if (fraction >= 100) {
+        ++whole;
+        fraction = 0;
+    }
+
+    juce::String text(whole);
+
+    if (fraction > 0)
+        text << "." << juce::String(fraction).paddedLeft('0', 2);
+
+    return text;
+}
+
+juce::String shortControllerName(int type)
+{
+    switch (type) {
+        case 1: return "Mod Wheel";
+        case 7: return "Volume";
+        case 10: return "Pan";
+        case 11: return "Expression";
+        case 64: return "Sustain";
+        default:
+            if (type >= 0 && type < 128)
+                return "CC " + juce::String(type);
+
+            return te::MidiControllerEvent::getControllerTypeName(type);
+    }
+}
+
+} // namespace
+
+juce::StringArray ListEditorModel::columnTitles(Tab tab, EventLevel level)
+{
+    switch (tab) {
+        case Tab::events:
+            if (level == EventLevel::regions)
+                return { "Track", "Region", "Position", "Length" };
+            return { "Position", "Status", "Ch", "Number", "Value", "Length" };
+        case Tab::markers:
+            return { "Name", "Position", "Length" };
+        case Tab::tempo:
+            return { "Position", "Tempo" };
+        case Tab::signature:
+            return { "Position", "Signature" };
+    }
+    return {};
+}
+
+juce::String ListEditorModel::formatBarBeat(const te::Edit& edit, double beat)
+{
+    const double snapped = std::round(std::max(0.0, beat) * 1.0e6) / 1.0e6;
+    const int bar = tempoGrid::barNumberForBeat(edit.tempoSequence, snapped);
+    const double barStart = tempoGrid::barStartBeatForBeat(edit.tempoSequence, snapped);
+    const double inBar = snapped - barStart + 1.0;
+
+    return juce::String(bar) + "." + formatBeatPart(inBar);
+}
+
+juce::String ListEditorModel::formatLength(double beats)
+{
+    auto text = juce::String(std::max(0.0, beats), 2);
+
+    if (text.containsChar('.'))
+        text = text.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
+
+    return text;
+}
+
+juce::String ListEditorModel::noteName(int midiNote)
+{
+    return juce::MidiMessage::getMidiNoteName(juce::jlimit(0, 127, midiNote), true, true, 3);
+}
+
+te::MidiClip* ListEditorModel::findMidiClip(const juce::Array<te::Clip*>& clips)
+{
+    for (auto* clip : clips)
+        if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+            return midi;
+
+    return nullptr;
+}
+
+double ListEditorModel::clipLocalBeat(const te::Edit& edit, const te::MidiClip& clip, double timelineBeat)
+{
+    const auto position = clip.getPosition();
+    const double startBeat = edit.tempoSequence.toBeats(position.getStart()).inBeats();
+    const double endBeat = edit.tempoSequence.toBeats(position.getEnd()).inBeats();
+    const double length = std::max(0.0, endBeat - startBeat);
+
+    return juce::jlimit(0.0, length, timelineBeat - startBeat);
+}
+
+std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Options& options)
+{
+    std::vector<ListEditorRow> rows;
+
+    switch (options.tab) {
+        case Tab::events: {
+            if (options.level == EventLevel::regions) {
+                for (auto* track : te::getAudioTracks(edit)) {
+                    if (track == nullptr)
+                        continue;
+
+                    for (auto* clip : track->getClips()) {
+                        if (clip == nullptr)
+                            continue;
+
+                        const auto position = clip->getPosition();
+                        const double start = edit.tempoSequence.toBeats(position.getStart()).inBeats();
+                        const double end = edit.tempoSequence.toBeats(position.getEnd()).inBeats();
+
+                        ListEditorRow row;
+                        row.kind = ListEditorRow::Kind::region;
+                        row.startBeat = start;
+                        row.endBeat = end;
+                        row.clipId = clip->itemID;
+                        row.cells = { track->getName(), clip->getName(),
+                                      formatBarBeat(edit, start), formatLength(end - start) };
+                        rows.push_back(std::move(row));
+                    }
+                }
+            } else if (options.midiClip != nullptr) {
+                auto& clip = *options.midiClip;
+                const int channel = clip.getSequence().getMidiChannel().getChannelNumber() + 1;
+
+                if (options.filter != EventFilter::controllers) {
+                    for (auto* note : clip.getSequence().getNotes()) {
+                        if (note == nullptr)
+                            continue;
+
+                        const double start = edit.tempoSequence
+                                                 .toBeats(note->getEditStartTime(clip))
+                                                 .inBeats();
+                        const double end = edit.tempoSequence
+                                               .toBeats(note->getEditEndTime(clip))
+                                               .inBeats();
+                        const double length = std::max(0.0, end - start);
+
+                        ListEditorRow row;
+                        row.kind = ListEditorRow::Kind::note;
+                        row.startBeat = start;
+                        row.endBeat = end;
+                        row.note = note;
+                        row.clipId = clip.itemID;
+                        row.cells = { formatBarBeat(edit, start), "Note", juce::String(channel),
+                                      noteName(note->getNoteNumber()) + " ("
+                                          + juce::String(note->getNoteNumber()) + ")",
+                                      juce::String(note->getVelocity()), formatLength(length) };
+                        rows.push_back(std::move(row));
+                    }
+                }
+
+                if (options.filter != EventFilter::notes) {
+                    for (auto* controller : clip.getSequence().getControllerEvents()) {
+                        if (controller == nullptr)
+                            continue;
+
+                        const double start = controller->getEditBeats(clip).inBeats();
+
+                        ListEditorRow row;
+                        row.kind = ListEditorRow::Kind::controller;
+                        row.startBeat = start;
+                        row.endBeat = start;
+                        row.controller = controller;
+                        row.clipId = clip.itemID;
+                        row.cells = { formatBarBeat(edit, start),
+                                      shortControllerName(controller->getType()),
+                                      juce::String(channel), juce::String(controller->getType()),
+                                      juce::String(controller->getControllerValue()), {} };
+                        rows.push_back(std::move(row));
+                    }
+                }
+            }
+            break;
+        }
+
+        case Tab::markers: {
+            for (const auto& marker : MarkerController::getMarkers(edit)) {
+                ListEditorRow row;
+                row.kind = ListEditorRow::Kind::marker;
+                row.startBeat = marker.startBeat;
+                row.endBeat = marker.startBeat + marker.lengthBeats;
+                row.markerId = marker.markerId;
+                row.cells = { marker.name, formatBarBeat(edit, marker.startBeat),
+                              formatLength(marker.lengthBeats) };
+                rows.push_back(std::move(row));
+            }
+            break;
+        }
+
+        case Tab::tempo: {
+            TempoMapController map(const_cast<te::Edit&>(edit));
+
+            for (const auto& point : map.getTempoPoints()) {
+                ListEditorRow row;
+                row.kind = ListEditorRow::Kind::tempo;
+                row.startBeat = point.startBeat;
+                row.endBeat = point.startBeat;
+                row.index = point.index;
+                row.cells = { formatBarBeat(edit, point.startBeat),
+                              juce::String(point.bpm, 3) + " BPM" };
+                rows.push_back(std::move(row));
+            }
+            break;
+        }
+
+        case Tab::signature: {
+            TempoMapController map(const_cast<te::Edit&>(edit));
+
+            for (const auto& point : map.getSignaturePoints()) {
+                ListEditorRow row;
+                row.kind = ListEditorRow::Kind::signature;
+                row.startBeat = point.startBeat;
+                row.endBeat = point.startBeat;
+                row.index = point.index;
+                row.cells = { formatBarBeat(edit, point.startBeat),
+                              juce::String(point.numerator) + "/" + juce::String(point.denominator) };
+                rows.push_back(std::move(row));
+            }
+            break;
+        }
+    }
+
+    std::stable_sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
+        return a.startBeat < b.startBeat;
+    });
+
+    return rows;
+}
+
+} // namespace kantus

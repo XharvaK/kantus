@@ -1679,6 +1679,10 @@ void MainComponent::setupSubViews()
     addAndMakeVisible(*arrangeView);
 
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
+    rightPane->getSelectedClips = [this] {
+        return arrangeView != nullptr ? arrangeView->getSelectedClipsSnapshot()
+                                      : juce::Array<te::Clip*>{};
+    };
     rightPane->onStateChanged = [this](RightPaneHost::Pane, int) {
         updatePaneButtonStates();
         resized();
@@ -4706,7 +4710,43 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showLibrary = false;
         showInspector = true;
         showBottomPane = false;
-        selectTrack(0);
+
+        auto& edit = session.getEdit();
+        TempoMapController map(edit);
+
+        if (map.getNumTempoPoints() == 1) {
+            map.setTempoAtBeat(16.0, 126.0);
+            map.setTempoAtBeat(32.0, 118.0);
+        }
+
+        if (map.getNumSignaturePoints() == 1) {
+            map.setSignatureAtBeat(32.0, 3, 4);
+            map.setSignatureAtBeat(48.0, 4, 4);
+        }
+
+        if (MarkerController::getMarkers(edit).empty()) {
+            MarkerController::add(edit, "Intro", 0.0);
+            MarkerController::add(edit, "Verse", 16.0);
+            MarkerController::add(edit, "Chorus", 32.0);
+        }
+
+        selectTrack(1);
+
+        te::EditItemID demoMidiClip;
+
+        if (arrangeView != nullptr) {
+            for (auto* track : te::getAudioTracks(edit)) {
+                for (auto* clip : track->getClips()) {
+                    if (dynamic_cast<te::MidiClip*>(clip) != nullptr) {
+                        demoMidiClip = clip->itemID;
+                        break;
+                    }
+                }
+            }
+
+            arrangeView->refreshFromEdit();
+        }
+
         if (rightPane != nullptr) {
             rightPane->openPane(RightPaneHost::Pane::lists);
             if (mode == "lists-marker")
@@ -4715,6 +4755,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 rightPane->showListTab(2);
             else if (mode == "lists-signature")
                 rightPane->showListTab(3);
+            else if (demoMidiClip.isValid())
+                rightPane->showListEventsForClip(demoMidiClip);
         }
     } else if (mode == "markers") {
         showLibrary = false;

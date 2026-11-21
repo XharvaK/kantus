@@ -1,0 +1,64 @@
+#pragma once
+
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <array>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/** One row of the right-pane list, independent of the widget that draws it. */
+struct ListEditorRow {
+    enum class Kind { region, note, controller, marker, tempo, signature };
+
+    Kind kind = Kind::region;
+    std::array<juce::String, 6> cells;
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+    int index = -1;
+    int markerId = -1;
+    te::EditItemID clipId;
+    te::MidiNote* note = nullptr;
+    te::MidiControllerEvent* controller = nullptr;
+};
+
+/** Builds the Event, Marker, Tempo and Signature list rows for one Edit. */
+class ListEditorModel final {
+public:
+    enum class Tab { events = 0, markers = 1, tempo = 2, signature = 3 };
+    enum class EventLevel { regions, events };
+    enum class EventFilter { all, notes, controllers };
+
+    struct Options {
+        Tab tab = Tab::events;
+        EventLevel level = EventLevel::regions;
+        EventFilter filter = EventFilter::all;
+        te::MidiClip* midiClip = nullptr;
+    };
+
+    /** Column titles for the current tab and display level. */
+    static juce::StringArray columnTitles(Tab tab, EventLevel level);
+
+    /** Rows sorted by position. The pointers in note/controller point into the
+        edit and stay valid until the sequence is edited; rebuild after edits. */
+    static std::vector<ListEditorRow> build(const te::Edit& edit, const Options& options);
+
+    /** Bar and beat, for example "3.2" or "3.2.50" for a fractional beat. */
+    static juce::String formatBarBeat(const te::Edit& edit, double beat);
+
+    /** Note length in beats, trailing zeros trimmed. */
+    static juce::String formatLength(double beats);
+
+    /** "C3" style name for a MIDI note number. */
+    static juce::String noteName(int midiNote);
+
+    /** The first selected MIDI clip, or nullptr. */
+    static te::MidiClip* findMidiClip(const juce::Array<te::Clip*>& clips);
+
+    /** Clip-local beat for a timeline position, clamped into the clip. */
+    static double clipLocalBeat(const te::Edit& edit, const te::MidiClip& clip, double timelineBeat);
+};
+
+} // namespace kantus

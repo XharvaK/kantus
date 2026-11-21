@@ -10,6 +10,7 @@
 #include "engine/TempoMapController.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
+#include "ui/ListEditorModel.h"
 #include "ui/MainComponent.h"
 #include "ui/RightPaneHost.h"
 
@@ -568,6 +569,134 @@ void runRecordArrangeSelfTests(AudioSession& session,
                                    && clamped.width == RightPaneHost::State::kMaxWidth;
 
         check("RightPane_OneAtATimeAndWidthPersists", oneAtATime && widthPersists);
+    }
+
+    // 15b. List editor model: regions, notes, controllers, markers and maps.
+    {
+        EditFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+
+        auto* track = fixture.getController().addMidiTrack("List Editor");
+        te::MidiClip* midi = nullptr;
+
+        if (track != nullptr) {
+            auto clip = track->insertMIDIClip(
+                "Chords",
+                te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                              te::TimePosition::fromSeconds(8.0)),
+                nullptr);
+
+            midi = dynamic_cast<te::MidiClip*>(clip.get());
+
+            if (midi != nullptr) {
+                midi->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                            te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+                midi->getSequence().addNote(64, te::BeatPosition::fromBeats(2.0),
+                                            te::BeatDuration::fromBeats(0.5), 90, 0, nullptr);
+                midi->getSequence().addControllerEvent(te::BeatPosition::fromBeats(4.0),
+                                                       1, 64, nullptr);
+            }
+        }
+
+        ListEditorModel::Options options;
+        options.tab = ListEditorModel::Tab::events;
+        options.level = ListEditorModel::EventLevel::regions;
+
+        const auto regions = ListEditorModel::build(edit, options);
+        bool regionOk = false;
+
+        for (const auto& row : regions)
+            if (row.cells[1] == "Chords" && row.cells[2] == "1.1")
+                regionOk = true;
+
+        options.level = ListEditorModel::EventLevel::events;
+        options.midiClip = midi;
+
+        const auto events = ListEditorModel::build(edit, options);
+        const bool eventsOk = events.size() == 3
+                              && events[0].kind == ListEditorRow::Kind::note
+                              && events[0].cells[1] == "Note"
+                              && events[0].cells[3] == "C3 (60)"
+                              && events[0].cells[4] == "100"
+                              && events[0].cells[5] == "1"
+                              && events[1].cells[3] == "E3 (64)"
+                              && events[2].kind == ListEditorRow::Kind::controller
+                              && events[2].cells[1].containsIgnoreCase("Mod")
+                              && events[2].cells[4] == "64";
+
+        options.filter = ListEditorModel::EventFilter::notes;
+        const auto notesOnly = ListEditorModel::build(edit, options);
+        options.filter = ListEditorModel::EventFilter::controllers;
+        const auto controllersOnly = ListEditorModel::build(edit, options);
+        const bool filterOk = notesOnly.size() == 2 && controllersOnly.size() == 1;
+
+        MarkerController::add(edit, "Intro", 0.0, 8.0);
+
+        options.tab = ListEditorModel::Tab::markers;
+        const auto markers = ListEditorModel::build(edit, options);
+        const bool markerOk = markers.size() == 1
+                              && markers[0].cells[0] == "Intro"
+                              && markers[0].cells[1] == "1.1"
+                              && markers[0].cells[2] == "8";
+
+        options.tab = ListEditorModel::Tab::tempo;
+        const auto tempo = ListEditorModel::build(edit, options);
+        const bool tempoOk = !tempo.empty()
+                             && tempo[0].cells[0] == "1.1"
+                             && tempo[0].cells[1].contains("120");
+
+        options.tab = ListEditorModel::Tab::signature;
+        const auto signatures = ListEditorModel::build(edit, options);
+        const bool signatureOk = !signatures.empty()
+                                 && signatures[0].cells[0] == "1.1"
+                                 && signatures[0].cells[1] == "4/4";
+
+        const bool titlesOk =
+            ListEditorModel::columnTitles(ListEditorModel::Tab::events,
+                                          ListEditorModel::EventLevel::regions).size() == 4
+            && ListEditorModel::columnTitles(ListEditorModel::Tab::events,
+                                             ListEditorModel::EventLevel::events).size() == 6
+            && ListEditorModel::columnTitles(ListEditorModel::Tab::markers,
+                                             ListEditorModel::EventLevel::regions)[0]
+                   == "Name";
+
+        const bool positionOk = ListEditorModel::formatBarBeat(edit, 0.0) == "1.1"
+                                && ListEditorModel::formatBarBeat(edit, 4.0) == "2.1";
+
+        TempoMapController(edit).setSignatureAtBeat(8.0, 3, 4);
+        const bool meterPositionOk = ListEditorModel::formatBarBeat(edit, 8.0) == "3.1"
+                                     && ListEditorModel::formatBarBeat(edit, 11.0) == "4.1"
+                                     && ListEditorModel::formatBarBeat(edit, 12.0) == "4.2";
+
+        const bool modelOk = midi != nullptr && regionOk && eventsOk && filterOk
+                             && markerOk && tempoOk && signatureOk && titlesOk
+                             && positionOk && meterPositionOk;
+
+        juce::String detail;
+
+        if (!modelOk) {
+            detail << " midi=" << static_cast<int>(midi != nullptr)
+                   << " region=" << static_cast<int>(regionOk)
+                   << " events=" << static_cast<int>(eventsOk)
+                   << " (" << events.size() << ")"
+                   << " filter=" << static_cast<int>(filterOk)
+                   << " marker=" << static_cast<int>(markerOk)
+                   << " tempo=" << static_cast<int>(tempoOk)
+                   << " sig=" << static_cast<int>(signatureOk)
+                   << " titles=" << static_cast<int>(titlesOk)
+                   << " pos=" << static_cast<int>(positionOk)
+                   << " meter=" << static_cast<int>(meterPositionOk);
+
+            if (!events.empty())
+                detail << " e0=" << events[0].cells[1] << "/" << events[0].cells[3] << "/"
+                       << events[0].cells[4] << "/" << events[0].cells[5];
+
+            if (markers.size() >= 1)
+                detail << " marker0=" << markers[0].cells[0] << "/" << markers[0].cells[1]
+                       << "/" << markers[0].cells[2];
+        }
+
+        check("ListEditor_ModelRows" + detail, modelOk);
     }
 
     // 16. Lists_TempoEditRoundTrips

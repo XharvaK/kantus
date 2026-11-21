@@ -6,6 +6,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <memory>
+#include <functional>
 
 namespace kantus {
 
@@ -46,8 +47,13 @@ public:
     void openPane(Pane pane);
     void closePane();
     void showListTab(int tabIndex);
+    /** Shows the selected clip's events in the Event tab (screenshot demos). */
+    void showListEventsForClip(te::EditItemID clipId);
     Pane getActivePane() const noexcept { return state.active; }
     int getPaneWidth() const noexcept { return state.width; }
+
+    /** Clips selected in Arrange, used by the Event tab's display level. */
+    std::function<juce::Array<te::Clip*>()> getSelectedClips;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
