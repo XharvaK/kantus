@@ -8,6 +8,7 @@
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/LoopbackServer.h"
 #include "engine/MelodyneSupport.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -1152,10 +1153,18 @@ public:
 
         session = std::make_unique<kantus::AudioSession>(true);
         mainWindow = std::make_unique<MainWindow>(getApplicationName(), *session);
+        loopbackServer = std::make_unique<kantus::LoopbackServer>(*session);
+
+        if (! loopbackServer->start())
+            loopbackServer.reset();
     }
 
     void shutdown() override
     {
+        if (loopbackServer != nullptr)
+            loopbackServer->stop();
+
+        loopbackServer.reset();
         mainWindow.reset();
         session.reset();
     }
@@ -1215,6 +1224,7 @@ public:
 
 private:
     std::unique_ptr<kantus::AudioSession> session;
+    std::unique_ptr<kantus::LoopbackServer> loopbackServer;
     std::unique_ptr<MainWindow> mainWindow;
 };
 

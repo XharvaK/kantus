@@ -186,6 +186,8 @@ target_sources(Kantus
         src/engine/PluginScanWorker.cpp
         src/engine/LibraryManifest.h
         src/engine/LibraryManifest.cpp
+        src/engine/LoopbackServer.h
+        src/engine/LoopbackServer.cpp
         src/engine/BuiltInEffectPresets.h
         src/engine/BuiltInEffectPresets.cpp
         src/engine/ProjectController.h

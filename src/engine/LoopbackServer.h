@@ -1,0 +1,100 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
+
+#include <atomic>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace kantus {
+
+class AudioSession;
+class CommandService;
+
+/**
+    Authenticated local HTTP and SSE server for a live Kantus GUI.
+
+    Binds one ephemeral port on 127.0.0.1, writes an instance discovery file
+    under %LOCALAPPDATA%\Kantus\run, and serves:
+
+    - GET  /health    unauthenticated liveness and revision probe
+    - GET  /events    text/event-stream notifications
+    - POST /command   one CommandService call, read-only unless write is granted
+    - POST /mcp       one JSON-RPC 2.0 line for the MCP tool surface
+    - POST /stop      emergency transport stop and immediate write revoke
+
+    Every edit mutation is marshalled onto the JUCE message thread, so te::Edit,
+    CommandService and the plugin list are never touched by the socket thread.
+*/
+class LoopbackServer final : private juce::Thread {
+public:
+    explicit LoopbackServer(AudioSession& session,
+                            juce::File runDirOverride = {},
+                            bool grantWriteByDefault = false);
+    ~LoopbackServer() override;
+
+    /** Binds the port, writes the discovery file and starts the worker. */
+    bool start();
+
+    /** Stops the worker, closes clients and removes the discovery file. */
+    void stop();
+
+    bool isRunning() const;
+    int getPort() const noexcept { return boundPort.load(std::memory_order_acquire); }
+    juce::String getToken() const;
+    juce::File getDiscoveryFile() const;
+    juce::File getRunDir() const;
+
+    bool hasWriteGrant() const noexcept { return writeGrant.load(std::memory_order_acquire); }
+    void setWriteGrant(bool granted) noexcept;
+
+    /** Last client that identified itself over HTTP, or empty. */
+    juce::String getLastClientName() const;
+    int getConnectedClientCount() const noexcept;
+
+    /** Finds and validates a live instance discovery file. */
+    static std::optional<juce::File> findLiveInstance(const juce::File& runDirOverride = {},
+                                                     int pidOverride = -1);
+
+    /** True when the discovery JSON names a process that is still alive. */
+    static bool isProcessAlive(int pid);
+
+    /** The default %LOCALAPPDATA%\Kantus\run directory. */
+    static juce::File getDefaultRunDir();
+
+private:
+    void run() override;
+    void handleConnection(std::unique_ptr<juce::StreamingSocket> connection);
+    void cleanupStaleInstances();
+    bool writeDiscoveryFile();
+    void unpublishDiscoveryFile();
+    bool authorised(const juce::String& authorizationHeader) const;
+    bool originAllowed(const juce::String& originHeader) const;
+    void emitPendingEvents();
+
+    struct PendingRequest;
+    struct SseClient;
+
+    AudioSession& session;
+    juce::File runDirOverride;
+    juce::File discoveryFile;
+    juce::String token;
+    juce::StreamingSocket listener;
+    std::atomic<bool> writeGrant { false };
+    std::atomic<bool> shuttingDown { false };
+    std::atomic<int> boundPort { 0 };
+    mutable juce::CriticalSection clientLock;
+    juce::String lastClientName;
+    std::unique_ptr<CommandService> commandService;
+    std::vector<std::unique_ptr<SseClient>> sseClients;
+    std::atomic<std::uint64_t> lastRevision { 0 };
+    std::atomic<bool> lastPlaying { false };
+    std::atomic<bool> lastRecording { false };
+    std::atomic<int> cachedUndoDepth { 0 };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoopbackServer)
+};
+
+} // namespace kantus

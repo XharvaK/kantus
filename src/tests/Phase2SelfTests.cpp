@@ -3,13 +3,17 @@
 #include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/LoopbackServer.h"
 #include "engine/ProjectController.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
+#include <atomic>
 #include <cmath>
+#include <memory>
 #include <optional>
+#include <thread>
 #include <vector>
 
 
@@ -262,6 +266,109 @@ juce::var envelopeOf(const juce::var& response)
     juce::var envelope;
     juce::JSON::parse(property(content->getFirst(), "text").toString(), envelope);
     return envelope;
+}
+
+struct HttpResult {
+    int status = 0;
+    juce::String body;
+};
+
+HttpResult httpRequest(int port,
+                       const juce::String& method,
+                       const juce::String& path,
+                       const juce::String& body = {},
+                       const juce::String& token = {},
+                       const juce::String& origin = {})
+{
+    HttpResult result;
+    std::atomic<bool> finished { false };
+
+    std::thread worker([&] {
+        juce::StreamingSocket socket;
+
+        if (! socket.connect("127.0.0.1", port, 1500))
+        {
+            finished.store(true, std::memory_order_release);
+            return;
+        }
+
+        auto request = method + " " + path + " HTTP/1.1\r\n"
+                       "Host: 127.0.0.1\r\n"
+                       "Connection: close\r\n";
+
+        if (token.isNotEmpty())
+            request += "Authorization: Bearer " + token + "\r\n";
+
+        if (origin.isNotEmpty())
+            request += "Origin: " + origin + "\r\n";
+
+        if (body.isNotEmpty())
+            request += "Content-Type: application/json\r\n"
+                       "Content-Length: " + juce::String(body.getNumBytesAsUTF8()) + "\r\n";
+
+        request += "\r\n";
+
+        if (body.isNotEmpty())
+            request += body;
+
+        socket.write(request.toRawUTF8(), static_cast<int>(request.getNumBytesAsUTF8()));
+
+        juce::MemoryOutputStream received;
+        const auto deadline = juce::Time::getMillisecondCounter() + 8000;
+
+        while (juce::Time::getMillisecondCounter() < deadline)
+        {
+            if (! socket.waitUntilReady(true, 100))
+            {
+                if (! socket.isConnected())
+                    break;
+
+                continue;
+            }
+
+            char buffer[4096] {};
+            const int bytes = socket.read(buffer, static_cast<int>(sizeof(buffer)), false);
+
+            if (bytes <= 0)
+                break;
+
+            received.write(buffer, static_cast<std::size_t>(bytes));
+        }
+
+        const auto text = juce::String::fromUTF8(
+            static_cast<const char*>(received.getData()),
+            static_cast<int>(received.getDataSize()));
+        const auto headerEnd = text.indexOf("\r\n\r\n");
+
+        if (headerEnd >= 0)
+        {
+            const auto statusLine = text.substring(0, text.indexOf("\r\n"));
+            const auto statusText = statusLine.fromFirstOccurrenceOf(" ", false, false);
+            result.status = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
+            result.body = text.substring(headerEnd + 4);
+        }
+
+        socket.close();
+        finished.store(true, std::memory_order_release);
+    });
+
+    auto* messageManager = juce::MessageManager::getInstance();
+    const auto deadline = juce::Time::getMillisecondCounter() + 12000;
+
+    while (! finished.load(std::memory_order_acquire)
+           && juce::Time::getMillisecondCounter() < deadline)
+        messageManager->runDispatchLoopUntil(20);
+
+    worker.join();
+    return result;
+}
+
+juce::String makeCommandBody(const juce::String& op, const juce::var& args)
+{
+    auto body = makeObject();
+    setProp(body, "id", op);
+    setProp(body, "args", args);
+    return juce::JSON::toString(body, false);
 }
 
 } // namespace
@@ -1078,6 +1185,168 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                                 && property(pluginEnvelope, "status").toString() == "applied";
 
         check("Phase2_2B_McpCompactToolSurface", toolsOk && dispatchOk);
+    }
+
+    // 2C. The loopback server publishes an authenticated discovery file,
+    // enforces bearer auth and origin checks, and removes its file on stop.
+    {
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusPhase2Run_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        runDir.createDirectory();
+        const auto stale = runDir.getChildFile("instance-999999.json");
+        stale.replaceWithText("{\"pid\":999999,\"port\":1,\"token\":\"dead\"}");
+
+        LoopbackServer server(session, runDir);
+        const bool started = server.start();
+        const auto discovery = server.getDiscoveryFile();
+        juce::var metadata;
+        juce::JSON::parse(discovery.loadFileAsString(), metadata);
+
+        const bool discoveryOk = started
+                                 && server.isRunning()
+                                 && discovery.existsAsFile()
+                                 && ! stale.existsAsFile()
+                                 && static_cast<int>(property(metadata, "pid")) > 0
+                                 && static_cast<int>(property(metadata, "port")) == server.getPort()
+                                 && property(metadata, "token").toString().length() == 64
+                                 && static_cast<int>(property(metadata, "schemaVersion")) == 1
+                                 && server.getPort() > 0;
+
+        const auto health = httpRequest(server.getPort(), "GET", "/health");
+        juce::var healthEnvelope;
+        juce::JSON::parse(health.body, healthEnvelope);
+        const bool healthOk = health.status == 200
+                              && property(healthEnvelope, "status").toString() == "ok";
+
+        const int port = server.getPort();
+        juce::ignoreUnused(port);
+        server.stop();
+        const bool stoppedOk = ! server.isRunning() && ! discovery.existsAsFile();
+
+        check("Phase2_2C_DiscoveryFileLifecycleAndToken", discoveryOk && healthOk && stoppedOk);
+
+        // Bearer auth and origin rejection.
+        LoopbackServer guarded(session, runDir);
+        guarded.start();
+        const int guardedPort = guarded.getPort();
+        const auto body = makeCommandBody("state.summary", juce::var());
+        const auto noToken = httpRequest(guardedPort, "POST", "/command", body);
+        const auto wrongToken = httpRequest(guardedPort, "POST", "/command", body, "wrong-token");
+        const auto evilOrigin = httpRequest(guardedPort, "POST", "/command", body,
+                                            guarded.getToken(), "https://evil.example");
+        const int tracksBefore = te::getAudioTracks(edit).size();
+        guarded.stop();
+
+        check("Phase2_2C_BearerAuthAndOriginCheck",
+              noToken.status == 401
+                  && wrongToken.status == 401
+                  && evilOrigin.status == 403
+                  && te::getAudioTracks(edit).size() == tracksBefore);
+    }
+
+    // 2C. Read-only by default, and a write grant allows a command through the
+    // message thread, plus the MCP route, the stop switch and SSE events.
+    {
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusPhase2Live_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        LoopbackServer server(session, runDir);
+        const bool started = server.start();
+        const int port = server.getPort();
+        const auto token = server.getToken();
+
+        const auto summary = httpRequest(port, "POST", "/command",
+                                         makeCommandBody("state.summary", juce::var()), token);
+        juce::var summaryEnvelope;
+        juce::JSON::parse(summary.body, summaryEnvelope);
+
+        auto createArgs = makeObject();
+        const auto newName = uniqueName("Loopback Track");
+        setProp(createArgs, "name", newName);
+        setProp(createArgs, "kind", "midi");
+        const auto readOnlyCreate = httpRequest(port, "POST", "/command",
+                                                makeCommandBody("track.create", createArgs), token);
+        juce::var readOnlyEnvelope;
+        juce::JSON::parse(readOnlyCreate.body, readOnlyEnvelope);
+
+        server.setWriteGrant(true);
+        const auto writeCreate = httpRequest(port, "POST", "/command",
+                                             makeCommandBody("track.create", createArgs), token);
+        juce::var writeEnvelope;
+        juce::JSON::parse(writeCreate.body, writeEnvelope);
+
+        auto rpcBody = makeObject();
+        setProp(rpcBody, "jsonrpc", "2.0");
+        setProp(rpcBody, "id", 77);
+        setProp(rpcBody, "method", "initialize");
+        setProp(rpcBody, "params", makeObject());
+        const auto mcp = httpRequest(port, "POST", "/mcp", juce::JSON::toString(rpcBody, false), token);
+        juce::var mcpEnvelope;
+        juce::JSON::parse(mcp.body, mcpEnvelope);
+
+        // SSE: connect, then mutate and wait for one event.
+        juce::StreamingSocket sse;
+        const bool sseConnected = sse.connect("127.0.0.1", port, 1500);
+        const auto sseRequest = "GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                                "Authorization: Bearer " + token + "\r\n\r\n";
+        sse.write(sseRequest.toRawUTF8(), static_cast<int>(sseRequest.getNumBytesAsUTF8()));
+
+        juce::String sseBuffer;
+        const auto readSse = [&] {
+            char buffer[4096] {};
+            const int bytes = sse.read(buffer, static_cast<int>(sizeof(buffer)), false);
+
+            if (bytes > 0)
+                sseBuffer += juce::String::fromUTF8(buffer, bytes);
+        };
+
+        const auto sseDeadline = juce::Time::getMillisecondCounter() + 2000;
+
+        while (sseBuffer.indexOf("\r\n\r\n") < 0 && juce::Time::getMillisecondCounter() < sseDeadline)
+            readSse();
+
+        auto markerArgs = makeObject();
+        setProp(markerArgs, "name", uniqueName("SSE Marker"));
+        setProp(markerArgs, "beat", 3.0);
+        service.execute("marker.add", markerArgs);
+        session.notifySessionMutated();
+
+        auto* messageManager = juce::MessageManager::getInstance();
+        const auto eventDeadline = juce::Time::getMillisecondCounter() + 4000;
+
+        while (sseBuffer.indexOf("session.mutated") < 0
+               && juce::Time::getMillisecondCounter() < eventDeadline)
+        {
+            messageManager->runDispatchLoopUntil(20);
+            readSse();
+        }
+
+        const bool sseOk = sseConnected && sseBuffer.contains("session.mutated");
+
+        const auto stop = httpRequest(port, "POST", "/stop", "{}", token);
+        juce::var stopEnvelope;
+        juce::JSON::parse(stop.body, stopEnvelope);
+
+        check("Phase2_2C_McpHttpAndCommandAndSseEvents",
+              started
+                  && summary.status == 200
+                  && property(summaryEnvelope, "status").toString() == "applied"
+                  && readOnlyCreate.status == 200
+                  && property(readOnlyEnvelope, "errorCode").toString() == "rejected.permission_denied"
+                  && writeCreate.status == 200
+                  && property(writeEnvelope, "status").toString() == "applied_verified"
+                  && findTrackByName(edit, newName) != nullptr
+                  && mcp.status == 200
+                  && property(property(mcpEnvelope, "result"), "protocolVersion").toString()
+                         == "2025-06-18"
+                  && sseOk
+                  && stop.status == 200
+                  && static_cast<bool>(property(stopEnvelope, "stopped"))
+                  && ! server.hasWriteGrant());
+
+        sse.close();
+        server.stop();
     }
 }
 
