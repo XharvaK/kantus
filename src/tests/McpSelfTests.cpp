@@ -6,6 +6,18 @@
 
 #include <juce_core/juce_core.h>
 
+#include <vector>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
+
 namespace kantus::tests {
 
 namespace {
@@ -127,6 +139,135 @@ bool containsBannedWord(const juce::String& text)
            || text.containsIgnoreCase("model")
            || text.containsIgnoreCase("chat");
 }
+
+#if JUCE_WINDOWS
+
+struct SpawnedMcpRun
+{
+    bool launched = false;
+    bool exited = false;
+    int exitCode = -1;
+    juce::StringArray stdoutLines;
+    juce::String error;
+};
+
+/** Starts the real --mcp-stdio server with file-backed stdin/stdout. */
+SpawnedMcpRun runSpawnedMcpServer(const juce::StringArray& requests)
+{
+    SpawnedMcpRun run;
+
+    const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusMcpSpawn_"
+                                        + juce::String(juce::Time::currentTimeMillis()));
+    temp.createDirectory();
+
+    const auto inputFile = temp.getChildFile("requests.jsonl");
+    const auto outputFile = temp.getChildFile("responses.jsonl");
+    const auto errorFile = temp.getChildFile("stderr.txt");
+
+    juce::String input;
+
+    for (const auto& request : requests)
+        input << request << "\n";
+
+    if (! inputFile.replaceWithText(input)) {
+        run.error = "Could not write the MCP request file";
+        temp.deleteRecursively();
+        return run;
+    }
+
+    SECURITY_ATTRIBUTES attributes {};
+    attributes.nLength = sizeof(attributes);
+    attributes.bInheritHandle = TRUE;
+
+    HANDLE in = CreateFileW(inputFile.getFullPathName().toWideCharPointer(),
+                            GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            &attributes, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE out = CreateFileW(outputFile.getFullPathName().toWideCharPointer(),
+                             GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                             &attributes, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE err = CreateFileW(errorFile.getFullPathName().toWideCharPointer(),
+                             GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                             &attributes, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+    if (in == INVALID_HANDLE_VALUE || out == INVALID_HANDLE_VALUE || err == INVALID_HANDLE_VALUE) {
+        run.error = "Could not open the MCP stdio files";
+
+        if (in != INVALID_HANDLE_VALUE) CloseHandle(in);
+        if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+        if (err != INVALID_HANDLE_VALUE) CloseHandle(err);
+
+        temp.deleteRecursively();
+        return run;
+    }
+
+    STARTUPINFOW startup {};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    startup.wShowWindow = SW_HIDE;
+    startup.hStdInput = in;
+    startup.hStdOutput = out;
+    startup.hStdError = err;
+
+    PROCESS_INFORMATION process {};
+    const auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                         .getFullPathName();
+    juce::String commandLine = "\"" + exe + "\" --mcp-stdio";
+    std::vector<wchar_t> commandBuffer(commandLine.toWideCharPointer(),
+                                       commandLine.toWideCharPointer()
+                                           + commandLine.length() + 1);
+    const auto workingDirectory = juce::File::getCurrentWorkingDirectory().getFullPathName();
+
+    const BOOL started = CreateProcessW(exe.toWideCharPointer(),
+                                        commandBuffer.data(),
+                                        nullptr, nullptr, TRUE,
+                                        CREATE_NO_WINDOW,
+                                        nullptr,
+                                        workingDirectory.toWideCharPointer(),
+                                        &startup, &process);
+
+    CloseHandle(in);
+    CloseHandle(out);
+    CloseHandle(err);
+
+    if (! started) {
+        run.error = "CreateProcess failed with error "
+                    + juce::String(static_cast<int>(GetLastError()));
+        temp.deleteRecursively();
+        return run;
+    }
+
+    run.launched = true;
+
+    if (WaitForSingleObject(process.hProcess, 120000) == WAIT_OBJECT_0) {
+        DWORD exitCode = 1;
+        GetExitCodeProcess(process.hProcess, &exitCode);
+        run.exitCode = static_cast<int>(exitCode);
+        run.exited = true;
+    } else {
+        TerminateProcess(process.hProcess, 1);
+        run.error = "The spawned MCP server did not stop";
+    }
+
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+
+    run.stdoutLines.addLines(outputFile.loadFileAsString());
+    run.stdoutLines.removeEmptyStrings();
+
+    if (! run.exited) {
+        const auto errors = errorFile.loadFileAsString().trim();
+        if (errors.isNotEmpty())
+            run.error << "\n" << errors;
+    }
+
+    outputFile.deleteFile();
+    errorFile.deleteFile();
+    temp.deleteRecursively();
+    return run;
+}
+
+#endif
 
 } // namespace
 
@@ -461,6 +602,51 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
 
         setMcpJournalFile(session, juce::File{});
     }
+
+#if JUCE_WINDOWS
+    // 9. The real stdio server, spawned as a child process, answers the same
+    //    contract over the wire. This is the path that used to block on stdin.
+    {
+        juce::StringArray requests;
+        requests.add(R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}})");
+        requests.add(R"({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}})");
+        requests.add(R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"kantus.track","arguments":{"op":"track.create","args":{"name":"MCP Spawn","kind":"midi"},"requestId":"spawn-1"}}})");
+        requests.add(R"({"jsonrpc":"2.0","method":"exit"})");
+
+        const auto run = runSpawnedMcpServer(requests);
+
+        bool sawInitialize = false;
+        bool sawTools = false;
+        bool sawTrack = false;
+
+        for (const auto& line : run.stdoutLines) {
+            juce::var response;
+
+            if (juce::JSON::parse(line, response).failed() || ! response.isObject())
+                continue;
+
+            const int id = property(response, "id").toString().getIntValue();
+
+            if (id == 1) {
+                const auto result = property(response, "result");
+                sawInitialize = property(result, "protocolVersion").toString() == "2025-06-18"
+                                && property(property(result, "serverInfo"), "name").toString()
+                                       .isNotEmpty();
+            } else if (id == 2) {
+                sawTools = property(property(response, "result"), "tools").size() == 10;
+            } else if (id == 3) {
+                const auto envelope = envelopeOf(response);
+                sawTrack = property(envelope, "status").toString() == "applied_verified"
+                           && property(property(envelope, "readback"), "trackId").toString().isNotEmpty()
+                           && ! isTrue(property(property(response, "result"), "isError"));
+            }
+        }
+
+        check("Mcp_SpawnedStdioServerServesRequests",
+              run.launched && run.exited && run.exitCode == 0
+                  && sawInitialize && sawTools && sawTrack);
+    }
+#endif
 
     resetMcpProtocolState(session);
     tempDir.deleteRecursively();
