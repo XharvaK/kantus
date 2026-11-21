@@ -21,6 +21,7 @@
 #include "engine/TempoMapController.h"
 #include "engine/UserSettingsStore.h"
 #include "ui/MainComponent.h"
+#include "ui/ChordEditorWindow.h"
 #include "ui/ControlBarModel.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/views/DrummerEditorView.h"
@@ -981,6 +982,20 @@ void runM2SelfTests(AudioSession& session,
         const bool namesMatch = track != nullptr && track->getClips().size() >= 2;
 
         check("Drummer_RegionsPerMarker", created >= 2 && namesMatch);
+    }
+
+    // M3c: the chord track editor adds and removes chords through the real controls.
+    {
+        NormaLookAndFeel laf;
+        ChordEditorWindow window(session, laf);
+        window.setSize(432, 360);
+
+        const bool added = window.addChord("Am", 8.0, 4.0);
+        const bool listed = added && window.getChordCount() >= 1
+                            && ChordController::hasChordTrack(session.getEdit());
+        const bool removed = listed && window.removeChordAt(0);
+
+        check("Chord_EditorAddsAndRemoves", added && listed && removed);
     }
 
     // M4d: clip normalize, gain staging proposals and the mastering plan.

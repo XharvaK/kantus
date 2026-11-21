@@ -19,6 +19,7 @@
 #include "engine/ProjectController.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
+#include "ui/ChordEditorWindow.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
 #include "ui/TunerWindow.h"
@@ -1153,6 +1154,7 @@ void MainComponent::setupCommands()
         automation.setMode(next);
     });
     bind("kantus.player.editDrummer", [this] { openDrummerEditor(); });
+    bind("kantus.track.chordEditor", [this] { openChordEditor(); });
     bind("kantus.track.freeze", [this] {
         if (auto* track = getSelectedTrack()) {
             if (FreezeController::isFrozen(*track)) {
@@ -2062,6 +2064,37 @@ void MainComponent::openDrummerEditor()
     drummerWindow->setResizable(false, false);
     drummerWindow->setVisible(true);
     enableDarkTitleBarOnWindow(*drummerWindow);
+}
+
+void MainComponent::openChordEditor()
+{
+    if (headlessDialogMode) {
+        noteDialogRequest("chordEditor");
+        return;
+    }
+
+    if (chordEditorWindow != nullptr) {
+        chordEditorWindow->toFront(true);
+        return;
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new ChordEditorWindow(session, laf, [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->refreshAfterCommand();
+    });
+    content->setLookAndFeel(&laf);
+
+    chordEditorWindow = std::make_unique<InfoDialogWindow>(
+        "Chord Track",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { chordEditorWindow.reset(); });
+    chordEditorWindow->setLookAndFeel(&laf);
+    chordEditorWindow->setContentOwned(content, true);
+    chordEditorWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    chordEditorWindow->setResizable(false, false);
+    chordEditorWindow->setVisible(true);
+    enableDarkTitleBarOnWindow(*chordEditorWindow);
 }
 
 void MainComponent::toggleTuner()

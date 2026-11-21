@@ -125,6 +125,8 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.player.convertToMidi"),
         command("kantus.player.editDrummer"),
         separator(),
+        command("kantus.track.chordEditor"),
+        separator(),
         command("kantus.track.freeze"),
         command("kantus.track.unfreeze"),
         command("kantus.track.cancelFreeze"),

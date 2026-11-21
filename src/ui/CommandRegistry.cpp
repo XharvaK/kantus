@@ -316,6 +316,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Remove the player block and keep every note."));
     add(makeCommand("kantus.player.editDrummer", "Edit Drummer Region...", "Track",
                     "Open the Drummer controls for the first player region on the selected track."));
+    add(makeCommand("kantus.track.chordEditor", "Chord Track...", "Track",
+                    "Add, edit and remove the chords that the Drummer and players follow."));
     add(makeCommand("kantus.track.freeze", "Freeze Track", "Track",
                     "Render the selected track to audio and bypass its plugins."));
     add(makeCommand("kantus.track.unfreeze", "Unfreeze Track", "Track",
