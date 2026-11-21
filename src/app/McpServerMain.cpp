@@ -111,35 +111,61 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
     static const std::vector<ToolDefinition> tools = [makeTool] {
         std::vector<ToolDefinition> list;
-        list.reserve(10);
+        list.reserve(15);
 
         list.push_back(makeTool("kantus.state", "Session State",
-                                "Read the session state, revision and undo depth.",
-                                { "state.get" }));
+                                "Read state and summary, undo and redo, or check out and commit Edit XML.",
+                                { "state.get", "state.summary", "history.undo", "history.redo",
+                                  "session.checkout", "session.commit" }));
 
         list.push_back(makeTool("kantus.transport", "Transport",
-                                "Runtime transport control: play, stop and set the playhead.",
-                                { "transport.play", "transport.stop", "transport.setPosition" }));
+                                "Runtime transport control: play, stop, playhead and cycle.",
+                                { "transport.play", "transport.stop", "transport.setPosition",
+                                  "cycle.set", "cycle.toggle" }));
 
         list.push_back(makeTool("kantus.track", "Tracks",
                                 "Create, rename or delete a track.",
                                 { "track.create", "track.rename", "track.delete" }));
 
         list.push_back(makeTool("kantus.clip", "Clips",
-                                "Create a MIDI clip on a track.",
-                                { "clip.createMidi" }));
+                                "Create, move, split, trim or delete MIDI and audio clips.",
+                                { "clip.createMidi", "clip.createAudio", "clip.move", "clip.split",
+                                  "clip.trim", "clip.delete" }));
+
+        list.push_back(makeTool("kantus.region", "Regions",
+                                "Read and edit region parameters.",
+                                { "region.read", "region.setGain", "region.setFades",
+                                  "region.setTranspose", "region.setLoop", "region.rename" }));
 
         list.push_back(makeTool("kantus.midi", "MIDI Notes",
-                                "Add notes to a MIDI clip or list its notes.",
-                                { "midi.addNotes", "midi.list" }));
+                                "Add, list, remove, transpose or quantize MIDI notes.",
+                                { "midi.addNotes", "midi.list", "midi.removeNotes",
+                                  "midi.transpose", "midi.quantize" }));
 
         list.push_back(makeTool("kantus.mixer", "Mixer",
-                                "Set a track volume in dB or a pan position.",
+                                "Set volume, pan, mute, solo, arm, monitoring and sends.",
                                 { "mixer.set" }));
 
+        list.push_back(makeTool("kantus.plugin", "Plugins",
+                                "List and insert built-in or VST3 plugins, read and set parameters, bypass or remove.",
+                                { "plugin.listCatalog", "plugin.insert", "plugin.listParams",
+                                  "plugin.setParams", "plugin.bypass", "plugin.remove" }));
+
         list.push_back(makeTool("kantus.marker", "Markers",
-                                "Add a marker on the marker track.",
-                                { "marker.add" }));
+                                "Add, list, rename, move, resize or remove markers and navigate between them.",
+                                { "marker.add", "marker.list", "marker.rename", "marker.move",
+                                  "marker.resize", "marker.remove", "marker.gotoNext",
+                                  "marker.gotoPrevious", "marker.cycleToMarker" }));
+
+        list.push_back(makeTool("kantus.player", "Players",
+                                "Insert Drummer regions, change parameters, regenerate or convert to MIDI.",
+                                { "player.insertDrummer", "player.setParam", "player.regenerate",
+                                  "player.convertToMidi" }));
+
+        list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
+                                "Edit tempo and time signature points, and the chord track.",
+                                { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
+                                  "chord.add", "chord.set", "chord.remove", "chord.list" }));
 
         list.push_back(makeTool("kantus.render", "Render",
                                 "Start an offline export and poll its job status.",
@@ -152,6 +178,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
         list.push_back(makeTool("kantus.project", "Project",
                                 "Save the open project bundle or edit file.",
                                 { "project.save" }));
+
+        list.push_back(makeTool("kantus.batch", "Batch",
+                                "Apply several ops atomically in one undo step, with dry run and confirmation.",
+                                { "batch.apply" }));
 
         return list;
     }();

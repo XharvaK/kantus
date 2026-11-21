@@ -282,6 +282,8 @@ private:
 
     static const juce::Identifier kTrackKindProp;
     static const juce::Identifier kBusNumberProp;
+    static const juce::Identifier kTrackArmedProp;
+    static const juce::Identifier kTrackMonitoringProp;
     static const juce::Identifier kTakeFoldersNode;
     static const juce::Identifier kTakeFolderNode;
     static const juce::Identifier kFolderIdProp;

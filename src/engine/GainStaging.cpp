@@ -53,7 +53,6 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
     const double currentGainDb = static_cast<double>(clip.getGainDB());
     const double currentLufs = measured.metrics.integratedLufs + currentGainDb;
     const double currentPeakDb = measured.metrics.samplePeakDb + currentGainDb;
-    const double currentTruePeakDb = measured.metrics.truePeakDb + currentGainDb;
 
     double targetGainDb = currentGainDb;
 

@@ -1,9 +1,19 @@
 #include "engine/CommandService.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/BuiltInEffects.h"
+#include "engine/ChordController.h"
+#include "engine/CycleController.h"
 #include "engine/ExportController.h"
 #include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
+#include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
 #include "engine/ProjectController.h"
 #include "engine/RegionController.h"
@@ -509,6 +519,45 @@ te::Clip* findAnyClipById(te::Edit& edit, const juce::String& id)
     return nullptr;
 }
 
+te::Plugin* findPluginInList(te::PluginList& list, const te::EditItemID& wanted)
+{
+    for (auto* plugin : list)
+        if (plugin != nullptr && plugin->itemID == wanted)
+            return plugin;
+
+    return nullptr;
+}
+
+te::Plugin* findPluginById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (auto* plugin = findPluginInList(track->pluginList, wanted))
+            return plugin;
+
+    if (auto* plugin = findPluginInList(edit.getMasterPluginList(), wanted))
+        return plugin;
+
+    return nullptr;
+}
+
+juce::var positionUnionSchema()
+{
+    return withAnyOf(objectSchema({
+                         { "bar", integerSchema(1) },
+                         { "beat", numberSchema(0.0) },
+                         { "tick", integerSchema(0, 959) },
+                         { "seconds", numberSchema(0.0) }
+                     }),
+                     { requiredBranch({ "bar" }),
+                       requiredBranch({ "beat" }),
+                       requiredBranch({ "seconds" }) });
+}
+
 int undoDepthOf(te::Edit& edit)
 {
     return edit.getUndoManager().getUndoDescriptions().size();
@@ -551,6 +600,12 @@ CommandResult badArgsResult(const juce::String& message, const juce::String& pat
     return result;
 }
 
+CommandResult controllerRejection(const juce::String& code, const juce::String& message)
+{
+    return rejectedResult(code.isNotEmpty() ? code : juce::String("rejected.bad_args"),
+                          message.isNotEmpty() ? message : juce::String("The engine rejected the change."));
+}
+
 juce::var appliedEntry(const juce::String& op)
 {
     auto entry = makeObject();
@@ -571,6 +626,49 @@ void addWarning(CommandResult& result,
     setProp(warning, "severity", severity);
     result.warnings.add(warning);
 }
+
+/** One undoable parameter sweep across built-in and VST3 parameters. */
+class SetPluginParametersAction final : public juce::UndoableAction {
+public:
+    struct Change {
+        te::AutomatableParameter* parameter = nullptr;
+        float oldNormalised = 0.0f;
+        float newNormalised = 0.0f;
+    };
+
+    explicit SetPluginParametersAction(std::vector<Change> changesToApply)
+        : changes(std::move(changesToApply))
+    {
+    }
+
+    bool perform() override
+    {
+        for (auto& change : changes)
+            if (change.parameter != nullptr)
+                change.parameter->setNormalisedParameter(change.newNormalised,
+                                                         juce::dontSendNotification);
+
+        return true;
+    }
+
+    bool undo() override
+    {
+        for (auto& change : changes)
+            if (change.parameter != nullptr)
+                change.parameter->setNormalisedParameter(change.oldNormalised,
+                                                         juce::dontSendNotification);
+
+        return true;
+    }
+
+    int getSizeInUnits() override
+    {
+        return static_cast<int>(changes.size()) * 16;
+    }
+
+private:
+    std::vector<Change> changes;
+};
 
 //==============================================================================
 // Command handlers. Each one only fills status, applied, readback and errors;
@@ -1131,8 +1229,11 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     if (volumePlugin == nullptr)
         return rejectedResult("rejected.not_found", "Track " + trackId + " has no volume plugin");
 
-    if (! hasArg(args, "volumeDb") && ! hasArg(args, "pan"))
-        return badArgsResult("volumeDb or pan is required", "volumeDb");
+    if (! hasArg(args, "volumeDb") && ! hasArg(args, "pan")
+        && ! hasArg(args, "mute") && ! hasArg(args, "solo")
+        && ! hasArg(args, "arm") && ! hasArg(args, "monitor")
+        && ! hasArg(args, "sendDb"))
+        return badArgsResult("one mixer parameter is required", "volumeDb");
 
     undo::beginTransaction(edit, "Set Mixer");
 
@@ -1171,10 +1272,71 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
         setProp(entry, "pan", pan);
     }
 
+    if (hasArg(args, "mute"))
+        controller.setTrackMuted(*track, static_cast<bool>(argValue(args, "mute")));
+
+    if (hasArg(args, "solo"))
+        controller.setTrackSoloed(*track, static_cast<bool>(argValue(args, "solo")));
+
+    if (hasArg(args, "arm"))
+        controller.setTrackArmed(*track, static_cast<bool>(argValue(args, "arm")));
+
+    if (hasArg(args, "monitor"))
+        controller.setTrackMonitoring(*track, static_cast<bool>(argValue(args, "monitor")));
+
+    te::AuxSendPlugin* send = nullptr;
+
+    if (hasArg(args, "sendDb") || hasArg(args, "sendIndex"))
+    {
+        const int sendIndex = hasArg(args, "sendIndex")
+                                  ? juce::jlimit(0, 63, static_cast<int>(argValue(args, "sendIndex")))
+                                  : 0;
+        send = track->getAuxSendPlugin(sendIndex, te::AuxPosition::byBus);
+
+        if (send == nullptr)
+        {
+            if (auto plugin = edit.getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {}))
+            {
+                int insertIndex = track->pluginList.size();
+
+                if (auto* volume = track->getVolumePlugin())
+                {
+                    const int volumeIndex = track->pluginList.indexOf(volume);
+
+                    if (volumeIndex >= 0)
+                        insertIndex = volumeIndex + 1;
+                }
+
+                track->pluginList.insertPlugin(plugin, insertIndex, nullptr);
+                send = dynamic_cast<te::AuxSendPlugin*>(plugin.get());
+
+                if (send != nullptr)
+                    send->busNumber = sendIndex;
+            }
+        }
+
+        if (send != nullptr && hasArg(args, "sendDb"))
+        {
+            const auto requestedDb = static_cast<double>(argValue(args, "sendDb"));
+            const auto sendDb = juce::jlimit(-60.0, 12.0, requestedDb);
+            controller.setAuxSendGainDb(*send, static_cast<float>(sendDb));
+        }
+    }
+
     auto readback = makeObject();
     setProp(readback, "trackId", trackId);
     setProp(readback, "volumeDb", static_cast<double>(volumePlugin->getVolumeDb()));
     setProp(readback, "pan", static_cast<double>(volumePlugin->getPan()));
+    setProp(readback, "muted", static_cast<bool>(track->state.getProperty(te::IDs::mute)));
+    setProp(readback, "soloed", static_cast<bool>(track->state.getProperty(te::IDs::solo)));
+    setProp(readback, "armed", controller.isTrackArmed(*track));
+    setProp(readback, "monitoring", controller.isTrackMonitoring(*track));
+
+    if (send != nullptr)
+    {
+        setProp(readback, "sendIndex", send->getBusNumber());
+        setProp(readback, "sendDb", static_cast<double>(send->getGainDb()));
+    }
 
     result.status = "applied_verified";
     result.applied.add(entry);
@@ -1649,6 +1811,1359 @@ CommandResult handleSessionCommit(CommandService& service, const juce::var& args
     CommandResult result;
     result.status = "applied_verified";
     result.applied.add(appliedEntry("session.commit"));
+    result.readback = readback;
+    return result;
+}
+
+double clipStartBeatAt(const te::Edit& edit, const te::Clip& clip)
+{
+    return edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
+}
+
+double clipLengthBeatAt(const te::Edit& edit, const te::Clip& clip)
+{
+    return edit.tempoSequence.toBeats(clip.getPosition().getEnd()).inBeats()
+           - clipStartBeatAt(edit, clip);
+}
+
+CommandResult markerResultToCommand(const MarkerController::Result& result,
+                                    const char* commandId)
+{
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto entry = appliedEntry(commandId);
+    setProp(entry, "markerId", result.markerId);
+
+    auto readback = makeObject();
+    setProp(readback, "markerId", result.markerId);
+    setProp(readback, "startBeat", result.startBeat);
+    setProp(readback, "name", result.message);
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(entry);
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleClipCreateAudio(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No audio track with that id.");
+
+    const auto path = argValue(args, "file").toString();
+
+    if (path.isEmpty())
+        return badArgsResult("file is required", "file");
+
+    juce::File file(path);
+
+    if (! juce::File::isAbsolutePath(path))
+        file = juce::File::getCurrentWorkingDirectory().getChildFile(path);
+
+    if (! file.existsAsFile())
+        return rejectedResult("rejected.not_found", "No file at " + file.getFullPathName());
+
+    double startBeat = 0.0;
+    juce::String positionError;
+
+    if (hasArg(args, "start"))
+    {
+        if (! resolveBeatPosition(edit, argValue(args, "start"), startBeat, &positionError))
+            return badArgsResult(positionError, "start");
+    }
+    else if (hasArg(args, "startBeat"))
+    {
+        startBeat = static_cast<double>(argValue(args, "startBeat"));
+    }
+
+    if (! std::isfinite(startBeat) || startBeat < 0.0)
+        return badArgsResult("start must be zero or greater", "start");
+
+    auto* clip = session.getProjectController().importAudioFile(*track, file, startBeat);
+
+    if (clip == nullptr)
+        return badArgsResult("the engine could not import the audio file", "file");
+
+    if (hasArg(args, "name") && argValue(args, "name").toString().trim().isNotEmpty())
+        clip->setName(argValue(args, "name").toString().trim());
+
+    auto entry = appliedEntry("clip.createAudio");
+    setProp(entry, "clipId", clip->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "startBeat", clipStartBeatAt(edit, *clip));
+    setProp(readback, "lengthBeats", clipLengthBeatAt(edit, *clip));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleClipMove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findAnyClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No clip with that id.");
+
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (hasArg(args, "start"))
+    {
+        if (! resolveBeatPosition(edit, argValue(args, "start"), beat, &positionError))
+            return badArgsResult(positionError, "start");
+    }
+    else
+    {
+        beat = static_cast<double>(argValue(args, "startBeat"));
+    }
+
+    if (! std::isfinite(beat) || beat < 0.0)
+        return badArgsResult("startBeat must be zero or greater", "startBeat");
+
+    undo::beginTransaction(edit, "Move Clip");
+    clip->setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat)), true, true);
+
+    auto entry = appliedEntry("clip.move");
+    setProp(entry, "clipId", clip->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "startBeat", clipStartBeatAt(edit, *clip));
+    setProp(readback, "lengthBeats", clipLengthBeatAt(edit, *clip));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleClipTrim(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findAnyClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No clip with that id.");
+
+    const double lengthBeats = static_cast<double>(argValue(args, "lengthBeats"));
+
+    if (! std::isfinite(lengthBeats) || lengthBeats <= 0.0)
+        return badArgsResult("lengthBeats must be positive", "lengthBeats");
+
+    undo::beginTransaction(edit, "Trim Clip");
+    clip->setEnd(edit.tempoSequence.toTime(
+                     te::BeatPosition::fromBeats(clipStartBeatAt(edit, *clip) + lengthBeats)),
+                 true);
+
+    auto entry = appliedEntry("clip.trim");
+    setProp(entry, "clipId", clip->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "startBeat", clipStartBeatAt(edit, *clip));
+    setProp(readback, "lengthBeats", clipLengthBeatAt(edit, *clip));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleClipSplit(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findAnyClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No clip with that id.");
+
+    double atBeat = 0.0;
+    juce::String positionError;
+
+    if (hasArg(args, "at"))
+    {
+        if (! resolveBeatPosition(edit, argValue(args, "at"), atBeat, &positionError))
+            return badArgsResult(positionError, "at");
+    }
+    else
+    {
+        atBeat = static_cast<double>(argValue(args, "atBeat"));
+    }
+
+    if (! std::isfinite(atBeat))
+        return badArgsResult("atBeat must be a number", "atBeat");
+
+    auto* clipTrack = dynamic_cast<te::ClipTrack*>(clip->getTrack());
+
+    if (clipTrack == nullptr)
+        return rejectedResult("rejected.bad_args", "The clip has no editable track.");
+
+    const auto leftId = clip->itemID.toString();
+    undo::beginTransaction(edit, "Split Clip");
+    auto* right = clipTrack->splitClip(*clip, edit.tempoSequence.toTime(te::BeatPosition::fromBeats(atBeat)));
+
+    if (right == nullptr)
+        return badArgsResult("the split point must be inside the clip", "atBeat");
+
+    auto entry = appliedEntry("clip.split");
+    setProp(entry, "clipId", leftId);
+    setProp(entry, "rightClipId", right->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "leftClipId", leftId);
+    setProp(readback, "rightClipId", right->itemID.toString());
+    setProp(readback, "atBeat", atBeat);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleClipDelete(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findAnyClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No clip with that id.");
+
+    const auto clipId = clip->itemID.toString();
+    const auto trackId = clip->getTrack() != nullptr ? clip->getTrack()->itemID.toString() : juce::String();
+
+    undo::beginTransaction(edit, "Delete Clip");
+    clip->removeFromParent();
+
+    auto entry = appliedEntry("clip.delete");
+    setProp(entry, "clipId", clipId);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clipId);
+    setProp(readback, "trackId", trackId);
+    setProp(readback, "deleted", findAnyClipById(edit, clipId) == nullptr);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiRemoveNotes(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    auto& sequence = clip->getSequence();
+    std::vector<int> pitches;
+
+    if (auto* array = argValue(args, "pitches").getArray())
+        for (const auto& value : *array)
+            pitches.push_back(static_cast<int>(value));
+
+    if (pitches.empty() && ! hasArg(args, "all"))
+        return badArgsResult("pitches is required", "pitches");
+
+    const bool removeAll = static_cast<bool>(argValue(args, "all"));
+    std::vector<te::MidiNote*> notesToRemove;
+
+    for (auto* note : sequence.getNotes())
+    {
+        if (note == nullptr)
+            continue;
+
+        if (removeAll
+            || std::find(pitches.begin(), pitches.end(), note->getNoteNumber()) != pitches.end())
+            notesToRemove.push_back(note);
+    }
+
+    if (notesToRemove.empty())
+        return rejectedResult("rejected.not_found", "No matching notes were found.");
+
+    auto& undoManager = edit.getUndoManager();
+    undo::beginTransaction(edit, "Remove MIDI Notes");
+
+    for (auto* note : notesToRemove)
+        sequence.removeNote(*note, &undoManager);
+
+    auto entry = appliedEntry("midi.removeNotes");
+    setProp(entry, "clipId", clip->itemID.toString());
+    setProp(entry, "removed", static_cast<int>(notesToRemove.size()));
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "noteCount", sequence.getNumNotes());
+    setProp(readback, "removed", static_cast<int>(notesToRemove.size()));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiTranspose(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    const int semitones = static_cast<int>(argValue(args, "semitones"));
+    auto& undoManager = edit.getUndoManager();
+    undo::beginTransaction(edit, "Transpose MIDI Notes");
+    int changed = 0;
+
+    for (auto* note : clip->getSequence().getNotes())
+    {
+        if (note == nullptr)
+            continue;
+
+        const int pitch = juce::jlimit(0, 127, note->getNoteNumber() + semitones);
+
+        if (pitch != note->getNoteNumber())
+        {
+            note->setNoteNumber(pitch, &undoManager);
+            ++changed;
+        }
+    }
+
+    auto entry = appliedEntry("midi.transpose");
+    setProp(entry, "clipId", clip->itemID.toString());
+    setProp(entry, "semitones", semitones);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "changed", changed);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiQuantize(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    const double gridBeats = static_cast<double>(argValue(args, "gridBeats"));
+
+    if (! std::isfinite(gridBeats) || gridBeats <= 0.0)
+        return badArgsResult("gridBeats must be positive", "gridBeats");
+
+    auto& undoManager = edit.getUndoManager();
+    undo::beginTransaction(edit, "Quantize MIDI Notes");
+
+    for (auto* note : clip->getSequence().getNotes())
+    {
+        if (note == nullptr)
+            continue;
+
+        const double start = note->getStartBeat().inBeats();
+        const double quantized = std::round(start / gridBeats) * gridBeats;
+        note->setStartAndLength(te::BeatPosition::fromBeats(std::max(0.0, quantized)),
+                                note->getLengthBeats(),
+                                &undoManager);
+    }
+
+    auto entry = appliedEntry("midi.quantize");
+    setProp(entry, "clipId", clip->itemID.toString());
+    setProp(entry, "gridBeats", gridBeats);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleTempoAdd(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+
+    if (! hasArg(args, "at") && ! hasArg(args, "beat"))
+        return badArgsResult("at is required", "at");
+
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit,
+                              hasArg(args, "at") ? argValue(args, "at")
+                                                 : [&] {
+                                                       auto position = makeObject();
+                                                       setProp(position, "beat", argValue(args, "beat"));
+                                                       return position;
+                                                   }(),
+                              beat,
+                              &positionError))
+        return badArgsResult(positionError, "at");
+
+    const double bpm = static_cast<double>(argValue(args, "bpm"));
+
+    if (! TempoMapController::isValidBpm(bpm))
+        return badArgsResult("bpm must be within 20 and 300", "bpm");
+
+    TempoMapController tempoMap(edit);
+    const auto result = tempoMap.setTempoAtBeat(beat, bpm,
+                                                hasArg(args, "curve")
+                                                    ? static_cast<float>(argValue(args, "curve"))
+                                                    : TempoMapController::kStepCurve);
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "startBeat", beat);
+    setProp(readback, "bpm", tempoMap.getBpmAtBeat(beat));
+    setProp(readback, "merged", result.merged);
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(appliedEntry("tempo.add"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleTempoSet(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    TempoMapController tempoMap(edit);
+    int index = hasArg(args, "index") ? static_cast<int>(argValue(args, "index")) : -1;
+    double beat = 0.0;
+
+    if (index < 0)
+    {
+        juce::String positionError;
+        const auto position = hasArg(args, "at")
+                                  ? argValue(args, "at")
+                                  : [&] {
+                                        auto value = makeObject();
+                                        setProp(value, "beat", argValue(args, "beat"));
+                                        return value;
+                                    }();
+
+        if (! resolveBeatPosition(edit, position, beat, &positionError))
+            return badArgsResult(positionError, "at");
+
+        index = tempoMap.findTempoIndexAtBeat(beat);
+    }
+
+    const double bpm = static_cast<double>(argValue(args, "bpm"));
+
+    if (! TempoMapController::isValidBpm(bpm))
+        return badArgsResult("bpm must be within 20 and 300", "bpm");
+
+    const auto result = tempoMap.setTempoAtIndex(index, bpm,
+                                                  hasArg(args, "curve")
+                                                      ? static_cast<float>(argValue(args, "curve"))
+                                                      : TempoMapController::kStepCurve);
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    const auto points = tempoMap.getTempoPoints();
+
+    if (index >= 0 && index < static_cast<int>(points.size()))
+        beat = points[static_cast<std::size_t>(index)].startBeat;
+
+    auto readback = makeObject();
+    setProp(readback, "index", index);
+    setProp(readback, "startBeat", beat);
+    setProp(readback, "bpm", tempoMap.getBpmAtBeat(beat));
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(appliedEntry("tempo.set"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleTempoRemove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    TempoMapController tempoMap(edit);
+    int index = hasArg(args, "index") ? static_cast<int>(argValue(args, "index")) : -1;
+
+    if (index < 0)
+    {
+        double beat = 0.0;
+        juce::String positionError;
+        const auto position = hasArg(args, "at")
+                                  ? argValue(args, "at")
+                                  : [&] {
+                                        auto value = makeObject();
+                                        setProp(value, "beat", argValue(args, "beat"));
+                                        return value;
+                                    }();
+
+        if (! resolveBeatPosition(edit, position, beat, &positionError))
+            return badArgsResult(positionError, "at");
+
+        index = tempoMap.findTempoIndexAtBeat(beat);
+    }
+
+    const auto result = tempoMap.removeTempoPoint(index);
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "index", result.pointIndex);
+    setProp(readback, "remaining", tempoMap.getNumTempoPoints());
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(appliedEntry("tempo.remove"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleTempoSignatureAdd(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit,
+                              hasArg(args, "at") ? argValue(args, "at")
+                                                 : [&] {
+                                                       auto position = makeObject();
+                                                       setProp(position, "bar", argValue(args, "bar"));
+                                                       return position;
+                                                   }(),
+                              beat,
+                              &positionError))
+        return badArgsResult(positionError, "at");
+
+    const int numerator = static_cast<int>(argValue(args, "numerator"));
+    const int denominator = static_cast<int>(argValue(args, "denominator"));
+
+    if (! TempoMapController::isValidNumerator(numerator))
+        return badArgsResult("numerator must be within 1 and 32", "numerator");
+
+    if (! TempoMapController::isValidDenominator(denominator))
+        return badArgsResult("denominator must be 1, 2, 4, 8, 16 or 32", "denominator");
+
+    TempoMapController tempoMap(edit);
+    const auto result = tempoMap.setSignatureAtBeat(beat, numerator, denominator);
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "startBeat", beat);
+    setProp(readback, "numerator", numerator);
+    setProp(readback, "denominator", denominator);
+    setProp(readback, "merged", result.merged);
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(appliedEntry("tempo.signatureAdd"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleCycleSet(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit, argValue(args, "start"), startBeat, &positionError))
+        return badArgsResult(positionError, "start");
+
+    if (! resolveBeatPosition(edit, argValue(args, "end"), endBeat, &positionError))
+        return badArgsResult(positionError, "end");
+
+    std::optional<bool> enabled;
+
+    if (hasArg(args, "enabled"))
+        enabled = static_cast<bool>(argValue(args, "enabled"));
+
+    const auto result = CycleController::setRange(edit, &session.getSessionSafety(),
+                                                  startBeat, endBeat, enabled);
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "startBeat", result.startBeat);
+    setProp(readback, "endBeat", result.endBeat);
+    setProp(readback, "enabled", result.enabled);
+
+    CommandResult commandResult;
+    commandResult.status = "applied";
+    commandResult.applied.add(appliedEntry("cycle.set"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleCycleToggle(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const bool enabled = hasArg(args, "enabled")
+                             ? static_cast<bool>(argValue(args, "enabled"))
+                             : ! session.isCycleEnabled();
+
+    session.setCycleEnabled(enabled);
+    session.getSessionSafety().markEdited();
+
+    const auto loop = edit.getTransport().getLoopRange();
+
+    auto readback = makeObject();
+    setProp(readback, "enabled", session.isCycleEnabled());
+    setProp(readback, "startBeat", edit.tempoSequence.toBeats(loop.getStart()).inBeats());
+    setProp(readback, "endBeat", edit.tempoSequence.toBeats(loop.getEnd()).inBeats());
+
+    CommandResult result;
+    result.status = "applied";
+    result.applied.add(appliedEntry("cycle.toggle"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMarkerRename(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    return markerResultToCommand(MarkerController::rename(edit,
+                                                           static_cast<int>(argValue(args, "markerId")),
+                                                           argValue(args, "name").toString()),
+                                 "marker.rename");
+}
+
+CommandResult handleMarkerMove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (hasArg(args, "start"))
+    {
+        if (! resolveBeatPosition(edit, argValue(args, "start"), beat, &positionError))
+            return badArgsResult(positionError, "start");
+    }
+    else
+    {
+        beat = static_cast<double>(argValue(args, "startBeat"));
+    }
+
+    return markerResultToCommand(MarkerController::move(edit,
+                                                         static_cast<int>(argValue(args, "markerId")),
+                                                         beat),
+                                 "marker.move");
+}
+
+CommandResult handleMarkerResize(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    return markerResultToCommand(MarkerController::resize(edit,
+                                                           static_cast<int>(argValue(args, "markerId")),
+                                                           static_cast<double>(argValue(args, "lengthBeats"))),
+                                 "marker.resize");
+}
+
+CommandResult handleMarkerRemove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    return markerResultToCommand(MarkerController::remove(edit,
+                                                           static_cast<int>(argValue(args, "markerId"))),
+                                 "marker.remove");
+}
+
+CommandResult handleMarkerGoto(CommandService& service, const juce::var& args, bool forward)
+{
+    auto& edit = service.getSession().getEdit();
+    const double playheadBeat = currentPlayheadBeat(edit);
+    const double fromBeat = hasArg(args, "fromBeat")
+                                ? static_cast<double>(argValue(args, "fromBeat"))
+                                : playheadBeat;
+    const auto result = forward ? MarkerController::gotoNext(edit, fromBeat)
+                                : MarkerController::gotoPrevious(edit, fromBeat);
+
+    if (! result.ok)
+        return rejectedResult("rejected.not_found", result.message);
+
+    auto readback = makeObject();
+    setProp(readback, "markerId", result.markerId);
+    setProp(readback, "positionBeat", currentPlayheadBeat(edit));
+
+    CommandResult commandResult;
+    commandResult.status = "applied";
+    commandResult.applied.add(appliedEntry(forward ? "marker.gotoNext" : "marker.gotoPrevious"));
+    commandResult.readback = readback;
+    return commandResult;
+}
+
+CommandResult handleMarkerCycleTo(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto result = MarkerController::cycleToMarker(edit,
+                                                         &session.getSessionSafety(),
+                                                         static_cast<int>(argValue(args, "markerId")));
+
+    if (! result.ok)
+        return controllerRejection("rejected.bad_args", result.message);
+
+    auto readback = MarkerController::toJson(edit);
+    juce::ignoreUnused(readback);
+
+    auto cycleReadback = makeObject();
+    setProp(cycleReadback, "markerId", result.markerId);
+    setProp(cycleReadback, "startBeat", result.startBeat);
+    setProp(cycleReadback, "enabled", session.isCycleEnabled());
+
+    CommandResult commandResult;
+    commandResult.status = "applied_verified";
+    commandResult.applied.add(appliedEntry("marker.cycleToMarker"));
+    commandResult.readback = cycleReadback;
+    return commandResult;
+}
+
+CommandResult handleMarkerList(CommandService& service, const juce::var&)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto json = MarkerController::toJson(edit);
+
+    auto readback = makeObject();
+    setProp(readback, "markerTrackPresent", argValue(json, "markerTrackPresent"));
+    setProp(readback, "count", argValue(json, "count"));
+    setProp(readback, "markers", argValue(json, "markers"));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleChordAdd(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit,
+                              hasArg(args, "start") ? argValue(args, "start")
+                                                    : [&] {
+                                                          auto position = makeObject();
+                                                          setProp(position, "bar", argValue(args, "bar"));
+                                                          return position;
+                                                      }(),
+                              beat,
+                              &positionError))
+        return badArgsResult(positionError, "start");
+
+    const auto name = argValue(args, "name").toString().trim();
+
+    if (name.isEmpty())
+        return badArgsResult("name is required", "name");
+
+    const double lengthBeats = hasArg(args, "lengthBeats")
+                                   ? static_cast<double>(argValue(args, "lengthBeats"))
+                                   : 4.0;
+
+    auto* chord = ChordController::addChord(edit, name, beat, lengthBeats);
+
+    if (chord == nullptr)
+        return badArgsResult("the engine could not add the chord", "name");
+
+    auto entry = appliedEntry("chord.add");
+    setProp(entry, "chordId", chord->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "chordId", chord->itemID.toString());
+    setProp(readback, "name", name);
+    setProp(readback, "startBeat", beat);
+    setProp(readback, "lengthBeats", lengthBeats);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleChordSet(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto chordId = hasArg(args, "chordId") ? argValue(args, "chordId").toString()
+                                                 : argValue(args, "clipId").toString();
+    const auto id = te::EditItemID::fromString(chordId);
+
+    if (id.isInvalid())
+        return rejectedResult("rejected.not_found", "No chord with that id.");
+
+    const double length = hasArg(args, "lengthBeats")
+                              ? static_cast<double>(argValue(args, "lengthBeats"))
+                              : -1.0;
+
+    if (! ChordController::setChord(edit, id, argValue(args, "name").toString(), length))
+        return rejectedResult("rejected.not_found", "No chord with that id.");
+
+    auto readback = makeObject();
+    setProp(readback, "chordId", chordId);
+    setProp(readback, "name", argValue(args, "name").toString());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("chord.set"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleChordRemove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto chordId = hasArg(args, "chordId") ? argValue(args, "chordId").toString()
+                                                 : argValue(args, "clipId").toString();
+    const auto id = te::EditItemID::fromString(chordId);
+
+    if (id.isInvalid() || ! ChordController::removeChord(edit, id))
+        return rejectedResult("rejected.not_found", "No chord with that id.");
+
+    auto readback = makeObject();
+    setProp(readback, "chordId", chordId);
+    setProp(readback, "removed", true);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("chord.remove"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleChordList(CommandService& service, const juce::var&)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto json = ChordController::toJson(edit);
+
+    auto readback = makeObject();
+    setProp(readback, "hasChordTrack", argValue(json, "hasChordTrack"));
+    setProp(readback, "chords", argValue(json, "chords"));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerInsertDrummer(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit,
+                              hasArg(args, "start") ? argValue(args, "start")
+                                                    : [&] {
+                                                          auto position = makeObject();
+                                                          setProp(position, "bar", argValue(args, "bar"));
+                                                          return position;
+                                                      }(),
+                              beat,
+                              &positionError))
+        return badArgsResult(positionError, "start");
+
+    PlayerController::Settings settings;
+    settings.bars = hasArg(args, "bars") ? static_cast<int>(argValue(args, "bars")) : 4;
+
+    if (hasArg(args, "style"))
+        settings.request.style = argValue(args, "style").toString();
+    if (hasArg(args, "complexity"))
+        settings.request.complexity = static_cast<double>(argValue(args, "complexity"));
+    if (hasArg(args, "intensity"))
+        settings.request.intensity = static_cast<double>(argValue(args, "intensity"));
+    if (hasArg(args, "ghostAmount"))
+        settings.request.ghostAmount = static_cast<double>(argValue(args, "ghostAmount"));
+    if (hasArg(args, "dynamics"))
+        settings.request.dynamics = static_cast<double>(argValue(args, "dynamics"));
+    if (hasArg(args, "feel"))
+        settings.request.feel = static_cast<double>(argValue(args, "feel"));
+    if (hasArg(args, "humanize"))
+        settings.request.humanize = static_cast<double>(argValue(args, "humanize"));
+    if (hasArg(args, "swing"))
+        settings.request.swing = static_cast<double>(argValue(args, "swing"));
+    if (hasArg(args, "fills"))
+        settings.request.fills = static_cast<double>(argValue(args, "fills"));
+    if (hasArg(args, "seed"))
+        settings.request.seed = static_cast<juce::uint32>(static_cast<juce::int64>(argValue(args, "seed")));
+    if (hasArg(args, "name"))
+        settings.name = argValue(args, "name").toString();
+    if (hasArg(args, "drumMap"))
+        settings.drumMap = argValue(args, "drumMap").toString();
+
+    auto* clip = PlayerController::insertDrummerRegion(*track, beat, settings.bars, settings);
+
+    if (clip == nullptr)
+        return badArgsResult("the engine could not create the Drummer region", "trackId");
+
+    auto entry = appliedEntry("player.insertDrummer");
+    setProp(entry, "clipId", clip->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "startBeat", clipStartBeatAt(edit, *clip));
+    setProp(readback, "bars", settings.bars);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerSetParam(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No Drummer region with that id.");
+
+    const auto name = argValue(args, "name").toString();
+
+    if (! PlayerController::setParameter(*clip, name, argValue(args, "value")))
+        return badArgsResult("unknown Drummer parameter", "name");
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "settings", PlayerController::toJson(*clip));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("player.setParam"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerRegenerate(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No Drummer region with that id.");
+
+    if (! PlayerController::regenerate(*clip, "Regenerate Drummer"))
+        return badArgsResult("the region has no Drummer recipe", "clipId");
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("player.regenerate"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No Drummer region with that id.");
+
+    if (! PlayerController::convertToMidi(*clip))
+        return badArgsResult("the region has no Drummer recipe", "clipId");
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "isPlayerRegion", PlayerController::isPlayerRegion(*clip));
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("player.convertToMidi"));
+    result.readback = readback;
+    return result;
+}
+
+juce::var builtInCatalogEntry(const juce::String& name,
+                              const juce::String& xmlTypeName,
+                              const juce::String& category,
+                              const juce::String& kind)
+{
+    auto entry = makeObject();
+    setProp(entry, "id", "builtin:" + xmlTypeName);
+    setProp(entry, "name", name);
+    setProp(entry, "type", "builtin");
+    setProp(entry, "xmlTypeName", xmlTypeName);
+    setProp(entry, "category", category);
+    setProp(entry, "kind", kind);
+    return entry;
+}
+
+CommandResult handlePluginListCatalog(CommandService& service, const juce::var&)
+{
+    auto& session = service.getSession();
+    auto& host = session.getPluginHostManager();
+
+    auto builtIns = makeArray();
+
+    for (const auto& effect : stockEffects())
+        addToArray(builtIns, builtInCatalogEntry(effect.displayName, effect.xmlTypeName,
+                                                 effect.category, "effect"));
+
+    for (const auto& effect : airwindowsEffects())
+        addToArray(builtIns, builtInCatalogEntry(effect.displayName, effect.xmlTypeName,
+                                                 effect.category, "effect"));
+
+    addToArray(builtIns, builtInCatalogEntry("Channel EQ", ChannelEqPlugin::xmlTypeName, "Kantus", "effect"));
+    addToArray(builtIns, builtInCatalogEntry("Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName,
+                                             "Kantus", "effect"));
+    addToArray(builtIns, builtInCatalogEntry("Utility Tuner", UtilityTunerPlugin::xmlTypeName,
+                                             "Kantus", "effect"));
+    addToArray(builtIns, builtInCatalogEntry("Starter Instrument", StarterInstrumentPlugin::xmlTypeName,
+                                             "Kantus", "instrument"));
+    addToArray(builtIns, builtInCatalogEntry("Quick Sampler", QuickSamplerPlugin::xmlTypeName,
+                                             "Kantus", "instrument"));
+
+    auto vst3 = makeArray();
+
+    auto addDescriptions = [&vst3](const juce::Array<juce::PluginDescription>& descriptions,
+                                   const juce::String& kind) {
+        for (const auto& description : descriptions)
+        {
+            auto entry = makeObject();
+            setProp(entry, "id", description.createIdentifierString());
+            setProp(entry, "name", description.name);
+            setProp(entry, "manufacturer", description.manufacturerName);
+            setProp(entry, "type", "vst3");
+            setProp(entry, "kind", kind);
+            setProp(entry, "uniqueId", static_cast<juce::int64>(description.uniqueId));
+            setProp(entry, "fileOrIdentifier", description.fileOrIdentifier);
+            addToArray(vst3, entry);
+        }
+    };
+
+    addDescriptions(host.getAvailableInstruments(), "instrument");
+    addDescriptions(host.getAvailableEffects(), "effect");
+
+    auto readback = makeObject();
+    setProp(readback, "builtIns", builtIns);
+    setProp(readback, "vst3", vst3);
+    setProp(readback, "builtInCount", builtIns.getArray() != nullptr ? builtIns.getArray()->size() : 0);
+    setProp(readback, "vst3Count", vst3.getArray() != nullptr ? vst3.getArray()->size() : 0);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePluginInsert(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto& host = session.getPluginHostManager();
+
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    const auto type = argValue(args, "type").toString();
+    const int insertIndex = hasArg(args, "insertIndex")
+                                ? static_cast<int>(argValue(args, "insertIndex"))
+                                : -1;
+    te::Plugin::Ptr installed;
+
+    if (type == "builtin")
+    {
+        const auto xmlTypeName = hasArg(args, "xmlTypeName")
+                                     ? argValue(args, "xmlTypeName").toString()
+                                     : argValue(args, "id").toString().fromFirstOccurrenceOf("builtin:", false, false);
+
+        if (xmlTypeName.isEmpty())
+            return badArgsResult("xmlTypeName is required", "xmlTypeName");
+
+        installed = host.insertBuiltInOnTrack(*track, xmlTypeName, insertIndex);
+    }
+    else if (type == "vst3")
+    {
+        const auto wantedId = argValue(args, "id").toString();
+        const auto wantedName = argValue(args, "name").toString();
+        const auto wantedUniqueId = hasArg(args, "uniqueId")
+                                        ? static_cast<juce::int64>(argValue(args, "uniqueId"))
+                                        : 0;
+        juce::PluginDescription description;
+        bool found = false;
+
+        auto search = [&](const juce::Array<juce::PluginDescription>& descriptions) {
+            for (const auto& candidate : descriptions)
+            {
+                if ((wantedId.isNotEmpty() && candidate.createIdentifierString() == wantedId)
+                    || (wantedUniqueId != 0 && static_cast<juce::int64>(candidate.uniqueId) == wantedUniqueId)
+                    || (wantedName.isNotEmpty() && candidate.name == wantedName))
+                {
+                    description = candidate;
+                    found = true;
+                    break;
+                }
+            }
+        };
+
+        search(host.getAvailableInstruments());
+
+        if (! found)
+            search(host.getAvailableEffects());
+
+        if (! found)
+            return rejectedResult("rejected.not_found", "No installed VST3 matches that id or name.");
+
+        installed = host.insertVst3OnTrack(*track, description, insertIndex);
+    }
+    else
+    {
+        return badArgsResult("type must be builtin or vst3", "type");
+    }
+
+    if (installed == nullptr)
+        return badArgsResult("the engine could not insert the plugin", "type");
+
+    auto entry = appliedEntry("plugin.insert");
+    setProp(entry, "pluginId", installed->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", installed->itemID.toString());
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "name", installed->getDisplayName());
+    setProp(readback, "type", installed->getPluginType());
+    setProp(readback, "slotIndex", track->pluginList.indexOf(installed.get()));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePluginListParams(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    auto parameters = makeArray();
+    const auto list = plugin->getAutomatableParameters();
+
+    for (int i = 0; i < list.size(); ++i)
+    {
+        auto* parameter = list[i];
+
+        if (parameter == nullptr)
+            continue;
+
+        auto entry = makeObject();
+        setProp(entry, "id", parameter->paramID);
+        setProp(entry, "name", parameter->getParameterName());
+        setProp(entry, "label", parameter->getLabel());
+        setProp(entry, "value", static_cast<double>(parameter->getCurrentValue()));
+        setProp(entry, "normalised", static_cast<double>(parameter->getCurrentNormalisedValue()));
+        setProp(entry, "displayText", parameter->getCurrentValueAsString());
+        setProp(entry, "minimum", static_cast<double>(parameter->getValueRange().getStart()));
+        setProp(entry, "maximum", static_cast<double>(parameter->getValueRange().getEnd()));
+        setProp(entry, "numSteps", parameter->getNumberOfStates());
+        setProp(entry, "isDiscrete", parameter->isDiscrete());
+
+        if (const auto defaultValue = parameter->getDefaultValue())
+            setProp(entry, "defaultValue", static_cast<double>(*defaultValue));
+
+        addToArray(parameters, entry);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "name", plugin->getDisplayName());
+    setProp(readback, "parameters", parameters);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+te::AutomatableParameter* findPluginParameter(te::Plugin& plugin, const juce::String& id)
+{
+    const auto list = plugin.getAutomatableParameters();
+
+    for (auto* parameter : list)
+        if (parameter != nullptr
+            && (parameter->paramID == id || parameter->getParameterName() == id))
+            return parameter;
+
+    return nullptr;
+}
+
+CommandResult handlePluginSetParams(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    auto* params = argValue(args, "params").getArray();
+
+    if (params == nullptr || params->isEmpty())
+        return badArgsResult("params must contain at least one entry", "params");
+
+    undo::beginTransaction(edit, "Set Plugin Parameters");
+    std::vector<SetPluginParametersAction::Change> changes;
+
+    for (const auto& item : *params)
+    {
+        auto* object = item.getDynamicObject();
+
+        if (object == nullptr)
+            return badArgsResult("each parameter must be an object", "params");
+
+        const auto id = object->getProperty("id").toString();
+        auto* parameter = findPluginParameter(*plugin, id);
+
+        if (parameter == nullptr)
+            return badArgsResult("unknown parameter '" + id + "'", "params.id");
+
+        SetPluginParametersAction::Change change;
+        change.parameter = parameter;
+        change.oldNormalised = parameter->getCurrentNormalisedValue();
+
+        if (object->hasProperty("normalised"))
+            change.newNormalised = static_cast<float>(object->getProperty("normalised"));
+        else if (object->hasProperty("value"))
+            change.newNormalised = parameter->valueRange.convertTo0to1(
+                static_cast<float>(object->getProperty("value")));
+        else
+            return badArgsResult("value or normalised is required", "params.value");
+
+        change.newNormalised = juce::jlimit(0.0f, 1.0f, change.newNormalised);
+        changes.push_back(change);
+    }
+
+    edit.getUndoManager().perform(new SetPluginParametersAction(std::move(changes)));
+    auto appliedParams = makeArray();
+
+    for (const auto& item : *params)
+    {
+        auto* object = item.getDynamicObject();
+
+        if (object == nullptr)
+            continue;
+
+        auto* parameter = findPluginParameter(*plugin, object->getProperty("id").toString());
+
+        if (parameter == nullptr)
+            continue;
+
+        auto entry = makeObject();
+        setProp(entry, "id", parameter->paramID);
+        setProp(entry, "value", static_cast<double>(parameter->getCurrentValue()));
+        setProp(entry, "displayText", parameter->getCurrentValueAsString());
+        addToArray(appliedParams, entry);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "values", appliedParams);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("plugin.setParams"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePluginBypass(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const bool enabled = static_cast<bool>(argValue(args, "enabled"));
+    undo::beginTransaction(edit, enabled ? "Enable Plugin" : "Bypass Plugin");
+    plugin->setEnabled(enabled);
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "enabled", plugin->isEnabled());
+    setProp(readback, "bypassed", ! plugin->isEnabled());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("plugin.bypass"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePluginRemove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const auto pluginId = plugin->itemID.toString();
+    const auto name = plugin->getDisplayName();
+    undo::beginTransaction(edit, "Remove Plugin");
+    plugin->deleteFromParent();
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", pluginId);
+    setProp(readback, "name", name);
+    setProp(readback, "removed", findPluginById(edit, pluginId) == nullptr);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("plugin.remove"));
     result.readback = readback;
     return result;
 }
@@ -2170,11 +3685,22 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      withAnyOf(objectSchema({
                                    { "trackId", stringSchema(1) },
                                    { "volumeDb", numberSchema(-100.0, 24.0) },
-                                   { "pan", numberSchema(-5.0, 5.0) }
+                                   { "pan", numberSchema(-5.0, 5.0) },
+                                   { "mute", booleanSchema() },
+                                   { "solo", booleanSchema() },
+                                   { "arm", booleanSchema() },
+                                   { "monitor", booleanSchema() },
+                                   { "sendDb", numberSchema(-60.0, 12.0) },
+                                   { "sendIndex", integerSchema(0, 63) }
                                },
                                { "trackId" }),
                                { requiredBranch({ "volumeDb" }),
-                                 requiredBranch({ "pan" }) }),
+                                 requiredBranch({ "pan" }),
+                                 requiredBranch({ "mute" }),
+                                 requiredBranch({ "solo" }),
+                                 requiredBranch({ "arm" }),
+                                 requiredBranch({ "monitor" }),
+                                 requiredBranch({ "sendDb" }) }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleMixerSet(service, args);
@@ -2279,6 +3805,416 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handleBatchApply(service, args);
                      },
                      true });
+
+    list.push_back({ "clip.createAudio", "Create Audio Clip", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "trackId", stringSchema(1) },
+                                   { "file", stringSchema(1) },
+                                   { "name", stringSchema(1) },
+                                   { "start", positionUnionSchema() },
+                                   { "startBeat", numberSchema(0.0) }
+                               },
+                               { "trackId", "file" }),
+                               { requiredBranch({ "start" }),
+                                 requiredBranch({ "startBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleClipCreateAudio(service, args);
+                     } });
+
+    list.push_back({ "clip.move", "Move Clip", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "clipId", stringSchema(1) },
+                                   { "start", positionUnionSchema() },
+                                   { "startBeat", numberSchema(0.0) }
+                               },
+                               { "clipId" }),
+                               { requiredBranch({ "start" }),
+                                 requiredBranch({ "startBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleClipMove(service, args);
+                     } });
+
+    list.push_back({ "clip.trim", "Trim Clip", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "lengthBeats", numberSchema(0.001) }
+                                  },
+                                  { "clipId", "lengthBeats" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleClipTrim(service, args);
+                     } });
+
+    list.push_back({ "clip.split", "Split Clip", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "clipId", stringSchema(1) },
+                                   { "at", positionUnionSchema() },
+                                   { "atBeat", numberSchema(0.0) }
+                               },
+                               { "clipId" }),
+                               { requiredBranch({ "at" }),
+                                 requiredBranch({ "atBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleClipSplit(service, args);
+                     } });
+
+    list.push_back({ "clip.delete", "Delete Clip", "destructive", "document",
+                     objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleClipDelete(service, args);
+                     } });
+
+    list.push_back({ "midi.removeNotes", "Remove MIDI Notes", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "pitches", arraySchema(integerSchema(0, 127)) },
+                                      { "all", booleanSchema() }
+                                  },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiRemoveNotes(service, args);
+                     } });
+
+    list.push_back({ "midi.transpose", "Transpose MIDI Notes", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "semitones", integerSchema(-48, 48) }
+                                  },
+                                  { "clipId", "semitones" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiTranspose(service, args);
+                     } });
+
+    list.push_back({ "midi.quantize", "Quantize MIDI Notes", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "gridBeats", numberSchema(0.0001) }
+                                  },
+                                  { "clipId", "gridBeats" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiQuantize(service, args);
+                     } });
+
+    list.push_back({ "tempo.add", "Add Tempo Change", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "bpm", numberSchema(20.0, 300.0) },
+                                   { "curve", numberSchema(-1.0, 1.0) },
+                                   { "at", positionUnionSchema() },
+                                   { "beat", numberSchema(0.0) }
+                               },
+                               { "bpm" }),
+                               { requiredBranch({ "at" }),
+                                 requiredBranch({ "beat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleTempoAdd(service, args);
+                     } });
+
+    list.push_back({ "tempo.set", "Set Tempo Change", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "bpm", numberSchema(20.0, 300.0) },
+                                   { "curve", numberSchema(-1.0, 1.0) },
+                                   { "index", integerSchema(0) },
+                                   { "at", positionUnionSchema() },
+                                   { "beat", numberSchema(0.0) }
+                               },
+                               { "bpm" }),
+                               { requiredBranch({ "index" }),
+                                 requiredBranch({ "at" }),
+                                 requiredBranch({ "beat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleTempoSet(service, args);
+                     } });
+
+    list.push_back({ "tempo.remove", "Remove Tempo Change", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "index", integerSchema(0) },
+                                   { "at", positionUnionSchema() },
+                                   { "beat", numberSchema(0.0) }
+                               }),
+                               { requiredBranch({ "index" }),
+                                 requiredBranch({ "at" }),
+                                 requiredBranch({ "beat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleTempoRemove(service, args);
+                     } });
+
+    list.push_back({ "tempo.signatureAdd", "Add Time Signature", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "numerator", integerSchema(1, 32) },
+                                   { "denominator", intEnumSchema({ 1, 2, 4, 8, 16, 32 }) },
+                                   { "at", positionUnionSchema() },
+                                   { "bar", integerSchema(1) }
+                               },
+                               { "numerator", "denominator" }),
+                               { requiredBranch({ "at" }),
+                                 requiredBranch({ "bar" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleTempoSignatureAdd(service, args);
+                     } });
+
+    list.push_back({ "cycle.set", "Set Cycle Range", "runtime", "runtime",
+                     objectSchema({
+                                      { "start", positionUnionSchema() },
+                                      { "end", positionUnionSchema() },
+                                      { "enabled", booleanSchema() }
+                                  },
+                                  { "start", "end" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCycleSet(service, args);
+                     } });
+
+    list.push_back({ "cycle.toggle", "Toggle Cycle", "runtime", "runtime",
+                     objectSchema({ { "enabled", booleanSchema() } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleCycleToggle(service, args);
+                     } });
+
+    list.push_back({ "marker.rename", "Rename Marker", "reversible", "document",
+                     objectSchema({
+                                      { "markerId", integerSchema(1) },
+                                      { "name", stringSchema(1) }
+                                  },
+                                  { "markerId", "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerRename(service, args);
+                     } });
+
+    list.push_back({ "marker.move", "Move Marker", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "markerId", integerSchema(1) },
+                                   { "start", positionUnionSchema() },
+                                   { "startBeat", numberSchema(0.0) }
+                               },
+                               { "markerId" }),
+                               { requiredBranch({ "start" }),
+                                 requiredBranch({ "startBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerMove(service, args);
+                     } });
+
+    list.push_back({ "marker.resize", "Resize Marker", "reversible", "document",
+                     objectSchema({
+                                      { "markerId", integerSchema(1) },
+                                      { "lengthBeats", numberSchema(0.0) }
+                                  },
+                                  { "markerId", "lengthBeats" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerResize(service, args);
+                     } });
+
+    list.push_back({ "marker.remove", "Remove Marker", "reversible", "document",
+                     objectSchema({ { "markerId", integerSchema(1) } }, { "markerId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerRemove(service, args);
+                     } });
+
+    list.push_back({ "marker.gotoNext", "Go to Next Marker", "runtime", "runtime",
+                     objectSchema({ { "fromBeat", numberSchema(0.0) } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerGoto(service, args, true);
+                     } });
+
+    list.push_back({ "marker.gotoPrevious", "Go to Previous Marker", "runtime", "runtime",
+                     objectSchema({ { "fromBeat", numberSchema(0.0) } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerGoto(service, args, false);
+                     } });
+
+    list.push_back({ "marker.cycleToMarker", "Cycle to Marker", "runtime", "runtime",
+                     objectSchema({ { "markerId", integerSchema(1) } }, { "markerId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerCycleTo(service, args);
+                     } });
+
+    list.push_back({ "marker.list", "List Markers", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMarkerList(service, args);
+                     } });
+
+    list.push_back({ "chord.add", "Add Chord", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "name", stringSchema(1) },
+                                   { "start", positionUnionSchema() },
+                                   { "bar", integerSchema(1) },
+                                   { "lengthBeats", numberSchema(0.25) }
+                               },
+                               { "name" }),
+                               { requiredBranch({ "start" }),
+                                 requiredBranch({ "bar" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleChordAdd(service, args);
+                     } });
+
+    list.push_back({ "chord.set", "Set Chord", "reversible", "document",
+                     objectSchema({
+                                      { "chordId", stringSchema(1) },
+                                      { "clipId", stringSchema(1) },
+                                      { "name", stringSchema(1) },
+                                      { "lengthBeats", numberSchema(0.25) }
+                                  },
+                                  { "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleChordSet(service, args);
+                     } });
+
+    list.push_back({ "chord.remove", "Remove Chord", "reversible", "document",
+                     objectSchema({
+                                      { "chordId", stringSchema(1) },
+                                      { "clipId", stringSchema(1) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleChordRemove(service, args);
+                     } });
+
+    list.push_back({ "chord.list", "List Chords", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleChordList(service, args);
+                     } });
+
+    list.push_back({ "player.insertDrummer", "Insert Drummer Region", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                   { "trackId", stringSchema(1) },
+                                   { "start", positionUnionSchema() },
+                                   { "bar", integerSchema(1) },
+                                   { "bars", integerSchema(1, 64) },
+                                   { "style", stringSchema(1) },
+                                   { "name", stringSchema(1) },
+                                   { "drumMap", stringSchema(1) },
+                                   { "seed", integerSchema(0) },
+                                   { "complexity", numberSchema(0.0, 1.0) },
+                                   { "intensity", numberSchema(0.0, 1.0) },
+                                   { "ghostAmount", numberSchema(0.0, 1.0) },
+                                   { "dynamics", numberSchema(0.0, 1.0) },
+                                   { "feel", numberSchema(-1.0, 1.0) },
+                                   { "humanize", numberSchema(0.0, 1.0) },
+                                   { "swing", numberSchema(0.0, 1.0) },
+                                   { "fills", numberSchema(0.0, 1.0) }
+                               },
+                               { "trackId" }),
+                               { requiredBranch({ "start" }),
+                                 requiredBranch({ "bar" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsertDrummer(service, args);
+                     } });
+
+    list.push_back({ "player.setParam", "Set Drummer Parameter", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "name", stringSchema(1) },
+                                      { "value", makeObject() }
+                                  },
+                                  { "clipId", "name", "value" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerSetParam(service, args);
+                     } });
+
+    list.push_back({ "player.regenerate", "Regenerate Drummer", "reversible", "document",
+                     objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerRegenerate(service, args);
+                     } });
+
+    list.push_back({ "player.convertToMidi", "Convert Drummer to MIDI", "reversible", "document",
+                     objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerConvertToMidi(service, args);
+                     } });
+
+    list.push_back({ "plugin.listCatalog", "List Plugins", "read", "document",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginListCatalog(service, args);
+                     } });
+
+    list.push_back({ "plugin.insert", "Insert Plugin", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "type", enumSchema("string", { "builtin", "vst3" }) },
+                                      { "xmlTypeName", stringSchema(1) },
+                                      { "id", stringSchema(1) },
+                                      { "name", stringSchema(1) },
+                                      { "uniqueId", integerSchema(0) },
+                                      { "insertIndex", integerSchema(-1) }
+                                  },
+                                  { "trackId", "type" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginInsert(service, args);
+                     } });
+
+    list.push_back({ "plugin.listParams", "List Plugin Parameters", "read", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginListParams(service, args);
+                     } });
+
+    list.push_back({ "plugin.setParams", "Set Plugin Parameters", "reversible", "document",
+                     objectSchema({
+                                      { "pluginId", stringSchema(1) },
+                                      { "params", arraySchema(objectSchema({
+                                                                  { "id", stringSchema(1) },
+                                                                  { "value", makeObject() },
+                                                                  { "normalised", numberSchema(0.0, 1.0) }
+                                                              },
+                                                              { "id" }),
+                                                              1) }
+                                  },
+                                  { "pluginId", "params" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginSetParams(service, args);
+                     } });
+
+    list.push_back({ "plugin.bypass", "Bypass Plugin", "reversible", "document",
+                     objectSchema({
+                                      { "pluginId", stringSchema(1) },
+                                      { "enabled", booleanSchema() }
+                                  },
+                                  { "pluginId", "enabled" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginBypass(service, args);
+                     } });
+
+    list.push_back({ "plugin.remove", "Remove Plugin", "destructive", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginRemove(service, args);
+                     } });
 
     return list;
 }

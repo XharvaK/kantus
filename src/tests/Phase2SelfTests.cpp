@@ -1,4 +1,4 @@
-#include "tests/Phase2SelfTests.h"
+﻿#include "tests/Phase2SelfTests.h"
 
 #include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
@@ -916,6 +916,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         juce::String continuousParamId;
         double continuousValue = 0.0;
+        double originalValue = 0.0;
 
         if (paramArray != nullptr)
         {
@@ -924,15 +925,18 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                 if (! static_cast<bool>(property(param, "isDiscrete")))
                 {
                     continuousParamId = property(param, "id").toString();
+                    originalValue = static_cast<double>(property(param, "value"));
                     const double minimum = static_cast<double>(property(param, "minimum"));
                     const double maximum = static_cast<double>(property(param, "maximum"));
                     continuousValue = (minimum + maximum) * 0.5;
+
+                    if (std::abs(continuousValue - originalValue) < 0.05)
+                        continuousValue = minimum + (maximum - minimum) * 0.25;
+
                     break;
                 }
             }
         }
-
-        const int undoBefore = undoDepthOf(session);
 
         auto setParamsArgs = makeObject();
         setProp(setParamsArgs, "pluginId", pluginId);
@@ -944,9 +948,34 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         setProp(setParamsArgs, "params", juce::var(setList));
         const auto setParams = service.execute("plugin.setParams", setParamsArgs);
 
-        const bool setOneUndo = setParams.status == "applied_verified"
+        const auto paramValueNow = [&](const char* paramId) {
+            auto args = makeObject();
+            setProp(args, "pluginId", pluginId);
+            const auto listing = service.execute("plugin.listParams", args);
+            auto* values = property(listing.readback, "parameters").getArray();
+
+            if (values != nullptr)
+                for (const auto& value : *values)
+                    if (property(value, "id").toString() == paramId)
+                        return static_cast<double>(property(value, "value"));
+
+            return -9999.0;
+        };
+
+        const bool setOneStep = setParams.status == "applied_verified"
                                 && continuousParamId.isNotEmpty()
-                                && undoDepthOf(session) == undoBefore + 1;
+                                && std::abs(paramValueNow(continuousParamId.toRawUTF8()) - continuousValue) < 0.001
+                                && edit.getUndoManager().getUndoDescription() == "Set Plugin Parameters";
+
+        const auto undoSet = service.execute("history.undo", juce::var());
+        const double afterUndo = paramValueNow(continuousParamId.toRawUTF8());
+        const bool undoSingleStep = undoSet.status == "applied"
+                                    && std::abs(afterUndo - originalValue) < 0.001;
+
+        const auto redoSet = service.execute("history.redo", juce::var());
+        const double afterRedo = paramValueNow(continuousParamId.toRawUTF8());
+        const bool redoSingleStep = redoSet.status == "applied"
+                                    && std::abs(afterRedo - continuousValue) < 0.001;
 
         auto bypassArgs = makeObject();
         setProp(bypassArgs, "pluginId", pluginId);
@@ -967,7 +996,9 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                         && params.status == "applied"
                         && paramArray != nullptr
                         && ! paramArray->isEmpty()
-                        && setOneUndo
+                        && setOneStep
+                        && undoSingleStep
+                        && redoSingleStep
                         && bypassed.status == "applied_verified"
                         && static_cast<bool>(property(bypassed.readback, "bypassed"))
                         && removeGated.status == "needs_confirmation"

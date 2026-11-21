@@ -135,9 +135,11 @@ juce::var toolsOf(AudioSession& session)
 
 bool containsBannedWord(const juce::String& text)
 {
-    return text.containsIgnoreCase("ai")
-           || text.containsIgnoreCase("model")
-           || text.containsIgnoreCase("chat");
+    // Whole tokens only: "region.setGain" is a gain parameter, not an AI surface.
+    const auto words = juce::StringArray::fromTokens(text.toLowerCase(), ".:_-/ ", "");
+    return words.contains("ai")
+           || words.contains("model")
+           || words.contains("chat");
 }
 
 #if JUCE_WINDOWS
@@ -280,8 +282,9 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
                                                  + juce::String(juce::Time::currentTimeMillis()));
     tempDir.createDirectory();
 
-    // 1. initialize answers with the fixed contract; tools/list publishes 10 tools,
-    //    each schema requires op and only names ops that exist in the registry.
+    // 1. initialize answers with the fixed contract; tools/list publishes the 15
+    //    compact domain tools, each schema requires op and only names ops that
+    //    exist in the registry.
     {
         const auto init = rpc(session, 1, "initialize", makeObject());
         const auto initResult = property(init, "result");
@@ -299,7 +302,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
 
         const auto toolsVar = toolsOf(session);
         const auto* tools = toolsVar.getArray();
-        bool toolsOk = tools != nullptr && tools->size() == 10;
+        bool toolsOk = tools != nullptr && tools->size() == 15;
 
         if (tools != nullptr)
         {
@@ -531,7 +534,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
     {
         const auto toolsVar = toolsOf(session);
         const auto* tools = toolsVar.getArray();
-        bool ok = tools != nullptr && tools->size() == 10;
+        bool ok = tools != nullptr && tools->size() == 15;
 
         if (tools != nullptr)
         {
@@ -633,7 +636,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
                                 && property(property(result, "serverInfo"), "name").toString()
                                        .isNotEmpty();
             } else if (id == 2) {
-                sawTools = property(property(response, "result"), "tools").size() == 10;
+                sawTools = property(property(response, "result"), "tools").size() == 15;
             } else if (id == 3) {
                 const auto envelope = envelopeOf(response);
                 sawTrack = property(envelope, "status").toString() == "applied_verified"

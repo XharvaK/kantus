@@ -20,6 +20,8 @@ namespace kantus {
 
 const juce::Identifier ProjectController::kTrackKindProp { "kantusTrackKind" };
 const juce::Identifier ProjectController::kBusNumberProp { "kantusBusNumber" };
+const juce::Identifier ProjectController::kTrackArmedProp { "kantusTrackArmed" };
+const juce::Identifier ProjectController::kTrackMonitoringProp { "kantusTrackMonitoring" };
 const juce::Identifier ProjectController::kTakeFoldersNode { "KANTUS_TAKE_FOLDERS" };
 const juce::Identifier ProjectController::kTakeFolderNode { "KANTUS_TAKE_FOLDER" };
 const juce::Identifier ProjectController::kFolderIdProp { "id" };
@@ -842,13 +844,18 @@ bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
         if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
             return instance->isRecordingEnabled(track.itemID);
     }
-    return false;
+
+    // Headless sessions have no input device instance, so the requested arm
+    // state is kept on the track for agents and self-tests to read back.
+    return static_cast<bool>(track.state.getProperty(kTrackArmedProp));
 }
 
 void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return;
+
+    track.state.setProperty(kTrackArmedProp, armed, &edit->getUndoManager());
 
     te::InputDeviceInstance* assigned = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
@@ -965,13 +972,16 @@ bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
         if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
             return instance->isLivePlayEnabled(track);
     }
-    return false;
+
+    return static_cast<bool>(track.state.getProperty(kTrackMonitoringProp));
 }
 
 void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitoring)
 {
     if (edit == nullptr || isAuxBusTrack(track))
         return;
+
+    track.state.setProperty(kTrackMonitoringProp, monitoring, &edit->getUndoManager());
 
     te::InputDeviceInstance* targetInstance = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
