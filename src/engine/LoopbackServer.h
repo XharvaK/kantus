@@ -119,6 +119,12 @@ private:
     bool originAllowed(const juce::String& originHeader) const;
     void emitPendingEvents();
 
+    /** Writes one SSE message to every client without holding clientLock, then drops the clients that failed. */
+    void broadcastSse(const juce::String& message);
+
+    /** Reads the transport, undo depth and project path into the cache. Message thread only. */
+    void captureSnapshot();
+
     /** Queues work for the message thread and waits at most timeoutMs for it. */
     LoopbackDispatch dispatchPending(const std::shared_ptr<PendingRequest>& pending,
                                      int timeoutMs,
@@ -141,11 +147,16 @@ private:
     juce::String lastClientName;
     std::unique_ptr<CommandService> commandService;
     std::unique_ptr<juce::ThreadPool> connectionPool;
-    std::vector<std::unique_ptr<SseClient>> sseClients;
+    std::vector<std::shared_ptr<SseClient>> sseClients;
     std::atomic<std::uint64_t> lastRevision { 0 };
     std::atomic<bool> lastPlaying { false };
     std::atomic<bool> lastRecording { false };
     std::atomic<int> cachedUndoDepth { 0 };
+    std::atomic<bool> cachedPlaying { false };
+    std::atomic<bool> cachedRecording { false };
+    std::atomic<bool> snapshotRefreshPending { false };
+    juce::SpinLock cachedProjectLock;
+    juce::String cachedProjectPath;
     std::shared_ptr<std::atomic<bool>> ownerAlive;
     juce::CriticalSection pendingLock;
     std::vector<std::shared_ptr<PendingRequest>> pendingRequests;

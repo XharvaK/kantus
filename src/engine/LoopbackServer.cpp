@@ -169,6 +169,14 @@ struct LoopbackServer::SseClient {
 };
 
 namespace {
+
+// An SSE client that cannot take one message within this window is treated as
+// stalled and dropped, so it can never hold up the accept loop.
+constexpr int kSseWriteReadyTimeoutMs = 20;
+
+// Transport and project state are re-read on the message thread at most this often.
+constexpr juce::uint32 kSnapshotIntervalMs = 50;
+
 juce::CriticalSection& eventQueueLock()
 {
     static juce::CriticalSection lock;
@@ -286,9 +294,11 @@ bool LoopbackServer::start()
 
     boundPort.store(listener.getBoundPort(), std::memory_order_release);
     commandService = std::make_unique<CommandService>(session);
+    captureSnapshot();
     lastRevision.store(session.getStateRevision(), std::memory_order_release);
-    lastPlaying.store(session.isPlaying(), std::memory_order_release);
-    lastRecording.store(session.isRecording(), std::memory_order_release);
+    lastPlaying.store(cachedPlaying.load(std::memory_order_acquire), std::memory_order_release);
+    lastRecording.store(cachedRecording.load(std::memory_order_acquire), std::memory_order_release);
+    snapshotRefreshPending.store(false, std::memory_order_release);
 
     if (! writeDiscoveryFile())
     {
@@ -351,6 +361,8 @@ void LoopbackServer::stop()
 
 void LoopbackServer::run()
 {
+    auto lastSnapshotRequestMs = juce::Time::getMillisecondCounter();
+
     while (! threadShouldExit())
     {
         if (listener.waitUntilReady(true, 50))
@@ -364,6 +376,26 @@ void LoopbackServer::run()
                 if (connectionPool != nullptr)
                     connectionPool->addJob([this, owned] { handleConnection(owned); });
             }
+        }
+
+        // The transport is only read on the message thread. This loop asks for at
+        // most one refresh at a time, and the refresh checks liveness before it
+        // touches this server, so a refresh queued before stop() stays inert.
+        const auto now = juce::Time::getMillisecondCounter();
+
+        if (now - lastSnapshotRequestMs >= kSnapshotIntervalMs
+            && ! snapshotRefreshPending.exchange(true, std::memory_order_acq_rel))
+        {
+            lastSnapshotRequestMs = now;
+            auto alive = ownerAlive;
+
+            juce::MessageManager::callAsync([this, alive] {
+                if (alive == nullptr || ! alive->load(std::memory_order_acquire))
+                    return;
+
+                captureSnapshot();
+                snapshotRefreshPending.store(false, std::memory_order_release);
+            });
         }
 
         emitPendingEvents();
@@ -912,7 +944,7 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
         connection->write(headers.toRawUTF8(), static_cast<int>(headers.getNumBytesAsUTF8()));
         {
             const juce::ScopedLock lock(clientLock);
-            sseClients.push_back(std::make_unique<SseClient>(connection));
+            sseClients.push_back(std::make_shared<SseClient>(connection));
         }
         return;
     }
@@ -1116,6 +1148,65 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
     writeJson(*connection, 404, envelope("rejected.not_found", "Unknown loopback route."));
 }
 
+void LoopbackServer::captureSnapshot()
+{
+    cachedPlaying.store(session.isPlaying(), std::memory_order_release);
+    cachedRecording.store(session.isRecording(), std::memory_order_release);
+    cachedUndoDepth.store(session.getEdit().getUndoManager().getUndoDescriptions().size(),
+                          std::memory_order_relaxed);
+
+    const auto projectFile = session.getSessionSafety().getProjectFile();
+    const auto projectPath = projectFile != juce::File{} ? projectFile.getFullPathName() : juce::String();
+
+    const juce::SpinLock::ScopedLockType lock(cachedProjectLock);
+    cachedProjectPath = projectPath;
+}
+
+void LoopbackServer::broadcastSse(const juce::String& message)
+{
+    const auto bytes = static_cast<int>(message.getNumBytesAsUTF8());
+    std::vector<std::shared_ptr<SseClient>> targets;
+
+    {
+        const juce::ScopedLock lock(clientLock);
+        targets = sseClients;
+    }
+
+    // No lock is held while writing, so a stalled client costs only its own slot.
+    std::vector<std::shared_ptr<SseClient>> dead;
+
+    for (const auto& client : targets)
+    {
+        if (client == nullptr || client->socket == nullptr)
+        {
+            dead.push_back(client);
+            continue;
+        }
+
+        if (client->socket->waitUntilReady(false, kSseWriteReadyTimeoutMs) != 1
+            || client->socket->write(message.toRawUTF8(), bytes) < bytes)
+            dead.push_back(client);
+    }
+
+    if (dead.empty())
+        return;
+
+    const juce::ScopedLock lock(clientLock);
+
+    for (const auto& client : dead)
+    {
+        const auto it = std::find(sseClients.begin(), sseClients.end(), client);
+
+        if (it == sseClients.end())
+            continue;
+
+        if (client != nullptr && client->socket != nullptr)
+            client->socket->close();
+
+        sseClients.erase(it);
+    }
+}
+
 void LoopbackServer::emitPendingEvents()
 {
     std::vector<std::pair<juce::String, juce::var>> pendingEvents;
@@ -1129,22 +1220,14 @@ void LoopbackServer::emitPendingEvents()
     {
         const auto message = "event: " + event.first + "\n"
                              + "data: " + juce::JSON::toString(event.second, true) + "\n\n";
-        const auto bytes = message.getNumBytesAsUTF8();
-        const juce::ScopedLock lock(clientLock);
-
-        for (int i = static_cast<int>(sseClients.size()); --i >= 0;)
-        {
-            auto& client = sseClients[static_cast<std::size_t>(i)];
-
-            if (client == nullptr || client->socket == nullptr
-                || client->socket->write(message.toRawUTF8(), static_cast<int>(bytes)) <= 0)
-                sseClients.erase(sseClients.begin() + i);
-        }
+        broadcastSse(message);
     }
 
+    // The revision is atomic. Playing, recording and the project path come from
+    // the snapshot that captureSnapshot stores on the message thread.
     const auto revision = session.getStateRevision();
-    const bool playing = session.isPlaying();
-    const bool recording = session.isRecording();
+    const bool playing = cachedPlaying.load(std::memory_order_acquire);
+    const bool recording = cachedRecording.load(std::memory_order_acquire);
     const auto previousRevision = lastRevision.exchange(revision, std::memory_order_acq_rel);
     const bool previousPlaying = lastPlaying.exchange(playing, std::memory_order_acq_rel);
     const bool previousRecording = lastRecording.exchange(recording, std::memory_order_acq_rel);
@@ -1160,25 +1243,20 @@ void LoopbackServer::emitPendingEvents()
     setProp(payload, "playing", playing);
     setProp(payload, "recording", recording);
 
-    const auto projectFile = session.getSessionSafety().getProjectFile();
+    juce::String projectPath;
 
-    if (projectFile != juce::File{})
-        setProp(payload, "projectPath", projectFile.getFullPathName());
+    {
+        const juce::SpinLock::ScopedLockType lock(cachedProjectLock);
+        projectPath = cachedProjectPath;
+    }
+
+    if (projectPath.isNotEmpty())
+        setProp(payload, "projectPath", projectPath);
 
     const auto eventName = revision != previousRevision ? "session.mutated" : "transport.changed";
     const auto message = "event: " + juce::String(eventName) + "\n"
                          + "data: " + juce::JSON::toString(payload, true) + "\n\n";
-    const auto bytes = message.getNumBytesAsUTF8();
-    const juce::ScopedLock lock(clientLock);
-
-    for (int i = static_cast<int>(sseClients.size()); --i >= 0;)
-    {
-        auto& client = sseClients[static_cast<std::size_t>(i)];
-
-        if (client == nullptr || client->socket == nullptr
-            || client->socket->write(message.toRawUTF8(), static_cast<int>(bytes)) <= 0)
-            sseClients.erase(sseClients.begin() + i);
-    }
+    broadcastSse(message);
 }
 
 std::optional<LoopbackServer::LiveDiscovery> LoopbackServer::readLiveDiscovery(
