@@ -376,9 +376,9 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
 
         // Rewriting a passage replaces its old points instead of leaving a zigzag of takes.
         for (int i = curve.getNumPoints(); --i >= 0;) {
-            const double beat = beatForPosition(edit, curve.getPointPosition(i));
+            const double pointBeat = beatForPosition(edit, curve.getPointPosition(i));
 
-            if (beat + 1.0e-6 >= startBeat && beat <= endBeat + 1.0e-6)
+            if (pointBeat + 1.0e-6 >= startBeat && pointBeat <= endBeat + 1.0e-6)
                 curve.removePoint(i, &undoManager());
         }
 
