@@ -104,6 +104,36 @@ double phase3FileSeconds(const juce::File& file)
 }
 
 // Reads the first `samples` mono samples of a file and returns their value range.
+// Mono 24 bit file of one constant value. A take head of 0.5 continues a ring whose post-punch blocks are 0.5.
+bool writePhase3ConstantWav(const juce::File& file, double seconds, double sampleRate, float value)
+{
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    auto fileStream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(sampleRate)
+                                .withNumChannels(1)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const int samples = static_cast<int>(std::lround(seconds * sampleRate));
+    juce::AudioBuffer<float> buffer(1, samples);
+
+    for (int i = 0; i < samples; ++i)
+        buffer.setSample(0, i, value);
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, samples);
+}
+
 juce::Range<float> phase3LeadingRange(const juce::File& file, int samples)
 {
     juce::AudioFormatManager formats;
@@ -718,7 +748,8 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
                 te::BeatPosition::fromBeats(4.0));
             const auto endTime = punchTime + te::TimeDuration::fromSeconds(1.0);
 
-            if (writePhase3Wav(takeFile, 1.0, 48000.0)) {
+            // The take head continues the post-punch ring blocks (0.5), so the seam matches the punch.
+            if (writePhase3ConstantWav(takeFile, 1.0, 48000.0, 0.5f)) {
                 auto clipPtr = punchAudio->insertWaveClip(
                     "Punch Take", takeFile, te::ClipPosition { { punchTime, endTime }, {} }, false);
 
@@ -730,9 +761,11 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
                 session.beginQuickPunchCapture(4.0);
 
                 for (int block = 0; block < 20; ++block)
-                    session.pushQuickPunchBlockForTest(4800, 0.25f);
+                    session.pushQuickPunchBlockForTest(4800, 0.5f);
 
                 session.endQuickPunchCapture();
+                if (clipPtr != nullptr)
+                    session.addQuickPunchPassClipForTest(*clipPtr);
                 const int clipsBefore = punchAudio->getClips().size();
                 const bool sourceOk = clipPtr != nullptr;
                 const double retainedSeconds = session.getQuickPunchCaptureInfo().retainedSeconds;
@@ -785,8 +818,9 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
                 te::BeatPosition::fromBeats(4.0));
             const auto endTime = punchTime + te::TimeDuration::fromSeconds(1.0);
 
-            if (writePhase3Wav(takeFile, 1.0, 48000.0)) {
-                longAudio->insertWaveClip(
+            // The take head continues the post-punch ring blocks (0.5).
+            if (writePhase3ConstantWav(takeFile, 1.0, 48000.0, 0.5f)) {
+                auto longClip = longAudio->insertWaveClip(
                     "Long Punch Take", takeFile, te::ClipPosition { { punchTime, endTime }, {} }, false);
 
                 session.resetQuickPunchCapture();
@@ -803,6 +837,8 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
 
                 session.endQuickPunchCapture();
                 const auto afterPunch = session.getQuickPunchCaptureInfo();
+                if (longClip != nullptr)
+                    session.addQuickPunchPassClipForTest(*longClip);
                 const bool merged = session.applyQuickPunchPreRoll();
 
                 auto* mergedClip = longAudio->getClips().isEmpty() ? nullptr : longAudio->getClips().getLast();

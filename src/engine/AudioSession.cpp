@@ -2355,6 +2355,20 @@ bool AudioSession::applyQuickPunchPreRoll()
     return true;
 }
 
+std::optional<std::int64_t> AudioSession::findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
+                                                             std::int64_t ringWindowStart,
+                                                             std::int64_t expectedSeam,
+                                                             const juce::AudioBuffer<float>& takeHead)
+{
+    juce::ignoreUnused(ringWindow, ringWindowStart, expectedSeam, takeHead);
+    return std::nullopt;
+}
+
+void AudioSession::addQuickPunchPassClipForTest(te::Clip& clip)
+{
+    juce::ignoreUnused(clip);
+}
+
 void AudioSession::resetQuickPunchCapture()
 {
     thawQuickPunchRing();

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -272,6 +273,15 @@ public:
 
     /** Prepends the retained pre-punch audio to the take just recorded. */
     bool applyQuickPunchPreRoll();
+
+    /** Finds the ring index where take sample 0 sits. Red stub: not implemented yet. */
+    static std::optional<std::int64_t> findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
+                                                          std::int64_t ringWindowStart,
+                                                          std::int64_t expectedSeam,
+                                                          const juce::AudioBuffer<float>& takeHead);
+
+    /** Headless hook: adds a clip to the Quick Punch pass. Red stub: not implemented yet. */
+    void addQuickPunchPassClipForTest(te::Clip& clip);
 
     /** Headless hook: pushes one synthetic input block while playback rolls. */
     void pushQuickPunchBlockForTest(int numSamples, float value);
