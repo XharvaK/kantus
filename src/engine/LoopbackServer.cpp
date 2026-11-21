@@ -24,11 +24,49 @@
   #define WIN32_LEAN_AND_MEAN
  #endif
  #include <windows.h>
+ #include <bcrypt.h>
 #endif
 
 namespace kantus {
 
 namespace {
+
+juce::String fallbackToken()
+{
+    juce::Random random(static_cast<juce::int64>(juce::Time::currentTimeMillis())
+                        ^ static_cast<juce::int64>(juce::Time::getHighResolutionTicks()));
+    juce::String token;
+
+    for (int i = 0; i < 4; ++i)
+        token += juce::String::toHexString(random.nextInt64()).paddedLeft('0', 16);
+
+    return token;
+}
+
+/** 256 bits from the OS CSPRNG, never juce::Random for a bearer token. */
+juce::String generateToken()
+{
+    unsigned char bytes[32] {};
+
+   #if JUCE_WINDOWS
+    if (BCryptGenRandom(nullptr, bytes, static_cast<ULONG>(sizeof(bytes)),
+                        BCRYPT_USE_SYSTEM_PREFERRED_RNG)
+        != 0)
+        return fallbackToken();
+   #else
+    auto& random = juce::Random::getSystemRandom();
+
+    for (auto& byte : bytes)
+        byte = static_cast<unsigned char>(random.nextInt(256));
+   #endif
+
+    juce::String token;
+
+    for (const auto byte : bytes)
+        token += juce::String::toHexString(static_cast<int>(byte)).paddedLeft('0', 2);
+
+    return token;
+}
 
 juce::var makeObject()
 {
@@ -117,6 +155,7 @@ struct HttpRequest {
 struct LoopbackServer::PendingRequest {
     std::function<void()> work;
     juce::WaitableEvent done { false };
+    juce::WaitableEvent abort { false };
 };
 
 struct LoopbackServer::SseClient {
@@ -148,13 +187,10 @@ LoopbackServer::LoopbackServer(AudioSession& sessionToServe,
     : juce::Thread("Kantus Loopback"),
       session(sessionToServe),
       runDirOverride(std::move(runDirOverrideIn)),
-      writeGrant(grantWriteByDefault)
+      writeGrant(grantWriteByDefault),
+      ownerAlive(std::make_shared<std::atomic<bool>>(true))
 {
-    juce::Random& random = juce::Random::getSystemRandom();
-
-    for (int i = 0; i < 4; ++i)
-        token += juce::String::toHexString(static_cast<juce::int64>(random.nextInt64()))
-                     .paddedLeft('0', 16);
+    token = generateToken();
 }
 
 LoopbackServer::~LoopbackServer()
@@ -255,6 +291,21 @@ void LoopbackServer::stop()
 {
     shuttingDown.store(true, std::memory_order_release);
 
+    if (ownerAlive != nullptr)
+        ownerAlive->store(false, std::memory_order_release);
+
+    // Wake any socket thread parked on a message-thread reply. It must never
+    // wait for a reply that can no longer be delivered.
+    {
+        const juce::ScopedLock lock(pendingLock);
+
+        for (auto& pending : pendingRequests)
+            if (pending != nullptr)
+                pending->abort.signal();
+
+        pendingRequests.clear();
+    }
+
     if (isThreadRunning())
         signalThreadShouldExit();
 
@@ -263,14 +314,16 @@ void LoopbackServer::stop()
     if (isThreadRunning())
         stopThread(3000);
 
-    for (auto& client : sseClients)
-        if (client != nullptr && client->socket != nullptr)
-            client->socket->close();
-
     {
         const juce::ScopedLock lock(clientLock);
+
+        for (auto& client : sseClients)
+            if (client != nullptr && client->socket != nullptr)
+                client->socket->close();
+
         sseClients.clear();
     }
+
     unpublishDiscoveryFile();
     commandService.reset();
     boundPort.store(0, std::memory_order_release);
@@ -343,6 +396,52 @@ void LoopbackServer::unpublishDiscoveryFile()
         discoveryFile.deleteFile();
 }
 
+bool LoopbackServer::dispatchPending(const std::shared_ptr<PendingRequest>& pending)
+{
+    if (pending == nullptr)
+        return false;
+
+    {
+        const juce::ScopedLock lock(pendingLock);
+
+        if (shuttingDown.load(std::memory_order_acquire))
+            return false;
+
+        pendingRequests.push_back(pending);
+    }
+
+    auto alive = ownerAlive;
+
+    // The callback owns only shared state: it never dereferences this after
+    // shutdown, so a late message-thread callback cannot use a dead server.
+    juce::MessageManager::callAsync([pending, alive] {
+        if (alive != nullptr && alive->load(std::memory_order_acquire))
+            pending->work();
+
+        pending->done.signal();
+    });
+
+    bool answered = false;
+
+    while (! (answered = pending->done.wait(25))) {
+        if (pending->abort.wait(0))
+            break;
+
+        if (alive != nullptr && ! alive->load(std::memory_order_acquire))
+            break;
+    }
+
+    {
+        const juce::ScopedLock lock(pendingLock);
+        const auto it = std::find(pendingRequests.begin(), pendingRequests.end(), pending);
+
+        if (it != pendingRequests.end())
+            pendingRequests.erase(it);
+    }
+
+    return answered;
+}
+
 bool LoopbackServer::authorised(const juce::String& authorizationHeader) const
 {
     const auto prefix = juce::String("Bearer ");
@@ -355,11 +454,25 @@ bool LoopbackServer::authorised(const juce::String& authorizationHeader) const
 
 bool LoopbackServer::originAllowed(const juce::String& originHeader) const
 {
-    if (originHeader.trim().isEmpty())
+    const auto origin = originHeader.trim();
+
+    if (origin.isEmpty())
         return true;
 
-    return originHeader.startsWithIgnoreCase("http://127.0.0.1")
-           || originHeader.startsWithIgnoreCase("http://localhost");
+    const auto matchesHost = [&origin](const juce::String& prefix) {
+        if (! origin.startsWithIgnoreCase(prefix))
+            return false;
+
+        if (origin.length() == prefix.length())
+            return true;
+
+        // Reject http://localhost.evil.com while accepting localhost:4321 and
+        // localhost/path.
+        const auto next = origin[prefix.length()];
+        return next == ':' || next == '/';
+    };
+
+    return matchesHost("http://127.0.0.1") || matchesHost("http://localhost");
 }
 
 bool LoopbackServer::isProcessAlive(int pid)
@@ -429,15 +542,20 @@ std::optional<juce::File> LoopbackServer::findLiveInstance(const juce::File& run
 
 namespace {
 
+constexpr int kMaxHeaderBytes = 64 * 1024;
+constexpr int kMaxBodyBytes = 4 * 1024 * 1024;
+
 bool readHttpRequest(juce::StreamingSocket& socket,
                      HttpRequest& request,
-                     juce::String& error)
+                     juce::String& error,
+                     int& statusCode)
 {
     juce::MemoryOutputStream received;
     const auto deadline = juce::Time::getMillisecondCounter() + 5000;
     bool headersDone = false;
     int headerBytes = 0;
     int contentLength = 0;
+    statusCode = 400;
 
     while (juce::Time::getMillisecondCounter() < deadline)
     {
@@ -451,60 +569,85 @@ bool readHttpRequest(juce::StreamingSocket& socket,
             break;
 
         received.write(buffer, static_cast<std::size_t>(bytes));
-        const auto text = juce::String::fromUTF8(
-            static_cast<const char*>(received.getData()),
-            static_cast<int>(received.getDataSize()));
 
-        const auto endOfHeaders = text.indexOf("\r\n\r\n");
+        const auto* raw = static_cast<const char*>(received.getData());
+        const int rawSize = static_cast<int>(received.getDataSize());
 
-        if (endOfHeaders >= 0 && ! headersDone)
+        if (! headersDone)
         {
-            headersDone = true;
-            headerBytes = endOfHeaders + 4;
-            const auto headerText = text.substring(0, endOfHeaders);
-            juce::StringArray lines;
-            lines.addLines(headerText);
-
-            if (! lines.isEmpty())
+            if (rawSize > kMaxHeaderBytes)
             {
-                juce::StringArray parts;
-                parts.addTokens(lines[0], " \t", "");
-                request.method = parts.size() > 0 ? parts[0] : juce::String();
-                request.path = parts.size() > 1 ? parts[1] : juce::String();
+                error = "request headers too large";
+                return false;
             }
 
-            for (int i = 1; i < lines.size(); ++i)
+            for (int i = 0; i + 3 < rawSize; ++i)
             {
-                const int colon = lines[i].indexOfChar(':');
-
-                if (colon <= 0)
-                    continue;
-
-                request.headers.emplace(lines[i].substring(0, colon).trim(),
-                                        lines[i].substring(colon + 1).trim());
+                if (raw[i] == '\r' && raw[i + 1] == '\n' && raw[i + 2] == '\r'
+                    && raw[i + 3] == '\n')
+                {
+                    headersDone = true;
+                    headerBytes = i + 4;
+                    break;
+                }
             }
 
-            contentLength = 0;
+            if (headersDone)
+            {
+                const auto headerText = juce::String::fromUTF8(raw, headerBytes - 4);
+                juce::StringArray lines;
+                lines.addLines(headerText);
 
-            for (const auto& entry : request.headers)
-                if (entry.first.equalsIgnoreCase("Content-Length"))
-                    contentLength = juce::jmax(0, entry.second.getIntValue());
+                if (! lines.isEmpty())
+                {
+                    juce::StringArray parts;
+                    parts.addTokens(lines[0], " \t", "");
+                    request.method = parts.size() > 0 ? parts[0] : juce::String();
+                    request.path = parts.size() > 1 ? parts[1] : juce::String();
+                }
+
+                for (int i = 1; i < lines.size(); ++i)
+                {
+                    const int colon = lines[i].indexOfChar(':');
+
+                    if (colon <= 0)
+                        continue;
+
+                    request.headers.emplace(lines[i].substring(0, colon).trim(),
+                                            lines[i].substring(colon + 1).trim());
+                }
+
+                contentLength = 0;
+
+                for (const auto& entry : request.headers)
+                    if (entry.first.equalsIgnoreCase("Content-Length"))
+                        contentLength = juce::jmax(0, entry.second.getIntValue());
+
+                if (contentLength > kMaxBodyBytes)
+                {
+                    statusCode = 413;
+                    error = "body too large";
+                    return false;
+                }
+            }
         }
 
         if (headersDone)
         {
-            const int bodyBytes = static_cast<int>(received.getDataSize()) - headerBytes;
+            const int bodyBytes = rawSize - headerBytes;
+
+            if (bodyBytes > kMaxBodyBytes)
+            {
+                statusCode = 413;
+                error = "body too large";
+                return false;
+            }
 
             if (bodyBytes >= contentLength)
             {
-                request.body = text.substring(headerBytes, headerBytes + contentLength);
+                // Body offsets are bytes, so UTF-8 JSON survives intact.
+                request.body = juce::String::fromUTF8(raw + headerBytes, contentLength);
                 return true;
-            }
-
-            if (contentLength > 4 * 1024 * 1024)
-            {
-                error = "body too large";
-                return false;
             }
         }
     }
@@ -554,10 +697,13 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
 
     HttpRequest request;
     juce::String error;
+    int statusCode = 400;
 
-    if (! readHttpRequest(*connection, request, error))
+    if (! readHttpRequest(*connection, request, error, statusCode))
     {
-        writeJson(*connection, 400, envelope("rejected.bad_request", error));
+        writeJson(*connection, statusCode,
+                  envelope(statusCode == 413 ? "rejected.too_large" : "rejected.bad_request",
+                           error));
         return;
     }
 
@@ -623,8 +769,11 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             session.panicSilence();
         };
 
-        juce::MessageManager::callAsync([pending] { pending->work(); pending->done.signal(); });
-        pending->done.wait(5000);
+        if (! dispatchPending(pending))
+        {
+            writeJson(*connection, 503, envelope("rejected.busy", "The message thread did not answer."));
+            return;
+        }
 
         auto body = makeObject();
         setProp(body, "stopped", true);
@@ -675,7 +824,7 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             return;
         }
 
-        const auto args = hasProp(body, "args") ? getProp(body, "args") : makeObject();
+        juce::var args = hasProp(body, "args") ? getProp(body, "args") : makeObject();
         const auto requestId = getProp(body, "requestId").toString();
         const bool dryRun = static_cast<bool>(getProp(body, "dryRun"));
         const bool confirmed = static_cast<bool>(getProp(body, "confirm"));
@@ -716,9 +865,7 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
                                   std::memory_order_relaxed);
         };
 
-        juce::MessageManager::callAsync([pending] { pending->work(); pending->done.signal(); });
-
-        if (! pending->done.wait(15000))
+        if (! dispatchPending(pending))
         {
             writeJson(*connection, 503, envelope("rejected.busy", "The message thread did not answer."));
             return;
@@ -746,9 +893,7 @@ void LoopbackServer::handleConnection(std::unique_ptr<juce::StreamingSocket> con
             outcome->response = processLine(line, session, ! hasWriteGrant());
         };
 
-        juce::MessageManager::callAsync([pending] { pending->work(); pending->done.signal(); });
-
-        if (! pending->done.wait(15000))
+        if (! dispatchPending(pending))
         {
             writeJson(*connection, 503, envelope("rejected.busy", "The message thread did not answer."));
             return;

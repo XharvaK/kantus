@@ -61,9 +61,14 @@ public:
     float getDimGainDb() const noexcept { return dimGainDb.load(std::memory_order_relaxed); }
     void setDimGainDb(float db) noexcept { dimGainDb.store(juce::jlimit(-60.0f, 0.0f, db), std::memory_order_relaxed); }
 
+    /** Trim in dB including live automation, plus the runtime Dim Solo gain. */
     float getEffectiveGainDb() const noexcept
     {
-        return trimDbAtomic.load(std::memory_order_relaxed) + dimGainDb.load(std::memory_order_relaxed);
+        const float trim = trimParam != nullptr
+                               ? trimParam->getCurrentValue()
+                               : trimDbAtomic.load(std::memory_order_relaxed);
+
+        return trim + dimGainDb.load(std::memory_order_relaxed);
     }
 
     te::AutomatableParameter::Ptr trimParam;

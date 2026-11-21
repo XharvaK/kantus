@@ -4,6 +4,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/AutomationController.h"
 #include "engine/CycleController.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
@@ -12,6 +13,7 @@
 #include "engine/RecordController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "engine/UndoScope.h"
 #include "engine/SessionSafety.h"
 
 #include <algorithm>
@@ -926,8 +928,10 @@ void AudioSession::togglePlay()
     auto& transport = edit->getTransport();
     if (transport.isPlaying())
         transport.stop(false, false);
-    else
+    else {
+        AutomationController::syncAllRegionProjection(*edit);
         transport.play(false);
+    }
 
     updateQuickPunchRollingState();
 }
@@ -946,6 +950,10 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
         transport.stop(false, false);
     else
         transport.stopRecording(false);
+
+    // The take now exists: merge the pre-punch ring into it while playback is
+    // still parked, so the user hears the run-up to the punch.
+    applyQuickPunchPreRoll();
 
     if (wasLooping && projectController != nullptr) {
         for (auto* track : te::getAudioTracks(*edit)) {
@@ -1047,6 +1055,7 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     // One record pass is one undo transaction that starts before the engine
     // inserts the recorded clip and ends after the take ingestion path.
     RecordController::beginRecordPass(*edit);
+    AutomationController::syncAllRegionProjection(*edit);
 
     const auto positionBeat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     const auto countIn = RecordController::getCountInMode(*edit);
@@ -1074,6 +1083,10 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 {
     if (edit == nullptr)
         return;
+
+    // A normal record pass must never inherit a stale punch pre-roll.
+    if (! quickPunch)
+        quickPunchPassArmed = false;
 
     auto& transport = edit->getTransport();
     const auto punch = PunchController::getSettings(*edit);
@@ -1166,6 +1179,7 @@ void AudioSession::timerCallback()
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
         transport.stopRecording(false);
         endQuickPunchCapture();
+        applyQuickPunchPreRoll();
         punchGateActive = false;
         stopTimer();
     }
@@ -1619,7 +1633,7 @@ void AudioSession::appendQuickPunchInputBlock(const float* const* channels,
     const juce::SpinLock::ScopedLockType lock(quickPunchLock);
 
     if (quickPunchRing[0].empty())
-        prepareQuickPunchRing();
+        return;
 
     writeQuickPunchBlock(channels, numChannels, numSamples);
 }
@@ -1656,10 +1670,11 @@ void AudioSession::writeQuickPunchBlock(const float* const* channels,
 
 void AudioSession::prepareQuickPunchRing()
 {
-    const auto capacity = static_cast<std::size_t>(kQuickPunchSampleRate * kQuickPunchMaxSeconds);
+    const auto capacity = static_cast<std::size_t>(std::lround(
+        quickPunchSampleRate * kQuickPunchMaxSeconds));
 
     for (auto& ring : quickPunchRing) {
-        ring.assign(capacity, 0.0f);
+        ring.assign(std::max<std::size_t>(1, capacity), 0.0f);
     }
 
     quickPunchRingWriteIndex = 0;
@@ -1667,6 +1682,10 @@ void AudioSession::prepareQuickPunchRing()
     quickPunchCapturedSamples = 0;
     quickPunchRetainedSeconds = 0.0;
     quickPunchCaptureActive = false;
+    quickPunchPreRollEndIndex = 0;
+    quickPunchPreRollSamples = 0;
+    quickPunchPreRollApplied = false;
+    quickPunchPassArmed = false;
 }
 
 void AudioSession::prepareRetrospectiveRing()
@@ -1685,14 +1704,14 @@ void AudioSession::appendRetrospectiveAudioBlock(const float* const* channels,
                                                  int numChannels,
                                                  int numSamples)
 {
-    if (channels == nullptr || numSamples <= 0
-        || ! quickPunchPlaybackActive.load(std::memory_order_relaxed))
+    if (channels == nullptr || numSamples <= 0)
         return;
 
     const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
 
+    // Never allocate on the audio thread; the device start prepares the ring.
     if (retrospectiveRing[0].empty())
-        prepareRetrospectiveRing();
+        return;
 
     writeRetrospectiveBlock(channels, numChannels, numSamples);
 }
@@ -1726,9 +1745,6 @@ void AudioSession::writeRetrospectiveBlock(const float* const* channels,
 
 void AudioSession::appendRetrospectiveMidi(const juce::MidiMessage& message)
 {
-    if (! quickPunchPlaybackActive.load(std::memory_order_relaxed))
-        return;
-
     RetrospectiveMidiEvent event;
     event.seconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;
 
@@ -1833,10 +1849,18 @@ void AudioSession::pushRetrospectiveMidiForTest(int pitch, int velocity, bool no
     retrospectiveMidi.push_back(event);
 }
 
-void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice*)
+void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-    prepareQuickPunchRing();
+    const auto rate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
+    quickPunchSampleRate = (std::isfinite(rate) && rate >= 8000.0) ? rate : kQuickPunchSampleRate;
+    retrospectiveSampleRate = quickPunchSampleRate;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+        prepareQuickPunchRing();
+    }
+
+    clearRetrospectiveCapture();
 }
 
 void AudioSession::audioDeviceStopped()
@@ -1861,13 +1885,16 @@ void AudioSession::audioDeviceIOCallbackWithContext(
                           static_cast<std::size_t>(numSamples) * sizeof(float));
     }
 
-    if (inputChannelData == nullptr
-        || ! quickPunchPlaybackActive.load(std::memory_order_acquire))
+    if (inputChannelData == nullptr)
         return;
 
+    // The retrospective ring runs whenever the device delivers input, even
+    // with the transport stopped, so Record > Capture Last Take can recover
+    // the last minute at any time.
     appendRetrospectiveAudioBlock(inputChannelData, numInputChannels, numSamples);
 
-    if (! quickPunchRollingArmed.load(std::memory_order_acquire))
+    if (! quickPunchRollingArmed.load(std::memory_order_acquire)
+        || ! quickPunchPlaybackActive.load(std::memory_order_acquire))
         return;
 
     const juce::SpinLock::ScopedLockType lock(quickPunchLock);
@@ -1905,10 +1932,14 @@ void AudioSession::beginQuickPunchCapture(double punchInBeat)
     const juce::SpinLock::ScopedLockType lock(quickPunchLock);
     const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
     const auto available = juce::jmin(quickPunchRingTotalSamples, capacity);
-    quickPunchRetainedSeconds = static_cast<double>(available) / kQuickPunchSampleRate;
+    quickPunchRetainedSeconds = static_cast<double>(available) / quickPunchSampleRate;
     quickPunchPunchInBeat = std::max(0.0, punchInBeat);
     quickPunchCapturedSamples = 0;
     quickPunchCaptureActive = true;
+    quickPunchPreRollEndIndex = quickPunchRingWriteIndex;
+    quickPunchPreRollSamples = available;
+    quickPunchPreRollApplied = false;
+    quickPunchPassArmed = true;
 
     const auto punchTime = edit->tempoSequence.toTime(
         te::BeatPosition::fromBeats(quickPunchPunchInBeat));
@@ -1923,19 +1954,198 @@ void AudioSession::endQuickPunchCapture()
     quickPunchCaptureActive = false;
 }
 
+bool AudioSession::applyQuickPunchPreRoll()
+{
+    if (edit == nullptr || projectController == nullptr || quickPunchPreRollApplied
+        || ! quickPunchPassArmed)
+        return false;
+
+    // Consume the pass even if the merge fails, so stale ring audio can never
+    // be attached to a later, unrelated take.
+    quickPunchPassArmed = false;
+
+    if (quickPunchRetainedSeconds <= 0.05 || quickPunchPreRollSamples <= 0)
+        return false;
+
+    // Find the take that was just recorded: a single-take wave clip on an
+    // armed track starting at the punch point.
+    te::WaveAudioClip* recorded = nullptr;
+    te::AudioTrack* owner = nullptr;
+    const double punchBeat = quickPunchPunchInBeat;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr || ! projectController->isTrackArmed(*track))
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
+
+            if (wave == nullptr || wave->getTakes().size() > 1)
+                continue;
+
+            const double startBeat = edit->tempoSequence.toBeats(
+                wave->getPosition().getStart()).inBeats();
+
+            if (std::abs(startBeat - punchBeat) <= 0.25) {
+                recorded = wave;
+                owner = track;
+                break;
+            }
+        }
+
+        if (recorded != nullptr)
+            break;
+    }
+
+    if (recorded == nullptr)
+        return false;
+
+    const auto sourceFile = recorded->getOriginalFile();
+
+    if (! sourceFile.existsAsFile())
+        return false;
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(sourceFile));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return false;
+
+    const int sourceChannels = juce::jlimit(1, 2, static_cast<int>(reader->numChannels));
+    const int sourceSamples = static_cast<int>(reader->lengthInSamples);
+    juce::AudioBuffer<float> take(sourceChannels, sourceSamples);
+
+    if (! reader->read(&take, 0, sourceSamples, 0, true, true))
+        return false;
+
+    juce::AudioBuffer<float> preRoll;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+        const auto capacity = static_cast<juce::int64>(quickPunchRing[0].size());
+
+        if (capacity <= 0)
+            return false;
+
+        const auto writtenAfterPunch = juce::jmin(quickPunchCapturedSamples, capacity);
+        const auto available = juce::jmin(quickPunchPreRollSamples, capacity - writtenAfterPunch);
+
+        if (available <= 0)
+            return false;
+
+        const auto start = (quickPunchPreRollEndIndex - available + capacity * 2) % capacity;
+        preRoll.setSize(2, static_cast<int>(available));
+
+        for (int channel = 0; channel < 2; ++channel)
+            for (juce::int64 sample = 0; sample < available; ++sample) {
+                const auto index = (start + sample) % capacity;
+                preRoll.setSample(channel, static_cast<int>(sample),
+                                  quickPunchRing[static_cast<std::size_t>(channel)]
+                                               [static_cast<std::size_t>(index)]);
+            }
+    }
+
+    const double sourceRate = reader->sampleRate > 8000.0 ? reader->sampleRate : 48000.0;
+    const double ringRate = quickPunchSampleRate > 8000.0 ? quickPunchSampleRate : sourceRate;
+    const int preRollOut = static_cast<int>(std::llround(
+        static_cast<double>(preRoll.getNumSamples()) * sourceRate / ringRate));
+
+    if (preRollOut <= 0)
+        return false;
+
+    juce::AudioBuffer<float> merged(sourceChannels, preRollOut + sourceSamples);
+
+    for (int channel = 0; channel < sourceChannels; ++channel) {
+        auto* destination = merged.getWritePointer(channel);
+
+        for (int sample = 0; sample < preRollOut; ++sample) {
+            const double sourcePos = static_cast<double>(sample) * ringRate / sourceRate;
+            const int i0 = juce::jlimit(0, preRoll.getNumSamples() - 1,
+                                        static_cast<int>(sourcePos));
+            const int i1 = juce::jmin(preRoll.getNumSamples() - 1, i0 + 1);
+            const double frac = sourcePos - static_cast<double>(i0);
+            const float a = sourceChannels == 1
+                                ? 0.5f * (preRoll.getSample(0, i0) + preRoll.getSample(1, i0))
+                                : preRoll.getSample(channel, i0);
+            const float b = sourceChannels == 1
+                                ? 0.5f * (preRoll.getSample(0, i1) + preRoll.getSample(1, i1))
+                                : preRoll.getSample(channel, i1);
+            destination[sample] = static_cast<float>(a + (b - a) * frac);
+        }
+
+        merged.copyFrom(channel, preRollOut, take, channel, 0, sourceSamples);
+    }
+
+    const auto mergedFile = sourceFile.getParentDirectory().getChildFile(
+        "qp_" + juce::String(juce::Time::currentTimeMillis()) + ".wav");
+    mergedFile.deleteFile();
+    juce::WavAudioFormat wav;
+    auto fileStream = std::make_unique<juce::FileOutputStream>(mergedFile);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(sourceRate)
+                                .withNumChannels(sourceChannels)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const bool written = writer->writeFromAudioSampleBuffer(merged, 0, merged.getNumSamples());
+    writer.reset();
+
+    if (! written) {
+        mergedFile.deleteFile();
+        return false;
+    }
+
+    const auto oldStart = recorded->getPosition().getStart();
+    const auto oldEnd = recorded->getPosition().getEnd();
+    const double preRollSeconds = static_cast<double>(preRollOut) / sourceRate;
+    const auto newStart = te::TimePosition::fromSeconds(
+        std::max(0.0, oldStart.inSeconds() - preRollSeconds));
+    const auto clipName = recorded->getName();
+
+    undo::beginTransaction(*edit, "Apply Quick Punch Pre-Roll");
+    auto inserted = owner->insertWaveClip(
+        clipName, mergedFile, te::ClipPosition { { newStart, oldEnd }, {} }, false);
+
+    if (inserted == nullptr) {
+        mergedFile.deleteFile();
+        return false;
+    }
+
+    recorded->removeFromParent();
+    inserted->setName(clipName);
+    quickPunchPreRollApplied = true;
+    return true;
+}
+
 void AudioSession::resetQuickPunchCapture()
 {
-    const juce::SpinLock::ScopedLockType lock(quickPunchLock);
-    quickPunchRingWriteIndex = 0;
-    quickPunchRingTotalSamples = 0;
-    quickPunchCaptureActive = false;
-    quickPunchRetainedSeconds = 0.0;
-    quickPunchCaptureStartBeat = 0.0;
-    quickPunchPunchInBeat = 0.0;
-    quickPunchCapturedSamples = 0;
-
-    for (auto& ring : quickPunchRing)
-        std::fill(ring.begin(), ring.end(), 0.0f);
+    {
+        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+        quickPunchRingWriteIndex = 0;
+        quickPunchRingTotalSamples = 0;
+        quickPunchCaptureActive = false;
+        quickPunchRetainedSeconds = 0.0;
+        quickPunchCaptureStartBeat = 0.0;
+        quickPunchPunchInBeat = 0.0;
+        quickPunchCapturedSamples = 0;
+        quickPunchPreRollEndIndex = 0;
+        quickPunchPreRollSamples = 0;
+        quickPunchPreRollApplied = false;
+        quickPunchPassArmed = false;
+    }
+    // Stale samples are unreachable because the reader is bounded by
+    // quickPunchRingTotalSamples, so there is nothing to zero under the lock.
 }
 
 AudioSession::QuickPunchCaptureInfo AudioSession::getQuickPunchCaptureInfo() const
@@ -1944,7 +2154,7 @@ AudioSession::QuickPunchCaptureInfo AudioSession::getQuickPunchCaptureInfo() con
     QuickPunchCaptureInfo info;
     info.enabled = edit != nullptr && PunchController::getAllowQuickPunchIn(*edit);
     info.captureActive = quickPunchCaptureActive;
-    info.sampleRate = kQuickPunchSampleRate;
+    info.sampleRate = quickPunchSampleRate;
     info.retainedSeconds = quickPunchRetainedSeconds;
     info.captureStartBeat = quickPunchCaptureStartBeat;
     info.punchInBeat = quickPunchPunchInBeat;
@@ -1962,6 +2172,13 @@ void AudioSession::pushQuickPunchBlockForTest(int numSamples, float value)
 
     for (auto& channel : block)
         channel.assign(static_cast<std::size_t>(numSamples), value);
+
+    {
+        const juce::SpinLock::ScopedLockType lock(quickPunchLock);
+
+        if (quickPunchRing[0].empty())
+            prepareQuickPunchRing();
+    }
 
     const float* pointers[kQuickPunchChannels] { block[0].data(), block[1].data() };
     appendQuickPunchInputBlock(pointers, kQuickPunchChannels, numSamples);

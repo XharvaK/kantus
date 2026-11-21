@@ -404,7 +404,7 @@ target_link_libraries(Kantus
 
 if(WIN32)
     # Inbox Windows Media Foundation AAC encoder for M4A delivery (F-N16).
-    target_link_libraries(Kantus PRIVATE mfplat mfreadwrite mfuuid ole32)
+    target_link_libraries(Kantus PRIVATE mfplat mfreadwrite mfuuid ole32 bcrypt)
 endif()
 
 # Linux builds of Tracktion's 16 byte atomics need libatomic; Windows does not.

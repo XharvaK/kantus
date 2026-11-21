@@ -302,7 +302,15 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                 const bool stored = AutomationController::setRegionPoints(*clip, "pan", points,
                                                                          "Set Region Automation");
                 const auto storedPoints = AutomationController::getRegionPoints(*clip, "pan");
-                const bool storedOk = stored && storedPoints.size() == 3;
+                const double regionStartBeat = beatOf(edit, clip->getPosition().getStart());
+                const bool projectedOk = pan->getCurve().getNumPoints() > 0
+                                         && AutomationController::isRegionProjectionPoint(
+                                                pan->getCurve(), 0)
+                                         && automation.getPoints(*pan).empty()
+                                         && nearly(automation.valueAt(*pan,
+                                                                      regionStartBeat + 2.0),
+                                                   0.6f, 0.05f);
+                const bool storedOk = stored && storedPoints.size() == 3 && projectedOk;
 
                 const double originalStart = clip->getPosition().getStart().inSeconds();
                 const auto moveTo = clip->getPosition().getStart()
@@ -396,6 +404,61 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase4_4D_StaticTrimDoesNotShadowVolumeAutomation", ok);
     }
 
+    // 4D. The Trim ramp reaches its target in milliseconds, and the effective
+    // gain follows live automation rather than the last ValueTree write.
+    {
+        bool rampOk = false;
+        bool automationOk = false;
+
+        if (auto* track = ensureTrack(session, 0)) {
+            controller.setTrackTrimDb(*track, 0.0f);
+            auto* trim = TrimPlugin::findOnTrack(*track);
+
+            if (trim != nullptr && trim->trimParam != nullptr) {
+                trim->setTrimDb(0.0f, &edit.getUndoManager());
+                constexpr int blockSize = 480;
+                juce::AudioBuffer<float> buffer(2, blockSize);
+                te::MidiMessageArray midi;
+                const te::TimeRange editRange(te::TimePosition::fromSeconds(0.0),
+                                              te::TimePosition::fromSeconds(10.0));
+                auto renderBlock = [&] {
+                    for (int channel = 0; channel < 2; ++channel)
+                        for (int sample = 0; sample < blockSize; ++sample)
+                            buffer.setSample(channel, sample, 1.0f);
+
+                    te::PluginRenderContext context(&buffer, 0, blockSize, &midi, 0.0,
+                                                    editRange, true, false, false, false);
+                    trim->applyToBuffer(context);
+                };
+
+                renderBlock();
+                trim->setTrimDb(-12.0f, &edit.getUndoManager());
+                float last = 0.0f;
+
+                for (int block = 0; block < 20; ++block) {
+                    renderBlock();
+                    last = buffer.getSample(0, blockSize - 1);
+                }
+
+                const float expected = juce::Decibels::decibelsToGain(-12.0f);
+                rampOk = std::abs(last - expected) < 0.01f;
+
+                const float target = -6.0f;
+                auto& curve = trim->trimParam->getCurve();
+                curve.addPoint(te::EditPosition(te::BeatPosition::fromBeats(0.0)), target,
+                               0.0f, &edit.getUndoManager());
+                trim->trimParam->updateToFollowCurve(
+                    edit.tempoSequence.toTime(te::BeatPosition::fromBeats(1.0)));
+                automationOk = nearly(trim->getEffectiveGainDb(), -6.0f, 0.01f);
+                curve.clear(&edit.getUndoManager());
+                controller.setTrackTrimDb(*track, 0.0f);
+            }
+        }
+
+        check("Phase4_4D_TrimRampSettlesInMillisecondsAndFollowsAutomation",
+              rampOk && automationOk);
+    }
+
     // 4D. Dim Solo attenuates other tracks through Trim instead of hard muting.
     {
         auto* first = ensureTrack(session, 0);
@@ -481,6 +544,14 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                                  && snapshots.getActiveName() == "B"
                                  && nearly(controller.getMasterTrimDb(), 3.0f, 1.0e-2f);
 
+            // A is the fixed reference: going back to A must not inherit B's
+            // loudness target, so the master trim returns to A's saved value.
+            const bool toggledBack = snapshots.toggleAb("A", "B", true);
+            const bool backOk = toggledBack
+                                && snapshots.getActiveName() == "A"
+                                && nearly(controller.getMasterTrimDb(), 0.0f, 1.0e-2f)
+                                && trim != nullptr && nearly(trim->getTrimDb(), -2.0f, 1.0e-2f);
+
             snapshots.remove("A");
             snapshots.remove("B");
             controller.setMasterTrimDb(0.0f);
@@ -489,7 +560,7 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
             if (reverbPtr != nullptr)
                 reverbPtr->deleteFromParent();
 
-            ok = savedA && savedB && recallOk && oneStep && matchOk;
+            ok = savedA && savedB && recallOk && oneStep && matchOk && backOk;
         }
 
         check("Phase4_4E_MixSnapshotCaptureRecallAndLoudnessMatchedAb", ok);

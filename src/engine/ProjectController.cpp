@@ -1735,6 +1735,9 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
 
     migrateLegacyTakeFolders(*loaded);
     PluginHostManager::tagLegacySafetyLimiter(*loaded);
+    // Projection points are runtime artefacts; strip any saved by a crash or a
+    // save made during playback. Playback and render rebuild them on demand.
+    AutomationController::clearRegionProjection(*loaded);
     return loaded;
 }
 
@@ -2017,6 +2020,7 @@ bool ProjectController::undo()
 
     edit->undo();
     syncVolumePanParametersFromState();
+    AutomationController::syncAllRegionProjection(*edit);
     return true;
 }
 
@@ -2027,6 +2031,7 @@ bool ProjectController::redo()
 
     edit->redo();
     syncVolumePanParametersFromState();
+    AutomationController::syncAllRegionProjection(*edit);
     return true;
 }
 
@@ -2133,6 +2138,7 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     }
 
     dup->setStart(originalEnd, false, true);
+    AutomationController::syncAllRegionProjection(*edit);
     return dup.get();
 }
 
@@ -4120,6 +4126,7 @@ bool ProjectController::moveClipByPolicy(te::Clip& clip, double newStartBeat)
         }
     }
 
+    AutomationController::syncAllRegionProjection(*edit);
     return true;
 }
 
@@ -4150,6 +4157,7 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
         }
     }
 
+    AutomationController::syncAllRegionProjection(*edit);
     return true;
 }
 

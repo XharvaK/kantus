@@ -544,6 +544,7 @@ private:
 
     // Automation hit testing
     int hitTestAutomationPoint(te::AutomationCurve& curve,
+                               const te::AutomatableParameter& parameter,
                                juce::Rectangle<int> laneRect,
                                juce::Point<int> pos) const;
     float evaluateAutomationYAt(const te::AutomationCurve& curve,

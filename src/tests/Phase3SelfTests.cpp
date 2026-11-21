@@ -59,6 +59,37 @@ const MarkerController::MarkerInfo* findMarkerByName(const std::vector<MarkerCon
     return nullptr;
 }
 
+bool writePhase3Wav(const juce::File& file, double seconds, double sampleRate)
+{
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    auto fileStream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(sampleRate)
+                                .withNumChannels(1)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const int samples = static_cast<int>(std::lround(seconds * sampleRate));
+    juce::AudioBuffer<float> buffer(1, samples);
+
+    for (int i = 0; i < samples; ++i)
+        buffer.setSample(0, i,
+                         0.2f * std::sin(juce::MathConstants<float>::twoPi * 440.0f
+                                         * static_cast<float>(i) / static_cast<float>(sampleRate)));
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, samples);
+}
+
 } // namespace
 
 void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
@@ -642,6 +673,60 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
 
         if (armedTrack != nullptr)
             session.getProjectController().setTrackArmed(*armedTrack, false);
+    }
+
+    // 3D. The retained ring is actually merged into the take on punch-out.
+    {
+        auto* punchAudio = session.getProjectController().addAudioTrack("Phase3 Punch Audio");
+        bool mergedOk = false;
+
+        if (punchAudio != nullptr) {
+            session.getProjectController().setTrackArmed(*punchAudio, true);
+            PunchController::setAllowQuickPunchIn(edit, nullptr, true);
+            edit.getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+            edit.getTransport().play(false);
+            const auto takeFile = tempDir.getChildFile("punch_take.wav");
+            const auto punchTime = edit.tempoSequence.toTime(
+                te::BeatPosition::fromBeats(4.0));
+            const auto endTime = punchTime + te::TimeDuration::fromSeconds(1.0);
+
+            if (writePhase3Wav(takeFile, 1.0, 48000.0)) {
+                auto clipPtr = punchAudio->insertWaveClip(
+                    "Punch Take", takeFile, te::ClipPosition { { punchTime, endTime }, {} }, false);
+
+                session.resetQuickPunchCapture();
+
+                for (int block = 0; block < 20; ++block)
+                    session.pushQuickPunchBlockForTest(4800, 0.25f);
+
+                session.beginQuickPunchCapture(4.0);
+
+                for (int block = 0; block < 20; ++block)
+                    session.pushQuickPunchBlockForTest(4800, 0.25f);
+
+                session.endQuickPunchCapture();
+                const int clipsBefore = punchAudio->getClips().size();
+                const bool sourceOk = clipPtr != nullptr;
+                const bool merged = session.applyQuickPunchPreRoll();
+                double earliestStart = 1000.0;
+
+                for (auto* clip : punchAudio->getClips())
+                    if (clip != nullptr)
+                        earliestStart = std::min(
+                            earliestStart, clip->getPosition().getStart().inSeconds());
+
+                mergedOk = sourceOk && merged
+                           && punchAudio->getClips().size() == clipsBefore
+                           && earliestStart < punchTime.inSeconds() - 1.5;
+            }
+
+            session.getProjectController().setTrackArmed(*punchAudio, false);
+            PunchController::setAllowQuickPunchIn(edit, nullptr, false);
+            edit.getTransport().stop(false, false);
+        }
+
+        session.resetQuickPunchCapture();
+        check("Phase3_3D_QuickPunchMergesRetainedPreRollIntoTake", mergedOk);
     }
 
     // 3D. The ruler splits into Cycle and Autopunch strips; punch drags stay

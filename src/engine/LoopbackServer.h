@@ -95,6 +95,9 @@ public:
     static juce::File getDefaultRunDir();
 
 private:
+    struct PendingRequest;
+    struct SseClient;
+
     void run() override;
     void handleConnection(std::unique_ptr<juce::StreamingSocket> connection);
     void cleanupStaleInstances();
@@ -103,9 +106,8 @@ private:
     bool authorised(const juce::String& authorizationHeader) const;
     bool originAllowed(const juce::String& originHeader) const;
     void emitPendingEvents();
-
-    struct PendingRequest;
-    struct SseClient;
+    /** Runs work on the message thread and waits without deadlocking shutdown. */
+    bool dispatchPending(const std::shared_ptr<PendingRequest>& pending);
 
     AudioSession& session;
     juce::File runDirOverride;
@@ -123,6 +125,9 @@ private:
     std::atomic<bool> lastPlaying { false };
     std::atomic<bool> lastRecording { false };
     std::atomic<int> cachedUndoDepth { 0 };
+    std::shared_ptr<std::atomic<bool>> ownerAlive;
+    juce::CriticalSection pendingLock;
+    std::vector<std::shared_ptr<PendingRequest>> pendingRequests;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LoopbackServer)
 };

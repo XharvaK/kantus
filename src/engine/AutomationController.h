@@ -101,6 +101,10 @@ public:
     /** Value readout in the parameter's own units (dB, L/C/R, Hz or %). */
     static juce::String formatParameterValue(const ParameterRef&, float normalizedValue);
 
+    /** UI values are normalized 0..1; Tracktion curves store parameter units. */
+    static float toNormalizedValue(const te::AutomatableParameter&, float parameterValue);
+    static float toParameterValue(const te::AutomatableParameter&, float normalizedValue);
+
     /** Clip-local region automation stored under KANTUS_REGION_AUTOMATION. */
     static std::vector<RegionPoint> getRegionPoints(const te::Clip& clip, const juce::String& paramId);
     static bool setRegionPoints(te::Clip& clip, const juce::String& paramId,
@@ -112,6 +116,15 @@ public:
     bool convertTrackToRegion(te::Clip& clip, te::Track& track, const juce::String& paramId);
     /** Moves points at and after the split to the right clip, rebased to its start. */
     static bool partitionRegionAutomationOnSplit(te::Clip& left, te::Clip& right, te::Edit& edit);
+
+    /** True when a curve point is a runtime projection of clip region automation. */
+    static bool isRegionProjectionPoint(const te::AutomationCurve& curve, int index);
+    /** Rebuilds the tagged projection points for one track from its clips. */
+    static void syncRegionProjection(te::Track& track);
+    /** Rebuilds every track projection; call before playback and offline render. */
+    static void syncAllRegionProjection(te::Edit& edit);
+    /** Removes projection points without touching user automation. */
+    static void clearRegionProjection(te::Edit& edit);
 
     /** Snapshots beat positions for the lifetime of one tempo edit, then restores them. */
     class TempoGuard final {
@@ -138,6 +151,11 @@ public:
     };
 
 private:
+    struct GestureSample {
+        double beat = 0.0;
+        float value = 0.0f;
+    };
+
     struct Gesture {
         bool active = false;
         te::AutomatableParameter* parameter = nullptr;
@@ -146,10 +164,15 @@ private:
         double lastBeat = 0.0;
         float startValue = 0.0f;
         float lastValue = 0.0f;
+        std::vector<GestureSample> samples;
     };
 
     juce::UndoManager& undoManager();
     static std::vector<ParameterRef> collectFromPlugins(const te::Plugin::Array& plugins);
+    static ParameterRef findParameter(te::Track& track, const juce::String& paramId);
+    static bool writeRegionPoints(te::Clip& clip, const juce::String& paramId,
+                                  const std::vector<RegionPoint>& points,
+                                  juce::UndoManager* um);
     void refreshTrackBypass(const te::Track& track);
     void refreshRecordManager();
 

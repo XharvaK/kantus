@@ -1240,6 +1240,27 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         const auto wrongToken = httpRequest(guardedPort, "POST", "/command", body, "wrong-token");
         const auto evilOrigin = httpRequest(guardedPort, "POST", "/command", body,
                                             guarded.getToken(), "https://evil.example");
+        const auto nestedOrigin = httpRequest(guardedPort, "POST", "/command", body,
+                                              guarded.getToken(), "http://localhost.evil.com");
+        bool tooLargeOk = false;
+
+        {
+            juce::StreamingSocket raw;
+
+            if (raw.connect("127.0.0.1", guardedPort, 1500)) {
+                const auto request = "POST /command HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                                     "Authorization: Bearer " + guarded.getToken()
+                                     + "\r\nContent-Length: 5000000\r\n\r\n";
+                raw.write(request.toRawUTF8(),
+                          static_cast<int>(request.getNumBytesAsUTF8()));
+                char reply[512] {};
+
+                if (raw.waitUntilReady(true, 3000)
+                    && raw.read(reply, static_cast<int>(sizeof(reply)) - 1, false) > 0)
+                    tooLargeOk = juce::String::fromUTF8(reply).contains("413");
+            }
+        }
+
         const int tracksBefore = te::getAudioTracks(edit).size();
         guarded.stop();
 
@@ -1247,6 +1268,8 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
               noToken.status == 401
                   && wrongToken.status == 401
                   && evilOrigin.status == 403
+                  && nestedOrigin.status == 403
+                  && tooLargeOk
                   && te::getAudioTracks(edit).size() == tracksBefore);
     }
 
@@ -1280,6 +1303,19 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                                              makeCommandBody("track.create", createArgs), token);
         juce::var writeEnvelope;
         juce::JSON::parse(writeCreate.body, writeEnvelope);
+
+        // UTF-8 in the JSON body must survive the byte-based HTTP reader.
+        const auto utf8Name = juce::String::fromUTF8("Kanal R\xc3\x98" "DE \xc4\x9e");
+        auto renameArgs = makeObject();
+        setProp(renameArgs, "trackId",
+                property(property(writeEnvelope, "readback"), "trackId"));
+        setProp(renameArgs, "name", utf8Name);
+        const auto renameResult = httpRequest(port, "POST", "/command",
+                                              makeCommandBody("track.rename", renameArgs), token);
+        juce::var renameEnvelope;
+        juce::JSON::parse(renameResult.body, renameEnvelope);
+        const bool utf8Ok = property(property(renameEnvelope, "readback"), "name").toString()
+                            == utf8Name;
 
         auto rpcBody = makeObject();
         setProp(rpcBody, "jsonrpc", "2.0");
@@ -1341,7 +1377,8 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                   && property(readOnlyEnvelope, "errorCode").toString() == "rejected.permission_denied"
                   && writeCreate.status == 200
                   && property(writeEnvelope, "status").toString() == "applied_verified"
-                  && findTrackByName(edit, newName) != nullptr
+                  && findTrackByName(edit, utf8Name) != nullptr
+                  && utf8Ok
                   && mcp.status == 200
                   && property(property(mcpEnvelope, "result"), "protocolVersion").toString()
                          == "2025-06-18"

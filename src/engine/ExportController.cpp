@@ -1,5 +1,6 @@
 #include "engine/ExportController.h"
 
+#include "engine/AutomationController.h"
 #include "engine/Mp3Encoder.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -216,6 +217,9 @@ bool writeAacM4a(const juce::File& destination,
 
     bool ok = false;
     juce::String failureText;
+    const auto tempFile = destination.getSiblingFile(destination.getFileNameWithoutExtension()
+                                                     + ".tmp.m4a");
+    tempFile.deleteFile();
     {
         auto note = [&failureText](const char* step, HRESULT result) {
             if (FAILED(result) && failureText.isEmpty())
@@ -225,7 +229,7 @@ bool writeAacM4a(const juce::File& destination,
 
         ComPtr<IMFSinkWriter> writer;
         DWORD streamIndex = 0;
-        HRESULT hr = MFCreateSinkWriterFromURL(destination.getFullPathName().toWideCharPointer(),
+        HRESULT hr = MFCreateSinkWriterFromURL(tempFile.getFullPathName().toWideCharPointer(),
                                                nullptr, nullptr, &writer);
         note("CreateSinkWriter", hr);
 
@@ -283,10 +287,14 @@ bool writeAacM4a(const juce::File& destination,
             const int channels = juce::jlimit(1, 2, buffer.getNumChannels());
             const int framesPerBlock = 1024;
             const UINT32 bytesPerFrame = static_cast<UINT32>(channels * 2);
-            const LONGLONG timeScale = 10000000;
-            const LONGLONG sampleDuration = timeScale
-                                            / static_cast<LONGLONG>(
-                                                juce::jmax(1.0, sampleRate));
+
+            // 100 ns units per sample, rounded rather than truncated: at
+            // 44.1 kHz an integer divide drifts by about 0.33 percent.
+            const auto sampleTime = [sampleRate](juce::int64 sample) {
+                return static_cast<LONGLONG>(
+                    std::llround(static_cast<double>(sample) * 10000000.0
+                                 / juce::jmax(1.0, sampleRate)));
+            };
 
             for (int start = 0; start < buffer.getNumSamples() && SUCCEEDED(hr);
                  start += framesPerBlock) {
@@ -325,11 +333,10 @@ bool writeAacM4a(const juce::File& destination,
                     hr = sample->AddBuffer(mediaBuffer.Get());
 
                 if (SUCCEEDED(hr))
-                    hr = sample->SetSampleTime(static_cast<LONGLONG>(start) * sampleDuration);
+                    hr = sample->SetSampleTime(sampleTime(start));
 
                 if (SUCCEEDED(hr))
-                    hr = sample->SetSampleDuration(static_cast<LONGLONG>(frames)
-                                                   * sampleDuration);
+                    hr = sample->SetSampleDuration(sampleTime(frames));
 
                 if (SUCCEEDED(hr))
                     hr = writer->WriteSample(streamIndex, sample.Get());
@@ -341,7 +348,7 @@ bool writeAacM4a(const juce::File& destination,
 
         note("Finalize", hr);
 
-        ok = SUCCEEDED(hr) && destination.existsAsFile() && destination.getSize() > 0;
+        ok = SUCCEEDED(hr) && tempFile.existsAsFile() && tempFile.getSize() > 0;
 
         if (! ok && error != nullptr)
             *error = failureText.isNotEmpty() ? failureText
@@ -353,8 +360,20 @@ bool writeAacM4a(const juce::File& destination,
     if (comInitialised)
         CoUninitialize();
 
-    if (! ok)
+    if (ok) {
         destination.deleteFile();
+
+        if (! tempFile.moveFileTo(destination)) {
+            tempFile.deleteFile();
+            destination.deleteFile();
+            ok = false;
+
+            if (error != nullptr)
+                *error = "Could not publish the M4A file";
+        }
+    } else {
+        tempFile.deleteFile();
+    }
 
     return ok;
 #else
@@ -470,11 +489,19 @@ bool ExportController::renderRange(const te::TimeRange& range,
 
     const te::Edit::ScopedRenderStatus scopedRender(edit, true);
 
+    // Clip region automation is projected into the parameter curves so the
+    // offline graph reads it exactly like track automation.
+    AutomationController::syncAllRegionProjection(edit);
+
     te::Renderer::Parameters params(edit);
     params.destFile = destination;
     params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
-    params.bitDepth = 24;
-    params.sampleRateForAudio = sampleRate > 7000.0 ? sampleRate : kFallbackSampleRate;
+    // 32-bit float keeps inter-sample overs above 0 dBFS for the final write.
+    params.bitDepth = 32;
+    const double deviceRate = edit.engine.getDeviceManager().getSampleRate();
+    params.sampleRateForAudio = sampleRate > 7000.0
+                                    ? sampleRate
+                                    : (deviceRate > 7000.0 ? deviceRate : kFallbackSampleRate);
     params.blockSizeForAudio = 512;
     params.time = range;
     params.tracksToDo = te::toBitSet(tracks);
@@ -606,6 +633,14 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
         return outcome;
     }
 
+    if (settings.rangeMode == ExportSettings::RangeMode::selection
+        && ! settings.useNumericRange
+        && (! settings.range.has_value()
+            || settings.range->getLength() <= te::TimeDuration::fromSeconds(0.0))) {
+        outcome.error = "Selected region export needs a timeline selection.";
+        return outcome;
+    }
+
     const auto range = resolveRange(settings);
 
     const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
@@ -636,7 +671,10 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
         progress(0.6f);
 
     juce::AudioBuffer<float> buffer;
-    double sourceRate = settings.sampleRate > 7000.0 ? settings.sampleRate : kFallbackSampleRate;
+    const double deviceRate = edit.engine.getDeviceManager().getSampleRate();
+    double sourceRate = settings.sampleRate > 7000.0
+                            ? settings.sampleRate
+                            : (deviceRate > 7000.0 ? deviceRate : kFallbackSampleRate);
     {
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
@@ -682,6 +720,14 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
     ExportOutcome outcome;
     if (shouldCancel && shouldCancel()) {
         outcome.error = "Export cancelled";
+        return outcome;
+    }
+
+    if (settings.rangeMode == ExportSettings::RangeMode::selection
+        && ! settings.useNumericRange
+        && (! settings.range.has_value()
+            || settings.range->getLength() <= te::TimeDuration::fromSeconds(0.0))) {
+        outcome.error = "Selected region export needs a timeline selection.";
         return outcome;
     }
 

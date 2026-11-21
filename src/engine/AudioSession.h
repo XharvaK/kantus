@@ -235,6 +235,9 @@ public:
 
     QuickPunchCaptureInfo getQuickPunchCaptureInfo() const;
 
+    /** Prepends the retained pre-punch audio to the take just recorded. */
+    bool applyQuickPunchPreRoll();
+
     /** Headless hook: pushes one synthetic input block while playback rolls. */
     void pushQuickPunchBlockForTest(int numSamples, float value);
 
@@ -323,10 +326,15 @@ private:
     std::array<std::vector<float>, 2> quickPunchRing;
     juce::int64 quickPunchRingWriteIndex = 0;
     juce::int64 quickPunchRingTotalSamples = 0;
+    double quickPunchSampleRate = 48000.0;
     double quickPunchRetainedSeconds = 0.0;
     double quickPunchCaptureStartBeat = 0.0;
     double quickPunchPunchInBeat = 0.0;
     juce::int64 quickPunchCapturedSamples = 0;
+    juce::int64 quickPunchPreRollEndIndex = 0;
+    juce::int64 quickPunchPreRollSamples = 0;
+    bool quickPunchPreRollApplied = false;
+    bool quickPunchPassArmed = false;
 
     // Rolling 60 second retrospective capture.
     void prepareRetrospectiveRing();
