@@ -74,8 +74,8 @@ void runCommandWiringSelfTests(AudioSession& session,
         { "kantus.edit.splitAtPlayhead", "Edit", 'T', ctrl },
         { "kantus.edit.quantize", "Edit", 'Q', 0 },
         { "kantus.file.exportWav", "File", 'E', ctrlShift },
-        { "kantus.transport.setTempo", "Record", 'T', 0 },
-        { "kantus.transport.setTimeSignature", "Record", 'M', 0 },
+        { "kantus.tool.menu", "Edit", 'T', 0 },
+        { "kantus.track.toggleMute", "Track", 'M', 0 },
         { "kantus.transport.togglePlay", "Transport", juce::KeyPress::spaceKey, 0 },
         { "kantus.transport.toggleRecord", "Record", 'R', 0 },
         { "kantus.transport.toggleCycle", "Record", 'C', 0 },
@@ -352,15 +352,15 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: Set Tempo and Time Signature open the LCD editor",
           tempoRan && tempoOpen && signatureRan && signatureOpen);
 
-    // 12. Text fields keep printable keys while editing.
-    const bool tempoBlocked = !registry.handleKeyPress(key('T'), false);
-    const bool tempoByKey = registry.handleKeyPress(key('T'), true) && view.isLcdEditingTempo();
-    const bool signatureBlocked = !registry.handleKeyPress(key('M'), false);
-    const bool signatureByKey = registry.handleKeyPress(key('M'), true)
-                                && view.isLcdEditingTimeSignature();
+    // 12. Text fields keep printable keys while editing. T (Tool Menu) and M (Mute
+    // Selected Track) follow Logic; Set Tempo and Time Signature have no single key.
+    const bool toolKeyBlocked = !registry.handleKeyPress(key('T'), false);
+    const bool muteKeyBlocked = !registry.handleKeyPress(key('M'), false);
+    const bool tempoHasNoKey = registry.shortcutText("kantus.transport.setTempo").isEmpty();
+    const bool signatureHasNoKey = registry.shortcutText("kantus.transport.setTimeSignature").isEmpty();
 
     check("Wiring: printable shortcuts stay in text fields while editing",
-          tempoBlocked && tempoByKey && signatureBlocked && signatureByKey);
+          toolKeyBlocked && muteKeyBlocked && tempoHasNoKey && signatureHasNoKey);
 }
 
 } // namespace kantus::tests

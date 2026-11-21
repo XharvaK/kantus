@@ -198,6 +198,14 @@ public:
     bool applyToolAtForTest(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap = false);
     /** Applies a fade drag from a start beat to an end beat in one undo step. */
     bool dragFadeForTest(te::Clip& clip, bool fadeIn, double startBeat, double endBeat);
+    /** Ends a body move of one region the way a mouse drag does, then applies the drag mode policy. */
+    bool dragClipForTest(te::Clip& clip, double newStartBeat);
+    /** Removes the automation point drawn at a beat and normalized value on a lane, as a double-click does. */
+    bool removeAutomationPointAtForTest(te::Track& track, double beat, float normalizedValue);
+    /** Sets the marquee range a marquee drag leaves behind on a track. */
+    void setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat);
+    /** Display name of an arrange tool for menus and tooltips, such as "Glue Tool" for join. */
+    static juce::String toolDisplayName(ArrangeTool tool);
 
     /** Drag mode policy for clip moves, persisted in the Edit state. */
     void setDragModePolicy(DragModePolicy policy);
@@ -547,6 +555,33 @@ private:
                                const te::AutomatableParameter& parameter,
                                juce::Rectangle<int> laneRect,
                                juce::Point<int> pos) const;
+    /** Region scope: finds the clip-local point that paintAutomationOverlay draws under pos. */
+    bool findRegionAutomationPointAt(te::Track& track,
+                                     const te::AutomatableParameter& parameter,
+                                     juce::Rectangle<int> laneRect,
+                                     juce::Point<int> pos,
+                                     te::Clip*& clipOut,
+                                     int& indexOut) const;
+    /** True when pos hits an automation point of the active parameter in the current scope. */
+    bool isAutomationPointAt(te::Track& track,
+                             te::AutomatableParameter& parameter,
+                             juce::Rectangle<int> laneRect,
+                             juce::Point<int> pos) const;
+    /** Removes the point under pos in the current scope. Track scope edits the track curve,
+        region scope edits the clip curve. Returns false when no point is under pos. */
+    bool removeAutomationPointAt(te::Track& track,
+                                 te::AutomatableParameter& parameter,
+                                 juce::Rectangle<int> laneRect,
+                                 juce::Point<int> pos);
+    /** Region scope: adds a clip-local point at an absolute beat, as one undo step. */
+    void addRegionAutomationPoint(te::Clip& clip,
+                                  te::AutomatableParameter& parameter,
+                                  double absoluteBeat,
+                                  float normalizedValue);
+    /** Applies the drag mode policy to a single region that a body move has just placed. */
+    void applyDragModeAfterMove(te::EditItemID clipId, te::Track* originalTrack);
+    /** Clears the marker selection so that Delete acts on regions again. */
+    void clearMarkerSelection();
     float evaluateAutomationYAt(const te::AutomationCurve& curve,
                                 te::AutomatableParameter& parameter,
                                 double beat,

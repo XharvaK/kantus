@@ -314,7 +314,7 @@ public:
 
         if (activeTab == Tab::events) {
             if (eventLevel == ListEditorModel::EventLevel::events && currentMidiClip() == nullptr)
-                message = "Select a MIDI clip, or double-click a region, to list its events.";
+                message = "Select a MIDI region, or double-click a region, to list its events.";
             else if (eventLevel == ListEditorModel::EventLevel::regions)
                 message = "No regions in this project.";
         } else if (activeTab == Tab::markers) {
@@ -588,25 +588,13 @@ private:
         header.removeAllColumns();
 
         const auto titles = ListEditorModel::columnTitles(activeTab, eventLevel);
-        const auto widths = columnWidths();
+        const auto widths = ListEditorModel::columnWidths(activeTab, eventLevel);
 
         for (int i = 0; i < titles.size(); ++i)
             header.addColumn(titles[i], i + 1, widths[i], 30, -1);
-    }
 
-    juce::Array<int> columnWidths() const
-    {
-        if (activeTab == Tab::events) {
-            if (eventLevel == ListEditorModel::EventLevel::regions)
-                return { 50, 92, 54, 44 };
-
-            return { 54, 48, 20, 58, 30, 40 };
-        }
-
-        if (activeTab == Tab::markers)
-            return { 104, 66, 44 };
-
-        return { 74, 74 };
+        // The marker Text column takes whatever width the pane leaves over.
+        header.setStretchToFitActive(activeTab == Tab::markers);
     }
 
     te::MidiClip* currentMidiClip() const
@@ -696,6 +684,7 @@ private:
 
         bool canAdd = false;
         bool canDelete = false;
+        bool lockedFirstRow = false;
         juce::String addTooltip;
         juce::String addBlocked;
 
@@ -720,11 +709,13 @@ private:
             case Tab::tempo:
                 canAdd = true;
                 canDelete = hasSelection && rows[static_cast<std::size_t>(selected)].index > 0;
+                lockedFirstRow = hasSelection && rows[static_cast<std::size_t>(selected)].index == 0;
                 addTooltip = "Add a tempo change at the playhead";
                 break;
             case Tab::signature:
                 canAdd = true;
                 canDelete = hasSelection && rows[static_cast<std::size_t>(selected)].index > 0;
+                lockedFirstRow = hasSelection && rows[static_cast<std::size_t>(selected)].index == 0;
                 addTooltip = "Add a time signature at the playhead";
                 break;
         }
@@ -742,8 +733,12 @@ private:
         addButton.setTooltip(canAdd ? addTooltip
                                     : addBlocked.isNotEmpty() ? addBlocked : "Nothing to add here");
 
+        const juce::String deleteBlocked = lockedFirstRow
+                                               ? "The first tempo and signature cannot be deleted."
+                                               : "Select a row to delete it";
+
         deleteButton.setEnabled(canDelete);
-        deleteButton.setTooltip(canDelete ? deleteTooltip : "Select a row to delete it");
+        deleteButton.setTooltip(canDelete ? deleteTooltip : deleteBlocked);
     }
 
     void timerCallback() override
@@ -816,12 +811,12 @@ private:
                                    : row.kind == ListEditorRow::Kind::tempo ? "Move Tempo Change"
                                                                             : "Move Time Signature";
 
+        const auto originalPosition = ListEditorModel::formatBarBeat(*edit, row.startBeat);
+
         auto* alert = new juce::AlertWindow(title,
-                                            "Position as bar.beat, now "
-                                                + ListEditorModel::formatBarBeat(*edit, row.startBeat),
+                                            "Position as bar.beat, now " + originalPosition,
                                             juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("position", ListEditorModel::formatBarBeat(*edit, row.startBeat),
-                             "Bar.Beat");
+        alert->addTextEditor("position", originalPosition, "Bar.Beat");
         alert->addButton("OK", 1);
         alert->addButton("Cancel", 0);
 
@@ -829,13 +824,17 @@ private:
         juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
 
         alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row](int result) {
+            [safeThis, safeAlert, row, originalPosition](int result) {
                 if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
+                    return;
+
+                const auto text = safeAlert->getTextEditorContents("position");
+                if (!ListEditorModel::isEditedText(originalPosition, text))
                     return;
 
                 double beat = 0.0;
 
-                if (!safeThis->readPosition(safeAlert->getTextEditorContents("position"), beat))
+                if (!safeThis->readPosition(text, beat))
                     return;
 
                 if (row.kind == ListEditorRow::Kind::marker) {
@@ -870,14 +869,12 @@ private:
 
         const auto row = rows[static_cast<std::size_t>(rowNumber)];
 
+        const auto originalLength = ListEditorModel::formatLength(std::max(0.0, row.endBeat - row.startBeat));
+
         auto* alert = new juce::AlertWindow("Marker Length",
-                                            "Length in beats (now "
-                                                + ListEditorModel::formatLength(
-                                                    std::max(0.0, row.endBeat - row.startBeat))
-                                                + ")",
+                                            "Length in beats (now " + originalLength + ")",
                                             juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("length", ListEditorModel::formatLength(std::max(0.0, row.endBeat - row.startBeat)),
-                             "Beats");
+        alert->addTextEditor("length", originalLength, "Beats");
         alert->addButton("OK", 1);
         alert->addButton("Cancel", 0);
 
@@ -885,12 +882,15 @@ private:
         juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
 
         alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row](int result) {
+            [safeThis, safeAlert, row, originalLength](int result) {
                 if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                     return;
 
-                const double length = std::max(
-                    0.0, safeAlert->getTextEditorContents("length").getDoubleValue());
+                const auto text = safeAlert->getTextEditorContents("length");
+                if (!ListEditorModel::isEditedText(originalLength, text))
+                    return;
+
+                const double length = std::max(0.0, text.getDoubleValue());
 
                 MarkerController::resize(*safeThis->edit, row.markerId, length);
                 safeThis->refresh();
@@ -916,8 +916,11 @@ private:
                 if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                     return;
 
-                MarkerController::rename(*safeThis->edit, row.markerId,
-                                         safeAlert->getTextEditorContents("name"));
+                const auto text = safeAlert->getTextEditorContents("name");
+                if (!ListEditorModel::isEditedText(row.cells[0], text))
+                    return;
+
+                MarkerController::rename(*safeThis->edit, row.markerId, text);
                 safeThis->refresh();
             }), true);
     }
@@ -929,21 +932,26 @@ private:
 
         const auto row = rows[static_cast<std::size_t>(rowNumber)];
 
+        const auto originalBpm = row.cells[1].upToFirstOccurrenceOf(" ", false, false);
+
         auto* alert = new juce::AlertWindow("Edit Tempo", "Tempo in BPM", juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("bpm", row.cells[1].upToFirstOccurrenceOf(" ", false, false), "BPM");
+        alert->addTextEditor("bpm", originalBpm, "BPM");
         alert->addButton("OK", 1);
         alert->addButton("Cancel", 0);
 
         juce::Component::SafePointer<ListEditors> safeThis(this);
         juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
         alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row](int result) {
+            [safeThis, safeAlert, row, originalBpm](int result) {
                 if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                     return;
 
+                const auto text = safeAlert->getTextEditorContents("bpm");
+                if (!ListEditorModel::isEditedText(originalBpm, text))
+                    return;
+
                 TempoMapController map(*safeThis->edit);
-                map.setTempoAtIndex(row.index,
-                                    safeAlert->getTextEditorContents("bpm").getDoubleValue());
+                map.setTempoAtIndex(row.index, text.getDoubleValue());
                 safeThis->refresh();
             }), true);
     }
@@ -969,7 +977,11 @@ private:
                 if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                     return;
 
-                auto text = safeAlert->getTextEditorContents("signature").trim();
+                const auto edited = safeAlert->getTextEditorContents("signature");
+                if (!ListEditorModel::isEditedText(row.cells[1], edited))
+                    return;
+
+                auto text = edited.trim();
                 const int slash = text.indexOfChar('/');
 
                 if (slash <= 0)
@@ -992,15 +1004,18 @@ private:
         const auto row = rows[static_cast<std::size_t>(rowNumber)];
 
         if (row.note != nullptr) {
+            // Each field is applied only when its text changed, so OK on an untouched dialog changes nothing.
+            const auto originalPosition = ListEditorModel::formatBarBeat(*edit, row.startBeat);
+            const auto originalPitch = juce::String(row.note->getNoteNumber());
+            const auto originalVelocity = juce::String(row.note->getVelocity());
+            const auto originalLength = ListEditorModel::formatLength(row.note->getLengthBeats().inBeats());
+
             auto* alert = new juce::AlertWindow("Edit Note", "Position, pitch, velocity and length",
                                                 juce::MessageBoxIconType::NoIcon);
-            alert->addTextEditor("position", ListEditorModel::formatBarBeat(*edit, row.startBeat),
-                                 "Bar.Beat");
-            alert->addTextEditor("pitch", juce::String(row.note->getNoteNumber()), "Pitch (0-127)");
-            alert->addTextEditor("velocity", juce::String(row.note->getVelocity()), "Velocity (1-127)");
-            alert->addTextEditor("length", ListEditorModel::formatLength(
-                                               row.note->getLengthBeats().inBeats()),
-                                 "Length (beats)");
+            alert->addTextEditor("position", originalPosition, "Bar.Beat");
+            alert->addTextEditor("pitch", originalPitch, "Pitch (0-127)");
+            alert->addTextEditor("velocity", originalVelocity, "Velocity (1-127)");
+            alert->addTextEditor("length", originalLength, "Length (beats)");
             alert->addButton("OK", 1);
             alert->addButton("Cancel", 0);
 
@@ -1008,7 +1023,7 @@ private:
             juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
 
             alert->enterModalState(true, juce::ModalCallbackFunction::create(
-                [safeThis, safeAlert, row](int result) {
+                [safeThis, safeAlert, row, originalPosition, originalPitch, originalVelocity, originalLength](int result) {
                     if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                         return;
 
@@ -1018,41 +1033,55 @@ private:
                     if (midi == nullptr || !midi->getSequence().getNotes().contains(row.note))
                         return;
 
-                    double timelineBeat = 0.0;
+                    const auto positionText = safeAlert->getTextEditorContents("position");
+                    const auto pitchText = safeAlert->getTextEditorContents("pitch");
+                    const auto velocityText = safeAlert->getTextEditorContents("velocity");
+                    const auto lengthText = safeAlert->getTextEditorContents("length");
 
-                    if (!safeThis->readPosition(safeAlert->getTextEditorContents("position"),
-                                                timelineBeat))
+                    const bool positionEdited = ListEditorModel::isEditedText(originalPosition, positionText);
+                    const bool pitchEdited = ListEditorModel::isEditedText(originalPitch, pitchText);
+                    const bool velocityEdited = ListEditorModel::isEditedText(originalVelocity, velocityText);
+                    const bool lengthEdited = ListEditorModel::isEditedText(originalLength, lengthText);
+
+                    if (!positionEdited && !pitchEdited && !velocityEdited && !lengthEdited)
                         return;
 
-                    const int pitch = juce::jlimit(0, 127,
-                                                   safeAlert->getTextEditorContents("pitch").getIntValue());
-                    const int velocity = juce::jlimit(1, 127,
-                                                      safeAlert->getTextEditorContents("velocity").getIntValue());
-                    const double length = juce::jmax(
-                        0.001, safeAlert->getTextEditorContents("length").getDoubleValue());
+                    double timelineBeat = 0.0;
 
-                    const double currentStart = row.note->getStartBeat().inBeats();
-                    const double typedStart = ListEditorModel::clipLocalBeat(
-                        *safeThis->edit, *midi, timelineBeat);
-                    const double start = std::abs(typedStart - currentStart) < 5.0e-3
-                                             ? currentStart
-                                             : typedStart;
+                    if (positionEdited && !safeThis->readPosition(positionText, timelineBeat))
+                        return;
 
                     auto& um = safeThis->edit->getUndoManager();
                     um.beginNewTransaction("Edit MIDI Note");
-                    row.note->setNoteNumber(pitch, &um);
-                    row.note->setVelocity(velocity, &um);
-                    row.note->setStartAndLength(te::BeatPosition::fromBeats(start),
-                                                te::BeatDuration::fromBeats(length), &um);
+
+                    if (pitchEdited)
+                        row.note->setNoteNumber(juce::jlimit(0, 127, pitchText.getIntValue()), &um);
+
+                    if (velocityEdited)
+                        row.note->setVelocity(juce::jlimit(1, 127, velocityText.getIntValue()), &um);
+
+                    if (positionEdited) {
+                        const double currentStart = row.note->getStartBeat().inBeats();
+                        const double typedStart = ListEditorModel::clipLocalBeat(
+                            *safeThis->edit, *midi, timelineBeat);
+                        const double start = std::abs(typedStart - currentStart) < 5.0e-3
+                                                 ? currentStart
+                                                 : typedStart;
+                        row.note->setStartAndLength(te::BeatPosition::fromBeats(start),
+                                                    row.note->getLengthBeats(), &um);
+                    }
+
+                    ListEditorModel::applyNoteLengthEdit(*row.note, originalLength, lengthText, um);
                     safeThis->refresh();
                 }), true);
         } else if (row.controller != nullptr) {
+            const auto originalPosition = ListEditorModel::formatBarBeat(*edit, row.startBeat);
+            const auto originalValue = juce::String(row.controller->getControllerValue());
+
             auto* alert = new juce::AlertWindow("Edit Controller", "Position and value",
                                                 juce::MessageBoxIconType::NoIcon);
-            alert->addTextEditor("position", ListEditorModel::formatBarBeat(*edit, row.startBeat),
-                                 "Bar.Beat");
-            alert->addTextEditor("value", juce::String(row.controller->getControllerValue()),
-                                 "Value (0-127)");
+            alert->addTextEditor("position", originalPosition, "Bar.Beat");
+            alert->addTextEditor("value", originalValue, "Value (0-127)");
             alert->addButton("OK", 1);
             alert->addButton("Cancel", 0);
 
@@ -1060,7 +1089,7 @@ private:
             juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
 
             alert->enterModalState(true, juce::ModalCallbackFunction::create(
-                [safeThis, safeAlert, row](int result) {
+                [safeThis, safeAlert, row, originalPosition, originalValue](int result) {
                     if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                         return;
 
@@ -1071,26 +1100,37 @@ private:
                         || !midi->getSequence().getControllerEvents().contains(row.controller))
                         return;
 
-                    double timelineBeat = 0.0;
+                    const auto positionText = safeAlert->getTextEditorContents("position");
+                    const auto valueText = safeAlert->getTextEditorContents("value");
 
-                    if (!safeThis->readPosition(safeAlert->getTextEditorContents("position"),
-                                                timelineBeat))
+                    const bool positionEdited = ListEditorModel::isEditedText(originalPosition, positionText);
+                    const bool valueEdited = ListEditorModel::isEditedText(originalValue, valueText);
+
+                    if (!positionEdited && !valueEdited)
                         return;
 
-                    const double currentStart = row.controller->getBeatPosition().inBeats();
-                    const double typedStart = ListEditorModel::clipLocalBeat(
-                        *safeThis->edit, *midi, timelineBeat);
-                    const double start = std::abs(typedStart - currentStart) < 5.0e-3
-                                             ? currentStart
-                                             : typedStart;
+                    double timelineBeat = 0.0;
+
+                    if (positionEdited && !safeThis->readPosition(positionText, timelineBeat))
+                        return;
 
                     auto& um = safeThis->edit->getUndoManager();
                     um.beginNewTransaction("Edit MIDI Controller");
-                    row.controller->setBeatPosition(te::BeatPosition::fromBeats(start), &um);
-                    row.controller->setControllerValue(
-                        juce::jlimit(0, 127,
-                                     safeAlert->getTextEditorContents("value").getIntValue()),
-                        &um);
+
+                    if (positionEdited) {
+                        const double currentStart = row.controller->getBeatPosition().inBeats();
+                        const double typedStart = ListEditorModel::clipLocalBeat(
+                            *safeThis->edit, *midi, timelineBeat);
+                        const double start = std::abs(typedStart - currentStart) < 5.0e-3
+                                                 ? currentStart
+                                                 : typedStart;
+                        row.controller->setBeatPosition(te::BeatPosition::fromBeats(start), &um);
+                    }
+
+                    if (valueEdited)
+                        row.controller->setControllerValue(
+                            juce::jlimit(0, 127, valueText.getIntValue()), &um);
+
                     safeThis->refresh();
                 }), true);
         }

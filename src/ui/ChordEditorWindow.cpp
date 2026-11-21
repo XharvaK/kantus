@@ -43,6 +43,13 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     setupLabel(lengthLabel, "Length");
 
     nameEditor.setText("C", juce::dontSendNotification);
+    // Enter in the name field updates the selected chord, or adds one when none is selected.
+    nameEditor.onReturnKey = [this] {
+        if (updateButton.isEnabled())
+            updateButton.triggerClick();
+        else
+            addButton.triggerClick();
+    };
     nameEditor.setFont(laf.makeFont(norma::core::text::body));
     nameEditor.setColour(juce::TextEditor::backgroundColourId,
                          NormaLookAndFeel::colour(theme.surface_sunken));
@@ -64,7 +71,7 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
         addChord(nameEditor.getText(), startSlider.getValue(), lengthSlider.getValue());
     };
     updateButton.onClick = [this] {
-        updateSelectedChord(nameEditor.getText(), lengthSlider.getValue());
+        updateSelectedChord(nameEditor.getText(), startSlider.getValue(), lengthSlider.getValue());
     };
     removeButton.onClick = [this] {
         removeChordAt(list.getSelectedRow());
@@ -127,7 +134,12 @@ void ChordEditorWindow::resized()
 
 bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, double lengthBeats)
 {
-    const auto chord = name.trim().isNotEmpty() ? name.trim() : juce::String("C");
+    const auto chord = name.trim();
+
+    if (chord.isEmpty()) {
+        status.setText("Type a chord name.", juce::dontSendNotification);
+        return false;
+    }
 
     auto* clip = ChordController::addChord(session.getEdit(), chord, startBeat, lengthBeats);
 
@@ -136,8 +148,9 @@ bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, dou
         return false;
     }
 
-    status.setText("Added " + chord + ".", juce::dontSendNotification);
+    // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
+    status.setText("Added " + chord + ".", juce::dontSendNotification);
 
     if (onChanged)
         onChanged();
@@ -145,26 +158,45 @@ bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, dou
     return true;
 }
 
-bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double lengthBeats)
+bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double startBeat, double lengthBeats)
 {
     const int row = list.getSelectedRow();
 
     if (row < 0 || row >= static_cast<int>(chords.size()))
         return false;
 
-    const auto chord = name.trim().isNotEmpty() ? name.trim() : juce::String("C");
-    const bool updated = ChordController::setChord(session.getEdit(), chords[static_cast<std::size_t>(row)].clipId,
-                                                   chord, lengthBeats);
+    const auto chord = name.trim();
 
-    if (updated) {
-        status.setText("Updated " + chord + ".", juce::dontSendNotification);
-        refreshList();
-
-        if (onChanged)
-            onChanged();
+    if (chord.isEmpty()) {
+        status.setText("Type a chord name.", juce::dontSendNotification);
+        return false;
     }
 
-    return updated;
+    auto& edit = session.getEdit();
+    const auto& info = chords[static_cast<std::size_t>(row)];
+
+    // setChord opens the "Edit Chord" undo transaction; the move below joins it.
+    if (! ChordController::setChord(edit, info.clipId, chord, lengthBeats)) {
+        status.setText("Could not update the chord.", juce::dontSendNotification);
+        return false;
+    }
+
+    const double newStart = juce::jmax(0.0, startBeat);
+
+    if (std::abs(newStart - info.startBeat) > 1.0e-6) {
+        if (auto* chordClip = dynamic_cast<te::ChordClip*>(te::findClipForID(edit, info.clipId)))
+            chordClip->setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(newStart)),
+                                false, true);
+    }
+
+    // refreshList() writes its own count line, so the result text comes after it.
+    refreshList();
+    status.setText("Updated " + chord + ".", juce::dontSendNotification);
+
+    if (onChanged)
+        onChanged();
+
+    return true;
 }
 
 bool ChordEditorWindow::removeChordAt(int index)
@@ -176,8 +208,8 @@ bool ChordEditorWindow::removeChordAt(int index)
     const bool removed = ChordController::removeChord(session.getEdit(), id);
 
     if (removed) {
-        status.setText("Chord removed.", juce::dontSendNotification);
         refreshList();
+        status.setText("Chord removed.", juce::dontSendNotification);
 
         if (onChanged)
             onChanged();
@@ -237,6 +269,15 @@ void ChordEditorWindow::paintListBoxItem(int row, juce::Graphics& g, int width, 
     g.drawText("Beat " + juce::String(chord.startBeat, 0) + "  ·  "
                    + juce::String(chord.lengthBeats, 0) + " beats",
                area, juce::Justification::centredRight, true);
+}
+
+bool ChordEditorWindow::selectChordRowForTest(int row)
+{
+    if (row < 0 || row >= static_cast<int>(chords.size()))
+        return false;
+
+    list.selectRow(row);
+    return list.getSelectedRow() == row;
 }
 
 void ChordEditorWindow::selectedRowsChanged(int)

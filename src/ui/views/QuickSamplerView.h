@@ -32,6 +32,15 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
 
+    /** Test seam: the status line shown under the sample name, empty when there is none. */
+    juce::String getStatusTextForTests() const { return statusText; }
+    /** Test seam: presses Detect Slices. */
+    void pressDetectSlicesForTests()
+    {
+        if (detectButton.onClick)
+            detectButton.onClick();
+    }
+
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
     void fileDragEnter(const juce::StringArray& files, int x, int y) override;
     void fileDragExit(const juce::StringArray& files) override;
@@ -39,8 +48,8 @@ public:
 
 private:
     struct ParamControl {
-        ParamControl(const char* id, const char* text)
-            : paramId(id), label(text)
+        ParamControl(const char* id, const char* text, const char* tip)
+            : paramId(id), label(text), tooltip(tip)
         {
         }
 
@@ -49,6 +58,7 @@ private:
 
         juce::String paramId;
         juce::String label;
+        juce::String tooltip;
         juce::Slider slider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
         juce::Rectangle<int> cellBounds;
         juce::Rectangle<int> textBounds;
@@ -58,6 +68,8 @@ private:
     void configureControls();
     void syncFromPlugin();
     void chooseSampleFile();
+    void showStatus(const juce::String& text, bool isError);
+    void showLoadResult(bool loaded, const juce::File& file);
 
     te::AutomatableParameter* findParameter(const juce::String& paramId) const;
     void setParamCellBounds(int index, juce::Rectangle<int> cell);
@@ -78,13 +90,20 @@ private:
     std::array<juce::TextButton, 3> loopButtons;
 
     std::array<ParamControl, 7> paramControls {
-        ParamControl { "rootNote", "Root Note" },
-        ParamControl { "tune", "Tune" },
-        ParamControl { "gain", "Gain" },
-        ParamControl { "release", "Release" },
-        ParamControl { "loopStart", "Loop Start" },
-        ParamControl { "loopEnd", "Loop End" },
-        ParamControl { "sliceCount", "Slice Count" }
+        ParamControl { "rootNote", "Root Note",
+                       "Key where the sample plays at its original pitch. Other keys shift from here." },
+        ParamControl { "tune", "Tune",
+                       "Fine pitch in cents, from -100 to +100. 100 cents is one semitone." },
+        ParamControl { "gain", "Gain",
+                       "Output level in dB, from -60 to +12 dB." },
+        ParamControl { "release", "Release",
+                       "Fade-out time in milliseconds, from 5 to 500 ms, after the key is released. Classic mode only." },
+        ParamControl { "loopStart", "Loop Start",
+                       "Loop start point in samples. Used by Loop and Ping-Pong in Classic mode." },
+        ParamControl { "loopEnd", "Loop End",
+                       "Loop end point in samples. Used by Loop and Ping-Pong in Classic mode." },
+        ParamControl { "sliceCount", "Slice Count",
+                       "Number of slices in use, from 1 to 64. Detect Slices sets it from the transients it finds." }
     };
 
     std::unique_ptr<juce::FileChooser> fileChooser;
@@ -101,6 +120,8 @@ private:
     int cachedPeakWidth = 0;
     bool updatingControls = false;
     bool dragHighlight = false;
+    juce::String statusText;
+    bool statusIsError = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(QuickSamplerView)
 };

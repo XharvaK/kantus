@@ -52,6 +52,16 @@ public:
     void zoomVertical(float factor);
     void refreshFromClip();
 
+    /** True when at least one note in the target clip is selected. */
+    bool hasNoteSelection() const;
+    /** True when the target clip has at least one note. */
+    bool hasAnyNotes() const;
+    /** True when the note clipboard holds notes that pasteAtPlayhead() would paste. */
+    bool canPaste() const;
+
+    /** Test hook: the grid position of a note's centre, for simulated mouse input. */
+    juce::Point<float> noteCentreForTest(const te::MidiNote& note) const;
+
     /** Fired whenever MIDI notes are edited, undone, or redone so Arrange previews stay in sync. */
     std::function<void()> onNotesChanged;
 
@@ -105,6 +115,8 @@ private:
     te::MidiClip* ensureTargetClipForEditing();
     void ensureClipCoversBeat(te::MidiClip& clip, double endBeat);
     void notifyNotesChanged();
+    void cancelNoteGesture();
+    void showNoteContextMenu(juce::Point<float> pos);
 
     // Coordinate mapping & grid helpers
     double getGridBeats() const noexcept;
@@ -231,6 +243,8 @@ private:
     juce::Rectangle<float> marqueeRect;
     std::vector<NoteSnapshot> dragSnapshots;
     std::vector<juce::ValueTree> marqueeInitialSelection;
+    std::vector<juce::ValueTree> gestureStartSelection;
+    bool dragDuplicatedNotes = false;
 
     bool suppressListenerRepaint = false;
     double lastPaintedPlayheadSec = -1.0;

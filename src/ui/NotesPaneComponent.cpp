@@ -87,7 +87,7 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     replyButton.setTooltip("Reply to the selected note with the text in the box below");
     resolveButton.setTooltip("Resolve or reopen the selected note");
     deleteButton.setTooltip("Delete the selected note");
-    replyButton.onClick = [this] { replySelected(composer.getText()); };
+    replyButton.onClick = [this] { replyFromComposer(); };
     resolveButton.onClick = [this] {
         const auto* comment = selectedComment();
 
@@ -121,13 +121,21 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     composer.onTextChange = [this] { updateButtonStates(); };
     addAndMakeVisible(composer);
 
+    composer.addKeyListener(this);
+
     styleButton(addButton, true);
     addButton.setEnabled(false);
+    addButton.setTooltip("Add a note with the text in the box (Ctrl+Enter)");
     addButton.onClick = [this] { submitComposer(); };
     addAndMakeVisible(addButton);
 
     updateButtonStates();
     refresh();
+}
+
+NotesPaneComponent::~NotesPaneComponent()
+{
+    composer.removeKeyListener(this);
 }
 
 void NotesPaneComponent::setEdit(te::Edit& newEdit)
@@ -327,6 +335,16 @@ bool NotesPaneComponent::replySelected(const juce::String& body)
     return true;
 }
 
+bool NotesPaneComponent::replyFromComposer()
+{
+    if (! replySelected(composer.getText()))
+        return false;
+
+    composer.clear();
+    updateButtonStates();
+    return true;
+}
+
 bool NotesPaneComponent::resolveSelected()
 {
     const auto* comment = selectedComment();
@@ -435,11 +453,12 @@ void NotesPaneComponent::updateButtonStates()
 {
     const auto* comment = selectedComment();
     const bool hasSelection = comment != nullptr;
+    const bool hasText = composer.getText().trim().isNotEmpty();
 
-    replyButton.setEnabled(hasSelection);
+    replyButton.setEnabled(hasSelection && hasText);
     resolveButton.setEnabled(hasSelection);
     deleteButton.setEnabled(hasSelection);
-    addButton.setEnabled(composer.getText().trim().isNotEmpty());
+    addButton.setEnabled(hasText);
     resolveButton.setButtonText(hasSelection && comment->status == "resolved" ? "Reopen" : "Resolve");
 }
 
@@ -592,6 +611,23 @@ void NotesPaneComponent::selectedRowsChanged(int lastRowSelected)
 void NotesPaneComponent::returnKeyPressed(int lastRowSelected)
 {
     jumpToRow(lastRowSelected);
+}
+
+bool NotesPaneComponent::keyPressed(const juce::KeyPress& key, juce::Component*)
+{
+    // Plain Return still starts a new line; Ctrl+Enter adds the note.
+    const auto mods = key.getModifiers();
+    const bool shortcut = mods.isCtrlDown() || mods.isCommandDown();
+
+    if (shortcut && key.getKeyCode() == juce::KeyPress::returnKey)
+    {
+        if (addButton.isEnabled())
+            submitComposer();
+
+        return true;
+    }
+
+    return false;
 }
 
 } // namespace kantus

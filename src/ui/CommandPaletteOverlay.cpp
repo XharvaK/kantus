@@ -15,6 +15,37 @@ namespace kantus {
 
 namespace te = tracktion;
 
+namespace {
+
+constexpr std::size_t kMaxResults = 60;
+constexpr int kRowsPerWheelStep = 3;
+const char* const kUnavailableStatus = "This command is not available right now.";
+const char* const kUnavailableDetail = "Not available right now";
+
+juce::String shortcutsText(const commands::CommandSpec& spec)
+{
+    juce::StringArray parts;
+
+    for (const auto& key : spec.shortcuts)
+        parts.add(commands::CommandRegistry::keyPressToText(key));
+
+    return parts.joinIntoString(", ");
+}
+
+} // namespace
+
+/** Reports mouse presses on the parent so a click outside the palette can close it. */
+class CommandPaletteOverlay::OutsideClickWatcher final : public juce::MouseListener {
+public:
+    std::function<void(const juce::MouseEvent&)> onMouseDown;
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        if (onMouseDown)
+            onMouseDown(event);
+    }
+};
+
 CommandPaletteOverlay::CommandPaletteOverlay(AudioSession& sessionToUse,
                                              commands::CommandRegistry& registryToUse,
                                              Appearance appearanceToUse)
@@ -31,14 +62,7 @@ CommandPaletteOverlay::CommandPaletteOverlay(AudioSession& sessionToUse,
     queryEditor.setComponentID("kantus.commandPalette.search");
     queryEditor.setFont(laf.makeFont(norma::core::text::body));
     queryEditor.setJustification(juce::Justification::centredLeft);
-    queryEditor.setTextToShowWhenEmpty("Search commands, tracks, markers and plugins",
-                                       laf.findColour(juce::TextEditor::textColourId));
-    queryEditor.setColour(juce::TextEditor::backgroundColourId,
-                          laf.findColour(juce::TextEditor::backgroundColourId));
-    queryEditor.setColour(juce::TextEditor::outlineColourId,
-                          laf.findColour(juce::TextEditor::outlineColourId));
-    queryEditor.setColour(juce::TextEditor::focusedOutlineColourId,
-                          laf.findColour(juce::TextEditor::focusedOutlineColourId));
+    applyQueryEditorColours();
     queryEditor.onTextChange = [this] { refreshFilter(); };
     queryEditor.addKeyListener(this);
     addAndMakeVisible(queryEditor);
@@ -49,8 +73,29 @@ CommandPaletteOverlay::CommandPaletteOverlay(AudioSession& sessionToUse,
 
 CommandPaletteOverlay::~CommandPaletteOverlay()
 {
+    stopWatchingOutsideClicks();
     queryEditor.removeKeyListener(this);
     setLookAndFeel(nullptr);
+}
+
+void CommandPaletteOverlay::setAppearance(Appearance newAppearance)
+{
+    appearance = newAppearance;
+    laf.setAppearance(appearance);
+    applyQueryEditorColours();
+    repaint();
+}
+
+void CommandPaletteOverlay::applyQueryEditorColours()
+{
+    queryEditor.setTextToShowWhenEmpty("Search commands, tracks, markers and plugins",
+                                       laf.findColour(juce::TextEditor::textColourId));
+    queryEditor.setColour(juce::TextEditor::backgroundColourId,
+                          laf.findColour(juce::TextEditor::backgroundColourId));
+    queryEditor.setColour(juce::TextEditor::outlineColourId,
+                          laf.findColour(juce::TextEditor::outlineColourId));
+    queryEditor.setColour(juce::TextEditor::focusedOutlineColourId,
+                          laf.findColour(juce::TextEditor::focusedOutlineColourId));
 }
 
 void CommandPaletteOverlay::rebuildItems()
@@ -67,6 +112,7 @@ void CommandPaletteOverlay::rebuildItems()
         item.detail = command.category + (command.description.isNotEmpty()
                                               ? "  " + command.description
                                               : juce::String());
+        item.shortcut = shortcutsText(command);
         items.push_back(item);
     }
 
@@ -218,11 +264,14 @@ void CommandPaletteOverlay::refreshFilter()
             filtered.push_back(std::move(entry.second));
     }
 
-    if (filtered.size() > 60)
-        filtered.resize(60);
+    totalMatchCount = static_cast<int>(filtered.size());
+
+    if (filtered.size() > kMaxResults)
+        filtered.resize(kMaxResults);
 
     selectedIndex = juce::jlimit(0, juce::jmax(0, static_cast<int>(filtered.size()) - 1),
                                 selectedIndex);
+    ensureSelectedRowVisible();
     repaint();
 }
 
@@ -248,6 +297,7 @@ void CommandPaletteOverlay::moveSelection(int delta)
     if (selectedIndex < 0)
         selectedIndex += count;
 
+    ensureSelectedRowVisible();
     repaint();
 }
 
@@ -264,31 +314,49 @@ void CommandPaletteOverlay::activateSelectedForTest()
     activateCurrent();
 }
 
+void CommandPaletteOverlay::setStatus(const juce::String& text)
+{
+    statusText = text;
+    repaint();
+}
+
+bool CommandPaletteOverlay::isItemAvailable(const Item& item) const
+{
+    return item.kind != Kind::command || registry.isEnabled(item.id);
+}
+
 void CommandPaletteOverlay::activateCurrent()
 {
-    const auto* item = getSelectedItem();
+    const auto* selectedItem = getSelectedItem();
 
-    if (item == nullptr)
+    if (selectedItem == nullptr)
         return;
 
-    switch (item->kind)
+    // Copy first: a command may rebuild or close the palette while it runs.
+    const Item item = *selectedItem;
+
+    switch (item.kind)
     {
         case Kind::command:
-            registry.invoke(item->id);
+            if (! registry.invoke(item.id))
+            {
+                setStatus(kUnavailableStatus);
+                return;
+            }
             break;
 
         case Kind::track:
             if (onTrackChosen)
-                onTrackChosen(item->trackIndex);
+                onTrackChosen(item.trackIndex);
             break;
 
         case Kind::marker:
-            session.setPositionBeats(item->markerBeat);
+            session.setPositionBeats(item.markerBeat);
             break;
 
         case Kind::plugin:
             if (onPluginChosen)
-                onPluginChosen(item->id);
+                onPluginChosen(item.id);
             break;
     }
 
@@ -302,9 +370,12 @@ void CommandPaletteOverlay::open()
     queryEditor.clear();
     queryEditor.setText({}, false);
     selectedIndex = 0;
+    firstVisibleRow = 0;
+    statusText.clear();
     setVisible(true);
     toFront(true);
     resized();
+    startWatchingOutsideClicks();
 
     if (getParentComponent() != nullptr)
         queryEditor.grabKeyboardFocus();
@@ -312,10 +383,102 @@ void CommandPaletteOverlay::open()
 
 void CommandPaletteOverlay::close()
 {
+    stopWatchingOutsideClicks();
     setVisible(false);
 
     if (previousFocus != nullptr)
         previousFocus->grabKeyboardFocus();
+}
+
+void CommandPaletteOverlay::startWatchingOutsideClicks()
+{
+    stopWatchingOutsideClicks();
+
+    auto* parent = getParentComponent();
+
+    if (parent == nullptr)
+        return;
+
+    if (outsideClickWatcher == nullptr)
+    {
+        outsideClickWatcher = std::make_unique<OutsideClickWatcher>();
+
+        juce::Component::SafePointer<CommandPaletteOverlay> safeThis(this);
+        outsideClickWatcher->onMouseDown = [safeThis](const juce::MouseEvent& event) {
+            if (safeThis == nullptr || ! safeThis->isOpen())
+                return;
+
+            const juce::Component* clicked = event.eventComponent;
+
+            if (clicked == nullptr || clicked == safeThis.getComponent() || safeThis->isParentOf(clicked))
+                return;
+
+            // Close after the mouse dispatch finishes, not inside the listener call.
+            juce::MessageManager::callAsync([safeThis] {
+                if (safeThis != nullptr && safeThis->isOpen())
+                    safeThis->close();
+            });
+        };
+    }
+
+    watchedParent = parent;
+    parent->addMouseListener(outsideClickWatcher.get(), true);
+}
+
+void CommandPaletteOverlay::stopWatchingOutsideClicks()
+{
+    if (outsideClickWatcher != nullptr && watchedParent != nullptr)
+        watchedParent->removeMouseListener(outsideClickWatcher.get());
+
+    watchedParent = nullptr;
+}
+
+juce::Rectangle<int> CommandPaletteOverlay::rowsArea() const
+{
+    // Layout: search field, then rows, then two footer lines (cap note and status).
+    auto area = getLocalBounds().reduced(static_cast<int>(norma::core::space::s16));
+    area.removeFromTop(static_cast<int>(norma::core::size::controlLg));
+    area.removeFromTop(static_cast<int>(norma::core::space::s8));
+    area.removeFromBottom(static_cast<int>(norma::core::space::s24) * 2);
+    return area;
+}
+
+int CommandPaletteOverlay::getVisibleRowCount() const
+{
+    return juce::jmax(0, rowsArea().getHeight() / static_cast<int>(norma::core::size::row));
+}
+
+int CommandPaletteOverlay::rowAtPosition(juce::Point<int> position) const
+{
+    const auto area = rowsArea();
+
+    if (! area.contains(position))
+        return -1;
+
+    const int index = firstVisibleRow
+                      + (position.y - area.getY()) / static_cast<int>(norma::core::size::row);
+
+    return index < static_cast<int>(filtered.size()) ? index : -1;
+}
+
+void CommandPaletteOverlay::clampFirstVisibleRow()
+{
+    const int count = static_cast<int>(filtered.size());
+    const int visibleRows = juce::jmax(1, getVisibleRowCount());
+    const int maxFirst = juce::jmax(0, count - visibleRows);
+    firstVisibleRow = juce::jlimit(0, maxFirst, firstVisibleRow);
+}
+
+void CommandPaletteOverlay::ensureSelectedRowVisible()
+{
+    const int visibleRows = juce::jmax(1, getVisibleRowCount());
+
+    if (selectedIndex < firstVisibleRow)
+        firstVisibleRow = selectedIndex;
+    else if (selectedIndex >= firstVisibleRow + visibleRows)
+        firstVisibleRow = selectedIndex - visibleRows + 1;
+
+    clampFirstVisibleRow();
 }
 
 void CommandPaletteOverlay::resized()
@@ -325,6 +488,7 @@ void CommandPaletteOverlay::resized()
                                 bounds.getHeight()));
     queryEditor.setBounds(bounds.removeFromTop(static_cast<int>(norma::core::size::controlLg))
                               .reduced(static_cast<int>(norma::core::space::s8), 0));
+    ensureSelectedRowVisible();
 }
 
 void CommandPaletteOverlay::paint(juce::Graphics& graphics)
@@ -340,22 +504,22 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
     graphics.setColour(colour(theme.line_edge));
     graphics.drawRoundedRectangle(card, corner, norma::core::border::width);
 
-    auto content = getLocalBounds().reduced(static_cast<int>(norma::core::space::s16));
-    auto header = content.removeFromTop(static_cast<int>(norma::core::size::controlLg));
-    juce::ignoreUnused(header);
-
-    content.removeFromTop(static_cast<int>(norma::core::space::s8));
-
     const int rowHeight = static_cast<int>(norma::core::size::row);
+    const int count = static_cast<int>(filtered.size());
+    const int visibleRows = getVisibleRowCount();
+    auto rows = rowsArea();
 
-    for (int i = 0; i < static_cast<int>(filtered.size()); ++i)
+    for (int slot = 0; slot < visibleRows; ++slot)
     {
-        auto row = content.removeFromTop(rowHeight);
+        const int i = firstVisibleRow + slot;
 
-        if (row.getBottom() > getHeight() - static_cast<int>(norma::core::space::s12))
+        if (i >= count)
             break;
 
+        const auto& item = filtered[static_cast<std::size_t>(i)];
         const bool selected = i == selectedIndex;
+        const bool available = isItemAvailable(item);
+        juce::Rectangle<int> row(rows.getX(), rows.getY() + slot * rowHeight, rows.getWidth(), rowHeight);
 
         if (selected)
         {
@@ -364,17 +528,31 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
                                           norma::core::radius::sm);
         }
 
-        graphics.setColour(colour(selected ? theme.accent_text : theme.text_primary));
+        auto labelArea = row.removeFromLeft(row.getWidth() * 2 / 3)
+                             .reduced(static_cast<int>(norma::core::space::s8), 0);
+        graphics.setColour(colour(! available ? theme.text_disabled
+                                              : (selected ? theme.accent_text : theme.text_primary)));
         graphics.setFont(laf.makeFont(norma::core::text::strong));
-        graphics.drawText(filtered[static_cast<std::size_t>(i)].label,
-                          row.removeFromLeft(row.getWidth() * 2 / 3)
-                              .reduced(static_cast<int>(norma::core::space::s8), 0),
-                          juce::Justification::centredLeft, true);
+        graphics.drawText(item.label, labelArea, juce::Justification::centredLeft, true);
 
-        graphics.setColour(colour(theme.text_tertiary));
+        auto detailArea = row.reduced(static_cast<int>(norma::core::space::s8), 0);
+        const auto metaColour = colour(available ? theme.text_tertiary : theme.text_disabled);
+
+        if (item.shortcut.isNotEmpty())
+        {
+            const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
+            const int shortcutWidth = juce::GlyphArrangement::getStringWidthInt(shortcutFont,
+                                                                                item.shortcut);
+            graphics.setColour(metaColour);
+            graphics.setFont(shortcutFont);
+            graphics.drawText(item.shortcut, detailArea.removeFromRight(shortcutWidth),
+                              juce::Justification::centredRight, true);
+            detailArea.removeFromRight(static_cast<int>(norma::core::space::s8));
+        }
+
+        graphics.setColour(metaColour);
         graphics.setFont(laf.makeFont(norma::core::text::meta));
-        graphics.drawText(filtered[static_cast<std::size_t>(i)].detail,
-                          row.reduced(static_cast<int>(norma::core::space::s8), 0),
+        graphics.drawText(available ? item.detail : juce::String(kUnavailableDetail), detailArea,
                           juce::Justification::centredRight, true);
     }
 
@@ -383,9 +561,61 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
         graphics.setColour(colour(theme.text_tertiary));
         graphics.setFont(laf.makeFont(norma::core::text::body));
         graphics.drawText("No matching commands, tracks, markers or plugins.",
-                          content.removeFromTop(rowHeight),
+                          rows.removeFromTop(rowHeight),
                           juce::Justification::centred, true);
     }
+
+    auto footer = getLocalBounds().reduced(static_cast<int>(norma::core::space::s16));
+    const auto statusLine = footer.removeFromBottom(static_cast<int>(norma::core::space::s24));
+    const auto capLine = footer.removeFromBottom(static_cast<int>(norma::core::space::s24));
+
+    if (totalMatchCount > count)
+    {
+        graphics.setColour(colour(theme.text_tertiary));
+        graphics.setFont(laf.makeFont(norma::core::text::meta));
+        graphics.drawText("Showing " + juce::String(count) + " of "
+                              + juce::String(totalMatchCount) + ". Type to narrow the list.",
+                          capLine, juce::Justification::centredLeft, true);
+    }
+
+    if (statusText.isNotEmpty())
+    {
+        graphics.setColour(colour(theme.text_secondary));
+        graphics.setFont(laf.makeFont(norma::core::text::label));
+        graphics.drawText(statusText, statusLine, juce::Justification::centredLeft, true);
+    }
+}
+
+void CommandPaletteOverlay::mouseMove(const juce::MouseEvent& event)
+{
+    const int row = rowAtPosition(event.getPosition());
+
+    if (row >= 0 && row != selectedIndex)
+    {
+        selectedIndex = row;
+        repaint();
+    }
+}
+
+void CommandPaletteOverlay::mouseDown(const juce::MouseEvent& event)
+{
+    const int row = rowAtPosition(event.getPosition());
+
+    if (row < 0)
+        return;
+
+    selectedIndex = row;
+    activateCurrent();
+}
+
+void CommandPaletteOverlay::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    if (wheel.deltaY == 0.0f)
+        return;
+
+    firstVisibleRow += wheel.deltaY > 0.0f ? -kRowsPerWheelStep : kRowsPerWheelStep;
+    clampFirstVisibleRow();
+    repaint();
 }
 
 bool CommandPaletteOverlay::keyPressed(const juce::KeyPress& key,
@@ -417,6 +647,7 @@ bool CommandPaletteOverlay::keyPressed(const juce::KeyPress& key,
     if (key.getKeyCode() == juce::KeyPress::homeKey)
     {
         selectedIndex = 0;
+        ensureSelectedRowVisible();
         repaint();
         return true;
     }
@@ -424,6 +655,7 @@ bool CommandPaletteOverlay::keyPressed(const juce::KeyPress& key,
     if (key.getKeyCode() == juce::KeyPress::endKey)
     {
         selectedIndex = juce::jmax(0, static_cast<int>(filtered.size()) - 1);
+        ensureSelectedRowVisible();
         repaint();
         return true;
     }

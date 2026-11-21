@@ -37,6 +37,9 @@ public:
     /** Writes the current division at the current tempo. */
     bool applyToPlugin();
 
+    /** Test seam: the readout text, such as "Sync off" or "N ms at X BPM". */
+    juce::String getReadoutTextForTests() const { return readout.getText(); }
+
 private:
     void timerCallback() override;
     double currentBpm() const;
@@ -79,6 +82,10 @@ public:
     /** Test seam: the text the division picker actually shows. */
     juce::String getDelayDivisionBoxTextForTests() const;
     int getDelayLengthMsForTests() const;
+    /** Test seam: the text of the tempo sync readout, or an empty string when there is no sync bar. */
+    juce::String getDelayReadoutTextForTests() const;
+    /** Test seam: the tooltip of a generic parameter row's slider. */
+    juce::String getParameterRowTooltipForTests(int rowIndex) const;
 
 private:
     struct ParameterRow;
@@ -113,6 +120,13 @@ public:
     void mouseDoubleClick(const juce::MouseEvent& event) override;
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
+    /** Test seam: presses the Flat button. */
+    void pressResetForTests()
+    {
+        if (resetButton.onClick)
+            resetButton.onClick();
+    }
+
 private:
     static constexpr int kNumBands = 8;
     static constexpr int kNumSpectrumBins = 64;
@@ -134,6 +148,8 @@ private:
     int selectedBand = 0;
     int draggingBand = -1;
     bool updatingControls = false;
+    bool wheelGestureOpen = false;
+    double lastWheelTickMs = 0.0;
 
     std::array<float, kNumSpectrumBins> smoothedSpectrumDb {};
 
@@ -167,6 +183,23 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
 
+    /** Test seam: re-reads the plugin state into the controls, labels and tooltips. */
+    void refreshForTests() { syncFromPlugin(); }
+    /** Test seam: the tooltip of the gate toggle. */
+    juce::String getGateToggleTooltipForTests() { return gateEnableButton.getTooltip(); }
+    /** Test seam: the tooltip of a parameter row slider. Rows are gate threshold, compressor threshold,
+        ratio, attack, release, makeup, then limiter ceiling. Returns an empty string for an unknown index. */
+    juce::String getRowTooltipForTests(int rowIndex)
+    {
+        const std::array<ParamRow*, 7> rowsInOrder {
+            &gateThresholdRow, &compThresholdRow, &compRatioRow, &compAttackRow,
+            &compReleaseRow, &compMakeupRow, &limiterCeilingRow
+        };
+        if (rowIndex < 0 || rowIndex >= static_cast<int>(rowsInOrder.size()))
+            return {};
+        return rowsInOrder[static_cast<std::size_t>(rowIndex)]->slider.getTooltip();
+    }
+
 private:
     struct ParamRow {
         juce::String label;
@@ -183,6 +216,7 @@ private:
                       double maxVal,
                       double step,
                       double defaultVal,
+                      const juce::String& tooltipText,
                       std::function<void(double)> onChange);
 
     te::SafeSelectable<ChannelDynamicsPlugin> dynamicsPlugin;

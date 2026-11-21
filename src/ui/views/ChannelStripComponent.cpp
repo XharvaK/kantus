@@ -32,7 +32,10 @@ constexpr float kMinEqFreqHz = 20.0f;
 constexpr float kMaxEqFreqHz = 20000.0f;
 constexpr float kThumbEqRangeDb = 18.0f;
 constexpr float kMaxGrDb = 24.0f;
-constexpr int kNumAuxBuses = 4;
+// Buses 1 to 4 always appear in the aux bus menus; higher buses appear once they are in use.
+constexpr int kLegacyAuxBusMenuCount = 4;
+constexpr int kAuxBusMenuBaseId = 100;
+constexpr int kNewAuxBusMenuId = 199;
 constexpr int kPeakHoldFrames = 24;
 constexpr float kPeakDecayPerFrame = 0.014f;
 
@@ -69,9 +72,59 @@ float dbToMeterNormalized(float db) noexcept
     return std::clamp((db + 60.0f) / 66.0f, 0.0f, 1.0f);
 }
 
+juce::String formatSendLevelDb(float db)
+{
+    if (db <= -90.0f)
+        return juce::String::fromUTF8("-\xe2\x88\x9e dB");
+    return juce::String(db, 0) + " dB";
+}
+
+// Matches ProjectController::kBusNumberProp, which is private to the controller.
+const juce::Identifier kBusNumberStateProp { "kantusBusNumber" };
+
+// Every aux bus number a track claims, from its aux return plugins and its bus number property.
+std::vector<int> auxBusNumbersOf(te::AudioTrack& track)
+{
+    std::vector<int> numbers;
+    for (auto* auxRet : track.pluginList.getPluginsOfType<te::AuxReturnPlugin>())
+        numbers.push_back(auxRet->busNumber.get());
+    if (track.state.hasProperty(kBusNumberStateProp))
+        numbers.push_back(static_cast<int>(track.state.getProperty(kBusNumberStateProp, -1)));
+    return numbers;
+}
+
+// "Bus N", or "Bus N · name" once the bus track has been renamed.
+juce::String auxBusLabelFor(int busIndex, const juce::String& name)
+{
+    const juce::String defaultName = "Bus " + juce::String(busIndex + 1);
+    const juce::String trimmed = name.trim();
+    if (trimmed.isEmpty() || trimmed == defaultName)
+        return defaultName;
+    return defaultName + juce::String::fromUTF8(" \xc2\xb7 ") + trimmed;
+}
+
+// Creates the next free aux bus through the controller. Returns nullptr, with busIndex -1,
+// when every bus is in use or the controller declines.
+te::AudioTrack* createNextAuxBus(te::Edit& edit, ProjectController& controller, int& busIndex)
+{
+    busIndex = -1;
+    if (ChannelStripComponent::countAuxBusesInUse(edit) >= ChannelStripComponent::kMaxAuxBusCount)
+        return nullptr;
+
+    const int nextBus = controller.allocateNextAuxBusNumber();
+    auto* bus = controller.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
+    if (bus != nullptr)
+        busIndex = nextBus;
+    return bus;
+}
+
 bool isInternalUtilityPlugin(const te::Plugin* plugin) noexcept
 {
     if (plugin == nullptr)
+        return true;
+
+    // The master safety limiter is owned by the engine, not by the user's insert chain.
+    if (PluginHostManager::isSafetyLimiter(*plugin))
         return true;
 
     return dynamic_cast<const te::VolumeAndPanPlugin*>(plugin) != nullptr
@@ -354,6 +407,74 @@ ChannelStripComponent::TrackKind ChannelStripComponent::classifyTrack(const te::
     return TrackKind::audio;
 }
 
+int ChannelStripComponent::countAuxBusesInUse(te::Edit& editRef)
+{
+    std::array<bool, kMaxAuxBusCount> inUse {};
+    for (auto* track : te::getAudioTracks(editRef)) {
+        if (track == nullptr)
+            continue;
+        for (const int busNumber : auxBusNumbersOf(*track)) {
+            if (busNumber >= 0 && busNumber < kMaxAuxBusCount)
+                inUse[static_cast<std::size_t>(busNumber)] = true;
+        }
+    }
+    return static_cast<int>(std::count(inUse.begin(), inUse.end(), true));
+}
+
+std::vector<ChannelStripComponent::AuxBusMenuEntry> ChannelStripComponent::getAuxBusMenuEntries() const
+{
+    std::vector<AuxBusMenuEntry> entries;
+    if (edit == nullptr)
+        return entries;
+
+    std::array<bool, kMaxAuxBusCount> inUse {};
+    std::array<juce::String, kMaxAuxBusCount> busTrackNames {};
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        const bool isBusTrack = ProjectController::isAuxBusTrack(*track);
+        for (const int busNumber : auxBusNumbersOf(*track)) {
+            if (busNumber < 0 || busNumber >= kMaxAuxBusCount)
+                continue;
+
+            const auto slot = static_cast<std::size_t>(busNumber);
+            inUse[slot] = true;
+            if (isBusTrack && busTrackNames[slot].isEmpty())
+                busTrackNames[slot] = track->getName();
+        }
+    }
+
+    for (int busIndex = 0; busIndex < kMaxAuxBusCount; ++busIndex) {
+        const auto slot = static_cast<std::size_t>(busIndex);
+        if (busIndex >= kLegacyAuxBusMenuCount && !inUse[slot])
+            continue;
+
+        const juce::String name = busTrackNames[slot].isNotEmpty() ? busTrackNames[slot]
+                                                                   : edit->getAuxBusName(busIndex);
+        AuxBusMenuEntry entry;
+        entry.busIndex = busIndex;
+        entry.label = auxBusLabelFor(busIndex, name);
+        entries.push_back(entry);
+    }
+
+    AuxBusMenuEntry newBus;
+    newBus.label = "New Bus";
+    newBus.isNewBus = true;
+    newBus.enabled = countAuxBusesInUse(*edit) < kMaxAuxBusCount;
+    entries.push_back(newBus);
+    return entries;
+}
+
+juce::String ChannelStripComponent::getAuxBusLabel(int busIndex) const
+{
+    for (const auto& entry : getAuxBusMenuEntries()) {
+        if (!entry.isNewBus && entry.busIndex == busIndex)
+            return entry.label;
+    }
+    return auxBusLabelFor(busIndex, {});
+}
+
 void ChannelStripComponent::setTrack(te::AudioTrack* track)
 {
     if (masterStrip)
@@ -518,6 +639,8 @@ void ChannelStripComponent::refreshFromTrack()
 
         recordBtn->setEnabled(hasTrack && !isBus);
         monitorBtn->setEnabled(hasTrack && !isBus);
+        recordBtn->setTooltip(isBus ? "Record arm is not available on bus tracks." : "Record Arm");
+        monitorBtn->setTooltip(isBus ? "Input monitoring is not available on bus tracks." : "Input Monitoring");
         muteBtn->setEnabled(hasTrack);
         soloBtn->setEnabled(hasTrack);
 
@@ -642,6 +765,63 @@ int ChannelStripComponent::getPreFaderInsertIndex() const
             return volIdx;
     }
     return list->size();
+}
+
+bool ChannelStripComponent::hasSafetyLimiter() const
+{
+    if (edit == nullptr)
+        return false;
+
+    for (auto* plugin : edit->getMasterPluginList()) {
+        if (plugin != nullptr && PluginHostManager::isSafetyLimiter(*plugin))
+            return true;
+    }
+    return false;
+}
+
+// The engine's track and VST3 inserts each open their own undo transaction, which would split a replace.
+// This inserts into the strip's plugin list directly so the caller's transaction covers the whole change.
+te::Plugin::Ptr ChannelStripComponent::insertPluginWithoutTransaction(const juce::ValueTree& state, int insertIndex)
+{
+    if (edit == nullptr || !state.isValid())
+        return {};
+
+    auto plugin = edit->getPluginCache().createNewPlugin(state);
+    if (plugin == nullptr)
+        return {};
+
+    plugin->initialiseFully();
+
+    te::PluginList* list = nullptr;
+    if (masterStrip)
+        list = &edit->getMasterPluginList();
+    else if (auto* track = audioTrack.get())
+        list = &track->pluginList;
+    if (list == nullptr)
+        return {};
+
+    const int index = std::clamp(insertIndex, 0, list->size());
+    auto inserted = list->insertPlugin(plugin->state, index);
+    if (inserted == nullptr || !list->contains(inserted.get()))
+        return {};
+
+    return inserted;
+}
+
+juce::String ChannelStripComponent::getFxSlotTooltip(int slotIdx) const
+{
+    const auto fx = collectInsertEffects();
+    const bool compactSummary = !layout.showSeparateAddFx && slotIdx == 0;
+
+    // Compact summary with several effects, or an empty slot, both open the add menu.
+    if (compactSummary ? fx.size() != 1 : slotIdx >= static_cast<int>(fx.size()))
+        return "Add an effect.";
+
+    te::Plugin& plugin = *fx[static_cast<std::size_t>(compactSummary ? 0 : slotIdx)];
+    juce::String text = plugin.getDisplayName() + ". Click to open, right-click for options.";
+    if (!plugin.isEnabled())
+        text += " Bypassed.";
+    return text;
 }
 
 ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Rectangle<int> area) const
@@ -1751,12 +1931,11 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
         auto* auxRet = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
         const int currentBus = (auxRet != nullptr) ? auxRet->busNumber.get() : 0;
 
-        for (int b = 0; b < kNumAuxBuses; ++b) {
-            const juce::String customName = edit->getAuxBusName(b);
-            const juce::String label = customName.isNotEmpty()
-                                           ? ("Bus " + juce::String(b + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + customName)
-                                           : ("Bus " + juce::String(b + 1));
-            menu.addItem(100 + b, label, true, b == currentBus);
+        // A bus return picks an existing bus number; creating a new bus track here would give two
+        // returns the same number, so the New Bus row is left out of this menu.
+        for (const auto& entry : getAuxBusMenuEntries()) {
+            if (!entry.isNewBus)
+                menu.addItem(kAuxBusMenuBaseId + entry.busIndex, entry.label, true, entry.busIndex == currentBus);
         }
 
         juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
@@ -1767,8 +1946,16 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                auto* safeTrack = safeThis->audioTrack.get();
                                if (safeTrack == nullptr)
                                    return;
-                               if (result >= 100 && result < 100 + kNumAuxBuses) {
-                                   const int busIdx = result - 100;
+
+                               int busIdx = -1;
+                               if (result == kNewAuxBusMenuId) {
+                                   if (createNextAuxBus(*safeThis->edit, safeThis->projectController, busIdx) == nullptr)
+                                       return;
+                               } else if (result >= kAuxBusMenuBaseId && result < kAuxBusMenuBaseId + kMaxAuxBusCount) {
+                                   busIdx = result - kAuxBusMenuBaseId;
+                               }
+
+                               if (busIdx >= 0) {
                                    safeThis->edit->getUndoManager().beginNewTransaction("Change Aux Return Bus");
                                    auto* ret = safeTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
                                    if (ret == nullptr) {
@@ -2066,6 +2253,24 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
                 break;
             }
 
+    const auto vst = pluginHost.getAvailableEffects();
+    int vstIndex = -1;
+    if (xmlType.isEmpty()) {
+        for (int i = 0; i < vst.size(); ++i) {
+            if (vst.getReference(i).name.toLowerCase().contains(needle)) {
+                vstIndex = i;
+                break;
+            }
+        }
+    }
+
+    if (xmlType.isEmpty() && vstIndex < 0) {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                                               "No Effect Found",
+                                               "No effect matches \"" + query.trim() + "\".");
+        return;
+    }
+
     te::Plugin* inserted = nullptr;
     edit->getUndoManager().beginNewTransaction("Insert Plugin");
 
@@ -2076,19 +2281,12 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
             inserted = pluginHost.insertBuiltInOnTrack(*track, xmlType,
                                                        getPreFaderInsertIndex()).get();
     } else {
-        const auto vst = pluginHost.getAvailableEffects();
-
-        for (int i = 0; i < vst.size(); ++i) {
-            if (! vst.getReference(i).name.toLowerCase().contains(needle))
-                continue;
-
-            if (masterStrip)
-                inserted = pluginHost.insertVst3OnMaster(*edit, vst.getReference(i)).get();
-            else if (auto* track = audioTrack.get())
-                inserted = pluginHost.insertVst3OnTrack(*track, vst.getReference(i),
-                                                        getPreFaderInsertIndex()).get();
-            break;
-        }
+        const auto& description = vst.getReference(vstIndex);
+        if (masterStrip)
+            inserted = pluginHost.insertVst3OnMaster(*edit, description).get();
+        else if (auto* track = audioTrack.get())
+            inserted = pluginHost.insertVst3OnTrack(*track, description,
+                                                    getPreFaderInsertIndex()).get();
     }
 
     refreshFromTrack();
@@ -2123,7 +2321,8 @@ void ChannelStripComponent::showAddFxMenu()
                 fxSub.addItem(baseId + 2, "Bypass", true, !p->isEnabled());
                 fxSub.addSeparator();
                 fxSub.addItem(baseId + 3, "Remove");
-                menu.addSubMenu(label, fxSub, true, nullptr, p->isEnabled(), baseId + 1);
+                // The Bypass item carries the tick; the parent label already says "(Bypassed)".
+                menu.addSubMenu(label, fxSub, true, nullptr, false, baseId + 1);
             }
             menu.addSeparator();
         }
@@ -2134,9 +2333,9 @@ void ChannelStripComponent::showAddFxMenu()
     auto* existingUtil = findUtilityTuner();
 
     menu.addSectionHeader("Built-in DSP");
-    menu.addItem(10, existingEq != nullptr ? "Channel EQ (Open)" : "Channel EQ", true, existingEq != nullptr);
-    menu.addItem(11, existingDyn != nullptr ? "Compressor / Gate (Open)" : "Compressor / Gate", true, existingDyn != nullptr);
-    menu.addItem(12, existingUtil != nullptr ? "Utility & Tuner (Open)" : "Utility & Tuner", true, existingUtil != nullptr);
+    menu.addItem(10, "Channel EQ", true, existingEq != nullptr);
+    menu.addItem(11, "Compressor / Gate", true, existingDyn != nullptr);
+    menu.addItem(12, "Utility & Tuner", true, existingUtil != nullptr);
     if (masterStrip)
         menu.addItem(13, "Master Limiter", true, false);
 
@@ -2376,21 +2575,18 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                            if (safeThis->edit == nullptr)
                                return;
 
-                           // In-place Replace
+                           // In-place Replace: insert the new plugin at the old slot first, and remove the
+                           // old one only when the insert succeeded. Both steps share one undo transaction.
                            auto* list = safeThis->getActivePluginList();
                            const int existingIdx = (list != nullptr) ? list->indexOf(pluginRef.get()) : -1;
                            safeThis->edit->getUndoManager().beginNewTransaction("Replace Plugin");
-                           pluginRef->deleteFromParent();
 
                            const int targetIdx = (existingIdx >= 0) ? existingIdx : safeThis->getPreFaderInsertIndex();
-                           te::Plugin* replacement = nullptr;
+                           te::Plugin::Ptr replacement;
 
                            auto insertBuiltIn = [&](const juce::String& xmlType) {
-                               if (safeThis->masterStrip) {
-                                   replacement = safeThis->pluginHost.insertBuiltInOnMaster(*safeThis->edit, xmlType, targetIdx).get();
-                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
-                                   replacement = safeThis->pluginHost.insertBuiltInOnTrack(*safeTrack, xmlType, targetIdx).get();
-                               }
+                               const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlType);
+                               replacement = safeThis->insertPluginWithoutTransaction(state, targetIdx);
                            };
 
                            if (result == 100)
@@ -2401,12 +2597,17 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
-                               if (safeThis->masterStrip) {
-                                   replacement = safeThis->pluginHost.insertVst3OnMaster(*safeThis->edit, desc, targetIdx).get();
-                               } else if (auto* safeTrack = safeThis->audioTrack.get()) {
-                                   replacement = safeThis->pluginHost.insertVst3OnTrack(*safeTrack, desc, targetIdx).get();
+                               const bool blocked = (desc.isInstrument && safeThis->masterStrip)
+                                                    || (desc.fileOrIdentifier.isNotEmpty()
+                                                        && safeThis->pluginHost.isFileBlacklisted(juce::File(desc.fileOrIdentifier)));
+                               if (!blocked) {
+                                   const auto state = te::ExternalPlugin::create(safeThis->edit->engine, desc);
+                                   replacement = safeThis->insertPluginWithoutTransaction(state, targetIdx);
                                }
                            }
+
+                           if (replacement != nullptr)
+                               pluginRef->deleteFromParent();
 
                            safeThis->refreshFromTrack();
                            safeThis->notifyListChanged();
@@ -2426,12 +2627,13 @@ void ChannelStripComponent::showAuxSendMenu()
 
     juce::PopupMenu menu;
     menu.addSectionHeader("Aux Send Target");
-    for (int b = 0; b < kNumAuxBuses; ++b) {
-        const juce::String customName = edit->getAuxBusName(b);
-        const juce::String label = customName.isNotEmpty()
-                                       ? ("Bus " + juce::String(b + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + customName)
-                                       : ("Bus " + juce::String(b + 1));
-        menu.addItem(100 + b, label, true, b == currentBus);
+    for (const auto& entry : getAuxBusMenuEntries()) {
+        if (entry.isNewBus) {
+            menu.addSeparator();
+            menu.addItem(kNewAuxBusMenuId, entry.label, entry.enabled);
+        } else {
+            menu.addItem(kAuxBusMenuBaseId + entry.busIndex, entry.label, true, entry.busIndex == currentBus);
+        }
     }
 
     if (send != nullptr) {
@@ -2461,8 +2663,15 @@ void ChannelStripComponent::showAuxSendMenu()
                            if (safeTrack == nullptr)
                                return;
 
-                           if (result >= 100 && result < 100 + kNumAuxBuses) {
-                               const int busIdx = result - 100;
+                           int busIdx = -1;
+                           if (result == kNewAuxBusMenuId) {
+                               if (createNextAuxBus(*safeThis->edit, safeThis->projectController, busIdx) == nullptr)
+                                   return;
+                           } else if (result >= kAuxBusMenuBaseId && result < kAuxBusMenuBaseId + kMaxAuxBusCount) {
+                               busIdx = result - kAuxBusMenuBaseId;
+                           }
+
+                           if (busIdx >= 0) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Set Aux Send");
                                auto* existing = safeThis->findPrimaryAuxSend();
                                if (existing == nullptr) {
@@ -2587,13 +2796,16 @@ void ChannelStripComponent::showOutputRoutingMenu()
             continue;
         const int idx = static_cast<int>(busTracks.size());
         busTracks.emplace_back(candidate);
-        menu.addItem(100 + idx, candidate->getName(), true, candidate == currentDestTrack);
+        const auto busNumbers = auxBusNumbersOf(*candidate);
+        const juce::String busLabel = (busNumbers.empty() || busNumbers.front() < 0)
+                                          ? candidate->getName()
+                                          : auxBusLabelFor(busNumbers.front(), candidate->getName());
+        menu.addItem(kAuxBusMenuBaseId + idx, busLabel, true, candidate == currentDestTrack);
     }
 
     menu.addSeparator();
     menu.addSectionHeader("Create & Route to Bus");
-    for (int b = 0; b < kNumAuxBuses; ++b)
-        menu.addItem(200 + b, "New Bus " + juce::String(b + 1));
+    menu.addItem(kNewAuxBusMenuId, "New Bus", countAuxBusesInUse(*edit) < kMaxAuxBusCount);
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     const te::Edit* expectedEdit = edit;
@@ -2613,9 +2825,9 @@ void ChannelStripComponent::showOutputRoutingMenu()
                            } else if (result >= 100 && result < 100 + static_cast<int>(busTracks.size())) {
                                if (auto* dest = busTracks[static_cast<std::size_t>(result - 100)].get())
                                    safeTrack->getOutput().setOutputToTrack(dest);
-                           } else if (result >= 200 && result < 200 + kNumAuxBuses) {
-                               const int busIdx = result - 200;
-                               if (auto* bus = safeThis->projectController.addAuxBusTrack("Bus " + juce::String(busIdx + 1), busIdx))
+                           } else if (result == kNewAuxBusMenuId) {
+                               int busIdx = -1;
+                               if (auto* bus = createNextAuxBus(*safeThis->edit, safeThis->projectController, busIdx))
                                    safeTrack->getOutput().setOutputToTrack(bus);
                            }
 
@@ -2754,11 +2966,64 @@ juce::String ChannelStripComponent::getAuxSendLabel() const
     if (send->isMute())
         return busLabel + juce::String::fromUTF8(" \xc2\xb7 Mute");
 
-    const float db = send->getGainDb();
-    const juce::String dbStr = (db <= -90.0f)
-                                   ? juce::String::fromUTF8("-\xe2\x88\x9e")
-                                   : juce::String(db, 0);
-    return busLabel + juce::String::fromUTF8(" \xc2\xb7 ") + dbStr;
+    return busLabel + juce::String::fromUTF8(" \xc2\xb7 ") + formatSendLevelDb(send->getGainDb());
+}
+
+juce::String ChannelStripComponent::getTooltip()
+{
+    return getTooltipAt(getMouseXYRelative());
+}
+
+juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) const
+{
+    const auto zone = hitTestZone(position);
+
+    if (zone == HoverZone::inputSlot) {
+        const juce::String text = "Input: " + getInputOrInstrumentLabel() + ".";
+        return masterStrip ? text : text + " Click to choose an input.";
+    }
+
+    if (zone == HoverZone::eqThumb)
+        return "Channel EQ. Click to open.";
+
+    if (zone >= HoverZone::fxSlot0 && zone <= HoverZone::fxSlot3)
+        return getFxSlotTooltip(static_cast<int>(zone) - static_cast<int>(HoverZone::fxSlot0));
+
+    if (zone == HoverZone::addFx)
+        return "Add an effect.";
+
+    if (zone == HoverZone::sendPrePost) {
+        auto* send = masterStrip ? nullptr : findPrimaryAuxSend();
+        if (send == nullptr)
+            return {};
+        return isAuxSendPreFader(*send) ? "Send is pre-fader. Click to switch to post-fader."
+                                        : "Send is post-fader. Click to switch to pre-fader.";
+    }
+
+    if (zone == HoverZone::sendSlot || zone == HoverZone::sendRing) {
+        if (masterStrip)
+            return {};
+
+        auto* send = findPrimaryAuxSend();
+        if (send == nullptr)
+            return "Aux send. Click to choose a bus.";
+
+        return "Send to " + getAuxBusLabel(send->getBusNumber()) + ": "
+               + formatSendLevelDb(send->getGainDb())
+               + ". Drag to change, double-click to reset to -6 dB.";
+    }
+
+    if (zone == HoverZone::outputSlot) {
+        juce::String text = "Output: " + getOutputLabel() + ".";
+        if (masterStrip && hasSafetyLimiter())
+            text += " Safety limiter on.";
+        return text;
+    }
+
+    if (zone == HoverZone::meterWell)
+        return "Click to reset the clip indicator.";
+
+    return {};
 }
 
 } // namespace kantus

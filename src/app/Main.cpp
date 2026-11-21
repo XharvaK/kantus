@@ -45,6 +45,14 @@
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "tests/W0SelfTests.h"
+#include "tests/CraftCheckSelfTests.h"
+#include "tests/UxAuditArrangeSelfTests.h"
+#include "tests/UxAuditMainSelfTests.h"
+#include "tests/UxAuditEditorsSelfTests.h"
+#include "tests/UxAuditMixerSelfTests.h"
+#include "tests/UxAuditDialogsSelfTests.h"
+#include "tests/UxAuditPluginsSelfTests.h"
+#include "ui/craft/CraftCheck.h"
 #include "tests/SoundFontSelfTests.h"
 #include "ui/MainComponent.h"
 
@@ -991,6 +999,15 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     // 29. Code audit: tempo edits keep automation on the beat
     kantus::tests::runAuditTempoSelfTests(session, check);
 
+    // 29b. UX audit against Logic Pro: arrange, main window, editors, mixer, dialogs, plugins, craft check
+    kantus::tests::runUxAuditArrangeSelfTests(session, check);
+    kantus::tests::runUxAuditMainSelfTests(session, check);
+    kantus::tests::runUxAuditEditorsSelfTests(session, check);
+    kantus::tests::runUxAuditMixerSelfTests(session, check);
+    kantus::tests::runUxAuditDialogsSelfTests(session, check);
+    kantus::tests::runUxAuditPluginsSelfTests(session, check);
+    kantus::tests::runCraftCheckSelfTests(session, check);
+
     // 31. Code audit: atomic batch.apply
     kantus::tests::runAuditBatchSelfTests(session, check);
 
@@ -1030,6 +1047,8 @@ public:
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--evaluate")
+               || args.contains("--craft-check")
+               || args.contains("--craft-diff")
                || args.contains("--list-devices")
                || args.contains("--audio-status")
                || args.contains("--scan-vst3")
@@ -1154,6 +1173,14 @@ public:
 
         if (args.contains("--measure")) {
             const int code = runMeasureCommand(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--craft-check") || args.contains("--craft-diff")) {
+            const int code = kantus::craft::runCraftCheckCommand(
+                args, [](const juce::String& line) { writeConsoleLine(line); });
             setApplicationReturnValue(code);
             quit();
             return;

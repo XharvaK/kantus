@@ -20,9 +20,16 @@ public:
     void resized() override;
 
     void setRangeSelection(bool useCycle);
+    /** Selects Custom range and fills the beat fields, then validates them. */
+    void setCustomRange(const juce::String& startText, const juce::String& endText);
     ExportSettings getSettings() const;
 
+    bool isBounceEnabled() const noexcept { return bounce.isEnabled(); }
+    bool isRangeErrorShown() const noexcept { return rangeErrorLabel.isVisible(); }
+
 private:
+    bool customRangeIsValid() const;
+
     NormaLookAndFeel& laf;
     BounceCallback onBounce;
     bool cycleAvailable = false;
@@ -36,6 +43,7 @@ private:
     juce::Label bitrateLabel;
     juce::Label ditherLabel;
     juce::Label customRangeLabel;
+    juce::Label rangeErrorLabel;
     juce::ComboBox formatBox;
     juce::ComboBox depthBox;
     juce::ComboBox rateBox;

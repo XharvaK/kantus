@@ -24,11 +24,13 @@ public:
 
     /** Adds a chord through the same path the Add button uses. */
     bool addChord(const juce::String& name, double startBeat, double lengthBeats);
-    bool updateSelectedChord(const juce::String& name, double lengthBeats);
+    /** Renames, moves and resizes the selected chord in one undo step. */
+    bool updateSelectedChord(const juce::String& name, double startBeat, double lengthBeats);
     bool removeChordAt(int index);
 
     void refreshList();
     int getChordCount() const noexcept { return static_cast<int>(chords.size()); }
+    bool selectChordRowForTest(int row);
 
 private:
     int getNumRows() override;

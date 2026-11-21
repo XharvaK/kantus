@@ -41,6 +41,9 @@ public:
     /** Column titles for the current tab and display level. */
     static juce::StringArray columnTitles(Tab tab, EventLevel level);
 
+    /** Column widths for the current tab and display level, one per column title. */
+    static juce::Array<int> columnWidths(Tab tab, EventLevel level);
+
     /** Rows sorted by position. The pointers in note/controller point into the
         edit and stay valid until the sequence is edited; rebuild after edits. */
     static std::vector<ListEditorRow> build(const te::Edit& edit, const Options& options);
@@ -53,6 +56,16 @@ public:
 
     /** Note length in beats, trailing zeros trimmed. */
     static juce::String formatLength(double beats);
+
+    /** True when a dialog field's text differs from the text it was prefilled with. */
+    static bool isEditedText(const juce::String& originalText, const juce::String& editedText);
+
+    /** Writes an edited length to a note. Text that still matches the prefilled text changes nothing.
+        Returns true when the note was changed. */
+    static bool applyNoteLengthEdit(te::MidiNote& note,
+                                    const juce::String& originalText,
+                                    const juce::String& editedText,
+                                    juce::UndoManager& um);
 
     /** "C3" style name for a MIDI note number. */
     static juce::String noteName(int midiNote);

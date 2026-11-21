@@ -19,6 +19,18 @@ bool isSupportedAudioFile(const juce::String& path)
            || extension == ".aifc" || extension == ".flac" || extension == ".mp3";
 }
 
+constexpr std::array<const char*, 3> kPlayModeTooltips {
+    "Classic: the sound lasts while the key is held, then fades out over the Release time.",
+    "One Shot: the whole sample plays once per note, whatever the note length.",
+    "Slice: each key plays one slice, starting at the root note. Use Detect Slices to find them."
+};
+
+constexpr std::array<const char*, 3> kLoopModeTooltips {
+    "Off: the sample does not loop.",
+    "Loop: Classic mode repeats the section between Loop Start and Loop End. Other modes ignore it.",
+    "Ping-Pong: Classic mode runs the loop section forward, then backward. Other modes ignore it."
+};
+
 } // namespace
 
 //==============================================================================
@@ -30,7 +42,7 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
     setSize(px(norma::core::space::s48 * 15.0f), px(norma::core::space::s48 * 9.0f));
 
     loadButton.setWantsKeyboardFocus(true);
-    loadButton.setTooltip("Load a WAV, AIFF, FLAC or MP3 sample");
+    loadButton.setTooltip("Load a WAV, AIFF, AIFC, FLAC or MP3 sample.");
     loadButton.onClick = [this] { chooseSampleFile(); };
     addAndMakeVisible(loadButton);
 
@@ -38,7 +50,17 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
     detectButton.setTooltip("Find transients and map them to consecutive keys from the root note");
     detectButton.onClick = [this] {
         if (auto* p = pluginRef.get()) {
-            p->detectTransients();
+            if (!p->hasSample()) {
+                showStatus("Load a sample first.", false);
+                repaint();
+                return;
+            }
+
+            if (auto* undoManager = p->getUndoManager())
+                undoManager->beginNewTransaction("Detect Slices");
+
+            const int count = p->detectTransients();
+            showStatus("Found " + juce::String(count) + (count == 1 ? " slice." : " slices."), false);
             syncFromPlugin();
             rebuildWaveformCache();
             repaint();
@@ -53,7 +75,7 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
         button.setClickingTogglesState(true);
         button.setRadioGroupId(1001);
         button.setWantsKeyboardFocus(true);
-        button.setTooltip("Sampler playback mode: " + modeNames[i]);
+        button.setTooltip(kPlayModeTooltips[static_cast<std::size_t>(i)]);
         button.onClick = [this, i] {
             if (auto* p = pluginRef.get())
                 p->setPlayMode(i);
@@ -69,7 +91,7 @@ QuickSamplerView::QuickSamplerView(QuickSamplerPlugin& plugin, NormaLookAndFeel&
         button.setClickingTogglesState(true);
         button.setRadioGroupId(1002);
         button.setWantsKeyboardFocus(true);
-        button.setTooltip("Loop playback: " + loopNames[i]);
+        button.setTooltip(kLoopModeTooltips[static_cast<std::size_t>(i)]);
         button.onClick = [this, i] {
             if (auto* p = pluginRef.get())
                 p->setLoopMode(i);
@@ -105,7 +127,7 @@ void QuickSamplerView::configureControls()
         control.slider.setSliderStyle(juce::Slider::LinearHorizontal);
         control.slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         control.slider.setWantsKeyboardFocus(true);
-        control.slider.setTooltip(control.label);
+        control.slider.setTooltip(control.tooltip);
         addAndMakeVisible(control.slider);
 
         if (auto* parameter = findParameter(control.paramId)) {
@@ -208,12 +230,29 @@ void QuickSamplerView::chooseSampleFile()
         if (p == nullptr || !file.existsAsFile())
             return;
 
-        p->loadSampleFile(file);
+        if (auto* undoManager = p->getUndoManager())
+            undoManager->beginNewTransaction("Load Sample");
+
+        safeThis->showLoadResult(p->loadSampleFile(file), file);
         safeThis->cachedRevision = 0;
         safeThis->syncFromPlugin();
         safeThis->rebuildWaveformCache();
         safeThis->repaint();
     });
+}
+
+void QuickSamplerView::showStatus(const juce::String& text, bool isError)
+{
+    statusText = text;
+    statusIsError = isError;
+}
+
+void QuickSamplerView::showLoadResult(bool loaded, const juce::File& file)
+{
+    if (loaded)
+        showStatus({}, false);
+    else
+        showStatus("Could not load " + file.getFileName() + ".", true);
 }
 
 //==============================================================================
@@ -432,8 +471,9 @@ void QuickSamplerView::paintHeader(juce::Graphics& g)
     auto* p = pluginRef.get();
 
     juce::String name = "No sample";
-    juce::String info = "Drop a WAV, AIFF, FLAC or MP3 file here";
+    juce::String info = "Drop a WAV, AIFF, AIFC, FLAC or MP3 file here";
     juce::Colour nameColour = NormaLookAndFeel::colour(theme.text_primary);
+    juce::Colour infoColour = NormaLookAndFeel::colour(theme.text_tertiary);
 
     if (p != nullptr) {
         if (p->isSampleMissing()) {
@@ -463,8 +503,14 @@ void QuickSamplerView::paintHeader(juce::Graphics& g)
     g.setColour(nameColour);
     g.drawText(name, nameBounds, juce::Justification::centredLeft, true);
 
+    if (statusText.isNotEmpty()) {
+        info = statusText;
+        infoColour = statusIsError ? NormaLookAndFeel::colour(theme.status_failed)
+                                   : NormaLookAndFeel::colour(theme.text_secondary);
+    }
+
     g.setFont(laf.makeFont(norma::core::text::meta));
-    g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+    g.setColour(infoColour);
     g.drawText(info, infoBounds, juce::Justification::centredLeft, true);
 }
 
@@ -613,7 +659,11 @@ void QuickSamplerView::filesDropped(const juce::StringArray& files, int, int)
             if (!isSupportedAudioFile(path))
                 continue;
 
-            p->loadSampleFile(juce::File(path));
+            const juce::File file(path);
+            if (auto* undoManager = p->getUndoManager())
+                undoManager->beginNewTransaction("Load Sample");
+
+            showLoadResult(p->loadSampleFile(file), file);
             cachedRevision = 0;
             break;
         }

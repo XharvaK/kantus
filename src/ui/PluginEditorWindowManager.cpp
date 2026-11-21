@@ -75,7 +75,7 @@ public:
 
     bool keyPressed(const juce::KeyPress& key) override
     {
-        if (key == juce::KeyPress::escapeKey) {
+        if (key == juce::KeyPress::escapeKey && escapeClosesWindow()) {
             closeButtonPressed();
             return true;
         }
@@ -83,6 +83,14 @@ public:
     }
 
 private:
+    /** Escape closes the window only when focus is on the window or its content. A control inside
+        the hosted plugin, such as a text field, keeps the key. */
+    bool escapeClosesWindow() const
+    {
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        return focused == nullptr || focused == this || focused == getContentComponent();
+    }
+
     static juce::String makeWindowTitle(const te::Plugin& plugin)
     {
         if (auto* ownerTrack = plugin.getOwnerTrack()) {

@@ -5,9 +5,24 @@
 namespace kantus {
 namespace {
 
+const char* const kRangeError = "Enter a start and end beat, with the end after the start.";
+
 int px(float value) noexcept
 {
     return static_cast<int>(std::lround(value));
+}
+
+/** Reads a plain beat number such as "4" or "12.5". Empty, partial and malformed text is rejected. */
+bool parseBeat(const juce::String& text, double& beat)
+{
+    const auto trimmed = text.trim();
+
+    if (! trimmed.containsAnyOf("0123456789") || ! trimmed.containsOnly("0123456789.")
+        || trimmed.removeCharacters("0123456789").length() > 1)
+        return false;
+
+    beat = trimmed.getDoubleValue();
+    return true;
 }
 
 } // namespace
@@ -115,6 +130,17 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
     addChildComponent(rangeStart);
     addChildComponent(rangeEnd);
     customRangeLabel.setVisible(false);
+    rangeStart.onTextChange = [this] { updateControlStates(); };
+    rangeEnd.onTextChange = [this] { updateControlStates(); };
+    rangeStart.onReturnKey = [this] { if (bounce.isEnabled()) bounce.triggerClick(); };
+    rangeEnd.onReturnKey = [this] { if (bounce.isEnabled()) bounce.triggerClick(); };
+
+    rangeErrorLabel.setText(kRangeError, juce::dontSendNotification);
+    rangeErrorLabel.setFont(laf.makeFont(norma::core::text::meta));
+    rangeErrorLabel.setColour(juce::Label::textColourId,
+                              NormaLookAndFeel::colour(laf.theme().status_failed));
+    rangeErrorLabel.setVisible(false);
+    addChildComponent(rangeErrorLabel);
 
     stems.setTooltip("Write one file per track, before master plugins");
     addAndMakeVisible(stems);
@@ -125,18 +151,39 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
         if (onBounce)
             onBounce(getSettings(), stems.getToggleState());
     };
+    // Enter bounces and Escape cancels, as in the other dialogs.
+    bounce.addShortcut(juce::KeyPress(juce::KeyPress::returnKey));
     addAndMakeVisible(bounce);
 
     cancel.onClick = [this] {
         if (auto* dialog = findParentComponentOfClass<juce::DialogWindow>())
             dialog->closeButtonPressed();
     };
+    cancel.addShortcut(juce::KeyPress(juce::KeyPress::escapeKey));
     addAndMakeVisible(cancel);
 }
 
 void BounceDialog::setRangeSelection(bool useCycle)
 {
     rangeBox.setSelectedId(useCycle && cycleAvailable ? 2 : 1, juce::dontSendNotification);
+    updateControlStates();
+}
+
+void BounceDialog::setCustomRange(const juce::String& startText, const juce::String& endText)
+{
+    rangeBox.setSelectedId(4, juce::dontSendNotification);
+    rangeStart.setText(startText, false);
+    rangeEnd.setText(endText, false);
+    updateControlStates();
+}
+
+bool BounceDialog::customRangeIsValid() const
+{
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+    return parseBeat(rangeStart.getText(), startBeat)
+           && parseBeat(rangeEnd.getText(), endBeat)
+           && endBeat > startBeat;
 }
 
 void BounceDialog::updateControlStates()
@@ -161,6 +208,11 @@ void BounceDialog::updateControlStates()
     customRangeLabel.setVisible(customRange);
     customRangeLabel.setColour(juce::Label::textColourId,
                                NormaLookAndFeel::colour(laf.theme().text_secondary));
+
+    // A Custom range with unreadable or reversed beats cannot bounce.
+    const bool customValid = ! customRange || customRangeIsValid();
+    rangeErrorLabel.setVisible(customRange && ! customValid);
+    bounce.setEnabled(customValid);
     resized();
 }
 
@@ -285,6 +337,11 @@ void BounceDialog::resized()
         rangeRow.removeFromLeft(px(norma::core::space::s4));
         rangeEnd.setBounds(rangeRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
         area.removeFromTop(px(norma::core::space::s4));
+
+        if (rangeErrorLabel.isVisible()) {
+            rangeErrorLabel.setBounds(area.removeFromTop(rowH));
+            area.removeFromTop(px(norma::core::space::s4));
+        }
     }
 
     place(normalizeLabel, normalizeBox);

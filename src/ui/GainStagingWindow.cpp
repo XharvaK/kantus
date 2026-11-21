@@ -9,9 +9,16 @@ namespace kantus {
 
 namespace {
 
+constexpr float kRowsPerWheelUnit = 8.0f;
+
 int px(float value) noexcept
 {
     return static_cast<int>(std::lround(value));
+}
+
+int proposalRowHeight() noexcept
+{
+    return px(norma::core::space::s24);
 }
 
 } // namespace
@@ -62,6 +69,7 @@ void GainStagingWindow::analyse()
                                                      + session.getEdit().getLength());
 
     proposals = GainStaging::propose(session.getEdit(), actualRange, -18.0, -1.0);
+    firstVisibleProposal = 0;
     applyButton.setEnabled(! proposals.empty());
     refreshLabels();
 }
@@ -74,12 +82,14 @@ void GainStagingWindow::apply()
     const int count = static_cast<int>(proposals.size());
 
     if (GainStaging::apply(session.getEdit(), proposals)) {
-        status.setText("Applied " + juce::String(count)
-                           + (count == 1 ? " track" : " tracks")
-                           + " in one undo step.",
-                       juce::dontSendNotification);
         proposals.clear();
+        firstVisibleProposal = 0;
         applyButton.setEnabled(false);
+        // refreshLabels() rewrites the status line, so the result text comes after it.
+        refreshLabels();
+        status.setText("Applied " + juce::String(count)
+                           + (count == 1 ? " gain change." : " gain changes."),
+                       juce::dontSendNotification);
 
         if (onChanged)
             onChanged();
@@ -104,6 +114,25 @@ void GainStagingWindow::refreshLabels()
                        juce::dontSendNotification);
     }
 
+    clampFirstVisibleProposal();
+    repaint();
+}
+
+void GainStagingWindow::clampFirstVisibleProposal()
+{
+    const int visibleRows = juce::jmax(1, rowsBounds.getHeight() / proposalRowHeight());
+    const int maxFirst = juce::jmax(0, static_cast<int>(proposals.size()) - visibleRows);
+    firstVisibleProposal = juce::jlimit(0, maxFirst, firstVisibleProposal);
+}
+
+void GainStagingWindow::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    if (wheel.deltaY == 0.0f)
+        return;
+
+    const int rows = juce::jmax(1, juce::roundToInt(std::abs(wheel.deltaY) * kRowsPerWheelUnit));
+    firstVisibleProposal += wheel.deltaY > 0.0f ? -rows : rows;
+    clampFirstVisibleProposal();
     repaint();
 }
 
@@ -115,16 +144,17 @@ void GainStagingWindow::paint(juce::Graphics& g)
     if (proposals.empty() || rowsBounds.isEmpty())
         return;
 
-    const int rowHeight = px(norma::core::space::s24);
+    const int rowHeight = proposalRowHeight();
     const auto nameFont = laf.makeFont(norma::core::text::body);
     const auto detailFont = laf.makeFont(norma::core::text::meta);
 
     auto area = rowsBounds;
-    int shown = 0;
 
-    for (const auto& proposal : proposals) {
+    for (int index = firstVisibleProposal; index < static_cast<int>(proposals.size()); ++index) {
         if (area.getHeight() < rowHeight)
             break;
+
+        const auto& proposal = proposals[static_cast<std::size_t>(index)];
 
         auto row = area.removeFromTop(rowHeight).reduced(0, 2);
         g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
@@ -136,7 +166,7 @@ void GainStagingWindow::paint(juce::Graphics& g)
         g.drawText(proposal.name.isNotEmpty() ? proposal.name : juce::String("Track"),
                    textArea, juce::Justification::centredLeft, true);
 
-        const auto detail = juce::String(proposal.integratedLufs, 1) + " -> "
+        const auto detail = juce::String(proposal.integratedLufs, 1) + " to "
                             + juce::String(proposal.predictedLufs, 1) + " LUFS  "
                             + (proposal.deltaDb >= 0.0 ? "+" : "")
                             + juce::String(proposal.deltaDb, 1) + " dB"
@@ -146,15 +176,6 @@ void GainStagingWindow::paint(juce::Graphics& g)
         g.setColour(NormaLookAndFeel::colour(proposal.clipped ? theme.accent_fill
                                                               : theme.text_secondary));
         g.drawText(detail, textArea, juce::Justification::centredRight, true);
-
-        ++shown;
-    }
-
-    if (shown < static_cast<int>(proposals.size()) && area.getHeight() >= rowHeight) {
-        g.setFont(detailFont);
-        g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-        g.drawText("+" + juce::String(static_cast<int>(proposals.size()) - shown) + " more",
-                   area.removeFromTop(rowHeight), juce::Justification::centredLeft, false);
     }
 }
 
@@ -174,6 +195,7 @@ void GainStagingWindow::resized()
     applyButton.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 1.5f)));
 
     rowsBounds = area;
+    clampFirstVisibleProposal();
 }
 
 } // namespace kantus

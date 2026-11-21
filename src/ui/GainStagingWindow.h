@@ -20,20 +20,24 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
     void analyse();
     void apply();
 
     int getProposalCount() const noexcept { return static_cast<int>(proposals.size()); }
     bool hasProposals() const noexcept { return ! proposals.empty(); }
+    int getFirstVisibleProposal() const noexcept { return firstVisibleProposal; }
 
 private:
     void refreshLabels();
+    void clampFirstVisibleProposal();
 
     AudioSession& session;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
     std::vector<TrackGainProposal> proposals;
+    int firstVisibleProposal = 0;
 
     juce::Label title;
     juce::Label summary;
