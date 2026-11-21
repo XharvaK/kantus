@@ -54,9 +54,32 @@ public:
     juce::String getLastClientName() const;
     int getConnectedClientCount() const noexcept;
 
+    /** The process id written to this instance's discovery file. */
+    int getPid() const noexcept;
+
     /** Finds and validates a live instance discovery file. */
     static std::optional<juce::File> findLiveInstance(const juce::File& runDirOverride = {},
                                                      int pidOverride = -1);
+
+    struct LiveDiscovery {
+        juce::File file;
+        int pid = 0;
+        int port = 0;
+        juce::String token;
+    };
+
+    /** Reads the first live discovery record under the run directory. */
+    static std::optional<LiveDiscovery> readLiveDiscovery(const juce::File& runDirOverride = {},
+                                                          int pidOverride = -1);
+
+    /** Sends one authenticated JSON POST to a live instance. */
+    static juce::var postJson(const LiveDiscovery& discovery,
+                              const juce::String& path,
+                              const juce::var& payload,
+                              int* httpStatus = nullptr);
+
+    /** Proxies one MCP JSON-RPC line to a live instance. */
+    static juce::var proxyMcpLine(const LiveDiscovery& discovery, const juce::String& line);
 
     /** True when the discovery JSON names a process that is still alive. */
     static bool isProcessAlive(int pid);

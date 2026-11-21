@@ -59,4 +59,10 @@ void resetMcpProtocolState(AudioSession& session);
 */
 int runMcpServer(AudioSession& session, const juce::StringArray& args);
 
+/**
+    Runs the stdio server, attaching to a live GUI when a discovery file matches
+    and falling back to an offline session with --offline or no live instance.
+*/
+int runMcpServerStandalone(const juce::StringArray& args);
+
 } // namespace kantus

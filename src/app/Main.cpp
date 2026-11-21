@@ -985,8 +985,7 @@ public:
         const auto args = getCommandLineParameterArray();
 
         if (kantus::isMcpRequest(args)) {
-            kantus::AudioSession headless(false);
-            const int code = kantus::runMcpServer(headless, args);
+            const int code = kantus::runMcpServerStandalone(args);
             setApplicationReturnValue(code);
             quit();
             return;

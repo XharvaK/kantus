@@ -1,5 +1,6 @@
 ﻿#include "tests/Phase2SelfTests.h"
 
+#include "app/CommandLineMain.h"
 #include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
@@ -1347,6 +1348,107 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         sse.close();
         server.stop();
+    }
+
+    // 2D. The headless CLI and MCP attach to a live instance instead of opening
+    // a throwaway session, and --offline stays local.
+    {
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusPhase2Attach_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        LoopbackServer server(session, runDir);
+        server.start();
+        server.setWriteGrant(true);
+        const auto live = LoopbackServer::readLiveDiscovery(runDir, server.getPid());
+
+        const auto proxyName = uniqueName("Proxy Track");
+        AudioSession fallback(false);
+        const int tracksBefore = te::getAudioTracks(edit).size();
+
+        juce::StringArray commandArgs;
+        commandArgs.add("--command");
+        commandArgs.add("track.create");
+        commandArgs.add("{\"name\":\"" + proxyName + "\",\"kind\":\"midi\"}");
+        commandArgs.add("--run-dir");
+        commandArgs.add(runDir.getFullPathName());
+        commandArgs.add("--pid");
+        commandArgs.add(juce::String(server.getPid()));
+
+        std::atomic<int> commandExit { -1 };
+        std::thread commandThread([&] {
+            commandExit.store(runCommandLine(fallback, commandArgs), std::memory_order_release);
+        });
+
+        auto* messageManager = juce::MessageManager::getInstance();
+        const auto deadline = juce::Time::getMillisecondCounter() + 8000;
+
+        while (commandExit.load(std::memory_order_acquire) < 0
+               && juce::Time::getMillisecondCounter() < deadline)
+            messageManager->runDispatchLoopUntil(20);
+
+        commandThread.join();
+
+        const bool proxyOk = commandExit.load(std::memory_order_acquire) == 0
+                             && findTrackByName(edit, proxyName) != nullptr
+                             && te::getAudioTracks(edit).size() == tracksBefore + 1
+                             && findTrackByName(fallback.getEdit(), proxyName) == nullptr;
+
+        // MCP proxy through the same live discovery record.
+        bool mcpOk = false;
+
+        if (live.has_value())
+        {
+            auto initialize = makeObject();
+            setProp(initialize, "jsonrpc", "2.0");
+            setProp(initialize, "id", 51);
+            setProp(initialize, "method", "initialize");
+            setProp(initialize, "params", makeObject());
+            const auto initializeLine = juce::JSON::toString(initialize, false);
+
+            juce::var mcpResponse;
+            std::atomic<bool> mcpDone { false };
+            std::thread mcpThread([&] {
+                mcpResponse = LoopbackServer::proxyMcpLine(*live, initializeLine);
+                mcpDone.store(true, std::memory_order_release);
+            });
+
+            while (! mcpDone.load(std::memory_order_acquire)
+                   && juce::Time::getMillisecondCounter() < deadline)
+                messageManager->runDispatchLoopUntil(20);
+
+            mcpThread.join();
+            mcpOk = property(property(mcpResponse, "result"), "protocolVersion").toString()
+                    == "2025-06-18";
+        }
+
+        server.stop();
+
+        // Offline fallback with no discovery file stays local.
+        const auto emptyRunDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                     .getChildFile("KantusPhase2Empty_"
+                                                   + juce::String(juce::Time::currentTimeMillis()));
+        emptyRunDir.createDirectory();
+        const auto offlineName = uniqueName("Offline Track");
+
+        juce::StringArray offlineArgs;
+        offlineArgs.add("--command");
+        offlineArgs.add("track.create");
+        offlineArgs.add("{\"name\":\"" + offlineName + "\",\"kind\":\"midi\"}");
+        offlineArgs.add("--offline");
+        offlineArgs.add("--run-dir");
+        offlineArgs.add(emptyRunDir.getFullPathName());
+
+        const auto offlineExit = runCommandLine(fallback, offlineArgs);
+        const bool offlineOk = offlineExit == 0
+                               && findTrackByName(fallback.getEdit(), offlineName) != nullptr
+                               && findTrackByName(edit, offlineName) == nullptr;
+
+        check("Phase2_2D_SelfProcessAlive", LoopbackServer::isProcessAlive(server.getPid()));
+        check("Phase2_2D_LiveDiscoveryReadable", live.has_value());
+
+        check("Phase2_2D_CommandLineProxiesToLiveLoopback", proxyOk);
+        check("Phase2_2D_McpStdioProxiesToLiveLoopback", mcpOk);
+        check("Phase2_2D_OfflineFallbackWorksWhenNoLiveGui", offlineOk);
     }
 }
 

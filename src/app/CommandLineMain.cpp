@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/LoopbackServer.h"
 #include "engine/ProjectController.h"
 
 #include <cstdio>
@@ -150,6 +151,9 @@ int runCommandLine(AudioSession& session, const juce::StringArray& args)
     juce::String jsonPath;
     bool dryRun = false;
     bool confirm = false;
+    bool offline = false;
+    juce::File runDirOverride;
+    int pidOverride = -1;
     std::optional<std::uint64_t> expectedRevision;
     juce::String usageError;
 
@@ -210,6 +214,30 @@ int runCommandLine(AudioSession& session, const juce::StringArray& args)
         else if (trimmed == "--dry-run")
         {
             dryRun = true;
+        }
+        else if (trimmed == "--offline")
+        {
+            offline = true;
+        }
+        else if (trimmed == "--run-dir")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing path after --run-dir.";
+                break;
+            }
+
+            runDirOverride = resolveCliFile(args[++i]);
+        }
+        else if (trimmed == "--pid")
+        {
+            if (i + 1 >= args.size())
+            {
+                usageError = "Missing number after --pid.";
+                break;
+            }
+
+            pidOverride = args[++i].getIntValue();
         }
         else if (trimmed == "--confirm")
         {
@@ -292,6 +320,92 @@ int runCommandLine(AudioSession& session, const juce::StringArray& args)
 
     if (usageError.isNotEmpty())
         return emitUsageError(session, usageError);
+
+    // A live GUI owns the edit. Attach to it when a discovery file matches,
+    // unless --offline is explicit, instead of mutating a throwaway session.
+    if (! offline)
+    {
+        if (const auto live = LoopbackServer::readLiveDiscovery(runDirOverride, pidOverride))
+        {
+            auto payload = juce::var(new juce::DynamicObject());
+            auto* object = payload.getDynamicObject();
+            object->setProperty("id", mode == Mode::state ? juce::var("state.get")
+                                 : mode == Mode::schema ? juce::var("schema.list")
+                                 : mode == Mode::list ? juce::var("command.list")
+                                                      : juce::var(commandId));
+
+            if (mode == Mode::command)
+            {
+                juce::var parsedArgs;
+
+                if (argsText.isNotEmpty())
+                {
+                    const auto parseResult = juce::JSON::parse(argsText, parsedArgs);
+
+                    if (parseResult.failed())
+                    {
+                        CommandResult result;
+                        result.status = "rejected";
+                        result.stateClass = "document";
+                        result.requestId = requestId;
+                        result.errorCode = "rejected.bad_args";
+                        result.errorMessage = "Invalid JSON arguments: "
+                                              + parseResult.getErrorMessage();
+
+                        const auto json = compactJson(result.toVar());
+                        writeConsoleLine(json);
+
+                        if (jsonPath.isNotEmpty())
+                            resolveCliFile(jsonPath).replaceWithText(json);
+
+                        return 1;
+                    }
+                }
+
+                object->setProperty("args", parsedArgs.isVoid() ? juce::var(new juce::DynamicObject())
+                                                                : parsedArgs);
+
+                if (requestId.isNotEmpty())
+                    object->setProperty("requestId", requestId);
+
+                if (expectedRevision.has_value())
+                    object->setProperty("expectedRevision",
+                                        static_cast<juce::int64>(*expectedRevision));
+
+                object->setProperty("dryRun", dryRun);
+                object->setProperty("confirm", confirm);
+            }
+
+            int httpStatus = 0;
+            const auto response = LoopbackServer::postJson(*live, "/command", payload, &httpStatus);
+
+            if (response.isVoid())
+            {
+                writeErrorLine("Kantus: the live instance did not answer.");
+                return 1;
+            }
+
+            const auto json = compactJson(response);
+            writeConsoleLine(json);
+
+            if (jsonPath.isNotEmpty())
+            {
+                const auto file = resolveCliFile(jsonPath);
+
+                if (! file.replaceWithText(json))
+                    writeErrorLine("Could not write JSON to " + file.getFullPathName());
+            }
+
+            juce::String status;
+
+            if (auto* responseObject = response.getDynamicObject())
+                status = responseObject->getProperty("status").toString();
+
+            return (status == "applied" || status == "applied_verified" || status == "runtime")
+                       ? 0
+                       : 1;
+        }
+    }
 
     CommandService service(session);
     juce::var output;

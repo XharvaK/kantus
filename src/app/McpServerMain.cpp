@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/LoopbackServer.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 
@@ -808,8 +809,7 @@ void resetMcpProtocolState(AudioSession& session)
 }
 
 int runMcpServer(AudioSession& session, const juce::StringArray& args)
-{
-    juce::File projectFile;
+{    juce::File projectFile;
     juce::File journalFile;
     bool readOnly = false;
     juce::String usageError;
@@ -954,6 +954,93 @@ int runMcpServer(AudioSession& session, const juce::StringArray& args)
     writeStderrLine("Kantus MCP: stdin closed; stopping.");
     resetMcpProtocolState(session);
     return 0;
+}
+
+int runMcpServerStandalone(const juce::StringArray& args)
+{
+    bool offline = false;
+    juce::File runDirOverride;
+    int pidOverride = -1;
+
+    for (int i = 0; i < args.size(); ++i)
+    {
+        if (args[i] == "--offline")
+            offline = true;
+        else if (args[i] == "--run-dir" && i + 1 < args.size())
+            runDirOverride = resolveFilePath(args[++i]);
+        else if (args[i] == "--pid" && i + 1 < args.size())
+            pidOverride = args[++i].getIntValue();
+    }
+
+    if (! offline)
+    {
+        if (const auto live = LoopbackServer::readLiveDiscovery(runDirOverride, pidOverride))
+        {
+            configureBinaryStdio();
+            writeStderrLine("Kantus MCP: attached to a live instance");
+
+            auto handleProxiedLine = [&live](juce::String line) -> bool {
+                if (line.startsWithChar(static_cast<juce::juce_wchar>(0xFEFF)))
+                    line = line.substring(1);
+
+                if (line.trim().isEmpty())
+                    return true;
+
+                if (isExitNotification(line))
+                    return false;
+
+                const auto response = LoopbackServer::proxyMcpLine(*live, line);
+
+                if (! response.isVoid())
+                    writeStdoutLine(juce::JSON::toString(response, true));
+
+                return true;
+            };
+
+           #if JUCE_WINDOWS
+            StdinLinePoller poller;
+            bool exitRequested = false;
+            bool inputFinished = false;
+            auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+            std::string rawLine;
+
+            while (! exitRequested && ! inputFinished)
+            {
+                if (messageManager != nullptr)
+                    messageManager->runDispatchLoopUntil(10);
+
+                bool finished = false;
+
+                while (! exitRequested && poller.poll(rawLine, finished))
+                {
+                    if (! handleProxiedLine(juce::String::fromUTF8(rawLine.c_str(),
+                                                                   static_cast<int>(rawLine.size()))))
+                        exitRequested = true;
+                }
+
+                if (finished)
+                    inputFinished = true;
+            }
+           #else
+            std::string rawLine;
+
+            while (std::getline(std::cin, rawLine))
+            {
+                if (! rawLine.empty() && rawLine.back() == '\r')
+                    rawLine.pop_back();
+
+                if (! handleProxiedLine(juce::String::fromUTF8(rawLine.c_str(),
+                                                               static_cast<int>(rawLine.size()))))
+                    break;
+            }
+           #endif
+
+            return 0;
+        }
+    }
+
+    AudioSession offlineSession(false);
+    return runMcpServer(offlineSession, args);
 }
 
 } // namespace kantus

@@ -172,6 +172,11 @@ juce::File LoopbackServer::getDiscoveryFile() const
     return getRunDir().getChildFile("instance-" + juce::String(currentProcessId()) + ".json");
 }
 
+int LoopbackServer::getPid() const noexcept
+{
+    return currentProcessId();
+}
+
 juce::String LoopbackServer::getToken() const
 {
     return token;
@@ -394,7 +399,11 @@ std::optional<juce::File> LoopbackServer::findLiveInstance(const juce::File& run
         probe.write(request, static_cast<int>(std::strlen(request)));
 
         char reply[256] {};
-        const int bytes = probe.read(reply, static_cast<int>(sizeof(reply)) - 1, false);
+        int bytes = 0;
+
+        if (probe.waitUntilReady(true, 1000))
+            bytes = probe.read(reply, static_cast<int>(sizeof(reply)) - 1, false);
+
         probe.close();
 
         if (bytes > 0 && juce::String(reply, bytes).contains(" 200 "))
@@ -783,6 +792,137 @@ void LoopbackServer::emitPendingEvents()
             || client->socket->write(message.toRawUTF8(), static_cast<int>(bytes)) <= 0)
             sseClients.erase(sseClients.begin() + i);
     }
+}
+
+std::optional<LoopbackServer::LiveDiscovery> LoopbackServer::readLiveDiscovery(
+    const juce::File& runDirOverride,
+    int pidOverride)
+{
+    auto runDir = runDirOverride != juce::File{} ? runDirOverride : getDefaultRunDir();
+    const bool specificPid = pidOverride > 0;
+    const int selfPid = currentProcessId();
+
+    for (const auto& file : runDir.findChildFiles(juce::File::findFiles, false, "instance-*.json"))
+    {
+        juce::var parsed;
+
+        if (juce::JSON::parse(file.loadFileAsString(), parsed).failed() || ! parsed.isObject())
+            continue;
+
+        const int pid = static_cast<int>(getProp(parsed, "pid"));
+        const int port = static_cast<int>(getProp(parsed, "port"));
+        const auto token = getProp(parsed, "token").toString();
+
+        if (pid <= 0 || port <= 0 || token.isEmpty() || ! isProcessAlive(pid))
+            continue;
+
+        if (specificPid ? pid != pidOverride : pid == selfPid)
+            continue;
+
+        juce::StreamingSocket probe;
+        probe.connect("127.0.0.1", port, 500);
+
+        if (! probe.isConnected())
+            continue;
+
+        const auto request = "GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+        probe.write(request, static_cast<int>(std::strlen(request)));
+
+        char reply[256] {};
+        int bytes = 0;
+
+        if (probe.waitUntilReady(true, 1000))
+            bytes = probe.read(reply, static_cast<int>(sizeof(reply)) - 1, false);
+
+        probe.close();
+
+        if (bytes <= 0 || ! juce::String(reply, bytes).contains(" 200 "))
+            continue;
+
+        LiveDiscovery discovery;
+        discovery.file = file;
+        discovery.pid = pid;
+        discovery.port = port;
+        discovery.token = token;
+        return discovery;
+    }
+
+    return std::nullopt;
+}
+
+juce::var LoopbackServer::postJson(const LiveDiscovery& discovery,
+                                   const juce::String& path,
+                                   const juce::var& payload,
+                                   int* httpStatus)
+{
+    if (httpStatus != nullptr)
+        *httpStatus = 0;
+
+    juce::StreamingSocket socket;
+
+    if (! socket.connect("127.0.0.1", discovery.port, 1500))
+        return {};
+
+    const auto body = juce::JSON::toString(payload, false);
+    const auto request = "POST " + path + " HTTP/1.1\r\n"
+                         "Host: 127.0.0.1\r\n"
+                         "Connection: close\r\n"
+                         "Authorization: Bearer " + discovery.token + "\r\n"
+                         "X-Kantus-Client: cli\r\n"
+                         "Content-Type: application/json\r\n"
+                         "Content-Length: " + juce::String(body.getNumBytesAsUTF8()) + "\r\n"
+                         "\r\n" + body;
+    socket.write(request.toRawUTF8(), static_cast<int>(request.getNumBytesAsUTF8()));
+
+    juce::MemoryOutputStream received;
+    const auto deadline = juce::Time::getMillisecondCounter() + 10000;
+
+    while (juce::Time::getMillisecondCounter() < deadline)
+    {
+        if (! socket.waitUntilReady(true, 100))
+        {
+            if (! socket.isConnected())
+                break;
+
+            continue;
+        }
+
+        char buffer[4096] {};
+        const int bytes = socket.read(buffer, static_cast<int>(sizeof(buffer)), false);
+
+        if (bytes <= 0)
+            break;
+
+        received.write(buffer, static_cast<std::size_t>(bytes));
+    }
+
+    const auto text = juce::String::fromUTF8(
+        static_cast<const char*>(received.getData()),
+        static_cast<int>(received.getDataSize()));
+    const auto headerEnd = text.indexOf("\r\n\r\n");
+
+    if (headerEnd < 0)
+        return {};
+
+    const auto statusLine = text.substring(0, text.indexOf("\r\n"));
+    const auto statusText = statusLine.fromFirstOccurrenceOf(" ", false, false);
+
+    if (httpStatus != nullptr)
+        *httpStatus = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
+
+    juce::var parsed;
+    juce::JSON::parse(text.substring(headerEnd + 4), parsed);
+    return parsed;
+}
+
+juce::var LoopbackServer::proxyMcpLine(const LiveDiscovery& discovery, const juce::String& line)
+{
+    juce::var message;
+
+    if (juce::JSON::parse(line, message).failed())
+        return {};
+
+    return postJson(discovery, "/mcp", message);
 }
 
 } // namespace kantus
