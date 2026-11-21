@@ -216,6 +216,22 @@ AudioDeviceSnapshot AudioDeviceSettings::snapshotFromManager(juce::AudioDeviceMa
     return snapshot;
 }
 
+juce::AudioDeviceManager::AudioDeviceSetup AudioDeviceSettings::buildSetup(
+    const juce::AudioDeviceManager::AudioDeviceSetup& currentSetup,
+    const AudioDeviceSnapshot& snapshot)
+{
+    auto setup = currentSetup;
+    setup.inputDeviceName = snapshot.inputDevice;
+    setup.outputDeviceName = snapshot.outputDevice;
+    setup.useDefaultInputChannels = true;
+    setup.useDefaultOutputChannels = true;
+    if (snapshot.sampleRate > 0.0)
+        setup.sampleRate = snapshot.sampleRate;
+    if (snapshot.bufferSize > 0)
+        setup.bufferSize = snapshot.bufferSize;
+    return setup;
+}
+
 juce::String AudioDeviceSettings::formatRequestedVersusActual(int requestedBuffer,
                                                               int actualBuffer,
                                                               double requestedRate,

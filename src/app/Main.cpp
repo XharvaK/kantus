@@ -949,6 +949,7 @@ public:
                || args.contains("--measure")
                || args.contains("--evaluate")
                || args.contains("--list-devices")
+               || args.contains("--audio-status")
                || args.contains("--scan-vst3")
                || args.contains("--melodyne-status")
                || args.contains("--ara-factory")
@@ -989,6 +990,19 @@ public:
         if (args.contains("--list-devices")) {
             writeConsoleLine(kantus::AudioSession::probeDevicesSilently());
             setApplicationReturnValue(0);
+            quit();
+            return;
+        }
+
+        if (args.contains("--audio-status")) {
+            // Opens the saved audio setup for real, unlike --list-devices.
+            kantus::AudioSession liveSession(true);
+            writeConsoleLine(liveSession.listDevicesReport());
+            writeConsoleLine("Active summary: " + liveSession.getActiveDeviceSummary());
+            writeConsoleLine("Device report:  " + liveSession.getAudioDeviceReport());
+            const bool open = liveSession.getJuceDeviceManager().getCurrentAudioDevice() != nullptr;
+            writeConsoleLine(juce::String("Open:           ") + (open ? "yes" : "no"));
+            setApplicationReturnValue(open ? 0 : 1);
             quit();
             return;
         }

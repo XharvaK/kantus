@@ -909,6 +909,30 @@ void runW0SelfTests(AudioSession& session,
         check("Audio_RequestedVersusActualBufferReported",
               report.contains("128") && report.contains("256")
                   && report.contains("44100") && report.contains("48000"));
+
+        // A type-only snapshot must clear the previous type's device names;
+        // keeping them makes JUCE look for a WASAPI device inside ASIO.
+        juce::AudioDeviceManager::AudioDeviceSetup current;
+        current.inputDeviceName = "Microphone (USB)";
+        current.outputDeviceName = "Speakers (USB)";
+        current.sampleRate = 44100.0;
+        current.bufferSize = 512;
+
+        AudioDeviceSnapshot typeOnly;
+        typeOnly.deviceType = "ASIO";
+        const auto switched = AudioDeviceSettings::buildSetup(current, typeOnly);
+        const bool cleared = switched.inputDeviceName.isEmpty()
+                             && switched.outputDeviceName.isEmpty()
+                             && switched.sampleRate == 44100.0
+                             && switched.bufferSize == 512;
+
+        const auto restored = AudioDeviceSettings::buildSetup(current, saved);
+        const bool copied = restored.inputDeviceName == saved.inputDevice
+                            && restored.outputDeviceName == saved.outputDevice
+                            && restored.sampleRate == saved.sampleRate
+                            && restored.bufferSize == saved.bufferSize;
+
+        check("Audio_TypeSwitchDropsStaleDeviceNames", cleared && copied);
     }
 
     //==============================================================================

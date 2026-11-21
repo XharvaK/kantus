@@ -44,6 +44,14 @@ public:
     static bool hasMotuDevice(const AudioDeviceInventory& inventory);
     static AudioDeviceSnapshot motuQuickPreset(const AudioDeviceInventory& inventory);
     static AudioDeviceSnapshot snapshotFromManager(juce::AudioDeviceManager& manager);
+
+    /** Builds a setup for setAudioDeviceSetup from a saved snapshot. The names
+        are copied even when empty: after a type switch, keeping the previous
+        type's device names makes JUCE open a device that does not exist. */
+    static juce::AudioDeviceManager::AudioDeviceSetup buildSetup(
+        const juce::AudioDeviceManager::AudioDeviceSetup& currentSetup,
+        const AudioDeviceSnapshot& snapshot);
+
     static juce::String formatRequestedVersusActual(int requestedBuffer,
                                                     int actualBuffer,
                                                     double requestedRate,

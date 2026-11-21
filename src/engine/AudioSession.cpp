@@ -603,17 +603,29 @@ void AudioSession::configurePreferredHardware()
     }
 
     if (desired.isValid()) {
+        // Capture the pre-apply state: applyAudioDeviceSnapshot switches type
+        // before setAudioDeviceSetup, so a failure must restore the setup from
+        // before the call, not the half-switched one.
+        const auto previous = juceDm.getAudioDeviceSetup();
+        const auto previousType = juceDm.getCurrentAudioDeviceType();
+
         juce::String error;
         if (!applyAudioDeviceSnapshot(desired, &error)) {
-            // Restore the previous system setup once, then stay on it.
-            const auto previous = juceDm.getAudioDeviceSetup();
-            const auto previousType = juceDm.getCurrentAudioDeviceType();
             if (previousType.isNotEmpty())
                 juceDm.setCurrentAudioDeviceType(previousType, true);
             juceDm.setAudioDeviceSetup(previous, true);
+
+            // If there was nothing to fall back to, open the system default.
+            if (juceDm.getCurrentAudioDevice() == nullptr)
+                juceDm.initialise(2, 2, nullptr, true);
+
             audioFallbackNoticePending.store(true, std::memory_order_release);
             audioDeviceReport = error;
         }
+    } else {
+        // No saved setup and no MOTU preset: open the system default so the
+        // transport still has a clock.
+        juceDm.initialise(2, 2, nullptr, true);
     }
 
     if (juceDm.getCurrentAudioDevice() != nullptr) {
@@ -642,17 +654,7 @@ bool AudioSession::applyAudioDeviceSnapshot(const AudioDeviceSnapshot& snapshot,
     if (snapshot.deviceType.isNotEmpty())
         juceDm.setCurrentAudioDeviceType(snapshot.deviceType, true);
 
-    auto setup = juceDm.getAudioDeviceSetup();
-    if (snapshot.inputDevice.isNotEmpty())
-        setup.inputDeviceName = snapshot.inputDevice;
-    if (snapshot.outputDevice.isNotEmpty())
-        setup.outputDeviceName = snapshot.outputDevice;
-    setup.useDefaultInputChannels = true;
-    setup.useDefaultOutputChannels = true;
-    if (snapshot.sampleRate > 0.0)
-        setup.sampleRate = snapshot.sampleRate;
-    if (snapshot.bufferSize > 0)
-        setup.bufferSize = snapshot.bufferSize;
+    auto setup = AudioDeviceSettings::buildSetup(juceDm.getAudioDeviceSetup(), snapshot);
 
     const auto setupError = juceDm.setAudioDeviceSetup(setup, true);
     if (setupError.isNotEmpty() || juceDm.getCurrentAudioDevice() == nullptr) {
