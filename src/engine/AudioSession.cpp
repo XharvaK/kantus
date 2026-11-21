@@ -214,6 +214,9 @@ AudioSession::AudioSession(bool openHardwareDevices)
 
 void AudioSession::prepareForShutdown()
 {
+    // Background renders and freezes still use the Edit, so stop them before anything is torn down.
+    cancelAllBackgroundWork();
+
     if (shutdownPrepared)
         return;
 
@@ -697,6 +700,9 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 {
     if (newEdit == nullptr)
         return;
+
+    // Background work reads the outgoing Edit, so it must stop before the swap.
+    cancelAllBackgroundWork();
 
     detachMasterLevelClient();
 

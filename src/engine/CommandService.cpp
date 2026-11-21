@@ -25,6 +25,7 @@
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RegionController.h"
+#include "engine/RenderThreading.h"
 #include "engine/ScoreLinter.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
@@ -5448,7 +5449,7 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
 // Render job storage
 //==============================================================================
 
-struct CommandService::Impl {
+struct CommandService::Impl final : public AudioSession::BackgroundWork {
     struct RenderJob {
         juce::String id;
         juce::String path;
@@ -5459,9 +5460,24 @@ struct CommandService::Impl {
         juce::String finalPath;
         juce::Array<juce::var> files;
         std::thread thread;
+        // Lets cancelAndJoinAll wake a worker that waits on the message thread.
+        std::optional<te::ScopedThreadExitStatusEnabler> exitStatus;
     };
 
-    ~Impl()
+    ~Impl() override
+    {
+        // The worker holds a shared_ptr to its job, so a job destructor must never
+        // join its own thread. Cancel and join here, on the owning thread, before jobs die.
+        cancelAndJoinAll();
+    }
+
+    void cancelAndWaitForEditWork() override
+    {
+        cancelAndJoinAll();
+    }
+
+    /** Signals every render worker to exit, joins it and releases what it could not hand back. */
+    void cancelAndJoinAll()
     {
         std::map<juce::String, std::shared_ptr<RenderJob>> pending;
 
@@ -5470,11 +5486,22 @@ struct CommandService::Impl {
             pending = jobs;
         }
 
-        // The worker holds a shared_ptr to its job, so a job destructor must never
-        // join its own thread. Join here, on the owning thread, before jobs die.
-        for (auto& entry : pending)
-            if (entry.second != nullptr && entry.second->thread.joinable())
-                entry.second->thread.join();
+        for (auto& entry : pending) {
+            auto& job = entry.second;
+            if (job == nullptr || !job->thread.joinable())
+                continue;
+
+            te::signalThreadShouldExit(job->thread.get_id());
+            job->thread.join();
+            job->exitStatus.reset();
+
+            if (job->running.exchange(false, std::memory_order_acq_rel)) {
+                job->success = false;
+                job->error = "Render cancelled because the project was replaced or Kantus is closing";
+            }
+        }
+
+        MessageThreadRenderStatus::releaseOrphans();
     }
 
     juce::CriticalSection lock;
@@ -5496,9 +5523,14 @@ CommandService::CommandService(AudioSession& sessionToDrive)
       session(sessionToDrive)
 {
     impl->revision = session.getStateRevision();
+    session.addBackgroundWork(impl.get());
 }
 
-CommandService::~CommandService() = default;
+CommandService::~CommandService()
+{
+    // Unregister before impl is destroyed, so the session never calls into a dead service.
+    session.removeBackgroundWork(impl.get());
+}
 
 const std::vector<CommandSpec>& CommandService::specs()
 {
@@ -7335,9 +7367,14 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
     auto* editPointer = &edit;
 
+    // The worker waits on the gate until its exit status is registered, so a cancel is never lost.
+    auto startGate = std::make_shared<juce::WaitableEvent>();
+
     try
     {
-        job->thread = std::thread([job, editPointer, settings, destination]() {
+        job->thread = std::thread([job, startGate, editPointer, settings, destination]() {
+            startGate->wait();
+
             ExportController exporter(*editPointer);
             const auto outcome = exporter.exportTo(
                 destination,
@@ -7345,6 +7382,9 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
                 [job](float progress) {
                     job->progress.store(juce::jlimit(0.0f, 1.0f, progress),
                                         std::memory_order_relaxed);
+                },
+                [] {
+                    return te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit();
                 });
 
             job->success = outcome.success;
@@ -7361,6 +7401,9 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
             job->running.store(false, std::memory_order_release);
         });
+
+        job->exitStatus.emplace(job->thread.get_id());
+        startGate->signal();
     }
     catch (const std::exception& exception)
     {

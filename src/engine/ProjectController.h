@@ -213,6 +213,10 @@ public:
                         const ExportOptions& options,
                         std::function<void(const ExportResult&)> callback = {});
     void cancelExport();
+
+    /** Cancels a running export and waits for its worker to exit. Message thread only. */
+    void cancelAndWaitForExport();
+
     bool isExportRunning() const noexcept { return exportRunning.load(std::memory_order_acquire); }
     float getExportProgress() const noexcept { return exportProgress.load(std::memory_order_acquire); }
     bool didLastExportRunOffMessageThread() const noexcept
@@ -392,6 +396,9 @@ private:
     std::function<void()> durableStateChangeCallback;
 
     ExportResult lastExportResult;
+    /** Signals and joins the export worker, if any. Message thread only. */
+    void stopExportThread();
+
     ExportResult performExport(const juce::File& outWav,
                                const ExportOptions& options,
                                std::atomic<float>* progressOut,
@@ -403,6 +410,7 @@ private:
     std::atomic<bool> exportRanOffMessageThread { false };
     std::shared_ptr<std::atomic<bool>> exportAliveToken { std::make_shared<std::atomic<bool>>(true) };
     std::thread exportThread;
+    std::optional<te::ScopedThreadExitStatusEnabler> exportThreadExitStatus;
 
     std::vector<CopiedClipEntry> clipClipboard;
     std::vector<MidiNoteData> midiNoteClipboard;

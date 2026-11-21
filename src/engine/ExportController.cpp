@@ -2,6 +2,7 @@
 
 #include "engine/AutomationController.h"
 #include "engine/Mp3Encoder.h"
+#include "engine/RenderThreading.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -487,7 +488,13 @@ bool ExportController::renderRange(const te::TimeRange& range,
         return false;
     }
 
-    const te::Edit::ScopedRenderStatus scopedRender(edit, true);
+    // Export runs on a worker, so the render status is taken on the message thread.
+    const MessageThreadRenderStatus scopedRender(edit);
+    if (!scopedRender.isHeld()) {
+        if (error != nullptr)
+            *error = "Export cancelled";
+        return false;
+    }
 
     // The offline graph evaluates clip region automation from the clips' own curves, so this
     // worker never changes the Edit's model. Tracktion still mirrors each automated parameter's
@@ -514,25 +521,30 @@ bool ExportController::renderRange(const te::TimeRange& range,
     bool cancelled = false;
     juce::String taskError;
     {
-        te::Renderer::RenderTask task("Kantus export", params, nullptr, nullptr);
-        float lastReported = -1.0f;
-        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
-            if (shouldCancel && shouldCancel()) {
-                task.signalJobShouldExit();
-                cancelled = true;
-                break;
-            }
-            if (renderProgress) {
-                const float p = juce::jlimit(0.0f, 1.0f, task.getCurrentTaskProgress());
-                if (p > lastReported + 0.005f) {
-                    renderProgress(p);
-                    lastReported = p;
+        try {
+            te::Renderer::RenderTask task("Kantus export", params, nullptr, nullptr);
+            float lastReported = -1.0f;
+            while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+                if (shouldCancel && shouldCancel()) {
+                    task.signalJobShouldExit();
+                    cancelled = true;
+                    break;
+                }
+                if (renderProgress) {
+                    const float p = juce::jlimit(0.0f, 1.0f, task.getCurrentTaskProgress());
+                    if (p > lastReported + 0.005f) {
+                        renderProgress(p);
+                        lastReported = p;
+                    }
                 }
             }
+            taskError = task.errorMessage;
+            if (!cancelled && renderProgress)
+                renderProgress(1.0f);
+        } catch (const std::exception&) {
+            // The message thread could not be reached because this worker is being asked to exit.
+            cancelled = true;
         }
-        taskError = task.errorMessage;
-        if (!cancelled && renderProgress)
-            renderProgress(1.0f);
     }
 
     if (cancelled) {
@@ -842,7 +854,12 @@ bool ExportController::exportMidi(const juce::File& destination,
                                   juce::String* error)
 {
     const auto renderRange = resolveRange(range);
-    const te::Edit::ScopedRenderStatus scopedRender(edit, true);
+    const MessageThreadRenderStatus scopedRender(edit);
+    if (!scopedRender.isHeld()) {
+        if (error != nullptr)
+            *error = "Export cancelled";
+        return false;
+    }
 
     te::Renderer::Parameters params(edit);
     params.destFile = destination;
@@ -862,13 +879,21 @@ bool ExportController::exportMidi(const juce::File& destination,
     params.checkNodesForAudio = false;
 
     destination.deleteFile();
-    te::Renderer::RenderTask task("Kantus MIDI export", params, nullptr, nullptr);
-    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
-    }
+    try {
+        te::Renderer::RenderTask task("Kantus MIDI export", params, nullptr, nullptr);
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        }
 
-    if (!destination.existsAsFile() || destination.getSize() == 0) {
+        if (!destination.existsAsFile() || destination.getSize() == 0) {
+            if (error != nullptr)
+                *error = task.errorMessage.isNotEmpty() ? task.errorMessage : "MIDI export failed";
+            return false;
+        }
+    } catch (const std::exception&) {
+        // The message thread could not be reached because this worker is being asked to exit.
+        destination.deleteFile();
         if (error != nullptr)
-            *error = task.errorMessage.isNotEmpty() ? task.errorMessage : "MIDI export failed";
+            *error = "Export cancelled";
         return false;
     }
 

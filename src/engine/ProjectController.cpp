@@ -1,6 +1,7 @@
 #include "engine/ProjectController.h"
 
 #include "engine/RecordController.h"
+#include "engine/RenderThreading.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
@@ -12,6 +13,8 @@
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
 #include "engine/UndoScope.h"
+
+#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <array>
@@ -388,9 +391,7 @@ ProjectController::ProjectController(te::Engine& engineRef, te::Edit& editRef)
 ProjectController::~ProjectController()
 {
     exportAliveToken->store(false, std::memory_order_release);
-    exportCancelRequested.store(true, std::memory_order_release);
-    if (exportThread.joinable())
-        exportThread.join();
+    cancelAndWaitForExport();
 }
 
 void ProjectController::setEdit(te::Edit& newEdit) noexcept
@@ -1774,41 +1775,53 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
     if (tracksToDo.countNumberOfSetBits() == 0)
         return false;
 
-    const bool rendered = te::Renderer::renderToFile(
-        "Export WAV",
-        outWav,
-        *edit,
-        renderRange,
-        tracksToDo,
-        true,
-        true,
-        {},
-        false);
+    // renderToFile frees the playback context itself, which is only allowed on the message thread.
+    // Worker threads go straight to the explicit path, which takes its status through the helper.
+    if (juce::MessageManager::existsAndIsCurrentThread()) {
+        const bool rendered = te::Renderer::renderToFile(
+            "Export WAV",
+            outWav,
+            *edit,
+            renderRange,
+            tracksToDo,
+            true,
+            true,
+            {},
+            false);
 
-    if (rendered && outWav.existsAsFile() && outWav.getSize() > 0)
-        return true;
-
-    const te::Edit::ScopedRenderStatus scopedRender(*edit, true);
-    te::Renderer::Parameters params(*edit);
-    params.destFile = outWav;
-    params.audioFormat = engine->getAudioFileFormatManager().getWavFormat();
-    params.bitDepth = kDefaultExportBitDepth;
-    const double dmRate = engine->getDeviceManager().getSampleRate();
-    const int dmBlock = engine->getDeviceManager().getBlockSize();
-    params.sampleRateForAudio = (dmRate > 7000.0) ? dmRate : kDefaultFallbackSampleRate;
-    params.blockSizeForAudio = (dmBlock > 0) ? dmBlock : kDefaultFallbackBlockSize;
-    params.time = renderRange;
-    params.tracksToDo = tracksToDo;
-    params.usePlugins = true;
-    params.useMasterPlugins = true;
-    params.canRenderInMono = false;
-    params.checkNodesForAudio = false;
-
-    te::Renderer::RenderTask task("Export WAV", params, nullptr, nullptr);
-    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        if (rendered && outWav.existsAsFile() && outWav.getSize() > 0)
+            return true;
     }
 
-    return outWav.existsAsFile() && outWav.getSize() > 0 && task.errorMessage.isEmpty();
+    try {
+        const MessageThreadRenderStatus scopedRender(*edit);
+        if (!scopedRender.isHeld())
+            return false;
+
+        te::Renderer::Parameters params(*edit);
+        params.destFile = outWav;
+        params.audioFormat = engine->getAudioFileFormatManager().getWavFormat();
+        params.bitDepth = kDefaultExportBitDepth;
+        const double dmRate = engine->getDeviceManager().getSampleRate();
+        const int dmBlock = engine->getDeviceManager().getBlockSize();
+        params.sampleRateForAudio = (dmRate > 7000.0) ? dmRate : kDefaultFallbackSampleRate;
+        params.blockSizeForAudio = (dmBlock > 0) ? dmBlock : kDefaultFallbackBlockSize;
+        params.time = renderRange;
+        params.tracksToDo = tracksToDo;
+        params.usePlugins = true;
+        params.useMasterPlugins = true;
+        params.canRenderInMono = false;
+        params.checkNodesForAudio = false;
+
+        te::Renderer::RenderTask task("Export WAV", params, nullptr, nullptr);
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        }
+
+        return outWav.existsAsFile() && outWav.getSize() > 0 && task.errorMessage.isEmpty();
+    } catch (const std::exception&) {
+        // The message thread refused the render because this thread is being asked to exit.
+        return false;
+    }
 }
 
 std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const
@@ -1847,7 +1860,10 @@ ProjectController::ExportResult ProjectController::performExport(const juce::Fil
             progressOut->store(value, std::memory_order_release);
     };
     auto cancelled = [cancelFlag] {
-        return cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire);
+        if (cancelFlag != nullptr && cancelFlag->load(std::memory_order_acquire))
+            return true;
+        // Only the export worker holds an exit status. Other callers must not query it.
+        return te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit();
     };
 
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
@@ -1975,15 +1991,20 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
     if (exportRunning.exchange(true, std::memory_order_acq_rel))
         return false;
 
-    if (exportThread.joinable())
-        exportThread.join();
+    // The previous worker has already delivered its result, so this only reaps it.
+    stopExportThread();
 
     exportCancelRequested.store(false, std::memory_order_release);
     exportProgress.store(0.0f, std::memory_order_release);
     exportRanOffMessageThread.store(false, std::memory_order_release);
 
+    // The worker waits on the gate until its exit status is registered, so a cancel that arrives
+    // early is never lost.
+    auto startGate = std::make_shared<juce::WaitableEvent>();
     auto alive = exportAliveToken;
-    exportThread = std::thread([this, outWav, options, callback = std::move(callback), alive]() mutable {
+    exportThread = std::thread([this, outWav, options, callback = std::move(callback), alive, startGate]() mutable {
+        startGate->wait();
+
         exportRanOffMessageThread.store(
             !juce::MessageManager::existsAndIsCurrentThread(), std::memory_order_release);
 
@@ -2005,12 +2026,35 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
             deliver();
     });
 
+    exportThreadExitStatus.emplace(exportThread.get_id());
+    startGate->signal();
+
     return true;
 }
 
 void ProjectController::cancelExport()
 {
     exportCancelRequested.store(true, std::memory_order_release);
+}
+
+void ProjectController::stopExportThread()
+{
+    if (exportThread.joinable()) {
+        // Without an exit status a worker blocked on the message thread would never return.
+        if (exportThreadExitStatus.has_value())
+            te::signalThreadShouldExit(exportThread.get_id());
+        exportThread.join();
+    }
+
+    exportThreadExitStatus.reset();
+}
+
+void ProjectController::cancelAndWaitForExport()
+{
+    exportCancelRequested.store(true, std::memory_order_release);
+    stopExportThread();
+    MessageThreadRenderStatus::releaseOrphans();
+    exportRunning.store(false, std::memory_order_release);
 }
 
 bool ProjectController::undo()

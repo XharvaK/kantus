@@ -23,6 +23,7 @@
 #include "engine/GainStaging.h"
 #include "engine/MelodyneSupport.h"
 #include "engine/ProjectController.h"
+#include "engine/RenderThreading.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
 #include "ui/ChordEditorWindow.h"
@@ -544,6 +545,7 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     lastSafetyTickMs = juce::Time::currentTimeMillis();
     updateWindowTitle();
     session.addListener(this);
+    session.addBackgroundWork(this);
     session.setScreenshotProvider([this](const juce::File& file, int width, int height, float scale) {
         return renderToPng(file, width, height, scale);
     });
@@ -555,6 +557,8 @@ MainComponent::~MainComponent()
     session.setScreenshotProvider({});
     stopTimer();
     session.removeListener(this);
+    session.removeBackgroundWork(this);
+    freezeController.reset();
     tooltipWindow.reset();
     menuBar.setModel(nullptr);
     mixerPopOutWindow.reset();
@@ -1476,14 +1480,28 @@ void MainComponent::setupCommands()
     bind("kantus.track.chordEditor", [this] { openChordEditor(); });
     bind("kantus.track.freeze", [this] {
         if (auto* track = getSelectedTrack()) {
-            if (FreezeController::isFrozen(*track)) {
+            // A running freeze owns the controller. Replacing it would stop that worker.
+            if (freezeController != nullptr && freezeController->isRunning()) {
+                if (!headlessDialogMode)
+                    juce::AlertWindow::showAsync(
+                        juce::MessageBoxOptions()
+                            .withIconType(juce::MessageBoxIconType::InfoIcon)
+                            .withTitle("Freeze in progress")
+                            .withMessage("Wait for the current freeze to finish, or cancel it first.")
+                            .withButton("OK", 1),
+                        nullptr);
+                return;
+            }
+
+            if (freezeController == nullptr)
                 freezeController = std::make_unique<FreezeController>(session.getEdit());
+
+            if (FreezeController::isFrozen(*track)) {
                 freezeController->unfreezeTrack(*track);
                 refreshAfterCommand();
                 return;
             }
 
-            freezeController = std::make_unique<FreezeController>(session.getEdit());
             juce::Component::SafePointer<MainComponent> safeThis(this);
             freezeController->freezeAsync(*track, true, false,
                                           [safeThis](bool, juce::String) {
@@ -1494,7 +1512,20 @@ void MainComponent::setupCommands()
     });
     bind("kantus.track.unfreeze", [this] {
         if (auto* track = getSelectedTrack()) {
-            freezeController = std::make_unique<FreezeController>(session.getEdit());
+            if (freezeController != nullptr && freezeController->isRunning()) {
+                if (!headlessDialogMode)
+                    juce::AlertWindow::showAsync(
+                        juce::MessageBoxOptions()
+                            .withIconType(juce::MessageBoxIconType::InfoIcon)
+                            .withTitle("Freeze in progress")
+                            .withMessage("Wait for the current freeze to finish, or cancel it first.")
+                            .withButton("OK", 1),
+                        nullptr);
+                return;
+            }
+
+            if (freezeController == nullptr)
+                freezeController = std::make_unique<FreezeController>(session.getEdit());
             freezeController->unfreezeTrack(*track);
             refreshAfterCommand();
         }
@@ -3283,6 +3314,7 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
         ExportController exporter(safeThis->session.getEdit());
         BounceProgressThread thread(exporter, effective, stems, target);
         const bool completed = thread.runThread();
+        MessageThreadRenderStatus::releaseOrphans();
 
         if (!completed)
             return;
@@ -3436,8 +3468,16 @@ void MainComponent::onUiHighlightChanged()
                                        highlight.label);
 }
 
+void MainComponent::cancelAndWaitForEditWork()
+{
+    // Destroying the controller cancels its freeze worker and waits for it to exit.
+    freezeController.reset();
+}
+
 void MainComponent::onEditReplaced(te::Edit&)
 {
+    freezeController.reset();
+
     if (regionInspector != nullptr)
         regionInspector->clearClips();
 

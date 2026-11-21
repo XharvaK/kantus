@@ -1,5 +1,7 @@
 #include "engine/FreezeController.h"
 
+#include "engine/RenderThreading.h"
+
 #include <juce_events/juce_events.h>
 
 #include <atomic>
@@ -83,8 +85,10 @@ struct FreezeController::Work final : public juce::Thread {
     ~Work() override
     {
         alive->store(false, std::memory_order_release);
+        // Never kill the thread. Its render is cancelled through the exit signal and returns on its own.
         signalThreadShouldExit();
-        stopThread(4000);
+        waitForThreadToExit(-1);
+        MessageThreadRenderStatus::releaseOrphans();
     }
 
     void cancel() noexcept
@@ -197,7 +201,13 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
 
     // Render before any state changes, so the frozen audio is the live sound.
     {
-        const te::Edit::ScopedRenderStatus scopedRender(edit, true);
+        const MessageThreadRenderStatus scopedRender(edit);
+        if (!scopedRender.isHeld()) {
+            if (error != nullptr)
+                *error = "Freeze cancelled";
+            return false;
+        }
+
         te::Renderer::Parameters params(edit);
         params.destFile = file;
         params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
@@ -212,13 +222,22 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
         params.checkNodesForAudio = false;
 
         file.deleteFile();
-        te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
-        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        juce::String taskError;
+        try {
+            te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
+            while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            }
+            taskError = task.errorMessage;
+        } catch (const std::exception&) {
+            if (error != nullptr)
+                *error = "Freeze cancelled";
+            file.deleteFile();
+            return false;
         }
 
         if (!file.existsAsFile() || file.getSize() <= 44) {
             if (error != nullptr)
-                *error = task.errorMessage.isNotEmpty() ? task.errorMessage : "Freeze render produced no audio";
+                *error = taskError.isNotEmpty() ? taskError : "Freeze render produced no audio";
             file.deleteFile();
             return false;
         }
@@ -432,34 +451,46 @@ void FreezeController::Work::run()
     result.sourceHash = FreezeController::computeSourceHash(owner.edit, *audioTrack);
 
     {
-        const te::Edit::ScopedRenderStatus scopedRender(owner.edit, true);
-        te::Renderer::Parameters params(owner.edit);
-        params.destFile = file;
-        params.audioFormat = owner.edit.engine.getAudioFileFormatManager().getWavFormat();
-        params.bitDepth = 24;
-        params.sampleRateForAudio = 48000.0;
-        params.blockSizeForAudio = 512;
-        params.time = range;
-        params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { audioTrack });
-        params.usePlugins = true;
-        params.useMasterPlugins = false;
-        params.checkNodesForAudio = false;
+        const MessageThreadRenderStatus scopedRender(owner.edit);
+        bool aborted = !scopedRender.isHeld();
+        juce::String taskError;
 
-        file.deleteFile();
-        te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
+        if (!aborted) {
+            te::Renderer::Parameters params(owner.edit);
+            params.destFile = file;
+            params.audioFormat = owner.edit.engine.getAudioFileFormatManager().getWavFormat();
+            params.bitDepth = 24;
+            params.sampleRateForAudio = 48000.0;
+            params.blockSizeForAudio = 512;
+            params.time = range;
+            params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { audioTrack });
+            params.usePlugins = true;
+            params.useMasterPlugins = false;
+            params.checkNodesForAudio = false;
 
-        while (!threadShouldExit() && task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
-            const auto taskProgress = static_cast<float>(task.getCurrentTaskProgress());
-            progress.store(juce::jlimit(0.0f, 0.95f, taskProgress), std::memory_order_release);
+            file.deleteFile();
+            try {
+                te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
+
+                while (!threadShouldExit() && task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+                    const auto taskProgress = static_cast<float>(task.getCurrentTaskProgress());
+                    progress.store(juce::jlimit(0.0f, 0.95f, taskProgress), std::memory_order_release);
+                }
+
+                taskError = task.errorMessage;
+            } catch (const std::exception&) {
+                // The message thread could not be reached because this thread is being asked to exit.
+                aborted = true;
+            }
         }
 
-        if (cancelled.load(std::memory_order_acquire) || threadShouldExit()) {
+        if (aborted || cancelled.load(std::memory_order_acquire) || threadShouldExit()) {
             file.deleteFile();
             return;
         }
 
         if (!file.existsAsFile() || file.getSize() <= 44) {
-            error = task.errorMessage.isNotEmpty() ? task.errorMessage : "Freeze render produced no audio";
+            error = taskError.isNotEmpty() ? taskError : "Freeze render produced no audio";
             file.deleteFile();
             if (callback)
                 juce::MessageManager::callAsync([callback = callback, error = error] {

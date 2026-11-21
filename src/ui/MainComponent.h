@@ -50,7 +50,8 @@ class MainComponent final : public juce::Component,
                             public juce::FileDragAndDropTarget,
                             private juce::KeyListener,
                             private juce::Timer,
-                            private AudioSession::Listener {
+                            private AudioSession::Listener,
+                            private AudioSession::BackgroundWork {
 public:
     explicit MainComponent(AudioSession& session, Appearance appearance = Appearance::dark);
     ~MainComponent() override;
@@ -241,6 +242,7 @@ private:
     void onSessionMutated() override;
     void onEditReplaced(te::Edit&) override;
     void onUiHighlightChanged() override;
+    void cancelAndWaitForEditWork() override;
 
     AudioSession& session;
     NormaLookAndFeel laf;
