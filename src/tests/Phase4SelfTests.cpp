@@ -678,6 +678,9 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
         tempDir.createDirectory();
         const auto tone = tempDir.getChildFile("bounce_tone.wav");
         bool ok = false;
+        // The check callback is the only output that reaches the self-test log, so the
+        // reasons for a failure travel in the check's name.
+        juce::String failureDetail = " (setup failed)";
 
         if (track != nullptr && writePhase4Tone(tone, 4.0)) {
             auto clipPtr = track->insertWaveClip("Bounce Tone", tone,
@@ -706,6 +709,7 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                 const auto before = normalisedEditXml(*bounceEdit);
                 const auto clipBefore = clip->state.toXmlString();
                 const float valueBefore = volume->volParam->getCurrentValue();
+                const float panBefore = volume->panParam != nullptr ? volume->panParam->getCurrentValue() : 0.0f;
 
                 ExportController exporter(*bounceEdit);
                 ExportSettings settings;
@@ -746,6 +750,8 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                       && bounceEdit->getUndoManager().getNumActionsInCurrentTransaction() == 0;
                 const float valueAfter = volume->volParam->getCurrentValue();
                 const bool valueRestored = std::abs(valueAfter - valueBefore) < 1.0e-5f;
+                const float panAfter = volume->panParam != nullptr ? volume->panParam->getCurrentValue() : 0.0f;
+                const bool panRestored = std::abs(panAfter - panBefore) < 1.0e-5f;
 
                 juce::AudioFormatManager formats;
                 formats.registerBasicFormats();
@@ -764,45 +770,51 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
                 // A 0.2 peak tone reads about 0.1 to 0.14 RMS depending on the pan law, so
                 // the loud bound stays well under that while silence must be near zero.
                 ok = outcome.success && offThreadWrites == 0 && normalisedUnchanged && clipUnchanged
-                     && undoUnchanged && valueRestored && firstRms > 0.05 && secondRms < 0.01;
+                     && undoUnchanged && valueRestored && panRestored && firstRms > 0.05 && secondRms < 0.01;
 
-                // Each failed part is logged with every number, so a failure on another
-                // machine can be read from the log alone.
-                const juce::String numbers = " (offThreadWrites=" + juce::String(offThreadWrites)
-                                             + ", valueBefore=" + juce::String(static_cast<double>(valueBefore))
-                                             + ", valueAfter=" + juce::String(static_cast<double>(valueAfter))
-                                             + ", firstRms=" + juce::String(firstRms)
-                                             + ", secondRms=" + juce::String(secondRms) + ")";
-                const juce::String logPrefix = "Phase4_RegionAutomationBounceLeavesEditUntouched: ";
+                juce::StringArray failures;
 
                 if (! outcome.success)
-                    juce::Logger::writeToLog(logPrefix + "export failed: " + outcome.error + numbers);
+                    failures.add("export failed: " + outcome.error);
 
                 if (offThreadWrites != 0)
-                    juce::Logger::writeToLog(logPrefix + "the worker wrote to the Edit off the message thread" + numbers);
+                    failures.add("the worker wrote to the Edit off the message thread");
 
                 if (! normalisedUnchanged)
-                    juce::Logger::writeToLog(logPrefix + "the normalised Edit XML changed" + numbers);
+                    failures.add("the normalised Edit XML changed");
 
                 if (! clipUnchanged)
-                    juce::Logger::writeToLog(logPrefix + "the clip state or its automation curves changed" + numbers);
+                    failures.add("the clip state or its automation curves changed");
 
                 if (! undoUnchanged)
-                    juce::Logger::writeToLog(logPrefix + "the render added undo actions" + numbers);
+                    failures.add("the render added undo actions");
 
                 if (! valueRestored)
-                    juce::Logger::writeToLog(logPrefix + "the volume parameter did not return to its base value" + numbers);
+                    failures.add("volume did not return to its base value");
+
+                if (! panRestored)
+                    failures.add("pan did not return to its base value");
 
                 if (! (firstRms > 0.05))
-                    juce::Logger::writeToLog(logPrefix + "the region's loud half was too quiet" + numbers);
+                    failures.add("the region's loud half was too quiet");
 
                 if (! (secondRms < 0.01))
-                    juce::Logger::writeToLog(logPrefix + "the region's silent half was too loud" + numbers);
+                    failures.add("the region's silent half was too loud");
+
+                failureDetail = ok ? juce::String()
+                                   : " (" + failures.joinIntoString("; ")
+                                         + "; offThreadWrites=" + juce::String(offThreadWrites)
+                                         + ", volume " + juce::String(static_cast<double>(valueBefore))
+                                         + " -> " + juce::String(static_cast<double>(valueAfter))
+                                         + ", pan " + juce::String(static_cast<double>(panBefore))
+                                         + " -> " + juce::String(static_cast<double>(panAfter))
+                                         + ", firstRms=" + juce::String(firstRms)
+                                         + ", secondRms=" + juce::String(secondRms) + ")";
             }
         }
 
         tempDir.deleteRecursively();
-        check("Phase4_RegionAutomationBounceLeavesEditUntouched", ok);
+        check("Phase4_RegionAutomationBounceLeavesEditUntouched" + (ok ? juce::String() : failureDetail), ok);
     }
 
     // 4D. Trim is a hidden pre-fader stage; volume automation is never touched and
