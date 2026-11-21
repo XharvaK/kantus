@@ -371,12 +371,93 @@ int runAraProbe(const juce::StringArray& args)
                          + juce::String(static_cast<int>(! proxy->isAnalysingContent())));
     }
 
+    const bool saveOnly = args.contains("--save-only");
+    bool saved = false;
+
+    if (applied && saveOnly) {
+        const auto bundle = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusAraProbeBundle");
+        bundle.deleteRecursively();
+        saved = session.getProjectController().saveProjectBundle(bundle);
+
+        if (saved)
+            writeConsoleLine("saved bundle: " + bundle.getFullPathName());
+    }
+
     clip->tearDownARA();
     clip = nullptr;
     clipPtr = nullptr;
     session.prepareForShutdown();
     writeConsoleLine("session prepared for shutdown");
-    return applied ? 0 : 1;
+
+    return applied && (! saveOnly || saved) ? 0 : 1;
+}
+
+int runAraLoadProbe(const juce::StringArray& args)
+{
+    const int index = args.indexOf("--ara-load");
+    if (index < 0 || index + 1 >= args.size()) {
+        writeConsoleLine("Missing project bundle after --ara-load");
+        return 2;
+    }
+
+    const juce::File bundle = resolveCliFile(args[index + 1]);
+    kantus::AudioSession session(false);
+    auto edit = session.getProjectController().loadProjectBundle(bundle);
+
+    if (edit == nullptr) {
+        writeConsoleLine("Could not load: " + bundle.getFullPathName());
+        return 1;
+    }
+
+    edit->getARADocument().getPimpl();
+
+    bool found = false;
+    bool usesAra = false;
+    bool proxyValid = false;
+    int regions = 0;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        for (auto* candidate : track->getClips()) {
+            auto* audio = dynamic_cast<te::AudioClipBase*>(candidate);
+            if (audio == nullptr)
+                continue;
+
+            found = true;
+            usesAra = audio->isUsingARA();
+
+            const auto sourceFile = audio->getAudioFile().getFile();
+            writeConsoleLine("source=" + sourceFile.getFullPathName()
+                             + " exists="
+                             + juce::String(static_cast<int>(sourceFile.existsAsFile())));
+
+            if (usesAra) {
+                auto proxy = audio->getARAProxy();
+                if (proxy == nullptr) {
+                    audio->loadARAState();
+                    proxy = audio->getARAProxy();
+                }
+
+                proxyValid = proxy != nullptr && proxy->isValid();
+                regions = proxy != nullptr ? proxy->getNumPlaybackRegions() : 0;
+                audio->tearDownARA();
+            }
+
+            break;
+        }
+
+        if (found)
+            break;
+    }
+
+    writeConsoleLine("loaded clip found=" + juce::String(static_cast<int>(found))
+                     + " usesARA=" + juce::String(static_cast<int>(usesAra))
+                     + " proxyValid=" + juce::String(static_cast<int>(proxyValid))
+                     + " regions=" + juce::String(regions));
+
+    edit.reset();
+    session.prepareForShutdown();
+    return found && usesAra && proxyValid ? 0 : 1;
 }
 
 int runSf2Probe(const juce::StringArray& args)
@@ -826,6 +907,7 @@ public:
                || args.contains("--melodyne-status")
                || args.contains("--ara-factory")
                || args.contains("--ara-probe")
+               || args.contains("--ara-load")
                || args.contains("--sf2-probe")
                || args.contains("--flex-probe");
     }
@@ -909,6 +991,13 @@ public:
 
         if (args.contains("--ara-probe")) {
             const int code = runAraProbe(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--ara-load")) {
+            const int code = runAraLoadProbe(args);
             setApplicationReturnValue(code);
             quit();
             return;

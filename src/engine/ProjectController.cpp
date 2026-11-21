@@ -1190,6 +1190,12 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
 
     const juce::File editFile = bundleDir.getChildFile("project.tracktionedit");
 
+    // The relative-path maths treats an existing edit file as a file and its
+    // absent path as a directory. Create it before repointing clip sources, or
+    // the first save writes "..\Audio\..." instead of "Audio\...".
+    if (! editFile.existsAsFile() && ! editFile.create().wasOk())
+        return false;
+
     if (markSaved) {
         edit->editFileRetriever = [editFile] { return editFile; };
         edit->alwaysUseRelativePaths = true;
@@ -1362,6 +1368,20 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
 
     // Never auto-enable live monitoring on project load.
     loaded->playInStopEnabled = false;
+
+   #if TRACKTION_ENABLE_ARA
+    // Reconnect ARA clips to their plugin documents. The document holder is
+    // created lazily, so a loaded edit needs an explicit first loadARAState().
+    for (auto* track : te::getAudioTracks(*loaded)) {
+        for (auto* clip : track->getClips()) {
+            if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip)) {
+                if (audio->isUsingARA())
+                    audio->loadARAState();
+            }
+        }
+    }
+   #endif
+
     migrateLegacyTakeFolders(*loaded);
     PluginHostManager::tagLegacySafetyLimiter(*loaded);
     return loaded;
