@@ -35,6 +35,7 @@
 #include "tests/AuditFixSelfTests.h"
 #include "tests/AuditLoopbackSelfTests.h"
 #include "tests/AuditTempoSelfTests.h"
+#include "tests/AuditRenderSelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -978,14 +979,18 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     // 26. RT-01 real-time callback safety
     kantus::tests::runRtSafetySelfTests(session, check);
 
-    // 27. Code audit fixes
+    // 27. Code audit: unsaved-changes detection
     kantus::tests::runAuditFixSelfTests(session, check);
 
-    // 29. Code audit loopback fixes
+    // 28. Code audit: loopback event thread safety
     kantus::tests::runAuditLoopbackSelfTests(session, check);
 
-    // 30. Code audit tempo fixes
+    // 29. Code audit: tempo edits keep automation on the beat
     kantus::tests::runAuditTempoSelfTests(session, check);
+
+    // Code audit suites that replace the session Edit run after every other suite.
+    // 30. Code audit: render threading, Edit replacement and shutdown
+    kantus::tests::runAuditRenderSelfTests(session, check);
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");

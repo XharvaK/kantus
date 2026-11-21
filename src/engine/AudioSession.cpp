@@ -11,6 +11,7 @@
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
+#include "engine/RenderThreading.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
@@ -286,6 +287,40 @@ void AudioSession::removeListener(Listener* listener)
 {
     if (listener != nullptr)
         listeners.remove(listener);
+}
+
+void AudioSession::addBackgroundWork(BackgroundWork* work)
+{
+    if (work == nullptr)
+        return;
+
+    const juce::ScopedLock lock(backgroundWorkLock);
+    backgroundWork.addIfNotAlreadyThere(work);
+}
+
+void AudioSession::removeBackgroundWork(BackgroundWork* work)
+{
+    const juce::ScopedLock lock(backgroundWorkLock);
+    backgroundWork.removeAllInstancesOf(work);
+}
+
+void AudioSession::cancelAllBackgroundWork()
+{
+    juce::Array<BackgroundWork*> pending;
+    {
+        const juce::ScopedLock lock(backgroundWorkLock);
+        pending = backgroundWork;
+    }
+
+    // Called outside the lock: a cancel may wait for a worker, and a worker must not need this lock.
+    for (auto* work : pending)
+        if (work != nullptr)
+            work->cancelAndWaitForEditWork();
+
+    if (projectController != nullptr)
+        projectController->cancelAndWaitForExport();
+
+    MessageThreadRenderStatus::releaseOrphans();
 }
 
 void AudioSession::notifySessionMutated()

@@ -162,6 +162,8 @@ target_sources(Kantus
         src/engine/BuiltInEffects.cpp
         src/engine/ExportController.h
         src/engine/ExportController.cpp
+        src/engine/RenderThreading.h
+        src/engine/RenderThreading.cpp
         src/engine/GainStaging.h
         src/engine/GainStaging.cpp
         src/engine/MasteringAssistant.h
@@ -340,6 +342,8 @@ target_sources(Kantus
         src/tests/AuditLoopbackSelfTests.cpp
         src/tests/AuditTempoSelfTests.h
         src/tests/AuditTempoSelfTests.cpp
+        src/tests/AuditRenderSelfTests.h
+        src/tests/AuditRenderSelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h

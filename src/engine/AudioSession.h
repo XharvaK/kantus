@@ -40,6 +40,16 @@ public:
         virtual void onUiHighlightChanged() {}
     };
 
+    /** Work that runs on a background thread against the current Edit (freeze, render, export). */
+    class BackgroundWork {
+    public:
+        virtual ~BackgroundWork() = default;
+
+        /** Called on the message thread before the Edit is replaced or the session shuts down.
+            Cancel anything that uses the current Edit and wait until it has stopped. */
+        virtual void cancelAndWaitForEditWork() = 0;
+    };
+
     explicit AudioSession(bool openHardwareDevices = true);
     ~AudioSession() override;
 
@@ -71,6 +81,13 @@ public:
 
     /** Replaces the active Edit (e.g. when loading a .kantus project bundle). */
     void replaceEdit(std::unique_ptr<te::Edit> newEdit);
+
+    /** Registers work that must be cancelled before the Edit is replaced or the session shuts down. */
+    void addBackgroundWork(BackgroundWork*);
+    void removeBackgroundWork(BackgroundWork*);
+
+    /** Cancels and waits for all registered work and the project export. Message thread only. */
+    void cancelAllBackgroundWork();
 
     /** Syncs Tracktion MIDI input device overlap flags to the active Edit policy. */
     void applyRecordingOverlapPolicyToDevices();
@@ -325,6 +342,8 @@ private:
     std::unique_ptr<SessionSafety> sessionSafety;
 
     juce::ListenerList<Listener> listeners;
+    juce::CriticalSection backgroundWorkLock;
+    juce::Array<BackgroundWork*> backgroundWork;
     std::atomic<std::uint64_t> stateRevision { 1 };
 
     bool hardwareDevicesOpened = false;
