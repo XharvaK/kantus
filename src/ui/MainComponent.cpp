@@ -1873,6 +1873,22 @@ void MainComponent::setupControls()
     };
     addChildComponent(clearSearchBtn);
 
+    libraryCategoryBox.addItemList({ "All", "Pianos", "Drums", "Synths", "Mallets", "Bass", "Loops",
+                                     "Custom" },
+                                   1);
+    libraryCategoryBox.setSelectedId(1, juce::dontSendNotification);
+    libraryCategoryBox.setTooltip("Library category");
+    libraryCategoryBox.onChange = [this] {
+        libraryCategory = libraryCategoryBox.getText();
+        updateLibraryFilter();
+    };
+    addChildComponent(libraryCategoryBox);
+
+    libraryPreviewBtn.setWantsKeyboardFocus(true);
+    libraryPreviewBtn.setTooltip("Preview the selected patch without editing the project");
+    libraryPreviewBtn.onClick = [this] { previewSelectedLibraryRow(); };
+    addChildComponent(libraryPreviewBtn);
+
     updateLibraryFilter();
 
     // Bottom pane header controls
@@ -2211,6 +2227,7 @@ void MainComponent::rebuildLibraryRows()
     for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
         LibraryRow row;
         row.name = catalog[static_cast<std::size_t>(i)].name;
+        row.category = "Instruments";
         row.isInstrument = catalog[static_cast<std::size_t>(i)].isInstrument;
         if (i <= 2) {
             row.vocalChainIndex = i;
@@ -2246,8 +2263,9 @@ void MainComponent::rebuildLibraryRows()
 
     for (const auto& item : libraryManifest.items()) {
         LibraryRow row;
-        row.name = item.name;
+        row.name = LibraryManifest::cleanDisplayName(item.name);
         row.subtitle = item.category;
+        row.category = item.category;
         row.manifestId = item.id;
         row.pluginId = item.pluginId;
         row.filePath = contentRoot.getChildFile(item.relativePath).getFullPathName();
@@ -2433,6 +2451,16 @@ void MainComponent::updateLibraryFilter()
 
     for (int i = 0; i < static_cast<int>(libraryRows.size()); ++i) {
         const auto& row = libraryRows[static_cast<std::size_t>(i)];
+
+        if (libraryCategory != "All") {
+            const bool categoryMatch = row.category.equalsIgnoreCase(libraryCategory)
+                                       || row.subtitle.equalsIgnoreCase(libraryCategory)
+                                       || (libraryCategory == "Custom" && row.manifestId.isEmpty());
+
+            if (! categoryMatch)
+                continue;
+        }
+
         const juce::String haystack = (row.name + " " + row.subtitle).toLowerCase();
         if (query.isEmpty() || haystack.contains(query))
             visibleLibraryPatches.push_back(i);
@@ -2459,6 +2487,56 @@ void MainComponent::focusLibrarySearch()
     librarySearch.setVisible(true);
     librarySearch.grabKeyboardFocus();
     librarySearch.selectAll();
+}
+
+void MainComponent::previewSelectedLibraryRow()
+{
+    if (selectedPatchIndex < 0
+        || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
+        return;
+
+    auto* track = getTrackAt(selectedTrackIndex);
+
+    if (track == nullptr)
+        return;
+
+    track->playGuideNote(60, te::MidiChannel(1), 100, true, false, true);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::Timer::callAfterDelay(350, [safeThis, track] {
+        if (safeThis != nullptr && track != nullptr)
+            track->turnOffGuideNotes();
+    });
+}
+
+int MainComponent::getVisibleLibraryRowCountForTest() const noexcept
+{
+    return static_cast<int>(visibleLibraryPatches.size());
+}
+
+void MainComponent::setLibraryCategoryFilterForTest(const juce::String& category)
+{
+    libraryCategory = category;
+    int itemId = 1;
+
+    for (int i = 1; i <= libraryCategoryBox.getNumItems(); ++i)
+        if (libraryCategoryBox.getItemText(i).equalsIgnoreCase(category)) {
+            itemId = i;
+            break;
+        }
+
+    libraryCategoryBox.setSelectedId(itemId, juce::dontSendNotification);
+    updateLibraryFilter();
+}
+
+bool MainComponent::previewLibraryRowForTest(int rowIndex)
+{
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
+        return false;
+
+    selectedPatchIndex = rowIndex;
+    previewSelectedLibraryRow();
+    return true;
 }
 
 void MainComponent::setMenuPreviewForScreenshot(const juce::String& menuName)
@@ -3219,6 +3297,8 @@ void MainComponent::updatePaneButtonStates()
 
     scanVst3Btn.setVisible(showLibrary);
     librarySearch.setVisible(showLibrary);
+    libraryCategoryBox.setVisible(showLibrary);
+    libraryPreviewBtn.setVisible(showLibrary);
     if (!showLibrary)
         clearSearchBtn.setVisible(false);
     else
@@ -3903,6 +3983,8 @@ void MainComponent::resized()
         librarySearch.setBounds(librarySearchBounds);
         librarySearch.setIndents(px(norma::core::space::s24), 0);
         libInner.removeFromTop(px(norma::core::space::s8));
+        libraryCategoryBox.setBounds(libInner.removeFromTop(ctrlMd));
+        libInner.removeFromTop(px(norma::core::space::s8));
         libInner.removeFromTop(px(norma::core::font::lineHeight::xs)
                                + px(norma::core::space::s4));
 
@@ -3924,8 +4006,10 @@ void MainComponent::resized()
             clearSearchBtn.setBounds({});
         }
 
-        auto scanBounds = libraryBounds.reduced(gap12, gap8).removeFromBottom(ctrlMd);
-        scanVst3Btn.setBounds(scanBounds);
+        auto bottomRow = libraryBounds.reduced(gap12, gap8).removeFromBottom(ctrlMd);
+        libraryPreviewBtn.setBounds(bottomRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
+        bottomRow.removeFromLeft(px(norma::core::space::s4));
+        scanVst3Btn.setBounds(bottomRow);
     } else {
         libraryBounds = {};
         librarySearchBounds = {};

@@ -123,6 +123,9 @@ public:
     juce::TooltipWindow* getTooltipWindow() const noexcept { return tooltipWindow.get(); }
     ArrangeTimelineComponent* getArrangeViewForTest() const noexcept { return arrangeView.get(); }
     NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
+    int getVisibleLibraryRowCountForTest() const noexcept;
+    void setLibraryCategoryFilterForTest(const juce::String& category);
+    bool previewLibraryRowForTest(int rowIndex);
     static juce::String countInModeTextForMenuId(int result);
 
     bool isLibraryVisible() const noexcept { return showLibrary; }
@@ -171,6 +174,7 @@ private:
     struct LibraryRow {
         juce::String name;
         juce::String subtitle;
+        juce::String category;
         juce::String manifestId;
         juce::String filePath;
         juce::String pluginId;
@@ -197,6 +201,7 @@ private:
     juce::File getContentRoot() const;
     void updateLibraryFilter();
     void focusLibrarySearch();
+    void previewSelectedLibraryRow();
     te::AudioTrack* getTrackAt(int trackIndex) const;
     te::AudioTrack* getSelectedTrack() const;
     void refreshAfterCommand();
@@ -308,6 +313,9 @@ private:
     // Library pane action button
     juce::TextButton scanVst3Btn { "Scan VST3 Plugins" };
     juce::TextEditor librarySearch;
+    juce::ComboBox libraryCategoryBox;
+    juce::TextButton libraryPreviewBtn { "Preview" };
+    juce::String libraryCategory = "All";
     juce::TextButton clearSearchBtn { "Clear search" };
 
     // Bottom pane header tab buttons

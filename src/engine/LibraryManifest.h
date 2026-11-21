@@ -92,6 +92,9 @@ public:
     static juce::String kindToString(LibraryItemKind kind);
     static LibraryItemKind kindFromString(const juce::String& text);
 
+    /** Cleans messy raw file or manifest names for display without touching the id. */
+    static juce::String cleanDisplayName(const juce::String& rawName);
+
 private:
     std::vector<LibraryItem> entries;
     juce::StringArray retiredIds;

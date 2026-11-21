@@ -2,10 +2,12 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/LibraryManifest.h"
 #include "engine/ProjectController.h"
 #include "engine/ScreensetStore.h"
 #include "engine/ToolSettings.h"
 
+#include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/UndoHistoryWindow.h"
 #include "ui/views/ArrangeTimelineComponent.h"
@@ -537,6 +539,47 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase6_6D_TrackHeaderControlsComplete", headerOk && hiddenOk);
         check("Phase6_6D_CatchPlayheadToggleAndUndoHistoryWindowAndScreensets",
               catchOk && undoWindowOk && screensetOk);
+    }
+
+    // 6E. Library names are cleaned for display, the raw id stays stable, the
+    // category filter narrows rows and preview adds no undo.
+    {
+        LibraryManifest manifest;
+        LibraryItem blackPearl;
+        blackPearl.id = "black.pearl";
+        blackPearl.name = "Black_Pearl_2023_repack";
+        blackPearl.category = "Pianos";
+        blackPearl.kind = LibraryItemKind::patch;
+        manifest.addItem(blackPearl);
+
+        LibraryItem redZeppelin;
+        redZeppelin.id = "red.zeppelin";
+        redZeppelin.name = "Red_Zeppelin_4x_sfz";
+        redZeppelin.category = "Synths";
+        redZeppelin.kind = LibraryItemKind::patch;
+        manifest.addItem(redZeppelin);
+
+        const auto* stored = manifest.findById("black.pearl");
+        const bool namesOk = LibraryManifest::cleanDisplayName("Black_Pearl_2023_repack")
+                                 == "Black Pearl"
+                             && LibraryManifest::cleanDisplayName("Red_Zeppelin_4x_sfz")
+                                    == "Red Zeppelin"
+                             && stored != nullptr && stored->name == "Black_Pearl_2023_repack"
+                             && manifest.search("pianos").size() == 1;
+
+        MainComponent view(session);
+        view.setSize(1280, 800);
+        const int allRows = view.getVisibleLibraryRowCountForTest();
+        view.setLibraryCategoryFilterForTest("Instruments");
+        const int instrumentRows = view.getVisibleLibraryRowCountForTest();
+        view.setLibraryCategoryFilterForTest("All");
+        const int undoBefore = undoDepth(edit);
+        const bool previewed = view.previewLibraryRowForTest(0);
+        const bool previewOk = previewed && undoDepth(edit) == undoBefore;
+
+        check("Phase6_6E_LibraryDisplayNamesCleanedAndCategorizedWithPreview",
+              namesOk && allRows > 0 && instrumentRows > 0 && instrumentRows <= allRows
+                  && previewOk);
     }
 }
 

@@ -373,4 +373,34 @@ LibraryItemKind LibraryManifest::kindFromString(const juce::String& text)
     return LibraryItemKind::patch;
 }
 
+juce::String LibraryManifest::cleanDisplayName(const juce::String& rawName)
+{
+    auto text = rawName.replaceCharacter('_', ' ').trim();
+
+    if (text.isEmpty())
+        return text;
+
+    juce::StringArray tokens = juce::StringArray::fromTokens(text, " ", "");
+    juce::StringArray kept;
+
+    for (const auto& token : tokens) {
+        const auto lower = token.trim().toLowerCase();
+
+        if (lower.isEmpty() || lower == "repack" || lower == "sfz" || lower == "sf2")
+            continue;
+
+        if (lower.containsOnly("0123456789"))
+            continue;
+
+        if (lower.length() > 1 && lower.endsWithChar('x')
+            && lower.dropLastCharacters(1).containsOnly("0123456789"))
+            continue;
+
+        kept.add(token.trim());
+    }
+
+    const auto cleaned = kept.joinIntoString(" ").trim();
+    return cleaned.isNotEmpty() ? cleaned : text;
+}
+
 } // namespace kantus
