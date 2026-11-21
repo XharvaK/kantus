@@ -44,6 +44,45 @@ RightPaneHost::Pane paneFromString(const juce::String& text)
     return RightPaneHost::Pane::none;
 }
 
+/** Keeps both ends of a long name visible, as lists do for track and region names. */
+juce::String middleEllipsis(const juce::Font& font, const juce::String& text, int maxWidth)
+{
+    if (text.isEmpty() || maxWidth <= 0)
+        return {};
+
+    if (juce::GlyphArrangement::getStringWidth(font, text) <= static_cast<float>(maxWidth))
+        return text;
+
+    const juce::String ellipsis = juce::String::charToString(static_cast<juce::juce_wchar>(0x2026));
+    const int length = text.length();
+
+    if (length <= 1)
+        return ellipsis;
+
+    auto build = [&text, &ellipsis, length](int keep) {
+        const int head = (keep + 1) / 2;
+        const int tail = keep - head;
+        return text.substring(0, head) + ellipsis + text.substring(length - tail);
+    };
+
+    int low = 1;
+    int high = length - 1;
+    int best = 0;
+
+    while (low <= high) {
+        const int keep = (low + high) / 2;
+
+        if (juce::GlyphArrangement::getStringWidth(font, build(keep)) <= static_cast<float>(maxWidth)) {
+            best = keep;
+            low = keep + 1;
+        } else {
+            high = keep - 1;
+        }
+    }
+
+    return best > 0 ? build(best) : ellipsis;
+}
+
 } // namespace
 
 RightPaneHost::State RightPaneHost::StateStore::read(te::Edit& edit)
@@ -214,21 +253,50 @@ public:
         rebuildColumns();
 
         auto* midiClip = currentMidiClip();
-
-        ListEditorModel::Options options;
-        options.tab = activeTab;
-        options.level = eventLevel;
-        options.filter = eventFilter;
-        options.midiClip = midiClip;
-
-        rows = edit != nullptr ? ListEditorModel::build(*edit, options)
-                               : std::vector<ListEditorRow>{};
+        rows = buildRows();
 
         lastMidiClipId = midiClip != nullptr ? midiClip->itemID : te::EditItemID{};
         table.updateContent();
         table.repaint();
         updateButtons();
+        updatePlayheadRow();
         repaint();
+    }
+
+    std::vector<ListEditorRow> buildRows() const
+    {
+        if (edit == nullptr)
+            return {};
+
+        ListEditorModel::Options options;
+        options.tab = activeTab;
+        options.level = eventLevel;
+        options.filter = eventFilter;
+        options.midiClip = currentMidiClip();
+
+        return ListEditorModel::build(*edit, options);
+    }
+
+    static bool sameRows(const std::vector<ListEditorRow>& a,
+                         const std::vector<ListEditorRow>& b)
+    {
+        if (a.size() != b.size())
+            return false;
+
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            const auto& x = a[i];
+            const auto& y = b[i];
+
+            if (x.kind != y.kind || x.cells != y.cells
+                || std::abs(x.startBeat - y.startBeat) > 1.0e-6
+                || std::abs(x.endBeat - y.endBeat) > 1.0e-6
+                || x.index != y.index || x.markerId != y.markerId
+                || x.note != y.note || x.controller != y.controller
+                || x.clipId != y.clipId)
+                return false;
+        }
+
+        return true;
     }
 
     void paint(juce::Graphics& g) override
@@ -307,15 +375,20 @@ public:
                             int height,
                             bool rowIsSelected) override
     {
-        juce::ignoreUnused(width, height);
+        juce::ignoreUnused(width);
 
-        if (rowIsSelected) {
+        if (rowIsSelected)
             g.fillAll(NormaLookAndFeel::colour(laf.theme().state_selected));
-            return;
-        }
+        else
+            g.fillAll(NormaLookAndFeel::colour((rowNumber % 2) == 0 ? laf.theme().surface_base
+                                                                    : laf.theme().surface_chrome));
 
-        g.fillAll(NormaLookAndFeel::colour((rowNumber % 2) == 0 ? laf.theme().surface_base
-                                                                : laf.theme().surface_chrome));
+        // Logic marks the event nearest the playhead; a bar reads as "this row",
+        // where a rule under the header would read as a border.
+        if (rowNumber == playheadRow) {
+            g.setColour(NormaLookAndFeel::colour(laf.theme().accent_fill));
+            g.fillRect(0, 0, 2, height);
+        }
     }
 
     void paintCell(juce::Graphics& g,
@@ -338,12 +411,28 @@ public:
 
         g.setColour(NormaLookAndFeel::colour(primary ? laf.theme().text_primary
                                                      : laf.theme().text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::label));
+
+        const auto font = laf.makeFont(norma::core::text::label);
+        g.setFont(font);
 
         const int pad = px(norma::core::space::s4);
-        g.drawFittedText(row.cells[static_cast<std::size_t>(cell)],
-                         pad, 0, std::max(0, width - pad * 2), height,
-                         juce::Justification::centredLeft, 1);
+        const int textWidth = std::max(0, width - pad * 2);
+        const auto cellText = row.cells[static_cast<std::size_t>(cell)];
+
+        // Names keep both ends; identifiers such as "C2 (48)" keep their start.
+        const bool nameCell = (row.kind == ListEditorRow::Kind::region && (columnId == 1 || columnId == 2))
+                              || (row.kind == ListEditorRow::Kind::marker && columnId == 1)
+                              || ((row.kind == ListEditorRow::Kind::note
+                                   || row.kind == ListEditorRow::Kind::controller)
+                                  && columnId == 2);
+
+        if (nameCell) {
+            g.drawText(middleEllipsis(font, cellText, textWidth),
+                       pad, 0, textWidth, height, juce::Justification::centredLeft, false);
+        } else {
+            g.drawFittedText(cellText, pad, 0, textWidth, height,
+                             juce::Justification::centredLeft, 1);
+        }
     }
 
     void cellClicked(int rowNumber, int columnId, const juce::MouseEvent&) override
@@ -379,6 +468,8 @@ public:
             case ListEditorRow::Kind::marker:
                 if (columnId == 2)
                     editPosition(rowNumber);
+                else if (columnId == 3)
+                    editMarkerLength(rowNumber);
                 else
                     editMarkerName(rowNumber);
                 break;
@@ -542,6 +633,59 @@ private:
             edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, beat))));
     }
 
+    /** Selects the row that a create just produced, so it is ready to edit. */
+    void selectRow(ListEditorRow::Kind kind, double beat)
+    {
+        for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+            const auto& row = rows[static_cast<std::size_t>(i)];
+
+            if (row.kind == kind && std::abs(row.startBeat - beat) < 1.0e-3) {
+                table.selectRow(i);
+                table.scrollToEnsureRowIsOnscreen(i);
+                updateButtons();
+                return;
+            }
+        }
+    }
+
+    int findPlayheadRow() const
+    {
+        if (edit == nullptr || rows.empty())
+            return -1;
+
+        const double beat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+        int best = -1;
+        double bestDistance = 0.0;
+
+        for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+            const double distance = std::abs(rows[static_cast<std::size_t>(i)].startBeat - beat);
+
+            if (best < 0 || distance < bestDistance) {
+                best = i;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
+    void updatePlayheadRow()
+    {
+        const int next = findPlayheadRow();
+
+        if (next == playheadRow)
+            return;
+
+        const int previous = playheadRow;
+        playheadRow = next;
+
+        if (previous >= 0)
+            table.repaintRow(previous);
+
+        if (playheadRow >= 0)
+            table.repaintRow(playheadRow);
+    }
+
     void updateButtons()
     {
         const int selected = table.getSelectedRow();
@@ -549,27 +693,54 @@ private:
 
         bool canAdd = false;
         bool canDelete = false;
+        juce::String addTooltip;
+        juce::String addBlocked;
 
         switch (activeTab) {
             case Tab::events:
                 if (eventLevel == ListEditorModel::EventLevel::events) {
                     canAdd = currentMidiClip() != nullptr;
                     canDelete = hasSelection;
+                    addTooltip = eventFilter == ListEditorModel::EventFilter::controllers
+                                     ? "Add a controller event at the playhead"
+                                     : "Add a note at the playhead";
+                    addBlocked = "Select a MIDI region first";
+                } else {
+                    addBlocked = "Double-click a MIDI region to list its events";
                 }
                 break;
             case Tab::markers:
                 canAdd = true;
                 canDelete = hasSelection;
+                addTooltip = "Add a marker at the playhead";
                 break;
             case Tab::tempo:
+                canAdd = true;
+                canDelete = hasSelection && rows[static_cast<std::size_t>(selected)].index > 0;
+                addTooltip = "Add a tempo change at the playhead";
+                break;
             case Tab::signature:
                 canAdd = true;
                 canDelete = hasSelection && rows[static_cast<std::size_t>(selected)].index > 0;
+                addTooltip = "Add a time signature at the playhead";
                 break;
         }
 
+        juce::String deleteTooltip = "Delete the selected row";
+
+        switch (activeTab) {
+            case Tab::events: deleteTooltip = "Delete the selected event"; break;
+            case Tab::markers: deleteTooltip = "Delete the selected marker"; break;
+            case Tab::tempo: deleteTooltip = "Delete the selected tempo change"; break;
+            case Tab::signature: deleteTooltip = "Delete the selected time signature"; break;
+        }
+
         addButton.setEnabled(canAdd);
+        addButton.setTooltip(canAdd ? addTooltip
+                                    : addBlocked.isNotEmpty() ? addBlocked : "Nothing to add here");
+
         deleteButton.setEnabled(canDelete);
+        deleteButton.setTooltip(canDelete ? deleteTooltip : "Select a row to delete it");
     }
 
     void timerCallback() override
@@ -582,10 +753,31 @@ private:
 
         if (id != lastMidiClipId) {
             lastMidiClipId = id;
-
-            if (activeTab == Tab::events)
-                refresh();
+            refresh();
+            return;
         }
+
+        // Undo, commands and the other views edit the same objects; follow them.
+        auto fresh = buildRows();
+        const bool changed = !sameRows(fresh, rows);
+
+        if (changed) {
+            const int selected = table.getSelectedRow();
+            rows = std::move(fresh);
+            table.updateContent();
+
+            if (selected >= 0 && selected < static_cast<int>(rows.size()))
+                table.selectRow(selected, true);
+            else if (selected >= 0)
+                table.deselectAllRows();
+
+            updateButtons();
+        }
+
+        updatePlayheadRow();
+
+        if (changed)
+            repaint();
     }
 
     void drillIntoRegion(const ListEditorRow& row)
@@ -621,11 +813,12 @@ private:
                                    : row.kind == ListEditorRow::Kind::tempo ? "Move Tempo Change"
                                                                             : "Move Time Signature";
 
-        auto* alert = new juce::AlertWindow(title, "Position in beats (now "
-                                                       + ListEditorModel::formatBarBeat(*edit, row.startBeat)
-                                                       + ")",
+        auto* alert = new juce::AlertWindow(title,
+                                            "Position as bar.beat, now "
+                                                + ListEditorModel::formatBarBeat(*edit, row.startBeat),
                                             juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("position", juce::String(row.startBeat, 3), "Beats");
+        alert->addTextEditor("position", ListEditorModel::formatBarBeat(*edit, row.startBeat),
+                             "Bar.Beat");
         alert->addButton("OK", 1);
         alert->addButton("Cancel", 0);
 
@@ -637,7 +830,10 @@ private:
                 if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
                     return;
 
-                const double beat = safeAlert->getTextEditorContents("position").getDoubleValue();
+                double beat = 0.0;
+
+                if (!safeThis->readPosition(safeAlert->getTextEditorContents("position"), beat))
+                    return;
 
                 if (row.kind == ListEditorRow::Kind::marker) {
                     MarkerController::move(*safeThis->edit, row.markerId, beat);
@@ -649,6 +845,51 @@ private:
                         map.moveSignaturePoint(row.index, beat);
                 }
 
+                safeThis->refresh();
+            }), true);
+    }
+
+    bool readPosition(const juce::String& text, double& beat) const
+    {
+        if (edit != nullptr && ListEditorModel::parseBarBeat(*edit, text, beat))
+            return true;
+
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::InfoIcon, "Position not understood",
+            "Type the position as bar.beat, for example 3.2 or 3.2.50.");
+        return false;
+    }
+
+    void editMarkerLength(int rowNumber)
+    {
+        if (edit == nullptr)
+            return;
+
+        const auto row = rows[static_cast<std::size_t>(rowNumber)];
+
+        auto* alert = new juce::AlertWindow("Marker Length",
+                                            "Length in beats (now "
+                                                + ListEditorModel::formatLength(
+                                                    std::max(0.0, row.endBeat - row.startBeat))
+                                                + ")",
+                                            juce::MessageBoxIconType::NoIcon);
+        alert->addTextEditor("length", ListEditorModel::formatLength(std::max(0.0, row.endBeat - row.startBeat)),
+                             "Beats");
+        alert->addButton("OK", 1);
+        alert->addButton("Cancel", 0);
+
+        juce::Component::SafePointer<ListEditors> safeThis(this);
+        juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
+
+        alert->enterModalState(true, juce::ModalCallbackFunction::create(
+            [safeThis, safeAlert, row](int result) {
+                if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
+                    return;
+
+                const double length = std::max(
+                    0.0, safeAlert->getTextEditorContents("length").getDoubleValue());
+
+                MarkerController::resize(*safeThis->edit, row.markerId, length);
                 safeThis->refresh();
             }), true);
     }
@@ -748,8 +989,10 @@ private:
         const auto row = rows[static_cast<std::size_t>(rowNumber)];
 
         if (row.note != nullptr) {
-            auto* alert = new juce::AlertWindow("Edit Note", "Pitch, velocity and length",
+            auto* alert = new juce::AlertWindow("Edit Note", "Position, pitch, velocity and length",
                                                 juce::MessageBoxIconType::NoIcon);
+            alert->addTextEditor("position", ListEditorModel::formatBarBeat(*edit, row.startBeat),
+                                 "Bar.Beat");
             alert->addTextEditor("pitch", juce::String(row.note->getNoteNumber()), "Pitch (0-127)");
             alert->addTextEditor("velocity", juce::String(row.note->getVelocity()), "Velocity (1-127)");
             alert->addTextEditor("length", ListEditorModel::formatLength(
@@ -772,6 +1015,12 @@ private:
                     if (midi == nullptr || !midi->getSequence().getNotes().contains(row.note))
                         return;
 
+                    double timelineBeat = 0.0;
+
+                    if (!safeThis->readPosition(safeAlert->getTextEditorContents("position"),
+                                                timelineBeat))
+                        return;
+
                     const int pitch = juce::jlimit(0, 127,
                                                    safeAlert->getTextEditorContents("pitch").getIntValue());
                     const int velocity = juce::jlimit(1, 127,
@@ -779,17 +1028,26 @@ private:
                     const double length = juce::jmax(
                         0.001, safeAlert->getTextEditorContents("length").getDoubleValue());
 
+                    const double currentStart = row.note->getStartBeat().inBeats();
+                    const double typedStart = ListEditorModel::clipLocalBeat(
+                        *safeThis->edit, *midi, timelineBeat);
+                    const double start = std::abs(typedStart - currentStart) < 5.0e-3
+                                             ? currentStart
+                                             : typedStart;
+
                     auto& um = safeThis->edit->getUndoManager();
                     um.beginNewTransaction("Edit MIDI Note");
                     row.note->setNoteNumber(pitch, &um);
                     row.note->setVelocity(velocity, &um);
-                    row.note->setStartAndLength(row.note->getStartBeat(),
+                    row.note->setStartAndLength(te::BeatPosition::fromBeats(start),
                                                 te::BeatDuration::fromBeats(length), &um);
                     safeThis->refresh();
                 }), true);
         } else if (row.controller != nullptr) {
-            auto* alert = new juce::AlertWindow("Edit Controller", "Controller value",
+            auto* alert = new juce::AlertWindow("Edit Controller", "Position and value",
                                                 juce::MessageBoxIconType::NoIcon);
+            alert->addTextEditor("position", ListEditorModel::formatBarBeat(*edit, row.startBeat),
+                                 "Bar.Beat");
             alert->addTextEditor("value", juce::String(row.controller->getControllerValue()),
                                  "Value (0-127)");
             alert->addButton("OK", 1);
@@ -810,8 +1068,22 @@ private:
                         || !midi->getSequence().getControllerEvents().contains(row.controller))
                         return;
 
+                    double timelineBeat = 0.0;
+
+                    if (!safeThis->readPosition(safeAlert->getTextEditorContents("position"),
+                                                timelineBeat))
+                        return;
+
+                    const double currentStart = row.controller->getBeatPosition().inBeats();
+                    const double typedStart = ListEditorModel::clipLocalBeat(
+                        *safeThis->edit, *midi, timelineBeat);
+                    const double start = std::abs(typedStart - currentStart) < 5.0e-3
+                                             ? currentStart
+                                             : typedStart;
+
                     auto& um = safeThis->edit->getUndoManager();
                     um.beginNewTransaction("Edit MIDI Controller");
+                    row.controller->setBeatPosition(te::BeatPosition::fromBeats(start), &um);
                     row.controller->setControllerValue(
                         juce::jlimit(0, 127,
                                      safeAlert->getTextEditorContents("value").getIntValue()),
@@ -828,6 +1100,9 @@ private:
 
         const double beat = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
 
+        auto addedKind = ListEditorRow::Kind::region;
+        bool added = false;
+
         if (activeTab == Tab::events) {
             auto* midi = currentMidiClip();
 
@@ -839,26 +1114,37 @@ private:
 
             um.beginNewTransaction("Add MIDI Event");
 
-            if (eventFilter == ListEditorModel::EventFilter::controllers)
-                midi->getSequence().addControllerEvent(
-                    te::BeatPosition::fromBeats(local), 1, 64, &um);
-            else
-                midi->getSequence().addNote(60,
-                                            te::BeatPosition::fromBeats(local),
-                                            te::BeatDuration::fromBeats(0.25),
-                                            100, 0, &um);
+            if (eventFilter == ListEditorModel::EventFilter::controllers) {
+                added = midi->getSequence().addControllerEvent(
+                            te::BeatPosition::fromBeats(local), 1, 64, &um) != nullptr;
+                addedKind = ListEditorRow::Kind::controller;
+            } else {
+                added = midi->getSequence().addNote(60,
+                                                    te::BeatPosition::fromBeats(local),
+                                                    te::BeatDuration::fromBeats(0.25),
+                                                    100, 0, &um)
+                        != nullptr;
+                addedKind = ListEditorRow::Kind::note;
+            }
         } else if (activeTab == Tab::markers) {
-            MarkerController::add(*edit, {}, beat);
+            added = MarkerController::add(*edit, {}, beat).ok;
+            addedKind = ListEditorRow::Kind::marker;
         } else if (activeTab == Tab::tempo) {
             TempoMapController map(*edit);
-            map.setTempoAtBeat(beat, map.getBpmAtBeat(beat));
+            added = map.setTempoAtBeat(beat, map.getBpmAtBeat(beat)).ok;
+            addedKind = ListEditorRow::Kind::tempo;
         } else if (activeTab == Tab::signature) {
             TempoMapController map(*edit);
             const auto sig = map.getSignatureAtBeat(beat);
-            map.setSignatureAtBeat(beat, sig.numerator, sig.denominator);
+            added = map.setSignatureAtBeat(beat, sig.numerator, sig.denominator).ok;
+            addedKind = ListEditorRow::Kind::signature;
         }
 
         refresh();
+
+        // Logic selects a new event, so it is ready to type over.
+        if (added)
+            selectRow(addedKind, beat);
     }
 
     void deleteRow(int rowNumber)
@@ -925,6 +1211,7 @@ private:
     ListEditorModel::EventFilter eventFilter = ListEditorModel::EventFilter::all;
     te::EditItemID drilledClipId;
     te::EditItemID lastMidiClipId;
+    int playheadRow = -1;
     std::vector<ListEditorRow> rows;
 
     juce::TableListBox table { "List Editor", nullptr };

@@ -4755,6 +4755,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 rightPane->showListTab(2);
             else if (mode == "lists-signature")
                 rightPane->showListTab(3);
+            else if (mode == "lists-regions")
+                rightPane->showListTab(0);
             else if (demoMidiClip.isValid())
                 rightPane->showListEventsForClip(demoMidiClip);
         }
