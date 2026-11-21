@@ -25,12 +25,14 @@
 #include "ui/ControlBarModel.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/StemSeparationWindow.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/DrummerEditorView.h"
 #include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
+#include <limits>
 #include <memory>
 
 namespace kantus::tests {
@@ -1215,6 +1217,88 @@ void runM2SelfTests(AudioSession& session,
         }
 
         check("Flex_MarkersAreClipLocal", wave2 != nullptr && markers2 >= 2 && markersLocal);
+
+        // Dragging a marker in the arrange view moves the real warp marker and
+        // the whole gesture is one undo step.
+        bool dragOk = false;
+        bool undoOk = false;
+        {
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent timeline(edit, controller, laf);
+            timeline.setSize(1400, 700);
+
+            const int trackIndex = te::getAudioTracks(edit).indexOf(track);
+            const auto allMarkers = wave != nullptr ? FlexController::getMarkers(*wave)
+                                                    : std::vector<FlexController::MarkerInfo>();
+            const auto clipRect = wave != nullptr
+                                      ? timeline.getClipBoundsInCanvas(*wave, trackIndex)
+                                      : juce::Rectangle<int>();
+
+            // Use a marker near the clip centre so both drag directions are legal.
+            int markerIndex = -1;
+            double markerSourceSeconds = 0.0;
+            float bestDistance = std::numeric_limits<float>::max();
+            const float centreX = static_cast<float>(clipRect.getCentreX());
+
+            for (const auto& marker : allMarkers) {
+                const float x = timeline.getFlexMarkerX(*wave, clipRect, marker.sourceSeconds);
+                const float distance = std::abs(x - centreX);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    markerIndex = marker.index;
+                    markerSourceSeconds = marker.sourceSeconds;
+                }
+            }
+
+            const int hitY = clipRect.getY() + (clipRect.getHeight() * 2) / 3;
+            const int markerX = juce::roundToInt(
+                timeline.getFlexMarkerX(*wave, clipRect, markerSourceSeconds));
+            const int targetX = juce::jlimit(clipRect.getX() + 10,
+                                             clipRect.getRight() - 10,
+                                             markerX + juce::jmax(20, clipRect.getWidth() / 12));
+
+            const int hitIndex = wave != nullptr
+                                     ? timeline.findFlexMarkerAt(*wave, clipRect,
+                                                                 { markerX, hitY })
+                                     : -1;
+
+            if (wave != nullptr && markerIndex >= 0 && hitIndex == markerIndex) {
+                const auto markersBefore = FlexController::getMarkers(*wave);
+                double warpBefore = -1.0;
+                for (const auto& marker : markersBefore)
+                    if (marker.index == markerIndex)
+                        warpBefore = marker.warpSeconds;
+
+                const bool moved = timeline.moveFlexMarkerTo(*wave, clipRect, markerIndex,
+                                                             targetX, true);
+
+                const double expected = timeline.getFlexMarkerSourceSecondsAt(*wave, clipRect,
+                                                                              targetX);
+                double actual = -1.0;
+                for (const auto& marker : FlexController::getMarkers(*wave))
+                    if (marker.index == markerIndex)
+                        actual = marker.warpSeconds;
+
+                dragOk = moved && warpBefore >= 0.0
+                         && std::abs(actual - expected) <= 0.05
+                         && std::abs(actual - warpBefore) > 0.001;
+
+                if (edit.getUndoManager().canUndo()) {
+                    edit.getUndoManager().undo();
+
+                    const auto markersAfter = FlexController::getMarkers(*wave);
+                    undoOk = markersAfter.size() == markersBefore.size();
+
+                    for (const auto& marker : markersAfter)
+                        if (marker.index == markerIndex)
+                            undoOk = undoOk && warpBefore >= 0.0
+                                     && std::abs(marker.warpSeconds - warpBefore) <= 0.02;
+                }
+            }
+        }
+
+        check("Flex_ArrangeDragMovesMarker", dragOk);
+        check("Flex_ArrangeDragIsOneUndoStep", undoOk);
     }
 
     // M3d: chord track groundwork.
@@ -1242,6 +1326,49 @@ void runM2SelfTests(AudioSession& session,
         }
 
         check("Chord_AddEditRemove", added && edited && removed);
+
+        // The chord track also shows as an arrange lane with chord blocks.
+        bool laneOk = false;
+        bool lanePainted = false;
+        {
+            auto* visibleChord = ChordController::addChord(edit, "Am", 0.0, 4.0);
+            auto& controller = session.getProjectController();
+
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent timeline(edit, controller, laf);
+            timeline.setSize(1400, 700);
+
+            const auto lane = timeline.getChordLaneBounds();
+            const auto markerLane = timeline.getMarkerLaneBounds();
+
+            laneOk = visibleChord != nullptr && !lane.isEmpty()
+                     && (markerLane.isEmpty() || lane.getY() >= markerLane.getBottom());
+
+            if (laneOk) {
+                juce::Image image(juce::Image::ARGB, 1400, 700, true);
+                {
+                    juce::Graphics g(image);
+                    timeline.paintEntireComponent(g, false);
+                }
+
+                const int chordX = juce::roundToInt(timeline.getBeatXInCanvas(1.0));
+                const int emptyX = juce::roundToInt(timeline.getBeatXInCanvas(12.0));
+                const int y = lane.getCentreY();
+
+                const auto chordPixel = image.getPixelAt(chordX, y);
+                const auto emptyPixel = image.getPixelAt(emptyX, y);
+                lanePainted =
+                    std::abs(chordPixel.getRed() - emptyPixel.getRed())
+                        + std::abs(chordPixel.getGreen() - emptyPixel.getGreen())
+                        + std::abs(chordPixel.getBlue() - emptyPixel.getBlue())
+                    > 12;
+            }
+
+            if (visibleChord != nullptr)
+                ChordController::removeChord(edit, visibleChord->itemID);
+        }
+
+        check("Chord_ArrangeLaneShowsChords", laneOk && lanePainted);
     }
 
     // M4b: Melodyne hosting scaffold, honest about the ARA build flag and about

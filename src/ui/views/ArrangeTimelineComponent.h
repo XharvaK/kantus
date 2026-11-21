@@ -44,6 +44,8 @@ public:
     std::function<void(int trackIndex, const juce::String& folderId, int takeIndex)> onTakeSelectRequested;
     std::function<void(int trackIndex, const juce::String& folderId, bool expanded)> onTakeFolderExpandRequested;
     std::function<void(int trackIndex, const juce::String& folderId)> onTakeFolderFlattenRequested;
+    /** Double-clicking the chord lane or its header opens the chord editor. */
+    std::function<void()> onChordLaneDoubleClicked;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
@@ -58,9 +60,30 @@ public:
     // Canvas probing for headless visual self-tests (component coordinates).
     juce::Rectangle<int> getTimelineCanvasBounds() const noexcept { return timelineBounds; }
     juce::Rectangle<int> getMarkerLaneBounds() const noexcept;
+    juce::Rectangle<int> getChordLaneBounds() const noexcept;
     juce::Rectangle<int> getTrackLaneBounds(int audioTrackIndex) const noexcept;
+    /** Exact canvas bounds of a clip on a track, for headless probing. */
+    juce::Rectangle<int> getClipBoundsInCanvas(const te::Clip& clip, int audioTrackIndex) const;
     juce::Rectangle<int> getEmptyCanvasBounds() const noexcept;
     float getBeatXInCanvas(double beat) const noexcept { return beatToX(beat); }
+
+    // Flex warp marker geometry and editing (also the arrange mouse path).
+    float getFlexMarkerX(const te::WaveAudioClip& clip,
+                         juce::Rectangle<int> clipRect,
+                         double sourceSeconds) const;
+    double getFlexMarkerSourceSecondsAt(const te::WaveAudioClip& clip,
+                                        juce::Rectangle<int> clipRect,
+                                        int x) const;
+    /** Index of the warp marker within the handle zone of pos, or -1. */
+    int findFlexMarkerAt(const te::WaveAudioClip& clip,
+                         juce::Rectangle<int> clipRect,
+                         juce::Point<int> pos) const;
+    /** Moves a warp marker to a canvas x. Returns false when the index is bad. */
+    bool moveFlexMarkerTo(te::WaveAudioClip& clip,
+                          juce::Rectangle<int> clipRect,
+                          int markerIndex,
+                          int x,
+                          bool beginTransaction = true);
 
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
@@ -122,7 +145,7 @@ public:
     void modifierKeysChanged(const juce::ModifierKeys& modifiers) override;
 
 private:
-    enum class RowKind { audioTrack, folderStack, takeLane, markerLane };
+    enum class RowKind { audioTrack, folderStack, takeLane, markerLane, chordLane };
 
     struct DisplayRow {
         RowKind kind = RowKind::audioTrack;
@@ -196,6 +219,7 @@ private:
         marqueeRange,
         quickSwipeComp,
         automationPoint,
+        flexMarker,
         tempoLaneMove,
         signatureLaneMove
     };
@@ -218,6 +242,7 @@ private:
         takeLane,
         automationNode,
         automationLine,
+        flexMarker,
         marqueeTool,
         scissorsTool
     };
@@ -316,6 +341,7 @@ private:
     void paintMarkerLane(juce::Graphics& g,
                          te::MarkerTrack& track,
                          juce::Rectangle<int> laneRect);
+    void paintChordLane(juce::Graphics& g, juce::Rectangle<int> laneRect);
     void paintMidiSequenceBars(juce::Graphics& g,
                                const te::MidiList& list,
                                double seqOriginBeat,
@@ -465,6 +491,7 @@ private:
     te::EditItemID hoverTrackId;
     juce::String hoverTakeFolderId;
     int hoverAutoPointIndex = -1;
+    int hoverFlexMarkerIndex = -1;
     double hoverSnapBeat = 0.0;
 
     // Active drag interaction state
@@ -488,6 +515,9 @@ private:
     juce::String previewMenuFolderId;
     int activeAutomationPointIndex = -1;
     float activeAutomationValue = 0.0f;
+    te::EditItemID activeFlexClipId;
+    int activeFlexMarkerIndex = -1;
+    juce::Rectangle<int> flexMarkerDragRect;
     std::vector<InitialClipDragState> initialClipStates;
 
     // Tempo / signature lane state

@@ -224,13 +224,16 @@ int FlexController::addMarker(te::WaveAudioClip& clip, double sourceSeconds, dou
                        te::TimePosition::fromSeconds(juce::jmax(0.0, warpSeconds))));
 }
 
-bool FlexController::moveMarker(te::WaveAudioClip& clip, int index, double warpSeconds)
+bool FlexController::moveMarker(te::WaveAudioClip& clip, int index, double warpSeconds,
+                                bool beginTransaction)
 {
     const auto& markers = clip.getWarpTimeManager().getMarkers();
     if (index < 0 || index >= markers.size())
         return false;
 
-    clip.edit.getUndoManager().beginNewTransaction("Move Flex Marker");
+    if (beginTransaction)
+        clip.edit.getUndoManager().beginNewTransaction("Move Flex Marker");
+
     clip.getWarpTimeManager().moveMarker(index,
                                          te::TimePosition::fromSeconds(juce::jmax(0.0, warpSeconds)));
     return true;

@@ -1,5 +1,6 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
+#include "engine/ChordController.h"
 #include "engine/CycleController.h"
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
@@ -57,6 +58,7 @@ constexpr float kMaxTrackH = kSpace48 * 4.0f;
 constexpr float kFolderTrackH = kSpace48 + kSpace8;
 constexpr float kTakeLaneH = kSpace32 + kSpace8;
 constexpr float kMarkerLaneH = kSpace32;
+constexpr float kChordLaneH = kSpace32;
 constexpr float kScrollbarW = kSpace12;
 constexpr float kClipHeaderH = kIconLg;
 constexpr float kHandleZone = kSpace8;
@@ -167,6 +169,9 @@ juce::String trackTypeBadge(const te::Track& track)
         if (ProjectController::isMidiTrack(*audioTrack))
             return "MIDI";
     }
+
+    if (track.isChordTrack())
+        return "CHRD";
 
     return "AUD";
 }
@@ -435,6 +440,9 @@ void ArrangeTimelineComponent::cancelActiveDrag()
     activeTrackId = {};
     activeTakeIndex = -1;
     activeAutomationPointIndex = -1;
+    activeFlexClipId = {};
+    activeFlexMarkerIndex = -1;
+    flexMarkerDragRect = {};
     if (mouseInside)
         updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
     else
@@ -1175,6 +1183,18 @@ juce::Rectangle<int> ArrangeTimelineComponent::getMarkerLaneBounds() const noexc
     return {};
 }
 
+juce::Rectangle<int> ArrangeTimelineComponent::getChordLaneBounds() const noexcept
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::chordLane)
+            continue;
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+    return {};
+}
+
 juce::Rectangle<int> ArrangeTimelineComponent::getTrackLaneBounds(int audioTrackIndex) const noexcept
 {
     const int scrollY = px(static_cast<float>(verticalScrollPx));
@@ -1185,6 +1205,16 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTrackLaneBounds(int audioTrack
                  timelineBounds.getWidth(), row.height };
     }
     return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getClipBoundsInCanvas(const te::Clip& clip,
+                                                                    int audioTrackIndex) const
+{
+    const auto lane = getTrackLaneBounds(audioTrackIndex);
+    if (lane.isEmpty())
+        return {};
+
+    return getClipRect(clip, lane);
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getEmptyCanvasBounds() const noexcept
@@ -1215,13 +1245,26 @@ void ArrangeTimelineComponent::rebuildRows()
 
     int cursorY = 0;
 
-    // Logic-style global marker track above the audio tracks.
+    // Logic-style global marker lane above the audio tracks.
     if (auto* markerTrack = edit->getMarkerTrack()) {
         DisplayRow row;
         row.kind = RowKind::markerLane;
         row.trackId = markerTrack->itemID;
         row.yTop = cursorY;
         row.height = px(kMarkerLaneH);
+        displayRows.push_back(row);
+        cursorY += row.height;
+    }
+
+    // Chord lane. Tracktion always creates a chord track, so only show the lane
+    // when it actually carries chords; an empty fixed track is just clutter.
+    if (auto* chordTrack = edit->getChordTrack();
+        chordTrack != nullptr && !ChordController::getChords(*edit).empty()) {
+        DisplayRow row;
+        row.kind = RowKind::chordLane;
+        row.trackId = chordTrack->itemID;
+        row.yTop = cursorY;
+        row.height = px(kChordLaneH);
         displayRows.push_back(row);
         cursorY += row.height;
     }
@@ -1300,7 +1343,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
     const double unityPos = static_cast<double>(te::decibelsToVolumeFaderPosition(0.0f));
 
     for (const auto& row : displayRows) {
-        if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane)
+        if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane
+            || row.kind == RowKind::chordLane)
             continue;
 
         auto* track = te::findTrackForID(*edit, row.trackId);
@@ -1500,7 +1544,8 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
 
     int widgetIdx = 0;
     for (const auto& row : displayRows) {
-        if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane)
+        if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane
+            || row.kind == RowKind::chordLane)
             continue;
         if (widgetIdx >= headerWidgets.size())
             break;
@@ -3001,6 +3046,12 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
             continue;
         }
 
+        if (row.kind == RowKind::chordLane) {
+            if (dynamic_cast<te::ChordTrack*>(track) != nullptr)
+                paintChordLane(g, laneRect);
+            continue;
+        }
+
         if (row.kind == RowKind::takeLane) {
             if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
                 paintTakeLane(g, *audioTrack, row.takeFolderId, row.takeIndex, laneRect);
@@ -3292,22 +3343,33 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
         }
     }
 
-    // Flex warp markers sit on the waveform body and are clip-local seconds.
+    // Flex warp markers sit on the waveform body. Position them in source time
+    // so they line up with the waveform even when the clip is trimmed or sped up.
     if (FlexController::getMode(clip) != FlexController::Mode::off) {
         const auto markers = FlexController::getMarkers(clip);
-        const double clipLenSec = std::max(0.0001, clip.getPosition().getLength().inSeconds());
         const auto markerBounds = clipRect.withTrimmedTop(px(kClipHeaderH)).reduced(0, 1);
 
         if (! markers.empty() && ! markerBounds.isEmpty()) {
-            g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+            const bool clipHovered = hoverClipId == clip.itemID;
+            const bool dragActive = dragMode == DragMode::flexMarker
+                                    && activeFlexClipId == clip.itemID;
 
             for (const auto& marker : markers) {
-                const auto proportion = juce::jlimit(0.0, 1.0, marker.warpSeconds / clipLenSec);
-                const int x = markerBounds.getX()
-                              + juce::roundToInt(proportion * markerBounds.getWidth());
-                g.fillRect(x, markerBounds.getY(), px(kBorderW), markerBounds.getHeight());
-                g.fillEllipse(static_cast<float>(x) - 2.0f,
-                              static_cast<float>(markerBounds.getY()), 4.0f, 4.0f);
+                const bool highlighted =
+                    (clipHovered && hoverTarget == HoverTarget::flexMarker
+                     && hoverFlexMarkerIndex == marker.index)
+                    || (dragActive && activeFlexMarkerIndex == marker.index);
+
+                const float x = getFlexMarkerX(clip, clipRect, marker.sourceSeconds);
+                const float width = static_cast<float>(highlighted ? px(kFocusW) : px(kBorderW));
+                g.setColour(NormaLookAndFeel::colour(highlighted ? t.line_ring : t.accent_fill));
+                g.fillRect(x - width * 0.5f,
+                           static_cast<float>(markerBounds.getY()),
+                           width,
+                           static_cast<float>(markerBounds.getHeight()));
+                g.fillEllipse(x - 3.0f,
+                              static_cast<float>(markerBounds.getY()) - 1.0f,
+                              6.0f, 6.0f);
             }
         }
     }
@@ -3957,6 +4019,52 @@ void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
     g.fillRect(laneRect.getX(), laneRect.getBottom() - px(kBorderW), laneRect.getWidth(), px(kBorderW));
 }
 
+void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
+                                              juce::Rectangle<int> laneRect)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const auto chordCol = NormaLookAndFeel::colour(d.track_midi);
+    const int blockH = std::max(px(kSpace16), laneRect.getHeight() - px(kSpace8));
+    const int blockY = laneRect.getY() + (laneRect.getHeight() - blockH) / 2;
+    const int radius = px(kRadiusXs);
+
+    // The chord name lives in the clip's pattern generator, so read it through
+    // the same controller the chord editor uses.
+    for (const auto& chord : ChordController::getChords(*edit)) {
+        const int x1 = px(beatToX(chord.startBeat));
+        const int x2 = px(beatToX(chord.startBeat + chord.lengthBeats));
+
+        if (x2 < timelineBounds.getX() || x1 > timelineBounds.getRight())
+            continue;
+
+        const auto block = juce::Rectangle<int>(x1, blockY,
+                                                std::max(px(kSpace16), x2 - x1),
+                                                blockH)
+                               .getIntersection(laneRect.reduced(0, px(kSpace2)));
+        if (block.isEmpty())
+            continue;
+
+        g.setColour(chordCol.withAlpha(0.32f));
+        g.fillRoundedRectangle(block.toFloat(), radius);
+        g.setColour(chordCol);
+        g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f), radius, kBorderW);
+
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawFittedText(chord.name.isNotEmpty() ? chord.name : juce::String("Chord"),
+                         block.reduced(px(kSpace4), 0),
+                         juce::Justification::centredLeft,
+                         1);
+    }
+
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(laneRect.getX(), laneRect.getBottom() - px(kBorderW), laneRect.getWidth(), px(kBorderW));
+}
+
 void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
                                                       te::AudioTrack& track,
                                                       juce::Rectangle<int> laneRect)
@@ -4203,6 +4311,98 @@ juce::Rectangle<int> ArrangeTimelineComponent::getClipRect(const te::Clip& clip,
     };
 }
 
+float ArrangeTimelineComponent::getFlexMarkerX(const te::WaveAudioClip& clip,
+                                               juce::Rectangle<int> clipRect,
+                                               double sourceSeconds) const
+{
+    const auto clipPos = clip.getPosition();
+    const double clipLenSec = std::max(0.0001, clipPos.getLength().inSeconds());
+    const double offsetSec = std::max(0.0, clipPos.getOffset().inSeconds());
+    const double speed = std::max(0.01, clip.getSpeedRatio());
+
+    double proportion = 0.0;
+
+    if (clip.isLooping() && clip.getLoopLength().inSeconds() > 0.001) {
+        // The waveform draws the loop repeated; a warp marker belongs to the
+        // first repetition only.
+        const double loopStart = std::max(0.0, clip.getLoopStart().inSeconds());
+        const double loopEnd = loopStart + clip.getLoopLength().inSeconds();
+        const double clamped = juce::jlimit(loopStart, loopEnd, sourceSeconds);
+        proportion = (clamped - loopStart) / clipLenSec;
+    } else {
+        proportion = (sourceSeconds - offsetSec) / (clipLenSec * speed);
+    }
+
+    proportion = juce::jlimit(0.0, 1.0, proportion);
+    return static_cast<float>(clipRect.getX())
+           + static_cast<float>(proportion) * static_cast<float>(clipRect.getWidth());
+}
+
+double ArrangeTimelineComponent::getFlexMarkerSourceSecondsAt(const te::WaveAudioClip& clip,
+                                                             juce::Rectangle<int> clipRect,
+                                                             int x) const
+{
+    if (clipRect.getWidth() <= 0)
+        return 0.0;
+
+    const auto clipPos = clip.getPosition();
+    const double clipLenSec = std::max(0.0001, clipPos.getLength().inSeconds());
+    const double offsetSec = std::max(0.0, clipPos.getOffset().inSeconds());
+    const double speed = std::max(0.01, clip.getSpeedRatio());
+    const double proportion = juce::jlimit(
+        0.0, 1.0,
+        static_cast<double>(x - clipRect.getX()) / static_cast<double>(clipRect.getWidth()));
+
+    if (clip.isLooping() && clip.getLoopLength().inSeconds() > 0.001) {
+        const double loopStart = std::max(0.0, clip.getLoopStart().inSeconds());
+        return loopStart + proportion * clipLenSec;
+    }
+
+    return offsetSec + proportion * clipLenSec * speed;
+}
+
+int ArrangeTimelineComponent::findFlexMarkerAt(const te::WaveAudioClip& clip,
+                                               juce::Rectangle<int> clipRect,
+                                               juce::Point<int> pos) const
+{
+    if (FlexController::getMode(clip) == FlexController::Mode::off)
+        return -1;
+
+    if (pos.y <= clipRect.getY() + px(kClipHeaderH) || pos.y > clipRect.getBottom())
+        return -1;
+
+    if (pos.x < clipRect.getX() - px(kHandleZone) || pos.x > clipRect.getRight() + px(kHandleZone))
+        return -1;
+
+    int bestIndex = -1;
+    float bestDistance = static_cast<float>(px(kHandleZone));
+
+    for (const auto& marker : FlexController::getMarkers(clip)) {
+        const float markerX = getFlexMarkerX(clip, clipRect, marker.sourceSeconds);
+        const float distance = std::abs(markerX - static_cast<float>(pos.x));
+
+        if (distance <= bestDistance) {
+            bestDistance = distance;
+            bestIndex = marker.index;
+        }
+    }
+
+    return bestIndex;
+}
+
+bool ArrangeTimelineComponent::moveFlexMarkerTo(te::WaveAudioClip& clip,
+                                                juce::Rectangle<int> clipRect,
+                                                int markerIndex,
+                                                int x,
+                                                bool beginTransaction)
+{
+    if (markerIndex < 0)
+        return false;
+
+    const double targetSeconds = getFlexMarkerSourceSecondsAt(clip, clipRect, x);
+    return FlexController::moveMarker(clip, markerIndex, targetSeconds, beginTransaction);
+}
+
 te::Clip* ArrangeTimelineComponent::findClipAt(juce::Point<int> pos,
                                                const DisplayRow& row,
                                                juce::Rectangle<int>& outClipRect) const
@@ -4354,6 +4554,9 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
     if (row == nullptr)
         return;
 
+    if (row->kind == RowKind::chordLane)
+        return;
+
     if (row->kind == RowKind::takeLane) {
         if (event.mods.isPopupMenu())
             return;
@@ -4395,6 +4598,12 @@ void ArrangeTimelineComponent::handleHeaderMouseDoubleClick(const juce::MouseEve
     const auto* row = findRowAtHeaderY(event.getPosition().y);
     if (row == nullptr || row->kind == RowKind::takeLane || row->kind == RowKind::markerLane)
         return;
+
+    if (row->kind == RowKind::chordLane) {
+        if (onChordLaneDoubleClicked)
+            onChordLaneDoubleClicked();
+        return;
+    }
 
     auto* tr = te::findTrackForID(*edit, row->trackId);
     if (tr == nullptr)
@@ -4497,6 +4706,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     activeTrackId = {};
     activeTakeIndex = -1;
     activeAutomationPointIndex = -1;
+    activeFlexClipId = {};
+    activeFlexMarkerIndex = -1;
+    flexMarkerDragRect = {};
 
     // 0. Right-click isolation FIRST across ruler, take lanes, automation, clips & empty timeline
     if (event.mods.isPopupMenu()) {
@@ -4875,6 +5087,20 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         const bool nearRight = (clipRect.getRight() - pos.x) <= px(kHandleZone);
         const bool inHeader = (pos.y - clipRect.getY()) <= px(kClipHeaderH);
         const bool inTopHalf = (pos.y - clipRect.getY()) <= (clipRect.getHeight() / 2);
+
+        // A warp marker under the pointer wins over trim/fade/move, so Flex
+        // markers can be dragged even near the clip edges.
+        if (auto* wave = dynamic_cast<te::WaveAudioClip*>(clip)) {
+            const int flexIndex = findFlexMarkerAt(*wave, clipRect, pos);
+            if (flexIndex >= 0) {
+                activeFlexClipId = clip->itemID;
+                activeFlexMarkerIndex = flexIndex;
+                flexMarkerDragRect = clipRect;
+                dragMode = DragMode::flexMarker;
+                repaint();
+                return;
+            }
+        }
 
         auto captureState = [this](const te::Clip& c, int trackIdx) {
             InitialClipDragState st;
@@ -5341,6 +5567,24 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
+        case DragMode::flexMarker: {
+            if (!dragDidMove || activeFlexMarkerIndex < 0)
+                break;
+
+            auto* wave = dynamic_cast<te::WaveAudioClip*>(
+                te::findClipForID(*edit, activeFlexClipId));
+            if (wave == nullptr)
+                break;
+
+            if (!dragTransactionOpened) {
+                edit->getUndoManager().beginNewTransaction("Move Flex Marker");
+                dragTransactionOpened = true;
+            }
+
+            moveFlexMarkerTo(*wave, flexMarkerDragRect, activeFlexMarkerIndex, pos.x, false);
+            repaint();
+            break;
+        }
         case DragMode::none:
             break;
     }
@@ -5413,12 +5657,16 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                    || finishedMode == DragMode::fadeIn
                    || finishedMode == DragMode::fadeOut
                    || finishedMode == DragMode::loopClip
+                   || finishedMode == DragMode::flexMarker
                    || finishedMode == DragMode::automationPoint)) {
         if (onEditChanged)
             onEditChanged();
     }
 
     activeAutomationPointIndex = -1;
+    activeFlexClipId = {};
+    activeFlexMarkerIndex = -1;
+    flexMarkerDragRect = {};
     initialClipStates.clear();
     updateScrollBars();
     if (mouseInside)
@@ -5444,6 +5692,12 @@ void ArrangeTimelineComponent::mouseDoubleClick(const juce::MouseEvent& event)
     const auto* row = findRowAtTimelineY(pos.y);
     if (row == nullptr)
         return;
+
+    if (row->kind == RowKind::chordLane) {
+        if (onChordLaneDoubleClicked)
+            onChordLaneDoubleClicked();
+        return;
+    }
 
     if (row->kind == RowKind::takeLane && controller != nullptr) {
         if (auto* at = te::findAudioTrackForID(*edit, row->trackId)) {
@@ -5504,12 +5758,14 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
     const te::EditItemID prevClipId = hoverClipId;
     const te::EditItemID prevTrackId = hoverTrackId;
     const int prevAutoPt = hoverAutoPointIndex;
+    const int prevFlexMarker = hoverFlexMarkerIndex;
     const double prevSnapBeat = hoverSnapBeat;
 
     hoverTarget = HoverTarget::none;
     hoverClipId = {};
     hoverTrackId = {};
     hoverAutoPointIndex = -1;
+    hoverFlexMarkerIndex = -1;
 
     juce::MouseCursor::StandardCursorType standardCursor = juce::MouseCursor::NormalCursor;
 
@@ -5634,7 +5890,16 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                         const bool inHeader = (pos.y - clipRect.getY()) <= px(kClipHeaderH);
                         const bool inTopHalf = (pos.y - clipRect.getY()) <= (clipRect.getHeight() / 2);
 
-                        if (audioClip != nullptr && nearLeft && inTopHalf) {
+                        const auto* waveClip = dynamic_cast<const te::WaveAudioClip*>(clip);
+                        const int flexIndex = (waveClip != nullptr)
+                                                  ? findFlexMarkerAt(*waveClip, clipRect, pos)
+                                                  : -1;
+
+                        if (flexIndex >= 0) {
+                            hoverTarget = HoverTarget::flexMarker;
+                            hoverFlexMarkerIndex = flexIndex;
+                            standardCursor = juce::MouseCursor::LeftRightResizeCursor;
+                        } else if (audioClip != nullptr && nearLeft && inTopHalf) {
                             hoverTarget = HoverTarget::clipFadeIn;
                             standardCursor = juce::MouseCursor::LeftRightResizeCursor;
                         } else if (nearRight && inHeader && clip->canLoop()) {
@@ -5667,6 +5932,7 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
         || hoverClipId != prevClipId
         || hoverTrackId != prevTrackId
         || hoverAutoPointIndex != prevAutoPt
+        || hoverFlexMarkerIndex != prevFlexMarker
         || (hoverTarget == HoverTarget::scissorsTool && std::abs(hoverSnapBeat - prevSnapBeat) > kBeatEpsilon)) {
         repaint();
     }
@@ -5682,11 +5948,13 @@ void ArrangeTimelineComponent::mouseMove(const juce::MouseEvent& event)
 void ArrangeTimelineComponent::mouseExit(const juce::MouseEvent&)
 {
     mouseInside = false;
-    if (hoverTarget != HoverTarget::none || hoverClipId.isValid() || hoverTrackId.isValid()) {
+    if (hoverTarget != HoverTarget::none || hoverClipId.isValid() || hoverTrackId.isValid()
+        || hoverFlexMarkerIndex >= 0) {
         hoverTarget = HoverTarget::none;
         hoverClipId = {};
         hoverTrackId = {};
         hoverAutoPointIndex = -1;
+        hoverFlexMarkerIndex = -1;
         setMouseCursor(juce::MouseCursor::NormalCursor);
         repaint();
     }

@@ -49,7 +49,10 @@ public:
 
     static std::vector<MarkerInfo> getMarkers(const te::WaveAudioClip& clip);
     static int addMarker(te::WaveAudioClip& clip, double sourceSeconds, double warpSeconds);
-    static bool moveMarker(te::WaveAudioClip& clip, int index, double warpSeconds);
+    /** Moves a warp marker. Pass beginTransaction=false for a drag that already
+        opened one transaction, so the whole gesture is a single undo step. */
+    static bool moveMarker(te::WaveAudioClip& clip, int index, double warpSeconds,
+                           bool beginTransaction = true);
     static bool removeMarker(te::WaveAudioClip& clip, int index);
 
     /** Aligns detected onsets to the beat grid at the clip start with a strength and optional swing. */

@@ -1675,6 +1675,7 @@ void MainComponent::setupSubViews()
         if (result.ok)
             refreshAfterCommand();
     };
+    arrangeView->onChordLaneDoubleClicked = [this] { openChordEditor(); };
     addAndMakeVisible(*arrangeView);
 
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
@@ -4732,6 +4733,24 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             rightPane->openPane(RightPaneHost::Pane::lists);
         if (rightPane != nullptr)
             rightPane->showListTab(1);
+    } else if (mode == "chords") {
+        // Screenshot demo: the chord lane above the tracks.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        auto& edit = session.getEdit();
+        if (ChordController::getChords(edit).empty()) {
+            ChordController::addChord(edit, "Am", 0.0, 4.0);
+            ChordController::addChord(edit, "F", 4.0, 4.0);
+            ChordController::addChord(edit, "C", 8.0, 4.0);
+            ChordController::addChord(edit, "G", 12.0, 4.0);
+        }
+        session.notifySessionMutated();
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
     } else if (mode == "library-empty") {
         showLibrary = true;
         showInspector = true;
