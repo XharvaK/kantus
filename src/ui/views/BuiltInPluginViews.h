@@ -28,6 +28,7 @@ public:
 
     bool isSyncEnabled() const noexcept { return syncButton.getToggleState(); }
     juce::String getDivision() const { return activeDivision; }
+    juce::String getDivisionBoxTextForTests() const { return divisionBox.getText(); }
 
     /** Sets the division and applies it when sync is on. Returns false for an unknown division. */
     bool setDivision(const juce::String& division);
@@ -75,6 +76,8 @@ public:
     bool setDelayDivisionForTests(const juce::String& division);
     /** Test seam: turns the tempo sync control on or off. */
     void setDelaySyncEnabledForTests(bool enabled);
+    /** Test seam: the text the division picker actually shows. */
+    juce::String getDelayDivisionBoxTextForTests() const;
     int getDelayLengthMsForTests() const;
 
 private:

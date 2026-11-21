@@ -1551,9 +1551,11 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
 
     const auto saved = pluginIn.state.getProperty(kDelaySyncDivisionProperty, "1/4").toString();
 
-    for (int i = 1; i <= divisionBox.getNumItems(); ++i) {
+    // ComboBox item text and item id are different lookups: text is 0-based,
+    // ids are the values passed to addItem.
+    for (int i = 0; i < divisionBox.getNumItems(); ++i) {
         if (divisionBox.getItemText(i) == saved) {
-            divisionBox.setSelectedId(i, juce::dontSendNotification);
+            divisionBox.setSelectedId(divisionBox.getItemId(i), juce::dontSendNotification);
             break;
         }
     }
@@ -1648,9 +1650,9 @@ bool DelaySyncBar::setDivision(const juce::String& division)
 {
     int id = 0;
 
-    for (int i = 1; i <= divisionBox.getNumItems(); ++i) {
+    for (int i = 0; i < divisionBox.getNumItems(); ++i) {
         if (divisionBox.getItemText(i) == division) {
-            id = i;
+            id = divisionBox.getItemId(i);
             break;
         }
     }
@@ -1730,6 +1732,11 @@ void GenericPluginEditorView::setDelaySyncEnabledForTests(bool enabled)
 {
     if (delaySync != nullptr)
         delaySync->setSyncEnabled(enabled);
+}
+
+juce::String GenericPluginEditorView::getDelayDivisionBoxTextForTests() const
+{
+    return delaySync != nullptr ? delaySync->getDivisionBoxTextForTests() : juce::String();
 }
 
 int GenericPluginEditorView::getDelayLengthMsForTests() const

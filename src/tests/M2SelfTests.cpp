@@ -403,9 +403,11 @@ void runM2SelfTests(AudioSession& session,
             const bool controls = view.hasDelaySyncControls();
             view.setDelaySyncEnabledForTests(true);
             const bool divisionSet = view.setDelayDivisionForTests("1/8");
+            const bool boxShowsDivision = view.getDelayDivisionBoxTextForTests() == "1/8";
             const bool applied = view.getDelayLengthMsForTests() == expectedMs;
 
-            check("Effects_DelayPanelHasTempoSync", controls && divisionSet && applied);
+            check("Effects_DelayPanelHasTempoSync",
+                  controls && divisionSet && boxShowsDivision && applied);
         } else {
             check("Effects_DelayPanelHasTempoSync", false);
         }
