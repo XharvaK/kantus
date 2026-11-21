@@ -12,6 +12,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -201,6 +202,12 @@ public:
     void clearUiHighlight();
     const UiHighlight& getUiHighlight() const noexcept { return uiHighlight; }
 
+    /** The UI installs a screenshot provider so agents can capture the window headlessly. */
+    using ScreenshotProvider = std::function<bool(const juce::File&, int width, int height, float scale)>;
+    void setScreenshotProvider(ScreenshotProvider provider);
+    bool hasScreenshotProvider() const noexcept { return screenshotProvider != nullptr; }
+    bool captureScreenshot(const juce::File& file, int width, int height, float scale) const;
+
     //==============================================================================
     // Quick Punch-In pre-capture
 
@@ -315,6 +322,7 @@ private:
     juce::String audioDeviceReport;
     std::atomic<bool> audioFallbackNoticePending { false };
     UiHighlight uiHighlight;
+    ScreenshotProvider screenshotProvider;
     std::atomic<int> lastMidiNote { -1 };
     std::atomic<int> lastMidiVelocity { 0 };
     std::atomic<std::int64_t> lastMidiTimestampMs { 0 };

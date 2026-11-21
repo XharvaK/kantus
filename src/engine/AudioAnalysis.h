@@ -114,7 +114,15 @@ struct MeasurementReport {
 MeasurementReport measureEdit(tracktion::Edit& edit,
                               std::optional<tracktion::TimeRange> range,
                               bool includeTracks = true,
-                              const std::function<void(float)>& progress = {});
+                              const std::function<void(float)>& progress = {},
+                              const juce::StringArray* trackIds = nullptr);
+
+/** Offline render of an explicit track set to a WAV. Shared by evidence and masking. */
+bool renderRangeToWav(tracktion::Edit& edit,
+                      const juce::Array<tracktion::Track*>& tracks,
+                      bool useMasterPlugins,
+                      tracktion::TimeRange range,
+                      const juce::File& dest);
 
 /** One named check result, matching the M2g check catalogue. */
 struct CheckResult {

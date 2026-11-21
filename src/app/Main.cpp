@@ -29,6 +29,7 @@
 #include "tests/Phase2SelfTests.h"
 #include "tests/Phase3SelfTests.h"
 #include "tests/Phase4SelfTests.h"
+#include "tests/Phase5SelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -665,7 +666,7 @@ int runEvaluateCommand(const juce::StringArray& args)
     return 0;
 }
 
-int runHeadlessSelfTest()
+int runHeadlessSelfTest(const juce::StringArray& args)
 {
     writeConsoleLine("Kantus Headless Self-Test Suite (Silent / No Live Audio Opened)");
     writeConsoleLine("===============================================================");
@@ -687,6 +688,16 @@ int runHeadlessSelfTest()
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();
     auto& host = session.getPluginHostManager();
+
+    // Fast iteration on one phase. The phase suites are self-contained enough to
+    // run against a fresh session, so `--self-test-phase5` skips the older ones.
+    if (args.contains("--self-test-phase5")) {
+        kantus::tests::runPhase5SelfTests(session, check);
+        writeConsoleLine("---------------------------------------------------------------");
+        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
+                          + juce::String(failed) + " failed.");
+        return (failed == 0) ? 0 : 1;
+    }
 
     check("Headless AudioSession initialized with playInStopEnabled == false",
           !edit.playInStopEnabled.get());
@@ -945,6 +956,9 @@ int runHeadlessSelfTest()
     // 23. Phase 4 automation, trim layer and mix snapshots
     kantus::tests::runPhase4SelfTests(session, check);
 
+    // 24. Phase 5 compose DSL, score linter, sheets, evidence and screenshot
+    kantus::tests::runPhase5SelfTests(session, check);
+
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
     return (failed == 0) ? 0 : 1;
@@ -966,6 +980,7 @@ public:
                || kantus::isCommandLineRequest(args)
                || kantus::isMcpRequest(args)
                || args.contains("--self-test")
+               || args.contains("--self-test-phase5")
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--evaluate")
@@ -1027,8 +1042,8 @@ public:
             return;
         }
 
-        if (args.contains("--self-test")) {
-            const int code = runHeadlessSelfTest();
+        if (args.contains("--self-test") || args.contains("--self-test-phase5")) {
+            const int code = runHeadlessSelfTest(args);
             setApplicationReturnValue(code);
             quit();
             return;

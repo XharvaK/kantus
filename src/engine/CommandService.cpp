@@ -12,7 +12,9 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/ChordController.h"
 #include "engine/CommentStore.h"
+#include "engine/ComposeEngine.h"
 #include "engine/CycleController.h"
+#include "engine/EvidenceRenderer.h"
 #include "engine/ExportController.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
@@ -23,6 +25,7 @@
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "engine/RegionController.h"
+#include "engine/ScoreLinter.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoMapController.h"
@@ -1958,6 +1961,854 @@ CommandResult handleAnalysisMeasure(CommandService& service, const juce::var& ar
 
     CommandResult result;
     result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+//==============================================================================
+// Phase 5: compose.*, analysis.*, session sheets and ui.screenshot
+//==============================================================================
+
+namespace {
+
+int beatsPerBarAtBeat(const te::Edit& edit, double beat)
+{
+    const auto& signature = edit.tempoSequence.getTimeSigAt(
+        te::BeatPosition::fromBeats(juce::jmax(0.0, beat)));
+    return juce::jmax(1, static_cast<int>(signature.numerator.get()));
+}
+
+double bpmAtBeat(const te::Edit& edit, double beat)
+{
+    return edit.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(juce::jmax(0.0, beat))).getBpm();
+}
+
+juce::var positionFromArgs(const juce::var& args, const char* positionKey, const char* beatKey)
+{
+    if (hasArg(args, positionKey))
+        return argValue(args, positionKey);
+
+    auto position = makeObject();
+
+    if (hasArg(args, beatKey))
+        setProp(position, "beat", argValue(args, beatKey));
+    else
+        setProp(position, "bar", 1);
+
+    return position;
+}
+
+juce::var copyArgsWith(const juce::var& args,
+                       std::initializer_list<std::pair<const char*, juce::var>> extra)
+{
+    auto* object = new juce::DynamicObject();
+
+    if (auto* source = args.getDynamicObject())
+        for (const auto& property : source->getProperties())
+            object->setProperty(property.name, property.value);
+
+    for (const auto& entry : extra)
+        object->setProperty(entry.first, entry.second);
+
+    return juce::var(object);
+}
+
+std::optional<te::TimeRange> analysisRangeFromArgs(te::Edit& edit, const juce::var& args)
+{
+    const bool hasStart = hasArg(args, "start") || hasArg(args, "startBeat");
+    const bool hasEnd = hasArg(args, "end") || hasArg(args, "endBeat");
+
+    if (! hasStart && ! hasEnd)
+        return std::nullopt;
+
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+
+    if (! resolveBeatPosition(edit, positionFromArgs(args, "start", "startBeat"), startBeat))
+        return std::nullopt;
+
+    if (hasEnd) {
+        if (! resolveBeatPosition(edit, positionFromArgs(args, "end", "endBeat"), endBeat))
+            return std::nullopt;
+    } else {
+        endBeat = startBeat + 16.0;
+    }
+
+    if (endBeat <= startBeat)
+        endBeat = startBeat + 16.0;
+
+    return te::TimeRange(edit.tempoSequence.toTime(
+                             te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat))),
+                         edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)));
+}
+
+juce::String chordSymbolFor(const juce::String& text, const ComposeEngine::Key& key)
+{
+    const auto roman = ComposeEngine::parseRomanNumeral(text, key);
+
+    if (! roman.has_value()) {
+        const auto symbol = ComposeEngine::parseChordSymbol(text);
+        return symbol.has_value() ? text : juce::String();
+    }
+
+    const auto root = ComposeEngine::pitchClassName(roman->rootPc);
+    const auto& intervals = roman->intervals;
+
+    if (intervals == std::vector<int> { 0, 3, 7 })
+        return root + "m";
+    if (intervals == std::vector<int> { 0, 4, 7 })
+        return root;
+    if (intervals == std::vector<int> { 0, 4, 7, 10 })
+        return root + "7";
+    if (intervals == std::vector<int> { 0, 3, 7, 10 })
+        return root + "m7";
+    if (intervals == std::vector<int> { 0, 4, 7, 11 })
+        return root + "maj7";
+    if (intervals == std::vector<int> { 0, 3, 6 })
+        return root + "dim";
+    if (intervals == std::vector<int> { 0, 5, 7 })
+        return root + "sus4";
+    if (intervals == std::vector<int> { 0, 2, 7 })
+        return root + "sus2";
+
+    return root;
+}
+
+} // namespace
+
+CommandResult handleComposeClip(CommandService& service, const juce::var& args, const juce::String& kind)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    double startBeat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit, positionFromArgs(args, "start", "startBeat"), startBeat,
+                              &positionError))
+        return badArgsResult(positionError, "start");
+
+    const auto fullArgs = copyArgsWith(args,
+                                       { { "beatsPerBar", beatsPerBarAtBeat(edit, startBeat) },
+                                         { "bpm", bpmAtBeat(edit, startBeat) } });
+
+    const auto generated = ComposeEngine::generate(kind, fullArgs);
+
+    if (generated.notes.empty())
+        return rejectedResult("rejected.no_op", "The " + kind + " request produced no notes.");
+
+    undo::beginTransaction(edit, "Compose " + kind);
+    auto& um = edit.getUndoManager();
+    auto* clip = ComposeEngine::bakeClip(*track, startBeat, generated.lengthBeats, generated.name,
+                                         generated.notes, "Compose " + kind, false);
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.no_op", "The engine could not create the MIDI clip.");
+
+    ComposeEngine::setRecipe(*clip, kind, fullArgs, generated.notes, &um);
+
+    bool chordTrackSynced = false;
+
+    if (kind == "progression" && hasArg(args, "syncChordTrack")
+        && static_cast<bool>(argValue(args, "syncChordTrack"))) {
+        const auto key = ComposeEngine::parseKey(argValue(fullArgs, "key").toString())
+                             .value_or(ComposeEngine::Key {});
+        const double beatsPerChord = static_cast<double>(
+            juce::jmax(0.25, static_cast<double>(argValue(fullArgs, "beatsPerChord").isVoid()
+                                                    ? static_cast<double>(beatsPerBarAtBeat(edit, startBeat))
+                                                    : static_cast<double>(argValue(fullArgs, "beatsPerChord")))));
+        double chordStart = startBeat;
+
+        if (auto* chords = argValue(fullArgs, "progression").getArray()) {
+            for (const auto& chord : *chords) {
+                const auto symbol = chordSymbolFor(chord.toString(), key);
+
+                if (symbol.isNotEmpty()) {
+                    ChordController::addChord(edit, symbol, chordStart, beatsPerChord, false);
+                    chordTrackSynced = true;
+                }
+
+                chordStart += beatsPerChord;
+            }
+        }
+    }
+
+    session.notifySessionMutated();
+
+    auto entry = appliedEntry("compose." + kind);
+    setProp(entry, "clipId", clip->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "kind", kind);
+    setProp(readback, "name", clip->getName());
+    setProp(readback, "startBeat", startBeat);
+    setProp(readback, "lengthBeats", generated.lengthBeats);
+    setProp(readback, "noteCount", static_cast<int>(generated.notes.size()));
+    setProp(readback, "noteHash", ComposeEngine::noteHash(generated.notes));
+    setProp(readback, "hasRecipe", true);
+    setProp(readback, "chordTrackSynced", chordTrackSynced);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleComposeAutomationShape(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    auto* parameter = findTrackParameter(*track, argValue(args, "parameterId").toString());
+
+    if (parameter == nullptr)
+        return rejectedResult("rejected.not_found", "No matching automatable parameter.");
+
+    const auto shape = ComposeEngine::shapeFromString(argValue(args, "shape").toString());
+
+    if (! shape.has_value())
+        return badArgsResult("shape must be sine, triangle, rampUp, rampDown, perlin or step", "shape");
+
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+    juce::String positionError;
+
+    if (! resolveBeatPosition(edit, positionFromArgs(args, "start", "startBeat"), startBeat,
+                              &positionError))
+        return badArgsResult(positionError, "start");
+
+    if (hasArg(args, "end") || hasArg(args, "endBeat")) {
+        if (! resolveBeatPosition(edit, positionFromArgs(args, "end", "endBeat"), endBeat,
+                                  &positionError))
+            return badArgsResult(positionError, "end");
+    } else {
+        endBeat = startBeat + 16.0;
+    }
+
+    ComposeEngine::ShapeRequest request;
+    request.shape = *shape;
+    request.startBeat = startBeat;
+    request.endBeat = endBeat;
+    request.cycles = hasArg(args, "cycles") ? static_cast<double>(argValue(args, "cycles")) : 2.0;
+    request.minValue = hasArg(args, "minValue") ? static_cast<float>(argValue(args, "minValue")) : 0.0f;
+    request.maxValue = hasArg(args, "maxValue") ? static_cast<float>(argValue(args, "maxValue")) : 1.0f;
+    request.points = hasArg(args, "points") ? static_cast<int>(argValue(args, "points")) : 32;
+    request.steps = hasArg(args, "steps") ? static_cast<int>(argValue(args, "steps")) : 8;
+    request.seed = hasArg(args, "seed")
+                       ? static_cast<juce::uint32>(static_cast<juce::int64>(argValue(args, "seed")))
+                       : 1;
+
+    const auto points = ComposeEngine::automationShape(request);
+
+    if (points.empty())
+        return rejectedResult("rejected.no_op", "The shape produced no points.");
+
+    undo::beginTransaction(edit, "Compose Automation Shape");
+    auto& um = edit.getUndoManager();
+    auto& curve = parameter->getCurve();
+    const bool replace = ! hasArg(args, "replace") || static_cast<bool>(argValue(args, "replace"));
+    const auto toPosition = [&curve, &edit](double beat) {
+        if (curve.timeBase == te::AutomationCurve::TimeBase::beats)
+            return te::EditPosition(te::BeatPosition::fromBeats(juce::jmax(0.0, beat)));
+
+        return te::EditPosition(edit.tempoSequence.toTime(
+            te::BeatPosition::fromBeats(juce::jmax(0.0, beat))));
+    };
+
+    if (replace)
+        curve.clear(&um);
+
+    for (const auto& point : points)
+        curve.addPoint(toPosition(point.beat), point.value, 0.0f, &um);
+
+    parameter->curveHasChanged();
+    session.notifySessionMutated();
+
+    auto entry = appliedEntry("compose.automationShape");
+    setProp(entry, "parameterId", parameter->paramID);
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "parameterId", parameter->paramID);
+    setProp(readback, "shape", ComposeEngine::shapeToString(*shape));
+    setProp(readback, "startBeat", startBeat);
+    setProp(readback, "endBeat", endBeat);
+    setProp(readback, "pointCount", static_cast<int>(points.size()));
+    setProp(readback, "replaced", replace);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleComposeGetRecipe(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    juce::String trackId;
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString(), &trackId);
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    const auto recipe = ComposeEngine::getRecipe(*clip);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "trackId", trackId);
+    setProp(readback, "hasRecipe", recipe.hasRecipe);
+    setProp(readback, "kind", recipe.kind);
+    setProp(readback, "noteHash", recipe.noteHash);
+    setProp(readback, "manualEdits", recipe.manualEdits);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    if (recipe.hasRecipe) {
+        setProp(readback, "args", recipe.args);
+        setProp(readback, "currentNoteHash", ComposeEngine::noteHash(ComposeEngine::notesFromClip(*clip)));
+    }
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleComposeUpdateRecipe(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    juce::String trackId;
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString(), &trackId);
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    const auto recipe = ComposeEngine::getRecipe(*clip);
+
+    if (! recipe.hasRecipe)
+        return rejectedResult("rejected.no_op", "The clip has no stored recipe.");
+
+    const bool force = hasArg(args, "force") && static_cast<bool>(argValue(args, "force"));
+    juce::String error;
+
+    if (! ComposeEngine::updateRecipe(*clip, argValue(args, "patch"), force, error)) {
+        auto result = rejectedResult("compose.manual_edits_exist", error);
+        addWarning(result, "compose.manual_edits_exist", error, "patch");
+        return result;
+    }
+
+    session.notifySessionMutated();
+
+    const auto updated = ComposeEngine::getRecipe(*clip);
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "kind", updated.kind);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+    setProp(readback, "noteHash", updated.noteHash);
+    setProp(readback, "manualEdits", updated.manualEdits);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("compose.updateRecipe"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleComposeDetachRecipe(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    juce::String trackId;
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString(), &trackId);
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    undo::beginTransaction(edit, "Detach Compose Recipe");
+
+    if (! ComposeEngine::detachRecipe(*clip, &edit.getUndoManager()))
+        return rejectedResult("rejected.no_op", "The clip has no stored recipe.");
+
+    session.notifySessionMutated();
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "hasRecipe", false);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("compose.detachRecipe"));
+    result.readback = readback;
+    return result;
+}
+
+namespace {
+
+/** Temporarily re-enables plugins bypassed by Low Latency Mode for an offline render. */
+struct LowLatencyRenderScope final {
+    LowLatencyRenderScope(PluginHostManager& hostToUse, te::Edit& editToRender)
+        : host(hostToUse)
+    {
+        host.suspendLowLatencyBypass(editToRender);
+    }
+
+    ~LowLatencyRenderScope() { host.resumeLowLatencyBypass(); }
+
+    PluginHostManager& host;
+};
+
+} // namespace
+
+CommandResult handleAnalysisMeasureEdit(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto range = analysisRangeFromArgs(edit, args);
+    const bool includeTracks = ! hasArg(args, "includeTracks")
+                               || static_cast<bool>(argValue(args, "includeTracks"));
+    const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
+    const auto report = analysis::measureEdit(edit, range, includeTracks);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = report.toVar();
+    return result;
+}
+
+CommandResult handleAnalysisEvaluate(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    analysis::MeasurementReport report;
+
+    if (hasArg(args, "file")) {
+        const auto path = argValue(args, "file").toString();
+        juce::File file(path);
+
+        if (! juce::File::isAbsolutePath(path))
+            file = juce::File::getCurrentWorkingDirectory().getChildFile(path);
+
+        if (! file.existsAsFile())
+            return rejectedResult("rejected.not_found", "No file at " + file.getFullPathName());
+
+        const auto measurement = analysis::measureFile(file);
+
+        if (! measurement.ok)
+            return rejectedResult("rejected.bad_args", measurement.error);
+
+        report.source = file.getFullPathName();
+        report.sampleRate = measurement.sampleRate;
+        report.numChannels = measurement.numChannels;
+        report.durationSeconds = measurement.durationSeconds;
+        report.master.id = "master";
+        report.master.name = "File";
+        report.master.metrics = measurement.metrics;
+    } else {
+        const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
+        report = analysis::measureEdit(edit, analysisRangeFromArgs(edit, args), false);
+    }
+
+    std::vector<juce::String> checkIds;
+
+    if (auto* checks = argValue(args, "checks").getArray())
+        for (const auto& check : *checks)
+            checkIds.push_back(check.toString());
+
+    analysis::CheckOptions options;
+
+    if (hasArg(args, "truePeakCeilingDb"))
+        options.truePeakCeilingDb = static_cast<double>(argValue(args, "truePeakCeilingDb"));
+    if (hasArg(args, "loudnessTargetLufs"))
+        options.loudnessTargetLufs = static_cast<double>(argValue(args, "loudnessTargetLufs"));
+    if (hasArg(args, "loudnessToleranceLu"))
+        options.loudnessToleranceLu = static_cast<double>(argValue(args, "loudnessToleranceLu"));
+    if (hasArg(args, "minimumCorrelation"))
+        options.minimumCorrelation = static_cast<double>(argValue(args, "minimumCorrelation"));
+
+    const auto checks = analysis::evaluate(report, checkIds, options);
+    juce::Array<juce::var> checkArray;
+    int failed = 0;
+
+    for (const auto& check : checks) {
+        checkArray.add(check.toVar());
+
+        if (! check.pass)
+            ++failed;
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "passed", static_cast<int>(checks.size()) - failed);
+    setProp(readback, "failed", failed);
+    setProp(readback, "checks", juce::var(checkArray));
+    setProp(readback, "integratedLufs", report.master.metrics.integratedLufs);
+    setProp(readback, "truePeakDb", report.master.metrics.truePeakDb);
+    setProp(readback, "loudnessRangeLu", report.master.metrics.loudnessRangeLu);
+    setProp(readback, "correlation", report.master.metrics.correlation);
+
+    juce::Array<juce::var> spectrum;
+    for (const double band : report.master.metrics.spectrumDb)
+        spectrum.add(band);
+    setProp(readback, "spectrumDb", juce::var(spectrum));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAnalysisLintScore(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    LintOptions options;
+
+    if (hasArg(args, "key") && argValue(args, "key").toString().isNotEmpty())
+        options.key = argValue(args, "key").toString();
+
+    if (auto* trackIds = argValue(args, "trackIds").getArray())
+        for (const auto& trackId : *trackIds)
+            options.trackIds.add(trackId.toString());
+
+    if (hasArg(args, "startBar") || hasArg(args, "endBar")) {
+        const int startBar = hasArg(args, "startBar") ? static_cast<int>(argValue(args, "startBar")) : 1;
+        const int endBar = hasArg(args, "endBar") ? static_cast<int>(argValue(args, "endBar")) : startBar + 7;
+        options.startBeat = beatForBar(edit, startBar);
+        options.endBeat = beatForBar(edit, endBar + 1);
+    } else {
+        options.startBeat = hasArg(args, "startBeat")
+                                ? static_cast<double>(argValue(args, "startBeat"))
+                                : 0.0;
+        options.endBeat = hasArg(args, "endBeat")
+                              ? static_cast<double>(argValue(args, "endBeat"))
+                              : 0.0;
+    }
+
+    const auto report = lintScore(edit, options);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = report.toVar();
+    return result;
+}
+
+CommandResult handleAnalysisMasking(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
+
+    // Optional focus: only compare the requested tracks, so a busy session does
+    // not bury the pair an agent asked about under unrelated overlap.
+    juce::StringArray wanted;
+
+    if (auto* trackIds = argValue(args, "trackIds").getArray())
+        for (const auto& trackId : *trackIds)
+            wanted.add(trackId.toString());
+
+    auto report = analysis::measureEdit(edit, analysisRangeFromArgs(edit, args), true, {},
+                                        wanted.isEmpty() ? nullptr : &wanted);
+
+    if (report.tracks.size() < 2) {
+        CommandResult result;
+        result.status = "applied";
+        auto readback = makeObject();
+        setProp(readback, "pairs", juce::var(juce::Array<juce::var>()));
+        setProp(readback, "trackCount", static_cast<int>(report.tracks.size()));
+        result.readback = readback;
+        return result;
+    }
+
+    struct PairInfo {
+        std::size_t a = 0;
+        std::size_t b = 0;
+        double overlap = 0.0;
+        juce::Array<juce::var> hotBands;
+        bool lowMud = false;
+    };
+
+    // Silent tracks all share the same noise floor spectrum, so their pairwise
+    // overlap reads as 1.0 and would bury the real competing pairs. Masking only
+    // considers tracks that measured gated loudness.
+    std::vector<std::size_t> audible;
+    audible.reserve(report.tracks.size());
+
+    for (std::size_t i = 0; i < report.tracks.size(); ++i)
+        if (report.tracks[i].metrics.integratedLufs > -70.0)
+            audible.push_back(i);
+
+    std::vector<PairInfo> pairs;
+    const auto& bands = analysis::kSpectrumCentresHz;
+
+    for (std::size_t a = 0; a < audible.size(); ++a) {
+        for (std::size_t b = a + 1; b < audible.size(); ++b) {
+            const std::size_t i = audible[a];
+            const std::size_t j = audible[b];
+            PairInfo info;
+            info.a = i;
+            info.b = j;
+            double numerator = 0.0;
+            double denominator = 0.0;
+            bool lowA = false;
+            bool lowB = false;
+            double hottestA = -200.0;
+            double hottestB = -200.0;
+
+            for (std::size_t band = 0; band < bands.size(); ++band) {
+                const double aDb = report.tracks[i].metrics.spectrumDb[band];
+                const double bDb = report.tracks[j].metrics.spectrumDb[band];
+                const double aPower = std::pow(10.0, aDb / 10.0);
+                const double bPower = std::pow(10.0, bDb / 10.0);
+                numerator += std::min(aPower, bPower);
+                denominator += std::max(aPower, bPower);
+
+                if (bands[band] < 160.0 && aDb > -45.0)
+                    lowA = true;
+                if (bands[band] < 160.0 && bDb > -45.0)
+                    lowB = true;
+
+                if (std::min(aDb, bDb) > -58.0 && std::abs(aDb - bDb) < 12.0) {
+                    hottestA = std::max(hottestA, aDb);
+                    hottestB = std::max(hottestB, bDb);
+
+                    auto* bandObject = new juce::DynamicObject();
+                    bandObject->setProperty("centreHz", bands[band]);
+                    bandObject->setProperty("aDb", aDb);
+                    bandObject->setProperty("bDb", bDb);
+                    info.hotBands.add(juce::var(bandObject));
+                }
+            }
+
+            info.overlap = denominator > 0.0 ? numerator / denominator : 0.0;
+            info.lowMud = lowA && lowB;
+            pairs.push_back(std::move(info));
+        }
+    }
+
+    std::sort(pairs.begin(), pairs.end(), [](const PairInfo& left, const PairInfo& right) {
+        return left.overlap > right.overlap;
+    });
+
+    juce::Array<juce::var> pairArray;
+
+    for (const auto& pair : pairs) {
+        if (pairArray.size() >= 12)
+            break;
+
+        juce::StringArray bandLabels;
+        double lowest = 1.0e9;
+        double highest = 0.0;
+
+        for (const auto& band : pair.hotBands) {
+            const double centre = static_cast<double>(band.getProperty("centreHz", 0.0));
+            lowest = std::min(lowest, centre);
+            highest = std::max(highest, centre);
+            bandLabels.add(juce::String(static_cast<int>(centre)) + " Hz");
+        }
+
+        juce::String suggestion = "Tracks overlap in level but not in a shared band.";
+
+        if (! bandLabels.isEmpty()) {
+            suggestion = "Both tracks share energy around " + juce::String(static_cast<int>(lowest))
+                         + " to " + juce::String(static_cast<int>(highest))
+                         + " Hz. Trim one by 2 to 3 dB or cut the shared band with Channel EQ.";
+        }
+
+        if (pair.lowMud)
+            suggestion << " Low band mud below 160 Hz: high-pass one of the two tracks.";
+
+        auto* object = new juce::DynamicObject();
+        object->setProperty("trackA", report.tracks[pair.a].name);
+        object->setProperty("trackAId", report.tracks[pair.a].id);
+        object->setProperty("trackB", report.tracks[pair.b].name);
+        object->setProperty("trackBId", report.tracks[pair.b].id);
+        object->setProperty("overlapScore", pair.overlap);
+        object->setProperty("hotBands", juce::var(pair.hotBands));
+        object->setProperty("lowMud", pair.lowMud);
+        object->setProperty("suggestion", suggestion);
+        pairArray.add(juce::var(object));
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "pairs", juce::var(pairArray));
+    setProp(readback, "trackCount", static_cast<int>(report.tracks.size()));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    EvidenceOptions options;
+
+    if (hasArg(args, "startBeat"))
+        options.startBeat = static_cast<double>(argValue(args, "startBeat"));
+    else if (hasArg(args, "start")) {
+        double beat = 0.0;
+
+        if (! resolveBeatPosition(edit, argValue(args, "start"), beat))
+            return badArgsResult("start is not a valid position", "start");
+
+        options.startBeat = beat;
+    }
+
+    if (hasArg(args, "endBeat"))
+        options.endBeat = static_cast<double>(argValue(args, "endBeat"));
+    else if (hasArg(args, "end")) {
+        double beat = 0.0;
+
+        if (! resolveBeatPosition(edit, argValue(args, "end"), beat))
+            return badArgsResult("end is not a valid position", "end");
+
+        options.endBeat = beat;
+    }
+
+    if (options.endBeat <= options.startBeat)
+        return badArgsResult("endBeat must be later than startBeat", "endBeat");
+
+    const auto folderText = argValue(args, "outputFolder").toString();
+
+    options.outputFolder = folderText.isNotEmpty()
+                               ? juce::File(folderText)
+                               : juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                     .getChildFile("KantusEvidence");
+    options.prefix = hasArg(args, "prefix") ? argValue(args, "prefix").toString()
+                                            : juce::String("evidence");
+    options.includeSpectrogram = ! hasArg(args, "includeSpectrogram")
+                                 || static_cast<bool>(argValue(args, "includeSpectrogram"));
+    options.includeWaveform = ! hasArg(args, "includeWaveform")
+                              || static_cast<bool>(argValue(args, "includeWaveform"));
+    options.includeAudition = hasArg(args, "includeAudition")
+                              && static_cast<bool>(argValue(args, "includeAudition"));
+
+    if (hasArg(args, "compareTo") && argValue(args, "compareTo").toString().isNotEmpty())
+        options.compareMetrics = juce::File(argValue(args, "compareTo").toString());
+
+    const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
+    const auto evidence = renderEvidence(edit, options);
+    auto readback = evidence.toVar();
+
+    if (! evidence.ok) {
+        auto result = rejectedResult("rejected.no_op", evidence.error);
+        result.readback = readback;
+        return result;
+    }
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("analysis.renderEvidence"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSessionArrangementSheet(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    SheetOptions options;
+    options.startBar = hasArg(args, "startBar") ? static_cast<int>(argValue(args, "startBar")) : 1;
+    options.endBar = hasArg(args, "endBar") ? static_cast<int>(argValue(args, "endBar")) : 0;
+
+    if (auto* trackIds = argValue(args, "trackIds").getArray())
+        for (const auto& trackId : *trackIds)
+            options.trackIds.add(trackId.toString());
+
+    const auto sheet = arrangementSheet(edit, options);
+
+    auto readback = makeObject();
+    setProp(readback, "markdown", sheet.markdown);
+    setProp(readback, "json", sheet.json);
+    setProp(readback, "characters", sheet.markdown.length());
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleSessionScoreSheet(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    SheetOptions options;
+    options.startBar = hasArg(args, "startBar") ? static_cast<int>(argValue(args, "startBar")) : 1;
+    options.endBar = hasArg(args, "endBar") ? static_cast<int>(argValue(args, "endBar")) : 0;
+
+    if (auto* trackIds = argValue(args, "trackIds").getArray())
+        for (const auto& trackId : *trackIds)
+            options.trackIds.add(trackId.toString());
+
+    const auto sheet = scoreSheet(edit, options);
+
+    auto readback = makeObject();
+    setProp(readback, "markdown", sheet.markdown);
+    setProp(readback, "json", sheet.json);
+    setProp(readback, "characters", sheet.markdown.length());
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleUiScreenshot(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    const auto pathText = argValue(args, "path").toString();
+    juce::File file;
+
+    if (pathText.isEmpty()) {
+        file = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                   .getChildFile("KantusScreenshot_" + juce::String(juce::Time::currentTimeMillis())
+                                 + ".png");
+    } else {
+        file = juce::File(pathText);
+
+        if (! juce::File::isAbsolutePath(pathText))
+            file = juce::File::getCurrentWorkingDirectory().getChildFile(pathText);
+    }
+
+    file.getParentDirectory().createDirectory();
+    const int width = hasArg(args, "width")
+                          ? juce::jlimit(320, 7680, static_cast<int>(argValue(args, "width")))
+                          : 1440;
+    const int height = hasArg(args, "height")
+                           ? juce::jlimit(240, 4320, static_cast<int>(argValue(args, "height")))
+                           : 900;
+    const float scale = hasArg(args, "scale")
+                            ? juce::jlimit(1.0f, 4.0f, static_cast<float>(argValue(args, "scale")))
+                            : 1.0f;
+
+    if (! session.captureScreenshot(file, width, height, scale)) {
+        CommandResult result;
+        result.status = "runtime";
+        result.stateClass = "runtime";
+        result.errorCode = "runtime.no_ui";
+        result.errorMessage = "No UI is attached to capture a screenshot.";
+        return result;
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "path", file.getFullPathName());
+    setProp(readback, "width", width);
+    setProp(readback, "height", height);
+    setProp(readback, "scale", scale);
+    setProp(readback, "bytes", file.existsAsFile() ? file.getSize() : 0);
+    setProp(readback, "undoDepth",
+            static_cast<int>(session.getEdit().getUndoManager().getUndoDescriptions().size()));
+
+    CommandResult result;
+    result.status = "applied";
+    result.stateClass = "runtime";
     result.readback = readback;
     return result;
 }
@@ -4725,6 +5576,267 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleAnalysisMeasure(service, args);
+                     } });
+
+    list.push_back({ "analysis.measureEdit", "Measure Project", "read", "document",
+                     objectSchema({
+                                      { "start", positionUnionSchema() },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "end", positionUnionSchema() },
+                                      { "endBeat", numberSchema(0.0) },
+                                      { "includeTracks", booleanSchema() }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAnalysisMeasureEdit(service, args);
+                     } });
+
+    list.push_back({ "analysis.evaluate", "Evaluate Checks", "read", "document",
+                     objectSchema({
+                                      { "file", stringSchema(1) },
+                                      { "checks", arraySchema(stringSchema(1)) },
+                                      { "truePeakCeilingDb", numberSchema(-60.0, 0.0) },
+                                      { "loudnessTargetLufs", numberSchema(-60.0, 0.0) },
+                                      { "loudnessToleranceLu", numberSchema(0.0) },
+                                      { "minimumCorrelation", numberSchema(-1.0, 1.0) },
+                                      { "start", positionUnionSchema() },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "end", positionUnionSchema() },
+                                      { "endBeat", numberSchema(0.0) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAnalysisEvaluate(service, args);
+                     } });
+
+    list.push_back({ "analysis.lintScore", "Lint Score", "read", "document",
+                     objectSchema({
+                                      { "key", stringSchema(1) },
+                                      { "trackIds", arraySchema(stringSchema(1)) },
+                                      { "startBar", integerSchema(1) },
+                                      { "endBar", integerSchema(1) },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "endBeat", numberSchema(0.0) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAnalysisLintScore(service, args);
+                     } });
+
+    list.push_back({ "analysis.masking", "Measure Masking", "read", "document",
+                     objectSchema({
+                                      { "start", positionUnionSchema() },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "end", positionUnionSchema() },
+                                      { "endBeat", numberSchema(0.0) },
+                                      { "trackIds", arraySchema(stringSchema(1)) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAnalysisMasking(service, args);
+                     } });
+
+    list.push_back({ "analysis.renderEvidence", "Render Evidence Images", "read", "document",
+                     objectSchema({
+                                      { "outputFolder", stringSchema(1) },
+                                      { "prefix", stringSchema(1) },
+                                      { "start", positionUnionSchema() },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "end", positionUnionSchema() },
+                                      { "endBeat", numberSchema(0.0) },
+                                      { "includeSpectrogram", booleanSchema() },
+                                      { "includeWaveform", booleanSchema() },
+                                      { "includeAudition", booleanSchema() },
+                                      { "compareTo", stringSchema(1) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleAnalysisRenderEvidence(service, args);
+                     } });
+
+    list.push_back({ "compose.progression", "Compose Progression", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                              { "trackId", stringSchema(1) },
+                                              { "start", positionUnionSchema() },
+                                              { "startBeat", numberSchema(0.0) },
+                                              { "key", stringSchema(1) },
+                                              { "progression", arraySchema(stringSchema(1), 1) },
+                                              { "beatsPerChord", numberSchema(0.25) },
+                                              { "voicing", enumSchema("string", { "lead", "keys", "triads", "bass" }) },
+                                              { "perform", enumSchema("string", { "block", "strum", "arp" }) },
+                                              { "strumMs", numberSchema(0.0) },
+                                              { "humanize", numberSchema(0.0, 1.0) },
+                                              { "seed", integerSchema(0) },
+                                              { "octave", integerSchema(0, 8) },
+                                              { "name", stringSchema(1) },
+                                              { "syncChordTrack", booleanSchema() }
+                                          }),
+                                          { requiredBranch({ "trackId", "start" }),
+                                            requiredBranch({ "trackId", "startBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeClip(service, args, "progression");
+                     } });
+
+    list.push_back({ "compose.drumGrid", "Compose Drum Grid", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                              { "trackId", stringSchema(1) },
+                                              { "start", positionUnionSchema() },
+                                              { "startBeat", numberSchema(0.0) },
+                                              { "lines", arraySchema(objectSchema({
+                                                                        { "instrument", stringSchema(1) },
+                                                                        { "pitch", integerSchema(0, 127) },
+                                                                        { "grid", stringSchema(1) }
+                                                                    },
+                                                                    { "grid" }),
+                                                                    1) },
+                                              { "drums", objectSchema({}, {}, true) },
+                                              { "stepBeats", numberSchema(0.03125) },
+                                              { "swing", numberSchema(0.0, 1.0) },
+                                              { "humanize", numberSchema(0.0, 1.0) },
+                                              { "seed", integerSchema(0) },
+                                              { "name", stringSchema(1) }
+                                          }),
+                                          { requiredBranch({ "trackId", "start" }),
+                                            requiredBranch({ "trackId", "startBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeClip(service, args, "drumGrid");
+                     } });
+
+    list.push_back({ "compose.euclid", "Compose Euclidean Rhythm", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                              { "trackId", stringSchema(1) },
+                                              { "start", positionUnionSchema() },
+                                              { "startBeat", numberSchema(0.0) },
+                                              { "pulses", integerSchema(0, 256) },
+                                              { "steps", integerSchema(1, 256) },
+                                              { "rotation", integerSchema(0) },
+                                              { "pitch", integerSchema(0, 127) },
+                                              { "instrument", stringSchema(1) },
+                                              { "velocity", integerSchema(1, 127) },
+                                              { "stepBeats", numberSchema(0.03125) },
+                                              { "channel", integerSchema(1, 16) },
+                                              { "name", stringSchema(1) }
+                                          }),
+                                          { requiredBranch({ "trackId", "start" }),
+                                            requiredBranch({ "trackId", "startBeat" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeClip(service, args, "euclid");
+                     } });
+
+    list.push_back({ "compose.seq", "Compose Step Sequence", "reversible", "document",
+                     withAnyOf(objectSchema({
+                                              { "trackId", stringSchema(1) },
+                                              { "start", positionUnionSchema() },
+                                              { "startBeat", numberSchema(0.0) },
+                                              { "key", stringSchema(1) },
+                                              { "pattern", stringSchema(1) },
+                                              { "octave", integerSchema(0, 8) },
+                                              { "stepBeats", numberSchema(0.03125) },
+                                              { "gateBeats", numberSchema(0.03125) },
+                                              { "velocity", integerSchema(1, 127) },
+                                              { "channel", integerSchema(1, 16) },
+                                              { "humanize", numberSchema(0.0, 1.0) },
+                                              { "seed", integerSchema(0) },
+                                              { "name", stringSchema(1) }
+                                          }),
+                                          { requiredBranch({ "trackId", "start", "pattern" }),
+                                            requiredBranch({ "trackId", "startBeat", "pattern" }) }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeClip(service, args, "seq");
+                     } });
+
+    list.push_back({ "compose.automationShape", "Bake Automation Shape", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "parameterId", stringSchema(1) },
+                                      { "shape", enumSchema("string", { "sine", "triangle", "rampUp", "rampDown",
+                                                                        "perlin", "step" }) },
+                                      { "start", positionUnionSchema() },
+                                      { "startBeat", numberSchema(0.0) },
+                                      { "end", positionUnionSchema() },
+                                      { "endBeat", numberSchema(0.0) },
+                                      { "cycles", numberSchema(0.01) },
+                                      { "minValue", numberSchema(0.0, 1.0) },
+                                      { "maxValue", numberSchema(0.0, 1.0) },
+                                      { "points", integerSchema(2, 1024) },
+                                      { "steps", integerSchema(2, 128) },
+                                      { "seed", integerSchema(0) },
+                                      { "replace", booleanSchema() }
+                                  },
+                                  { "trackId", "parameterId", "shape" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeAutomationShape(service, args);
+                     } });
+
+    list.push_back({ "compose.getRecipe", "Read Compose Recipe", "read", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) }
+                                  },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeGetRecipe(service, args);
+                     } });
+
+    list.push_back({ "compose.updateRecipe", "Update Compose Recipe", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "patch", objectSchema({}, {}, true) },
+                                      { "force", booleanSchema() }
+                                  },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeUpdateRecipe(service, args);
+                     } });
+
+    list.push_back({ "compose.detachRecipe", "Detach Compose Recipe", "destructive", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) }
+                                  },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleComposeDetachRecipe(service, args);
+                     } });
+
+    list.push_back({ "session.arrangementSheet", "Arrangement Sheet", "read", "document",
+                     objectSchema({
+                                      { "startBar", integerSchema(1) },
+                                      { "endBar", integerSchema(1) },
+                                      { "trackIds", arraySchema(stringSchema(1)) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSessionArrangementSheet(service, args);
+                     } });
+
+    list.push_back({ "session.scoreSheet", "Score Sheet", "read", "document",
+                     objectSchema({
+                                      { "startBar", integerSchema(1) },
+                                      { "endBar", integerSchema(1) },
+                                      { "trackIds", arraySchema(stringSchema(1)) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleSessionScoreSheet(service, args);
+                     } });
+
+    list.push_back({ "ui.screenshot", "Capture Screenshot", "read", "runtime",
+                     objectSchema({
+                                      { "path", stringSchema(1) },
+                                      { "width", integerSchema(320, 7680) },
+                                      { "height", integerSchema(240, 4320) },
+                                      { "scale", numberSchema(1.0, 4.0) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleUiScreenshot(service, args);
                      } });
 
     list.push_back({ "project.save", "Save Project", "reversible", "session",

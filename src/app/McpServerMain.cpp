@@ -112,12 +112,13 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
     static const std::vector<ToolDefinition> tools = [makeTool] {
         std::vector<ToolDefinition> list;
-        list.reserve(15);
+        list.reserve(18);
 
         list.push_back(makeTool("kantus.state", "Session State",
-                                "Read state and summary, undo and redo, or check out and commit Edit XML.",
+                                "Read state, sheets and summary, undo and redo, or check out and commit Edit XML.",
                                 { "state.get", "state.summary", "history.undo", "history.redo",
-                                  "session.checkout", "session.commit" }));
+                                  "session.checkout", "session.commit",
+                                  "session.arrangementSheet", "session.scoreSheet" }));
 
         list.push_back(makeTool("kantus.transport", "Transport",
                                 "Runtime transport control: play, stop, playhead, cycle and punch settings.",
@@ -183,8 +184,17 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "render.export", "render.status" }));
 
         list.push_back(makeTool("kantus.analysis", "Analysis",
-                                "Measure an audio file and return loudness and peak metrics.",
-                                { "analysis.measure" }));
+                                "Measure files and the project, evaluate checks, lint the score, "
+                                "measure masking and render evidence images.",
+                                { "analysis.measure", "analysis.measureEdit", "analysis.evaluate",
+                                  "analysis.lintScore", "analysis.masking", "analysis.renderEvidence" }));
+
+        list.push_back(makeTool("kantus.compose", "Composition",
+                                "Generate deterministic MIDI from progressions, drum grids, Euclidean "
+                                "rhythms, step sequences and automation shapes, with stored recipes.",
+                                { "compose.progression", "compose.drumGrid", "compose.euclid",
+                                  "compose.seq", "compose.automationShape", "compose.getRecipe",
+                                  "compose.updateRecipe", "compose.detachRecipe" }));
 
         list.push_back(makeTool("kantus.project", "Project",
                                 "Save the open project bundle, or manage loudness-matched mix snapshots.",
@@ -192,8 +202,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "snapshot.delete", "snapshot.toggleAb" }));
 
         list.push_back(makeTool("kantus.ui", "UI Overlay",
-                                "Show or clear the non-mutating agent highlight overlay.",
-                                { "ui.highlight", "ui.clearHighlight" }));
+                                "Show or clear the non-mutating agent highlight overlay, or capture a screenshot.",
+                                { "ui.highlight", "ui.clearHighlight", "ui.screenshot" }));
 
         list.push_back(makeTool("kantus.batch", "Batch",
                                 "Apply several ops atomically in one undo step, with dry run and confirmation.",

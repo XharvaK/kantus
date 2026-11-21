@@ -144,6 +144,12 @@ target_sources(Kantus
         src/engine/PositionResolver.cpp
         src/engine/AudioAnalysis.h
         src/engine/AudioAnalysis.cpp
+        src/engine/ComposeEngine.h
+        src/engine/ComposeEngine.cpp
+        src/engine/EvidenceRenderer.h
+        src/engine/EvidenceRenderer.cpp
+        src/engine/ScoreLinter.h
+        src/engine/ScoreLinter.cpp
         src/engine/AutomationController.h
         src/engine/AutomationController.cpp
         src/engine/ChordController.h
@@ -314,6 +320,8 @@ target_sources(Kantus
         src/tests/Phase3SelfTests.cpp
         src/tests/Phase4SelfTests.h
         src/tests/Phase4SelfTests.cpp
+        src/tests/Phase5SelfTests.h
+        src/tests/Phase5SelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h

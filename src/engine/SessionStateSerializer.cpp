@@ -6,6 +6,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
+#include "engine/ComposeEngine.h"
 #include "engine/FreezeController.h"
 #include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
@@ -98,6 +99,11 @@ juce::var serializeClipSummary(const te::Edit& edit, te::Clip& clip)
         obj->setProperty("type", "midi");
         obj->setProperty("midiChannel", midiClip->getMidiChannel().getChannelNumber());
         obj->setProperty("noteCount", midiClip->getSequence().getNumNotes());
+        const auto recipe = ComposeEngine::getRecipe(*midiClip);
+        obj->setProperty("hasRecipe", recipe.hasRecipe);
+
+        if (recipe.hasRecipe)
+            obj->setProperty("recipeKind", recipe.kind);
     } else if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(&clip)) {
         obj->setProperty("type", "wave");
         obj->setProperty("sourceFile", waveClip->getOriginalFile().getFullPathName());

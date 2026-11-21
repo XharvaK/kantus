@@ -2,12 +2,14 @@
 
 namespace kantus {
 
-te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit)
+te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit, bool beginTransaction)
 {
     if (auto* existing = edit.getChordTrack())
         return existing;
 
-    edit.getUndoManager().beginNewTransaction("Create Chord Track");
+    if (beginTransaction)
+        edit.getUndoManager().beginNewTransaction("Create Chord Track");
+
     edit.ensureChordTrack();
     return edit.getChordTrack();
 }
@@ -20,13 +22,15 @@ bool ChordController::hasChordTrack(const te::Edit& edit)
 te::ChordClip* ChordController::addChord(te::Edit& edit,
                                          const juce::String& name,
                                          double startBeat,
-                                         double lengthBeats)
+                                         double lengthBeats,
+                                         bool beginTransaction)
 {
-    auto* track = ensureChordTrack(edit);
+    auto* track = ensureChordTrack(edit, beginTransaction);
     if (track == nullptr)
         return nullptr;
 
-    edit.getUndoManager().beginNewTransaction("Add Chord");
+    if (beginTransaction)
+        edit.getUndoManager().beginNewTransaction("Add Chord");
 
     const auto startTime = edit.tempoSequence.toTime(
         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));

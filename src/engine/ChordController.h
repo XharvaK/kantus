@@ -21,13 +21,14 @@ public:
 
     ChordController() = delete;
 
-    static te::ChordTrack* ensureChordTrack(te::Edit& edit);
+    static te::ChordTrack* ensureChordTrack(te::Edit& edit, bool beginTransaction = true);
     static bool hasChordTrack(const te::Edit& edit);
 
     static te::ChordClip* addChord(te::Edit& edit,
                                    const juce::String& name,
                                    double startBeat,
-                                   double lengthBeats = 4.0);
+                                   double lengthBeats = 4.0,
+                                   bool beginTransaction = true);
 
     static bool setChord(te::Edit& edit, te::EditItemID clipId, const juce::String& name, double lengthBeats = -1.0);
     static bool removeChord(te::Edit& edit, te::EditItemID clipId);

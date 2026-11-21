@@ -541,11 +541,15 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     lastSafetyTickMs = juce::Time::currentTimeMillis();
     updateWindowTitle();
     session.addListener(this);
+    session.setScreenshotProvider([this](const juce::File& file, int width, int height, float scale) {
+        return renderToPng(file, width, height, scale);
+    });
     startTimerHz(30);
 }
 
 MainComponent::~MainComponent()
 {
+    session.setScreenshotProvider({});
     stopTimer();
     session.removeListener(this);
     tooltipWindow.reset();

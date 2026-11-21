@@ -1132,10 +1132,11 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
             "kantus.state", "kantus.transport", "kantus.track", "kantus.clip",
             "kantus.region", "kantus.midi", "kantus.mixer", "kantus.plugin",
             "kantus.marker", "kantus.player", "kantus.tempo", "kantus.render",
-            "kantus.analysis", "kantus.project", "kantus.batch", "kantus.automation", "kantus.ui"
+            "kantus.analysis", "kantus.project", "kantus.batch", "kantus.automation", "kantus.ui",
+            "kantus.compose"
         };
 
-        bool toolsOk = names.size() >= 16 && names.size() <= 17;
+        bool toolsOk = names.size() == 18;
 
         for (const auto& requiredName : required)
             toolsOk = toolsOk && names.contains(requiredName);

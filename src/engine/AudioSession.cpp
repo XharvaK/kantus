@@ -234,6 +234,24 @@ void AudioSession::clearUiHighlight()
     listeners.call([](Listener& l) { l.onUiHighlightChanged(); });
 }
 
+void AudioSession::setScreenshotProvider(ScreenshotProvider provider)
+{
+    screenshotProvider = std::move(provider);
+}
+
+bool AudioSession::captureScreenshot(const juce::File& file, int width, int height, float scale) const
+{
+    if (screenshotProvider == nullptr)
+        return false;
+
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+    if (messageManager == nullptr || ! messageManager->isThisTheMessageThread())
+        return false;
+
+    return screenshotProvider(file, width, height, scale);
+}
+
 juce::String AudioSession::makeUndoSignature() const
 {
     if (edit == nullptr)

@@ -1,5 +1,7 @@
 #include "engine/RegionController.h"
 
+#include "engine/ComposeEngine.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -287,6 +289,15 @@ juce::var RegionController::toJson(const te::Clip& clip)
     object->setProperty("canFade", info.canFade);
     object->setProperty("canTranspose", info.canTranspose);
     object->setProperty("canLoop", info.canLoop);
+
+    if (auto* midiClip = dynamic_cast<const te::MidiClip*>(&clip)) {
+        const auto recipe = ComposeEngine::getRecipe(*midiClip);
+        object->setProperty("hasRecipe", recipe.hasRecipe);
+
+        if (recipe.hasRecipe)
+            object->setProperty("recipeKind", recipe.kind);
+    }
+
     return juce::var(object.get());
 }
 

@@ -579,7 +579,8 @@ bool renderTrackToFile(te::Edit& edit,
 MeasurementReport measureEdit(te::Edit& edit,
                               std::optional<te::TimeRange> range,
                               bool includeTracks,
-                              const std::function<void(float)>& progress)
+                              const std::function<void(float)>& progress,
+                              const juce::StringArray* trackIds)
 {
     MeasurementReport report;
     report.source = "project";
@@ -636,6 +637,12 @@ MeasurementReport measureEdit(te::Edit& edit,
                 continue;
             }
 
+            if (trackIds != nullptr && ! trackIds->isEmpty()
+                && ! trackIds->contains(track->itemID.toString())) {
+                ++index;
+                continue;
+            }
+
             BusMeasurement bus;
             bus.id = track->itemID.toString();
             bus.name = track->getName();
@@ -662,6 +669,23 @@ MeasurementReport measureEdit(te::Edit& edit,
         progress(1.0f);
 
     return report;
+}
+
+bool renderRangeToWav(te::Edit& edit,
+                      const juce::Array<te::Track*>& tracks,
+                      bool useMasterPlugins,
+                      te::TimeRange range,
+                      const juce::File& dest)
+{
+    if (tracks.isEmpty() || dest == juce::File()) {
+        dest.deleteFile();
+        return false;
+    }
+
+    if (range.getLength() <= te::TimeDuration::fromSeconds(0.0))
+        return false;
+
+    return renderTrackToFile(edit, tracks, useMasterPlugins, range, dest);
 }
 
 juce::var CheckResult::toVar() const
