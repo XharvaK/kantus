@@ -120,9 +120,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "session.checkout", "session.commit" }));
 
         list.push_back(makeTool("kantus.transport", "Transport",
-                                "Runtime transport control: play, stop, playhead and cycle.",
+                                "Runtime transport control: play, stop, playhead, cycle and punch settings.",
                                 { "transport.play", "transport.stop", "transport.setPosition",
-                                  "cycle.set", "cycle.toggle" }));
+                                  "cycle.set", "cycle.toggle", "punch.get",
+                                  "punch.setAllowQuickPunchIn" }));
 
         list.push_back(makeTool("kantus.track", "Tracks",
                                 "Create, rename or delete a track.",

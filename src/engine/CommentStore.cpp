@@ -75,6 +75,27 @@ std::vector<NoteTuple> noteTuplesFor(const te::MidiClip& clip)
     return tuples;
 }
 
+juce::String makeAnchorHash(const CommentStore::Anchor& anchor)
+{
+    juce::String source;
+    source << anchor.kind << '|' << anchor.trackId << '|' << anchor.clipId << '|'
+           << juce::String(anchor.startBeat, 6) << '|' << juce::String(anchor.endBeat, 6);
+
+    for (const auto& tuple : anchor.noteTuples)
+        source << '|' << tuple[0] << ',' << tuple[1] << ',' << tuple[2];
+
+    juce::uint64 hash = 1469598103934665603ull;
+    const auto* bytes = reinterpret_cast<const unsigned char*>(source.toRawUTF8());
+    const auto length = source.getNumBytesAsUTF8();
+
+    for (int i = 0; i < length; ++i) {
+        hash ^= bytes[i];
+        hash *= 1099511628211ull;
+    }
+
+    return juce::String::toHexString(static_cast<juce::int64>(hash));
+}
+
 } // namespace
 
 CommentStore::CommentStore(te::Edit& editToUse, juce::File path)
@@ -127,6 +148,12 @@ juce::File CommentStore::pathForEdit(const te::Edit& edit)
     {
         if (projectFile.isDirectory())
             return projectFile.getChildFile("comments.jsonl");
+
+        const auto parent = projectFile.getParentDirectory();
+
+        if (parent.getFileName().endsWithIgnoreCase(".kantus")
+            && projectFile.getFileName().equalsIgnoreCase("project.tracktionedit"))
+            return parent.getChildFile("comments.jsonl");
 
         return projectFile.getSiblingFile(projectFile.getFileNameWithoutExtension()
                                           + ".comments.jsonl");
@@ -225,7 +252,7 @@ bool CommentStore::save() const
     juce::StringArray lines;
 
     for (const auto& comment : comments)
-        lines.add(juce::JSON::toString(commentToVar(comment), false));
+        lines.add(juce::JSON::toString(commentToVar(comment), true));
 
     const auto temp = file.getSiblingFile(file.getFileName() + ".tmp");
 
@@ -281,6 +308,11 @@ juce::String CommentStore::add(const juce::String& body,
     comment.body = body;
     comment.status = "open";
     comment.anchor = anchor;
+
+    if (comment.anchor.noteTuples.size() > 240)
+        comment.anchor.noteTuples.resize(240);
+
+    comment.anchor.anchorHash = makeAnchorHash(comment.anchor);
     comment.anchorState = "exact";
     resolveOne(comment);
     comments.push_back(comment);
@@ -374,7 +406,7 @@ void CommentStore::resolveOne(Comment& comment) const
             auto stored = comment.anchor.noteTuples;
             std::sort(stored.begin(), stored.end());
 
-            if (live == stored)
+            if (stored.empty())
             {
                 comment.anchorState = "exact";
                 comment.anchor.startBeat = clipStart;
@@ -382,23 +414,92 @@ void CommentStore::resolveOne(Comment& comment) const
                 return;
             }
 
-            if (! stored.empty())
-            {
-                int minTick = stored.front()[0];
-                int maxTick = stored.front()[0] + stored.front()[1];
+            auto rangeFor = [&comment, clipStart](const std::vector<NoteTuple>& tuples,
+                                                  int offsetTicks) {
+                int minTick = tuples.front()[0] + offsetTicks;
+                int maxTick = tuples.front()[0] + tuples.front()[1] + offsetTicks;
 
-                for (const auto& tuple : stored)
+                for (const auto& tuple : tuples)
                 {
-                    minTick = std::min(minTick, tuple[0]);
-                    maxTick = std::max(maxTick, tuple[0] + tuple[1]);
+                    minTick = std::min(minTick, tuple[0] + offsetTicks);
+                    maxTick = std::max(maxTick, tuple[0] + tuple[1] + offsetTicks);
                 }
 
-                comment.anchorState = "moved";
                 comment.anchor.startBeat = clipStart + static_cast<double>(minTick) / 960.0;
                 comment.anchor.endBeat = clipStart + static_cast<double>(maxTick) / 960.0;
+            };
+
+            if (live == stored)
+            {
+                comment.anchorState = "exact";
+                rangeFor(stored, 0);
                 return;
             }
 
+            // Find the uniform tick offset that keeps the most stored notes
+            // matched to live notes of the same pitch and length. That covers a
+            // note selection moved inside its clip and reports the moved range.
+            int bestDelta = 0;
+            int bestMatches = 0;
+            int bestDistance = 0;
+
+            for (const auto& storedTuple : stored)
+            {
+                for (const auto& liveTuple : live)
+                {
+                    if (liveTuple[1] != storedTuple[1] || liveTuple[2] != storedTuple[2])
+                        continue;
+
+                    const int delta = liveTuple[0] - storedTuple[0];
+                    int matches = 0;
+                    int minTick = 0;
+                    int maxTick = 0;
+                    bool first = true;
+
+                    for (const auto& candidate : stored)
+                    {
+                        const bool found = std::any_of(live.begin(), live.end(),
+                                                       [&candidate, delta](const NoteTuple& entry) {
+                                                           return entry[0] == candidate[0] + delta
+                                                                  && entry[1] == candidate[1]
+                                                                  && entry[2] == candidate[2];
+                                                       });
+
+                        if (! found)
+                            continue;
+
+                        ++matches;
+                        const int startTick = candidate[0] + delta;
+
+                        if (first)
+                        {
+                            minTick = startTick;
+                            maxTick = startTick + candidate[1];
+                            first = false;
+                        }
+                        else
+                        {
+                            minTick = std::min(minTick, startTick);
+                            maxTick = std::max(maxTick, startTick + candidate[1]);
+                        }
+                    }
+
+                    if (matches > bestMatches
+                        || (matches == bestMatches && matches > 0
+                            && std::abs(delta) < bestDistance))
+                    {
+                        bestMatches = matches;
+                        bestDistance = std::abs(delta);
+                        bestDelta = delta;
+                    }
+                }
+            }
+
+            if (bestMatches <= 0)
+                return;
+
+            comment.anchorState = "moved";
+            rangeFor(stored, bestDelta);
             return;
         }
 

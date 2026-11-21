@@ -236,6 +236,8 @@ target_sources(Kantus
         src/ui/PluginEditorWindowManager.cpp
         src/ui/RightPaneHost.h
         src/ui/RightPaneHost.cpp
+        src/ui/NotesPaneComponent.h
+        src/ui/NotesPaneComponent.cpp
         src/ui/RegionInspectorComponent.h
         src/ui/RegionInspectorComponent.cpp
         src/ui/ListEditorModel.h

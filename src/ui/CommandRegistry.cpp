@@ -311,6 +311,13 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.toggleMarkerLane", "Marker Lane", "View",
                     "Show or hide the global Marker lane above the tracks."));
 
+    add(makeCommand("kantus.comment.addAtSelection", "Add Note at Selection", "View",
+                    "Open Notes and write a comment anchored to the selected clip or playhead.",
+                    { key('C', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));
+
+    add(makeCommand("kantus.comment.togglePane", "Notes", "View",
+                    "Show or hide the Notes pane."));
+
     // Track
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
                     "Add an audio track to the project."));
@@ -404,6 +411,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the Autopunch in and out beats. Arguments: startBeat, endBeat."));
     add(makeCommand("kantus.punch.setEnabled", "Set Autopunch Enabled", "Record",
                     "Enable or disable Autopunch explicitly. Arguments: enabled."));
+    add(makeCommand("kantus.punch.setAllowQuickPunchIn", "Allow Quick Punch-In", "Record",
+                    "Record on the fly during playback and keep the rolling pre-roll."));
+    add(makeCommand("kantus.punch.setLocatorsBySelection", "Set Punch Locators by Selection",
+                    "Record", "Set the Autopunch range from the selected clips or marquee."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
     add(makeCommand("kantus.transport.toggleMetronomeEmphasis", "Metronome Emphasise Bars", "Record",

@@ -4,6 +4,7 @@
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
 #include "ui/ListEditorModel.h"
+#include "ui/NotesPaneComponent.h"
 #include "ui/tokens/norma_core.hpp"
 
 #include <algorithm>
@@ -1238,10 +1239,26 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
     listEditors = std::make_unique<ListEditors>(*this, initialEdit, controller, lookAndFeel);
     addAndMakeVisible(*listEditors);
 
+    notesPane = std::make_unique<NotesPaneComponent>(initialEdit, lookAndFeel);
+    addChildComponent(*notesPane);
+    notesPane->onJump = [this](const CommentStore::Comment& comment) {
+        if (edit != nullptr)
+            edit->getTransport().setPosition(
+                edit->tempoSequence.toTime(te::BeatPosition::fromBeats(comment.anchor.startBeat)));
+
+        if (onJumpToComment)
+            onJumpToComment(comment.anchor.startBeat, comment.anchor.clipId);
+    };
+    notesPane->onChanged = [this] {
+        if (onCommentsChanged)
+            onCommentsChanged();
+    };
+
     closeButton.setTooltip("Close the right pane");
     closeButton.onClick = [this] { closePane(); };
     addAndMakeVisible(closeButton);
 
+    updatePaneVisibility();
     setVisible(state.active != Pane::none);
 }
 
@@ -1253,6 +1270,9 @@ void RightPaneHost::setEdit(te::Edit& newEdit)
     state = StateStore::read(newEdit);
     if (listEditors != nullptr)
         listEditors->setEdit(newEdit);
+    if (notesPane != nullptr)
+        notesPane->setEdit(newEdit);
+    updatePaneVisibility();
     setVisible(state.active != Pane::none);
     resized();
 }
@@ -1266,6 +1286,9 @@ void RightPaneHost::openPane(Pane pane)
     setVisible(pane != Pane::none);
     if (listEditors != nullptr)
         listEditors->refresh();
+    if (notesPane != nullptr && pane == Pane::notes)
+        notesPane->refresh();
+    updatePaneVisibility();
     resized();
     if (onStateChanged)
         onStateChanged(state.active, state.width);
@@ -1276,6 +1299,7 @@ void RightPaneHost::closePane()
     if (edit != nullptr)
         state = StateStore::close(*edit);
     setVisible(false);
+    updatePaneVisibility();
     if (onStateChanged)
         onStateChanged(state.active, state.width);
 }
@@ -1290,6 +1314,19 @@ void RightPaneHost::showListEventsForClip(te::EditItemID clipId)
 {
     if (listEditors != nullptr)
         listEditors->showClipEvents(clipId);
+}
+
+void RightPaneHost::showComment(const juce::String& commentId)
+{
+    openPane(Pane::notes);
+
+    if (notesPane != nullptr)
+        notesPane->selectCommentById(commentId);
+}
+
+NotesPaneComponent* RightPaneHost::getNotesPane() const noexcept
+{
+    return notesPane.get();
 }
 
 void RightPaneHost::paint(juce::Graphics& g)
@@ -1308,6 +1345,16 @@ void RightPaneHost::resized()
 
     if (listEditors != nullptr)
         listEditors->setBounds(area);
+    if (notesPane != nullptr)
+        notesPane->setBounds(area);
+}
+
+void RightPaneHost::updatePaneVisibility()
+{
+    if (listEditors != nullptr)
+        listEditors->setVisible(state.active == Pane::lists);
+    if (notesPane != nullptr)
+        notesPane->setVisible(state.active == Pane::notes);
 }
 
 void RightPaneHost::mouseDown(const juce::MouseEvent& event)
@@ -1338,6 +1385,7 @@ void RightPaneHost::syncFromProject()
     if (edit == nullptr)
         return;
     state = StateStore::read(*edit);
+    updatePaneVisibility();
     setVisible(state.active != Pane::none);
 }
 

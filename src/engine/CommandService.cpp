@@ -18,6 +18,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
 #include "engine/RegionController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
@@ -2458,6 +2459,43 @@ CommandResult handleCycleToggle(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handlePunchGet(CommandService& service, const juce::var&)
+{
+    auto& edit = service.getSession().getEdit();
+    const auto settings = PunchController::getSettings(edit);
+
+    auto readback = makeObject();
+    setProp(readback, "enabled", settings.enabled);
+    setProp(readback, "startBeat", settings.startBeat);
+    setProp(readback, "endBeat", settings.endBeat);
+    setProp(readback, "allowQuickPunchIn", settings.allowQuickPunchIn);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePunchSetAllowQuickPunchIn(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const bool enabled = hasArg(args, "enabled")
+                             ? static_cast<bool>(argValue(args, "enabled"))
+                             : ! PunchController::getAllowQuickPunchIn(edit);
+
+    PunchController::setAllowQuickPunchIn(edit, &session.getSessionSafety(), enabled);
+
+    auto readback = makeObject();
+    setProp(readback, "allowQuickPunchIn", PunchController::getAllowQuickPunchIn(edit));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("punch.setAllowQuickPunchIn"));
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleMarkerRename(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -4221,6 +4259,20 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCycleToggle(service, args);
+                     } });
+
+    list.push_back({ "punch.get", "Get Punch Settings", "read", "runtime",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePunchGet(service, args);
+                     } });
+
+    list.push_back({ "punch.setAllowQuickPunchIn", "Allow Quick Punch-In", "runtime", "document",
+                     objectSchema({ { "enabled", booleanSchema() } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePunchSetAllowQuickPunchIn(service, args);
                      } });
 
     list.push_back({ "marker.rename", "Rename Marker", "reversible", "document",

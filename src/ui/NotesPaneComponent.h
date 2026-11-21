@@ -1,0 +1,110 @@
+#pragma once
+
+#include "engine/CommentStore.h"
+
+#include "ui/NormaLookAndFeel.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <optional>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/**
+    The Notes tab of the right pane: anchored comments, their replies and
+    resolve state.
+
+    The component reads comments.jsonl on every refresh, so a comment added by
+    a command or another window appears here without a shared cache. Selecting a
+    row calls onJump with the comment, which the host turns into a playhead move
+    and an arrange selection.
+*/
+class NotesPaneComponent final : public juce::Component,
+                                 private juce::ListBoxModel {
+public:
+    enum class Filter { open, resolved, all };
+
+    NotesPaneComponent(te::Edit& edit, NormaLookAndFeel& lookAndFeel);
+    ~NotesPaneComponent() override = default;
+
+    void setEdit(te::Edit& newEdit);
+    /** Empty means the project bundle or the single edit sibling file. */
+    void setCommentsFile(const juce::File& file);
+    juce::File getCommentsFile() const;
+
+    void refresh();
+    void setFilter(Filter newFilter);
+    Filter getFilter() const noexcept { return filter; }
+
+    int getVisibleCommentCount() const noexcept { return static_cast<int>(visible.size()); }
+    juce::String getCommentIdAt(int row) const;
+    const std::vector<CommentStore::Comment>& getVisibleComments() const noexcept { return visible; }
+    int getSelectedRow() const noexcept;
+
+    bool selectCommentById(const juce::String& id);
+    bool selectRowForTest(int row);
+    bool addComment(const juce::String& body);
+    bool replySelected(const juce::String& body);
+    bool resolveSelected();
+    bool reopenSelected();
+    bool deleteSelected();
+
+    /** Captures the anchor now and focuses the composer, so Shift+C is one gesture. */
+    void focusComposerForNewComment();
+    void setAnchorProvider(std::function<CommentStore::Anchor()> provider);
+
+    std::function<void(const CommentStore::Comment&)> onJump;
+    std::function<void()> onChanged;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    int getNumRows() override;
+    void paintListBoxItem(int rowNumber,
+                          juce::Graphics& g,
+                          int width,
+                          int height,
+                          bool rowIsSelected) override;
+    void selectedRowsChanged(int lastRowSelected) override;
+    void returnKeyPressed(int lastRowSelected) override;
+
+    juce::String filterName() const;
+    int indexOfComment(const juce::String& id) const;
+    const CommentStore::Comment* selectedComment() const;
+    CommentStore::Anchor anchorForNewComment() const;
+    void jumpToRow(int row);
+    void updateButtonStates();
+    void submitComposer();
+    void styleButton(juce::TextButton& button, bool primary);
+
+    te::Edit* edit = nullptr;
+    NormaLookAndFeel& laf;
+
+    juce::File commentsFile;
+    Filter filter = Filter::open;
+    std::vector<CommentStore::Comment> visible;
+    std::function<CommentStore::Anchor()> anchorProvider;
+    std::optional<CommentStore::Anchor> pendingAnchor;
+    bool suppressJump = false;
+
+    juce::Label titleLabel;
+    juce::Label countLabel;
+    juce::TextButton openButton { "Open" };
+    juce::TextButton resolvedButton { "Resolved" };
+    juce::TextButton allButton { "All" };
+    juce::ListBox listBox { "Comments", this };
+    juce::TextButton replyButton { "Reply" };
+    juce::TextButton resolveButton { "Resolve" };
+    juce::TextButton deleteButton { "Delete" };
+    juce::TextEditor composer;
+    juce::TextButton addButton { "Add" };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NotesPaneComponent)
+};
+
+} // namespace kantus

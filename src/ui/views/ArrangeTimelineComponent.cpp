@@ -1,10 +1,12 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 
 #include "engine/ChordController.h"
+#include "engine/CommentStore.h"
 #include "engine/CycleController.h"
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
 #include "engine/MarkerController.h"
+#include "engine/PunchController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
@@ -44,9 +46,10 @@ constexpr float kFocusW = norma::core::focus::width;
 
 constexpr float kHeaderColW = kSpace48 * 5.0f + kSpace4;
 constexpr float kCycleStripH = kIconSm;                    // 14 px upper Cycle strip
+constexpr float kPunchStripH = kIconSm;                    // 14 px lower Autopunch strip
 constexpr float kTempoLaneH = kIconSm;                     // 14 px Tempo change lane
 constexpr float kSignatureLaneH = kIconSm;                 // 14 px Signature change lane
-constexpr float kRulerH = kSpace32 + kSpace4 + kTempoLaneH + kSignatureLaneH; // 64 px four-band ruler
+constexpr float kRulerH = kSpace32 + kSpace4 + kPunchStripH + kTempoLaneH + kSignatureLaneH; // 78 px five-band ruler
 constexpr float kCycleBarH = kIconSm - kSpace4;            // 10 px Cycle pill inside upper strip
 constexpr float kLaneChipH = kIconSm - kSpace4;            // 10 px change chip inside a lane
 constexpr float kLaneChipPad = kSpace6;
@@ -608,6 +611,7 @@ void ArrangeTimelineComponent::refreshFromEdit()
     syncHeaderControlStates(true);
     updateScrollBars();
     headerHost.repaint();
+    refreshComments();
     repaint();
 }
 
@@ -1263,6 +1267,303 @@ juce::Rectangle<int> ArrangeTimelineComponent::getMarkerChipRect(const te::Marke
     const int labelH = std::max(px(kSpace16), lane.getHeight() - px(kSpace8));
     const int y = lane.getY() + (lane.getHeight() - labelH) / 2;
     return { x, y, width, labelH };
+}
+
+void ArrangeTimelineComponent::refreshComments()
+{
+    commentPins.clear();
+
+    if (edit == nullptr)
+        return;
+
+    auto file = commentsFile;
+
+    if (file == juce::File{})
+        file = CommentStore::pathForEdit(*edit);
+
+    if (file == juce::File{} || ! file.existsAsFile())
+        return;
+
+    CommentStore store(*edit, file);
+    store.resolveAnchors();
+
+    for (const auto& comment : store.getAll()) {
+        CommentPin pin;
+        pin.id = comment.id;
+        pin.startBeat = comment.anchor.startBeat;
+        pin.endBeat = comment.anchor.endBeat;
+        pin.state = comment.anchorState;
+        pin.status = comment.status;
+        pin.clipId = comment.anchor.clipId;
+        commentPins.push_back(std::move(pin));
+    }
+}
+
+void ArrangeTimelineComponent::setCommentsFile(const juce::File& file)
+{
+    commentsFile = file;
+    refreshComments();
+    repaint();
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getCommentPinRect(const juce::String& commentId) const
+{
+    if (timelineBounds.isEmpty())
+        return {};
+
+    for (const auto& pin : commentPins) {
+        if (pin.id != commentId)
+            continue;
+
+        const int size = px(norma::core::size::iconSm);
+        const int x = px(beatToX(pin.startBeat)) - size / 2;
+        const int y = timelineBounds.getY() + px(norma::core::space::s2);
+        return { x, y, size, size };
+    }
+
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::findCommentPinAt(juce::Point<int> pos) const
+{
+    for (auto it = commentPins.rbegin(); it != commentPins.rend(); ++it)
+        if (getCommentPinRect(it->id).contains(pos))
+            return it->id;
+
+    return {};
+}
+
+bool ArrangeTimelineComponent::activateCommentPinForTest(const juce::String& commentId)
+{
+    for (const auto& pin : commentPins) {
+        if (pin.id != commentId)
+            continue;
+
+        if (onCommentPinClicked)
+            onCommentPinClicked(pin.id);
+
+        return true;
+    }
+
+    return false;
+}
+
+void ArrangeTimelineComponent::revealCommentAnchor(double startBeat, const juce::String& clipId)
+{
+    if (edit == nullptr)
+        return;
+
+    const double beat = std::max(0.0, startBeat);
+
+    if (clipId.isNotEmpty()) {
+        if (auto* clip = te::findClipForID(*edit, te::EditItemID::fromString(clipId))) {
+            setSingleClipSelection(clip->itemID);
+
+            if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(clip->getTrack())) {
+                const auto tracks = te::getAudioTracks(*edit);
+                const int index = tracks.indexOf(audioTrack);
+
+                if (index >= 0)
+                    selectedTrackIndex = index;
+            }
+        }
+    }
+
+    edit->getTransport().setPosition(
+        edit->tempoSequence.toTime(te::BeatPosition::fromBeats(beat)));
+
+    if (pixelsPerBeat > 0.0 && ! timelineBounds.isEmpty()) {
+        const double visibleBeats = static_cast<double>(timelineBounds.getWidth()) / pixelsPerBeat;
+        const double leftEdge = scrollBeats;
+        const double rightEdge = scrollBeats + visibleBeats;
+
+        if (beat < leftEdge || beat > rightEdge - visibleBeats * 0.1)
+            scrollBeats = std::max(0.0, beat - visibleBeats * 0.25);
+
+        updateScrollBars();
+    }
+
+    repaint();
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getCycleStripBounds() const noexcept
+{
+    if (rulerBounds.isEmpty())
+        return {};
+
+    return { rulerBounds.getX(), rulerBounds.getY(), rulerBounds.getWidth(), px(kCycleStripH) };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getPunchStripBounds() const noexcept
+{
+    if (rulerBounds.isEmpty())
+        return {};
+
+    return { rulerBounds.getX(), rulerBounds.getY() + px(kCycleStripH),
+             rulerBounds.getWidth(), px(kPunchStripH) };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getPunchRangeRect() const
+{
+    const auto strip = getPunchStripBounds();
+
+    if (strip.isEmpty() || edit == nullptr)
+        return {};
+
+    const auto settings = PunchController::getSettings(*edit);
+    const float x1 = beatToX(settings.startBeat);
+    const float x2 = beatToX(settings.endBeat);
+    return { px(x1), strip.getY() + px(kSpace2),
+             std::max(px(kMinClipPx), px(x2 - x1)), px(kCycleBarH) };
+}
+
+ArrangeTimelineComponent::PunchHit
+ArrangeTimelineComponent::hitTestPunchStrip(juce::Point<int> pos) const
+{
+    const auto strip = getPunchStripBounds();
+
+    if (strip.isEmpty() || ! strip.contains(pos) || edit == nullptr)
+        return PunchHit::none;
+
+    const auto settings = PunchController::getSettings(*edit);
+    const float x1 = beatToX(settings.startBeat);
+    const float x2 = beatToX(settings.endBeat);
+    const float width = std::max(0.0f, x2 - x1);
+    const float handle = std::min(static_cast<float>(px(kHandleZone)), width / 3.0f);
+    const float x = static_cast<float>(pos.x);
+
+    if (std::abs(x - x1) <= handle)
+        return PunchHit::leftEdge;
+    if (std::abs(x - x2) <= handle)
+        return PunchHit::rightEdge;
+    if (x > x1 && x < x2)
+        return PunchHit::body;
+
+    return PunchHit::empty;
+}
+
+void ArrangeTimelineComponent::applyPunchRangeBeats(double startBeat,
+                                                    double endBeat,
+                                                    std::optional<bool> enabled)
+{
+    if (edit == nullptr)
+        return;
+
+    PunchController::setRange(*edit, nullptr, startBeat, endBeat);
+
+    if (enabled.has_value())
+        PunchController::setEnabled(*edit, nullptr, *enabled);
+
+    if (onPunchRangeChanged)
+        onPunchRangeChanged(startBeat, endBeat, enabled);
+
+    repaint(rulerBounds);
+    repaint();
+}
+
+void ArrangeTimelineComponent::setPunchToSelection()
+{
+    if (edit == nullptr)
+        return;
+
+    double minBeat = std::numeric_limits<double>::max();
+    double maxBeat = 0.0;
+
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        minBeat = marqueeStartBeat;
+        maxBeat = marqueeEndBeat;
+    } else {
+        for (auto* clip : getSelectedClips()) {
+            if (clip == nullptr)
+                continue;
+
+            const auto range = clip->getEditBeatRange();
+            minBeat = std::min(minBeat, range.getStart().inBeats());
+            maxBeat = std::max(maxBeat, range.getEnd().inBeats());
+        }
+    }
+
+    if (maxBeat > minBeat + kBeatEpsilon)
+        applyPunchRangeBeats(minBeat,
+                             std::max(minBeat + PunchController::kMinRangeBeats, maxBeat),
+                             true);
+}
+
+void ArrangeTimelineComponent::beginPunchDrag(PunchHit hit, double atBeat)
+{
+    if (edit == nullptr || hit == PunchHit::none)
+        return;
+
+    const auto settings = PunchController::getSettings(*edit);
+    activePunchHit = hit;
+    initialPunchStart = settings.startBeat;
+    initialPunchEnd = settings.endBeat;
+    initialPunchEnabled = settings.enabled;
+    dragStartBeat = std::max(0.0, atBeat);
+    dragCurrentBeat = dragStartBeat;
+
+    switch (hit) {
+        case PunchHit::body: dragMode = DragMode::punchMove; break;
+        case PunchHit::leftEdge: dragMode = DragMode::punchResizeLeft; break;
+        case PunchHit::rightEdge: dragMode = DragMode::punchResizeRight; break;
+        case PunchHit::empty: dragMode = DragMode::punchCreate; break;
+        case PunchHit::none: break;
+    }
+}
+
+void ArrangeTimelineComponent::finishPunchDrag()
+{
+    const PunchHit hit = activePunchHit;
+    activePunchHit = PunchHit::none;
+    dragMode = DragMode::none;
+
+    if (edit == nullptr || hit == PunchHit::none)
+        return;
+
+    constexpr double kMin = PunchController::kMinRangeBeats;
+
+    if (hit == PunchHit::empty) {
+        const double start = std::max(0.0, std::min(dragStartBeat, dragCurrentBeat));
+        const double end = std::max(dragStartBeat, dragCurrentBeat);
+
+        if (end - start >= kMin - kBeatEpsilon)
+            applyPunchRangeBeats(start, end, true);
+
+        return;
+    }
+
+    if (hit == PunchHit::body) {
+        const double length = std::max(kMin, initialPunchEnd - initialPunchStart);
+        const double delta = dragCurrentBeat - dragStartBeat;
+        const double start = std::max(0.0, initialPunchStart + delta);
+        applyPunchRangeBeats(start, start + length, std::nullopt);
+        return;
+    }
+
+    if (hit == PunchHit::leftEdge) {
+        const double start = std::clamp(dragCurrentBeat, 0.0, initialPunchEnd - kMin);
+        applyPunchRangeBeats(start, std::max(start + kMin, initialPunchEnd), std::nullopt);
+        return;
+    }
+
+    if (hit == PunchHit::rightEdge) {
+        const double start = std::max(0.0, initialPunchStart);
+        const double end = std::max(start + kMin, dragCurrentBeat);
+        applyPunchRangeBeats(start, end, std::nullopt);
+    }
+}
+
+bool ArrangeTimelineComponent::dragPunchLocatorsForTest(PunchHit hit,
+                                                        double fromBeat,
+                                                        double toBeat)
+{
+    if (edit == nullptr || hit == PunchHit::none)
+        return false;
+
+    beginPunchDrag(hit, fromBeat);
+    dragCurrentBeat = std::max(0.0, toBeat);
+    finishPunchDrag();
+    return true;
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getChordLaneBounds() const noexcept
@@ -2292,9 +2593,13 @@ void ArrangeTimelineComponent::showRulerContextMenu(juce::Point<int> screenPos)
         return;
 
     const bool cycleOn = edit->getTransport().looping.get();
+    const bool punchOn = PunchController::getSettings(*edit).enabled;
     juce::PopupMenu menu;
     menu.addItem(1, "Cycle On/Off", true, cycleOn);
     menu.addItem(2, "Set Cycle to Selection (U)");
+    menu.addSeparator();
+    menu.addItem(3, "Autopunch On/Off", true, punchOn);
+    menu.addItem(4, "Set Punch Locators by Selection");
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
@@ -2306,6 +2611,13 @@ void ArrangeTimelineComponent::showRulerContextMenu(juce::Point<int> screenPos)
             safeThis->repaint();
         } else if (result == 2) {
             safeThis->setCycleToSelection();
+        } else if (result == 3) {
+            const auto settings = PunchController::getSettings(*safeThis->edit);
+            safeThis->applyPunchRangeBeats(settings.startBeat,
+                                           settings.endBeat,
+                                           ! settings.enabled);
+        } else if (result == 4) {
+            safeThis->setPunchToSelection();
         }
     });
 }
@@ -2552,6 +2864,9 @@ void ArrangeTimelineComponent::paint(juce::Graphics& g)
     paintTopToolbarAndRuler(g);
     paintTimelineCanvas(g);
 
+    if (edit != nullptr)
+        paintCommentPins(g);
+
     if (edit != nullptr && te::getAudioTracks(*edit).isEmpty() && !timelineBounds.isEmpty()) {
         auto empty = timelineBounds.reduced(px(kSpace32)).withSizeKeepingCentre(
             std::min(timelineBounds.getWidth() - px(kSpace32 * 2.0f), px(kSpace48 * 6.0f)),
@@ -2604,7 +2919,8 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
     const float playheadX = beatToX(posBeats);
     const float leftEdge = static_cast<float>(timelineBounds.getX());
     const float rightEdge = static_cast<float>(timelineBounds.getRight());
-    const float lowerBandTop = static_cast<float>(rulerBounds.getY()) + kCycleStripH;
+    const float lowerBandTop = static_cast<float>(rulerBounds.getY())
+                               + kCycleStripH + kPunchStripH;
 
     if (playheadX >= leftEdge && playheadX <= rightEdge) {
         g.setColour(NormaLookAndFeel::colour(d.playhead));
@@ -2764,8 +3080,9 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     juce::Graphics::ScopedSaveState rulerClip(g);
     g.reduceClipRegion(rulerBounds);
 
-    const auto cycleStripRect = laneArea.withHeight(cycleStripH);
-    const auto barStripRect = laneArea.withTrimmedTop(cycleStripH);
+    const auto cycleStripRect = laneArea.removeFromTop(cycleStripH);
+    const auto punchStripRect = laneArea.removeFromTop(px(kPunchStripH));
+    const auto barStripRect = laneArea;
 
     // Upper band: dedicated Cycle Strip background + separator
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
@@ -2803,6 +3120,50 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
                 } else if (hoverTarget == HoverTarget::rulerCycleRight) {
                     g.setColour(NormaLookAndFeel::colour(t.solid_fill));
                     g.fillRect(cycleRect.getRight() - kFocusW, cycleRect.getY(), kFocusW, cycleRect.getHeight());
+                }
+            }
+        }
+    }
+
+    // Lower Autopunch strip: independent range in the Record colour.
+    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+    g.fillRect(punchStripRect);
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillRect(punchStripRect.getX(), punchStripRect.getBottom() - px(kBorderW),
+               punchStripRect.getWidth(), px(kBorderW));
+
+    if (edit != nullptr) {
+        const auto punchSettings = PunchController::getSettings(*edit);
+
+        if (punchSettings.isValid()) {
+            const float x1 = beatToX(punchSettings.startBeat);
+            const float x2 = beatToX(punchSettings.endBeat);
+
+            if (x2 > static_cast<float>(punchStripRect.getX())
+                && x1 < static_cast<float>(punchStripRect.getRight())) {
+                const auto punchRect = juce::Rectangle<float>(
+                    x1,
+                    static_cast<float>(punchStripRect.getY()) + kSpace2,
+                    std::max(kMinClipPx, x2 - x1),
+                    kCycleBarH);
+                const bool hoveredPunch = (hoverTarget == HoverTarget::rulerPunchBody
+                                           || hoverTarget == HoverTarget::rulerPunchLeft
+                                           || hoverTarget == HoverTarget::rulerPunchRight);
+                g.setColour(NormaLookAndFeel::colour(d.record)
+                                .withAlpha(punchSettings.enabled
+                                               ? 1.0f
+                                               : (hoveredPunch ? 0.45f : kAlphaCycleInactive)));
+                g.fillRoundedRectangle(punchRect, kRadiusXs);
+                g.setColour(NormaLookAndFeel::colour(hoveredPunch ? t.solid_fill : d.record));
+                g.drawRoundedRectangle(punchRect, kRadiusXs, kBorderW);
+
+                if (hoverTarget == HoverTarget::rulerPunchLeft) {
+                    g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+                    g.fillRect(punchRect.getX(), punchRect.getY(), kFocusW, punchRect.getHeight());
+                } else if (hoverTarget == HoverTarget::rulerPunchRight) {
+                    g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+                    g.fillRect(punchRect.getRight() - kFocusW, punchRect.getY(),
+                               kFocusW, punchRect.getHeight());
                 }
             }
         }
@@ -4167,6 +4528,42 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
     g.drawRoundedRectangle(takeRect.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
 }
 
+void ArrangeTimelineComponent::paintCommentPins(juce::Graphics& g)
+{
+    if (commentPins.empty() || timelineBounds.isEmpty())
+        return;
+
+    const auto& t = laf.theme();
+
+    for (const auto& pin : commentPins) {
+        const auto rect = getCommentPinRect(pin.id);
+
+        if (rect.isEmpty() || ! rect.intersects(timelineBounds))
+            continue;
+
+        juce::uint32 colour = t.status_working;
+
+        if (pin.status == "resolved")
+            colour = t.status_done;
+        else if (pin.state == "lost")
+            colour = t.status_failed;
+
+        g.setColour(NormaLookAndFeel::colour(colour));
+        g.fillRoundedRectangle(rect.toFloat(), norma::core::radius::xs);
+        g.setColour(NormaLookAndFeel::colour(t.surface_base));
+        g.drawRoundedRectangle(rect.toFloat().reduced(kBorderW * 0.5f),
+                               norma::core::radius::xs,
+                               norma::core::border::width);
+
+        auto glyph = rect.reduced(px(norma::core::space::s4));
+        g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
+        g.fillRect(glyph.getX(), glyph.getY() + glyph.getHeight() / 3,
+                   glyph.getWidth(), px(norma::core::border::width));
+        g.fillRect(glyph.getX(), glyph.getY() + (glyph.getHeight() * 2) / 3,
+                   glyph.getWidth(), px(norma::core::border::width));
+    }
+}
+
 void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
                                                te::MarkerTrack& track,
                                                juce::Rectangle<int> laneRect)
@@ -5068,6 +5465,14 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
     const bool ignoreSnap = event.mods.isShiftDown();
 
+    // 0. Comment pins sit on the top edge of the canvas, above clip hit tests.
+    if (const auto commentId = findCommentPinAt(pos); commentId.isNotEmpty()) {
+        if (onCommentPinClicked)
+            onCommentPinClicked(commentId);
+
+        return;
+    }
+
     // 0a. Marker lane header: add at the playhead or hide the lane.
     if (getMarkerHeaderBounds().contains(pos)) {
         const auto control = hitTestMarkerHeaderControl(pos);
@@ -5134,6 +5539,17 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         dragMode = DragMode::scrubPlayhead;
         repaint();
         return;
+    }
+
+    // 0c. Lower Autopunch strip: create, move or trim the punch range.
+    if (getPunchStripBounds().contains(pos)) {
+        const auto hit = hitTestPunchStrip(pos);
+        const double beat = snapBeat(dragStartBeat, ignoreSnap);
+        beginPunchDrag(hit, beat);
+        dragCurrentBeat = beat;
+
+        if (hit != PunchHit::none)
+            return;
     }
 
     // 1. Two-Band Ruler interactions: upper Cycle Strip vs lower Bar/Beat Scrub Strip
@@ -5916,6 +6332,13 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             dragCurrentBeat = snappedBeat;
             repaint(getMarkerLaneBounds());
             break;
+        case DragMode::punchCreate:
+        case DragMode::punchMove:
+        case DragMode::punchResizeLeft:
+        case DragMode::punchResizeRight:
+            dragCurrentBeat = snappedBeat;
+            repaint(rulerBounds);
+            break;
         case DragMode::none:
             break;
     }
@@ -5958,6 +6381,14 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
             }
         }
         repaint();
+        return;
+    }
+
+    if (finishedMode == DragMode::punchCreate
+        || finishedMode == DragMode::punchMove
+        || finishedMode == DragMode::punchResizeLeft
+        || finishedMode == DragMode::punchResizeRight) {
+        finishPunchDrag();
         return;
     }
 
@@ -6130,6 +6561,11 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
     hoverAutoPointIndex = -1;
     hoverFlexMarkerIndex = -1;
 
+    if (findCommentPinAt(pos).isNotEmpty()) {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        return;
+    }
+
     if (const auto* markerRow = findRowAtTimelineY(pos.y);
         markerRow != nullptr && markerRow->kind == RowKind::markerLane) {
         if (const auto control = hitTestMarkerHeaderControl(pos);
@@ -6149,7 +6585,28 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
 
     juce::MouseCursor::StandardCursorType standardCursor = juce::MouseCursor::NormalCursor;
 
-    if (rulerBounds.contains(pos)) {
+    if (getPunchStripBounds().contains(pos)) {
+        switch (hitTestPunchStrip(pos)) {
+            case PunchHit::leftEdge:
+                hoverTarget = HoverTarget::rulerPunchLeft;
+                standardCursor = juce::MouseCursor::LeftRightResizeCursor;
+                break;
+            case PunchHit::rightEdge:
+                hoverTarget = HoverTarget::rulerPunchRight;
+                standardCursor = juce::MouseCursor::LeftRightResizeCursor;
+                break;
+            case PunchHit::body:
+                hoverTarget = HoverTarget::rulerPunchBody;
+                standardCursor = juce::MouseCursor::DraggingHandCursor;
+                break;
+            case PunchHit::empty:
+                hoverTarget = HoverTarget::rulerPunchStripEmpty;
+                standardCursor = juce::MouseCursor::CrosshairCursor;
+                break;
+            case PunchHit::none:
+                break;
+        }
+    } else if (rulerBounds.contains(pos)) {
         const auto hit = CycleStripModel::hitTest(
             static_cast<float>(pos.x), static_cast<float>(pos.y), makeCycleStripGeometry(), currentCycleState());
         switch (hit) {

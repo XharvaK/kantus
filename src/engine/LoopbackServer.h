@@ -6,6 +6,7 @@
 #include <atomic>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -83,6 +84,9 @@ public:
 
     /** Queues one named SSE event for every attached /events client. */
     static void queueEvent(const juce::String& eventName, const juce::var& payload);
+
+    /** Drains queued SSE events so a headless test can inspect them. */
+    static std::vector<std::pair<juce::String, juce::var>> takeQueuedEventsForTests();
 
     /** True when the discovery JSON names a process that is still alive. */
     static bool isProcessAlive(int pid);

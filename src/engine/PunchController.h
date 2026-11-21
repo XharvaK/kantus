@@ -26,6 +26,7 @@ public:
         bool enabled = false;
         double startBeat = 0.0;
         double endBeat = 4.0;
+        bool allowQuickPunchIn = false;
 
         bool isValid() const noexcept { return endBeat > startBeat + 1.0e-6; }
     };
@@ -51,6 +52,8 @@ public:
     static bool setRange(te::Edit& edit, SessionSafety* safety, double startBeat, double endBeat);
     static bool setEnabled(te::Edit& edit, SessionSafety* safety, bool enabled);
     static bool toggle(te::Edit& edit, SessionSafety* safety);
+    static bool getAllowQuickPunchIn(const te::Edit& edit);
+    static bool setAllowQuickPunchIn(te::Edit& edit, SessionSafety* safety, bool enabled);
 
     /** The punch gate decision for one playhead position. */
     static GateAction gate(double playheadBeat,

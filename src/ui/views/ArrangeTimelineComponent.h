@@ -58,6 +58,11 @@ public:
     std::function<void(int trackIndex, const juce::String& folderId)> onTakeFolderFlattenRequested;
     /** Double-clicking the chord lane or its header opens the chord editor. */
     std::function<void()> onChordLaneDoubleClicked;
+    /** Clicking a comment pin opens the Notes pane on that comment. */
+    std::function<void(const juce::String&)> onCommentPinClicked;
+    /** A punch locator drag or the selection command asks the host to apply it. */
+    std::function<void(double startBeat, double endBeat, std::optional<bool> enabled)>
+        onPunchRangeChanged;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
@@ -80,6 +85,16 @@ public:
     juce::Rectangle<int> getMarkerChipRect(const te::MarkerClip& marker) const;
     juce::Rectangle<int> getChordLaneBounds() const noexcept;
     juce::Rectangle<int> getTrackLaneBounds(int audioTrackIndex) const noexcept;
+
+    /** Ruler strip geometry and Autopunch hit testing, exposed for checks. */
+    juce::Rectangle<int> getCycleStripBounds() const noexcept;
+    juce::Rectangle<int> getPunchStripBounds() const noexcept;
+    juce::Rectangle<int> getPunchRangeRect() const;
+    enum class PunchHit { none, body, leftEdge, rightEdge, empty };
+    PunchHit hitTestPunchStrip(juce::Point<int> pos) const;
+    void setPunchToSelection();
+    /** Runs the same range maths as a pointer drag, without a mouse event. */
+    bool dragPunchLocatorsForTest(PunchHit hit, double fromBeat, double toBeat);
     /** Exact canvas bounds of a clip on a track, for headless probing. */
     juce::Rectangle<int> getClipBoundsInCanvas(const te::Clip& clip, int audioTrackIndex) const;
     juce::Rectangle<int> getEmptyCanvasBounds() const noexcept;
@@ -114,6 +129,17 @@ public:
     bool isMarkerRenameActiveForTest() const noexcept { return markerRenameEditor != nullptr; }
     void deleteSelectedMarkerForTest();
     juce::String getMarkerHeaderLabelForTest() const { return "Marker"; }
+
+    /** Comment pins at the top of the canvas, reloaded from comments.jsonl. */
+    void refreshComments();
+    void setCommentsFile(const juce::File& file);
+    int getCommentPinCount() const noexcept { return static_cast<int>(commentPins.size()); }
+    juce::Rectangle<int> getCommentPinRect(const juce::String& commentId) const;
+    juce::String findCommentPinAt(juce::Point<int> pos) const;
+    bool activateCommentPinForTest(const juce::String& commentId);
+    /** Reveals a comment anchor: scrolls, moves the playhead and selects its clip. */
+    void revealCommentAnchor(double startBeat, const juce::String& clipId);
+    bool isClipSelectedForTest(te::EditItemID id) const noexcept { return isClipSelected(id); }
 
     void setAutomationVisible(bool visible);
     bool isAutomationVisible() const noexcept { return automationVisible; }
@@ -165,6 +191,9 @@ public:
     void toggleMuteSelection();
     void joinSelection();
     void setCycleToSelection();
+    void applyPunchRangeBeats(double startBeat, double endBeat, std::optional<bool> enabled);
+    void beginPunchDrag(PunchHit hit, double atBeat);
+    void finishPunchDrag();
     void nudgeSelection(double beats);
     void stepPlayheadByBars(int barDelta);
     void zoomHorizontal(double factor);
@@ -265,7 +294,11 @@ private:
         tempoLaneMove,
         signatureLaneMove,
         markerMove,
-        markerResize
+        markerResize,
+        punchCreate,
+        punchMove,
+        punchResizeLeft,
+        punchResizeRight
     };
 
     enum class HoverTarget {
@@ -274,6 +307,10 @@ private:
         rulerCycleBody,
         rulerCycleLeft,
         rulerCycleRight,
+        rulerPunchStripEmpty,
+        rulerPunchBody,
+        rulerPunchLeft,
+        rulerPunchRight,
         rulerScrub,
         clipBody,
         clipTrimLeft,
@@ -387,6 +424,7 @@ private:
     void paintMarkerLane(juce::Graphics& g,
                          te::MarkerTrack& track,
                          juce::Rectangle<int> laneRect);
+    void paintCommentPins(juce::Graphics& g);
     void paintChordLane(juce::Graphics& g, juce::Rectangle<int> laneRect);
     void paintMidiSequenceBars(juce::Graphics& g,
                                const te::MidiList& list,
@@ -570,6 +608,23 @@ private:
     double markerDragInitialLength = 0.0;
     std::unique_ptr<juce::TextEditor> markerRenameEditor;
     int renamingMarkerId = -1;
+
+    struct CommentPin {
+        juce::String id;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+        juce::String state;
+        juce::String status;
+        juce::String clipId;
+    };
+
+    juce::File commentsFile;
+    std::vector<CommentPin> commentPins;
+
+    PunchHit activePunchHit = PunchHit::none;
+    double initialPunchStart = 0.0;
+    double initialPunchEnd = 4.0;
+    bool initialPunchEnabled = false;
     std::vector<InitialClipDragState> initialClipStates;
 
     // Tempo / signature lane state

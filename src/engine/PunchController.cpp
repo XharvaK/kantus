@@ -13,6 +13,8 @@ const juce::Identifier kPunchNode { "KANTUS_PUNCH_SETTINGS" };
 const juce::Identifier kPunchEnabledProp { "enabled" };
 const juce::Identifier kPunchStartProp { "startBeat" };
 const juce::Identifier kPunchEndProp { "endBeat" };
+const juce::Identifier kRecordSettingsNode { "kantusRecordSettings" };
+const juce::Identifier kAllowQuickPunchInProp { "allowQuickPunchIn" };
 
 juce::ValueTree getPunchState(const te::Edit& edit)
 {
@@ -24,6 +26,21 @@ juce::ValueTree ensurePunchState(te::Edit& edit)
     auto state = edit.state.getChildWithName(kPunchNode);
     if (!state.isValid()) {
         state = juce::ValueTree(kPunchNode);
+        edit.state.addChild(state, -1, nullptr);
+    }
+    return state;
+}
+
+juce::ValueTree getRecordSettings(const te::Edit& edit)
+{
+    return edit.state.getChildWithName(kRecordSettingsNode);
+}
+
+juce::ValueTree ensureRecordSettings(te::Edit& edit)
+{
+    auto state = edit.state.getChildWithName(kRecordSettingsNode);
+    if (!state.isValid()) {
+        state = juce::ValueTree(kRecordSettingsNode);
         edit.state.addChild(state, -1, nullptr);
     }
     return state;
@@ -63,7 +80,8 @@ juce::StringArray PunchController::getCommandIds()
     return {
         "kantus.punch.toggle",
         "kantus.punch.setRange",
-        "kantus.punch.setEnabled"
+        "kantus.punch.setEnabled",
+        "kantus.punch.setAllowQuickPunchIn"
     };
 }
 
@@ -84,6 +102,9 @@ juce::var PunchController::describeCommands()
     addCmd("kantus.punch.toggle", "Enable or disable Autopunch.", {});
     addCmd("kantus.punch.setRange", "Set the Autopunch in and out beats.", { "startBeat", "endBeat" });
     addCmd("kantus.punch.setEnabled", "Enable or disable Autopunch explicitly.", { "enabled" });
+    addCmd("kantus.punch.setAllowQuickPunchIn",
+           "Record on the fly during playback and keep the rolling pre-roll.",
+           { "enabled" });
     return juce::var(list);
 }
 
@@ -91,12 +112,19 @@ PunchController::Settings PunchController::getSettings(const te::Edit& edit)
 {
     Settings settings;
     const auto state = getPunchState(edit);
-    if (!state.isValid())
-        return settings;
 
-    settings.enabled = static_cast<bool>(state.getProperty(kPunchEnabledProp, false));
-    settings.startBeat = static_cast<double>(state.getProperty(kPunchStartProp, 0.0));
-    settings.endBeat = static_cast<double>(state.getProperty(kPunchEndProp, 4.0));
+    if (state.isValid()) {
+        settings.enabled = static_cast<bool>(state.getProperty(kPunchEnabledProp, false));
+        settings.startBeat = static_cast<double>(state.getProperty(kPunchStartProp, 0.0));
+        settings.endBeat = static_cast<double>(state.getProperty(kPunchEndProp, 4.0));
+    }
+
+    const auto recordState = getRecordSettings(edit);
+
+    if (recordState.isValid())
+        settings.allowQuickPunchIn = static_cast<bool>(
+            recordState.getProperty(kAllowQuickPunchInProp, false));
+
     return settings;
 }
 
@@ -130,6 +158,20 @@ bool PunchController::toggle(te::Edit& edit, SessionSafety* safety)
     return setEnabled(edit, safety, !getSettings(edit).enabled);
 }
 
+bool PunchController::getAllowQuickPunchIn(const te::Edit& edit)
+{
+    const auto recordState = getRecordSettings(edit);
+    return recordState.isValid()
+           && static_cast<bool>(recordState.getProperty(kAllowQuickPunchInProp, false));
+}
+
+bool PunchController::setAllowQuickPunchIn(te::Edit& edit, SessionSafety* safety, bool enabled)
+{
+    ensureRecordSettings(edit).setProperty(kAllowQuickPunchInProp, enabled, nullptr);
+    markDirty(safety);
+    return true;
+}
+
 PunchController::GateAction PunchController::gate(double playheadBeat,
                                                    const Settings& settings,
                                                    bool currentlyRecording,
@@ -149,7 +191,7 @@ PunchController::GateAction PunchController::gate(double playheadBeat,
 
 bool PunchController::shouldQuickPunch(const Settings& settings, bool transportPlaying)
 {
-    return settings.enabled && transportPlaying;
+    return settings.allowQuickPunchIn && transportPlaying;
 }
 
 PunchController::Result PunchController::applyCommand(AudioSession& session,
@@ -201,6 +243,15 @@ PunchController::Result PunchController::applyCommand(te::Edit& edit,
         return Result::success(commandId,
                                "Punch range " + juce::String(applied.startBeat, 3)
                                    + " to " + juce::String(applied.endBeat, 3) + " beats");
+    }
+
+    if (commandId == "kantus.punch.setAllowQuickPunchIn") {
+        const bool enabled = (args.isObject() && args.hasProperty("enabled"))
+                                 ? static_cast<bool>(args.getProperty("enabled", false))
+                                 : !getAllowQuickPunchIn(edit);
+        setAllowQuickPunchIn(edit, safety, enabled);
+        return Result::success(commandId,
+                               enabled ? "Quick Punch-In on" : "Quick Punch-In off");
     }
 
     return Result::failure(commandId, "unknownCommand", "Unknown punch command: " + commandId);

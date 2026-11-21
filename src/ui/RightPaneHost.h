@@ -13,6 +13,7 @@ namespace kantus {
 namespace te = tracktion;
 
 class ProjectController;
+class NotesPaneComponent;
 
 /** One right pane at a time, with its width stored in the project. */
 class RightPaneHost final : public juce::Component {
@@ -49,8 +50,11 @@ public:
     void showListTab(int tabIndex);
     /** Shows the selected clip's events in the Event tab (screenshot demos). */
     void showListEventsForClip(te::EditItemID clipId);
+    /** Opens the Notes pane and selects one comment by id. */
+    void showComment(const juce::String& commentId);
     Pane getActivePane() const noexcept { return state.active; }
     int getPaneWidth() const noexcept { return state.width; }
+    NotesPaneComponent* getNotesPane() const noexcept;
 
     /** Clips selected in Arrange, used by the Event tab's display level. */
     std::function<juce::Array<te::Clip*>()> getSelectedClips;
@@ -62,6 +66,10 @@ public:
     void mouseUp(const juce::MouseEvent& event) override;
 
     std::function<void(Pane, int)> onStateChanged;
+    /** Called when a comment is selected: reveal its beat and clip in Arrange. */
+    std::function<void(double startBeat, const juce::String& clipId)> onJumpToComment;
+    /** Called after a note is added, replied to, resolved or deleted. */
+    std::function<void()> onCommentsChanged;
 
 private:
     te::Edit* edit = nullptr;
@@ -71,11 +79,13 @@ private:
 
     class ListEditors;
     std::unique_ptr<ListEditors> listEditors;
+    std::unique_ptr<NotesPaneComponent> notesPane;
     juce::TextButton closeButton { "Close" };
     bool resizingWidth = false;
 
     void syncFromProject();
     void persist();
+    void updatePaneVisibility();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RightPaneHost)
 };

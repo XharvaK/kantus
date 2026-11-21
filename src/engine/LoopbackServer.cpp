@@ -779,7 +779,7 @@ void LoopbackServer::emitPendingEvents()
     for (const auto& event : pendingEvents)
     {
         const auto message = "event: " + event.first + "\n"
-                             + "data: " + juce::JSON::toString(event.second, false) + "\n\n";
+                             + "data: " + juce::JSON::toString(event.second, true) + "\n\n";
         const auto bytes = message.getNumBytesAsUTF8();
         const juce::ScopedLock lock(clientLock);
 
@@ -818,7 +818,7 @@ void LoopbackServer::emitPendingEvents()
 
     const auto eventName = revision != previousRevision ? "session.mutated" : "transport.changed";
     const auto message = "event: " + juce::String(eventName) + "\n"
-                         + "data: " + juce::JSON::toString(payload, false) + "\n\n";
+                         + "data: " + juce::JSON::toString(payload, true) + "\n\n";
     const auto bytes = message.getNumBytesAsUTF8();
     const juce::ScopedLock lock(clientLock);
 
@@ -967,6 +967,18 @@ void LoopbackServer::queueEvent(const juce::String& eventName, const juce::var& 
 {
     const juce::ScopedLock lock(eventQueueLock());
     eventQueue().emplace_back(eventName, payload);
+}
+
+std::vector<std::pair<juce::String, juce::var>> LoopbackServer::takeQueuedEventsForTests()
+{
+    std::vector<std::pair<juce::String, juce::var>> events;
+
+    {
+        const juce::ScopedLock lock(eventQueueLock());
+        events.swap(eventQueue());
+    }
+
+    return events;
 }
 
 } // namespace kantus

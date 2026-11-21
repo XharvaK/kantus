@@ -1,0 +1,597 @@
+#include "ui/NotesPaneComponent.h"
+
+#include "engine/LoopbackServer.h"
+#include "ui/ListEditorModel.h"
+#include "ui/tokens/norma_core.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace kantus {
+
+namespace {
+
+int px(float value) noexcept
+{
+    return static_cast<int>(std::lround(value));
+}
+
+juce::String capitalised(const juce::String& text)
+{
+    if (text.isEmpty())
+        return text;
+
+    return text.substring(0, 1).toUpperCase() + text.substring(1);
+}
+
+juce::uint32 statusColour(const norma::kantus::ThemeColors& theme, const CommentStore::Comment& comment)
+{
+    if (comment.status == "resolved")
+        return theme.status_done;
+
+    if (comment.anchorState == "lost")
+        return theme.status_failed;
+
+    return theme.status_working;
+}
+
+} // namespace
+
+NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lookAndFeel)
+    : edit(&editToUse),
+      laf(lookAndFeel)
+{
+    const auto& theme = laf.theme();
+
+    titleLabel.setText("NOTES", juce::dontSendNotification);
+    titleLabel.setFont(laf.makeFont(norma::core::text::meta));
+    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    addAndMakeVisible(titleLabel);
+
+    countLabel.setFont(laf.makeFont(norma::core::text::meta));
+    countLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    countLabel.setJustificationType(juce::Justification::centredRight);
+    addAndMakeVisible(countLabel);
+
+    auto setupFilter = [this, &theme](juce::TextButton& button, Filter target) {
+        button.setClickingTogglesState(true);
+        button.setRadioGroupId(7310);
+        button.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+        button.setColour(juce::TextButton::buttonColourId,
+                         NormaLookAndFeel::colour(theme.surface_raised));
+        button.setColour(juce::TextButton::buttonOnColourId,
+                         NormaLookAndFeel::colour(theme.accent_fill));
+        button.setColour(juce::TextButton::textColourOffId,
+                         NormaLookAndFeel::colour(theme.text_secondary));
+        button.setColour(juce::TextButton::textColourOnId,
+                         NormaLookAndFeel::colour(theme.accent_onFill));
+        button.onClick = [this, target] { setFilter(target); };
+        addAndMakeVisible(button);
+    };
+
+    setupFilter(openButton, Filter::open);
+    setupFilter(resolvedButton, Filter::resolved);
+    setupFilter(allButton, Filter::all);
+    openButton.setToggleState(true, juce::dontSendNotification);
+
+    listBox.setRowHeight(px(norma::core::space::s48 * 1.5f));
+    listBox.setColour(juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+    listBox.setColour(juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
+    listBox.setOutlineThickness(0);
+    addAndMakeVisible(listBox);
+
+    styleButton(replyButton, false);
+    styleButton(resolveButton, false);
+    styleButton(deleteButton, false);
+    replyButton.setTooltip("Reply to the selected note with the text in the box below");
+    resolveButton.setTooltip("Resolve or reopen the selected note");
+    deleteButton.setTooltip("Delete the selected note");
+    replyButton.onClick = [this] { replySelected(composer.getText()); };
+    resolveButton.onClick = [this] {
+        const auto* comment = selectedComment();
+
+        if (comment == nullptr)
+            return;
+
+        if (comment->status == "resolved")
+            reopenSelected();
+        else
+            resolveSelected();
+    };
+    deleteButton.onClick = [this] { deleteSelected(); };
+    addAndMakeVisible(replyButton);
+    addAndMakeVisible(resolveButton);
+    addAndMakeVisible(deleteButton);
+
+    composer.setMultiLine(true, true);
+    composer.setReturnKeyStartsNewLine(true);
+    composer.setFont(laf.makeFont(norma::core::text::body));
+    composer.setColour(juce::TextEditor::backgroundColourId,
+                       NormaLookAndFeel::colour(theme.surface_sunken));
+    composer.setColour(juce::TextEditor::textColourId,
+                       NormaLookAndFeel::colour(theme.text_primary));
+    composer.setColour(juce::TextEditor::outlineColourId,
+                       NormaLookAndFeel::colour(theme.line_edge));
+    composer.setColour(juce::TextEditor::focusedOutlineColourId,
+                       NormaLookAndFeel::colour(theme.line_ring));
+    composer.setColour(juce::TextEditor::highlightColourId,
+                       NormaLookAndFeel::colour(theme.accent_fill));
+    composer.setTextToShowWhenEmpty("Add a note", NormaLookAndFeel::colour(theme.text_tertiary));
+    composer.onTextChange = [this] { updateButtonStates(); };
+    addAndMakeVisible(composer);
+
+    styleButton(addButton, true);
+    addButton.setEnabled(false);
+    addButton.onClick = [this] { submitComposer(); };
+    addAndMakeVisible(addButton);
+
+    updateButtonStates();
+    refresh();
+}
+
+void NotesPaneComponent::setEdit(te::Edit& newEdit)
+{
+    edit = &newEdit;
+    pendingAnchor.reset();
+    refresh();
+}
+
+void NotesPaneComponent::setCommentsFile(const juce::File& file)
+{
+    commentsFile = file;
+    refresh();
+}
+
+juce::File NotesPaneComponent::getCommentsFile() const
+{
+    if (commentsFile != juce::File{})
+        return commentsFile;
+
+    if (edit == nullptr)
+        return {};
+
+    return CommentStore::pathForEdit(*edit);
+}
+
+void NotesPaneComponent::refresh()
+{
+    const auto previousId = getCommentIdAt(listBox.getSelectedRow());
+
+    visible.clear();
+
+    if (edit != nullptr)
+    {
+        CommentStore store(*edit, getCommentsFile());
+        store.resolveAnchors();
+        visible = store.list(filterName());
+    }
+
+    suppressJump = true;
+    listBox.updateContent();
+
+    const int row = previousId.isNotEmpty() ? indexOfComment(previousId) : -1;
+    listBox.selectRow(row);
+    suppressJump = false;
+
+    countLabel.setText(juce::String(getVisibleCommentCount()), juce::dontSendNotification);
+    updateButtonStates();
+    repaint();
+}
+
+void NotesPaneComponent::setFilter(Filter newFilter)
+{
+    filter = newFilter;
+
+    openButton.setToggleState(filter == Filter::open, juce::dontSendNotification);
+    resolvedButton.setToggleState(filter == Filter::resolved, juce::dontSendNotification);
+    allButton.setToggleState(filter == Filter::all, juce::dontSendNotification);
+
+    refresh();
+}
+
+juce::String NotesPaneComponent::filterName() const
+{
+    switch (filter)
+    {
+        case Filter::open: return "open";
+        case Filter::resolved: return "resolved";
+        case Filter::all: break;
+    }
+
+    return "all";
+}
+
+juce::String NotesPaneComponent::getCommentIdAt(int row) const
+{
+    if (row < 0 || row >= static_cast<int>(visible.size()))
+        return {};
+
+    return visible[static_cast<std::size_t>(row)].id;
+}
+
+int NotesPaneComponent::getSelectedRow() const noexcept
+{
+    return listBox.getSelectedRow();
+}
+
+int NotesPaneComponent::indexOfComment(const juce::String& id) const
+{
+    for (std::size_t i = 0; i < visible.size(); ++i)
+        if (visible[i].id == id)
+            return static_cast<int>(i);
+
+    return -1;
+}
+
+bool NotesPaneComponent::selectCommentById(const juce::String& id)
+{
+    int row = indexOfComment(id);
+
+    if (row < 0 && filter != Filter::all)
+    {
+        filter = Filter::all;
+        openButton.setToggleState(false, juce::dontSendNotification);
+        resolvedButton.setToggleState(false, juce::dontSendNotification);
+        allButton.setToggleState(true, juce::dontSendNotification);
+        refresh();
+        row = indexOfComment(id);
+    }
+
+    if (row < 0)
+        return false;
+
+    suppressJump = true;
+    listBox.selectRow(row);
+    suppressJump = false;
+    updateButtonStates();
+    return true;
+}
+
+bool NotesPaneComponent::selectRowForTest(int row)
+{
+    if (row < 0 || row >= static_cast<int>(visible.size()))
+        return false;
+
+    suppressJump = true;
+    listBox.selectRow(row);
+    suppressJump = false;
+    jumpToRow(row);
+    return true;
+}
+
+const CommentStore::Comment* NotesPaneComponent::selectedComment() const
+{
+    const int row = listBox.getSelectedRow();
+
+    if (row < 0 || row >= static_cast<int>(visible.size()))
+        return nullptr;
+
+    return &visible[static_cast<std::size_t>(row)];
+}
+
+CommentStore::Anchor NotesPaneComponent::anchorForNewComment() const
+{
+    if (pendingAnchor.has_value())
+        return *pendingAnchor;
+
+    if (anchorProvider)
+        return anchorProvider();
+
+    return {};
+}
+
+bool NotesPaneComponent::addComment(const juce::String& body)
+{
+    if (edit == nullptr || body.trim().isEmpty())
+        return false;
+
+    const auto anchor = anchorForNewComment();
+
+    CommentStore store(*edit, getCommentsFile());
+    const auto id = store.add(body.trim(), "Owner", anchor);
+    pendingAnchor.reset();
+
+    if (const auto* stored = store.find(id))
+        LoopbackServer::queueEvent("comment.added", CommentStore::commentToVar(*stored));
+
+    refresh();
+    selectCommentById(id);
+
+    if (onChanged)
+        onChanged();
+
+    return true;
+}
+
+bool NotesPaneComponent::replySelected(const juce::String& body)
+{
+    const auto* comment = selectedComment();
+
+    if (edit == nullptr || comment == nullptr || body.trim().isEmpty())
+        return false;
+
+    const auto id = comment->id;
+
+    CommentStore store(*edit, getCommentsFile());
+
+    if (! store.reply(id, "Owner", body.trim()))
+        return false;
+
+    refresh();
+    selectCommentById(id);
+
+    if (onChanged)
+        onChanged();
+
+    return true;
+}
+
+bool NotesPaneComponent::resolveSelected()
+{
+    const auto* comment = selectedComment();
+
+    if (edit == nullptr || comment == nullptr)
+        return false;
+
+    const auto id = comment->id;
+
+    CommentStore store(*edit, getCommentsFile());
+
+    if (! store.resolve(id))
+        return false;
+
+    auto payload = juce::var(new juce::DynamicObject());
+    payload.getDynamicObject()->setProperty("id", id);
+    payload.getDynamicObject()->setProperty("status", "resolved");
+    LoopbackServer::queueEvent("comment.resolved", payload);
+
+    refresh();
+    selectCommentById(id);
+
+    if (onChanged)
+        onChanged();
+
+    return true;
+}
+
+bool NotesPaneComponent::reopenSelected()
+{
+    const auto* comment = selectedComment();
+
+    if (edit == nullptr || comment == nullptr)
+        return false;
+
+    const auto id = comment->id;
+
+    CommentStore store(*edit, getCommentsFile());
+
+    if (! store.reopen(id))
+        return false;
+
+    refresh();
+    selectCommentById(id);
+
+    if (onChanged)
+        onChanged();
+
+    return true;
+}
+
+bool NotesPaneComponent::deleteSelected()
+{
+    const auto* comment = selectedComment();
+
+    if (edit == nullptr || comment == nullptr)
+        return false;
+
+    const auto id = comment->id;
+
+    CommentStore store(*edit, getCommentsFile());
+
+    if (! store.remove(id))
+        return false;
+
+    refresh();
+
+    if (onChanged)
+        onChanged();
+
+    return true;
+}
+
+void NotesPaneComponent::focusComposerForNewComment()
+{
+    pendingAnchor = anchorForNewComment();
+    composer.clear();
+    addButton.setEnabled(false);
+    composer.grabKeyboardFocus();
+}
+
+void NotesPaneComponent::setAnchorProvider(std::function<CommentStore::Anchor()> provider)
+{
+    anchorProvider = std::move(provider);
+}
+
+void NotesPaneComponent::submitComposer()
+{
+    if (addComment(composer.getText()))
+    {
+        composer.clear();
+        updateButtonStates();
+    }
+}
+
+void NotesPaneComponent::jumpToRow(int row)
+{
+    if (row < 0 || row >= static_cast<int>(visible.size()))
+        return;
+
+    if (onJump)
+        onJump(visible[static_cast<std::size_t>(row)]);
+}
+
+void NotesPaneComponent::updateButtonStates()
+{
+    const auto* comment = selectedComment();
+    const bool hasSelection = comment != nullptr;
+
+    replyButton.setEnabled(hasSelection);
+    resolveButton.setEnabled(hasSelection);
+    deleteButton.setEnabled(hasSelection);
+    addButton.setEnabled(composer.getText().trim().isNotEmpty());
+    resolveButton.setButtonText(hasSelection && comment->status == "resolved" ? "Reopen" : "Resolve");
+}
+
+void NotesPaneComponent::styleButton(juce::TextButton& button, bool primary)
+{
+    const auto& theme = laf.theme();
+
+    button.setColour(juce::TextButton::buttonColourId,
+                     NormaLookAndFeel::colour(primary ? theme.accent_fill : theme.surface_raised));
+    button.setColour(juce::TextButton::buttonOnColourId,
+                     NormaLookAndFeel::colour(theme.accent_fill));
+    button.setColour(juce::TextButton::textColourOffId,
+                     NormaLookAndFeel::colour(primary ? theme.accent_onFill : theme.text_secondary));
+    button.setColour(juce::TextButton::textColourOnId,
+                     NormaLookAndFeel::colour(theme.accent_onFill));
+}
+
+void NotesPaneComponent::paint(juce::Graphics& g)
+{
+    const auto& theme = laf.theme();
+    g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
+
+    if (visible.empty() && ! listBox.getBounds().isEmpty())
+    {
+        g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+
+        const auto message = filter == Filter::open ? juce::String("No open notes")
+                                                    : filter == Filter::resolved
+                                                          ? juce::String("No resolved notes")
+                                                          : juce::String("No notes yet");
+        g.drawFittedText(message, listBox.getBounds(), juce::Justification::centred, 1);
+    }
+}
+
+void NotesPaneComponent::resized()
+{
+    auto area = getLocalBounds().reduced(px(norma::core::space::s8),
+                                         px(norma::core::space::s6));
+    const int gap = px(norma::core::space::s4);
+
+    auto header = area.removeFromTop(px(norma::core::size::controlSm));
+    titleLabel.setBounds(header.removeFromLeft(header.getWidth() / 2));
+    countLabel.setBounds(header);
+
+    area.removeFromTop(gap);
+
+    auto filters = area.removeFromTop(px(norma::core::size::controlSm));
+
+    if (filters.getWidth() > 0)
+    {
+        const int each = filters.getWidth() / 3;
+        openButton.setBounds(filters.removeFromLeft(each));
+        resolvedButton.setBounds(filters.removeFromLeft(each));
+        allButton.setBounds(filters);
+    }
+
+    area.removeFromTop(gap);
+
+    auto composerArea = area.removeFromBottom(px(norma::core::space::s48 * 1.35f));
+    auto actions = area.removeFromBottom(px(norma::core::size::controlSm));
+    area.removeFromBottom(gap);
+
+    if (actions.getWidth() > 0)
+    {
+        const int each = actions.getWidth() / 3;
+        replyButton.setBounds(actions.removeFromLeft(each).reduced(0, px(norma::core::space::s2)));
+        resolveButton.setBounds(actions.removeFromLeft(each).reduced(0, px(norma::core::space::s2)));
+        deleteButton.setBounds(actions.reduced(0, px(norma::core::space::s2)));
+    }
+
+    auto addSlot = composerArea.removeFromRight(px(norma::core::space::s48));
+    composerArea.removeFromRight(gap);
+    composer.setBounds(composerArea);
+    addButton.setBounds(addSlot.withSizeKeepingCentre(addSlot.getWidth(),
+                                                       px(norma::core::size::controlSm)));
+
+    listBox.setBounds(area);
+}
+
+int NotesPaneComponent::getNumRows()
+{
+    return static_cast<int>(visible.size());
+}
+
+void NotesPaneComponent::paintListBoxItem(int rowNumber,
+                                          juce::Graphics& g,
+                                          int width,
+                                          int height,
+                                          bool rowIsSelected)
+{
+    if (rowNumber < 0 || rowNumber >= static_cast<int>(visible.size()))
+        return;
+
+    const auto& theme = laf.theme();
+    const auto& comment = visible[static_cast<std::size_t>(rowNumber)];
+    const int pad = px(norma::core::space::s4);
+
+    auto row = juce::Rectangle<int>(0, 0, width, height).reduced(pad, px(norma::core::space::s2));
+
+    if (rowIsSelected)
+    {
+        g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
+        g.fillRoundedRectangle(row.toFloat(), norma::core::radius::xs);
+    }
+
+    auto strip = row.removeFromLeft(px(norma::core::space::s4));
+    g.setColour(NormaLookAndFeel::colour(statusColour(theme, comment)));
+    g.fillRoundedRectangle(strip.toFloat().reduced(0.0f, static_cast<float>(px(norma::core::space::s2))),
+                           norma::core::radius::xs);
+
+    auto textArea = row.withTrimmedLeft(px(norma::core::space::s4));
+
+    g.setColour(NormaLookAndFeel::colour(theme.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::strong));
+    g.drawFittedText(comment.body,
+                     textArea.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
+                     juce::Justification::topLeft,
+                     2);
+
+    juce::String meta = comment.author;
+
+    if (edit != nullptr)
+        meta << "  " << ListEditorModel::formatBarBeat(*edit, comment.anchor.startBeat);
+
+    meta << "  " << capitalised(comment.anchorState);
+
+    if (comment.status == "resolved")
+        meta << "  Resolved";
+
+    if (! comment.replies.empty())
+        meta << "  " << juce::String(static_cast<int>(comment.replies.size()))
+             << (comment.replies.size() == 1 ? " reply" : " replies");
+
+    g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+    g.setFont(laf.makeFont(norma::core::text::meta));
+    g.drawFittedText(meta, textArea.removeFromTop(px(norma::core::font::lineHeight::sm)),
+                     juce::Justification::topLeft, 1);
+}
+
+void NotesPaneComponent::selectedRowsChanged(int lastRowSelected)
+{
+    if (suppressJump)
+        return;
+
+    jumpToRow(lastRowSelected);
+    updateButtonStates();
+}
+
+void NotesPaneComponent::returnKeyPressed(int lastRowSelected)
+{
+    jumpToRow(lastRowSelected);
+}
+
+} // namespace kantus

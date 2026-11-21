@@ -163,6 +163,8 @@ std::vector<MenuDefinition> buildMainMenu()
         separator(),
         command("kantus.record.toggleReplace"),
         command("kantus.punch.toggle"),
+        command("kantus.punch.setAllowQuickPunchIn"),
+        command("kantus.punch.setLocatorsBySelection"),
         command("kantus.record.toggleCountIn"),
         command("kantus.record.settings"),
         separator(),

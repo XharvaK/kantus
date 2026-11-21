@@ -9,9 +9,11 @@
 #include "engine/LowLatencyMigration.h"
 #include "engine/AudioDeviceSettings.h"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace kantus {
 
@@ -181,6 +183,36 @@ public:
     /** Returns a recent MIDI activity string (e.g. "C4 · 96") or empty if idle. */
     juce::String getLastMidiActivity() const;
 
+    //==============================================================================
+    // Quick Punch-In pre-capture
+
+    struct QuickPunchCaptureInfo {
+        bool enabled = false;
+        bool captureActive = false;
+        double sampleRate = 48000.0;
+        double retainedSeconds = 0.0;
+        double captureStartBeat = 0.0;
+        double punchInBeat = 0.0;
+        juce::int64 capturedSamples = 0;
+        int numChannels = 2;
+    };
+
+    /** Writes one live input block into the rolling Quick Punch-In ring. */
+    void appendQuickPunchInputBlock(const float* const* channels, int numChannels, int numSamples);
+
+    /** Keeps the ring contents as pre-roll when Record punches in mid-playback. */
+    void beginQuickPunchCapture(double punchInBeat);
+
+    /** Freezes the retained pre-roll when the punch ends. */
+    void endQuickPunchCapture();
+
+    void resetQuickPunchCapture();
+
+    QuickPunchCaptureInfo getQuickPunchCaptureInfo() const;
+
+    /** Headless hook: pushes one synthetic input block while playback rolls. */
+    void pushQuickPunchBlockForTest(int numSamples, float value);
+
 private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
@@ -222,6 +254,14 @@ private:
     bool ingestingRecording = false;
     bool manualCountInActive = false;
     bool punchGateActive = false;
+    bool quickPunchCaptureActive = false;
+    std::array<std::vector<float>, 2> quickPunchRing;
+    juce::int64 quickPunchRingWriteIndex = 0;
+    juce::int64 quickPunchRingTotalSamples = 0;
+    double quickPunchRetainedSeconds = 0.0;
+    double quickPunchCaptureStartBeat = 0.0;
+    double quickPunchPunchInBeat = 0.0;
+    juce::int64 quickPunchCapturedSamples = 0;
     double manualCountInTargetBeat = 0.0;
     double manualCountInStartBeat = 0.0;
     int recordTargetTrackIndex = -1;

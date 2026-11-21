@@ -7,6 +7,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
+#include "engine/CommentStore.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
@@ -24,6 +25,7 @@
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
+#include "ui/NotesPaneComponent.h"
 #include "ui/RegionInspectorComponent.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
@@ -1136,6 +1138,11 @@ void MainComponent::setupCommands()
                 refreshAfterCommand();
         });
     }
+
+    bind("kantus.punch.setLocatorsBySelection", [this] {
+        if (arrangeView != nullptr)
+            arrangeView->setPunchToSelection();
+    });
     bind("kantus.record.settings", [this] { showRecordSettings(); });
 
     for (const auto& id : MarkerController::getCommandIds()) {
@@ -1176,6 +1183,30 @@ void MainComponent::setupCommands()
         const bool visible = MarkerController::isLaneVisible(session.getEdit());
         if (MarkerController::setLaneVisible(session.getEdit(), ! visible).ok)
             refreshAfterCommand();
+    });
+
+    bind("kantus.comment.addAtSelection", [this] {
+        if (rightPane == nullptr)
+            return;
+
+        rightPane->openPane(RightPaneHost::Pane::notes);
+
+        if (auto* notes = rightPane->getNotesPane())
+            notes->focusComposerForNewComment();
+
+        updatePaneButtonStates();
+    });
+
+    bind("kantus.comment.togglePane", [this] {
+        if (rightPane == nullptr)
+            return;
+
+        if (rightPane->getActivePane() == RightPaneHost::Pane::notes)
+            rightPane->closePane();
+        else
+            rightPane->openPane(RightPaneHost::Pane::notes);
+
+        updatePaneButtonStates();
     });
 
     // Mix
@@ -1803,6 +1834,17 @@ void MainComponent::setupSubViews()
         CycleController::applyCommand(session, "kantus.cycle.setRange", juce::var(args.release()));
         syncFromSession();
     };
+    arrangeView->onPunchRangeChanged = [this](double startBeat,
+                                              double endBeat,
+                                              std::optional<bool> enabled) {
+        auto& edit = session.getEdit();
+        PunchController::setRange(edit, &session.getSessionSafety(), startBeat, endBeat);
+
+        if (enabled.has_value())
+            PunchController::setEnabled(edit, &session.getSessionSafety(), *enabled);
+
+        syncFromSession();
+    };
     arrangeView->onTakeSelectRequested = [this](int trackIdx, const juce::String& folderId, int takeIndex) {
         auto args = std::make_unique<juce::DynamicObject>();
         args->setProperty("trackIndex", trackIdx);
@@ -1842,6 +1884,79 @@ void MainComponent::setupSubViews()
         resized();
         repaint();
     };
+    rightPane->onJumpToComment = [this](double startBeat, const juce::String& clipId) {
+        if (arrangeView != nullptr)
+            arrangeView->revealCommentAnchor(startBeat, clipId);
+    };
+    rightPane->onCommentsChanged = [this] {
+        if (arrangeView != nullptr)
+            arrangeView->refreshComments();
+    };
+
+    if (auto* notes = rightPane->getNotesPane()) {
+        notes->setAnchorProvider([this]() -> CommentStore::Anchor {
+            auto& currentEdit = session.getEdit();
+            CommentStore::Anchor anchor;
+            anchor.kind = "timeline";
+            auto& transport = currentEdit.getTransport();
+            anchor.startBeat = currentEdit.tempoSequence.toBeats(transport.getPosition()).inBeats();
+            anchor.endBeat = anchor.startBeat;
+
+            if (arrangeView != nullptr) {
+                const auto selected = arrangeView->getSelectedClipsSnapshot();
+
+                if (! selected.isEmpty()) {
+                    if (auto* clip = selected.getFirst()) {
+                        anchor.clipId = clip->itemID.toString();
+                        anchor.startBeat = currentEdit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+                        anchor.endBeat = currentEdit.tempoSequence.toBeats(clip->getPosition().getEnd()).inBeats();
+
+                        if (auto* track = clip->getTrack())
+                            anchor.trackId = track->itemID.toString();
+
+                        if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                            auto& sequence = midi->getSequence();
+
+                            for (auto* note : sequence.getNotes()) {
+                                if (note == nullptr)
+                                    continue;
+
+                                anchor.noteTuples.push_back({
+                                    juce::roundToInt(note->getStartBeat().inBeats() * 960.0),
+                                    juce::roundToInt(note->getLengthBeats().inBeats() * 960.0),
+                                    note->getNoteNumber()
+                                });
+                            }
+
+                            anchor.kind = anchor.noteTuples.empty() ? "clip" : "notes";
+                        } else {
+                            anchor.kind = "clip";
+                        }
+
+                        return anchor;
+                    }
+                }
+
+                if (transport.looping.get()) {
+                    const auto loop = transport.getLoopRange();
+                    anchor.startBeat = currentEdit.tempoSequence.toBeats(loop.getStart()).inBeats();
+                    anchor.endBeat = currentEdit.tempoSequence.toBeats(loop.getEnd()).inBeats();
+                }
+            }
+
+            if (auto* track = getTrackAt(selectedTrackIndex))
+                anchor.trackId = track->itemID.toString();
+
+            return anchor;
+        });
+    }
+
+    if (arrangeView != nullptr)
+        arrangeView->onCommentPinClicked = [this](const juce::String& commentId) {
+            if (rightPane != nullptr)
+                rightPane->showComment(commentId);
+        };
+
     addChildComponent(*rightPane);
 
     // Inspector Dual Channel Strips (Selected Track + Stereo Out)
@@ -4985,6 +5100,91 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             arrangeView->setSelectedMarkerIdForTest(markers.front().markerId);
             arrangeView->refreshFromEdit();
         }
+    } else if (mode == "comments") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        auto& edit = session.getEdit();
+        const auto commentsPath = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                      .getChildFile("KantusScreenshots")
+                                      .getChildFile("comments.jsonl");
+        commentsPath.getParentDirectory().createDirectory();
+        commentsPath.deleteFile();
+        CommentStore::setOverridePathForTests(commentsPath);
+
+        CommentStore store(edit, commentsPath);
+
+        CommentStore::Anchor timeline;
+        timeline.kind = "timeline";
+        timeline.startBeat = 1.0;
+        timeline.endBeat = 5.0;
+        const auto firstId = store.add("Leave the count-in breathy here.", "Owner", timeline);
+        store.reply(firstId, "Owner", "Agreed, keep the room sound.");
+
+        te::Clip* demoClip = nullptr;
+        te::AudioTrack* demoTrack = nullptr;
+
+        for (auto* track : te::getAudioTracks(edit)) {
+            if (! track->getClips().isEmpty()) {
+                demoTrack = track;
+                demoClip = track->getClips().getFirst();
+                break;
+            }
+        }
+
+        if (demoClip != nullptr && demoTrack != nullptr) {
+            CommentStore::Anchor clipAnchor;
+            clipAnchor.kind = "clip";
+            clipAnchor.trackId = demoTrack->itemID.toString();
+            clipAnchor.clipId = demoClip->itemID.toString();
+            clipAnchor.startBeat = edit.tempoSequence.toBeats(demoClip->getPosition().getStart()).inBeats();
+            clipAnchor.endBeat = edit.tempoSequence.toBeats(demoClip->getPosition().getEnd()).inBeats();
+            store.add("Tighten the comp here.", "Owner", clipAnchor);
+        }
+
+        CommentStore::Anchor resolvedAnchor;
+        resolvedAnchor.kind = "timeline";
+        resolvedAnchor.startBeat = 14.0;
+        resolvedAnchor.endBeat = 18.0;
+        const auto resolvedId = store.add("Old take kept for reference.", "Owner", resolvedAnchor);
+        store.resolve(resolvedId);
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshComments();
+
+        if (rightPane != nullptr) {
+            rightPane->openPane(RightPaneHost::Pane::notes);
+
+            if (auto* notes = rightPane->getNotesPane()) {
+                notes->setFilter(NotesPaneComponent::Filter::all);
+                notes->refresh();
+                notes->selectCommentById(firstId);
+            }
+        }
+    } else if (mode == "punch") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        auto& edit = session.getEdit();
+        auto& transport = edit.getTransport();
+        const auto cycleStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+        const auto cycleEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(12.0));
+        transport.setLoopRange({ cycleStart, cycleEnd });
+        transport.looping = true;
+
+        PunchController::setRange(edit, nullptr, 8.0, 16.0);
+        PunchController::setEnabled(edit, nullptr, true);
+        PunchController::setAllowQuickPunchIn(edit, nullptr, true);
+
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        if (rightPane != nullptr)
+            rightPane->closePane();
     } else if (mode == "library") {
         showLibrary = true;
         showInspector = true;

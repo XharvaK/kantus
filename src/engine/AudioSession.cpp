@@ -22,6 +22,10 @@ namespace kantus {
 
 namespace {
 
+constexpr double kQuickPunchSampleRate = 48000.0;
+constexpr double kQuickPunchMaxSeconds = 10.0;
+constexpr int kQuickPunchChannels = 2;
+
 class HeadlessDeviceEngineBehaviour final : public te::EngineBehaviour {
 public:
     bool autoInitialiseDeviceManager() override { return false; }
@@ -871,6 +875,7 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
         return;
 
     cancelRecordGates();
+    endQuickPunchCapture();
 
     auto& transport = edit->getTransport();
     const bool wasLooping = wasLoopingOnRecordStart || transport.looping.get();
@@ -1031,6 +1036,10 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 
     applyRecordingOverlapPolicyToDevices();
     transport.record(false, false);
+
+    if (quickPunch && PunchController::getAllowQuickPunchIn(*edit))
+        beginQuickPunchCapture(beat);
+
     punchGateActive = punch.enabled;
     if (punchGateActive)
         startTimerHz(30);
@@ -1087,6 +1096,7 @@ void AudioSession::timerCallback()
         transport.record(false, false);
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
         transport.stopRecording(false);
+        endQuickPunchCapture();
         punchGateActive = false;
         stopTimer();
     }
@@ -1510,6 +1520,129 @@ juce::String AudioSession::getLastMidiActivity() const
     return juce::MidiMessage::getMidiNoteName(note, true, true, 4)
            + juce::String::fromUTF8(" \xc2\xb7 ")
            + juce::String(lastMidiVelocity.load(std::memory_order_relaxed));
+}
+
+void AudioSession::appendQuickPunchInputBlock(const float* const* channels,
+                                              int numChannels,
+                                              int numSamples)
+{
+    if (edit == nullptr || channels == nullptr || numSamples <= 0)
+        return;
+
+    if (! edit->getTransport().isPlaying())
+        return;
+
+    if (! PunchController::getAllowQuickPunchIn(*edit) || projectController == nullptr)
+        return;
+
+    bool anyArmed = false;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track != nullptr && projectController->isTrackArmed(*track)) {
+            anyArmed = true;
+            break;
+        }
+    }
+
+    if (! anyArmed)
+        return;
+
+    const auto capacity = static_cast<juce::int64>(kQuickPunchSampleRate * kQuickPunchMaxSeconds);
+
+    if (quickPunchRing[0].size() != static_cast<std::size_t>(capacity)) {
+        for (auto& ring : quickPunchRing)
+            ring.assign(static_cast<std::size_t>(capacity), 0.0f);
+
+        quickPunchRingWriteIndex = 0;
+        quickPunchRingTotalSamples = 0;
+        quickPunchCapturedSamples = 0;
+        quickPunchRetainedSeconds = 0.0;
+        quickPunchCaptureActive = false;
+    }
+
+    const int channelCount = juce::jmin(numChannels, kQuickPunchChannels);
+    const auto writeStart = quickPunchRingWriteIndex;
+
+    for (int channel = 0; channel < channelCount; ++channel) {
+        auto& ring = quickPunchRing[static_cast<std::size_t>(channel)];
+
+        for (int sample = 0; sample < numSamples; ++sample) {
+            const auto index = (writeStart + sample) % capacity;
+            ring[static_cast<std::size_t>(index)] = channels[channel][sample];
+        }
+    }
+
+    quickPunchRingWriteIndex = (quickPunchRingWriteIndex + numSamples) % capacity;
+    quickPunchRingTotalSamples += numSamples;
+
+    if (quickPunchCaptureActive)
+        quickPunchCapturedSamples += numSamples;
+}
+
+void AudioSession::beginQuickPunchCapture(double punchInBeat)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto capacity = static_cast<juce::int64>(kQuickPunchSampleRate * kQuickPunchMaxSeconds);
+    const auto available = juce::jmin(quickPunchRingTotalSamples, capacity);
+    quickPunchRetainedSeconds = static_cast<double>(available) / kQuickPunchSampleRate;
+    quickPunchPunchInBeat = std::max(0.0, punchInBeat);
+    quickPunchCapturedSamples = 0;
+    quickPunchCaptureActive = true;
+
+    const auto punchTime = edit->tempoSequence.toTime(
+        te::BeatPosition::fromBeats(quickPunchPunchInBeat));
+    const double startSeconds = std::max(0.0, punchTime.inSeconds() - quickPunchRetainedSeconds);
+    quickPunchCaptureStartBeat = edit->tempoSequence.toBeats(
+        te::TimePosition::fromSeconds(startSeconds)).inBeats();
+}
+
+void AudioSession::endQuickPunchCapture()
+{
+    quickPunchCaptureActive = false;
+}
+
+void AudioSession::resetQuickPunchCapture()
+{
+    for (auto& ring : quickPunchRing)
+        ring.clear();
+
+    quickPunchRingWriteIndex = 0;
+    quickPunchRingTotalSamples = 0;
+    quickPunchCaptureActive = false;
+    quickPunchRetainedSeconds = 0.0;
+    quickPunchCaptureStartBeat = 0.0;
+    quickPunchPunchInBeat = 0.0;
+    quickPunchCapturedSamples = 0;
+}
+
+AudioSession::QuickPunchCaptureInfo AudioSession::getQuickPunchCaptureInfo() const
+{
+    QuickPunchCaptureInfo info;
+    info.enabled = edit != nullptr && PunchController::getAllowQuickPunchIn(*edit);
+    info.captureActive = quickPunchCaptureActive;
+    info.sampleRate = kQuickPunchSampleRate;
+    info.retainedSeconds = quickPunchRetainedSeconds;
+    info.captureStartBeat = quickPunchCaptureStartBeat;
+    info.punchInBeat = quickPunchPunchInBeat;
+    info.capturedSamples = quickPunchCapturedSamples;
+    info.numChannels = kQuickPunchChannels;
+    return info;
+}
+
+void AudioSession::pushQuickPunchBlockForTest(int numSamples, float value)
+{
+    if (numSamples <= 0)
+        return;
+
+    std::array<std::vector<float>, kQuickPunchChannels> block;
+
+    for (auto& channel : block)
+        channel.assign(static_cast<std::size_t>(numSamples), value);
+
+    const float* pointers[kQuickPunchChannels] { block[0].data(), block[1].data() };
+    appendQuickPunchInputBlock(pointers, kQuickPunchChannels, numSamples);
 }
 
 void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
