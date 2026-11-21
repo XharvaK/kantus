@@ -33,5 +33,17 @@ void beginTransaction(te::Edit& edit, const juce::String& label)
         edit.getUndoManager().beginNewTransaction(label);
 }
 
+juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager)
+{
+    if (! undoManager.canUndo())
+        return "0||0";
+
+    // The time stamp is taken when the transaction's first action ran, so it tells apart
+    // two transactions that share a label and depth, while redo keeps the same stamp.
+    return juce::String(undoManager.getUndoDescriptions().size()) + "|"
+           + undoManager.getUndoDescription() + "|"
+           + juce::String(undoManager.getTimeOfUndoTransaction().toMilliseconds());
+}
+
 } // namespace undo
 } // namespace kantus

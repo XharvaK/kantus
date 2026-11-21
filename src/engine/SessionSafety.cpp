@@ -1,6 +1,7 @@
 #include "engine/SessionSafety.h"
 
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
@@ -207,9 +208,11 @@ juce::String SessionSafety::makeChangeSignature() const
         return {};
 
     // The undo history is the document state model: every named transaction is one
-    // user action. Undoing back to the save point therefore restores the signature
-    // (and the clean state), while any new transaction changes it.
-    return edit->getUndoManager().getUndoDescriptions().joinIntoString("|");
+    // user action. The signature identifies the position in that history (depth,
+    // label and creation time of the transaction Undo would revert), so undoing back
+    // to the save point restores it and any new transaction changes it, even when the
+    // new transaction carries the same label as an earlier one.
+    return undo::makeHistoryPositionSignature(edit->getUndoManager());
 }
 
 bool SessionSafety::isDirty() const
@@ -238,6 +241,14 @@ void SessionSafety::markClean()
         // Flush the pending change message first so resetChangedStatus really ends clean.
         edit->getUndoManager().dispatchPendingMessages();
         edit->resetChangedStatus();
+
+        // Seal the open transaction so that actions made after the save start a new
+        // undo step. Otherwise they would coalesce into the saved one and leave the
+        // history position unchanged.
+        // Inside batch.apply the batch owns the transaction, so leave it whole.
+        auto& um = edit->getUndoManager();
+        if (! undo::isBatchActive() && um.getNumActionsInCurrentTransaction() > 0)
+            um.beginNewTransaction(um.getCurrentTransactionName());
     }
 
     forceDirty = false;
@@ -277,6 +288,11 @@ void SessionSafety::discardUnsavedChanges()
     if (edit != nullptr) {
         edit->getUndoManager().dispatchPendingMessages();
         edit->resetChangedStatus();
+
+        // Same seal as markClean: later actions must not coalesce into this step.
+        auto& um = edit->getUndoManager();
+        if (! undo::isBatchActive() && um.getNumActionsInCurrentTransaction() > 0)
+            um.beginNewTransaction(um.getCurrentTransactionName());
     }
 
     savedSignature = makeChangeSignature();

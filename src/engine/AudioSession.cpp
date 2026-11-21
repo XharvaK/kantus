@@ -343,7 +343,7 @@ juce::String AudioSession::makeUndoSignature() const
     if (edit == nullptr)
         return {};
 
-    return edit->getUndoManager().getUndoDescriptions().joinIntoString("|");
+    return undo::makeHistoryPositionSignature(edit->getUndoManager());
 }
 
 void AudioSession::attachUndoRevisionListener()
@@ -370,8 +370,9 @@ void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
         return;
     }
 
-    // One bump per committed undo transaction. The undo history is the document
-    // model, so undo and redo both change this signature exactly once.
+    // One bump per change of undo history position. The undo history is the document
+    // model, so undo and redo both change this signature, and so does a new transaction
+    // that reuses an earlier label (its time stamp and depth differ).
     const auto signature = makeUndoSignature();
     if (signature == lastUndoSignature)
         return;

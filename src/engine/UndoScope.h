@@ -2,6 +2,10 @@
 
 #include <juce_core/juce_core.h>
 
+namespace juce {
+class UndoManager;
+}
+
 namespace tracktion {
 inline namespace engine {
 class Edit;
@@ -32,5 +36,10 @@ bool isBatchActive() noexcept;
 
 /** Starts a named transaction unless a batch already owns the transaction. */
 void beginTransaction(tracktion::engine::Edit& edit, const juce::String& label);
+
+/** Identifies the current position in an undo history: depth, label and creation time of the
+    transaction that Undo would revert. Two different positions with the same labels differ in
+    time or depth, unlike a joined label list. */
+juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager);
 
 } // namespace kantus::undo

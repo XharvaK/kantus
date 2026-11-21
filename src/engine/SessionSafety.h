@@ -203,7 +203,7 @@ private:
     void detachFromEdit();
     static void deleteAutosaveCopy(const juce::File& autosaveFile);
 
-    /** Cheap, synchronous fingerprint of the undo history. */
+    /** Cheap, synchronous fingerprint of the undo history position. */
     juce::String makeChangeSignature() const;
 
     ProjectController* controller = nullptr;
