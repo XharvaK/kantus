@@ -929,7 +929,6 @@ void AudioSession::togglePlay()
     if (transport.isPlaying())
         transport.stop(false, false);
     else {
-        AutomationController::syncAllRegionProjection(*edit);
         transport.play(false);
     }
 
@@ -1055,7 +1054,6 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
     // One record pass is one undo transaction that starts before the engine
     // inserts the recorded clip and ends after the take ingestion path.
     RecordController::beginRecordPass(*edit);
-    AutomationController::syncAllRegionProjection(*edit);
 
     const auto positionBeat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     const auto countIn = RecordController::getCountInMode(*edit);

@@ -105,7 +105,14 @@ public:
     static float toNormalizedValue(const te::AutomatableParameter&, float parameterValue);
     static float toParameterValue(const te::AutomatableParameter&, float normalizedValue);
 
-    /** Clip-local region automation stored under KANTUS_REGION_AUTOMATION. */
+    /**
+     * Clip-local region automation lives in the clip's own absolute automation
+     * curve (Tracktion clip automation). It is undoable, moves and splits with the
+     * clip, and is rendered by the playback graph, so no track curve is touched.
+     *
+     * Known limitation: Tracktion clip curves ignore AutomationCurve::bypass, so a
+     * track in Mode::off bypasses its track curves only, not its region automation.
+     */
     static std::vector<RegionPoint> getRegionPoints(const te::Clip& clip, const juce::String& paramId);
     static bool setRegionPoints(te::Clip& clip, const juce::String& paramId,
                                 const std::vector<RegionPoint>& points,
@@ -114,17 +121,12 @@ public:
     bool convertRegionToTrack(te::Clip& clip, te::Track& track, const juce::String& paramId);
     /** Copies track curve points inside the clip into clip-local region points. */
     bool convertTrackToRegion(te::Clip& clip, te::Track& track, const juce::String& paramId);
-    /** Moves points at and after the split to the right clip, rebased to its start. */
-    static bool partitionRegionAutomationOnSplit(te::Clip& left, te::Clip& right, te::Edit& edit);
-
-    /** True when a curve point is a runtime projection of clip region automation. */
-    static bool isRegionProjectionPoint(const te::AutomationCurve& curve, int index);
-    /** Rebuilds the tagged projection points for one track from its clips. */
-    static void syncRegionProjection(te::Track& track);
-    /** Rebuilds every track projection; call before playback and offline render. */
-    static void syncAllRegionProjection(te::Edit& edit);
-    /** Removes projection points without touching user automation. */
-    static void clearRegionProjection(te::Edit& edit);
+    /**
+     * Moves saved region automation from the legacy KANTUS_REGION_AUTOMATION child
+     * and strips points left behind by the retired projection pass. Returns the
+     * number of items changed. Call once after an Edit is loaded.
+     */
+    static int migrateLegacyRegionAutomation(te::Edit& edit);
 
     /** Snapshots beat positions for the lifetime of one tempo edit, then restores them. */
     class TempoGuard final {
@@ -170,9 +172,10 @@ private:
     juce::UndoManager& undoManager();
     static std::vector<ParameterRef> collectFromPlugins(const te::Plugin::Array& plugins);
     static ParameterRef findParameter(te::Track& track, const juce::String& paramId);
+    static te::AutomatableParameter::Ptr resolveRegionParameter(te::Clip& clip, const juce::String& paramId);
+    /** Replaces the visible region points in the clip's curve. Does not begin an undo transaction. */
     static bool writeRegionPoints(te::Clip& clip, const juce::String& paramId,
-                                  const std::vector<RegionPoint>& points,
-                                  juce::UndoManager* um);
+                                  const std::vector<RegionPoint>& points);
     void refreshTrackBypass(const te::Track& track);
     void refreshRecordManager();
 

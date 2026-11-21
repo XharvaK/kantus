@@ -701,8 +701,7 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
 
             edit->getUndoManager().beginNewTransaction("Scissors Split");
 
-            if (auto* rightHalf = clipTrack->splitClip(*clip, splitTime))
-                AutomationController::partitionRegionAutomationOnSplit(*clip, *rightHalf, *edit);
+            clipTrack->splitClip(*clip, splitTime);
 
             if (onEditChanged)
                 onEditChanged();
@@ -1250,17 +1249,13 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
 
         const auto pos1 = target->getPosition();
         if (t1 > pos1.getStart() + margin && t1 < pos1.getEnd() - margin) {
-            if (auto* rightHalf = track->splitClip(*target, t1)) {
-                AutomationController::partitionRegionAutomationOnSplit(*target, *rightHalf, *edit);
+            if (auto* rightHalf = track->splitClip(*target, t1))
                 target = rightHalf;
-            }
         }
 
         const auto pos2 = target->getPosition();
-        if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin) {
-            if (auto* rightHalf = track->splitClip(*target, t2))
-                AutomationController::partitionRegionAutomationOnSplit(*target, *rightHalf, *edit);
-        }
+        if (t2 > pos2.getStart() + margin && t2 < pos2.getEnd() - margin)
+            track->splitClip(*target, t2);
 
         result.add(target);
     }
@@ -5548,8 +5543,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
     visiblePoints.reserve(static_cast<std::size_t>(curve.getNumPoints()));
 
     for (int i = 0; i < curve.getNumPoints(); ++i)
-        if (! AutomationController::isRegionProjectionPoint(curve, i))
-            visiblePoints.push_back(i);
+        visiblePoints.push_back(i);
 
     const auto pointValue = [&](int index) {
         return AutomationController::toNormalizedValue(*ref.parameter,
@@ -5936,9 +5930,6 @@ int ArrangeTimelineComponent::hitTestAutomationPoint(te::AutomationCurve& curve,
 
     const float hitR = kHandleZone + kSpace2;
     for (int i = 0; i < curve.getNumPoints(); ++i) {
-        if (AutomationController::isRegionProjectionPoint(curve, i))
-            continue;
-
         const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats();
         const float pxX = beatToX(beat);
         const float pxY = normalizedAutomationToY(
@@ -6736,8 +6727,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                     if (splitTime > cPos.getStart() + te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)
                         && splitTime < cPos.getEnd() - te::TimeDuration::fromSeconds(kSplitEdgeMarginSec)) {
                         edit->getUndoManager().beginNewTransaction("Scissors Split");
-                        if (auto* rightHalf = ct->splitClip(*clip, splitTime))
-                            AutomationController::partitionRegionAutomationOnSplit(*clip, *rightHalf, *edit);
+                        ct->splitClip(*clip, splitTime);
                         if (onEditChanged)
                             onEditChanged();
                         repaint();
@@ -6793,8 +6783,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                 if (!targets.isEmpty()) {
                     edit->getUndoManager().beginNewTransaction("Split at Marquee");
                     for (auto& cp : targets)
-                        if (auto* rightHalf = at->splitClip(*cp, splitTime))
-                            AutomationController::partitionRegionAutomationOnSplit(*cp, *rightHalf, *edit);
+                        at->splitClip(*cp, splitTime);
                     if (onEditChanged)
                         onEditChanged();
                 }
@@ -7441,12 +7430,6 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                    || finishedMode == DragMode::loopClip
                    || finishedMode == DragMode::flexMarker
                    || finishedMode == DragMode::automationPoint)) {
-        // Clip edges moved, so clip-relative region automation must be
-        // reprojected onto the track curve before the next block is heard.
-        if (finishedMode != DragMode::automationPoint
-            && finishedMode != DragMode::flexMarker)
-            AutomationController::syncAllRegionProjection(*edit);
-
         if (onEditChanged)
             onEditChanged();
     }

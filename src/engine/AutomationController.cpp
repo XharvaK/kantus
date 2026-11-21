@@ -17,7 +17,10 @@ const juce::Identifier kRegionIdProperty("id");
 const juce::Identifier kRegionBeatProperty("beat");
 const juce::Identifier kRegionValueProperty("value");
 const juce::Identifier kRegionCurveProperty("curve");
-const juce::Identifier kRegionProjectionProperty("kantusRegionProjection");
+// Written by the retired projection pass. Only the legacy migration reads it.
+const juce::Identifier kLegacyProjectionProperty("kantusRegionProjection");
+
+constexpr double kRegionEpsilon = 1.0e-6;
 
 te::EditPosition positionForBeat(te::AutomationCurve& curve, te::Edit& edit, double beat)
 {
@@ -47,35 +50,31 @@ float normalizedFor(const te::AutomatableParameter& parameter, float value)
     return juce::jlimit(0.0f, 1.0f, parameter.valueRange.convertTo0to1(value));
 }
 
-juce::ValueTree findRegionParamNode(const te::Clip& clip, const juce::String& paramId)
+/**
+ * Clip automation curves measure beats from the clip's content start (start minus
+ * offset), so region beat zero sits at this curve beat. The curve beat of a region
+ * point is therefore region beat plus this origin.
+ */
+double regionOriginBeat(const te::Clip& clip)
 {
-    const auto root = clip.state.getChildWithName(kRegionAutomationNode);
-
-    if (! root.isValid())
-        return {};
-
-    return root.getChildWithProperty(kRegionIdProperty, paramId);
+    return clip.getStartBeat().inBeats() - clip.getContentStartBeat().inBeats();
 }
 
-juce::ValueTree findOrCreateRegionParamNode(te::Clip& clip, const juce::String& paramId,
-                                            juce::UndoManager* um)
+/** Returns the clip's absolute automation curve for a parameter, or null when there is none. */
+te::AutomationCurveModifier::Ptr findRegionModifier(te::Clip& clip, const te::AutomatableParameter& parameter)
 {
-    auto root = clip.state.getChildWithName(kRegionAutomationNode);
+    // Clips build their curve list when they are constructed, so this read never
+    // writes to the Edit.
+    auto* list = clip.getAutomationCurveList(false);
 
-    if (! root.isValid()) {
-        root = juce::ValueTree(kRegionAutomationNode);
-        clip.state.addChild(root, -1, um);
-    }
+    if (list == nullptr)
+        return {};
 
-    auto node = root.getChildWithProperty(kRegionIdProperty, paramId);
+    for (auto& modifier : list->getItems())
+        if (te::getParameter(*modifier).get() == &parameter)
+            return modifier;
 
-    if (! node.isValid()) {
-        node = juce::ValueTree(kRegionParamNode);
-        node.setProperty(kRegionIdProperty, paramId, nullptr);
-        root.addChild(node, -1, um);
-    }
-
-    return node;
+    return {};
 }
 
 bool isInternalParameterPlugin(const te::Plugin* plugin)
@@ -512,9 +511,6 @@ std::vector<AutomationController::Point> AutomationController::getPoints(te::Aut
     points.reserve(static_cast<std::size_t>(juce::jmax(0, count)));
 
     for (int i = 0; i < count; ++i) {
-        if (isRegionProjectionPoint(curve, i))
-            continue;
-
         Point point;
         point.beat = beatForPosition(edit, curve.getPointPosition(i));
         point.value = normalizedFor(parameter, curve.getPointValue(i));
@@ -548,12 +544,6 @@ bool AutomationController::clear(te::AutomatableParameter& parameter)
     undoManager().beginNewTransaction("Clear Automation");
     curve.clear(&undoManager());
     parameter.curveHasChanged();
-
-    // Region automation is projected into the same curve; rebuild it so the
-    // clear removes user points without silencing the clip automation.
-    if (auto* track = parameter.getTrack())
-        syncRegionProjection(*track);
-
     return true;
 }
 
@@ -590,46 +580,41 @@ std::vector<AutomationController::RegionPoint> AutomationController::getRegionPo
     const te::Clip& clip, const juce::String& paramId)
 {
     std::vector<RegionPoint> points;
-    const auto node = findRegionParamNode(clip, paramId);
+    auto& mutableClip = const_cast<te::Clip&>(clip);
+    const auto parameter = resolveRegionParameter(mutableClip, paramId);
 
-    if (! node.isValid())
+    if (parameter == nullptr)
         return points;
 
-    for (const auto& child : node) {
-        if (! child.hasType(kRegionPointNode))
+    const auto modifier = findRegionModifier(mutableClip, *parameter);
+
+    if (modifier == nullptr)
+        return points;
+
+    auto& curve = modifier->getCurve(te::CurveModifierType::absolute).curve;
+    const double origin = regionOriginBeat(clip);
+    const double length = clip.getLengthInBeats().inBeats();
+
+    for (int i = 0; i < curve.getNumPoints(); ++i) {
+        const double beat = beatForPosition(clip.edit, curve.getPointPosition(i)) - origin;
+
+        // Points outside the visible range are hidden handles. They stay in the
+        // curve so they reappear if the clip is extended, but they are not reported.
+        if (beat < -kRegionEpsilon || beat > length + kRegionEpsilon)
             continue;
 
         RegionPoint point;
-        point.beat = static_cast<double>(child.getProperty(kRegionBeatProperty, 0.0));
-        point.value = static_cast<float>(child.getProperty(kRegionValueProperty, 0.0));
-        point.curve = static_cast<float>(child.getProperty(kRegionCurveProperty, 0.0));
+        point.beat = std::max(0.0, beat);
+        point.value = normalizedFor(*parameter, curve.getPointValue(i));
+        point.curve = curve.getPointCurve(i);
         points.push_back(point);
     }
 
+    std::stable_sort(points.begin(), points.end(),
+                     [](const RegionPoint& a, const RegionPoint& b) {
+                         return a.beat < b.beat;
+                     });
     return points;
-}
-
-bool AutomationController::writeRegionPoints(te::Clip& clip,
-                                             const juce::String& paramId,
-                                             const std::vector<RegionPoint>& points,
-                                             juce::UndoManager* um)
-{
-    auto node = findOrCreateRegionParamNode(clip, paramId, um);
-
-    if (! node.isValid())
-        return false;
-
-    node.removeAllChildren(um);
-
-    for (const auto& point : points) {
-        juce::ValueTree child(kRegionPointNode);
-        child.setProperty(kRegionBeatProperty, point.beat, nullptr);
-        child.setProperty(kRegionValueProperty, point.value, nullptr);
-        child.setProperty(kRegionCurveProperty, point.curve, nullptr);
-        node.addChild(child, -1, um);
-    }
-
-    return true;
 }
 
 bool AutomationController::setRegionPoints(te::Clip& clip,
@@ -637,16 +622,10 @@ bool AutomationController::setRegionPoints(te::Clip& clip,
                                            const std::vector<RegionPoint>& points,
                                            const juce::String& label)
 {
-    auto& um = clip.edit.getUndoManager();
-    um.beginNewTransaction(label);
-
-    if (! writeRegionPoints(clip, paramId, points, &um))
-        return false;
-
-    if (auto* track = clip.getTrack())
-        syncRegionProjection(*track);
-
-    return true;
+    // Every write below uses the edit's UndoManager, so one undo step reverts the
+    // whole region edit and never touches the user points on the track curve.
+    clip.edit.getUndoManager().beginNewTransaction(label);
+    return writeRegionPoints(clip, paramId, points);
 }
 
 AutomationController::ParameterRef AutomationController::findParameter(te::Track& track,
@@ -664,6 +643,71 @@ AutomationController::ParameterRef AutomationController::findParameter(te::Track
     return {};
 }
 
+te::AutomatableParameter::Ptr AutomationController::resolveRegionParameter(te::Clip& clip,
+                                                                           const juce::String& paramId)
+{
+    auto* track = clip.getTrack();
+
+    if (track == nullptr)
+        return {};
+
+    return findParameter(*track, paramId).parameter;
+}
+
+bool AutomationController::writeRegionPoints(te::Clip& clip,
+                                             const juce::String& paramId,
+                                             const std::vector<RegionPoint>& points)
+{
+    auto& um = clip.edit.getUndoManager();
+    const auto parameter = resolveRegionParameter(clip, paramId);
+
+    if (parameter == nullptr)
+        return false;
+
+    auto modifier = findRegionModifier(clip, *parameter);
+
+    if (modifier == nullptr) {
+        if (points.empty())
+            return true;
+
+        auto* list = clip.getAutomationCurveList(true);
+
+        if (list == nullptr)
+            return false;
+
+        modifier = list->addCurve(*parameter);
+
+        if (modifier == nullptr)
+            return false;
+    }
+
+    auto& curve = modifier->getCurve(te::CurveModifierType::absolute).curve;
+    const double origin = regionOriginBeat(clip);
+    const double length = clip.getLengthInBeats().inBeats();
+
+    // Only the visible points are replaced; hidden points outside the clip survive.
+    for (int i = curve.getNumPoints(); --i >= 0;) {
+        const double beat = beatForPosition(clip.edit, curve.getPointPosition(i)) - origin;
+
+        if (beat >= -kRegionEpsilon && beat <= length + kRegionEpsilon)
+            curve.removePoint(i, &um);
+    }
+
+    for (const auto& point : points) {
+        const double curveBeat = std::max(0.0, point.beat + origin);
+        curve.addPoint(te::EditPosition(te::BeatPosition::fromBeats(curveBeat)),
+                       parameterValueFor(*parameter, point.value), point.curve, &um);
+    }
+
+    // A curve with nothing left in it, visible or hidden, is removed so the
+    // parameter stops following an empty modifier.
+    if (curve.getNumPoints() == 0)
+        modifier->remove();
+
+    parameter->curveHasChanged();
+    return true;
+}
+
 bool AutomationController::convertRegionToTrack(te::Clip& clip, te::Track& track, const juce::String& paramId)
 {
     const auto ref = findParameter(track, paramId);
@@ -677,27 +721,31 @@ bool AutomationController::convertRegionToTrack(te::Clip& clip, te::Track& track
     if (points.empty())
         return false;
 
-    const double clipStart = beatForPosition(edit, te::EditPosition(clip.getPosition().getStart()));
+    const double clipStart = clip.getStartBeat().inBeats();
+    const double clipEnd = clipStart + clip.getLengthInBeats().inBeats();
     auto& curve = ref.parameter->getCurve();
     auto& um = undoManager();
     um.beginNewTransaction("Convert Region Automation to Track");
 
-    for (const auto& point : points) {
-        const auto position = positionForBeat(curve, edit, std::max(0.0, clipStart + point.beat));
-        curve.addPoint(position, parameterValueFor(*ref.parameter, point.value), point.curve,
-                       &um);
+    // The region overrides the track inside the clip, so user points there are
+    // replaced by the converted region points instead of being mixed with them.
+    for (int i = curve.getNumPoints(); --i >= 0;) {
+        const double beat = beatForPosition(edit, curve.getPointPosition(i));
+
+        if (beat > clipStart + kRegionEpsilon && beat < clipEnd - kRegionEpsilon)
+            curve.removePoint(i, &um);
     }
 
-    // The region node is the source of the conversion; drop it so the moved
-    // points are not applied twice through the projection.
-    auto root = clip.state.getChildWithName(kRegionAutomationNode);
-    auto node = root.getChildWithProperty(kRegionIdProperty, effectiveId);
+    for (const auto& point : points) {
+        const auto position = positionForBeat(curve, edit, std::max(0.0, clipStart + point.beat));
+        curve.addPoint(position, parameterValueFor(*ref.parameter, point.value), point.curve, &um);
+    }
 
-    if (node.isValid())
-        root.removeChild(node, &um);
+    // The modifier was the source of the conversion, so it goes in the same step.
+    if (auto modifier = findRegionModifier(clip, *ref.parameter); modifier != nullptr)
+        modifier->remove();
 
     ref.parameter->curveHasChanged();
-    syncRegionProjection(track);
     return true;
 }
 
@@ -708,13 +756,18 @@ bool AutomationController::convertTrackToRegion(te::Clip& clip, te::Track& track
     if (ref.parameter == nullptr)
         return false;
 
+    // Check the clip can hold curves before touching the track, so a failure
+    // cannot leave the points removed from the track but not written to the clip.
+    if (clip.getAutomationCurveList(true) == nullptr)
+        return false;
+
     const auto effectiveId = ref.parameter->paramID;
     const double clipStart = beatForPosition(edit, te::EditPosition(clip.getPosition().getStart()));
     const double clipEnd = beatForPosition(edit, te::EditPosition(clip.getPosition().getEnd()));
     std::vector<RegionPoint> points;
 
     for (const auto& point : getPoints(*ref.parameter)) {
-        if (point.beat + 1.0e-6 < clipStart || point.beat - 1.0e-6 > clipEnd)
+        if (point.beat + kRegionEpsilon < clipStart || point.beat - kRegionEpsilon > clipEnd)
             continue;
 
         RegionPoint region;
@@ -732,224 +785,101 @@ bool AutomationController::convertTrackToRegion(te::Clip& clip, te::Track& track
     auto& curve = ref.parameter->getCurve();
 
     for (int i = curve.getNumPoints(); --i >= 0;) {
-        if (isRegionProjectionPoint(curve, i))
-            continue;
-
         const double beat = beatForPosition(edit, curve.getPointPosition(i));
 
-        if (beat + 1.0e-6 >= clipStart && beat - 1.0e-6 <= clipEnd)
+        if (beat + kRegionEpsilon >= clipStart && beat - kRegionEpsilon <= clipEnd)
             curve.removePoint(i, &um);
     }
 
     ref.parameter->curveHasChanged();
-
-    if (! writeRegionPoints(clip, effectiveId, points, &um))
-        return false;
-
-    syncRegionProjection(track);
-    return true;
+    return writeRegionPoints(clip, effectiveId, points);
 }
 
-bool AutomationController::isRegionProjectionPoint(const te::AutomationCurve& curve, int index)
+int AutomationController::migrateLegacyRegionAutomation(te::Edit& editToUse)
 {
-    if (index < 0 || index >= curve.state.getNumChildren())
-        return false;
+    auto& um = editToUse.getUndoManager();
+    int changed = 0;
 
-    return curve.state.getChild(index).hasProperty(kRegionProjectionProperty);
-}
-
-void AutomationController::syncRegionProjection(te::Track& track)
-{
-    auto* clipOwner = dynamic_cast<te::ClipOwner*>(&track);
-
-    if (clipOwner == nullptr)
-        return;
-
-    for (const auto& ref : collectParameters(track)) {
-        if (ref.parameter == nullptr)
-            continue;
-
-        auto& curve = ref.parameter->getCurve();
-        bool changed = false;
-
-        for (int i = curve.state.getNumChildren(); --i >= 0;)
-            if (curve.state.getChild(i).hasProperty(kRegionProjectionProperty)) {
-                curve.state.removeChild(i, nullptr);
-                changed = true;
-            }
-
-        struct DesiredPoint {
-            double beat = 0.0;
-            float value = 0.0f;
-        };
-
-        std::vector<DesiredPoint> desired;
-
-        for (auto* clip : clipOwner->getClips()) {
-            if (clip == nullptr)
-                continue;
-
-            const auto points = getRegionPoints(*clip, ref.parameter->paramID);
-
-            if (points.empty())
-                continue;
-
-            const double clipStart = beatForPosition(
-                track.edit, te::EditPosition(clip->getPosition().getStart()));
-            const double clipEnd = beatForPosition(
-                track.edit, te::EditPosition(clip->getPosition().getEnd()));
-
-            if (points.front().beat > 1.0e-6)
-                desired.push_back({ clipStart, points.front().value });
-
-            for (const auto& point : points)
-                desired.push_back({ std::max(0.0, clipStart + point.beat), point.value });
-
-            // Release back to the user curve when the clip ends so a region
-            // never leaks its last value across the rest of the track.
-            const auto releasePosition = positionForBeat(curve, track.edit, clipEnd);
-            desired.push_back({ clipEnd,
-                                normalizedFor(*ref.parameter,
-                                              curve.getValueAt(
-                                                  releasePosition,
-                                                  ref.parameter->getCurrentValue())) });
-        }
-
-        if (desired.empty())
-            continue;
-
-        std::stable_sort(desired.begin(), desired.end(),
-                         [](const DesiredPoint& a, const DesiredPoint& b) {
-                             return a.beat < b.beat;
-                         });
-
-        std::vector<DesiredPoint> deduped;
-
-        for (const auto& point : desired) {
-            if (! deduped.empty() && std::abs(deduped.back().beat - point.beat) <= 1.0e-6)
-                deduped.back().value = point.value;
-            else
-                deduped.push_back(point);
-        }
-
-        for (const auto& point : deduped) {
-            const auto position = positionForBeat(curve, track.edit, point.beat);
-            const int index = curve.addPoint(
-                position, parameterValueFor(*ref.parameter, point.value), 0.0f, nullptr);
-
-            if (index >= 0) {
-                curve.state.getChild(index).setProperty(kRegionProjectionProperty, 1, nullptr);
-                changed = true;
-            }
-        }
-
-        if (changed)
-            ref.parameter->curveHasChanged();
-    }
-}
-
-void AutomationController::syncAllRegionProjection(te::Edit& editToUse)
-{
-    for (auto* track : te::getAudioTracks(editToUse))
-        if (track != nullptr)
-            syncRegionProjection(*track);
-}
-
-void AutomationController::clearRegionProjection(te::Edit& editToUse)
-{
-    for (auto* track : te::getAudioTracks(editToUse)) {
+    for (auto* track : te::getAllTracks(editToUse)) {
         if (track == nullptr)
             continue;
 
+        // Older builds kept clip-local points in a KANTUS_REGION_AUTOMATION child
+        // with beats relative to the clip start and normalized values. Move each
+        // parameter's points onto the clip's own automation curve.
+        if (auto* clipOwner = dynamic_cast<te::ClipOwner*>(track)) {
+            for (auto* clip : clipOwner->getClips()) {
+                if (clip == nullptr)
+                    continue;
+
+                auto root = clip->state.getChildWithName(kRegionAutomationNode);
+
+                if (! root.isValid())
+                    continue;
+
+                for (int paramIndex = root.getNumChildren(); --paramIndex >= 0;) {
+                    auto legacyParam = root.getChild(paramIndex);
+
+                    if (! legacyParam.hasType(kRegionParamNode))
+                        continue;
+
+                    const auto paramId = legacyParam.getProperty(kRegionIdProperty).toString();
+
+                    // A parameter this track no longer has is kept rather than dropped.
+                    if (resolveRegionParameter(*clip, paramId) == nullptr)
+                        continue;
+
+                    std::vector<RegionPoint> points;
+
+                    for (const auto& child : legacyParam) {
+                        if (! child.hasType(kRegionPointNode))
+                            continue;
+
+                        RegionPoint point;
+                        point.beat = static_cast<double>(child.getProperty(kRegionBeatProperty, 0.0));
+                        point.value = static_cast<float>(child.getProperty(kRegionValueProperty, 0.0));
+                        point.curve = static_cast<float>(child.getProperty(kRegionCurveProperty, 0.0));
+                        points.push_back(point);
+                    }
+
+                    if (! writeRegionPoints(*clip, paramId, points))
+                        continue;
+
+                    root.removeChild(legacyParam, &um);
+                    ++changed;
+                }
+
+                if (root.getNumChildren() == 0)
+                    clip->state.removeChild(root, &um);
+            }
+        }
+
+        // Earlier builds also projected clip points into track curves, marking each
+        // copy with a property. Those marked points are stale, so drop them.
         for (const auto& ref : collectParameters(*track)) {
             if (ref.parameter == nullptr)
                 continue;
 
             auto& curve = ref.parameter->getCurve();
-            bool changed = false;
+            bool removed = false;
 
-            for (int i = curve.state.getNumChildren(); --i >= 0;)
-                if (curve.state.getChild(i).hasProperty(kRegionProjectionProperty)) {
-                    curve.state.removeChild(i, nullptr);
-                    changed = true;
+            for (int i = curve.getNumPoints(); --i >= 0;) {
+                if (i < curve.state.getNumChildren()
+                    && curve.state.getChild(i).hasProperty(kLegacyProjectionProperty)) {
+                    curve.removePoint(i, &um);
+                    ++changed;
+                    removed = true;
                 }
+            }
 
-            if (changed)
+            if (removed)
                 ref.parameter->curveHasChanged();
         }
     }
-}
 
-bool AutomationController::partitionRegionAutomationOnSplit(te::Clip& left, te::Clip& right, te::Edit& editToUse)
-{
-    auto& um = editToUse.getUndoManager();
-    const double leftStart = beatForPosition(editToUse, te::EditPosition(left.getPosition().getStart()));
-    const double rightStart = beatForPosition(editToUse, te::EditPosition(right.getPosition().getStart()));
-    const double splitOffset = std::max(0.0, rightStart - leftStart);
-    auto leftRoot = left.state.getChildWithName(kRegionAutomationNode);
-
-    if (! leftRoot.isValid())
-        return false;
-
-    auto rightRoot = right.state.getChildWithName(kRegionAutomationNode);
-
-    if (! rightRoot.isValid()) {
-        rightRoot = juce::ValueTree(kRegionAutomationNode);
-        right.state.addChild(rightRoot, -1, &um);
-    }
-
-    bool changed = false;
-
-    for (int paramIndex = leftRoot.getNumChildren(); --paramIndex >= 0;) {
-        auto leftParam = leftRoot.getChild(paramIndex);
-
-        if (! leftParam.hasType(kRegionParamNode))
-            continue;
-
-        const auto paramId = leftParam.getProperty(kRegionIdProperty).toString();
-        auto rightParam = rightRoot.getChildWithProperty(kRegionIdProperty, paramId);
-
-        if (! rightParam.isValid()) {
-            rightParam = juce::ValueTree(kRegionParamNode);
-            rightParam.setProperty(kRegionIdProperty, paramId, nullptr);
-            rightRoot.addChild(rightParam, -1, &um);
-        } else {
-            rightParam.removeAllChildren(&um);
-        }
-
-        for (int pointIndex = leftParam.getNumChildren(); --pointIndex >= 0;) {
-            auto point = leftParam.getChild(pointIndex);
-            const double beat = static_cast<double>(point.getProperty(kRegionBeatProperty, 0.0));
-
-            if (beat + 1.0e-6 < splitOffset)
-                continue;
-
-            auto moved = point.createCopy();
-            moved.setProperty(kRegionBeatProperty, std::max(0.0, beat - splitOffset), nullptr);
-            leftParam.removeChild(pointIndex, &um);
-            rightParam.addChild(moved, -1, &um);
-            changed = true;
-        }
-
-        std::vector<std::pair<double, juce::ValueTree>> ordered;
-
-        for (const auto& child : rightParam) {
-            const double beat = static_cast<double>(child.getProperty(kRegionBeatProperty, 0.0));
-            ordered.emplace_back(beat, child.createCopy());
-        }
-
-        std::sort(ordered.begin(), ordered.end(),
-                  [](const auto& a, const auto& b) { return a.first < b.first; });
-        rightParam.removeAllChildren(&um);
-
-        for (auto& entry : ordered)
-            rightParam.addChild(entry.second, -1, &um);
-    }
-
-    if (auto* leftTrack = left.getTrack())
-        syncRegionProjection(*leftTrack);
-    else if (auto* rightTrack = right.getTrack())
-        syncRegionProjection(*rightTrack);
+    // The edit was just loaded, so the undo history holds only the migration itself.
+    if (changed > 0)
+        um.clearUndoHistory();
 
     return changed;
 }
