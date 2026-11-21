@@ -363,18 +363,12 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
     }
 
     // 11. One render at a time; the job reports progress and the final path.
+    // Use a fresh session: the render does not depend on the accumulated suite
+    // edit, and a clean graph keeps this check off the main session's timeline.
     {
-        if (findTrackById(edit, midiTrackId) == nullptr)
-        {
-            auto args = makeObject();
-            setProp(args, "name", "Cmd Render Track");
-            setProp(args, "kind", "midi");
-            const auto created = service.execute("track.create", args, "self-render-track");
-            midiTrackId = property(created.readback, "trackId").toString();
-
-            if (midiTrackId.isNotEmpty())
-                createdTrackIds.add(midiTrackId);
-        }
+        AudioSession renderSession(false);
+        auto& renderController = renderSession.getProjectController();
+        CommandService renderService(renderSession);
 
         const auto renderFolder = tempDir.getChildFile("Render");
         const auto firstPath = renderFolder.getChildFile("tiny-1.wav");
@@ -385,7 +379,7 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         const double waitDeadline = juce::Time::getMillisecondCounterHiRes() + 60000.0;
         auto* mm = juce::MessageManager::getInstance();
 
-        while (session.getProjectController().isExportRunning()
+        while (renderController.isExportRunning()
                && juce::Time::getMillisecondCounterHiRes() < waitDeadline)
             mm->runDispatchLoopUntil(20);
 
@@ -400,8 +394,8 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
             return args;
         };
 
-        const auto first = service.execute("render.export", makeRenderArgs(firstPath), "self-render-1");
-        const auto second = service.execute("render.export", makeRenderArgs(secondPath), "self-render-2");
+        const auto first = renderService.execute("render.export", makeRenderArgs(firstPath), "self-render-1");
+        const auto second = renderService.execute("render.export", makeRenderArgs(secondPath), "self-render-2");
 
         const bool busyRejected = first.status == "applied"
                                   && second.status == "rejected"
@@ -419,7 +413,7 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
             auto statusArgs = makeObject();
             setProp(statusArgs, "jobId", jobId);
 
-            const auto status = service.execute("render.status", statusArgs);
+            const auto status = renderService.execute("render.status", statusArgs);
             finalState = property(status.readback, "state").toString();
             finalError = property(status.readback, "error").toString();
 
@@ -452,7 +446,7 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
                                                        : -1)
                                     + " exportRunning="
                                     + juce::String(static_cast<int>(
-                                          session.getProjectController().isExportRunning()))),
+                                          renderController.isExportRunning()))),
               renderOk);
     }
 
