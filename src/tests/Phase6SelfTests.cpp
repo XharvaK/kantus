@@ -98,6 +98,28 @@ te::MidiClip* createMidiClip(te::Edit& edit,
     return clip.get();
 }
 
+bool addNoteToClip(CommandService& service,
+                   te::MidiClip& clip,
+                   int pitch,
+                   double startBeat,
+                   double lengthBeats,
+                   int velocity)
+{
+    auto note = makeObject();
+    setProp(note, "pitch", pitch);
+    setProp(note, "startBeat", startBeat);
+    setProp(note, "lengthBeats", lengthBeats);
+    setProp(note, "velocity", velocity);
+
+    juce::Array<juce::var> notes;
+    notes.add(note);
+
+    auto args = makeObject();
+    setProp(args, "clipId", clip.itemID.toString());
+    setProp(args, "notes", juce::var(notes));
+    return service.execute("midi.addNotes", args).status == "applied_verified";
+}
+
 } // namespace
 
 void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
@@ -361,6 +383,83 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase6_6B_DragModesNoOverlapXFadeShuffle",
               overlapOk && noOverlapOk && xFadeOk && shuffleLeftOk && shuffleRightOk);
         check("Phase6_6B_ExpandedSnapDivisionsAndRelativePersistence", snapOk && commandOk);
+    }
+
+    // 6C. Alias clips share notes and detach cleanly; rolling capture recovers
+    // the last MIDI and audio take.
+    {
+        bool aliasOk = false;
+        bool detachOk = false;
+        bool midiCaptureOk = false;
+        bool audioCaptureOk = false;
+
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Alias"))) {
+            auto* source = createMidiClip(edit, *track, 0.0, 4.0);
+
+            if (source != nullptr) {
+                addNoteToClip(service, *source, 60, 0.0, 1.0, 100);
+
+                auto aliasArgs = makeObject();
+                setProp(aliasArgs, "clipId", source->itemID.toString());
+                const auto aliasResult = service.execute("clip.createAlias", aliasArgs);
+                auto* alias = dynamic_cast<te::MidiClip*>(te::findClipForID(
+                    edit, te::EditItemID::fromString(
+                              property(aliasResult.readback, "aliasClipId").toString())));
+
+                if (alias != nullptr) {
+                    addNoteToClip(service, *source, 64, 1.0, 1.0, 100);
+                    aliasOk = aliasResult.status == "applied_verified"
+                              && source->getSequence().getNumNotes() == 2
+                              && alias->getSequence().getNumNotes() == 2
+                              && ProjectController::isAliasClip(*alias);
+
+                    auto convertArgs = makeObject();
+                    setProp(convertArgs, "clipId", alias->itemID.toString());
+                    const auto converted = service.execute("clip.convertAliasToReal", convertArgs);
+                    addNoteToClip(service, *source, 67, 2.0, 1.0, 100);
+                    detachOk = converted.status == "applied_verified"
+                               && ! ProjectController::isAliasClip(*alias)
+                               && alias->getSequence().getNumNotes() == 2;
+                }
+            }
+        }
+
+        // Rolling MIDI capture: a note-on and note-off inside the last minute.
+        if (auto* track = controller.addMidiTrack(uniqueName("Phase6 Retro MIDI"))) {
+            session.clearRetrospectiveCapture();
+            session.pushRetrospectiveMidiForTest(72, 110, true, 1.0);
+            session.pushRetrospectiveMidiForTest(72, 0, false, 0.5);
+            edit.getTransport().setPosition(
+                edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0)));
+
+            const int before = track->getClips().size();
+            auto captureArgs = makeObject();
+            setProp(captureArgs, "trackId", track->itemID.toString());
+            const auto captured = service.execute("record.captureLastTake", captureArgs);
+            auto* clip = track->getClips().isEmpty() ? nullptr : track->getClips().getLast();
+            midiCaptureOk = captured.status == "applied_verified"
+                            && track->getClips().size() == before + 1
+                            && clip != nullptr
+                            && dynamic_cast<te::MidiClip*>(clip) != nullptr
+                            && dynamic_cast<te::MidiClip*>(clip)->getSequence().getNumNotes() == 1;
+        }
+
+        // Rolling audio capture: a short burst inside the last minute.
+        if (auto* track = controller.addAudioTrack(uniqueName("Phase6 Retro Audio"))) {
+            session.clearRetrospectiveCapture();
+            session.pushRetrospectiveAudioForTest(4800, 0.2f);
+
+            const int before = track->getClips().size();
+            auto captureArgs = makeObject();
+            setProp(captureArgs, "trackId", track->itemID.toString());
+            const auto captured = service.execute("record.captureLastTake", captureArgs);
+            audioCaptureOk = captured.status == "applied_verified"
+                             && track->getClips().size() == before + 1
+                             && property(captured.readback, "kind").toString() == "audio";
+        }
+
+        check("Phase6_6C_AliasClipsPropagateEditsAndConvertToReal", aliasOk && detachOk);
+        check("Phase6_6C_RetroactiveMidiAndAudioCapture", midiCaptureOk && audioCaptureOk);
     }
 }
 

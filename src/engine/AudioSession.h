@@ -238,6 +238,29 @@ public:
     /** Headless hook: pushes one synthetic input block while playback rolls. */
     void pushQuickPunchBlockForTest(int numSamples, float value);
 
+    //==============================================================================
+    // Rolling retrospective capture (last 60 seconds, audio and MIDI)
+
+    struct RetrospectiveMidiEvent {
+        double seconds = 0.0;
+        int pitch = 60;
+        int velocity = 100;
+        bool noteOn = true;
+    };
+
+    /** Feeds one live input block into the rolling capture ring. */
+    void appendRetrospectiveAudioBlock(const float* const* channels, int numChannels, int numSamples);
+    void appendRetrospectiveMidi(const juce::MidiMessage& message);
+
+    /** Copies the retained audio, newest last. Returns the retained duration. */
+    bool captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut);
+    std::vector<RetrospectiveMidiEvent> captureRetrospectiveMidi(double maxSeconds = 60.0);
+    void clearRetrospectiveCapture();
+
+    /** Headless hooks for the record.captureLastTake checks. */
+    void pushRetrospectiveAudioForTest(int numSamples, float value);
+    void pushRetrospectiveMidiForTest(int pitch, int velocity, bool noteOn, double secondsAgo);
+
 private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
@@ -304,6 +327,16 @@ private:
     double quickPunchCaptureStartBeat = 0.0;
     double quickPunchPunchInBeat = 0.0;
     juce::int64 quickPunchCapturedSamples = 0;
+
+    // Rolling 60 second retrospective capture.
+    void prepareRetrospectiveRing();
+    void writeRetrospectiveBlock(const float* const* channels, int numChannels, int numSamples);
+    mutable juce::SpinLock retrospectiveLock;
+    std::array<std::vector<float>, 2> retrospectiveRing;
+    juce::int64 retrospectiveWriteIndex = 0;
+    juce::int64 retrospectiveTotalSamples = 0;
+    std::vector<RetrospectiveMidiEvent> retrospectiveMidi;
+    double retrospectiveSampleRate = 48000.0;
     double manualCountInTargetBeat = 0.0;
     double manualCountInStartBeat = 0.0;
     int recordTargetTrackIndex = -1;

@@ -124,16 +124,16 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 "Runtime transport control: play, stop, playhead, cycle and punch settings.",
                                 { "transport.play", "transport.stop", "transport.setPosition",
                                   "cycle.set", "cycle.toggle", "punch.get",
-                                  "punch.setAllowQuickPunchIn" }));
+                                  "punch.setAllowQuickPunchIn", "record.captureLastTake" }));
 
         list.push_back(makeTool("kantus.track", "Tracks",
                                 "Create, rename or delete a track.",
                                 { "track.create", "track.rename", "track.delete" }));
 
         list.push_back(makeTool("kantus.clip", "Clips",
-                                "Create, move, split, trim or delete MIDI and audio clips.",
+                                "Create, move, split, trim or delete MIDI and audio clips, create alias clips and convert them to real copies.",
                                 { "clip.createMidi", "clip.createAudio", "clip.move", "clip.split",
-                                  "clip.trim", "clip.delete" }));
+                                  "clip.trim", "clip.delete", "clip.createAlias", "clip.convertAliasToReal" }));
 
         list.push_back(makeTool("kantus.region", "Regions",
                                 "Read and edit region parameters.",

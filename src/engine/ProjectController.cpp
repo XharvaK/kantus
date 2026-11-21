@@ -30,6 +30,7 @@ const juce::Identifier ProjectController::kFolderIdProp { "id" };
 const juce::Identifier ProjectController::kFolderKindProp { "kind" };
 const juce::Identifier ProjectController::kActiveTakeProp { "activeTakeIndex" };
 const juce::Identifier ProjectController::kTakesListNode { "TAKES" };
+const juce::Identifier ProjectController::kAliasGroupProp { "kantusAliasGroupId" };
 const juce::Identifier ProjectController::kTakeItemNode { "TAKE" };
 const juce::Identifier ProjectController::kCompListNode { "COMP_SEGMENTS" };
 const juce::Identifier ProjectController::kCompSegmentNode { "SEGMENT" };
@@ -116,6 +117,20 @@ void syncParamFromCachedValue(const te::AutomatableParameter::Ptr& param,
     param->detachFromCurrentValue();
     param->setParameter(target, juce::dontSendNotification);
     param->attachToCurrentValue(cached);
+}
+
+void copyClipNotes(const te::MidiClip& source, te::MidiClip& target, juce::UndoManager* um)
+{
+    auto& sequence = target.getSequence();
+    sequence.removeAllNotes(um);
+
+    for (auto* note : source.getSequence().getNotes()) {
+        if (note == nullptr)
+            continue;
+
+        sequence.addNote(note->getNoteNumber(), note->getStartBeat(), note->getLengthBeats(),
+                         note->getVelocity(), note->getColour(), um);
+    }
 }
 
 
@@ -4035,6 +4050,79 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
     }
 
     return true;
+}
+
+bool ProjectController::isAliasClip(const te::Clip& clip)
+{
+    return clip.state.hasProperty(kAliasGroupProp);
+}
+
+te::MidiClip* ProjectController::createAliasClip(te::MidiClip& source, double startBeat)
+{
+    if (edit == nullptr)
+        return nullptr;
+
+    auto* track = source.getAudioTrack();
+
+    if (track == nullptr)
+        return nullptr;
+
+    auto& um = edit->getUndoManager();
+    undo::beginTransaction(*edit, "Create Alias Clip");
+
+    auto groupId = source.state.getProperty(kAliasGroupProp).toString();
+
+    if (groupId.isEmpty()) {
+        groupId = source.itemID.toString();
+        source.state.setProperty(kAliasGroupProp, groupId, &um);
+    }
+
+    const auto start = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, startBeat)));
+    const auto end = start + source.getPosition().getLength();
+    auto alias = track->insertMIDIClip(source.getName() + " Alias", { start, end }, nullptr);
+
+    if (alias == nullptr)
+        return nullptr;
+
+    copyClipNotes(source, *alias, &um);
+    alias->state.setProperty(kAliasGroupProp, groupId, &um);
+    return alias.get();
+}
+
+bool ProjectController::convertAliasToReal(te::MidiClip& clip)
+{
+    if (edit == nullptr || ! isAliasClip(clip))
+        return false;
+
+    undo::beginTransaction(*edit, "Convert Alias to Real Copy");
+    clip.state.removeProperty(kAliasGroupProp, &edit->getUndoManager());
+    return true;
+}
+
+void ProjectController::syncAliasGroup(te::MidiClip& source, juce::UndoManager* um)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto groupId = source.state.getProperty(kAliasGroupProp).toString();
+
+    if (groupId.isEmpty())
+        return;
+
+    for (auto* track : te::getAudioTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* clip : track->getClips()) {
+            auto* midi = dynamic_cast<te::MidiClip*>(clip);
+
+            if (midi == nullptr || midi == &source)
+                continue;
+
+            if (midi->state.getProperty(kAliasGroupProp).toString() == groupId)
+                copyClipNotes(source, *midi, um);
+        }
+    }
 }
 
 } // namespace kantus

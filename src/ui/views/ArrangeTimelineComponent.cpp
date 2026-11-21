@@ -3002,8 +3002,12 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     menu.addItem(8, "Mute/Unmute Region (Ctrl+M)", true, isMuted);
     menu.addItem(9, "Join Selected MIDI Regions (Ctrl+J)", midiCountOnSameTrack >= 2);
     menu.addItem(10, "Set Cycle to Region (U)");
-    if (isMidi)
+    if (isMidi) {
         menu.addItem(11, "Open in Piano Roll");
+        menu.addItem(13, "Create Alias");
+        if (ProjectController::isAliasClip(clip))
+            menu.addItem(14, "Convert Alias to Real Copy");
+    }
 
     juce::PopupMenu flexMenu;
     flexMenu.addItem(20, "Off", waveClip != nullptr, flexMode == FlexController::Mode::off);
@@ -3048,6 +3052,24 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
                 break;
             }
             case 12: self.deleteSelection(); break;
+            case 13: {
+                if (auto* targetClip = dynamic_cast<te::MidiClip*>(te::findClipForID(*self.edit, cid))) {
+                    self.controller->createAliasClip(*targetClip,
+                                                     targetClip->getStartBeat().inBeats()
+                                                         + targetClip->getLengthInBeats().inBeats());
+                    self.refreshFromEdit();
+                    self.repaint();
+                }
+                break;
+            }
+            case 14: {
+                if (auto* targetClip = dynamic_cast<te::MidiClip*>(te::findClipForID(*self.edit, cid))) {
+                    self.controller->convertAliasToReal(*targetClip);
+                    self.refreshFromEdit();
+                    self.repaint();
+                }
+                break;
+            }
             case 20:
             case 21:
             case 22:
@@ -4620,8 +4642,19 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
         title += middotSep() + "Loop";
     if (muted)
         title += " [Muted]";
+
+    auto titleArea = headerF.toNearestInt().reduced(px(kSpace6), 0);
+
+    if (ProjectController::isAliasClip(clip)) {
+        const int iconSize = px(kSpace12);
+        auto iconArea = titleArea.removeFromRight(iconSize).toFloat().reduced(1.0f);
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.strokePath(makeKantusIconPath(KantusIcon::paperclip, iconArea),
+                     juce::PathStrokeType(static_cast<float>(px(1.4f))));
+    }
+
     g.drawFittedText(title,
-                     headerF.toNearestInt().reduced(px(kSpace6), 0),
+                     titleArea,
                      juce::Justification::centredLeft,
                      1);
 

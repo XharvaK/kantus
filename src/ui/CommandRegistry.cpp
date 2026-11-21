@@ -384,6 +384,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Stop playback or recording, or click again while stopped to return to project start."));
     add(makeCommand("kantus.transport.toggleRecord", "Record", "Record",
                     "Start or stop recording.", { key('R') }));
+    add(makeCommand("kantus.record.captureLastTake", "Capture Last Take", "Record",
+                    "Recover the last 60 seconds of audio or MIDI from the rolling capture buffer.",
+                    { key('R', juce::ModifierKeys::shiftModifier) }));
     add(makeCommand("kantus.transport.toggleCycle", "Cycle", "Record",
                     "Enable or disable the cycle range.", { key('C') }));
     add(makeCommand("kantus.cycle.setRange", "Set Cycle Range", "Record",

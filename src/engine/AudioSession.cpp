@@ -1669,6 +1669,170 @@ void AudioSession::prepareQuickPunchRing()
     quickPunchCaptureActive = false;
 }
 
+void AudioSession::prepareRetrospectiveRing()
+{
+    const auto capacity = static_cast<std::size_t>(retrospectiveSampleRate * 60.0);
+
+    for (auto& ring : retrospectiveRing)
+        ring.assign(capacity, 0.0f);
+
+    retrospectiveWriteIndex = 0;
+    retrospectiveTotalSamples = 0;
+    retrospectiveMidi.clear();
+}
+
+void AudioSession::appendRetrospectiveAudioBlock(const float* const* channels,
+                                                 int numChannels,
+                                                 int numSamples)
+{
+    if (channels == nullptr || numSamples <= 0
+        || ! quickPunchPlaybackActive.load(std::memory_order_relaxed))
+        return;
+
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+
+    if (retrospectiveRing[0].empty())
+        prepareRetrospectiveRing();
+
+    writeRetrospectiveBlock(channels, numChannels, numSamples);
+}
+
+void AudioSession::writeRetrospectiveBlock(const float* const* channels,
+                                           int numChannels,
+                                           int numSamples)
+{
+    if (retrospectiveRing[0].empty() || numSamples <= 0)
+        return;
+
+    const auto capacity = static_cast<juce::int64>(retrospectiveRing[0].size());
+    const int channelCount = juce::jmin(numChannels, 2);
+    const auto writeStart = retrospectiveWriteIndex;
+
+    for (int channel = 0; channel < channelCount; ++channel) {
+        auto& ring = retrospectiveRing[static_cast<std::size_t>(channel)];
+
+        if (channels[channel] == nullptr)
+            continue;
+
+        for (int sample = 0; sample < numSamples; ++sample) {
+            const auto index = (writeStart + sample) % capacity;
+            ring[static_cast<std::size_t>(index)] = channels[channel][sample];
+        }
+    }
+
+    retrospectiveWriteIndex = (retrospectiveWriteIndex + numSamples) % capacity;
+    retrospectiveTotalSamples += numSamples;
+}
+
+void AudioSession::appendRetrospectiveMidi(const juce::MidiMessage& message)
+{
+    if (! quickPunchPlaybackActive.load(std::memory_order_relaxed))
+        return;
+
+    RetrospectiveMidiEvent event;
+    event.seconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+
+    if (message.isNoteOn()) {
+        event.pitch = message.getNoteNumber();
+        event.velocity = message.getVelocity();
+        event.noteOn = true;
+    } else if (message.isNoteOff()) {
+        event.pitch = message.getNoteNumber();
+        event.velocity = message.getVelocity();
+        event.noteOn = false;
+    } else {
+        return;
+    }
+
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+
+    if (retrospectiveMidi.size() >= 10000)
+        retrospectiveMidi.erase(retrospectiveMidi.begin(), retrospectiveMidi.begin() + 2500);
+
+    retrospectiveMidi.push_back(event);
+}
+
+bool AudioSession::captureRetrospectiveAudio(juce::AudioBuffer<float>& out, double& sampleRateOut)
+{
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+
+    if (retrospectiveRing[0].empty() || retrospectiveTotalSamples <= 0)
+        return false;
+
+    const auto capacity = static_cast<juce::int64>(retrospectiveRing[0].size());
+    const auto total = juce::jmin(retrospectiveTotalSamples, capacity);
+
+    if (total <= 0)
+        return false;
+
+    out.setSize(2, static_cast<int>(total));
+    const auto start = (retrospectiveWriteIndex - total + capacity) % capacity;
+
+    for (int channel = 0; channel < 2; ++channel)
+        for (juce::int64 sample = 0; sample < total; ++sample) {
+            const auto index = (start + sample) % capacity;
+            out.setSample(channel, static_cast<int>(sample),
+                          retrospectiveRing[static_cast<std::size_t>(channel)]
+                                           [static_cast<std::size_t>(index)]);
+        }
+
+    sampleRateOut = retrospectiveSampleRate;
+    return true;
+}
+
+std::vector<AudioSession::RetrospectiveMidiEvent>
+AudioSession::captureRetrospectiveMidi(double maxSeconds)
+{
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+    const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+    std::vector<RetrospectiveMidiEvent> events;
+
+    for (const auto& event : retrospectiveMidi)
+        if (now - event.seconds <= maxSeconds)
+            events.push_back(event);
+
+    std::sort(events.begin(), events.end(), [](const RetrospectiveMidiEvent& a,
+                                               const RetrospectiveMidiEvent& b) {
+        return a.seconds < b.seconds;
+    });
+    return events;
+}
+
+void AudioSession::clearRetrospectiveCapture()
+{
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+    prepareRetrospectiveRing();
+}
+
+void AudioSession::pushRetrospectiveAudioForTest(int numSamples, float value)
+{
+    if (numSamples <= 0)
+        return;
+
+    std::vector<float> data(static_cast<std::size_t>(numSamples), value);
+    const float* channels[2] { data.data(), data.data() };
+
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+
+    if (retrospectiveRing[0].empty())
+        prepareRetrospectiveRing();
+
+    writeRetrospectiveBlock(channels, 2, numSamples);
+}
+
+void AudioSession::pushRetrospectiveMidiForTest(int pitch, int velocity, bool noteOn,
+                                                double secondsAgo)
+{
+    RetrospectiveMidiEvent event;
+    event.seconds = juce::Time::getMillisecondCounterHiRes() / 1000.0 - secondsAgo;
+    event.pitch = pitch;
+    event.velocity = velocity;
+    event.noteOn = noteOn;
+
+    const juce::SpinLock::ScopedLockType lock(retrospectiveLock);
+    retrospectiveMidi.push_back(event);
+}
+
 void AudioSession::audioDeviceAboutToStart(juce::AudioIODevice*)
 {
     const juce::SpinLock::ScopedLockType lock(quickPunchLock);
@@ -1698,8 +1862,12 @@ void AudioSession::audioDeviceIOCallbackWithContext(
     }
 
     if (inputChannelData == nullptr
-        || ! quickPunchRollingArmed.load(std::memory_order_acquire)
         || ! quickPunchPlaybackActive.load(std::memory_order_acquire))
+        return;
+
+    appendRetrospectiveAudioBlock(inputChannelData, numInputChannels, numSamples);
+
+    if (! quickPunchRollingArmed.load(std::memory_order_acquire))
         return;
 
     const juce::SpinLock::ScopedLockType lock(quickPunchLock);
@@ -1801,6 +1969,8 @@ void AudioSession::pushQuickPunchBlockForTest(int numSamples, float value)
 
 void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message)
 {
+    appendRetrospectiveMidi(message);
+
     if (message.isNoteOn()) {
         lastMidiNote.store(message.getNoteNumber(), std::memory_order_relaxed);
         lastMidiVelocity.store(message.getVelocity(), std::memory_order_relaxed);

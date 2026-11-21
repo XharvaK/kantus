@@ -7,6 +7,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
+#include "engine/CommandService.h"
 #include "engine/CommentStore.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/LoopbackServer.h"
@@ -1105,6 +1106,12 @@ void MainComponent::setupCommands()
          [this] { session.toggleRecord(selectedTrackIndex); syncFromSession(); },
          {},
          [this] { return session.isRecording(); });
+    bind("kantus.record.captureLastTake",
+         [this] {
+             CommandService service(session);
+             service.execute("record.captureLastTake", juce::var());
+             syncFromSession();
+         });
     bind("kantus.transport.toggleCycle",
          [this] { session.toggleCycle(); syncFromSession(); updateWindowTitle(); },
          {},

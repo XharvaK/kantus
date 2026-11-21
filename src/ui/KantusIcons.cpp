@@ -473,6 +473,22 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             break;
         }
 
+        case KantusIcon::paperclip: {
+            // Two nested rounded loops suggest a clip without text.
+            p.startNewSubPath(pt(0.62f, 0.20f));
+            p.cubicTo(pt(0.78f, 0.20f), pt(0.84f, 0.34f), pt(0.84f, 0.48f));
+            p.cubicTo(pt(0.84f, 0.66f), pt(0.68f, 0.78f), pt(0.50f, 0.78f));
+            p.cubicTo(pt(0.32f, 0.78f), pt(0.18f, 0.66f), pt(0.18f, 0.46f));
+            p.lineTo(pt(0.18f, 0.32f));
+            p.cubicTo(pt(0.18f, 0.22f), pt(0.28f, 0.16f), pt(0.38f, 0.18f));
+            p.cubicTo(pt(0.50f, 0.20f), pt(0.56f, 0.30f), pt(0.56f, 0.42f));
+            p.lineTo(pt(0.56f, 0.58f));
+            p.cubicTo(pt(0.56f, 0.64f), pt(0.50f, 0.68f), pt(0.44f, 0.66f));
+            p.cubicTo(pt(0.38f, 0.64f), pt(0.36f, 0.56f), pt(0.36f, 0.48f));
+            p.lineTo(pt(0.36f, 0.38f));
+            break;
+        }
+
         case KantusIcon::power: {
             // Classic IEC power ring + vertical stem at 12 o'clock
             const float cx = x + w * 0.50f;
@@ -664,10 +680,10 @@ void VectorIconButton::setStrokeOnly(bool shouldStrokeOnly)
     repaint();
 }
 
-void VectorIconButton::setLabelText(const juce::String& text)
+void VectorIconButton::setLabelText(const juce::String& newText)
 {
-    if (labelText != text) {
-        labelText = text;
+    if (labelText != newText) {
+        labelText = newText;
         repaint();
     }
 }
@@ -677,7 +693,7 @@ void VectorIconButton::paintButton(juce::Graphics& g,
                                    bool shouldDrawButtonAsDown)
 {
     const auto& t = laf.theme();
-    const bool isOn = getToggleState();
+    const bool toggled = getToggleState();
     const bool enabled = isEnabled();
 
     const float halfBorder = norma::core::border::width * 0.5f;
@@ -690,7 +706,7 @@ void VectorIconButton::paintButton(juce::Graphics& g,
 
     const auto shape = makeSegmentedPath(bounds, norma::core::radius::sm, segmentPos);
 
-    const std::uint32_t bgToken = isOn
+    const std::uint32_t bgToken = toggled
                                       ? (hasCustomActiveColors ? activeBgToken : t.accent_fill)
                                       : t.surface_raised;
     juce::ColourGradient fill(NormaLookAndFeel::colour(bgToken).brighter(0.06f),
@@ -701,7 +717,7 @@ void VectorIconButton::paintButton(juce::Graphics& g,
     g.fillPath(shape);
 
     if (shouldDrawButtonAsDown) {
-        g.setColour(NormaLookAndFeel::colour(isOn ? bgToken : t.surface_sunken));
+        g.setColour(NormaLookAndFeel::colour(toggled ? bgToken : t.surface_sunken));
         g.fillPath(shape);
     } else if (shouldDrawButtonAsHighlighted) {
         g.setColour(NormaLookAndFeel::colour(t.state_selected));
@@ -723,14 +739,14 @@ void VectorIconButton::paintButton(juce::Graphics& g,
     // Foreground color (icon + optional label)
     const std::uint32_t fgToken = !enabled
                                       ? t.text_disabled
-                                      : (isOn
+                                      : (toggled
                                              ? (hasCustomActiveColors ? activeFgToken : t.accent_onFill)
                                              : ((shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown)
                                                     ? t.text_primary
                                                     : t.text_secondary));
     g.setColour(NormaLookAndFeel::colour(fgToken));
 
-    const KantusIcon activeGlyph = (isOn && hasDistinctActiveIcon) ? activeIcon : icon;
+    const KantusIcon activeGlyph = (toggled && hasDistinctActiveIcon) ? activeIcon : icon;
     const bool renderFilled = strokeOnlyOverride ? !strokeOnlyValue : isKantusIconFilled(activeGlyph);
 
     const float strokeW = std::max(norma::core::border::width,

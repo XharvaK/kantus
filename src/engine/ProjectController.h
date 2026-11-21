@@ -234,6 +234,13 @@ public:
     /** Deletes a clip, closing the gap when shuffle left is active. */
     bool deleteClipByPolicy(te::Clip& clip);
 
+    // Alias clips: MIDI clips that share one note group.
+    static bool isAliasClip(const te::Clip& clip);
+    te::MidiClip* createAliasClip(te::MidiClip& source, double startBeat);
+    bool convertAliasToReal(te::MidiClip& clip);
+    /** Copies the source clip's notes into every other clip in its alias group. */
+    void syncAliasGroup(te::MidiClip& source, juce::UndoManager* um);
+
     bool copyClips(const juce::Array<te::Clip*>& clips);
     bool cutClips(const juce::Array<te::Clip*>& clips);
     bool hasClipClipboard() const noexcept { return !clipClipboard.empty(); }
@@ -321,6 +328,7 @@ private:
     static const juce::Identifier kFolderKindProp;
     static const juce::Identifier kActiveTakeProp;
     static const juce::Identifier kTakesListNode;
+    static const juce::Identifier kAliasGroupProp;
     static const juce::Identifier kTakeItemNode;
     static const juce::Identifier kCompListNode;
     static const juce::Identifier kCompSegmentNode;
