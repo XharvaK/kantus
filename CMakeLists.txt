@@ -214,6 +214,8 @@ target_sources(Kantus
         src/tests/SessionSafetySelfTests.cpp
         src/ui/CommandRegistry.h
         src/ui/CommandRegistry.cpp
+        src/ui/CommandPaletteOverlay.h
+        src/ui/CommandPaletteOverlay.cpp
         src/ui/ControlBarModel.h
         src/ui/ControlBarModel.cpp
         src/ui/KantusKnob.h

@@ -139,7 +139,7 @@ void runControlBarSelfTests(AudioSession& session,
         const juce::StringArray expected { "library", "inspector", "editor", "mixer",
                                            "rewind", "forward", "stop", "play", "record", "cycle",
                                            "countIn", "metronome", "masterVolume",
-                                           "listEditors" };
+                                           "listEditors", "agentPresence" };
         const auto config = Model::Config::defaults();
         bool configMatches = config.lcdMode == Model::LcdMode::beatsAndProject;
         for (const auto& id : expected)

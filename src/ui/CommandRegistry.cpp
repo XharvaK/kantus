@@ -449,6 +449,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Scan installed VST3 instruments and effects in the background."));
 
     // View
+    add(makeCommand("kantus.view.commandPalette", "Command Palette", "View",
+                    "Search and run commands, tracks, markers and plugins.", { ctrlKey('K') }));
     add(makeCommand("kantus.view.toggleLibrary", "Library", "View",
                     "Show or hide the Library browser.", { key('Y') }));
     add(makeCommand("kantus.view.toggleInspector", "Inspector", "View",

@@ -28,6 +28,8 @@ namespace kantus {
 
 class FreezeController;
 class BounceDialog;
+class CommandPaletteOverlay;
+class LoopbackServer;
 class RegionInspectorComponent;
 struct ExportSettings;
 struct ExportOutcome;
@@ -153,6 +155,9 @@ public:
     /** Applies a control bar configuration live and stores it in the project. */
     void setControlBarConfig(const ControlBarModel::Config& config);
 
+    /** The live loopback server this window publishes, or nullptr when offline. */
+    void setLoopbackServer(LoopbackServer* server);
+
     /** KeyListener policy: Space always drives the transport while a button or slider has focus. */
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
 
@@ -178,6 +183,8 @@ private:
     void setupCommands();
     void syncFromSession();
     void updatePaneButtonStates();
+    void updateAgentPill();
+    void showAgentPillMenu();
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
     void rebuildLibraryRows();
@@ -241,6 +248,7 @@ private:
     bool fileDropActive = false;
     BottomTab activeBottomTab = BottomTab::mixer;
     int selectedTrackIndex = 0;
+    LoopbackServer* loopbackServer = nullptr;
     int selectedPatchIndex = 0;
 
     // Cached layout rectangles
@@ -286,6 +294,7 @@ private:
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
+    juce::TextButton agentPillBtn { "No Agent" };
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
 
@@ -307,6 +316,7 @@ private:
     std::unique_ptr<MixerViewComponent> mixerView;
     std::unique_ptr<PianoRollComponent> pianoRollView;
     std::unique_ptr<RightPaneHost> rightPane;
+    std::unique_ptr<CommandPaletteOverlay> commandPalette;
     std::unique_ptr<ChannelEqEditorView> inlineEqOverlayView;
 
     float smoothedInputPeak = 0.0f;

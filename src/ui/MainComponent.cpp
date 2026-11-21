@@ -8,6 +8,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
 #include "engine/LibraryCatalog.h"
+#include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
@@ -20,6 +21,7 @@
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
 #include "ui/ChordEditorWindow.h"
+#include "ui/CommandPaletteOverlay.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
 #include "ui/RegionInspectorComponent.h"
@@ -499,6 +501,26 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     setupSubViews();
     setupCommands();
 
+    commandPalette = std::make_unique<CommandPaletteOverlay>(session, commandRegistry,
+                                                             laf.getAppearance());
+    commandPalette->onTrackChosen = [this](int trackIndex) {
+        selectTrack(trackIndex);
+        if (arrangeView != nullptr)
+            arrangeView->setSelectedTrackIndex(trackIndex);
+    };
+    commandPalette->onPluginChosen = [this](const juce::String& xmlTypeName) {
+        const auto tracks = te::getAudioTracks(session.getEdit());
+
+        if (tracks.isEmpty())
+            return;
+
+        auto* track = tracks[juce::jlimit(0, tracks.size() - 1, selectedTrackIndex)];
+
+        if (track != nullptr)
+            session.getPluginHostManager().insertBuiltInOnTrack(*track, xmlTypeName);
+    };
+    addChildComponent(*commandPalette);
+
     menuModel = std::make_unique<menus::MainMenuModel>(commandRegistry, [this] { refreshAfterCommand(); });
     menuBar.setModel(menuModel.get());
     menuBar.setComponentID("kantus.menuBar");
@@ -533,6 +555,7 @@ MainComponent::~MainComponent()
     settingsWindow.reset();
     settingsPreview.reset();
     inlineEqOverlayView.reset();
+    commandPalette.reset();
     arrangeView.reset();
     inspectorTrackStrip.reset();
     inspectorMasterStrip.reset();
@@ -540,6 +563,64 @@ MainComponent::~MainComponent()
     pianoRollView.reset();
     menuModel.reset();
     setLookAndFeel(nullptr);
+}
+
+void MainComponent::setLoopbackServer(LoopbackServer* server)
+{
+    loopbackServer = server;
+    updateAgentPill();
+}
+
+void MainComponent::updateAgentPill()
+{
+    if (loopbackServer == nullptr)
+    {
+        agentPillBtn.setButtonText("No Agent");
+        agentPillBtn.setEnabled(false);
+        return;
+    }
+
+    agentPillBtn.setEnabled(true);
+    const bool writeGranted = loopbackServer->hasWriteGrant();
+    const bool attached = writeGranted
+                          || loopbackServer->getConnectedClientCount() > 0
+                          || loopbackServer->getLastClientName().isNotEmpty();
+    agentPillBtn.setButtonText(! attached ? "No Agent"
+                                          : (writeGranted ? "Loopback RW" : "Loopback RO"));
+    const auto& theme = laf.theme();
+    agentPillBtn.setColour(juce::TextButton::textColourOffId,
+                           NormaLookAndFeel::colour(attached ? theme.accent_text
+                                                             : theme.text_secondary));
+}
+
+void MainComponent::showAgentPillMenu()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader("Local agent attachment");
+    const bool writeGranted = loopbackServer != nullptr && loopbackServer->hasWriteGrant();
+    menu.addItem(1, "Read-Only", loopbackServer != nullptr, ! writeGranted);
+    menu.addItem(2, "Allow Write", loopbackServer != nullptr, writeGranted);
+    menu.addSeparator();
+    menu.addItem(3, "Revoke & Stop", loopbackServer != nullptr);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&agentPillBtn),
+                       [safeThis](int result) {
+                           if (safeThis == nullptr || result == 0 || safeThis->loopbackServer == nullptr)
+                               return;
+
+                           if (result == 1)
+                               safeThis->loopbackServer->setWriteGrant(false);
+                           else if (result == 2)
+                               safeThis->loopbackServer->setWriteGrant(true);
+                           else if (result == 3) {
+                               safeThis->loopbackServer->setWriteGrant(false);
+                               safeThis->session.stop();
+                               safeThis->session.panicSilence();
+                           }
+
+                           safeThis->updateAgentPill();
+                       });
 }
 
 void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
@@ -1175,6 +1256,14 @@ void MainComponent::setupCommands()
     });
 
     // View
+    bind("kantus.view.commandPalette", [this] {
+        if (commandPalette == nullptr)
+            return;
+
+        commandPalette->rebuildItems();
+        commandPalette->open();
+        resized();
+    });
     bind("kantus.view.toggleLibrary",
          [this] { toggleLibraryPane(); },
          {},
@@ -1447,7 +1536,6 @@ void MainComponent::setupControls()
     configureControlBarToggle(mixerBtn, "Mixer (X)");
     configureControlBarToggle(editorBtn, "Editors: Piano Roll (E)");
     configureControlBarToggle(listEditorsBtn, "List Editors: Event, Marker, Tempo and Signature lists");
-
     libraryBtn.onClick = [this] { toggleLibraryPane(); };
     inspectorBtn.onClick = [this] { toggleInspectorPane(); };
     mixerBtn.onClick = [this] { toggleMixerPane(); };
@@ -1462,6 +1550,13 @@ void MainComponent::setupControls()
     mixerBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     editorBtn.setActiveColors(t.accent_fill, t.accent_onFill);
     listEditorsBtn.setActiveColors(t.accent_fill, t.accent_onFill);
+
+    agentPillBtn.setComponentID("kantus.agentPresence");
+    agentPillBtn.setTooltip("Local agent attachment over the authenticated loopback server");
+    agentPillBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    agentPillBtn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+    agentPillBtn.onClick = [this] { showAgentPillMenu(); };
+    addAndMakeVisible(agentPillBtn);
 
     configureButton(rewindBtn, "Rewind one bar (,)");
     configureButton(forwardBtn, "Forward one bar (.)");
@@ -3234,6 +3329,16 @@ void MainComponent::showRecordSettings()
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
+    if (commandPalette != nullptr && commandPalette->isOpen())
+    {
+        if (key == juce::KeyPress::escapeKey)
+            commandPalette->close();
+
+        // The search field owns the keyboard; printable single keys must not
+        // reach the global command shortcuts (NRM-ACC-012).
+        return false;
+    }
+
     const bool textEditing = dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr;
 
     if (key == juce::KeyPress::escapeKey) {
@@ -3528,6 +3633,7 @@ void MainComponent::resized()
         masterVolumeSlider.setVisible(false);
 
     placeButton(listEditorsBtn, "listEditors");
+    placeButton(agentPillBtn, "agentPresence");
     applyControlBarSegments();
 
     lcdBounds = barLayout.lcdBounds.translated(bar.getX(), bar.getY());
@@ -3702,7 +3808,7 @@ void MainComponent::resized()
              &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
              &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
              &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn,
-             &masterVolumeSlider, &listEditorsBtn })
+             &masterVolumeSlider, &listEditorsBtn, &agentPillBtn })
         btn->setExplicitFocusOrder(focusOrder++);
 
     if (inspectorTrackStrip != nullptr)
@@ -3715,6 +3821,16 @@ void MainComponent::resized()
         mixerView->setExplicitFocusOrder(80);
     if (pianoRollView != nullptr)
         pianoRollView->setExplicitFocusOrder(90);
+
+    if (commandPalette != nullptr)
+    {
+        const int paletteW = juce::jmin(px(560.0f), getWidth() - px(norma::core::space::s32));
+        const int paletteH = juce::jmin(px(420.0f), getHeight() - px(norma::core::space::s48));
+        commandPalette->setBounds((getWidth() - paletteW) / 2,
+                                  juce::jmax(px(norma::core::space::s32), getHeight() / 7),
+                                  paletteW, paletteH);
+        commandPalette->toFront(false);
+    }
 
     installShortcutGuard(*this);
 }
@@ -4147,7 +4263,8 @@ void MainComponent::applyControlBarSegments()
         { "lowLatency", &lowLatencyBtn }, { "countIn", &countInBtn },
         { "metronome", &clickBtn }, { "tuner", &tunerBtn },
         { "masterVolume", &masterVolumeSlider },
-        { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn }
+        { "outputMeter", outputMeter.get() }, { "listEditors", &listEditorsBtn },
+        { "agentPresence", &agentPillBtn }
     };
 
     auto componentFor = [&items](const juce::String& id) -> juce::Component* {
@@ -4708,6 +4825,7 @@ void MainComponent::timerCallback(){
         lastSafetyTickMs = nowMs;
         session.getSessionSafety().runAutosave(nowMs);
         updateWindowTitle();
+        updateAgentPill();
     }
 
     // The Region inspector follows the arrange selection at about 8 Hz, without
@@ -4813,6 +4931,17 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 inlineEqOverlayView = std::make_unique<ChannelEqEditorView>(*eq, laf);
                 addAndMakeVisible(*inlineEqOverlayView);
             }
+        }
+    } else if (mode == "palette") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        if (commandPalette != nullptr) {
+            commandPalette->rebuildItems();
+            commandPalette->open();
+            commandPalette->setQueryForTest({});
         }
     } else if (mode == "library") {
         showLibrary = true;

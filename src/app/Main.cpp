@@ -1156,6 +1156,9 @@ public:
 
         if (! loopbackServer->start())
             loopbackServer.reset();
+
+        if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent()))
+            content->setLoopbackServer(loopbackServer.get());
     }
 
     void shutdown() override

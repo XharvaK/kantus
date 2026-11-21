@@ -439,11 +439,11 @@ void runW0SelfTests(AudioSession& session,
         bool insertBeforeLimiter = false;
 
         if (localEdit != nullptr) {
-            auto safety = host.insertBuiltInOnMaster(*localEdit, ChannelDynamicsPlugin::xmlTypeName);
-            if (safety != nullptr) {
-                PluginHostManager::tagSafetyLimiter(*safety);
+            auto safetyPlugin = host.insertBuiltInOnMaster(*localEdit, ChannelDynamicsPlugin::xmlTypeName);
+            if (safetyPlugin != nullptr) {
+                PluginHostManager::tagSafetyLimiter(*safetyPlugin);
                 auto& master = localEdit->getMasterPluginList();
-                const int safetyIndex = master.getPlugins().indexOf(safety.get());
+                const int safetyIndex = master.getPlugins().indexOf(safetyPlugin.get());
 
                 auto extra = host.insertBuiltInOnMaster(*localEdit, ChannelDynamicsPlugin::xmlTypeName,
                                                        safetyIndex + 1);
@@ -452,7 +452,7 @@ void runW0SelfTests(AudioSession& session,
 
                 insertBeforeLimiter = safetyIndex >= 0 && extra != nullptr
                                       && eqIndex == safetyIndex
-                                      && PluginHostManager::isSafetyLimiter(*safety);
+                                      && PluginHostManager::isSafetyLimiter(*safetyPlugin);
             }
 
             auto legacyEdit = te::Edit::createSingleTrackEdit(session.getEngine());

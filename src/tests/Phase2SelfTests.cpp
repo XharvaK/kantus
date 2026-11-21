@@ -6,6 +6,9 @@
 #include "engine/CommandService.h"
 #include "engine/LoopbackServer.h"
 #include "engine/ProjectController.h"
+#include "ui/CommandPaletteOverlay.h"
+#include "ui/CommandRegistry.h"
+#include "ui/ControlBarModel.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
@@ -1449,6 +1452,116 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase2_2D_CommandLineProxiesToLiveLoopback", proxyOk);
         check("Phase2_2D_McpStdioProxiesToLiveLoopback", mcpOk);
         check("Phase2_2D_OfflineFallbackWorksWhenNoLiveGui", offlineOk);
+    }
+
+    // 2E. Ctrl+K palette fuzzy search, navigation, activation and focus restore.
+    {
+        commands::CommandRegistry registry;
+        int invokedCount = 0;
+
+        auto addCommand = [&registry](const char* id, const char* label, const char* description) {
+            commands::CommandSpec spec;
+            spec.id = id;
+            spec.label = label;
+            spec.category = "Test";
+            spec.description = description;
+            spec.execute = [] {};
+            registry.add(std::move(spec));
+        };
+
+        addCommand("test.paletteOne", "Palette Test One", "First test command");
+        addCommand("test.paletteTwo", "Palette Test Two", "Second test command");
+        addCommand("test.mute", "Mute Selected Track", "Mute or unmute the selected track.");
+        addCommand("test.bounce", "Export WAV...", "Bounce the project to a stereo WAV file.");
+
+        registry.bind("test.paletteOne", [&invokedCount] { ++invokedCount; });
+        registry.bind("test.paletteTwo", [&invokedCount] { ++invokedCount; });
+
+        const auto trackName = uniqueName("Palette Guitar");
+        auto trackArgs = makeObject();
+        setProp(trackArgs, "name", trackName);
+        setProp(trackArgs, "kind", "audio");
+        service.execute("track.create", trackArgs);
+
+        auto markerArgs = makeObject();
+        setProp(markerArgs, "name", "Palette Chorus");
+        setProp(markerArgs, "beat", 6.0);
+        service.execute("marker.add", markerArgs);
+
+        CommandPaletteOverlay palette(session, registry);
+        palette.rebuildItems();
+
+        const auto hasKind = [&palette](const juce::String& query,
+                                        CommandPaletteOverlay::Kind kind,
+                                        const juce::String& labelPart) {
+            palette.setQueryForTest(query);
+
+            for (const auto& item : palette.filteredItems())
+                if (item.kind == kind && item.label.containsIgnoreCase(labelPart))
+                    return true;
+
+            return false;
+        };
+
+        const bool searchOk = hasKind("Bounce", CommandPaletteOverlay::Kind::command, "Export WAV")
+                              && hasKind("Mute Track", CommandPaletteOverlay::Kind::command,
+                                         "Mute Selected Track")
+                              && hasKind("Palette Guitar", CommandPaletteOverlay::Kind::track,
+                                         "Palette Guitar")
+                              && hasKind("Palette Chorus", CommandPaletteOverlay::Kind::marker,
+                                         "Palette Chorus")
+                              && hasKind("Delay", CommandPaletteOverlay::Kind::plugin, "Delay")
+                              && CommandPaletteOverlay::fuzzyScore("bnc", "Bounce") >= 0
+                              && CommandPaletteOverlay::fuzzyScore("zzz", "Bounce") < 0;
+
+        palette.setQueryForTest("Palette Test");
+        const int beforeIndex = palette.getSelectedIndex();
+        palette.moveSelection(1);
+        const int afterIndex = palette.getSelectedIndex();
+        palette.activateSelectedForTest();
+        const bool navigationOk = afterIndex != beforeIndex
+                                  && invokedCount == 1
+                                  && ! palette.isOpen();
+
+        juce::Component focusStub;
+        palette.open();
+        palette.setPreviousFocusForTest(&focusStub);
+        const bool blockedSingleKeys = palette.shouldBlockSingleKeyShortcuts();
+        const auto escape = juce::KeyPress(juce::KeyPress::escapeKey);
+        const bool escapeHandled = palette.keyPressed(escape, nullptr);
+        const bool escapeOk = escapeHandled
+                              && ! palette.isOpen()
+                              && palette.getPreviousFocus() == &focusStub;
+
+        check("Phase2_2E_CommandPaletteFuzzySearchAndInvoke",
+              searchOk && navigationOk && blockedSingleKeys && escapeOk);
+    }
+
+    // 2E. The control bar reserves an agent presence slot at 1440 and still
+    // keeps the LCD centred and the layout fitting at 1024.
+    {
+        const auto config = ControlBarModel::Config::defaults();
+        const auto wide = ControlBarModel::layout(1440, 40, config);
+        const auto narrow = ControlBarModel::layout(1024, 40, config);
+        const auto* wideSlot = wide.find("agentPresence");
+        const auto* narrowSlot = narrow.find("agentPresence");
+
+        const bool lcdNotOverlapped = ! wide.lcdBounds.isEmpty()
+                                      && (wideSlot == nullptr || wideSlot->bounds.isEmpty()
+                                          || ! wide.lcdBounds.intersects(wideSlot->bounds));
+
+        const bool ok = wide.fits
+                        && wide.lcdCentred
+                        && wideSlot != nullptr
+                        && wideSlot->visible
+                        && ! wideSlot->bounds.isEmpty()
+                        && lcdNotOverlapped
+                        && narrow.fits
+                        && narrow.lcdCentred
+                        && (narrowSlot == nullptr || ! narrowSlot->bounds.isEmpty()
+                            || ! narrowSlot->visible);
+
+        check("Phase2_2E_ControlBarAgentPillLayout", ok);
     }
 }
 

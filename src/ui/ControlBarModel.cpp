@@ -70,8 +70,10 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         { "masterVolume", "Master Volume", G::modes, unscaled(s48 * 2.0f), 5, true, true },
         { "outputMeter", "Output Meter", G::modes, unscaled(s48 * 1.8f), 5, false, true },
 
-        // View, right. Logic: List Editors, Note Pad, Project Files. Kantus has List Editors.
+        // View, right. Logic: List Editors, Note Pad, Project Files. Kantus adds
+        // the loopback agent presence pill.
         { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
+        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.0f), 2, true, true },
     };
     return items;
 }
