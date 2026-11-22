@@ -186,8 +186,10 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
 
         if (takes.ok && !lane.isEmpty()) {
             const auto undoBefore = undo::makeHistoryPositionSignature(edit.getUndoManager());
-            const auto start = lane.getCentre();
-            const auto end = start + juce::Point<int>(80, 0);
+            // Drag inside the takes (they are 4 seconds long from bar 1); the lane centre can lie past them.
+            const int laneY = lane.getCentreY();
+            const juce::Point<int> start(juce::roundToInt(view.getBeatXInCanvas(1.0)), laneY);
+            const juce::Point<int> end(juce::roundToInt(view.getBeatXInCanvas(3.0)), laneY);
 
             view.mouseDown(makeMouseEvent(view, start, start));
             view.mouseDrag(makeMouseEvent(view, end, start));
@@ -358,8 +360,14 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
         const int trackIndex = track != nullptr ? te::getAudioTracks(edit).indexOf(track) : -1;
         const auto centre = view.getTrackNameCentreInHeaderForTest(trackIndex);
 
-        report("UX audit parity arrange: A long track name yields a tooltip with the full name",
-               track != nullptr && view.getHeaderTooltipAtForTest(centre) == longName);
+        const auto tooltip = view.getHeaderTooltipAtForTest(centre);
+        const bool tooltipOk = track != nullptr && tooltip == longName;
+        // On failure the name carries what was found, since the runner prints names only.
+        report("UX audit parity arrange: A long track name yields a tooltip with the full name"
+                   + (tooltipOk ? juce::String()
+                                : " [index " + juce::String(trackIndex) + ", point " + centre.toString()
+                                      + ", got \"" + tooltip + "\"]"),
+               tooltipOk);
     }
 
     // 9. A rejected tempo change is reported through onNotice.
