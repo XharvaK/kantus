@@ -179,7 +179,11 @@ juce::String CommandRegistry::shortcutText(const juce::String& id) const
     const auto* spec = find(id);
     if (spec == nullptr || spec->shortcuts.empty())
         return {};
-    return keyPressToText(spec->shortcuts.front());
+
+    juce::StringArray texts;
+    for (const auto& shortcut : spec->shortcuts)
+        texts.add(keyPressToText(shortcut));
+    return texts.joinIntoString(" or ");
 }
 
 juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
@@ -283,9 +287,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Save the current project bundle.", { ctrlKey('S') }));
     add(makeCommand("kantus.file.saveAs", "Save As...", "File",
                     "Save the project under a new name.", { key('S', ctrlShift) }));
-    add(makeCommand("kantus.file.exportWav", "Export WAV...", "File",
+    add(makeCommand("kantus.file.exportWav", "Bounce...", "File",
                     "Bounce the project or cycle range to a stereo WAV file.",
-                    { key('E', ctrlShift) }));
+                    { key('E', ctrlShift), ctrlKey('B') }));
     add(makeCommand("kantus.file.exportMidi", "Export MIDI...", "File",
                     "Export the selected MIDI track, or every MIDI track, as a standard MIDI file."));
     add(makeCommand("kantus.file.clearRecentProjects", "Clear Recent Projects", "File",
@@ -327,7 +331,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the cycle range to the selected regions.", { ctrlKey('U') }));
     add(makeCommand("kantus.edit.quantize", "Quantize", "Edit",
                     "Quantize the selected notes to the current grid.", { key('Q') }));
-    add(makeCommand("kantus.edit.normalizeClip", "Normalize Clip", "Edit",
+    add(makeCommand("kantus.edit.normalizeClip", "Normalize Region", "Edit",
                     "Peak-normalize the first selected audio region to -1 dBTP."));
     add(makeCommand("kantus.take.selectActive", "Select Active Take", "Edit",
                     "Select a specific take inside a take folder. Arguments: trackIndex, folderId, takeIndex."));
@@ -342,7 +346,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.take.toggleExpand", "Toggle Take Folder Disclosure", "Edit",
                     "Expand or collapse take lanes on the active take folder."));
     add(makeCommand("kantus.take.flatten", "Flatten Take Folder", "Edit",
-                    "Flatten the active take folder into permanent clips."));
+                    "Flatten the active take folder into permanent regions."));
 
     // Markers
     add(makeCommand("kantus.marker.add", "Add Marker", "Navigate",
@@ -373,7 +377,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the global Marker lane above the tracks."));
 
     add(makeCommand("kantus.comment.addAtSelection", "Add Note at Selection", "View",
-                    "Open Notes and write a comment anchored to the selected clip or playhead.",
+                    "Open Notes and write a comment anchored to the selected region or playhead.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));
 
     add(makeCommand("kantus.comment.togglePane", "Notes", "View",
@@ -386,8 +390,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a MIDI instrument track to the project."));
     add(makeCommand("kantus.track.newQuickSampler", "New Quick Sampler Track", "Track",
                     "Add a MIDI track with the built-in Quick Sampler."));
-    add(makeCommand("kantus.track.newAuxBus", "New Aux Bus Track", "Track",
-                    "Add an aux bus return track."));
+    add(makeCommand("kantus.track.newAuxBus", "New Aux Channel Strip", "Track",
+                    "Add an aux channel strip that receives a new bus."));
     add(makeCommand("kantus.player.insertDrummer", "Insert Drummer Region", "Track",
                     "Insert a four bar Drummer region at the playhead."));
     add(makeCommand("kantus.player.insertDrummerPerMarker", "Drummer at Markers", "Track",
@@ -395,17 +399,17 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.player.regenerate", "Regenerate Drummer", "Track",
                     "Generate a new performance with the same settings."));
     add(makeCommand("kantus.player.convertToMidi", "Convert Drummer to MIDI", "Track",
-                    "Remove the player block and keep every note."));
+                    "Delete the player block and keep every note."));
     add(makeCommand("kantus.player.editDrummer", "Edit Drummer Region...", "Track",
                     "Open the Drummer controls for the first player region on the selected track."));
     add(makeCommand("kantus.track.chordEditor", "Chord Track...", "Track",
                     "Add, edit and remove the chords that the Drummer and players follow."));
     add(makeCommand("kantus.track.freeze", "Freeze Track", "Track",
-                    "Render the selected track to audio and bypass its plugins."));
+                    "Bounce the selected track to audio and bypass its plugins."));
     add(makeCommand("kantus.track.unfreeze", "Unfreeze Track", "Track",
-                    "Restore the live clips and plugins of the selected track."));
+                    "Restore the live regions and plugins of the selected track."));
     add(makeCommand("kantus.track.cancelFreeze", "Cancel Freeze", "Track",
-                    "Stop the freeze render that is currently running."));
+                    "Stop the freeze bounce that is currently running."));
     add(makeCommand("kantus.track.delete", "Delete Selected Track", "Track",
                     "Delete the selected track and its regions."));
     add(makeCommand("kantus.track.rename", "Rename Track", "Track",
@@ -462,7 +466,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Turn the count-in on (one bar) or off.",
                     { key('K', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));
     add(makeCommand("kantus.record.toggleReplace", "Replace Recording", "Record",
-                    "Toggle replace recording over the overlapped part of a region."));
+                    "Replace: new recordings replace the regions under them."));
     add(makeCommand("kantus.record.setInput", "Set Track Audio Input", "Record",
                     "Assign an input device and channel pair to a track. Arguments: trackIndex, device, channel, stereo."));
     add(makeCommand("kantus.record.setAutoInputMonitoring", "Auto Input Monitoring", "Record",
@@ -470,15 +474,15 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.record.settings", "Record Settings...", "Record",
                     "Open the record settings for overlap policy, replace, count-in and monitoring."));
     add(makeCommand("kantus.punch.toggle", "Autopunch", "Record",
-                    "Enable or disable Autopunch. Punch is independent of cycle."));
-    add(makeCommand("kantus.punch.setRange", "Set Punch Range", "Record",
+                    "Enable or disable Autopunch. Autopunch is independent of cycle."));
+    add(makeCommand("kantus.punch.setRange", "Set Autopunch Range", "Record",
                     "Set the Autopunch in and out beats. Arguments: startBeat, endBeat."));
     add(makeCommand("kantus.punch.setEnabled", "Set Autopunch Enabled", "Record",
                     "Enable or disable Autopunch explicitly. Arguments: enabled."));
-    add(makeCommand("kantus.punch.setAllowQuickPunchIn", "Allow Quick Punch-In", "Record",
+    add(makeCommand("kantus.punch.setAllowQuickPunchIn", "Allow Quick Autopunch", "Record",
                     "Record on the fly during playback and keep the rolling pre-roll."));
-    add(makeCommand("kantus.punch.setLocatorsBySelection", "Set Punch Locators by Selection",
-                    "Record", "Set the Autopunch range from the selected clips or marquee."));
+    add(makeCommand("kantus.punch.setLocatorsBySelection", "Set Autopunch Locators by Selection",
+                    "Record", "Set the Autopunch range from the selected regions or marquee."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
     add(makeCommand("kantus.transport.toggleMetronomeEmphasis", "Metronome Emphasise Bars", "Record",
@@ -508,7 +512,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the BPM of a tempo point by index. Arguments: index, bpm, curve."));
     add(makeCommand("kantus.tempo.move", "Move Tempo Change", "Tempo",
                     "Move a tempo change to a beat. Arguments: index, beat."));
-    add(makeCommand("kantus.tempo.remove", "Remove Tempo Change", "Tempo",
+    add(makeCommand("kantus.tempo.remove", "Delete Tempo Change", "Tempo",
                     "Delete a tempo change by index. Arguments: index."));
     add(makeCommand("kantus.timeSignature.add", "Add Time Signature", "Tempo",
                     "Add or update a time signature at a beat. Arguments: beat, numerator, denominator."));
@@ -516,7 +520,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set a time signature by index. Arguments: index, numerator, denominator."));
     add(makeCommand("kantus.timeSignature.move", "Move Time Signature", "Tempo",
                     "Move a time signature change to a beat. Arguments: index, beat."));
-    add(makeCommand("kantus.timeSignature.remove", "Remove Time Signature", "Tempo",
+    add(makeCommand("kantus.timeSignature.remove", "Delete Time Signature", "Tempo",
                     "Delete a time signature change by index. Arguments: index."));
 
     // Mix
@@ -545,9 +549,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.toggleMixer", "Mixer", "View",
                     "Show or hide the docked Mixer.", { key('X') }));
     add(makeCommand("kantus.view.togglePianoRoll", "Piano Roll", "View",
-                    "Show or hide the docked Piano Roll editor.", { key('E') }));
-    add(makeCommand("kantus.view.toggleLists", "Lists", "View",
-                    "Show or hide the right pane with Event, Marker, Tempo and Signature lists."));
+                    "Show or hide the docked Piano Roll.", { key('E') }));
+    add(makeCommand("kantus.view.toggleLists", "List Editors", "View",
+                    "Show or hide the List Editors pane with Event, Marker, Tempo and Signature lists."));
     add(makeCommand("kantus.view.customizeControlBar", "Customize Control Bar and Display...", "View",
                     "Choose the control bar buttons and the LCD display mode."));
     add(makeCommand("kantus.view.automation", "Automation Lanes", "View",

@@ -54,7 +54,7 @@ juce::StringArray ListEditorModel::columnTitles(Tab tab, EventLevel level)
         case Tab::events:
             if (level == EventLevel::regions)
                 return { "Track", "Region", "Position", "Length" };
-            return { "Position", "Status", "Ch", "Number", "Value", "Length" };
+            return { "Position", "Status", "Channel", "Number", "Value", "Length" };
         case Tab::markers:
             return { "Name", "Position", "Length", "Text" };
         case Tab::tempo:
@@ -123,7 +123,7 @@ juce::Array<int> ListEditorModel::columnWidths(Tab tab, EventLevel level)
         case Tab::events:
             if (level == EventLevel::regions)
                 return { 50, 92, 54, 44 };
-            return { 54, 48, 20, 58, 30, 40 };
+            return { 54, 48, 44, 58, 30, 40 };
         case Tab::markers:
             return { 96, 66, 44, 48 };
         case Tab::tempo:

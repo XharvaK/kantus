@@ -426,6 +426,14 @@ target_sources(Kantus
         src/tests/UxAuditAutomationLaneSelfTests.cpp
         src/tests/UxAuditAppearanceSelfTests.h
         src/tests/UxAuditAppearanceSelfTests.cpp
+        src/tests/UxAuditSafetySelfTests.h
+        src/tests/UxAuditSafetySelfTests.cpp
+        src/tests/UxAuditLabelsArrangeSelfTests.h
+        src/tests/UxAuditLabelsArrangeSelfTests.cpp
+        src/tests/UxAuditLabelsMainSelfTests.h
+        src/tests/UxAuditLabelsMainSelfTests.cpp
+        src/tests/UxAuditLabelsMixerSelfTests.h
+        src/tests/UxAuditLabelsMixerSelfTests.cpp
 )
 
 target_include_directories(Kantus

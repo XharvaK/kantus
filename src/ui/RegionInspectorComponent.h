@@ -47,6 +47,10 @@ public:
     /** Height the card needs at the current look and feel scale. */
     int preferredHeight() const;
 
+    /** Visible row captions (Gain, Transpose, Fade In, Fade Out), for self-tests of the wording. */
+    juce::StringArray getRowCaptionsForTest() const;
+    juce::String getTransposeCaptionTooltipForTest() { return transposeLabel.getTooltip(); }
+
 private:
     void applyThemeColours();
     std::vector<te::Clip*> resolveClips() const;

@@ -444,13 +444,8 @@ void QuickSamplerView::paint(juce::Graphics& g)
     for (const auto& control : paramControls)
         paintParameterCell(g, control);
 
-    auto* p = pluginRef.get();
-    if (p != nullptr && sliceReadoutBounds.getWidth() > 0) {
-        const int detected = p->getDetectedSliceCount();
-        const int active = p->getActiveSliceCount();
-
-        juce::String text = "Slices ";
-        text << juce::String(active) << " / " << juce::String(detected);
+    if (pluginRef.get() != nullptr && sliceReadoutBounds.getWidth() > 0) {
+        const auto text = sliceReadoutText();
 
         g.setFont(laf.makeFont(norma::core::text::meta));
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
@@ -463,6 +458,38 @@ void QuickSamplerView::paint(juce::Graphics& g)
                                norma::core::radius::md,
                                norma::core::focus::width);
     }
+}
+
+juce::String QuickSamplerView::sliceReadoutText() const
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return {};
+
+    return "Slices " + juce::String(p->getActiveSliceCount()) + " of " + juce::String(p->getDetectedSliceCount());
+}
+
+juce::StringArray QuickSamplerView::getVisibleStringsForTests()
+{
+    juce::StringArray out;
+    for (auto* button : { &loadButton, &detectButton }) {
+        out.add(button->getButtonText());
+        out.add(button->getTooltip());
+    }
+    for (auto& button : modeButtons) {
+        out.add(button.getButtonText());
+        out.add(button.getTooltip());
+    }
+    for (auto& button : loopButtons) {
+        out.add(button.getButtonText());
+        out.add(button.getTooltip());
+    }
+    for (auto& control : paramControls) {
+        out.add(control.label);
+        out.add(control.slider.getTooltip());
+    }
+    out.add(sliceReadoutText());
+    return out;
 }
 
 void QuickSamplerView::paintHeader(juce::Graphics& g)

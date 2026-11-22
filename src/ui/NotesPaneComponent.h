@@ -56,7 +56,16 @@ public:
     void setComposerTextForTest(const juce::String& text) { composer.setText(text, true); }
     bool resolveSelected();
     bool reopenSelected();
+    /** Asks the user to confirm, then removes the selected note only when they confirm (no undo for notes).
+        Returns false when no note is selected. */
     bool deleteSelected();
+
+    /** Shows the confirmation for deleteSelected. The default is an async AlertWindow that calls
+        onConfirm only when the user chooses confirmText. Tests replace it so no window opens. */
+    std::function<void(const juce::String& title,
+                       const juce::String& message,
+                       const juce::String& confirmText,
+                       std::function<void()> onConfirm)> confirmAction;
 
     /** Captures the anchor now and focuses the composer, so Shift+C is one gesture. */
     void focusComposerForNewComment();
@@ -86,6 +95,7 @@ private:
     const CommentStore::Comment* selectedComment() const;
     CommentStore::Anchor anchorForNewComment() const;
     void jumpToRow(int row);
+    bool removeComment(const juce::String& id);
     void updateButtonStates();
     void submitComposer();
     void styleButton(juce::TextButton& button, bool primary);

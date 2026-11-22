@@ -39,6 +39,11 @@ public:
     void setPopOutCallback(std::function<void()> cb);
     void setPreviewNoteCallback(std::function<void(int midiNote, int velocity)> cb);
 
+    /** Shortcut text for a command id, such as "kantus.edit.quantize", shown in tooltips. Empty hides the hint. */
+    void setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider);
+    /** Test hook: the caption and tooltip of each toolbar control, in order. */
+    juce::StringArray getVisibleStringsForTests();
+
     // Public MIDI editing commands (also bound to Logic-style shortcuts)
     void copySelection();
     void cutSelection();
@@ -157,6 +162,9 @@ private:
     void updateScrollBars();
     void centerVerticalScrollOnMiddleC();
     void updateVelocityToggleLabel();
+    void refreshShortcutTooltips();
+    juce::String shortcutHint(const juce::String& commandId) const;
+    std::function<juce::String(const juce::String&)> shortcutTextProvider;
     void updateSwingReadout();
 
     // Painting helpers

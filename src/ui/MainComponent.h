@@ -37,6 +37,17 @@ struct ExportSettings;
 struct ExportOutcome;
 struct Screenset;
 
+/** Holds keyboard focus while the Library list is in use, so Up, Down and Return reach the rows. */
+class LibraryListKeyTarget final : public juce::Component {
+public:
+    std::function<bool(const juce::KeyPress&)> onKeyPressed;
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        return onKeyPressed != nullptr && onKeyPressed(key);
+    }
+};
+
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
 class ControlBarOutputMeter final : public juce::Component {
 public:
@@ -124,6 +135,16 @@ public:
         is open or it would not commit on focus loss. */
     bool loseLcdEditFocusForTest();
     int getCurrentScreensetForTest() const noexcept { return currentScreensetIndex; }
+    /** The LCD caption that would be drawn for a field, or empty when the word does not fit. */
+    juce::String getLcdCaptionForTest(const juce::String& fieldId);
+    juce::String getAgentPillTextForTest() { return agentPillBtn.getButtonText(); }
+    /** Runs the Allow Write path: a dialog request when headless, and the grant only for answer 1. */
+    void requestAllowWriteForTest() { requestAllowAgentWrite(); }
+    void answerAllowWriteForTest(int result) { handleAllowWriteAnswer(result); }
+    /** Runs Revoke and Stop, the same path as the agent menu item. */
+    void revokeAgentForTest() { revokeAgentAndStop(); }
+    /** Runs the drag enter path for these files and reports whether the drop hint would show. */
+    bool isFileDropHintForTest(const juce::StringArray& files);
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();
@@ -159,6 +180,12 @@ public:
     NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
     int getVisibleLibraryRowCountForTest() const noexcept;
     void setLibraryCategoryFilterForTest(const juce::String& category);
+    void setLibrarySearchTextForTest(const juce::String& text) { librarySearch.setText(text, true); }
+    bool isClearLibrarySearchShowingForTest() const noexcept { return clearSearchBtn.isVisible(); }
+    int getSelectedLibraryPatchIndexForTest() const noexcept { return selectedPatchIndex; }
+    bool isLibraryPreviewEnabledForTest() const noexcept { return libraryPreviewBtn.isEnabled(); }
+    juce::String getLibraryPreviewTooltipForTest() { return libraryPreviewBtn.getTooltip(); }
+    bool handleLibraryListKeyForTest(const juce::KeyPress& key);
     bool previewLibraryRowForTest(int rowIndex);
     static juce::String countInModeTextForMenuId(int result);
 
@@ -222,6 +249,13 @@ private:
     void setupControls();
     void setupSubViews();
     void setupCommands();
+    void requestAllowAgentWrite();
+    void handleAllowWriteAnswer(int result);
+    void revokeAgentAndStop();
+    juce::String getLibraryPreviewBlockReason() const;
+    void updateLibraryPreviewState();
+    bool handleLibraryListKey(const juce::KeyPress& key);
+    void updateLibraryHover(juce::Point<int> position);
     void applyThemeColours();
     void updateDarkModeListener();
     void darkModeSettingChanged() override;
@@ -309,6 +343,7 @@ private:
     int selectedTrackIndex = 0;
     LoopbackServer* loopbackServer = nullptr;
     int selectedPatchIndex = 0;
+    int hoveredLibraryRow = -1;
 
     // Cached layout rectangles
     juce::Rectangle<int> menuBarBounds;
@@ -348,12 +383,12 @@ private:
     VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
     VectorIconButton tunerBtn { "Tuner", KantusIcon::tuner, laf };
     juce::TextButton replaceBtn { "Replace" };
-    juce::TextButton punchBtn { "Punch" };
+    juce::TextButton punchBtn { "Autopunch" };
     juce::TextButton countInBtn { "1234" };
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
-    juce::TextButton agentPillBtn { "No Agent" };
+    juce::TextButton agentPillBtn { "Agent: Off" };
     juce::TextButton snapshotBtn { "A/B" };
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
@@ -365,10 +400,11 @@ private:
     juce::TextButton libraryPreviewBtn { "Preview" };
     juce::String libraryCategory = "All";
     juce::TextButton clearSearchBtn { "Clear search" };
+    LibraryListKeyTarget libraryKeyTarget;
 
     // Bottom pane header tab buttons
-    juce::TextButton bottomMixerTabBtn { "Mixer (X)" };
-    juce::TextButton bottomEditorTabBtn { "Piano Roll (E)" };
+    juce::TextButton bottomMixerTabBtn { "Mixer" };
+    juce::TextButton bottomEditorTabBtn { "Piano Roll" };
 
     // Real Wave 1 views
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;

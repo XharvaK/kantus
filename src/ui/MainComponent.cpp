@@ -65,6 +65,34 @@ namespace kantus {
 
 namespace {
 
+/** A label with the shortcut its command shows in the registry, for example "Mixer (X)". */
+juce::String labelWithShortcut(const commands::CommandRegistry& registry,
+                               const juce::String& label,
+                               const juce::String& commandId)
+{
+    const auto shortcut = registry.shortcutText(commandId);
+    return shortcut.isEmpty() ? label : label + " (" + shortcut + ")";
+}
+
+/** The caption of a simple LCD field. A caption that does not fit is dropped, never cut to a code. */
+juce::String simpleLcdCaption(const juce::String& fieldId)
+{
+    if (fieldId == "time")
+        return "TIME";
+    if (fieldId == "tempo")
+        return "TEMPO";
+    if (fieldId == "signature")
+        return "SIGNATURE";
+    return {};
+}
+
+juce::String fittedLcdCaption(const juce::String& caption, const juce::Font& font, int width)
+{
+    return juce::GlyphArrangement::getStringWidth(font, caption) > static_cast<float>(width)
+               ? juce::String()
+               : caption;
+}
+
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
@@ -322,7 +350,9 @@ public:
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText("Type to filter. Commands without a key run from the Command Palette (Ctrl+K).",
+        const auto paletteKey = commandRegistry.shortcutText("kantus.view.commandPalette");
+        g.drawText("Type to filter. Commands without a key run from the Command Palette"
+                       + (paletteKey.isEmpty() ? juce::String() : " (" + paletteKey + ")") + ".",
                    hintBounds, juce::Justification::centredLeft);
 
         g.setColour(NormaLookAndFeel::colour(t.line_edge));
@@ -394,7 +424,7 @@ private:
                 juce::StringArray keys;
                 for (const auto& shortcut : spec.shortcuts)
                     keys.add(commands::CommandRegistry::keyPressToText(shortcut));
-                const auto keysText = keys.joinIntoString(", ");
+                const auto keysText = keys.joinIntoString(" or ");
 
                 if (filter.isNotEmpty()
                     && !spec.label.containsIgnoreCase(filter)
@@ -726,9 +756,9 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     appearanceChoice = appearance == Appearance::light ? AppearanceChoice::light : AppearanceChoice::dark;
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
+    setupCommands();
     setupControls();
     setupSubViews();
-    setupCommands();
     applyThemeColours();
 
     commandPalette = std::make_unique<CommandPaletteOverlay>(session, commandRegistry,
@@ -937,7 +967,8 @@ void MainComponent::updateAgentPill()
 {
     if (loopbackServer == nullptr)
     {
-        agentPillBtn.setButtonText("No Agent");
+        agentPillBtn.setButtonText("Agent: Off");
+        agentPillBtn.setTooltip("No agent is connected.");
         agentPillBtn.setEnabled(false);
         return;
     }
@@ -947,8 +978,11 @@ void MainComponent::updateAgentPill()
     const bool attached = writeGranted
                           || loopbackServer->getConnectedClientCount() > 0
                           || loopbackServer->getLastClientName().isNotEmpty();
-    agentPillBtn.setButtonText(! attached ? "No Agent"
-                                          : (writeGranted ? "Loopback RW" : "Loopback RO"));
+    agentPillBtn.setButtonText(! attached ? "Agent: Off"
+                                          : (writeGranted ? "Agent: Read and Write" : "Agent: Read Only"));
+    agentPillBtn.setTooltip(! attached ? "No agent is connected."
+                                       : (writeGranted ? "The connected agent can change this project. Click for agent options."
+                                                       : "The connected agent can read this project only. Click for agent options."));
     const auto& theme = laf.theme();
     agentPillBtn.setColour(juce::TextButton::textColourOffId,
                            NormaLookAndFeel::colour(attached ? theme.accent_text
@@ -960,10 +994,14 @@ void MainComponent::showAgentPillMenu()
     juce::PopupMenu menu;
     menu.addSectionHeader("Local agent attachment");
     const bool writeGranted = loopbackServer != nullptr && loopbackServer->hasWriteGrant();
-    menu.addItem(1, "Read-Only", loopbackServer != nullptr, ! writeGranted);
-    menu.addItem(2, "Allow Write", loopbackServer != nullptr, writeGranted);
+    const bool attached = loopbackServer != nullptr
+                          && (writeGranted
+                              || loopbackServer->getConnectedClientCount() > 0
+                              || loopbackServer->getLastClientName().isNotEmpty());
+    menu.addItem(1, "Read Only", loopbackServer != nullptr, ! writeGranted);
+    menu.addItem(2, "Allow Write", attached && ! writeGranted, writeGranted);
     menu.addSeparator();
-    menu.addItem(3, "Revoke & Stop", loopbackServer != nullptr);
+    menu.addItem(3, "Revoke and Stop", loopbackServer != nullptr);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&agentPillBtn),
@@ -974,15 +1012,61 @@ void MainComponent::showAgentPillMenu()
                            if (result == 1)
                                safeThis->loopbackServer->setWriteGrant(false);
                            else if (result == 2)
-                               safeThis->loopbackServer->setWriteGrant(true);
-                           else if (result == 3) {
-                               safeThis->loopbackServer->setWriteGrant(false);
-                               safeThis->session.stop();
-                               safeThis->session.panicSilence();
-                           }
+                               safeThis->requestAllowAgentWrite();
+                           else if (result == 3)
+                               safeThis->revokeAgentAndStop();
 
                            safeThis->updateAgentPill();
                        });
+}
+
+void MainComponent::requestAllowAgentWrite()
+{
+    if (loopbackServer == nullptr)
+        return;
+
+    // Write access is granted only by the confirmation answer, never by opening the menu.
+    if (headlessDialogMode) {
+        noteDialogRequest("agent.allowWrite");
+        return;
+    }
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+                                     .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                     .withTitle("Allow Write")
+                                     .withMessage("The connected agent will be able to change this project. "
+                                                  "Every change can be undone.")
+                                     .withButton("Allow Write", 1)
+                                     .withButton("Cancel", 0),
+                                 [safeThis](int result) {
+                                     if (safeThis != nullptr)
+                                         safeThis->handleAllowWriteAnswer(result);
+                                 });
+}
+
+void MainComponent::handleAllowWriteAnswer(int result)
+{
+    if (result == 1 && loopbackServer != nullptr)
+        loopbackServer->setWriteGrant(true);
+
+    updateAgentPill();
+}
+
+void MainComponent::revokeAgentAndStop()
+{
+    if (loopbackServer == nullptr)
+        return;
+
+    loopbackServer->setWriteGrant(false);
+    session.stop();
+    session.panicSilence();
+
+    // Stopping the server closes every attached agent. Starting it again listens
+    // read-only, so an agent has to reconnect and still cannot write.
+    loopbackServer->stop();
+    loopbackServer->start();
+    updateAgentPill();
 }
 
 void MainComponent::showSnapshotMenu()
@@ -1041,6 +1125,15 @@ void MainComponent::updateSnapshotPill()
     MixSnapshotController snapshots(session.getEdit());
     const auto active = snapshots.getActiveName();
     snapshotBtn.setButtonText(active.isNotEmpty() ? ("Mix " + active) : "A/B");
+
+    if (active == "A")
+        snapshotBtn.setTooltip("Mix snapshot A is playing. Click to hear B.");
+    else if (active == "B")
+        snapshotBtn.setTooltip("Mix snapshot B is playing. Click to hear A.");
+    else if (active.isNotEmpty())
+        snapshotBtn.setTooltip("Mix snapshot " + active + " is playing. Click for the snapshot list.");
+    else
+        snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
 }
 
 void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
@@ -1428,8 +1521,8 @@ void MainComponent::setupCommands()
     bind("kantus.track.newAuxBus", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         const int bus = session.getProjectController().allocateNextAuxBusNumber();
-        edit.getUndoManager().beginNewTransaction("Add Aux Bus");
-        auto* track = session.getProjectController().addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
+        edit.getUndoManager().beginNewTransaction("New Aux Channel Strip");
+        auto* track = session.getProjectController().addAuxBusTrack("Aux " + juce::String(bus + 1), bus);
         selectNewTrack(track);
         refreshAfterCommand();
     }, [this] {
@@ -1884,7 +1977,7 @@ void MainComponent::setupCommands()
                         juce::MessageBoxOptions()
                             .withIconType(juce::MessageBoxIconType::InfoIcon)
                             .withTitle("Melodyne not found")
-                            .withMessage("Install Melodyne as a VST3, or select an audio clip "
+                            .withMessage("Install Melodyne as a VST3, or select an audio region "
                                          "to open Melodyne's ARA editor.")
                             .withButton("OK", 1),
                         nullptr);
@@ -2234,10 +2327,10 @@ void MainComponent::setupControls()
         configureButton(btn, tooltip);
     };
 
-    configureControlBarToggle(libraryBtn, "Library browser (Y)");
-    configureControlBarToggle(inspectorBtn, "Inspector (I)");
-    configureControlBarToggle(mixerBtn, "Mixer (X)");
-    configureControlBarToggle(editorBtn, "Editors: Piano Roll (E)");
+    configureControlBarToggle(libraryBtn, labelWithShortcut(commandRegistry, "Library browser", "kantus.view.toggleLibrary"));
+    configureControlBarToggle(inspectorBtn, labelWithShortcut(commandRegistry, "Inspector", "kantus.view.toggleInspector"));
+    configureControlBarToggle(mixerBtn, labelWithShortcut(commandRegistry, "Mixer", "kantus.view.toggleMixer"));
+    configureControlBarToggle(editorBtn, labelWithShortcut(commandRegistry, "Piano Roll", "kantus.view.togglePianoRoll"));
     configureControlBarToggle(listEditorsBtn, "List Editors: Event, Marker, Tempo and Signature lists");
     libraryBtn.onClick = [this] { toggleLibraryPane(); };
     inspectorBtn.onClick = [this] { toggleInspectorPane(); };
@@ -2249,26 +2342,26 @@ void MainComponent::setupControls()
     };
 
     agentPillBtn.setComponentID("kantus.agentPresence");
-    agentPillBtn.setTooltip("Local agent attachment over the authenticated loopback server");
+    agentPillBtn.setTooltip("No agent is connected.");
     agentPillBtn.onClick = [this] { showAgentPillMenu(); };
     addAndMakeVisible(agentPillBtn);
 
     snapshotBtn.setComponentID("kantus.mixSnapshots");
-    snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching");
+    snapshotBtn.setTooltip("Mix snapshots: save and A/B two mixes with loudness matching.");
     snapshotBtn.onClick = [this] { showSnapshotMenu(); };
     addChildComponent(snapshotBtn);
 
-    configureButton(rewindBtn, "Rewind one bar (,)");
-    configureButton(forwardBtn, "Forward one bar (.)");
-    configureButton(playBtn, "Play / Stop (Space)");
+    configureButton(rewindBtn, labelWithShortcut(commandRegistry, "Rewind one bar", "kantus.navigate.previousBar"));
+    configureButton(forwardBtn, labelWithShortcut(commandRegistry, "Forward one bar", "kantus.navigate.nextBar"));
+    configureButton(playBtn, labelWithShortcut(commandRegistry, "Play / Stop", "kantus.transport.togglePlay"));
     configureButton(stopBtn, "Stop (click again to return to project start)");
-    configureButton(recordBtn, "Record (R)");
-    configureButton(cycleBtn, "Cycle (C)");
-    configureButton(clickBtn, "Metronome Click (K)");
+    configureButton(recordBtn, labelWithShortcut(commandRegistry, "Record", "kantus.transport.toggleRecord"));
+    configureButton(cycleBtn, labelWithShortcut(commandRegistry, "Cycle", "kantus.transport.toggleCycle"));
+    configureButton(clickBtn, labelWithShortcut(commandRegistry, "Metronome Click", "kantus.transport.toggleMetronome"));
     configureButton(lowLatencyBtn, "Low Latency Monitoring Mode: bypasses latency-heavy plugins while recording");
     configureButton(replaceBtn, "Replace recording over the overlapped part of a region");
-    configureButton(punchBtn, "Autopunch: record only inside the punch locators (independent of cycle)");
-    configureButton(countInBtn, "Count-in before recording. Click for values, Shift-K toggles.");
+    configureButton(punchBtn, "Autopunch: record only inside the Autopunch locators (independent of cycle)");
+    configureButton(countInBtn, "Count-in before recording. Click for values.");
 
     playBtn.setActiveIcon(KantusIcon::pause);
 
@@ -2399,8 +2492,14 @@ void MainComponent::setupControls()
     addChildComponent(scanVst3Btn);
 
     // Real library search field. The painted well and magnifier stay behind it.
+    // Holds keyboard focus while the Library list is in use, so Up, Down and Return reach the rows.
+    libraryKeyTarget.setWantsKeyboardFocus(true);
+    libraryKeyTarget.setInterceptsMouseClicks(false, false);
+    libraryKeyTarget.onKeyPressed = [this](const juce::KeyPress& key) { return handleLibraryListKey(key); };
+    addChildComponent(libraryKeyTarget);
+
     librarySearch.setWantsKeyboardFocus(true);
-    librarySearch.setTooltip("Filter patches by name (Ctrl+F)");
+    librarySearch.setTooltip(labelWithShortcut(commandRegistry, "Filter patches by name", "kantus.view.searchLibrary"));
     librarySearch.setFont(laf.makeFont(norma::core::text::body));
     librarySearch.onTextChange = [this] { updateLibraryFilter(); };
     librarySearch.onEscapeKey = [this] {
@@ -2429,13 +2528,15 @@ void MainComponent::setupControls()
     addChildComponent(libraryCategoryBox);
 
     libraryPreviewBtn.setWantsKeyboardFocus(true);
-    libraryPreviewBtn.setTooltip("Preview the selected patch without editing the project");
+    libraryPreviewBtn.setTooltip("Load the selected patch on the selected track and play a note.");
     libraryPreviewBtn.onClick = [this] { previewSelectedLibraryRow(); };
     addChildComponent(libraryPreviewBtn);
 
     updateLibraryFilter();
 
     // Bottom pane header controls
+    bottomMixerTabBtn.setButtonText(labelWithShortcut(commandRegistry, "Mixer", "kantus.view.toggleMixer"));
+    bottomEditorTabBtn.setButtonText(labelWithShortcut(commandRegistry, "Piano Roll", "kantus.view.togglePianoRoll"));
     for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn }) {
         btn->setWantsKeyboardFocus(true);
         addChildComponent(btn);
@@ -2462,6 +2563,7 @@ void MainComponent::setupSubViews()
 
     // Arrange Timeline View
     arrangeView = std::make_unique<ArrangeTimelineComponent>(edit, controller, laf);
+    arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onTrackSelected = [this](int trackIdx) {
         selectTrack(trackIdx);
     };
@@ -2668,6 +2770,8 @@ void MainComponent::setupSubViews()
 
     // Docked / Pop-out Mixer View
     mixerView = std::make_unique<MixerViewComponent>(edit, host, controller, laf);
+    mixerView->onNotice = [this](const juce::String& message) { showNotice(message); };
+    mixerView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     mixerView->setTrackSelectedCallback([this](int trackIdx) {
         selectTrack(trackIdx);
     });
@@ -2681,6 +2785,7 @@ void MainComponent::setupSubViews()
 
     // Docked / Pop-out Piano Roll View
     pianoRollView = std::make_unique<PianoRollComponent>(edit, laf);
+    pianoRollView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     pianoRollView->setPopOutCallback([this] {
         popOutPianoRollWindow();
     });
@@ -2764,7 +2869,8 @@ void MainComponent::rebuildLibraryRows()
     for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
         LibraryRow row;
         row.name = catalog[static_cast<std::size_t>(i)].name;
-        row.category = "Instruments";
+        // Keyboard instruments are Pianos; vocal chains have no category of their own.
+        row.category = catalog[static_cast<std::size_t>(i)].isInstrument ? "Pianos" : "Custom";
         row.isInstrument = catalog[static_cast<std::size_t>(i)].isInstrument;
         row.kind = row.isInstrument ? LibraryItemKind::instrument : LibraryItemKind::patch;
         if (i <= 2) {
@@ -3015,7 +3121,8 @@ void MainComponent::updateLibraryFilter()
     else if (selectedPatchIndex < 0 && !visibleLibraryPatches.empty())
         selectedPatchIndex = visibleLibraryPatches.front();
 
-    clearSearchBtn.setVisible(showLibrary && !query.isEmpty() && visibleLibraryPatches.empty());
+    clearSearchBtn.setVisible(showLibrary && !query.isEmpty());
+    updateLibraryPreviewState();
     resized();
     repaint();
 }
@@ -3033,11 +3140,38 @@ void MainComponent::focusLibrarySearch()
     librarySearch.selectAll();
 }
 
+juce::String MainComponent::getLibraryPreviewBlockReason() const
+{
+    if (selectedPatchIndex < 0 || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
+        return "Select an instrument patch to preview.";
+
+    const auto& row = libraryRows[static_cast<std::size_t>(selectedPatchIndex)];
+    if (!row.isInstrument || row.missing)
+        return "Select an instrument patch to preview.";
+
+    const auto* track = getTrackAt(selectedTrackIndex);
+    if (track == nullptr || !ProjectController::isMidiTrack(*track))
+        return "Select an instrument track to preview.";
+
+    return {};
+}
+
+void MainComponent::updateLibraryPreviewState()
+{
+    const auto reason = getLibraryPreviewBlockReason();
+    libraryPreviewBtn.setEnabled(reason.isEmpty());
+    libraryPreviewBtn.setTooltip(reason.isEmpty() ? "Load the selected patch on the selected track and play a note."
+                                                  : reason);
+}
+
 void MainComponent::previewSelectedLibraryRow()
 {
-    if (selectedPatchIndex < 0
-        || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
+    if (getLibraryPreviewBlockReason().isNotEmpty())
         return;
+
+    // The selected patch goes onto the selected track, as a click does, and a note plays through it.
+    const auto row = libraryRows[static_cast<std::size_t>(selectedPatchIndex)];
+    applyLibraryRow(row);
 
     auto* track = getTrackAt(selectedTrackIndex);
 
@@ -3051,6 +3185,52 @@ void MainComponent::previewSelectedLibraryRow()
         if (safeThis != nullptr && track != nullptr)
             track->turnOffGuideNotes();
     });
+}
+
+bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
+{
+    if (!showLibrary || visibleLibraryPatches.empty() || selectedPatchIndex < 0
+        || key.getModifiers().isAnyModifierKeyDown())
+        return false;
+
+    const auto found = std::find(visibleLibraryPatches.begin(), visibleLibraryPatches.end(), selectedPatchIndex);
+    const int position = found == visibleLibraryPatches.end()
+                             ? -1
+                             : static_cast<int>(found - visibleLibraryPatches.begin());
+
+    if (key.getKeyCode() == juce::KeyPress::upKey || key.getKeyCode() == juce::KeyPress::downKey) {
+        const int step = key.getKeyCode() == juce::KeyPress::downKey ? 1 : -1;
+        const int last = static_cast<int>(visibleLibraryPatches.size()) - 1;
+        const int next = position < 0 ? 0 : juce::jlimit(0, last, position + step);
+        selectedPatchIndex = visibleLibraryPatches[static_cast<std::size_t>(next)];
+        repaint(libraryBounds);
+        return true;
+    }
+
+    if (key.getKeyCode() == juce::KeyPress::returnKey) {
+        applyLibraryPatch(selectedPatchIndex);
+        return true;
+    }
+
+    return false;
+}
+
+void MainComponent::updateLibraryHover(juce::Point<int> position)
+{
+    int hovered = -1;
+    if (showLibrary && libraryBounds.contains(position)) {
+        for (int i = 0; i < static_cast<int>(libraryRowBounds.size()); ++i) {
+            if (libraryRowBounds[static_cast<std::size_t>(i)].contains(position)) {
+                hovered = i;
+                break;
+            }
+        }
+    }
+
+    if (hovered != hoveredLibraryRow) {
+        hoveredLibraryRow = hovered;
+        repaint(libraryBounds);
+    }
 }
 
 int MainComponent::getVisibleLibraryRowCountForTest() const noexcept
@@ -3081,6 +3261,25 @@ bool MainComponent::previewLibraryRowForTest(int rowIndex)
     selectedPatchIndex = rowIndex;
     previewSelectedLibraryRow();
     return true;
+}
+
+juce::String MainComponent::getLcdCaptionForTest(const juce::String& fieldId)
+{
+    const auto font = laf.makeFont(norma::core::text::meta).withExtraKerningFactor(0.08f);
+    return fittedLcdCaption(simpleLcdCaption(fieldId), font, lcdFieldBounds(fieldId).getWidth());
+}
+
+bool MainComponent::handleLibraryListKeyForTest(const juce::KeyPress& key)
+{
+    return handleLibraryListKey(key);
+}
+
+bool MainComponent::isFileDropHintForTest(const juce::StringArray& files)
+{
+    fileDragEnter(files, 0, 0);
+    const bool hint = fileDropActive;
+    fileDragExit(files);
+    return hint;
 }
 
 void MainComponent::setMenuPreviewForScreenshot(const juce::String& menuName)
@@ -3931,7 +4130,7 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
             return;
         }
 
-        juce::String message = "Wrote " + juce::String(static_cast<int>(thread.outcome.files.size()))
+        juce::String message = "Bounced " + juce::String(static_cast<int>(thread.outcome.files.size()))
                                + (thread.outcome.files.size() == 1 ? " file." : " files.");
         if (thread.outcome.measured) {
             message << "\nIntegrated " << juce::String(thread.outcome.metrics.integratedLufs, 1)
@@ -3965,10 +4164,9 @@ void MainComponent::updatePaneButtonStates()
     librarySearch.setVisible(showLibrary);
     libraryCategoryBox.setVisible(showLibrary);
     libraryPreviewBtn.setVisible(showLibrary);
-    if (!showLibrary)
-        clearSearchBtn.setVisible(false);
-    else
-        clearSearchBtn.setVisible(librarySearch.getText().trim().isNotEmpty() && visibleLibraryPatches.empty());
+    clearSearchBtn.setVisible(showLibrary && librarySearch.getText().trim().isNotEmpty());
+    libraryKeyTarget.setVisible(showLibrary);
+    updateLibraryPreviewState();
 
     if (inspectorTrackStrip != nullptr)
         inspectorTrackStrip->setVisible(showInspector);
@@ -4005,16 +4203,17 @@ void MainComponent::syncFromSession()
     lowLatencyBtn.setToggleState(llm, juce::dontSendNotification);
 
     replaceBtn.setToggleState(session.isReplaceRecording(), juce::dontSendNotification);
+    replaceBtn.setTooltip(session.isReplaceRecording()
+                              ? "Replace: on. New recordings replace the regions under them."
+                              : "Replace: off. New recordings do not replace the regions under them.");
     punchBtn.setToggleState(session.isPunchEnabled(), juce::dontSendNotification);
 
     const auto countIn = session.getCountInMode();
     countInBtn.setToggleState(!countIn.isOff(), juce::dontSendNotification);
-    const juce::String countInState = countIn.isOff()
-                                          ? juce::String("off")
-                                          : (countIn.kind == RecordController::CountInMode::Kind::bars
-                                                 ? juce::String(countIn.bars) + (countIn.bars == 1 ? " bar" : " bars")
-                                                 : juce::String(countIn.beats) + (countIn.beats == 1 ? " beat" : " beats"));
-    countInBtn.setTooltip("Count-in: " + countInState + ". Click for values, Shift-K toggles.");
+    const auto countInKey = commandRegistry.shortcutText("kantus.record.toggleCountIn");
+    countInBtn.setTooltip("Count-in: " + juce::String(countIn.isOff() ? "off." : "on.")
+                          + " Click for values"
+                          + (countInKey.isEmpty() ? juce::String(".") : ", " + countInKey + " toggles."));
 
     if (auto masterVol = session.getEdit().getMasterVolumePlugin()) {
         if (!masterVolumeSlider.isMouseButtonDown())
@@ -4509,6 +4708,7 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     if (showLibrary && libraryBounds.contains(pos)) {
         for (int i = 0; i < static_cast<int>(libraryRowBounds.size()); ++i) {
             if (libraryRowBounds[static_cast<std::size_t>(i)].contains(pos)) {
+                libraryKeyTarget.grabKeyboardFocus();
                 applyLibraryPatch(i);
                 return;
             }
@@ -4659,7 +4859,13 @@ void MainComponent::resized()
         libInner.removeFromTop(px(norma::core::space::s24)
                                + px(norma::core::space::s6));
         librarySearchBounds = libInner.removeFromTop(px(norma::core::space::s32));
-        librarySearch.setBounds(librarySearchBounds);
+        auto searchEditorBounds = librarySearchBounds;
+        if (librarySearch.getText().trim().isNotEmpty())
+            clearSearchBtn.setBounds(searchEditorBounds.removeFromRight(px(norma::core::space::s48 * 2.0f))
+                                         .reduced(px(norma::core::space::s2)));
+        else
+            clearSearchBtn.setBounds({});
+        librarySearch.setBounds(searchEditorBounds);
         librarySearch.setIndents(px(norma::core::space::s24), 0);
         libInner.removeFromTop(px(norma::core::space::s8));
         libraryCategoryBox.setBounds(libInner.removeFromTop(ctrlMd));
@@ -4676,15 +4882,6 @@ void MainComponent::resized()
             libraryRowBounds[static_cast<std::size_t>(patchIndex)] = libInner.removeFromTop(rowH);
         }
 
-        if (visibleLibraryPatches.empty()) {
-            auto empty = libraryBounds.reduced(gap12, gap8);
-            empty.removeFromTop(px(norma::core::space::s48 * 3.0f));
-            clearSearchBtn.setBounds(empty.removeFromTop(ctrlMd).withSizeKeepingCentre(
-                px(norma::core::space::s48 * 2.0f), ctrlMd));
-        } else {
-            clearSearchBtn.setBounds({});
-        }
-
         auto bottomRow = libraryBounds.reduced(gap12, gap8).removeFromBottom(ctrlMd);
         libraryPreviewBtn.setBounds(bottomRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
         bottomRow.removeFromLeft(px(norma::core::space::s4));
@@ -4695,6 +4892,8 @@ void MainComponent::resized()
         clearSearchBtn.setBounds({});
         libraryRowBounds.clear();
     }
+
+    libraryKeyTarget.setBounds(showLibrary ? libraryBounds : juce::Rectangle<int>());
 
     // Leading collapsible Inspector pane (224 px contract, Region card + two channel strips)
     if (showInspector) {
@@ -4998,15 +5197,15 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
                                norma::core::focus::width);
     }
 
-    if (fileDropActive && arrangeView != nullptr) {
-        const auto dropArea = arrangeView->getBounds().toFloat().reduced(2.0f);
+    if (fileDropActive) {
+        const auto dropArea = getLocalBounds().toFloat().reduced(2.0f);
         g.setColour(NormaLookAndFeel::colour(t.state_hover));
         g.fillRoundedRectangle(dropArea, norma::core::radius::sm);
         g.setColour(NormaLookAndFeel::colour(t.accent_fill));
         g.drawRoundedRectangle(dropArea, norma::core::radius::sm, norma::core::focus::width);
         g.setFont(laf.makeFont(norma::core::text::strong));
         g.drawFittedText("Drop audio or MIDI to import",
-                         arrangeView->getBounds().reduced(px(norma::core::space::s12)),
+                         getLocalBounds().reduced(px(norma::core::space::s12)),
                          juce::Justification::centred,
                          1);
     }
@@ -5022,9 +5221,10 @@ bool MainComponent::isInterestedInFileDrag(const juce::StringArray& files)
     return false;
 }
 
-void MainComponent::fileDragEnter(const juce::StringArray&, int, int)
+void MainComponent::fileDragEnter(const juce::StringArray& files, int, int)
 {
-    fileDropActive = true;
+    // The hint and the highlight appear only for files Kantus can import.
+    fileDropActive = isInterestedInFileDrag(files);
     repaint();
 }
 
@@ -5039,8 +5239,25 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
     fileDropActive = false;
     repaint();
 
-    if (arrangeView == nullptr || !isInterestedInFileDrag(files))
+    // Files Kantus cannot import at all, by type or because they are gone, are named in a notice.
+    juce::StringArray refused;
+    int importable = 0;
+    for (const auto& path : files) {
+        const juce::File file(path);
+        if (ArrangeTimelineComponent::isSupportedDropExtension(file.getFileExtension()) && file.existsAsFile())
+            ++importable;
+        else
+            refused.add(file.getFileName());
+    }
+
+    if (arrangeView == nullptr)
         return;
+
+    if (importable == 0) {
+        if (refused.size() > 0)
+            showNotice("Could not import " + refused.joinIntoString(", ") + ". Kantus imports audio and MIDI files.");
+        return;
+    }
 
     const auto local = juce::Point<int>(x, y);
     juce::Point<int> dropPoint;
@@ -5059,8 +5276,19 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
                       canvas.getY() + juce::roundToInt(norma::core::space::s16) };
     }
 
-    if (arrangeView->handleFileDrop(files, dropPoint) > 0)
+    const int accepted = arrangeView->handleFileDrop(files, dropPoint);
+    if (accepted > 0)
         refreshAfterCommand();
+
+    juce::StringArray sentences;
+    if (refused.size() > 0)
+        sentences.add("Could not import " + refused.joinIntoString(", ") + ". Kantus imports audio and MIDI files.");
+    if (accepted < importable) {
+        const int failed = importable - accepted;
+        sentences.add("Could not import " + juce::String(failed) + (failed == 1 ? " file." : " files."));
+    }
+    if (!sentences.isEmpty())
+        showNotice(sentences.joinIntoString(" "));
 }
 
 void MainComponent::paintControlBar(juce::Graphics& g, juce::Rectangle<int> area)
@@ -5147,10 +5375,8 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
             g.setFont(valueFont);
             g.drawFittedText(value, valueRow, juce::Justification::centredBottom, 1, 1.0f);
         }
-        // Narrow fields fall back to the short label instead of an ellipsis.
-        auto shown = label;
-        if (juce::GlyphArrangement::getStringWidth(labelFont, label) > static_cast<float>(labelRow.getWidth()))
-            shown = label.substring(0, 3);
+        // A caption that does not fit is dropped; the tooltip still names the field.
+        const auto shown = fittedLcdCaption(label, labelFont, labelRow.getWidth());
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(labelFont);
         g.drawText(shown, labelRow, juce::Justification::centred, false);
@@ -5222,14 +5448,15 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
     }
 
     // Time
-    drawSimple("time", ControlBarModel::formatTime(session.getPositionSeconds()), "TIME", false);
+    drawSimple("time", ControlBarModel::formatTime(session.getPositionSeconds()), simpleLcdCaption("time"), false);
 
     // Tempo: whole tempos read without decimals, as in Logic.
     {
         const double bpm = session.getBpm();
         const bool whole = std::abs(bpm - std::round(bpm)) < 0.005;
         const bool editing = lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::tempo;
-        drawSimple("tempo", whole ? juce::String(juce::roundToInt(bpm)) : juce::String(bpm, 2), "TEMPO", editing);
+        drawSimple("tempo", whole ? juce::String(juce::roundToInt(bpm)) : juce::String(bpm, 2),
+                   simpleLcdCaption("tempo"), editing);
     }
 
     // Time signature
@@ -5238,7 +5465,8 @@ void MainComponent::paintLcdReadout(juce::Graphics& g, juce::Rectangle<int> area
         int den = 4;
         session.getTimeSignature(num, den);
         const bool editing = lcdEditor != nullptr && lcdEditTarget == LcdEditTarget::signature;
-        drawSimple("signature", juce::String(num) + "/" + juce::String(den), "SIGNATURE", editing);
+        drawSimple("signature", juce::String(num) + "/" + juce::String(den),
+                   simpleLcdCaption("signature"), editing);
     }
 
     // MIDI activity (Custom mode)
@@ -5570,7 +5798,7 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     auto section = inner.removeFromTop(px(norma::core::font::lineHeight::xs));
     g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     g.setFont(laf.makeFont(norma::core::text::meta).withExtraKerningFactor(0.06f));
-    g.drawText("CHANNEL & SYNTH PATCHES", section, juce::Justification::centredLeft);
+    g.drawText("PATCHES AND CONTENT", section, juce::Justification::centredLeft);
     inner.removeFromTop(px(norma::core::space::s4));
 
     if (visibleLibraryPatches.empty()) {
@@ -5582,7 +5810,10 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         empty.removeFromTop(px(norma::core::space::s4));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText("Clear the search field to see all 5 patches.",
+        const int total = static_cast<int>(libraryRows.size());
+        const juce::String hint = "Clear the search field to see all " + juce::String(total)
+                                  + (total == 1 ? " patch." : " patches.");
+        g.drawFittedText(hint,
                          empty.removeFromTop(px(norma::core::space::s32)),
                          juce::Justification::topLeft, 2);
     }
@@ -5599,6 +5830,10 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto& libraryRow = libraryRows[static_cast<std::size_t>(patchIndex)];
 
         const bool isSel = (patchIndex == selectedPatchIndex);
+        if (!isSel && patchIndex == hoveredLibraryRow) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
+        }
         if (isSel) {
             g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
             g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
@@ -5625,34 +5860,34 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         g.setFont(laf.makeFont(norma::core::text::body));
         g.drawFittedText(libraryRow.name,
                          row.reduced(px(norma::core::space::s20), 0)
-                             .withTrimmedRight(px(norma::core::space::s48)),
+                             .withTrimmedRight(px(norma::core::space::s48 + norma::core::space::s16)),
                          juce::Justification::centredLeft,
                          1);
 
-        juce::String tag = "AUDIO";
+        juce::String tag = "Audio";
         std::uint32_t tagColour = d.track_audio;
 
         if (libraryRow.missing) {
-            tag = "MISSING";
+            tag = "Missing";
             tagColour = d.meterClip;
         } else {
             switch (libraryRow.kind) {
                 case LibraryItemKind::instrument:
                 case LibraryItemKind::midiFile:
-                    tag = libraryRow.kind == LibraryItemKind::midiFile ? "MIDI" : "INST";
+                    tag = libraryRow.kind == LibraryItemKind::midiFile ? "MIDI" : "Instrument";
                     tagColour = d.track_midi;
                     break;
                 case LibraryItemKind::loop:
-                    tag = "LOOP";
+                    tag = "Loop";
                     break;
                 case LibraryItemKind::drumKit:
-                    tag = "KIT";
+                    tag = "Kit";
                     break;
                 case LibraryItemKind::samplePack:
-                    tag = "PACK";
+                    tag = "Pack";
                     break;
                 case LibraryItemKind::patch:
-                    tag = libraryRow.isInstrument ? "INST" : "AUDIO";
+                    tag = libraryRow.isInstrument ? "Instrument" : "Audio";
                     tagColour = libraryRow.isInstrument ? d.track_midi : d.track_audio;
                     break;
             }
@@ -5793,6 +6028,8 @@ bool MainComponent::loseLcdEditFocusForTest()
 
 juce::String MainComponent::getTooltip()
 {
+    if (lcdFieldBounds("time").contains(lastMousePosition))
+        return "Time: the playhead in hours, minutes and seconds.";
     if (lcdTempoBounds.contains(lastMousePosition))
         return "Double-click to type a tempo.";
     if (lcdFieldBounds("position").contains(lastMousePosition))
@@ -5804,14 +6041,17 @@ juce::String MainComponent::getTooltip()
 
 void MainComponent::mouseMove(const juce::MouseEvent& event)
 {
-    if (event.eventComponent == this)
+    if (event.eventComponent == this) {
         lastMousePosition = event.getPosition();
+        updateLibraryHover(lastMousePosition);
+    }
 }
 
 void MainComponent::mouseExit(const juce::MouseEvent& event)
 {
     juce::ignoreUnused(event);
     lastMousePosition = { -1, -1 };
+    updateLibraryHover(lastMousePosition);
 }
 
 void MainComponent::commitLcdEdit(bool apply)

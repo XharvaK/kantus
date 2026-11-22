@@ -187,19 +187,74 @@ std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawC
 juce::String trackTypeBadge(const te::Track& track)
 {
     if (track.isFolderTrack())
-        return "STK";
+        return "Stack";
 
     if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
         if (ProjectController::isAuxBusTrack(*audioTrack))
-            return "BUS";
+            return "Aux";
         if (ProjectController::isMidiTrack(*audioTrack))
             return "MIDI";
     }
 
     if (track.isChordTrack())
-        return "CHRD";
+        return "Chords";
 
-    return "AUD";
+    return "Audio";
+}
+
+juce::String trackTypeBadgeTooltip(const te::Track& track)
+{
+    const auto badge = trackTypeBadge(track);
+
+    if (badge == "Stack")
+        return "Track stack: a folder that groups tracks.";
+    if (badge == "Aux")
+        return "Aux channel strip: receives audio from a bus.";
+    if (badge == "MIDI")
+        return "MIDI track.";
+    if (badge == "Chords")
+        return "Chord track.";
+
+    return "Audio track.";
+}
+
+juce::String automationModeName(AutomationController::Mode mode)
+{
+    switch (mode) {
+        case AutomationController::Mode::off: return "Off";
+        case AutomationController::Mode::read: return "Read";
+        case AutomationController::Mode::touch: return "Touch";
+        case AutomationController::Mode::latch: return "Latch";
+        case AutomationController::Mode::write: return "Write";
+    }
+
+    return "Off";
+}
+
+/** The mode name when the pill has room for it, otherwise its first letter (the tooltip names the mode). */
+juce::String automationModePillLabel(AutomationController::Mode mode, const juce::Font& font, int availableWidth)
+{
+    const auto name = automationModeName(mode);
+
+    if (juce::GlyphArrangement::getStringWidth(font, name) <= static_cast<float>(availableWidth))
+        return name;
+
+    return name.substring(0, 1);
+}
+
+juce::String automationModeTooltip(AutomationController::Mode mode)
+{
+    return "Automation mode: " + automationModeName(mode) + ". Click to change.";
+}
+
+juce::String automationScopeName(bool regionScope)
+{
+    return regionScope ? "Region" : "Track";
+}
+
+juce::String automationScopeTooltip(bool regionScope)
+{
+    return "Automation scope: " + automationScopeName(regionScope) + ". Click to change.";
 }
 
 /** Plugins the automation menu lists: the insert chain, without the built-in utility plugins. */
@@ -315,6 +370,11 @@ void ArrangeTimelineComponent::HeaderHostComponent::mouseDoubleClick(const juce:
     owner.handleHeaderMouseDoubleClick(event);
 }
 
+juce::String ArrangeTimelineComponent::HeaderHostComponent::getTooltip()
+{
+    return owner.headerTooltipAt(getMouseXYRelative());
+}
+
 //==============================================================================
 ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
                                                    ProjectController& controllerRef,
@@ -336,7 +396,8 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     addAndMakeVisible(addTrackBtn);
 
     automationBtn.setClickingTogglesState(true);
-    automationBtn.setTooltip("Toggle Timeline Automation (A)");
+    automationBtn.setActiveColorSources([](const NormaLookAndFeel& look) { return look.daw().cycle; },
+                                        [](const NormaLookAndFeel& look) { return look.theme().solid_onFill; });
     automationBtn.setWantsKeyboardFocus(true);
     automationBtn.onClick = [this] { setAutomationVisible(automationBtn.getToggleState()); };
     addAndMakeVisible(automationBtn);
@@ -346,7 +407,6 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     snapBtn.onClick = [this] { showSnapMenu(); };
     addAndMakeVisible(snapBtn);
 
-    dragModeBtn.setTooltip("Clip Drag Mode");
     dragModeBtn.setWantsKeyboardFocus(true);
     dragModeBtn.onClick = [this] { showDragModeMenu(); };
     addAndMakeVisible(dragModeBtn);
@@ -370,19 +430,16 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     snapDivisionBeats = snapDivisionBeatLength(snapDivision, pixelsPerBeat);
 
     primaryToolBtn = std::make_unique<VectorIconButton>("Primary Tool", iconForArrangeTool(primaryTool), laf);
-    primaryToolBtn->setTooltip("Primary Tool: " + toolDisplayName(primaryTool)
-                               + " (T opens the tool menu)");
     primaryToolBtn->setWantsKeyboardFocus(true);
     primaryToolBtn->onClick = [this] { showToolMenu(false); };
     addAndMakeVisible(*primaryToolBtn);
 
     secondaryToolBtn = std::make_unique<VectorIconButton>("Secondary Tool", iconForArrangeTool(secondaryTool), laf);
-    secondaryToolBtn->setTooltip("Secondary Tool: " + toolDisplayName(secondaryTool)
-                                 + " (Cmd or Ctrl click)");
     secondaryToolBtn->setWantsKeyboardFocus(true);
     secondaryToolBtn->onClick = [this] { showToolMenu(true); };
     addAndMakeVisible(*secondaryToolBtn);
     updateSnapButtonLabel();
+    updateShortcutTooltips();
 
     addAndMakeVisible(headerHost);
 
@@ -596,8 +653,7 @@ void ArrangeTimelineComponent::setPrimaryTool(PrimaryTool tool)
 
     if (primaryToolBtn != nullptr) {
         primaryToolBtn->setIcon(iconForArrangeTool(tool));
-        primaryToolBtn->setTooltip("Primary Tool: " + toolDisplayName(tool)
-                                   + " (T opens the tool menu)");
+        primaryToolBtn->setTooltip(primaryToolTooltip());
     }
 
     if (edit != nullptr) {
@@ -621,8 +677,7 @@ void ArrangeTimelineComponent::setSecondaryTool(SecondaryTool tool)
 
     if (secondaryToolBtn != nullptr) {
         secondaryToolBtn->setIcon(iconForArrangeTool(tool));
-        secondaryToolBtn->setTooltip("Secondary Tool: " + toolDisplayName(tool)
-                                     + " (Cmd or Ctrl click)");
+        secondaryToolBtn->setTooltip(secondaryToolTooltip());
     }
 
     if (edit != nullptr) {
@@ -728,7 +783,7 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
             if (clip == nullptr)
                 return false;
 
-            edit->getUndoManager().beginNewTransaction("Erase Clip");
+            edit->getUndoManager().beginNewTransaction("Erase Region");
             clip->removeFromParent();
 
             if (onEditChanged)
@@ -811,7 +866,7 @@ bool ArrangeTimelineComponent::applyToolAt(ArrangeTool tool, juce::Point<int> po
             if (clip == nullptr)
                 return false;
 
-            edit->getUndoManager().beginNewTransaction("Mute Clip");
+            edit->getUndoManager().beginNewTransaction("Mute Region");
             clip->setMuted(! clip->isMuted());
 
             if (onEditChanged)
@@ -1057,7 +1112,7 @@ bool ArrangeTimelineComponent::removeAutomationPointAt(te::Track& track,
         auto points = AutomationController::getRegionPoints(*clip, parameter.paramID);
         points.erase(points.begin() + index);
         return AutomationController::setRegionPoints(*clip, parameter.paramID, points,
-                                                     "Remove Automation Point");
+                                                     "Delete Automation Point");
     }
 
     auto& curve = parameter.getCurve();
@@ -1066,7 +1121,7 @@ bool ArrangeTimelineComponent::removeAutomationPointAt(te::Track& track,
     if (hitPt < 0)
         return false;
 
-    edit->getUndoManager().beginNewTransaction("Remove Automation Point");
+    edit->getUndoManager().beginNewTransaction("Delete Automation Point");
     curve.removePoint(hitPt, &edit->getUndoManager());
     parameter.curveHasChanged();
     return true;
@@ -1199,11 +1254,11 @@ void ArrangeTimelineComponent::updateDragModeButtonLabel()
     juce::String stateName;
 
     switch (getDragModePolicy()) {
-        case DragModePolicy::overlap: dragModeBtn.setButtonText("OV"); stateName = "Overlap"; break;
-        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("No"); stateName = "No Overlap"; break;
-        case DragModePolicy::xFade: dragModeBtn.setButtonText("XF"); stateName = "Crossfade"; break;
-        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("SL"); stateName = "Shuffle Left"; break;
-        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("SR"); stateName = "Shuffle Right"; break;
+        case DragModePolicy::overlap: dragModeBtn.setButtonText("Overlap"); stateName = "Overlap"; break;
+        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("Trim"); stateName = "No Overlap"; break;
+        case DragModePolicy::xFade: dragModeBtn.setButtonText("Crossfade"); stateName = "Crossfade"; break;
+        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("Shuffle"); stateName = "Shuffle Left"; break;
+        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("Shuffle"); stateName = "Shuffle Right"; break;
     }
 
     dragModeBtn.setTooltip("Drag mode: " + stateName + ". Click to change.");
@@ -1618,7 +1673,7 @@ void ArrangeTimelineComponent::duplicateSelection()
     const double spanBeats = std::max(kMinClipBeats, maxEndB - minStartB);
 
     // Single undo transaction for duplicating all selected clips together
-    edit->getUndoManager().beginNewTransaction("Duplicate Clips");
+    edit->getUndoManager().beginNewTransaction("Duplicate Regions");
     std::vector<te::EditItemID> newIds;
     newIds.reserve(static_cast<std::size_t>(clips.size()));
     for (auto* c : clips) {
@@ -1688,7 +1743,7 @@ void ArrangeTimelineComponent::deleteSelection()
 
     const auto clips = getSelectedClips();
     if (!clips.isEmpty()) {
-        edit->getUndoManager().beginNewTransaction("Delete Clips");
+        edit->getUndoManager().beginNewTransaction("Delete Regions");
         {
             // One undo step for the whole delete, including any shuffle that closes the gap.
             undo::BatchScope batch;
@@ -2562,8 +2617,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             headerHost.addAndMakeVisible(btn);
         };
 
-        setupToggle(w->muteBtn, "Mute Track (M)");
-        setupToggle(w->soloBtn, "Solo Track (S)");
+        setupToggle(w->muteBtn, withShortcutHint("Mute Track", "kantus.track.toggleMute"));
+        setupToggle(w->soloBtn, withShortcutHint("Solo Track", "kantus.track.toggleSolo"));
 
         w->muteBtn.onClick = [this, tid, w] {
             if (edit == nullptr || controller == nullptr)
@@ -2621,9 +2676,9 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             const bool isBus = audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack);
 
             setupToggle(w->recordBtn,
-                        isBus ? "Aux Bus tracks receive audio via sends, not direct recording" : "Record Arm");
+                        isBus ? "Aux tracks receive audio via sends, not direct recording" : "Record Arm");
             setupToggle(w->monitorBtn,
-                        isBus ? "Aux Bus tracks do not have direct input monitoring" : "Input Monitoring");
+                        isBus ? "Aux tracks do not have direct input monitoring" : "Input Monitoring");
             w->recordBtn.setEnabled(!isBus);
             w->monitorBtn.setEnabled(!isBus);
 
@@ -2700,7 +2755,7 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
                 }
             };
 
-            w->flattenBtn.setTooltip("Flatten Take Folder into Permanent Clips");
+            w->flattenBtn.setTooltip("Flatten Take Folder into Permanent Regions");
             w->flattenBtn.setWantsKeyboardFocus(true);
             w->flattenBtn.onClick = [this, tid] {
                 if (edit == nullptr || controller == nullptr)
@@ -2957,9 +3012,6 @@ void ArrangeTimelineComponent::applyThemeColours()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    automationBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.cycle));
-    automationBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
-
     for (auto* w : headerWidgets) {
         if (w == nullptr)
             continue;
@@ -3059,7 +3111,7 @@ void ArrangeTimelineComponent::launchImportAudioChooser(te::EditItemID targetTra
         const double lenSec = te::AudioFile(safeThis->edit->engine, file).getLength();
         const auto startPos = safeThis->edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, insertBeat)));
         const auto duration = te::TimeDuration::fromSeconds(lenSec > 0.0 ? lenSec : 4.0);
-        safeThis->edit->getUndoManager().beginNewTransaction("Import Audio Clip");
+        safeThis->edit->getUndoManager().beginNewTransaction("Import Audio Region");
         if (auto clip = track->insertWaveClip(file.getFileNameWithoutExtension(),
                                               file,
                                               te::ClipPosition{ { startPos, startPos + duration }, {} },
@@ -3081,7 +3133,7 @@ void ArrangeTimelineComponent::showAddTrackMenu()
     menu.addItem(1, "New Audio Track");
     menu.addItem(2, "New MIDI / Instrument Track");
     const bool auxBusesFull = ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount;
-    menu.addItem(3, auxBusesFull ? "New Aux Bus Track (all 32 buses in use)" : "New Aux Bus Track", !auxBusesFull);
+    menu.addItem(3, auxBusesFull ? "New Aux Channel Strip (all 32 buses in use)" : "New Aux Channel Strip", !auxBusesFull);
     menu.addSeparator();
     menu.addItem(4, "Create Summing Track Stack (Selected)");
     menu.addItem(5, "Create Folder Track Stack (Selected)");
@@ -3109,7 +3161,7 @@ void ArrangeTimelineComponent::showAddTrackMenu()
             if (ChannelStripComponent::countAuxBusesInUse(*self.edit) >= ChannelStripComponent::kMaxAuxBusCount)
                 return;
             const int nextBus = self.controller->allocateNextAuxBusNumber();
-            self.controller->addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
+            self.controller->addAuxBusTrack("Aux " + juce::String(nextBus + 1), nextBus);
             self.refreshFromEdit();
             if (self.onEditChanged)
                 self.onEditChanged();
@@ -3202,8 +3254,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     menu.addSeparator();
     menu.addItem(7, "Rename Track");
     menu.addSeparator();
-    menu.addItem(8, "Mute", true, track.isMuted(false));
-    menu.addItem(9, "Solo (S)", true, track.isSolo(false));
+    menu.addItem(8, withShortcutHint("Mute", "kantus.track.toggleMute"), true, track.isMuted(false));
+    menu.addItem(9, withShortcutHint("Solo", "kantus.track.toggleSolo"), true, track.isSolo(false));
     if (isAudioTrack && !isBus)
         menu.addItem(10, "Record Arm", true, isTrackArmed(*audioTrack));
     menu.addSeparator();
@@ -3318,18 +3370,18 @@ void ArrangeTimelineComponent::showClipContextMenu(te::Clip& clip, juce::Point<i
     }
 
     juce::PopupMenu menu;
-    menu.addItem(1, "Cut (Ctrl+X)");
-    menu.addItem(2, "Copy (Ctrl+C)");
-    menu.addItem(3, "Paste at Playhead (Ctrl+V)", controller->hasClipClipboard());
+    menu.addItem(1, withShortcutHint("Cut", "kantus.edit.cut"));
+    menu.addItem(2, withShortcutHint("Copy", "kantus.edit.copy"));
+    menu.addItem(3, withShortcutHint("Paste at Playhead", "kantus.edit.paste"), controller->hasClipClipboard());
     menu.addSeparator();
-    menu.addItem(4, "Duplicate (Ctrl+D)");
-    menu.addItem(5, "Repeat (Ctrl+R)");
-    menu.addItem(6, "Split at Playhead (Ctrl+T)");
+    menu.addItem(4, withShortcutHint("Duplicate", "kantus.edit.duplicate"));
+    menu.addItem(5, withShortcutHint("Repeat", "kantus.edit.repeatRegions"));
+    menu.addItem(6, withShortcutHint("Split at Playhead", "kantus.edit.splitAtPlayhead"));
     menu.addSeparator();
-    menu.addItem(7, "Loop On/Off (L)", clip.canLoop(), isLooping);
-    menu.addItem(8, "Mute/Unmute Region (Ctrl+M)", true, isMuted);
-    menu.addItem(9, "Join Selected MIDI Regions (Ctrl+J)", midiCountOnSameTrack >= 2);
-    menu.addItem(10, "Set Cycle to Selection (Ctrl+U)");
+    menu.addItem(7, withShortcutHint("Loop On/Off", "kantus.edit.toggleLoopRegions"), clip.canLoop(), isLooping);
+    menu.addItem(8, withShortcutHint("Mute/Unmute Region", "kantus.edit.toggleMuteRegions"), true, isMuted);
+    menu.addItem(9, withShortcutHint("Join Selected MIDI Regions", "kantus.edit.joinRegions"), midiCountOnSameTrack >= 2);
+    menu.addItem(10, withShortcutHint("Set Cycle to Selection", "kantus.edit.cycleToSelection"));
     if (isMidi) {
         menu.addItem(11, "Open in Piano Roll");
         menu.addItem(13, "Create Alias");
@@ -3441,7 +3493,7 @@ void ArrangeTimelineComponent::showEmptyTimelineContextMenu(te::AudioTrack* trac
     const bool hasTargetTrack = (track != nullptr && !ProjectController::isAuxBusTrack(*track));
 
     juce::PopupMenu menu;
-    menu.addItem(1, "Paste at Playhead (Ctrl+V)", controller->hasClipClipboard());
+    menu.addItem(1, withShortcutHint("Paste at Playhead", "kantus.edit.paste"), controller->hasClipClipboard());
     menu.addItem(2, "Insert Blank MIDI Region (4 Bars)", hasTargetTrack);
     menu.addItem(3, "Import Audio File...", hasTargetTrack);
     menu.addSeparator();
@@ -3484,8 +3536,8 @@ void ArrangeTimelineComponent::showRulerContextMenu(juce::Point<int> screenPos)
     const bool cycleOn = edit->getTransport().looping.get();
     const bool punchOn = PunchController::getSettings(*edit).enabled;
     juce::PopupMenu menu;
-    menu.addItem(1, "Cycle On/Off (C)", true, cycleOn);
-    menu.addItem(2, "Set Cycle to Selection (Ctrl+U)");
+    menu.addItem(1, withShortcutHint("Cycle On/Off", "kantus.transport.toggleCycle"), true, cycleOn);
+    menu.addItem(2, withShortcutHint("Set Cycle to Selection", "kantus.edit.cycleToSelection"));
     menu.addSeparator();
     menu.addItem(3, "Autopunch On/Off", true, punchOn);
     menu.addItem(4, "Set Punch Locators by Selection");
@@ -4434,17 +4486,14 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                                                    : mode == AutomationController::Mode::touch ? d.cycle
                                                    : mode == AutomationController::Mode::latch ? d.monitor
                                                    : d.record;
-                const juce::String modeText = mode == AutomationController::Mode::off ? "O"
-                                                : mode == AutomationController::Mode::read ? "R"
-                                                : mode == AutomationController::Mode::touch ? "T"
-                                                : mode == AutomationController::Mode::latch ? "L"
-                                                : "W";
+                const auto pillFont = laf.makeFont(norma::core::text::meta, true);
+                const juce::String modeText = automationModePillLabel(mode, pillFont, modeRect.getWidth() - px(kSpace4));
 
                 g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
                 g.fillRoundedRectangle(modeRect.toFloat(), kRadiusXs);
                 g.setColour(NormaLookAndFeel::colour(modeAccent));
                 g.drawRoundedRectangle(modeRect.toFloat(), kRadiusXs, kBorderW);
-                g.setFont(laf.makeFont(norma::core::text::meta, true));
+                g.setFont(pillFont);
                 g.drawFittedText(modeText, modeRect, juce::Justification::centred, 1);
 
                 g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
@@ -4453,7 +4502,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                                                                                                : t.text_secondary));
                 g.drawRoundedRectangle(scopeRect.toFloat(), kRadiusXs, kBorderW);
                 g.setFont(laf.makeFont(norma::core::text::meta, true));
-                g.drawFittedText(automationScope == AutomationScope::region ? "RGN" : "TRK",
+                g.drawFittedText(automationScopeName(automationScope == AutomationScope::region),
                                  scopeRect, juce::Justification::centred, 1);
             }
         }
@@ -6342,6 +6391,164 @@ juce::Rectangle<int> ArrangeTimelineComponent::getAutomationScopePillBounds(juce
     return mode.withX(mode.getX() - px(kSpace4) - w).withWidth(w);
 }
 
+juce::Rectangle<int> ArrangeTimelineComponent::getTrackBadgeBounds(juce::Rectangle<int> rowRect) const
+{
+    // Same box the header paints: the top line of the row, inset by the row gutters, badge on the right.
+    const int gap4 = px(kSpace4);
+    const int gap8 = px(kSpace8);
+    auto topLine = juce::Rectangle<int>(rowRect.getX(), rowRect.getY() + gap4, rowRect.getWidth(), px(kControlSm))
+                       .reduced(gap8, 0);
+    return topLine.removeFromRight(px(kBadgeW)).withSizeKeepingCentre(px(kBadgeW), px(kIconLg));
+}
+
+juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
+{
+    if (edit == nullptr)
+        return {};
+
+    const auto* row = findRowAtHeaderY(pos.y);
+    if (row == nullptr)
+        return {};
+
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    const auto rowRect = juce::Rectangle<int>(0, row->yTop - scrollY, headerHost.getWidth(), row->height);
+
+    if (row->kind == RowKind::audioTrack && automationVisible) {
+        auto* track = te::findTrackForID(*edit, row->trackId);
+        if (track == nullptr)
+            return {};
+
+        if (getAutomationModePillBounds(rowRect).contains(pos)) {
+            AutomationController automation(*edit);
+            return automationModeTooltip(automation.getTrackMode(*track));
+        }
+
+        if (getAutomationScopePillBounds(rowRect).contains(pos))
+            return automationScopeTooltip(automationScope == AutomationScope::region);
+
+        return {};
+    }
+
+    const bool hasBadge = row->kind == RowKind::folderStack || row->kind == RowKind::audioTrack;
+    if (hasBadge && getTrackBadgeBounds(rowRect).contains(pos)) {
+        if (auto* track = te::findTrackForID(*edit, row->trackId))
+            return trackTypeBadgeTooltip(*track);
+    }
+
+    return {};
+}
+
+void ArrangeTimelineComponent::setShortcutTextProvider(ShortcutTextProvider provider)
+{
+    shortcutTextProvider = std::move(provider);
+    updateShortcutTooltips();
+}
+
+juce::String ArrangeTimelineComponent::shortcutHint(const juce::String& commandId) const
+{
+    return shortcutTextProvider ? shortcutTextProvider(commandId) : juce::String();
+}
+
+juce::String ArrangeTimelineComponent::withShortcutHint(const juce::String& text, const juce::String& commandId) const
+{
+    const auto hint = shortcutHint(commandId);
+    return hint.isEmpty() ? text : text + " (" + hint + ")";
+}
+
+juce::String ArrangeTimelineComponent::primaryToolTooltip() const
+{
+    const auto hint = shortcutHint("kantus.tool.menu");
+    return "Primary Tool: " + toolDisplayName(primaryTool)
+           + (hint.isEmpty() ? juce::String() : " (" + hint + " opens the tool menu)");
+}
+
+juce::String ArrangeTimelineComponent::secondaryToolTooltip() const
+{
+    return "Secondary Tool: " + toolDisplayName(secondaryTool) + " (Cmd or Ctrl click)";
+}
+
+void ArrangeTimelineComponent::updateShortcutTooltips()
+{
+    automationBtn.setTooltip(withShortcutHint("Toggle Timeline Automation", "kantus.view.automation"));
+
+    if (primaryToolBtn != nullptr)
+        primaryToolBtn->setTooltip(primaryToolTooltip());
+    if (secondaryToolBtn != nullptr)
+        secondaryToolBtn->setTooltip(secondaryToolTooltip());
+
+    for (auto* w : headerWidgets) {
+        if (w == nullptr)
+            continue;
+
+        w->muteBtn.setTooltip(withShortcutHint("Mute Track", "kantus.track.toggleMute"));
+        w->soloBtn.setTooltip(withShortcutHint("Solo Track", "kantus.track.toggleSolo"));
+    }
+}
+
+juce::String ArrangeTimelineComponent::getTrackMuteTooltipForTest(te::EditItemID trackId)
+{
+    for (auto* w : headerWidgets) {
+        if (w != nullptr && w->trackId == trackId)
+            return w->muteBtn.getTooltip();
+    }
+
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::getTrackTypeBadgeForTest(const te::Track& track) const
+{
+    return trackTypeBadge(track);
+}
+
+juce::String ArrangeTimelineComponent::getAutomationModePillTextForTest(te::Track& track) const
+{
+    if (edit == nullptr)
+        return {};
+
+    AutomationController automation(*edit);
+    const int pillInnerWidth = getAutomationModePillBounds({}).getWidth() - px(kSpace4);
+    return automationModePillLabel(automation.getTrackMode(track),
+                                   laf.makeFont(norma::core::text::meta, true), pillInnerWidth);
+}
+
+juce::String ArrangeTimelineComponent::getAutomationModeTooltipForTest(te::Track& track) const
+{
+    if (edit == nullptr)
+        return {};
+
+    AutomationController automation(*edit);
+    return automationModeTooltip(automation.getTrackMode(track));
+}
+
+juce::String ArrangeTimelineComponent::getTrackTypeBadgeTooltipForTest(const te::Track& track) const
+{
+    return trackTypeBadgeTooltip(track);
+}
+
+juce::Point<int> ArrangeTimelineComponent::getAutomationPillCentreForTest(bool scopePill) const
+{
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::audioTrack)
+            continue;
+
+        const int scrollY = px(static_cast<float>(verticalScrollPx));
+        const auto rowRect = juce::Rectangle<int>(0, row.yTop - scrollY, headerHost.getWidth(), row.height);
+        return (scopePill ? getAutomationScopePillBounds(rowRect) : getAutomationModePillBounds(rowRect)).getCentre();
+    }
+
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::getAutomationScopePillTextForTest() const
+{
+    return automationScopeName(automationScope == AutomationScope::region);
+}
+
+juce::String ArrangeTimelineComponent::getAutomationScopeTooltipForTest() const
+{
+    return automationScopeTooltip(automationScope == AutomationScope::region);
+}
+
 void ArrangeTimelineComponent::advanceAutomationMode(te::Track& track)
 {
     if (edit == nullptr)
@@ -6768,7 +6975,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                         juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
                         const te::EditItemID clipId = clip->itemID;
                         juce::PopupMenu markerMenu;
-                        markerMenu.addItem(1, "Remove Flex Marker");
+                        markerMenu.addItem(1, "Delete Flex Marker");
 
                         const auto screenPos = event.getScreenPosition();
                         markerMenu.showMenuAsync(
@@ -7424,7 +7631,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 
             // Alt+Drag duplicates selected clips in place under one undo transaction on first movement
             if (dragIsAltDuplicate && !altDuplicateCreated) {
-                edit->getUndoManager().beginNewTransaction("Duplicate Clips (Alt+Drag)");
+                edit->getUndoManager().beginNewTransaction("Duplicate Regions");
                 dragTransactionOpened = true;
                 altDuplicateCreated = true;
 
@@ -7492,7 +7699,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             if (initialClipStates.empty())
                 break;
             if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Trim Clip Start");
+                edit->getUndoManager().beginNewTransaction("Trim Region Start");
                 dragTransactionOpened = true;
             }
             const auto& st = initialClipStates.front();
@@ -7517,7 +7724,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             if (initialClipStates.empty())
                 break;
             if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Trim Clip End");
+                edit->getUndoManager().beginNewTransaction("Trim Region End");
                 dragTransactionOpened = true;
             }
             const auto& st = initialClipStates.front();
@@ -7583,7 +7790,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             if (initialClipStates.empty())
                 break;
             if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Loop Clip");
+                edit->getUndoManager().beginNewTransaction("Loop Region");
                 dragTransactionOpened = true;
             }
             const auto& st = initialClipStates.front();

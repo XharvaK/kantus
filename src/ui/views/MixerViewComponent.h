@@ -50,6 +50,14 @@ public:
     void setTrackSelectedCallback(std::function<void(int)> callback);
     void setMixerStateChangedCallback(std::function<void(bool structural)> callback);
 
+    /** Shows a short message from a strip, such as a Quick Add with no match. Forwarded to every strip. */
+    std::function<void(const juce::String&)> onNotice;
+    /** Shortcut text for a command id, such as "kantus.view.toggleMixer", shown in tooltips. Empty hides the hint. */
+    void setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider);
+
+    /** Test hook: the caption and tooltip of each header and filter control, in order. */
+    juce::StringArray getVisibleStringsForTests();
+
     void updateMeters(float inputPeak, float masterPeakL, float masterPeakR);
     void updateMeters(float inputPeak, float masterPeak);
 
@@ -63,6 +71,8 @@ private:
     void setActiveFilter(TrackFilter filter);
     void updateFilterButtonStates();
     void updateDockTabStyles();
+    void refreshShortcutTooltips();
+    juce::String shortcutHint(const juce::String& commandId) const;
     void layoutStripRack();
     void addAuxBusTrack();
     bool matchesFilter(const te::AudioTrack& track) const;
@@ -97,13 +107,14 @@ private:
     juce::TextButton filterAudioBtn { "Audio" };
     juce::TextButton filterMidiBtn { "MIDI" };
     juce::TextButton filterBusesBtn { "Buses" };
-    juce::TextButton addAuxBusBtn { "+ Aux Bus" };
+    juce::TextButton addAuxBusBtn { "+ Aux" };
     juce::TextButton popOutBtn { "Pop Out" };
 
     juce::Viewport stripsViewport;
     std::unique_ptr<StripRackComponent> stripRack;
     std::vector<std::unique_ptr<ChannelStripComponent>> trackStrips;
     std::unique_ptr<ChannelStripComponent> masterStrip;
+    std::function<juce::String(const juce::String&)> shortcutTextProvider;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MixerViewComponent)
 };

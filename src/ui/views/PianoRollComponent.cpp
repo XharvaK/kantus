@@ -11,6 +11,11 @@ namespace kantus {
 
 namespace {
 
+juce::String withShortcutHint(const juce::String& text, const juce::String& hint)
+{
+    return hint.isEmpty() ? text : text + " (" + hint + ")";
+}
+
 int px(float value) noexcept
 {
     return static_cast<int>(std::lround(value));
@@ -166,7 +171,6 @@ void PianoRollComponent::setupToolbarControls()
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
     dockMixerTabBtn.setWantsKeyboardFocus(true);
-    dockMixerTabBtn.setTooltip("Show the Mixer (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     dockMixerTabBtn.onClick = [this] {
         if (switchToMixerCallback)
@@ -177,7 +181,6 @@ void PianoRollComponent::setupToolbarControls()
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
     dockPianoRollTabBtn.setWantsKeyboardFocus(true);
-    dockPianoRollTabBtn.setTooltip("Piano Roll (E)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addChildComponent(dockPianoRollTabBtn);
 
@@ -193,7 +196,6 @@ void PianoRollComponent::setupToolbarControls()
     gridCombo.onChange = [this] { repaint(); };
     addAndMakeVisible(gridCombo);
 
-    quantizeBtn.setTooltip("Quantize the selected notes, or every note in the region when none are selected (Q)");
     quantizeBtn.setWantsKeyboardFocus(true);
     quantizeBtn.onClick = [this] { quantizeSelection(); };
     addAndMakeVisible(quantizeBtn);
@@ -238,7 +240,7 @@ void PianoRollComponent::setupToolbarControls()
     updateVelocityToggleLabel();
     addAndMakeVisible(velocityToggleBtn);
 
-    popOutBtn.setTooltip("Open Piano Roll in a separate window (Ctrl+4)");
+    refreshShortcutTooltips();
     popOutBtn.setWantsKeyboardFocus(true);
     popOutBtn.onClick = [this] {
         if (popOutCallback)
@@ -283,6 +285,37 @@ void PianoRollComponent::setDockedTabBar(bool docked, std::function<void()> onSw
 void PianoRollComponent::setProjectController(ProjectController* controller) noexcept
 {
     projectController = controller;
+}
+
+void PianoRollComponent::setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider)
+{
+    shortcutTextProvider = std::move(provider);
+    refreshShortcutTooltips();
+}
+
+juce::String PianoRollComponent::shortcutHint(const juce::String& commandId) const
+{
+    return shortcutTextProvider ? shortcutTextProvider(commandId) : juce::String();
+}
+
+void PianoRollComponent::refreshShortcutTooltips()
+{
+    dockMixerTabBtn.setTooltip(withShortcutHint("Show the Mixer", shortcutHint("kantus.view.toggleMixer")));
+    dockPianoRollTabBtn.setTooltip(withShortcutHint("Piano Roll", shortcutHint("kantus.view.togglePianoRoll")));
+    quantizeBtn.setTooltip(withShortcutHint("Quantize the selected notes, or every note in the region when none are selected",
+                                            shortcutHint("kantus.edit.quantize")));
+    popOutBtn.setTooltip(withShortcutHint("Open Piano Roll in a separate window",
+                                          shortcutHint("kantus.window.pianoRollPopOut")));
+}
+
+juce::StringArray PianoRollComponent::getVisibleStringsForTests()
+{
+    juce::StringArray out;
+    for (auto* button : { &dockMixerTabBtn, &dockPianoRollTabBtn, &quantizeBtn, &velocityToggleBtn, &popOutBtn }) {
+        out.add(button->getButtonText());
+        out.add(button->getTooltip());
+    }
+    return out;
 }
 
 void PianoRollComponent::updateVelocityToggleLabel()
@@ -467,11 +500,11 @@ te::MidiClip* PianoRollComponent::ensureTargetClipForEditing()
     }
 
     // Auto-create a 4-bar MidiClip on the target track
-    edit->getUndoManager().beginNewTransaction("Create MIDI Clip");
+    edit->getUndoManager().beginNewTransaction("Create MIDI Region");
     const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
     const auto endTime = edit->tempoSequence.toTime(
         te::BeatPosition::fromBeats(kDefaultClipBars * getBeatsPerBar()));
-    auto created = track->insertMIDIClip(track->getName() + " Clip",
+    auto created = track->insertMIDIClip(track->getName() + " Region",
                                          te::TimeRange(startTime, endTime),
                                          nullptr);
     if (created != nullptr) {
@@ -1372,7 +1405,6 @@ void PianoRollComponent::resized()
     }
 
     const bool compactToolbar = tb.getWidth() < px(norma::core::space::s48 * 17.0f);
-    quantizeBtn.setButtonText(compactToolbar ? "Q" : "Quantize");
 
     const int popOutW = px(norma::core::space::s48 + norma::core::space::s16);
     popOutBtn.setBounds(tb.removeFromRight(popOutW));

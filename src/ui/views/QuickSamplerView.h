@@ -34,6 +34,8 @@ public:
 
     /** Test seam: the status line shown under the sample name, empty when there is none. */
     juce::String getStatusTextForTests() const { return statusText; }
+    /** Test hook: the captions, tooltips and slice readout of every control, in order. */
+    juce::StringArray getVisibleStringsForTests();
     /** Test seam: presses Detect Slices. */
     void pressDetectSlicesForTests()
     {
@@ -80,6 +82,7 @@ private:
     void paintWaveform(juce::Graphics& g);
     void paintHeader(juce::Graphics& g);
     void paintParameterCell(juce::Graphics& g, const ParamControl& control);
+    juce::String sliceReadoutText() const;
 
     NormaLookAndFeel& laf;
     te::SafeSelectable<QuickSamplerPlugin> pluginRef;

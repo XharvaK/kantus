@@ -36,6 +36,25 @@ juce::uint32 statusColour(const norma::kantus::ThemeColors& theme, const Comment
     return theme.status_working;
 }
 
+/** Default confirmation: an async dialog. onConfirm runs only when the user chooses the confirm button. */
+void showConfirmation(const juce::String& title,
+                      const juce::String& message,
+                      const juce::String& confirmText,
+                      std::function<void()> onConfirm)
+{
+    const auto options = juce::MessageBoxOptions()
+        .withIconType(juce::MessageBoxIconType::QuestionIcon)
+        .withTitle(title)
+        .withMessage(message)
+        .withButton(confirmText, 1)
+        .withButton("Cancel", 0);
+
+    juce::AlertWindow::showAsync(options, [onConfirm = std::move(onConfirm)](int result) {
+        if (result == 1 && onConfirm)
+            onConfirm();
+    });
+}
+
 } // namespace
 
 NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lookAndFeel)
@@ -98,9 +117,11 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     composer.addKeyListener(this);
 
     addButton.setEnabled(false);
-    addButton.setTooltip("Add a note with the text in the box (Ctrl+Enter)");
+    addButton.setTooltip("Add a note with the text in the box.");
     addButton.onClick = [this] { submitComposer(); };
     addAndMakeVisible(addButton);
+
+    confirmAction = showConfirmation;
 
     applyThemeColours();
     updateButtonStates();
@@ -420,6 +441,24 @@ bool NotesPaneComponent::deleteSelected()
         return false;
 
     const auto id = comment->id;
+    juce::Component::SafePointer<NotesPaneComponent> safeThis(this);
+
+    // CommentStore has no undo, so the note is removed only after the user confirms.
+    confirmAction("Delete note",
+                  "Delete this note? This cannot be undone.",
+                  "Delete",
+                  [safeThis, id] {
+                      if (safeThis != nullptr)
+                          safeThis->removeComment(id);
+                  });
+
+    return true;
+}
+
+bool NotesPaneComponent::removeComment(const juce::String& id)
+{
+    if (edit == nullptr)
+        return false;
 
     CommentStore store(*edit, getCommentsFile());
 

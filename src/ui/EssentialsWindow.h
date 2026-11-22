@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -19,6 +20,9 @@ struct EssentialsItem {
         An item with several hints (a group such as TAL Free) counts as installed only when
         every hint matches. */
     juce::String pluginFileHint;
+    /** True when scripts/install-essentials.ps1 downloads a release archive for this item from GitHub.
+        Items without it are opened in the browser by the script instead. */
+    bool installerDownloads = false;
 };
 
 /** Default Windows VST3 root: %CommonProgramFiles%\VST3, normally
@@ -77,16 +81,30 @@ public:
     /** Rescans the root, updates every row, and rewrites the status line. */
     void refreshInstalledStates();
 
-    /** Starts scripts/install-essentials.ps1 asynchronously. No console window. */
+    /** Asks the user to confirm, then starts scripts/install-essentials.ps1 asynchronously. No console window.
+        The script only starts when the confirmation calls onConfirm. */
     void runInstallScript();
 
     bool isScriptRunning() const noexcept;
+
+    /** Shows the confirmation for runInstallScript. The default is an async AlertWindow that calls
+        onConfirm only when the user chooses confirmText. Tests replace it so no window opens. */
+    std::function<void(const juce::String& title,
+                       const juce::String& message,
+                       const juce::String& confirmText,
+                       std::function<void()> onConfirm)> confirmAction;
+
+    /** Test hooks: the text of the install button, and of the action button on one row. */
+    juce::String getInstallButtonTextForTest() const { return installButton.getButtonText(); }
+    juce::String getRowActionTextForTest(int index) const;
 
 private:
     struct Row;
 
     void timerCallback() override;
     void openItemUrl(const juce::String& url);
+    juce::String installConfirmationMessage() const;
+    void startInstallScript(const juce::File& script);
     using StatusToken = std::uint32_t norma::kantus::ThemeColors::*;
 
     void setStatus(const juce::String& text, StatusToken token);

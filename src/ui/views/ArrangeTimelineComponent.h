@@ -164,6 +164,31 @@ public:
     juce::String getActiveAutomationParameterIdForTrack(te::Track& track) const;
     juce::PopupMenu buildAutomationParameterMenuForTest(te::Track& track) const { return buildAutomationParameterMenu(track); }
     juce::String getCatchButtonTooltipForTest() { return catchBtn.getTooltip(); }
+    juce::String getCatchButtonLabelForTest() const { return catchBtn.getButtonText(); }
+    juce::String getDragModeButtonLabelForTest() const { return dragModeBtn.getButtonText(); }
+    juce::String getAutomationButtonNameForTest() const { return automationBtn.getName(); }
+    juce::String getAutomationButtonTooltipForTest() { return automationBtn.getTooltip(); }
+    juce::String getPrimaryToolTooltipForTest() { return primaryToolBtn != nullptr ? primaryToolBtn->getTooltip() : juce::String(); }
+    juce::String getTrackMuteTooltipForTest(te::EditItemID trackId);
+    juce::String getTrackTypeBadgeForTest(const te::Track& track) const;
+    juce::String getAutomationModePillTextForTest(te::Track& track) const;
+    juce::String getAutomationModeTooltipForTest(te::Track& track) const;
+    juce::String getAutomationScopePillTextForTest() const;
+    juce::String getAutomationScopeTooltipForTest() const;
+    juce::String getTrackTypeBadgeTooltipForTest(const te::Track& track) const;
+    juce::String getDragModeTooltipForTest() { return dragModeBtn.getTooltip(); }
+    /** Centre of the first audio track row's automation mode pill, or of its scope pill. */
+    juce::Point<int> getAutomationPillCentreForTest(bool scopePill) const;
+    juce::String getHeaderTooltipAtForTest(juce::Point<int> pos) { return headerTooltipAt(pos); }
+    juce::String getShortcutLabelForTest(const juce::String& text, const juce::String& commandId) const
+    {
+        return withShortcutHint(text, commandId);
+    }
+
+    /** Supplies the shortcut text shown in menus and tooltips, looked up by command id. An empty
+        result or an unset provider shows no hint. MainComponent wires the command registry to it. */
+    using ShortcutTextProvider = std::function<juce::String(const juce::String& commandId)>;
+    void setShortcutTextProvider(ShortcutTextProvider provider);
 
     /** Non-focus-stealing agent highlight, painted above every lane. */
     void setUiHighlightOverlay(bool active, const juce::String& trackId,
@@ -329,12 +354,14 @@ private:
         float inputPeak = 0.0f;
     };
 
-    class HeaderHostComponent final : public juce::Component {
+    class HeaderHostComponent final : public juce::Component,
+                                      public juce::TooltipClient {
     public:
         explicit HeaderHostComponent(ArrangeTimelineComponent& ownerRef) : owner(ownerRef) {}
         void paint(juce::Graphics& g) override;
         void mouseDown(const juce::MouseEvent& event) override;
         void mouseDoubleClick(const juce::MouseEvent& event) override;
+        juce::String getTooltip() override;
 
     private:
         ArrangeTimelineComponent& owner;
@@ -594,6 +621,14 @@ private:
                                 juce::Rectangle<int> laneRect) const;
     juce::Rectangle<int> getAutomationModePillBounds(juce::Rectangle<int> rowRect) const;
     juce::Rectangle<int> getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const;
+    juce::Rectangle<int> getTrackBadgeBounds(juce::Rectangle<int> rowRect) const;
+    /** Tooltip for the automation pills, the track type badge and the header row under a point in the header host. */
+    juce::String headerTooltipAt(juce::Point<int> pos);
+    juce::String shortcutHint(const juce::String& commandId) const;
+    juce::String withShortcutHint(const juce::String& text, const juce::String& commandId) const;
+    void updateShortcutTooltips();
+    juce::String primaryToolTooltip() const;
+    juce::String secondaryToolTooltip() const;
     void showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos);
     juce::PopupMenu buildAutomationParameterMenu(te::Track& track) const;
     void advanceAutomationMode(te::Track& track);
@@ -612,10 +647,11 @@ private:
 
     // Top-left toolbar controls
     juce::TextButton addTrackBtn { "+" };
-    juce::TextButton automationBtn { "A" };
+    VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     juce::TextButton snapBtn { "Beat" };
-    juce::TextButton dragModeBtn { "OV" };
-    juce::TextButton catchBtn { "C" };
+    juce::TextButton dragModeBtn { "Overlap" };
+    juce::TextButton catchBtn { "Catch" };
+    ShortcutTextProvider shortcutTextProvider;
     std::unique_ptr<VectorIconButton> primaryToolBtn;
     std::unique_ptr<VectorIconButton> secondaryToolBtn;
 

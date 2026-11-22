@@ -73,6 +73,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
 
     setupRowLabel(gainLabel, "Gain");
     setupRowLabel(transposeLabel, "Transpose");
+    transposeLabel.setTooltip("Transpose (semitones)");
     setupRowLabel(fadeInLabel, "Fade In");
     setupRowLabel(fadeOutLabel, "Fade Out");
 
@@ -196,6 +197,11 @@ void RegionInspectorComponent::applyThemeColours()
 
     timingLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     emptyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+}
+
+juce::StringArray RegionInspectorComponent::getRowCaptionsForTest() const
+{
+    return { gainLabel.getText(), transposeLabel.getText(), fadeInLabel.getText(), fadeOutLabel.getText() };
 }
 
 int RegionInspectorComponent::preferredHeight() const

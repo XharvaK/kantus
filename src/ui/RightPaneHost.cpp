@@ -1266,14 +1266,15 @@ private:
     NormaLookAndFeel& laf;
 
     Tab activeTab = Tab::events;
-    ListEditorModel::EventLevel eventLevel = ListEditorModel::EventLevel::regions;
+    // The Event tab opens on events of the selected MIDI region; Regions is one toggle away.
+    ListEditorModel::EventLevel eventLevel = ListEditorModel::EventLevel::events;
     ListEditorModel::EventFilter eventFilter = ListEditorModel::EventFilter::all;
     te::EditItemID drilledClipId;
     te::EditItemID lastMidiClipId;
     int playheadRow = -1;
     std::vector<ListEditorRow> rows;
 
-    juce::TableListBox table { "List Editor", nullptr };
+    juce::TableListBox table { "List Editors", nullptr };
     juce::TextButton eventTab { "Event" };
     juce::TextButton markerTab { "Marker" };
     juce::TextButton tempoTab { "Tempo" };

@@ -293,7 +293,7 @@ void runCommandWiringSelfTests(AudioSession& session,
     const bool stemsRan = registry.invoke("kantus.mix.separateStems");
     const bool stemsRequested = view.hasDialogRequest("stemSeparation");
 
-    check("Wiring: Open Project and Export WAV request their file dialogs",
+    check("Wiring: Open Project and Bounce request their file dialogs",
           openRan && openRequested && exportRan && exportRequested);
     check("Wiring: Export MIDI requests its file dialog", midiExportRan && midiExportRequested);
     check("Wiring: Gain Staging requests its window",

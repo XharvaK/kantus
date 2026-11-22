@@ -62,6 +62,7 @@ public:
                         bool allowSingleKeyShortcuts,
                         const std::function<bool(const CommandSpec&)>& filter = {}) const;
 
+    /** Every binding of a command, joined with " or ", for example "Ctrl+Shift+Z or Ctrl+Y". */
     juce::String shortcutText(const juce::String& id) const;
 
     static juce::String keyPressToText(const juce::KeyPress& key);

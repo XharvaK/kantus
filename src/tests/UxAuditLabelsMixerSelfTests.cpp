@@ -1,0 +1,319 @@
+#include "tests/UxAuditLabelsMixerSelfTests.h"
+
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
+#include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
+#include "engine/BuiltInEffects.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
+#include "ui/ListEditorModel.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/ChannelStripComponent.h"
+#include "ui/views/MixerViewComponent.h"
+#include "ui/views/PianoRollComponent.h"
+#include "ui/views/QuickSamplerView.h"
+
+#include <array>
+#include <memory>
+#include <vector>
+
+namespace kantus::tests {
+
+namespace {
+
+bool containsIgnoreCase(const juce::String& text, const juce::String& needle)
+{
+    return text.containsIgnoreCase(needle);
+}
+
+bool anyStringContains(const juce::StringArray& strings, const juce::String& needle)
+{
+    for (const auto& text : strings) {
+        if (containsIgnoreCase(text, needle))
+            return true;
+    }
+    return false;
+}
+
+// The label of the last top-level item of a menu, or empty when the menu is empty.
+juce::String lastTopLevelItemText(const juce::PopupMenu& menu)
+{
+    juce::String last;
+    juce::PopupMenu::MenuItemIterator iterator(menu, false);
+    while (iterator.next())
+        last = iterator.getItem().text;
+    return last;
+}
+
+// The first top-level item with the given id, or nullptr.
+const juce::PopupMenu::Item* findTopLevelItem(const juce::PopupMenu& menu, int itemId)
+{
+    juce::PopupMenu::MenuItemIterator iterator(menu, false);
+    while (iterator.next()) {
+        if (iterator.getItem().itemID == itemId)
+            return &iterator.getItem();
+    }
+    return nullptr;
+}
+
+bool hasTopLevelText(const juce::PopupMenu& menu, const juce::String& text)
+{
+    juce::PopupMenu::MenuItemIterator iterator(menu, false);
+    while (iterator.next()) {
+        if (iterator.getItem().text == text)
+            return true;
+    }
+    return false;
+}
+
+bool hasTopLevelSubMenu(const juce::PopupMenu& menu, const juce::String& text)
+{
+    juce::PopupMenu::MenuItemIterator iterator(menu, false);
+    while (iterator.next()) {
+        if (iterator.getItem().text == text && iterator.getItem().subMenu != nullptr)
+            return true;
+    }
+    return false;
+}
+
+bool hasTopLevelHeaderContaining(const juce::PopupMenu& menu, const juce::String& needle)
+{
+    juce::PopupMenu::MenuItemIterator iterator(menu, false);
+    while (iterator.next()) {
+        const auto& item = iterator.getItem();
+        if (item.isSectionHeader && item.text.contains(needle))
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+int runUxAuditLabelsMixerSelfTests(AudioSession& session,
+                                   const std::function<void(const juce::String&, bool)>& check)
+{
+    int failures = 0;
+
+    auto report = [&](const juce::String& name, bool ok) {
+        check(name, ok);
+        if (!ok)
+            ++failures;
+    };
+
+    NormaLookAndFeel laf;
+    PluginHostManager host(session.getEngine());
+
+    // 1. Tab captions are Mixer and Piano Roll; no hand-typed shortcut letters without a provider
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController pc(session.getEngine(), *editPtr);
+        MixerViewComponent mixer(*editPtr, host, pc, laf);
+        const auto strings = mixer.getVisibleStringsForTests();
+
+        const bool captions = strings[0] == "Mixer" && strings[2] == "Piano Roll";
+        const bool noHints = !anyStringContains(strings, "(P)") && !anyStringContains(strings, "(X)")
+                             && !anyStringContains(strings, "(E)");
+        report("UX audit labels mixer: tab captions are Mixer and Piano Roll with no shortcut letters",
+               captions && noHints);
+    }
+
+    // 2. Tooltip shortcut hints come from the command provider
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController pc(session.getEngine(), *editPtr);
+        MixerViewComponent mixer(*editPtr, host, pc, laf);
+        mixer.setShortcutTextProvider([](const juce::String& id) {
+            return id == "kantus.view.toggleMixer" ? juce::String("X")
+                   : id == "kantus.view.togglePianoRoll" ? juce::String("E")
+                   : juce::String();
+        });
+        const auto strings = mixer.getVisibleStringsForTests();
+        report("UX audit labels mixer: mixer tab tooltip takes its hint from the command provider",
+               strings[1] == "Mixer (X)" && strings[3] == "Piano Roll (E)");
+
+        mixer.setShortcutTextProvider({});
+        const auto bare = mixer.getVisibleStringsForTests();
+        report("UX audit labels mixer: tooltips drop the hint when no provider is set",
+               bare[1] == "Mixer" && bare[3] == "Piano Roll");
+    }
+
+    // 3. No visible mixer string uses the retired aux names; the add button reads + Aux
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController pc(session.getEngine(), *editPtr);
+        MixerViewComponent mixer(*editPtr, host, pc, laf);
+        const auto strings = mixer.getVisibleStringsForTests();
+        const bool banned = anyStringContains(strings, "Bus Return") || anyStringContains(strings, "Aux Bus")
+                            || anyStringContains(strings, "Return");
+        report("UX audit labels mixer: no mixer control says Aux Bus, Bus Return or Return",
+               !banned && strings[12] == "+ Aux"
+                   && strings[13] == "Add an aux channel strip that receives a new bus.");
+    }
+
+    // 4. Aux strips are named Aux N and their routing reads Bus N, with the custom name after a dot
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        pc.addAuxBusTrack("Aux 1", 0);
+        pc.addAuxBusTrack("Hall", 1);
+
+        ChannelStripComponent strip(edit, host, pc, laf, false);
+        const auto entries = strip.getAuxBusMenuEntries();
+        juce::String first;
+        juce::String second;
+        for (const auto& entry : entries) {
+            if (entry.busIndex == 0)
+                first = entry.label;
+            if (entry.busIndex == 1)
+                second = entry.label;
+        }
+        report("UX audit labels mixer: aux strips read Bus 1 and renamed buses read Bus 2 with the name",
+               first == "Bus 1" && second == "Bus 2 " + juce::String::fromUTF8("\xc2\xb7") + " Hall");
+    }
+
+    // 5. The FX button opens the list of inserted plugins with Add last
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Labels FX List");
+        bool ok = (track != nullptr);
+        if (ok) {
+            host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName);
+            ChannelStripComponent strip(edit, host, pc, laf, false);
+            strip.setTrack(track);
+            auto menu = strip.buildFxListMenuForTests();
+            ok = lastTopLevelItemText(menu) == "Add" && hasTopLevelHeaderContaining(menu, "Inserted FX");
+        }
+        report("UX audit labels mixer: FX list opens with inserted plugins and ends with Add", ok);
+    }
+
+    // 6. The FX menu tick means the plugin is enabled; a bypassed plugin says (Bypassed)
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Labels FX Tick");
+        bool ok = (track != nullptr);
+        if (ok) {
+            auto plugin = host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName);
+            ok = (plugin != nullptr);
+            if (ok) {
+                ChannelStripComponent strip(edit, host, pc, laf, false);
+                strip.setTrack(track);
+
+                auto enabledMenu = strip.buildFxContextMenuForTests(*plugin);
+                const auto* enabledItem = findTopLevelItem(enabledMenu, 2);
+                const bool tickedWhenEnabled = enabledItem != nullptr && enabledItem->isTicked;
+                const bool noBypassedHeader = !hasTopLevelHeaderContaining(enabledMenu, "(Bypassed)");
+
+                plugin->setEnabled(false);
+                auto bypassedMenu = strip.buildFxContextMenuForTests(*plugin);
+                const auto* bypassedItem = findTopLevelItem(bypassedMenu, 2);
+                const bool unticked = bypassedItem != nullptr && !bypassedItem->isTicked;
+                const bool headerSaysBypassed = hasTopLevelHeaderContaining(bypassedMenu, "(Bypassed)");
+
+                ok = tickedWhenEnabled && noBypassedHeader && unticked && headerSaysBypassed;
+            }
+        }
+        report("UX audit labels mixer: FX menu tick follows enabled and bypassed plugins say (Bypassed)", ok);
+    }
+
+    // 7. Replace offers the same stock, Airwindows and VST3 list as Add, with Search FX
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        ChannelStripComponent strip(edit, host, pc, laf, false);
+        auto menu = strip.buildReplaceFxMenuForTests();
+        const auto& stock = stockEffects();
+        const bool hasStock = !stock.empty() && hasTopLevelText(menu, stock.front().displayName);
+        report("UX audit labels mixer: Replace offers the stock list, Airwindows and Search FX like Add",
+               hasStock && hasTopLevelSubMenu(menu, "Airwindows") && hasTopLevelText(menu, "Search FX..."));
+    }
+
+    // 8. The automation mode pill follows the track mode
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Labels Automation");
+        bool ok = (track != nullptr);
+        if (ok) {
+            ChannelStripComponent strip(edit, host, pc, laf, false);
+            strip.setTrack(track);
+            strip.setBounds(0, 0, 160, 640);
+
+            AutomationController automation(edit);
+            automation.setTrackMode(*track, AutomationController::Mode::touch);
+            const bool touch = strip.getAutomationModeLabelForTests() == "Touch";
+            automation.setTrackMode(*track, AutomationController::Mode::write);
+            const bool write = strip.getAutomationModeLabelForTests() == "Write";
+            automation.setTrackMode(*track, AutomationController::Mode::off);
+            const bool off = strip.getAutomationModeLabelForTests().isEmpty();
+            ok = touch && write && off;
+        }
+        report("UX audit labels mixer: automation mode pill text follows the track mode", ok);
+    }
+
+    // 9. Quick Sampler labels are words and every control has a tooltip
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto& edit = *editPtr;
+        ProjectController pc(session.getEngine(), edit);
+        auto* track = pc.addAudioTrack("Labels Sampler");
+        auto samplerPtr = (track != nullptr) ? host.insertBuiltInOnTrack(*track, QuickSamplerPlugin::xmlTypeName)
+                                             : nullptr;
+        auto* sampler = dynamic_cast<QuickSamplerPlugin*>(samplerPtr.get());
+        bool ok = (sampler != nullptr);
+        if (ok) {
+            QuickSamplerView view(*sampler, laf);
+            view.setSize(720, 432);
+            // Captions are words: none is a two-letter code such as "st" or "ct" or an "A / D" pair
+            const auto strings = view.getVisibleStringsForTests();
+            ok = !strings.isEmpty() && anyStringContains(strings, "Slices ") && !anyStringContains(strings, " / ");
+            for (const auto& text : strings) {
+                if (text.length() == 2 && text.containsOnly("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")) {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        report("UX audit labels mixer: Quick Sampler labels are words and the slice readout is spelled out", ok);
+    }
+
+    // 10. Piano roll and list editor strings contain no clip; Quantize is spelled out
+    {
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        PianoRollComponent pianoRoll(*editPtr, laf);
+        pianoRoll.setShortcutTextProvider([](const juce::String& id) {
+            return id == "kantus.edit.quantize" ? juce::String("Q") : juce::String();
+        });
+        const auto strings = pianoRoll.getVisibleStringsForTests();
+        bool ok = !anyStringContains(strings, "clip") && strings[4] == "Quantize"
+                  && strings[5] == "Quantize the selected notes, or every note in the region when none are selected (Q)";
+
+        const std::array<ListEditorModel::Tab, 4> tabs {
+            ListEditorModel::Tab::events, ListEditorModel::Tab::markers,
+            ListEditorModel::Tab::tempo, ListEditorModel::Tab::signature
+        };
+        const std::array<ListEditorModel::EventLevel, 2> levels {
+            ListEditorModel::EventLevel::regions, ListEditorModel::EventLevel::events
+        };
+        for (auto tab : tabs) {
+            for (auto level : levels) {
+                for (const auto& title : ListEditorModel::columnTitles(tab, level)) {
+                    if (containsIgnoreCase(title, "clip"))
+                        ok = false;
+                }
+            }
+        }
+        report("UX audit labels mixer: piano roll and list editor strings contain no clip", ok);
+    }
+
+    return failures;
+}
+
+} // namespace kantus::tests
