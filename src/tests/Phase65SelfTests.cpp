@@ -1,8 +1,11 @@
 #include "tests/Phase65SelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/CapabilityExporter.h"
 #include "engine/CommandService.h"
+#include "engine/LoopbackServer.h"
 #include "engine/PluginHostManager.h"
+#include "engine/PluginScanWorker.h"
 
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -251,6 +254,331 @@ void testLoadPresetRestoresStateAndUndoes(AudioSession& session, CommandService&
     deleteTrack(service, trackId);
 }
 
+//==============================================================================
+// 6.5A-3: stage 2 harvest, fingerprints, capability export and the capabilities.updated event.
+
+/** A processor with a float, a choice and a bool. Used only by the harvest test. */
+class HarvestTestProcessor final : public juce::AudioProcessor {
+public:
+    HarvestTestProcessor()
+    {
+        addParameter(gain = new juce::AudioParameterFloat(juce::ParameterID { "gain", 1 }, "Gain",
+                                                          juce::NormalisableRange<float>(-24.0f, 24.0f), 6.0f,
+                                                          juce::AudioParameterFloatAttributes().withLabel("dB")));
+        addParameter(mode = new juce::AudioParameterChoice(juce::ParameterID { "mode", 1 }, "Mode",
+                                                           juce::StringArray { "Clean", "Warm", "Hot", "Wide" }, 2));
+        addParameter(bypass = new juce::AudioParameterBool(juce::ParameterID { "bypass", 1 }, "Bypass", false));
+    }
+
+    const juce::String getName() const override { return "Phase65 Harvest Test"; }
+    void prepareToPlay(double, int) override {}
+    void releaseResources() override {}
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return "Init"; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override {}
+    void setStateInformation(const void*, int) override {}
+
+    juce::AudioParameterFloat* gain = nullptr;
+    juce::AudioParameterChoice* mode = nullptr;
+    juce::AudioParameterBool* bypass = nullptr;
+};
+
+juce::File phase65TempFolder(const juce::String& label)
+{
+    return juce::File::getSpecialLocation(juce::File::tempDirectory)
+        .getChildFile("Kantus-Phase65-" + label + "-" + juce::String(juce::Time::currentTimeMillis())
+                      + "-" + juce::String(++counter));
+}
+
+PluginCapability makeExportCapability(const juce::String& vendor,
+                                      const juce::String& name,
+                                      int parameterCount,
+                                      const juce::StringArray& programs)
+{
+    PluginCapability capability;
+    capability.vendor = vendor;
+    capability.name = name;
+    capability.category = "Fx";
+    capability.version = "1.0";
+    capability.numInputBuses = 1;
+    capability.numOutputBuses = 1;
+    capability.numInputChannels = 2;
+    capability.numOutputChannels = 2;
+    capability.latencySamples = 64;
+    capability.programCount = programs.size();
+    capability.programNames = programs;
+
+    for (int i = 0; i < parameterCount; ++i) {
+        ParameterCapability parameter;
+        parameter.paramId = juce::String(i);
+        parameter.index = i;
+        parameter.name = "Param " + juce::String(i);
+        parameter.label = "dB";
+        parameter.defaultValue = 0.5f;
+        parameter.defaultText = "0 dB";
+        parameter.anchors = juce::StringArray { "-inf", "-12", "0", "6", "12" };
+        capability.parameters.push_back(parameter);
+    }
+
+    return capability;
+}
+
+juce::String emDashText()
+{
+    return juce::String::fromUTF8("\xe2\x80\x94");
+}
+
+juce::String unicodeArrowText()
+{
+    return juce::String::fromUTF8("\xe2\x86\x92");
+}
+
+// True when text holds an em or en dash, a unicode arrow, or one of the ASCII arrow tokens.
+bool hasForbiddenMarkdownText(const juce::String& text)
+{
+    if (text.contains(emDashText()) || text.contains(unicodeArrowText()))
+        return true;
+
+    if (text.contains(juce::String("\x2d>")) || text.contains(juce::String("\x3c-"))
+        || text.contains(juce::String("=\x3e")))
+        return true;
+
+    auto pointer = text.getCharPointer();
+    for (auto c = pointer.getAndAdvance(); c != 0; c = pointer.getAndAdvance()) {
+        if (c == 0x2013 || c == 0x2014 || (c >= 0x2190 && c <= 0x21FF) || (c >= 0x27F0 && c <= 0x27FF)
+            || (c >= 0x2900 && c <= 0x297F))
+            return true;
+    }
+
+    return false;
+}
+
+void testHarvestAnchorsAndFingerprints(const CheckFn& check)
+{
+    HarvestTestProcessor processor;
+
+    // Read through the base class, where getValue() is public.
+    const auto valuesOf = [](const juce::AudioProcessor& target) {
+        std::vector<float> values;
+        for (const auto* parameter : target.getParameters())
+            values.push_back(parameter->getValue());
+        return values;
+    };
+
+    const auto valuesBefore = valuesOf(processor);
+    const auto harvested = CapabilityExporter::harvestParameters(processor);
+    const auto valuesAfter = valuesOf(processor);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: harvestParameters returns three automatable parameters",
+          harvested.size() == 3);
+
+    bool anchorsOk = harvested.size() == 3;
+    for (const auto& parameter : harvested)
+        anchorsOk = anchorsOk && parameter.anchors.size() == 5;
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: each parameter reports five anchors",
+          anchorsOk);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: paramIds are gain, mode and bypass",
+          harvested.size() == 3 && harvested[0].paramId == "gain" && harvested[1].paramId == "mode"
+              && harvested[2].paramId == "bypass");
+
+    const bool defaultsOk = harvested.size() == 3
+                            && std::abs(harvested[0].defaultValue - 0.625f) < 0.001f
+                            && std::abs(harvested[1].defaultValue - (2.0f / 3.0f)) < 0.001f
+                            && std::abs(harvested[2].defaultValue) < 0.001f;
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: normalised defaults are 0.625, 2/3 and 0",
+          defaultsOk);
+
+    const bool shapeOk = harvested.size() == 3
+                         && ! harvested[0].isDiscrete
+                         && harvested[1].isDiscrete && harvested[1].numSteps == 4
+                         && harvested[2].isDiscrete && harvested[2].numSteps == 2;
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: the float is continuous, the choice has 4 steps, the bool 2",
+          shapeOk);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: labels are dB for the gain and empty for the others",
+          harvested.size() == 3 && harvested[0].label == "dB" && harvested[1].label.isEmpty()
+              && harvested[2].label.isEmpty());
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: choice anchors come from getText (Clean to Wide)",
+          harvested.size() == 3 && harvested[1].anchors[0] == "Clean" && harvested[1].anchors[4] == "Wide");
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: the harvest leaves every parameter value unchanged",
+          valuesBefore == valuesAfter);
+
+    const auto root = phase65TempFolder("Harvest");
+    const auto bundle = root.getChildFile("Fake.vst3");
+    const bool wrote = root.createDirectory().wasOk() && bundle.replaceWithText("version one");
+
+    const auto first = PluginScanWorker::fingerprintFor(bundle);
+    const auto again = PluginScanWorker::fingerprintFor(bundle);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: fingerprintFor is stable for an unchanged file",
+          wrote && first == again);
+
+    bundle.setLastModificationTime(juce::Time(first.mtimeMs + 5000));
+    const auto moved = PluginScanWorker::fingerprintFor(bundle);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: a new modification time changes the fingerprint",
+          ! (moved == first));
+
+    bundle.replaceWithText("version one, now larger");
+    const auto resized = PluginScanWorker::fingerprintFor(bundle);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: a size change changes the fingerprint",
+          resized.byteSize != moved.byteSize && ! (resized == moved));
+
+    auto makeCapability = [](const char* name, const char* fingerprint) {
+        PluginCapability capability;
+        capability.name = name;
+        capability.vendor = "Acme";
+        capability.fingerprint = fingerprint;
+        return capability;
+    };
+
+    const std::map<juce::String, PluginCapability> before {
+        { "Acme/Alpha", makeCapability("Alpha", "1:1") },
+        { "Acme/Beta", makeCapability("Beta", "1:1") },
+        { "Acme/Delta", makeCapability("Delta", "1:1") }
+    };
+    const std::map<juce::String, PluginCapability> after {
+        { "Acme/Beta", makeCapability("Beta", "2:1") },
+        { "Acme/Delta", makeCapability("Delta", "1:1") },
+        { "Acme/Gamma", makeCapability("Gamma", "1:1") }
+    };
+
+    const auto diff = CapabilityExporter::computeCapabilityDiff(before, after);
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: computeCapabilityDiff reports Gamma added",
+          diff.added.size() == 1 && diff.added[0] == "Acme/Gamma");
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: computeCapabilityDiff reports Beta updated",
+          diff.updated.size() == 1 && diff.updated[0] == "Acme/Beta");
+
+    check("Phase65_ScanWorkerHarvestsAnchorsAndSkipsUnchangedMtime: computeCapabilityDiff reports Alpha removed and Delta in neither list",
+          diff.removed.size() == 1 && diff.removed[0] == "Acme/Alpha");
+
+    root.deleteRecursively();
+}
+
+void testCapabilityExporterWritesCompactVsSplitAndPreservesOverview(const CheckFn& check)
+{
+    const auto root = phase65TempFolder("Export");
+    // Three parameters, so it takes the compact layout. Its names carry the characters that must not reach Markdown.
+    const auto compactName = emDashText() + " Compact " + unicodeArrowText() + " Plug \x2d> Test";
+    auto awkward = makeExportCapability("Acme", compactName, 3, {});
+    awkward.parameters[0].name = "Level " + emDashText() + " out " + unicodeArrowText() + " main \x2d> gain";
+
+    auto split = makeExportCapability("Acme", "Forty Params", 40, { "Init", "Lead" });
+    const auto compactKey = CapabilityExporter::keyFor(awkward);
+    const auto splitKey = CapabilityExporter::keyFor(split);
+
+    const auto vst3 = root.getChildFile("VST3");
+    const auto compactFolder = vst3.getChildFile(compactKey.upToFirstOccurrenceOf("/", false, false))
+                                   .getChildFile(compactKey.fromFirstOccurrenceOf("/", false, false));
+    const auto splitFolder = vst3.getChildFile(splitKey.upToFirstOccurrenceOf("/", false, false))
+                                 .getChildFile(splitKey.fromFirstOccurrenceOf("/", false, false));
+
+    CapabilityExporter::exportVst3(root, { awkward, split }, {});
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: three parameters write PARAMETERS.md only",
+          compactFolder.getChildFile("PARAMETERS.md").existsAsFile()
+              && ! compactFolder.getChildFile("PARAMETERS_FULL.md").exists()
+              && ! compactFolder.getChildFile("PRESETS_INDEX.md").exists());
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: forty parameters write PARAMETERS_FULL.md and PRESETS_INDEX.md, not PARAMETERS.md",
+          splitFolder.getChildFile("PARAMETERS_FULL.md").existsAsFile()
+              && splitFolder.getChildFile("PRESETS_INDEX.md").existsAsFile()
+              && ! splitFolder.getChildFile("PARAMETERS.md").exists());
+
+    // No line break in the fixtures: replaceWithText would rewrite one to CRLF on the way out.
+    const auto overviewText = juce::String("Overview written by a person.");
+    const auto playbookText = juce::String("Playbook written by a person.");
+    const bool authored = splitFolder.getChildFile("Playbooks").createDirectory().wasOk()
+                          && splitFolder.getChildFile("Overview.md").replaceWithText(overviewText)
+                          && splitFolder.getChildFile("Playbooks").getChildFile("x.md").replaceWithText(playbookText);
+
+    CapabilityExporter::exportVst3(root, { awkward, split }, {});
+
+    const bool keptAfterSecondExport = authored
+                                       && splitFolder.getChildFile("Overview.md").loadFileAsString() == overviewText
+                                       && splitFolder.getChildFile("Playbooks").getChildFile("x.md").loadFileAsString() == playbookText;
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: Overview.md and Playbooks/x.md are byte-identical after a second export",
+          keptAfterSecondExport);
+
+    CapabilityExporter::exportVst3(root, { awkward }, { splitKey });
+
+    const bool keptAfterRemoval = splitFolder.getChildFile("Overview.md").loadFileAsString() == overviewText
+                                  && splitFolder.getChildFile("Playbooks").getChildFile("x.md").loadFileAsString() == playbookText;
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: Overview.md and Playbooks/x.md are byte-identical after the forty-parameter plugin is removed",
+          keptAfterRemoval);
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: removing a plugin deletes only its generated files and keeps its folder",
+          ! splitFolder.getChildFile("PARAMETERS_FULL.md").exists()
+              && ! splitFolder.getChildFile("PRESETS_INDEX.md").exists()
+              && splitFolder.isDirectory());
+
+    const auto compactDocument = compactFolder.getChildFile("PARAMETERS.md").loadFileAsString();
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: an em dash, a unicode arrow and an ASCII arrow leave folder names and PARAMETERS.md",
+          ! hasForbiddenMarkdownText(compactFolder.getFullPathName().fromFirstOccurrenceOf(root.getFullPathName(), false, false))
+              && ! hasForbiddenMarkdownText(compactDocument));
+
+    CapabilityExporter::rebuildIndex(root, { awkward, split });
+    const auto index = root.getChildFile("INDEX.md").loadFileAsString();
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: INDEX.md lists both plugins",
+          index.contains(compactKey.replace("/", " / ")) && index.contains(splitKey.replace("/", " / ")));
+
+    check("Phase65_CapabilityExporterWritesCompactVsSplitAndPreservesOverview: INDEX.md holds no em dash, arrow or ASCII arrow token",
+          ! hasForbiddenMarkdownText(index));
+
+    root.deleteRecursively();
+}
+
+void testCapabilityUpdateQueuesSseEvent(const CheckFn& check)
+{
+    LoopbackServer::takeQueuedEventsForTests();
+
+    const bool emptyQueued = CapabilityExporter::publishDiff({});
+    const auto noEvents = LoopbackServer::takeQueuedEventsForTests();
+
+    check("Phase65_CapabilityUpdateQueuesSseEvent: an empty diff queues nothing and publishDiff returns false",
+          ! emptyQueued && noEvents.empty());
+
+    CapabilityDiff diff;
+    diff.added.add("Acme/New Synth");
+    diff.removed.add("Acme/Old Fx");
+
+    const bool queued = CapabilityExporter::publishDiff(diff);
+    const auto events = LoopbackServer::takeQueuedEventsForTests();
+
+    check("Phase65_CapabilityUpdateQueuesSseEvent: one added and one removed queue exactly one capabilities.updated event",
+          queued && events.size() == 1 && events[0].first == "capabilities.updated");
+
+    const auto payload = events.size() == 1 ? events[0].second : juce::var();
+    const auto* added = property(payload, "added").getArray();
+    const auto* removed = property(payload, "removed").getArray();
+
+    check("Phase65_CapabilityUpdateQueuesSseEvent: the event arrays hold Acme/New Synth added and Acme/Old Fx removed",
+          added != nullptr && added->size() == 1 && (*added)[0].toString() == "Acme/New Synth"
+              && removed != nullptr && removed->size() == 1 && (*removed)[0].toString() == "Acme/Old Fx");
+}
+
 } // namespace
 
 void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
@@ -261,6 +589,11 @@ void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
     // and loading a built-in preset as one undoable step.
     testListPresetsPaginatesAndFilters(service, check);
     testLoadPresetRestoresStateAndUndoes(session, service, check);
+
+    // 6.5A-3: two-stage harvest, unchanged-bundle fingerprints, capability export and the update event.
+    testHarvestAnchorsAndFingerprints(check);
+    testCapabilityExporterWritesCompactVsSplitAndPreservesOverview(check);
+    testCapabilityUpdateQueuesSseEvent(check);
 }
 
 } // namespace kantus::tests

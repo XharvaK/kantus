@@ -224,6 +224,8 @@ target_sources(Kantus
         src/engine/BuiltInPluginPresets.cpp
         src/engine/PluginScanWorker.h
         src/engine/PluginScanWorker.cpp
+        src/engine/CapabilityExporter.h
+        src/engine/CapabilityExporter.cpp
         src/engine/LibraryManifest.h
         src/engine/LibraryManifest.cpp
         src/engine/LoopbackServer.h

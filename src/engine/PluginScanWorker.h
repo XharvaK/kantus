@@ -1,7 +1,11 @@
 #pragma once
 
+#include "engine/CapabilityExporter.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_core/juce_core.h>
+
+#include <vector>
 
 namespace kantus {
 
@@ -24,6 +28,9 @@ class PluginScanWorker final {
 public:
     /** The command line flag that puts Kantus into single-file scan worker mode. */
     static constexpr const char* workerFlag = "--vst3-scan-worker";
+
+    /** The command line flag that puts Kantus into single-file capability harvest mode (stage 2). */
+    static constexpr const char* harvestFlag = "--vst3-harvest-worker";
 
     struct Result {
         juce::String file;                                 /**< Absolute path of the scanned file. */
@@ -48,8 +55,28 @@ public:
 
     explicit PluginScanWorker(juce::File executablePath, int timeoutMs = 15000);
 
+    /** The outcome of stage 2 for one file. capabilities holds one entry per type the child could
+        instantiate; a type that failed carries its own harvestError. */
+    struct HarvestResult {
+        juce::String file;                          /**< Absolute path of the harvested file. */
+        bool ok = false;                            /**< The child exited 0 and wrote a readable list. */
+        bool crashed = false;                       /**< The child died without a usable result. */
+        bool timedOut = false;                      /**< The child was killed at the harvest timeout. */
+        std::vector<PluginCapability> capabilities; /**< Parsed child output. */
+        juce::String error;                         /**< Reason when ok is false. */
+    };
+
     /** Scans one VST3 file in a child process. Never loads the plugin in this process. */
     Result scanFile(const juce::File& vst3File) const;
+
+    /** Stage 2: runs "<exe>" --vst3-harvest-worker "<plugin file>" "<json>" with a 30 second timeout
+        and parses the capabilities the child wrote. A failure here never blacklists the file. */
+    HarvestResult harvestFile(const juce::File& vst3File) const;
+
+    /** The fingerprint of a plugin file. For a bundle folder this is the module binary under
+        Contents/x86_64-win when it exists, else the newest file inside the bundle (the walk is
+        capped), else the folder itself. A single file is fingerprinted directly. */
+    static FileFingerprint fingerprintFor(const juce::File& vst3);
 
     /** Returns the stable result XML path for this plugin under tempDir.
 

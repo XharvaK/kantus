@@ -248,4 +248,13 @@ PluginScanWorker::Blacklist PluginScanWorker::Blacklist::fromVar(const juce::var
     return blacklist;
 }
 
+//==============================================================================
+// Red stub: roadmap 6.5A-3 replaces this with the real fingerprint.
+FileFingerprint PluginScanWorker::fingerprintFor(const juce::File& vst3)
+{
+    FileFingerprint fingerprint;
+    fingerprint.path = vst3.getFullPathName();
+    return fingerprint;
+}
+
 } // namespace kantus
