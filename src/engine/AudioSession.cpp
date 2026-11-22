@@ -123,6 +123,11 @@ void writeStereoRing(std::array<std::vector<float>, 2>& ring,
                    channels[channel] + skip, numSamples - skip);
     }
 
+    // A mono device delivers one channel. Mirror it into the second ring channel so the seam
+    // match and a mono merge read the same signal at full level instead of half of it.
+    if (channelCount == 1 && channels[0] != nullptr)
+        copyRingIn(ring[1], capacity, first + skip, channels[0] + skip, numSamples - skip);
+
     total.store(end, std::memory_order_release);
 }
 
@@ -2438,6 +2443,7 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
     const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
     const std::int64_t expectedSeam = quickPunchPreRollEndIndex;
     std::int64_t seam = expectedSeam;
+    int matchedChannel = 0;
 
     if (sameRate) {
         const int headSamples = juce::jmin(kSeamHeadSamples, sourceSamples);
@@ -2456,7 +2462,8 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
                                : std::nullopt;
 
         if (found.has_value()) {
-            seam = *found;
+            seam = found->seam;
+            matchedChannel = found->channel;
         } else if (! isSilentHead(takeHead)) {
             // The ring did not capture this take's input, so the take gets no pre-roll.
             DBG("Quick Punch: no pre-roll for " + sourceFile.getFileName()
@@ -2494,12 +2501,9 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
                                         static_cast<int>(sourcePos));
             const int i1 = juce::jmin(preRoll.getNumSamples() - 1, i0 + 1);
             const double frac = sourcePos - static_cast<double>(i0);
-            const float a = sourceChannels == 1
-                                ? 0.5f * (preRoll.getSample(0, i0) + preRoll.getSample(1, i0))
-                                : preRoll.getSample(channel, i0);
-            const float b = sourceChannels == 1
-                                ? 0.5f * (preRoll.getSample(0, i1) + preRoll.getSample(1, i1))
-                                : preRoll.getSample(channel, i1);
+            const int ringChannel = sourceChannels == 1 ? matchedChannel : channel;
+            const float a = preRoll.getSample(ringChannel, i0);
+            const float b = preRoll.getSample(ringChannel, i1);
             destination[sample] = static_cast<float>(a + (b - a) * frac);
         }
 
@@ -2560,7 +2564,7 @@ bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
     return true;
 }
 
-std::optional<std::int64_t> AudioSession::findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
+std::optional<AudioSession::QuickPunchSeamMatch> AudioSession::findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
                                                              std::int64_t ringWindowStart,
                                                              std::int64_t expectedSeam,
                                                              const juce::AudioBuffer<float>& takeHead)
@@ -2582,11 +2586,13 @@ std::optional<std::int64_t> AudioSession::findQuickPunchSeam(const juce::AudioBu
     // one tie, and the tie goes to the candidate closest to the expected seam.
     double bestError = std::numeric_limits<double>::infinity();
     std::int64_t bestSeam = -1;
+    int bestChannel = 0;
 
     for (int offset = 0; offset + headLength <= windowLength; ++offset) {
         // A candidate that passes this limit cannot win or tie, so its sums stop early.
         const double limit = (bestError + kSeamTieTolerance) * takeEnergy;
         double sum = 0.0;
+        int matchedChannel = 0;
 
         if (takeChannels == 2) {
             sum = headSquaredError(ringWindow, 0, offset, takeHead, 0, headLength, limit);
@@ -2594,9 +2600,17 @@ std::optional<std::int64_t> AudioSession::findQuickPunchSeam(const juce::AudioBu
             if (sum <= limit)
                 sum += headSquaredError(ringWindow, 1, offset, takeHead, 1, headLength, limit - sum);
         } else {
-            // A mono take may come from either ring channel.
-            sum = std::min(headSquaredError(ringWindow, 0, offset, takeHead, 0, headLength, limit),
-                           headSquaredError(ringWindow, 1, offset, takeHead, 0, headLength, limit));
+            // A mono take may come from either ring channel. Keep which one matched, so the
+            // merge copies that channel instead of mixing the two.
+            const double leftError = headSquaredError(ringWindow, 0, offset, takeHead, 0, headLength, limit);
+            const double rightError = headSquaredError(ringWindow, 1, offset, takeHead, 0, headLength, limit);
+
+            if (rightError < leftError) {
+                sum = rightError;
+                matchedChannel = 1;
+            } else {
+                sum = leftError;
+            }
         }
 
         const double error = sum / takeEnergy;
@@ -2609,16 +2623,18 @@ std::optional<std::int64_t> AudioSession::findQuickPunchSeam(const juce::AudioBu
         if (bestSeam < 0 || error < bestError - kSeamTieTolerance) {
             bestError = error;
             bestSeam = seam;
+            bestChannel = matchedChannel;
         } else if (std::abs(seam - expectedSeam) < std::abs(bestSeam - expectedSeam)) {
             bestSeam = seam;
             bestError = std::min(bestError, error);
+            bestChannel = matchedChannel;
         }
     }
 
     if (bestSeam < 0 || bestError >= kSeamMaxError)
         return std::nullopt;
 
-    return bestSeam;
+    return QuickPunchSeamMatch { bestSeam, bestChannel };
 }
 
 void AudioSession::addQuickPunchPassClipForTest(te::Clip& clip)

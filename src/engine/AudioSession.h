@@ -279,14 +279,20 @@ public:
         Returns true when at least one take got its pre-roll. */
     bool applyQuickPunchPreRoll();
 
-    /** Finds the ring index where take sample 0 sits. The ring window holds ring samples from
-        ringWindowStart on, for channels 0 and 1. takeHead holds the first samples of the take, mono
-        or stereo. Returns nullopt when the take head is silent or nothing in the window matches it.
-        Ties go to the candidate closest to expectedSeam. */
-    static std::optional<std::int64_t> findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
-                                                          std::int64_t ringWindowStart,
-                                                          std::int64_t expectedSeam,
-                                                          const juce::AudioBuffer<float>& takeHead);
+    /** Finds the ring index where take sample 0 sits, and which ring channel the head matched.
+        The ring window holds ring samples from ringWindowStart on, for channels 0 and 1. takeHead
+        holds the first samples of the take, mono or stereo. Returns nullopt when the take head is
+        silent or nothing in the window matches it. Ties go to the candidate closest to expectedSeam
+        and, for a mono take, to channel 0. */
+    struct QuickPunchSeamMatch {
+        std::int64_t seam = -1;
+        int channel = 0;
+    };
+
+    static std::optional<QuickPunchSeamMatch> findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
+                                                                 std::int64_t ringWindowStart,
+                                                                 std::int64_t expectedSeam,
+                                                                 const juce::AudioBuffer<float>& takeHead);
 
     /** Headless hook: adds a clip to the Quick Punch pass, as recordingFinished does for a take. */
     void addQuickPunchPassClipForTest(te::Clip& clip);

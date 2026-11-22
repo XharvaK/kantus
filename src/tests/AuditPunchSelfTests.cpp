@@ -229,18 +229,18 @@ void testSeamFinder(const CheckFn& check)
     const std::int64_t expected = 7000;
     const auto after = AudioSession::findQuickPunchSeam(ring, windowStart, expected, headAt(2300));
     const auto before = AudioSession::findQuickPunchSeam(ring, windowStart, expected, headAt(1800));
-    const bool locateOk = after.has_value() && *after == 7300 && before.has_value() && *before == 6800;
+    const bool locateOk = after.has_value() && after->seam == 7300 && before.has_value() && before->seam == 6800;
 
     juce::String locateReason;
 
     if (! after.has_value())
         locateReason = "no seam for the take 300 samples after the expected seam";
-    else if (*after != 7300)
-        locateReason = "seam " + juce::String(static_cast<juce::int64>(*after)) + " instead of 7300";
+    else if (after->seam != 7300)
+        locateReason = "seam " + juce::String(static_cast<juce::int64>(after->seam)) + " instead of 7300";
     else if (! before.has_value())
         locateReason = "no seam for the take 200 samples before the expected seam";
     else
-        locateReason = "seam " + juce::String(static_cast<juce::int64>(*before)) + " instead of 6800";
+        locateReason = "seam " + juce::String(static_cast<juce::int64>(before->seam)) + " instead of 6800";
 
     check(withReason("Audit DS-M2 seam finder locates the take start in the ring", locateOk, locateReason),
           locateOk);
@@ -338,6 +338,94 @@ void testSeamHasNoDoubledAudio(AudioSession& session, const juce::File& tempDir,
     }
 
     check(withReason("Audit DS-M2 merged take has no doubled audio at the seam", ok, reason), ok);
+}
+
+// Audit32 1.4: a mono take gets its matched ring channel at full level, never a mix of both.
+void testMonoPreRollUsesMatchedChannel(AudioSession& session, const juce::File& tempDir, const CheckFn& check)
+{
+    struct Case {
+        const char* name;
+        const char* fileName;
+        bool monoDevice;
+    };
+
+    for (const auto& testCase : { Case { "mono device", "mono_device_take.wav", true },
+                                  Case { "stereo input two", "stereo_input_take.wav", false } })
+    {
+        auto* track = session.getProjectController().addAudioTrack(juce::String("Audit Mono PreRoll ")
+                                                                   + testCase.name);
+        bool ok = false;
+        juce::String reason = "the track could not be created";
+
+        if (track != nullptr) {
+            startQuickPunch(session, { track });
+
+            std::int64_t next = 0;
+            auto pushBlock = [&](int blocks) {
+                for (int block = 0; block < blocks; ++block) {
+                    std::vector<float> left(static_cast<std::size_t>(kBlockSamples));
+                    std::vector<float> right(static_cast<std::size_t>(kBlockSamples));
+
+                    for (int i = 0; i < kBlockSamples; ++i) {
+                        left[static_cast<std::size_t>(i)] = rampValue(next + i);
+                        right[static_cast<std::size_t>(i)] = -left[static_cast<std::size_t>(i)];
+                    }
+
+                    const float* pointers[2] { left.data(), right.data() };
+                    session.appendQuickPunchInputBlock(pointers, testCase.monoDevice ? 1 : 2,
+                                                       kBlockSamples);
+                    next += kBlockSamples;
+                }
+            };
+
+            pushBlock(kPreBlocks);
+            session.beginQuickPunchCapture(kPunchBeat);
+            const auto expected = next;
+            pushBlock(kPostBlocks);
+            session.endQuickPunchCapture();
+
+            const auto takeFile = tempDir.getChildFile(testCase.fileName);
+            const int takeSamples = 24000;
+            const bool wrote = writeMonoWav(takeFile, rampTake(expected, takeSamples));
+            auto clip = wrote ? insertTake(session, *track, takeFile) : te::WaveAudioClip::Ptr {};
+
+            if (clip == nullptr) {
+                reason = "the take could not be written or inserted";
+            } else {
+                const bool merged = session.applyQuickPunchPreRoll();
+                auto* mergedClip = lastWaveClip(*track);
+                std::vector<float> samples;
+
+                if (! merged || mergedClip == nullptr) {
+                    reason = "the pre-roll was not merged";
+                } else if (! readFirstChannel(mergedClip->getOriginalFile(), samples)) {
+                    reason = "the merged file cannot be read";
+                } else if (samples.size() <= static_cast<std::size_t>(takeSamples)) {
+                    reason = "the merged file holds no pre-roll";
+                } else {
+                    const auto preRollOut = static_cast<std::int64_t>(samples.size()) - takeSamples;
+                    const std::int64_t base = expected - preRollOut;
+                    double worst = 0.0;
+
+                    for (std::int64_t k = 0; k < preRollOut; ++k)
+                        worst = juce::jmax(worst, std::abs(static_cast<double>(samples[static_cast<std::size_t>(k)])
+                                                          - rampValue(base + k)));
+
+                    if (worst > 3.0e-7)
+                        reason = "pre-roll is off the matched channel by " + juce::String(worst, 9);
+                    else
+                        ok = true;
+                }
+            }
+
+            stopQuickPunch(session, { track });
+        }
+
+        check(withReason(juce::String("Audit32 1.4 mono pre-roll keeps the matched channel (")
+                             + testCase.name + ")",
+                         ok, reason),
+              ok);
+    }
 }
 
 void testUndoIsOneStep(AudioSession& session, const juce::File& tempDir, const CheckFn& check)
@@ -505,6 +593,7 @@ void runAuditPunchSelfTests(AudioSession& session, const CheckFn& check)
 
     testSeamFinder(check);
     testSeamHasNoDoubledAudio(session, tempDir, check);
+    testMonoPreRollUsesMatchedChannel(session, tempDir, check);
     testEveryArmedTrack(session, tempDir, check);
     testOtherInputKeepsNoPreRoll(session, tempDir, check);
     testUndoIsOneStep(session, tempDir, check);
