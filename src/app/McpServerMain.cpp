@@ -628,7 +628,13 @@ class StdinLinePoller final
 {
 public:
     StdinLinePoller()
-        : handle (GetStdHandle (STD_INPUT_HANDLE))
+        : StdinLinePoller (GetStdHandle (STD_INPUT_HANDLE))
+    {
+    }
+
+    /** Reads from an explicit handle; the self-tests use this with an anonymous pipe. */
+    explicit StdinLinePoller (HANDLE inputHandle)
+        : handle (inputHandle)
     {
         isPipe = GetFileType (handle) == FILE_TYPE_PIPE;
     }
@@ -656,16 +662,17 @@ public:
 
         for (;;)
         {
+            // A burst can hold several lines. Drain what an earlier read already
+            // buffered before asking the pipe for more.
+            if (takePendingLine (line))
+                return true;
+
             DWORD available = 0;
 
             if (! PeekNamedPipe (handle, nullptr, 0, nullptr, &available, nullptr))
             {
                 if (GetLastError() == ERROR_BROKEN_PIPE)
-                {
-                    eof = true;
-                    finished = true;
-                    return false;
-                }
+                    return finishWithPendingLine (line, finished);
 
                 // Not a pipe after all; fall back to the blocking reader.
                 isPipe = false;
@@ -683,39 +690,59 @@ public:
             if (! ReadFile (handle, buffer, wanted, &read, nullptr))
             {
                 if (GetLastError() == ERROR_BROKEN_PIPE)
-                {
-                    eof = true;
-                    finished = true;
-                    return false;
-                }
+                    return finishWithPendingLine (line, finished);
 
                 return false;
             }
 
             if (read == 0)
-            {
-                eof = true;
-                finished = true;
-                return false;
-            }
+                return finishWithPendingLine (line, finished);
 
             pending.append (buffer, static_cast<std::size_t> (read));
-
-            const auto newline = pending.find ('\n');
-            if (newline != std::string::npos)
-            {
-                line = pending.substr (0, newline);
-                pending.erase (0, newline + 1);
-
-                if (! line.empty() && line.back() == '\r')
-                    line.pop_back();
-
-                return true;
-            }
         }
     }
 
 private:
+    /** Removes one newline-terminated line from pending, or returns false. */
+    bool takePendingLine (std::string& line)
+    {
+        const auto newline = pending.find ('\n');
+
+        if (newline == std::string::npos)
+            return false;
+
+        line = pending.substr (0, newline);
+        pending.erase (0, newline + 1);
+
+        if (! line.empty() && line.back() == '\r')
+            line.pop_back();
+
+        return true;
+    }
+
+    /**
+        On EOF, returns a final line that was never newline-terminated. The next
+        call reports finished, so the last request is not dropped.
+    */
+    bool finishWithPendingLine (std::string& line, bool& finished)
+    {
+        eof = true;
+        finished = false;
+
+        if (pending.empty())
+        {
+            finished = true;
+            return false;
+        }
+
+        line.swap (pending);
+
+        if (! line.empty() && line.back() == '\r')
+            line.pop_back();
+
+        return true;
+    }
+
     HANDLE handle = INVALID_HANDLE_VALUE;
     bool isPipe = false;
     bool eof = false;
@@ -819,6 +846,40 @@ juce::var processLine(const juce::String& line, AudioSession& session, bool read
     journal(response, true);
     return response;
 }
+
+#if JUCE_WINDOWS
+//==============================================================================
+// stdin pipe poller test hooks
+//
+// The self-test drives the real poller over an anonymous pipe so the pipe
+// branch is covered without spawning a second process. The token owns one
+// poller; destroy it with destroyStdinLinePollerForTests.
+//==============================================================================
+
+struct StdinLinePollerForTests
+{
+    explicit StdinLinePollerForTests (HANDLE pipeHandle) : poller (pipeHandle) {}
+
+    StdinLinePoller poller;
+};
+
+StdinLinePollerForTests* createStdinLinePollerForTests (HANDLE pipeHandle)
+{
+    return new StdinLinePollerForTests (pipeHandle);
+}
+
+bool pollStdinLineForTests (StdinLinePollerForTests* poller,
+                            std::string& line,
+                            bool& finished)
+{
+    return poller != nullptr && poller->poller.poll (line, finished);
+}
+
+void destroyStdinLinePollerForTests (StdinLinePollerForTests* poller)
+{
+    delete poller;
+}
+#endif
 
 void setMcpJournalFile(AudioSession& session, const juce::File& journalFile)
 {
@@ -1021,6 +1082,8 @@ int runMcpServerStandalone(const juce::StringArray& args)
 
                 const auto response = LoopbackServer::proxyMcpLine(*live, line);
 
+                // A notification comes back as an empty body (HTTP 204). Nothing
+                // goes to stdout for it; parse errors arrive as a normal response.
                 if (! response.isVoid())
                     writeStdoutLine(juce::JSON::toString(response, true));
 

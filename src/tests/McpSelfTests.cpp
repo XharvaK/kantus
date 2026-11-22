@@ -6,6 +6,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <string>
 #include <vector>
 
 #if JUCE_WINDOWS
@@ -16,6 +17,17 @@
   #define WIN32_LEAN_AND_MEAN
  #endif
  #include <windows.h>
+
+namespace kantus {
+
+// Test hooks defined in src/app/McpServerMain.cpp. They drive the real stdin
+// pipe poller over an explicit handle so the pipe branch is covered.
+struct StdinLinePollerForTests;
+StdinLinePollerForTests* createStdinLinePollerForTests(HANDLE pipeHandle);
+bool pollStdinLineForTests(StdinLinePollerForTests* poller, std::string& line, bool& finished);
+void destroyStdinLinePollerForTests(StdinLinePollerForTests* poller);
+
+} // namespace kantus
 #endif
 
 namespace kantus::tests {
@@ -267,6 +279,77 @@ SpawnedMcpRun runSpawnedMcpServer(const juce::StringArray& requests)
     errorFile.deleteFile();
     temp.deleteRecursively();
     return run;
+}
+
+/** Drives the real pipe poller over an anonymous pipe. */
+void testAudit32_2_2PipePollerReturnsEveryLine(const CheckFn& check)
+{
+    SECURITY_ATTRIBUTES attributes {};
+    attributes.nLength = sizeof(attributes);
+    attributes.bInheritHandle = FALSE;
+
+    HANDLE readEnd = INVALID_HANDLE_VALUE;
+    HANDLE writeEnd = INVALID_HANDLE_VALUE;
+
+    if (! CreatePipe(&readEnd, &writeEnd, &attributes, 0)) {
+        check("Audit32 2.2 stdin pipe poller keeps pipelined lines and the final line", false);
+        return;
+    }
+
+    auto* poller = kantus::createStdinLinePollerForTests(readEnd);
+
+    const std::string firstLine = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
+    const std::string secondLine = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}";
+    const std::string burst = firstLine + "\n" + secondLine + "\n";
+
+    DWORD written = 0;
+    const bool wroteBurst = WriteFile(writeEnd, burst.data(),
+                                      static_cast<DWORD>(burst.size()),
+                                      &written, nullptr) != FALSE
+                            && written == static_cast<DWORD>(burst.size());
+
+    std::string line;
+    bool finished = false;
+    const bool gotFirst = kantus::pollStdinLineForTests(poller, line, finished)
+                          && line == firstLine && ! finished;
+
+    line.clear();
+    finished = false;
+    const bool gotSecond = kantus::pollStdinLineForTests(poller, line, finished)
+                           && line == secondLine && ! finished;
+
+    line.clear();
+    finished = false;
+    const bool noThird = ! kantus::pollStdinLineForTests(poller, line, finished)
+                         && ! finished;
+
+    // A last request without a trailing newline must survive the closed write end.
+    const std::string finalLine = "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}";
+    written = 0;
+    const bool wroteFinal = WriteFile(writeEnd, finalLine.data(),
+                                      static_cast<DWORD>(finalLine.size()),
+                                      &written, nullptr) != FALSE
+                            && written == static_cast<DWORD>(finalLine.size());
+    CloseHandle(writeEnd);
+    writeEnd = INVALID_HANDLE_VALUE;
+
+    line.clear();
+    finished = false;
+    const bool gotFinal = kantus::pollStdinLineForTests(poller, line, finished)
+                          && line == finalLine && ! finished;
+
+    line.clear();
+    const bool thenFinished = ! kantus::pollStdinLineForTests(poller, line, finished)
+                              && finished;
+
+    kantus::destroyStdinLinePollerForTests(poller);
+
+    if (readEnd != INVALID_HANDLE_VALUE)
+        CloseHandle(readEnd);
+
+    check("Audit32 2.2 stdin pipe poller keeps pipelined lines and the final line",
+          wroteBurst && gotFirst && gotSecond && noThird
+              && wroteFinal && gotFinal && thenFinished);
 }
 
 #endif
@@ -649,6 +732,10 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
               run.launched && run.exited && run.exitCode == 0
                   && sawInitialize && sawTools && sawTrack);
     }
+
+    // 10. The pipe reader returns every line of a single burst and still hands
+    //     over a last line that never got a newline before reporting EOF.
+    testAudit32_2_2PipePollerReturnsEveryLine(check);
 #endif
 
     resetMcpProtocolState(session);
