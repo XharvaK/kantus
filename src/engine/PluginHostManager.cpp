@@ -3,6 +3,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
+#include "dsp/KitPadFilterPlugin.h"
 #include "dsp/KitPadSourcePlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/TrimProcessor.h"
@@ -365,6 +366,7 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
     pm.createBuiltInType<QuickSamplerPlugin>();
+    pm.createBuiltInType<KitPadFilterPlugin>();
     pm.createBuiltInType<KitPadSourcePlugin>();
     pm.createBuiltInType<TrimPlugin>();
 

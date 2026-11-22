@@ -192,6 +192,25 @@ void runQuickSamplerSelfTests(const CheckFn& check)
               bufferIsFinite(afterNoteOff) && maximumAbs(afterNoteOff) > 1.0e-4f);
     }
 
+    // Audit32 5.2: All Sound Off silences a one-shot voice within 2 ms.
+    {
+        QuickSamplerUnderTest test(fixture.getEdit());
+        test->setSampleForTest(makeSine(96000, kTestSampleRate, 440.0f, 0.5f), kTestSampleRate, 60);
+        test->setPlayMode(static_cast<int>(QuickSamplerPlugin::PlayMode::oneShot));
+
+        juce::AudioBuffer<float> playBlock;
+        renderBlock(*test.plugin, 512, { juce::MidiMessage::noteOn(1, 60, 0.8f) }, playBlock);
+
+        juce::AudioBuffer<float> chokeBlock;
+        renderBlock(*test.plugin, 96, { juce::MidiMessage::allSoundOff(1) }, chokeBlock);
+
+        juce::AudioBuffer<float> after;
+        renderBlock(*test.plugin, 96, {}, after);
+
+        check("Audit32 5.2 All Sound Off silences a one-shot voice within 2 ms",
+              maximumAbs(after) < 2.0e-3f);
+    }
+
     // Classic mode releases on note off, and the tail disappears.
     {
         QuickSamplerUnderTest test(fixture.getEdit());

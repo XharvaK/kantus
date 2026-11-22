@@ -1,5 +1,6 @@
 #include "tests/DmdSpikeSelfTests.h"
 
+#include "dsp/KitPadFilterPlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioAnalysis.h"
@@ -648,12 +649,69 @@ void testTrackMidiInOfflineRender(AudioSession& session, const CheckFn& check)
 
 } // namespace
 
+// Audit32 5.2: the own-note filter, and a sibling pad's choke note turned into All Sound Off.
+void testKitPadFilter(AudioSession& session, const CheckFn& check)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    auto plugin = edit->getPluginCache().createNewPlugin(KitPadFilterPlugin::xmlTypeName, {});
+    auto* filter = dynamic_cast<KitPadFilterPlugin*>(plugin.get());
+    bool ok = filter != nullptr;
+
+    if (filter != nullptr) {
+        filter->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), 48000.0, 512 });
+        filter->setPadNote(36);
+
+        te::MidiMessageArray midi;
+
+        for (int note : { 36, 38, 42, 46 })
+            midi.addMidiMessage(juce::MidiMessage::noteOn(1, note, static_cast<juce::uint8>(100)), 0.0, {});
+
+        juce::AudioBuffer<float> buffer(2, 512);
+        buffer.clear();
+        const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
+                                  te::TimePosition::fromSeconds(512.0 / 48000.0));
+        te::PluginRenderContext context(&buffer, 0, 512, &midi, 0.0, range, true, false, false, false);
+        filter->applyToBuffer(context);
+
+        const bool only36 = midi.size() == 1 && midi[0].isNoteOn() && midi[0].getNoteNumber() == 36;
+
+        filter->setPadNote(46);
+        filter->setChokeNotes({ 42 });
+        te::MidiMessageArray chokeMidi;
+        chokeMidi.addMidiMessage(juce::MidiMessage::noteOn(1, 42, static_cast<juce::uint8>(100)), 0.25, {});
+        chokeMidi.addMidiMessage(juce::MidiMessage::noteOn(1, 46, static_cast<juce::uint8>(100)), 0.25, {});
+        te::PluginRenderContext chokeContext(&buffer, 0, 512, &chokeMidi, 0.0, range, true, false, false, false);
+        filter->applyToBuffer(chokeContext);
+
+        bool choked = false;
+        bool kept = false;
+
+        for (int i = 0; i < chokeMidi.size(); ++i) {
+            if (chokeMidi[i].isAllSoundOff() && std::abs(chokeMidi[i].getTimeStamp() - 0.25) < 1.0e-9)
+                choked = true;
+            if (chokeMidi[i].isNoteOn() && chokeMidi[i].getNoteNumber() == 46)
+                kept = true;
+            if (chokeMidi[i].isNoteOn() && chokeMidi[i].getNoteNumber() == 42)
+                ok = false;
+        }
+
+        ok = ok && only36 && choked && kept;
+        filter->baseClassDeinitialise();
+    }
+
+    check("Audit32 5.2 the pad filter keeps only its note and chokes on a sibling", ok);
+
+    if (plugin != nullptr)
+        plugin->deleteFromParent();
+}
+
 void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check)
 {
     testStructureAndRetarget(session, check);
     testSaveReloadAndUndo(session, check);
     runPadRenderTests(session, check);
     testTrackMidiInOfflineRender(session, check);
+    testKitPadFilter(session, check);
 }
 
 } // namespace kantus::tests

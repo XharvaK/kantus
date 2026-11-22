@@ -871,9 +871,10 @@ void QuickSamplerPlugin::releaseAllVoicesAudioThread(bool fastRelease, float rel
 
 void QuickSamplerPlugin::chokeAllVoicesAudioThread() noexcept
 {
-    // All Sound Off (CC 120) fades every voice to silence in about 15 ms instead of cutting it, which
-    // avoids a click. 60 dB per 9 ms reaches the -100 dB release floor at about 15 ms.
-    const float chokeCoeff = releaseCoefficient(9.0, currentSampleRate); // releaseCoefficient takes milliseconds
+    // All Sound Off (CC 120) fades every voice out within about 1.5 ms of the 60 dB floor,
+    // so a pad choke is silent well inside the 2 ms budget without a hard cut.
+    const double rate = std::max(8000.0, currentSampleRate);
+    const float chokeCoeff = static_cast<float>(std::exp(-6.907755278982137 / (0.0015 * rate)));
 
     for (auto& voice : voices) {
         if (!voice.active)
