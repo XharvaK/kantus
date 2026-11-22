@@ -86,6 +86,8 @@ public:
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
     std::function<void(te::Plugin&)> onOpenPluginEditor;
+    /** Shows a short message to the user, such as a Quick Add with no match. Without it, an alert opens. */
+    std::function<void(const juce::String&)> onNotice;
     /** Lightweight parameter change (fader, pan, mute, solo, arm, monitor, send gain). */
     std::function<void()> onTrackValueChanged;
     /** Structural change (insert/remove/bypass/replace FX, routing, add bus). */

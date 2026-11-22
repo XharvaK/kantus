@@ -2265,9 +2265,12 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
     }
 
     if (xmlType.isEmpty() && vstIndex < 0) {
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                               "No Effect Found",
-                                               "No effect matches \"" + query.trim() + "\".");
+        const auto message = "No effect matches \"" + query.trim() + "\".";
+        if (onNotice)
+            onNotice(message);
+        else
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                                                   "No Effect Found", message);
         return;
     }
 
