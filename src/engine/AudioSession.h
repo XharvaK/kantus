@@ -393,6 +393,7 @@ private:
     std::atomic<std::uint64_t> stateRevision { 1 };
     std::atomic<std::uint64_t> documentRevision { 1 };
 
+    juce::File headlessTempDirectory;
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
     bool deviceManagerListenerRegistered = false;

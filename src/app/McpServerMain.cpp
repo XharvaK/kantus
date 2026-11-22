@@ -1133,7 +1133,7 @@ int runMcpServerStandalone(const juce::StringArray& args)
     }
 
     AudioSession offlineSession(false);
-    return runMcpServer(offlineSession, args);
+    return runMcpServer(offlineSession, serverArgs);
 }
 
 } // namespace kantus

@@ -17,6 +17,13 @@
 #include "engine/UndoScope.h"
 #include "engine/SessionSafety.h"
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX 1
+ #endif
+ #include <windows.h>
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -244,6 +251,15 @@ float levelDbToLinear(float db) noexcept
     return std::max(0.0f, te::dbToGain(db));
 }
 
+int currentProcessId()
+{
+#if JUCE_WINDOWS
+    return static_cast<int>(GetCurrentProcessId());
+#else
+    return 0;
+#endif
+}
+
 } // namespace
 
 AudioSession::AudioSession(bool openHardwareDevices)
@@ -266,6 +282,15 @@ AudioSession::AudioSession(bool openHardwareDevices)
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
 
     pluginHost = std::make_unique<PluginHostManager>(*engine);
+
+    // Headless sessions (the offline MCP child and the self-test) get their own Tracktion temp
+    // folder, so their exit cannot delete the files of a running GUI in this process's parent.
+    if (! openHardwareDevices) {
+        const auto base = engine->getTemporaryFileManager().getTempDirectory();
+        headlessTempDirectory = base.getChildFile("pid-"
+                                                  + juce::String(currentProcessId()));
+        engine->getTemporaryFileManager().setTempDirectory(headlessTempDirectory);
+    }
 
     edit = te::Edit::createSingleTrackEdit(*engine);
     edit->getTransport().addListener(this);
@@ -389,8 +414,12 @@ AudioSession::~AudioSession()
     prepareForShutdown();
 
     pluginHost.reset();
-    if (engine != nullptr)
-        engine->getTemporaryFileManager().getTempDirectory().deleteRecursively();
+    if (engine != nullptr) {
+        if (headlessTempDirectory != juce::File{})
+            headlessTempDirectory.deleteRecursively();
+        else
+            engine->getTemporaryFileManager().getTempDirectory().deleteRecursively();
+    }
     engine.reset();
 }
 

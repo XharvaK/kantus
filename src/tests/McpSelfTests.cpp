@@ -3,6 +3,7 @@
 #include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/ProjectController.h"
 
 #include <juce_core/juce_core.h>
 
@@ -162,11 +163,13 @@ struct SpawnedMcpRun
     bool exited = false;
     int exitCode = -1;
     juce::StringArray stdoutLines;
+    juce::String commandLine;
     juce::String error;
 };
 
 /** Starts the real --mcp-stdio server with file-backed stdin/stdout. */
-SpawnedMcpRun runSpawnedMcpServer(const juce::StringArray& requests)
+SpawnedMcpRun runSpawnedMcpServer(const juce::StringArray& requests,
+                                  const juce::StringArray& extraArgs = {})
 {
     SpawnedMcpRun run;
 
@@ -226,7 +229,12 @@ SpawnedMcpRun runSpawnedMcpServer(const juce::StringArray& requests)
     PROCESS_INFORMATION process {};
     const auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
                          .getFullPathName();
-    juce::String commandLine = "\"" + exe + "\" --mcp-stdio";
+    juce::String commandLine = "\"" + exe + "\" --mcp-stdio --offline";
+
+    for (const auto& extra : extraArgs)
+        commandLine << " " << extra.quoted();
+
+    run.commandLine = commandLine;
     std::vector<wchar_t> commandBuffer(commandLine.toWideCharPointer(),
                                        commandLine.toWideCharPointer()
                                            + commandLine.length() + 1);
@@ -731,6 +739,64 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
         check("Mcp_SpawnedStdioServerServesRequests",
               run.launched && run.exited && run.exitCode == 0
                   && sawInitialize && sawTools && sawTrack);
+    }
+
+    // Audit32 2.1: the spawned stdio server runs offline and accepts the transport flags that
+    // used to reach runMcpServer and fail as unknown arguments.
+    {
+        juce::StringArray requests;
+        requests.add(R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}})");
+        requests.add(R"({"jsonrpc":"2.0","method":"exit"})");
+
+        const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusAudit21RunDir_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        juce::StringArray extra;
+        extra.add("--run-dir");
+        extra.add(runDir.getFullPathName());
+        extra.add("--pid");
+        extra.add("12345");
+        const auto run = runSpawnedMcpServer(requests, extra);
+
+        bool initialized = false;
+
+        for (const auto& line : run.stdoutLines) {
+            juce::var response;
+
+            if (juce::JSON::parse(line, response).failed() || ! response.isObject())
+                continue;
+
+            if (property(response, "id").toString().getIntValue() == 1)
+                initialized = property(property(response, "result"), "protocolVersion").toString()
+                                  == "2025-06-18";
+        }
+
+        check("Audit32 2.1 the stdio spawn is offline and accepts run-dir and pid",
+              run.launched && run.exited && run.exitCode == 0 && initialized
+                  && run.commandLine.contains("--offline"));
+    }
+
+    // Audit32 2.1: a headless session uses a per-process temp folder and deletes only that.
+    {
+        juce::File parent;
+        juce::File perProcess;
+
+        {
+            AudioSession headless(false);
+            perProcess = headless.getEngine().getTemporaryFileManager().getTempDirectory();
+            parent = perProcess.getParentDirectory();
+            parent.createDirectory();
+            parent.getChildFile("keep.tmp").replaceWithText("keep");
+            perProcess.createDirectory();
+            perProcess.getChildFile("probe.tmp").replaceWithText("x");
+        }
+
+        const bool ok = perProcess.getFileName().startsWith("pid-")
+                        && perProcess.isAChildOf(parent)
+                        && ! perProcess.exists()
+                        && parent.getChildFile("keep.tmp").existsAsFile();
+        parent.getChildFile("keep.tmp").deleteFile();
+        check("Audit32 2.1 a headless temp dir is a pid subfolder and only it is deleted", ok);
     }
 
     // 10. The pipe reader returns every line of a single burst and still hands
