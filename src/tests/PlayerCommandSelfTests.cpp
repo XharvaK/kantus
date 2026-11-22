@@ -1,0 +1,473 @@
+#include "tests/PlayerCommandSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/CommandService.h"
+#include "engine/PlayerController.h"
+#include "engine/SessionPlayerPatch.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cmath>
+#include <initializer_list>
+#include <utility>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+juce::var makeObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+void vset(juce::var& target, const char* name, const juce::var& value)
+{
+    if (auto* object = target.getDynamicObject())
+        object->setProperty(juce::Identifier(name), value);
+}
+
+juce::var vget(const juce::var& object, const char* name)
+{
+    if (auto* dynamicObject = object.getDynamicObject())
+        return dynamicObject->getProperty(juce::Identifier(name));
+
+    return {};
+}
+
+juce::var objectOf(std::initializer_list<std::pair<const char*, juce::var>> entries)
+{
+    auto object = makeObject();
+
+    for (const auto& entry : entries)
+        vset(object, entry.first, entry.second);
+
+    return object;
+}
+
+double numberOf(const juce::var& value)
+{
+    return static_cast<double>(value);
+}
+
+int countOf(const juce::var& array)
+{
+    if (auto* list = array.getArray())
+        return list->size();
+
+    return 0;
+}
+
+bool arrayHas(const juce::var& array, const juce::String& value)
+{
+    if (auto* list = array.getArray())
+        for (const auto& entry : *list)
+            if (entry.toString() == value)
+                return true;
+
+    return false;
+}
+
+te::AudioTrack* trackById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track->itemID == wanted)
+            return track;
+
+    return nullptr;
+}
+
+te::MidiClip* midiClipById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    for (auto* track : te::getAudioTracks(edit))
+        for (auto* clip : track->getClips())
+            if (clip->itemID == wanted)
+                return dynamic_cast<te::MidiClip*>(clip);
+
+    return nullptr;
+}
+
+/** The recipe and digest of a region, as the agents read them. */
+juce::var inspectOf(CommandService& service, const juce::String& clipId)
+{
+    return service.execute("player.inspectRegion", objectOf({ { "clipId", clipId } })).readback;
+}
+
+juce::String eventsHashOf(CommandService& service, const juce::String& clipId)
+{
+    return vget(vget(inspectOf(service, clipId), "inspect"), "eventsHash").toString();
+}
+
+juce::String createMidiTrack(CommandService& service, const juce::String& name)
+{
+    const auto result = service.execute("track.create", objectOf({ { "name", name }, { "kind", "midi" } }));
+    return vget(result.readback, "trackId").toString();
+}
+
+/** Tracks in the Edit, read through state.get (the same readback an agent sees). */
+int trackCount(CommandService& service)
+{
+    return countOf(vget(vget(service.execute("state.get", juce::var()).readback, "tracks"), "order"));
+}
+
+/** Inserts a bass or keys region on a track; the instrument is kept so no content is needed. */
+juce::var insertPlayerRegion(CommandService& service, const char* type, const juce::String& trackId,
+                             int bar, int bars, const juce::var& params)
+{
+    auto args = objectOf({ { "type", type }, { "trackId", trackId }, { "bar", bar },
+                           { "bars", bars }, { "instrument", "keep" }, { "params", params } });
+    return service.execute("player.insert", args).readback;
+}
+
+} // namespace
+
+void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    CommandService service(session);
+
+    // Each Players test adds undo transactions. Start from an empty stack so the depth checks
+    // below are not capped by the session undo limit, and clear again at the end so the suites
+    // that follow start with room in the stack.
+    edit.getUndoManager().clearUndoHistory();
+
+    // 1. A bass region follows the Chord track: chord tones on the beat, in the bass range.
+    {
+        for (const auto& [name, bar] : std::initializer_list<std::pair<const char*, int>> { { "C", 301 }, { "Am", 302 }, { "F", 303 }, { "G", 304 } })
+            service.execute("chord.add", objectOf({ { "name", name }, { "bar", bar } }));
+
+        const auto trackId = createMidiTrack(service, "Players Bass Chords");
+        const auto readback = insertPlayerRegion(service, "bass", trackId, 301, 4,
+                                                 objectOf({ { "seed", 11 } }));
+        const auto digest = vget(readback, "digest");
+        const bool ok = numberOf(vget(digest, "noteCount")) > 0
+                        && numberOf(vget(digest, "chordToneShare")) >= 0.7
+                        && numberOf(vget(digest, "lowestNote")) >= 23
+                        && numberOf(vget(digest, "highestNote")) <= 60;
+        check("Players_InsertBassFollowsChordTrack", ok);
+    }
+
+    // 2. A bass region follows the drummer's pocket.
+    {
+        const auto drummerTrack = createMidiTrack(service, "Players Drummer Pocket");
+        const auto bassTrack = createMidiTrack(service, "Players Bass Pocket");
+        service.execute("player.insertDrummer",
+                        objectOf({ { "trackId", drummerTrack }, { "bar", 311 }, { "bars", 2 },
+                                   { "style", "rock" }, { "seed", 5 },
+                                   { "params", objectOf({ { "engine", "rules" } }) } }));
+
+        // The default follow ("auto") picks the first drummer in the Edit, which may belong to an
+        // earlier test, so this check names the drummer track explicitly.
+        const auto readback = insertPlayerRegion(service, "bass", bassTrack, 311, 2,
+                                                 objectOf({ { "seed", 5 }, { "followTrackId", drummerTrack } }));
+        const auto digest = vget(readback, "digest");
+        const bool ok = vget(digest, "followTrackId").toString() == drummerTrack
+                        && numberOf(vget(digest, "followAlignment")) >= 0.5;
+        check("Players_BassFollowsDrummerPocket", ok);
+    }
+
+    // 3. Editing the drummer regenerates its followers, and one undo restores both.
+    {
+        const auto drummerTrack = createMidiTrack(service, "Players Drummer Edit");
+        const auto bassTrack = createMidiTrack(service, "Players Bass Edit");
+        const auto drummer = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", drummerTrack }, { "bar", 321 },
+                                                        { "bars", 2 }, { "style", "rock" }, { "seed", 5 },
+                                                        { "params", objectOf({ { "engine", "rules" } }) } }));
+        const auto drummerId = vget(drummer.readback, "clipId").toString();
+        const auto bass = insertPlayerRegion(service, "bass", bassTrack, 321, 2,
+                                             objectOf({ { "seed", 5 }, { "followTrackId", drummerTrack } }));
+        const auto bassId = vget(bass, "clipId").toString();
+
+        const auto drummerBefore = eventsHashOf(service, drummerId);
+        const auto bassBefore = eventsHashOf(service, bassId);
+
+        service.execute("player.setParams", objectOf({ { "clipId", drummerId },
+                                                       { "params", objectOf({ { "seed", 99 } }) } }));
+        const bool changed = eventsHashOf(service, bassId) != bassBefore;
+
+        service.execute("history.undo", juce::var());
+        const bool restored = eventsHashOf(service, drummerId) == drummerBefore
+                              && eventsHashOf(service, bassId) == bassBefore;
+        check("Players_DrummerEditRegeneratesFollowersInOneUndo", changed && restored);
+    }
+
+    // 4. Unknown keys are rejected before anything changes.
+    {
+        const auto trackId = createMidiTrack(service, "Players Unknown Key");
+        const auto keys = insertPlayerRegion(service, "keys", trackId, 355, 2, objectOf({ { "seed", 4 } }));
+        const auto keysId = vget(keys, "clipId").toString();
+        const auto before = eventsHashOf(service, keysId);
+
+        const auto result = service.execute("player.setParams",
+                                            objectOf({ { "clipId", keysId },
+                                                       { "params", objectOf({ { "foo", 1 } }) } }));
+        const bool ok = result.status == "rejected"
+                        && result.errorMessage.contains("unknown key")
+                        && eventsHashOf(service, keysId) == before;
+        check("Players_SetParamsRejectsUnknownKeys", ok);
+    }
+
+    // 5. A style change resets the style keys, unless keepSettingsOnStyleChange is set.
+    {
+        const auto trackId = createMidiTrack(service, "Players Style Change");
+        const auto reference = insertPlayerRegion(service, "keys", trackId, 343, 2,
+                                                  objectOf({ { "style", "synthPad" }, { "seed", 22 } }));
+        const auto referenceRecipe = vget(reference, "recipe");
+
+        const auto keys = insertPlayerRegion(service, "keys", trackId, 341, 2,
+                                             objectOf({ { "style", "blockChords" }, { "seed", 21 } }));
+        const auto keysId = vget(keys, "clipId").toString();
+        service.execute("player.setParams", objectOf({ { "clipId", keysId },
+                                                       { "params", objectOf({ { "complexity", 0.2 } }) } }));
+        const auto before = vget(inspectOf(service, keysId), "recipe");
+
+        const auto changed = service.execute("player.setParams",
+                                             objectOf({ { "clipId", keysId },
+                                                        { "params", objectOf({ { "style", "synthPad" } }) } }));
+        const auto after = vget(changed.readback, "recipe");
+        const bool reset = std::abs(numberOf(vget(after, "complexity")) - numberOf(vget(referenceRecipe, "complexity"))) < 1e-9
+                           && std::abs(numberOf(vget(after, "intensity")) - numberOf(vget(referenceRecipe, "intensity"))) < 1e-9
+                           && numberOf(vget(after, "bars")) == numberOf(vget(before, "bars"))
+                           && numberOf(vget(after, "seed")) == numberOf(vget(before, "seed"));
+
+        const auto kept = service.execute("player.setParams",
+                                          objectOf({ { "clipId", keysId },
+                                                     { "params", objectOf({ { "complexity", 0.9 } }) } }));
+        const auto stays = service.execute("player.setParams",
+                                           objectOf({ { "clipId", keysId },
+                                                      { "params", objectOf({ { "style", "blockChords" },
+                                                                             { "keepSettingsOnStyleChange", true } }) } }));
+        const bool keepOk = std::abs(numberOf(vget(vget(stays.readback, "recipe"), "complexity")) - 0.9) < 1e-6;
+        check("Players_StyleChangeResetsStyleKeys", kept.status != "rejected" && reset && keepOk);
+    }
+
+    // 6. Region chords override the Chord track for one region.
+    {
+        const auto trackId = createMidiTrack(service, "Players Region Chords");
+        const auto bass = insertPlayerRegion(service, "bass", trackId, 351, 2, objectOf({ { "seed", 61 } }));
+        const auto bassId = vget(bass, "clipId").toString();
+
+        const auto chords = juce::Array<juce::var> {
+            objectOf({ { "symbol", "Dm7" }, { "startBeat", 0.0 }, { "lengthBeats", 4.0 } }),
+            objectOf({ { "symbol", "G7" }, { "startBeat", 4.0 }, { "lengthBeats", 4.0 } })
+        };
+        const auto set = service.execute("player.setRegionChords",
+                                         objectOf({ { "clipId", bassId }, { "chords", juce::var(chords) } }));
+        const bool regionSource = vget(vget(set.readback, "recipe"), "chordSource").toString() == "region"
+                                  && numberOf(vget(vget(set.readback, "digest"), "chordToneShare")) >= 0.7;
+
+        const auto cleared = service.execute("player.setRegionChords",
+                                             objectOf({ { "clipId", bassId }, { "chords", juce::var(juce::Array<juce::var>()) } }));
+        const bool globalSource = vget(vget(cleared.readback, "recipe"), "chordSource").toString() == "global";
+        check("Players_RegionChordsOverrideChordTrack", regionSource && globalSource);
+    }
+
+    // 7. A jam creates three tracks with one region each, in one undo step.
+    {
+        const int tracksBefore = trackCount(service);
+        const auto jam = service.execute("player.jam",
+                                         objectOf({ { "genre", "funk" }, { "bars", 4 }, { "bar", 361 }, { "seed", 71 } }));
+
+        bool ok = jam.status == "applied_verified" && countOf(vget(jam.readback, "players")) == 3;
+        bool typesMatch = true;
+
+        if (auto* players = vget(jam.readback, "players").getArray()) {
+            const char* expected[] = { "drummer", "bass", "keys" };
+            for (int i = 0; i < players->size() && i < 3; ++i)
+                typesMatch = typesMatch && (*players)[i].getDynamicObject() != nullptr
+                             && vget((*players)[i], "type").toString() == expected[i];
+        }
+
+        ok = ok && typesMatch && trackCount(service) == tracksBefore + 3;
+        service.execute("history.undo", juce::var());
+        check("Players_JamCreatesBandInOneUndo", ok && trackCount(service) == tracksBefore);
+    }
+
+    // 8. Convert to MIDI keeps every note and leaves the region a plain clip.
+    {
+        const auto trackId = createMidiTrack(service, "Players Convert");
+        const auto bass = insertPlayerRegion(service, "bass", trackId, 371, 2, objectOf({ { "seed", 31 } }));
+        const auto bassId = vget(bass, "clipId").toString();
+        const int notesBefore = static_cast<int>(numberOf(vget(bass, "noteCount")));
+
+        const auto converted = service.execute("player.convertToMidi", objectOf({ { "clipId", bassId } }));
+        const bool ok = converted.status == "applied_verified"
+                        && numberOf(vget(converted.readback, "noteCount")) == notesBefore
+                        && ! vget(converted.readback, "isPlayerRegion");
+        const auto inspected = service.execute("player.inspectRegion", objectOf({ { "clipId", bassId } }));
+        check("Players_ConvertToMidiKeepsNotes", ok && inspected.status == "rejected");
+    }
+
+    // 9. Controllers are 14 bit: CC4 steps are multiples of 128 and pitch bends stay in range.
+    {
+        const auto drummerTrack = createMidiTrack(service, "Players Controllers");
+        const auto drummer = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", drummerTrack }, { "bar", 381 },
+                                                        { "bars", 2 }, { "style", "rock" }, { "seed", 3 },
+                                                        { "params", objectOf({ { "engine", "rules" } }) } }));
+        bool cc4Ok = true;
+
+        if (auto* clip = midiClipById(edit, vget(drummer.readback, "clipId").toString())) {
+            for (auto* event : clip->getSequence().getControllerEvents()) {
+                if (event->getType() != 4)
+                    continue;
+                const int value = event->getControllerValue();
+                cc4Ok = cc4Ok && value % 128 == 0 && value >= 0 && value <= 16383;
+            }
+        } else {
+            cc4Ok = false;
+        }
+
+        const auto bassTrack = createMidiTrack(service, "Players Pitch Bend");
+        const auto bass = insertPlayerRegion(service, "bass", bassTrack, 381, 2,
+                                             objectOf({ { "style", "synth808" }, { "slides", 1.0 }, { "seed", 9 } }));
+        bool bendOk = false;
+
+        if (auto* clip = midiClipById(edit, vget(bass, "clipId").toString())) {
+            int lastBend = -1;
+            bool inRange = true;
+            for (auto* event : clip->getSequence().getControllerEvents()) {
+                if (event->getType() != te::MidiControllerEvent::pitchWheelType)
+                    continue;
+                const int value = event->getControllerValue();
+                inRange = inRange && value >= 0 && value <= 16383;
+                lastBend = value;
+            }
+            bendOk = inRange && lastBend == 8192;
+        }
+
+        check("Players_ControllersAreFourteenBit", cc4Ok && bendOk);
+    }
+
+    // 10. A region written by hand in version 1 keys regenerates to version 2.
+    {
+        const auto trackId = createMidiTrack(service, "Players Legacy");
+        auto* track = trackById(edit, trackId);
+        bool ok = false;
+
+        if (track != nullptr) {
+            const auto range = te::TimeRange(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(1560.0)),
+                                             edit.tempoSequence.toTime(te::BeatPosition::fromBeats(1568.0)));
+            auto clip = track->insertMIDIClip("Legacy Drummer", range, nullptr);
+
+            if (clip != nullptr) {
+                juce::ValueTree node(PlayerController::playerNode());
+                node.setProperty("type", "drummer", nullptr);
+                node.setProperty("style", "rock", nullptr);
+                node.setProperty("bars", 2, nullptr);
+                node.setProperty("seed", 3, nullptr);
+                clip->state.appendChild(node, nullptr);
+
+                const auto regenerated = service.execute("player.regenerate",
+                                                         objectOf({ { "clipId", clip->itemID.toString() } }));
+                const auto recipe = vget(regenerated.readback, "recipe");
+                ok = regenerated.status == "applied_verified"
+                     && numberOf(vget(recipe, "generatorVersion")) == 2
+                     && vget(recipe, "engine").toString() == "rules"
+                     && numberOf(vget(regenerated.readback, "noteCount")) > 0;
+            }
+        }
+
+        check("Players_LegacyDrummerRegionStillRegenerates", ok);
+    }
+
+    // 11. Editing a chord regenerates the bass that follows it, and one undo restores it.
+    {
+        const auto amId = vget(service.execute("chord.add", objectOf({ { "name", "C" }, { "bar", 401 } })).readback,
+                               "chordId").toString();
+        service.execute("chord.add", objectOf({ { "name", "Am" }, { "bar", 402 } }));
+        service.execute("chord.add", objectOf({ { "name", "F" }, { "bar", 403 } }));
+        service.execute("chord.add", objectOf({ { "name", "G" }, { "bar", 404 } }));
+
+        const auto trackId = createMidiTrack(service, "Players Chord Edit");
+        const auto bass = insertPlayerRegion(service, "bass", trackId, 401, 4, objectOf({ { "seed", 41 } }));
+        const auto bassId = vget(bass, "clipId").toString();
+        const auto before = eventsHashOf(service, bassId);
+
+        const auto edited = service.execute("chord.set", objectOf({ { "chordId", amId }, { "name", "Em" } }));
+        const bool regenerated = arrayHas(vget(edited.readback, "regeneratedRegions"), bassId)
+                                 && eventsHashOf(service, bassId) != before
+                                 && numberOf(vget(vget(inspectOf(service, bassId), "inspect"), "chordToneShare")) >= 0.7;
+
+        service.execute("history.undo", juce::var());
+        check("Players_ChordEditRegeneratesBass", regenerated && eventsHashOf(service, bassId) == before);
+    }
+
+    // 12. A batch of player commands is one undo step.
+    {
+        const auto trackId = createMidiTrack(service, "Players Batch");
+        const auto first = insertPlayerRegion(service, "bass", trackId, 411, 2, objectOf({ { "seed", 51 } }));
+        const auto firstId = vget(first, "clipId").toString();
+        const double complexityBefore = numberOf(vget(vget(inspectOf(service, firstId), "recipe"), "complexity"));
+        const int depthBefore = edit.getUndoManager().getUndoDescriptions().size();
+
+        auto ops = juce::Array<juce::var>();
+        ops.add(objectOf({ { "op", "player.insert" },
+                           { "args", objectOf({ { "type", "bass" }, { "trackId", trackId }, { "bar", 415 },
+                                                 { "bars", 2 }, { "instrument", "keep" },
+                                                 { "params", objectOf({ { "seed", 52 } }) } }) } }));
+        ops.add(objectOf({ { "op", "player.setParams" },
+                           { "args", objectOf({ { "clipId", firstId },
+                                                 { "params", objectOf({ { "complexity", 0.9 } }) } }) } }));
+
+        const auto batch = service.execute("batch.apply", objectOf({ { "label", "Players batch" },
+                                                                     { "ops", juce::var(ops) } }));
+        const bool oneStep = batch.status == "applied_verified"
+                             && edit.getUndoManager().getUndoDescriptions().size() == depthBefore + 1
+                             && numberOf(vget(batch.readback, "count")) == 2;
+
+        service.execute("history.undo", juce::var());
+        const bool restored = std::abs(numberOf(vget(vget(inspectOf(service, firstId), "recipe"), "complexity"))
+                                       - complexityBefore) < 1e-9
+                              && edit.getUndoManager().getUndoDescriptions().size() == depthBefore;
+        check("Players_BatchFoldsPlayerCommands", oneStep && restored);
+    }
+
+    // 13. Styles and genres: counts per type, params listed, and every genre style exists.
+    {
+        const auto listed = service.execute("player.listStyles", juce::var());
+        const auto types = vget(listed.readback, "types");
+        bool countsOk = countOf(types) == 3;
+        bool paramsOk = true;
+        juce::StringArray drummerStyles, bassStyles, keysStyles;
+
+        if (auto* list = types.getArray()) {
+            for (const auto& entry : *list) {
+                const auto type = vget(entry, "type").toString();
+                const auto styles = vget(entry, "styles");
+                paramsOk = paramsOk && countOf(vget(entry, "params")) > 0;
+
+                juce::StringArray ids;
+                if (auto* styleList = styles.getArray())
+                    for (const auto& style : *styleList)
+                        ids.add(vget(style, "id").toString());
+
+                if (type == "drummer") { drummerStyles = ids; countsOk = countsOk && ids.size() >= 7; }
+                if (type == "bass") { bassStyles = ids; countsOk = countsOk && ids.size() == 12; }
+                if (type == "keys") { keysStyles = ids; countsOk = countsOk && ids.size() == 11; }
+            }
+        }
+
+        bool genresOk = countOf(vget(listed.readback, "genres")) > 0;
+        if (auto* genres = vget(listed.readback, "genres").getArray()) {
+            for (const auto& genre : *genres) {
+                genresOk = genresOk
+                           && drummerStyles.contains(vget(genre, "drummer").toString())
+                           && bassStyles.contains(vget(genre, "bass").toString())
+                           && keysStyles.contains(vget(genre, "keys").toString());
+            }
+        }
+
+        check("Players_ListStylesAndGenres", countsOk && paramsOk && genresOk);
+    }
+
+    edit.getUndoManager().clearUndoHistory();
+}
+
+} // namespace kantus::tests

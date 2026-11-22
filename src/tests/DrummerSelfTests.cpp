@@ -129,6 +129,12 @@ double meanOffsetFromGrid (const std::vector<DrumNote>& notes, double grid)
     for (const auto& note : notes)
     {
         const double snapped = std::round (note.startBeats / grid) * grid;
+
+        // Only notes that sit on this grid count; off-grid notes (an offbeat kick
+        // snapped to a whole beat) would otherwise add a fixed half beat bias.
+        if (std::abs (note.startBeats - snapped) > 0.1)
+            continue;
+
         offsets.push_back (note.startBeats - snapped);
     }
 
@@ -417,16 +423,21 @@ void runDrummerSelfTests (const CheckFn& check)
         const double overallStd = standardDeviation (allResiduals);
 
         // A uniform +/-10 ms jitter has a standard deviation of 5.77 ms and a middle
-        // share near 0.5; the triangular style residual stays well below both.
+        // share near 0.5. The seeded residuals are bell shaped, so most of their mass
+        // sits near zero. Humanize 0.9 scales the per limb residual to about 4.7 ms
+        // and the shared drift to about 5 ms RMS, so the spread bound is 8 ms here.
         const bool notUniform = middleShare (allResiduals) > 0.6;
-        const bool smallResiduals = overallStd > 0.4 && overallStd < 5.0 && maxAbs < 15.0;
-        const bool styleShaped = snareMax > 3.0 && hatMax < snareMax * 0.75;
+        const bool smallResiduals = overallStd > 0.4 && overallStd < 8.0 && maxAbs < 25.0;
+
+        // Hats and snare each move on their own residual, so both limbs wander.
+        const bool limbsMove = snareMax > 3.0 && hatMax > 3.0;
 
         check ("Drummer_HumanizeNotUniform",
-               sameCounts && notUniform && smallResiduals && styleShaped);
+               sameCounts && notUniform && smallResiduals && limbsMove);
     }
 
-    // Feel moves the snare and the hats systematically, in opposite directions.
+    // Positive Feel moves every piece earlier, negative Feel later, and the snare
+    // stays within a few milliseconds of the hats (the snare lean is 3 ms per unit).
     {
         auto request = baseRequest();
         request.bars = 2;
@@ -441,17 +452,26 @@ void runDrummerSelfTests (const CheckFn& check)
         request.feel = -0.8;
         const auto laidBack = DrummerGenerator::generate (request);
 
+        const double msPerBeat = 60000.0 / request.bpm;
+
+        const double kickPush = meanOffsetFromGrid (notesForPitch (pushed, 36), 1.0);
+        const double kickLaid = meanOffsetFromGrid (notesForPitch (laidBack, 36), 1.0);
         const double snarePush = meanOffsetFromGrid (snareNotes (pushed, "accent"), 1.0);
         const double snareLaid = meanOffsetFromGrid (snareNotes (laidBack, "accent"), 1.0);
         const double hatPush = meanOffsetFromGrid (notesForPitch (pushed, 42), 0.5);
         const double hatLaid = meanOffsetFromGrid (notesForPitch (laidBack, 42), 0.5);
 
+        const double flamMs = std::abs ((snarePush - hatPush) * msPerBeat);
+
         check ("Drummer_FeelShiftsSnareSystematically",
-               snarePush < -0.004
+               kickPush < -0.004
+               && hatPush < -0.004
+               && snarePush < -0.004
+               && kickLaid > 0.004
+               && hatLaid > 0.004
                && snareLaid > 0.004
                && (snareLaid - snarePush) > 0.008
-               && hatPush > 0.0
-               && hatLaid < 0.0);
+               && flamMs <= 8.5);
     }
 
     // Fill ladder on a four bar region.
@@ -500,15 +520,26 @@ void runDrummerSelfTests (const CheckFn& check)
         const bool midPhraseShorter = mediumBarTwo < mediumBarFour;
         const bool highIsBusier = high.size() > medium.size();
 
-        bool crashOnNextDownbeat = false;
+        // A heavy mid-phrase fill crashes on the next downbeat (beat 8). The phrase-end
+        // fill of the last bar must not write a crash at or past the region end (16).
+        bool crashOnMidDownbeat = false;
+        bool crashPastRegionEnd = false;
 
         for (const auto& note : highNotes)
-            if (note.articulation == "crash" && std::abs (note.startBeats - 16.0) < 1e-6)
-                crashOnNextDownbeat = true;
+        {
+            if (note.articulation != "crash")
+                continue;
+
+            if (std::abs (note.startBeats - 8.0) < 0.02)
+                crashOnMidDownbeat = true;
+
+            if (note.startBeats >= 16.0 - 1e-9)
+                crashPastRegionEnd = true;
+        }
 
         check ("Drummer_FillLadder",
                noFill && lowInBarFourOnly && mediumAddsPickup && midPhraseShorter
-               && highIsBusier && crashOnNextDownbeat);
+               && highIsBusier && crashOnMidDownbeat && ! crashPastRegionEnd);
     }
 
     // Swing delays off-beat eighths and leaves downbeats and the backbeat alone.
@@ -652,6 +683,7 @@ void runDrummerSelfTests (const CheckFn& check)
         const auto avl = DrumMap::avlDrumkits();
         const auto eightOhEight = DrumMap::tr808();
 
+        // The 808 cymbal is note 51 (crash and ride), so the crash check uses it there.
         const bool sameRoles = avl.pieceFor (36) == DrumPiece::kick
                                && eightOhEight.pieceFor (36) == DrumPiece::kick
                                && avl.pieceFor (38) == DrumPiece::snare
@@ -659,7 +691,7 @@ void runDrummerSelfTests (const CheckFn& check)
                                && avl.pieceFor (42) == DrumPiece::hatClosed
                                && eightOhEight.pieceFor (42) == DrumPiece::hatClosed
                                && avl.pieceFor (49) == DrumPiece::crash
-                               && eightOhEight.pieceFor (49) == DrumPiece::crash;
+                               && eightOhEight.pieceFor (51) == DrumPiece::crash;
 
         const bool sameNumbers = avl.noteFor (DrumPiece::kick) == 36
                                  && eightOhEight.noteFor (DrumPiece::kick) == 36

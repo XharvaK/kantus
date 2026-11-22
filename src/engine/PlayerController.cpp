@@ -1,243 +1,701 @@
 #include "engine/PlayerController.h"
 
+#include "engine/BandContextBuilder.h"
+#include "engine/BassGenerator.h"
+#include "engine/ComposeEngine.h"
+#include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
+#include "engine/GrooveLibrary.h"
+#include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
+#include "engine/UndoScope.h"
 
+#include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace kantus {
 namespace {
 
 const juce::Identifier kPlayerNode("PLAYER");
 const juce::Identifier kTypeProp("type");
-const juce::Identifier kStyleProp("style");
-const juce::Identifier kBarsProp("bars");
-const juce::Identifier kComplexityProp("complexity");
-const juce::Identifier kIntensityProp("intensity");
-const juce::Identifier kGhostProp("ghostAmount");
-const juce::Identifier kDynamicsProp("dynamics");
-const juce::Identifier kFeelProp("feel");
-const juce::Identifier kHumanizeProp("humanize");
-const juce::Identifier kSwingProp("swing");
-const juce::Identifier kSwing16Prop("swingSixteenths");
-const juce::Identifier kFillsProp("fills");
-const juce::Identifier kFillComplexityProp("fillComplexity");
-const juce::Identifier kSeedProp("seed");
-const juce::Identifier kHalfTimeProp("halfTime");
-const juce::Identifier kDoubleTimeProp("doubleTime");
-const juce::Identifier kFillLockProp("fillLock");
-const juce::Identifier kSwingLockProp("swingLock");
-const juce::Identifier kDrumMapProp("drumMap");
 const juce::Identifier kVersionProp("generatorVersion");
+const juce::Identifier kChordNode("CHORD");
 
-constexpr int kGeneratorVersion = 1;
+// DrummerRequest fields that come from the Edit or are GM constants, never from the recipe.
+const juce::StringArray kDerivedDrummerKeys { "bpm", "beatsPerBar", "crashNote", "rideNote",
+                                              "openHatNote", "closedHatNote", "pedalHatNote" };
+
+// Keys that steer one write and are never stored.
+const juce::StringArray kControlKeys { "keepSettingsOnStyleChange", "changePatch" };
+
+// Keys a style change keeps from the current recipe.
+const juce::StringArray kKeptOnStyleChange { "bars", "seed", "followChords", "followTrackId", "chordSource",
+                                             "swingLock", "fillLock", "presetId", "drumMap", "engine",
+                                             "drummer", "pieceMask", "channel", "lowestNote", "highestNote",
+                                             "emitKeyswitches", "leftHand", "rightHand", "leftPosition",
+                                             "rightPosition" };
+
+const juce::StringArray kDrummerStyles { "rock", "pop", "funk", "jazz", "ballad", "punk", "electronic",
+                                         "soul", "hiphop", "latin", "reggae", "afrobeat", "disco",
+                                         "country", "gospel", "blues" };
 
 juce::ValueTree findPlayerNode(const te::MidiClip& clip)
 {
     return clip.state.getChildWithName(kPlayerNode);
 }
 
-int beatsPerBarAt(const te::Edit& edit, double beat)
-{
-    const auto& signature = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(
-        juce::jmax(0.0, beat)));
-    return juce::jmax(1, static_cast<int>(signature.numerator.get()));
-}
-
-double beatUnitAt(const te::Edit& edit, double beat)
-{
-    const auto& signature = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(
-        juce::jmax(0.0, beat)));
-    return 4.0 / juce::jmax(1, static_cast<int>(signature.denominator.get()));
-}
-
-double clipStartBeat(const te::MidiClip& clip)
+double clipStartBeat(const te::Clip& clip)
 {
     return clip.edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
 }
 
+double clipEndBeat(const te::Clip& clip)
+{
+    return clip.edit.tempoSequence.toBeats(clip.getPosition().getEnd()).inBeats();
+}
+
+int beatsPerBarAt(const te::Edit& edit, double beat)
+{
+    const auto& signature = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(juce::jmax(0.0, beat)));
+    return juce::jmax(1, static_cast<int>(signature.numerator.get()));
+}
+
+double bpmAt(const te::Edit& edit, double beat)
+{
+    return edit.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(juce::jmax(0.0, beat))).getBpm();
+}
+
+juce::String normaliseType(const juce::String& raw)
+{
+    const auto type = raw.trim().toLowerCase();
+    if (type == "keyboard" || type == "piano")
+        return "keys";
+    if (type == "drums" || type == "drum")
+        return "drummer";
+    return type;
+}
+
+int typeRank(const juce::String& type)
+{
+    if (type == "drummer") return 0;
+    if (type == "bass") return 1;
+    return 2;
+}
+
+juce::String displayName(const juce::String& type)
+{
+    if (type == "bass") return "Bass Player";
+    if (type == "keys") return "Keyboard Player";
+    return "Drummer";
+}
+
+juce::String defaultStyle(const juce::String& type)
+{
+    if (type == "bass") return "rockFinger";
+    if (type == "keys") return "blockChords";
+    return "rock";
+}
+
+juce::var makeObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+juce::var copyObject(const juce::var& source)
+{
+    auto result = makeObject();
+    if (auto* from = source.getDynamicObject())
+        for (const auto& p : from->getProperties())
+            result.getDynamicObject()->setProperty(p.name, p.value);
+    return result;
+}
+
+void setKey(juce::var& object, const juce::String& key, const juce::var& value)
+{
+    if (auto* o = object.getDynamicObject())
+        o->setProperty(juce::Identifier(key), value);
+}
+
+juce::var getKey(const juce::var& object, const juce::String& key, const juce::var& fallback = {})
+{
+    if (auto* o = object.getDynamicObject())
+        if (o->hasProperty(juce::Identifier(key)))
+            return o->getProperty(juce::Identifier(key));
+    return fallback;
+}
+
+bool hasKey(const juce::var& object, const juce::String& key)
+{
+    auto* o = object.getDynamicObject();
+    return o != nullptr && o->hasProperty(juce::Identifier(key));
+}
+
+juce::var nodeToVar(const juce::ValueTree& node)
+{
+    auto result = makeObject();
+    for (int i = 0; i < node.getNumProperties(); ++i) {
+        const auto name = node.getPropertyName(i);
+        result.getDynamicObject()->setProperty(name, node.getProperty(name));
+    }
+    return result;
+}
+
+double number(const juce::var& value, double fallback)
+{
+    if (value.isInt() || value.isInt64() || value.isDouble() || value.isBool())
+        return static_cast<double>(value);
+    if (value.isString() && value.toString().containsOnly("0123456789.-+eE") && value.toString().isNotEmpty())
+        return value.toString().getDoubleValue();
+    return fallback;
+}
+
+//==============================================================================
+juce::StringArray stylesFor(const juce::String& type)
+{
+    if (type == "bass") return BassGenerator::styleIds();
+    if (type == "keys") return KeysGenerator::styleIds();
+    return kDrummerStyles;
+}
+
+juce::var drummerRequestVar(const DrummerRequest& request)
+{
+    auto v = DrummerGenerator::presetToVar(request);
+    if (auto* o = v.getDynamicObject())
+        for (const auto& key : kDerivedDrummerKeys)
+            o->removeProperty(juce::Identifier(key));
+    setKey(v, "pieceMask", static_cast<juce::int64>(request.pieceMask));
+    return v;
+}
+
+DrummerRequest drummerRequestFrom(const juce::var& recipe)
+{
+    auto request = DrummerGenerator::presetFromVar(recipe);
+    if (hasKey(recipe, "pieceMask"))
+        request.pieceMask = static_cast<juce::uint32>(static_cast<juce::int64>(getKey(recipe, "pieceMask")));
+    return request;
+}
+
+/** The player's own request keys with the style's defaults. */
+juce::var styleDefaults(const juce::String& type, const juce::String& style)
+{
+    if (type == "bass")
+        return BassGenerator::requestToVar(BassGenerator::defaultsForStyle(style));
+    if (type == "keys")
+        return KeysGenerator::requestToVar(KeysGenerator::defaultsForStyle(style));
+
+    DrummerRequest request;
+    request.style = style;
+    request.humanize = 0.5;
+    request.fills = 0.35;
+    auto v = drummerRequestVar(request);
+    setKey(v, "drumMap", "gm");
+    setKey(v, "engine", "auto");   // auto plays real drummers' phrases when the corpus covers the style, else the rules
+    setKey(v, "drummer", 0);       // 0 lets the engine pick a persona, 1..10 pins one
+    return v;
+}
+
+/** The band keys every player carries. */
+juce::var commonDefaults(const juce::String& type, const juce::String& style, double bpm)
+{
+    auto v = makeObject();
+    setKey(v, "type", type);
+    setKey(v, "generatorVersion", PlayerController::generatorVersion);
+    setKey(v, "swing", PlayerController::defaultSwingFor(type, style, bpm));
+    setKey(v, "swingSixteenths", false);
+    setKey(v, "swingLock", false);
+    setKey(v, "fillLock", false);
+    setKey(v, "followTrackId", type == "drummer" ? juce::String() : juce::String("auto"));
+    setKey(v, "followChords", true);
+    setKey(v, "chordSource", "global");
+    setKey(v, "presetId", juce::String());
+    return v;
+}
+
+juce::StringArray allowedKeys(const juce::String& type)
+{
+    juce::StringArray keys;
+    for (const auto& source : { styleDefaults(type, defaultStyle(type)), commonDefaults(type, defaultStyle(type), 120.0) })
+        if (auto* o = source.getDynamicObject())
+            for (const auto& p : o->getProperties())
+                keys.addIfNotAlreadyThere(p.name.toString());
+    keys.removeString("type");
+    keys.removeString("generatorVersion");
+    return keys;
+}
+
+/** Clamps every value through the player's own normaliser and the common ranges. */
+juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
+{
+    auto result = copyObject(recipe);
+    juce::var clamped;
+    if (type == "bass")
+        clamped = BassGenerator::requestToVar(BassGenerator::normalised(BassGenerator::requestFromVar(recipe)));
+    else if (type == "keys")
+        clamped = KeysGenerator::requestToVar(KeysGenerator::normalised(KeysGenerator::requestFromVar(recipe)));
+    else
+        clamped = drummerRequestVar(drummerRequestFrom(recipe));
+
+    if (auto* o = clamped.getDynamicObject())
+        for (const auto& p : o->getProperties())
+            result.getDynamicObject()->setProperty(p.name, p.value);
+
+    setKey(result, "bars", juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(result, "bars"), 4.0)))));
+    setKey(result, "swing", juce::jlimit(0.0, 1.0, number(getKey(result, "swing"), 0.0)));
+    setKey(result, "feel", juce::jlimit(-1.0, 1.0, number(getKey(result, "feel"), 0.0)));
+    setKey(result, "humanize", juce::jlimit(0.0, 1.0, number(getKey(result, "humanize"), 0.5)));
+    setKey(result, "type", type);
+    setKey(result, "generatorVersion", PlayerController::generatorVersion);
+    return result;
+}
+
+/** Checks keys and values before anything changes. Returns an empty string when fine. */
+juce::String validateParams(const juce::String& type, const juce::var& params, const te::Edit& edit,
+                            const te::Track* ownTrack)
+{
+    if (params.isVoid() || params.isUndefined())
+        return {};
+
+    auto* object = params.getDynamicObject();
+    if (object == nullptr)
+        return "params must be an object";
+
+    const auto allowed = allowedKeys(type);
+
+    for (const auto& p : object->getProperties()) {
+        const auto key = p.name.toString();
+        if (kControlKeys.contains(key))
+            continue;
+        if (!allowed.contains(key))
+            return "unknown key '" + key + "' for a " + type + " region; allowed: " + allowed.joinIntoString(", ");
+    }
+
+    if (hasKey(params, "style")) {
+        const auto style = getKey(params, "style").toString();
+        if (!stylesFor(type).contains(style))
+            return "unknown " + type + " style '" + style + "'; styles: " + stylesFor(type).joinIntoString(", ");
+    }
+
+    if (hasKey(params, "chordSource")) {
+        const auto source = getKey(params, "chordSource").toString();
+        if (source != "global" && source != "region")
+            return "chordSource must be global or region";
+    }
+
+    if (hasKey(params, "drumMap") && !DrumMap::ids().contains(getKey(params, "drumMap").toString()))
+        return "unknown drumMap; maps: " + DrumMap::ids().joinIntoString(", ");
+
+    if (hasKey(params, "engine")) {
+        const auto engine = getKey(params, "engine").toString();
+        if (engine != "auto" && engine != "groove" && engine != "rules")
+            return "engine must be auto, groove or rules";
+    }
+
+    if (hasKey(params, "followTrackId")) {
+        const auto id = getKey(params, "followTrackId").toString();
+        if (id.isNotEmpty() && id != "auto") {
+            auto* track = te::findTrackForID(edit, te::EditItemID::fromString(id));
+            if (track == nullptr)
+                return "followTrackId names no track";
+            if (track == ownTrack)
+                return "a region cannot follow its own track";
+        }
+    }
+
+    return {};
+}
+
+void writeRecipe(juce::ValueTree& node, const juce::var& recipe, juce::UndoManager* um)
+{
+    if (auto* o = recipe.getDynamicObject())
+        for (const auto& p : o->getProperties()) {
+            if (kControlKeys.contains(p.name.toString()))
+                continue;
+            if (!node.hasProperty(p.name) || node.getProperty(p.name) != p.value)
+                node.setProperty(p.name, p.value, um);
+        }
+}
+
+//==============================================================================
+struct Generated {
+    std::vector<PlayerEvent> events;
+    juce::String source;   // rules, groove or the generator name
+    juce::var choice;      // groove engine choice readback
+};
+
+PlayerEvent fromDrumNote(const DrumNote& note)
+{
+    PlayerEvent e;
+    if (note.articulation == "cc4") {
+        e.kind = PlayerEvent::Kind::controller;
+        e.pitch = 4;
+        e.value = juce::jlimit(0, 127, note.velocity);
+        e.lengthBeats = 0.0;
+    } else {
+        e.kind = PlayerEvent::Kind::note;
+        e.pitch = note.pitch;
+        e.velocity = note.velocity;
+        e.lengthBeats = note.lengthBeats;
+    }
+    e.startBeats = note.startBeats;
+    e.channel = note.channel;
+    e.articulation = note.articulation;
+    return e;
+}
+
+Generated generateEvents(const juce::String& type, const juce::var& recipe, const BandContext& context, int bars)
+{
+    Generated out;
+
+    if (type == "bass") {
+        auto request = BassGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = BassGenerator::generate(request, context);
+        out.source = "bass";
+        return out;
+    }
+
+    if (type == "keys") {
+        auto request = KeysGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = KeysGenerator::generate(request, context);
+        out.source = "keys";
+        return out;
+    }
+
+    auto request = drummerRequestFrom(recipe);
+    request.bars = bars;
+    request.beatsPerBar = context.pocket.beatsPerBar;
+    request.bpm = context.pocket.bpm;
+
+    const auto engine = getKey(recipe, "engine", "rules").toString();
+    std::vector<DrumNote> notes;
+
+    if (engine != "rules") {
+        const auto& library = GrooveLibrary::shared();
+        juce::String reason;
+        if (library.isLoaded() && DrumGrooveEngine::canServe(request, context, library, &reason)) {
+            DrumGrooveOptions options;
+            options.drummer = juce::jlimit(0, 10, static_cast<int>(number(getKey(recipe, "drummer"), 0.0)));
+            DrumGrooveChoice choice;
+            notes = DrumGrooveEngine::generate(request, context, library, options, &choice);
+            out.source = "groove";
+            out.choice = choice.toVar();
+        } else {
+            auto why = makeObject();
+            setKey(why, "served", false);
+            setKey(why, "reason", library.isLoaded() ? reason : juce::String("groove library not found"));
+            out.choice = why;
+        }
+    }
+
+    if (out.source.isEmpty()) {
+        notes = DrummerGenerator::generate(request, context);
+        out.source = "rules";
+    }
+
+    for (const auto& note : notes)
+        if (!note.muted)
+            out.events.push_back(fromDrumNote(note));
+
+    return out;
+}
+
+/** A kit without a piece plays the closest piece it has, else the hit is dropped. */
+int kitNoteFor(const DrumMap& kit, DrumPiece piece, int gmPitch)
+{
+    static const std::vector<std::pair<DrumPiece, std::vector<DrumPiece>>> fallbacks {
+        { DrumPiece::snareGhost, { DrumPiece::snare } },
+        { DrumPiece::snareRim, { DrumPiece::snare } },
+        { DrumPiece::rim, { DrumPiece::sideStick, DrumPiece::snare } },
+        { DrumPiece::sideStick, { DrumPiece::rim, DrumPiece::snare } },
+        { DrumPiece::clap, { DrumPiece::snare } },
+        { DrumPiece::rideBell, { DrumPiece::ride, DrumPiece::crash } },
+        { DrumPiece::ride, { DrumPiece::hatClosed } },
+        { DrumPiece::china, { DrumPiece::crash } },
+        { DrumPiece::hatPedal, { DrumPiece::hatClosed } },
+        { DrumPiece::hatOpen, { DrumPiece::hatClosed } },
+        { DrumPiece::tomHigh, { DrumPiece::tomMid, DrumPiece::tomLow } },
+        { DrumPiece::tomMid, { DrumPiece::tomHigh, DrumPiece::tomLow } },
+        { DrumPiece::tomLow, { DrumPiece::tomMid, DrumPiece::tomHigh } },
+    };
+
+    if (piece == DrumPiece::other)
+        return gmPitch;
+    if (kit.hasPiece(piece))
+        return kit.noteFor(piece, gmPitch);
+
+    for (const auto& [from, options] : fallbacks)
+        if (from == piece)
+            for (auto option : options)
+                if (kit.hasPiece(option))
+                    return kit.noteFor(option, gmPitch);
+
+    return -1;
+}
+
+struct WriteStats {
+    int notes = 0;
+    int controllers = 0;
+    int pitchBends = 0;
+    int droppedForKit = 0;
+};
+
+WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce::var& recipe,
+                       const std::vector<PlayerEvent>& events, juce::UndoManager* um)
+{
+    WriteStats stats;
+    auto& sequence = clip.getSequence();
+    sequence.removeAllNotes(um);
+    sequence.removeAllControllers(um);
+
+    const bool drums = type == "drummer";
+    const auto gm = DrumMap::generalMidi();
+    const auto kit = DrumMap::byId(getKey(recipe, "drumMap", "gm").toString());
+
+    for (const auto& e : events) {
+        const auto start = te::BeatPosition::fromBeats(juce::jmax(0.0, e.startBeats));
+
+        switch (e.kind) {
+        case PlayerEvent::Kind::note:
+        case PlayerEvent::Kind::keyswitch: {
+            int pitch = e.pitch;
+            int velocity = e.velocity;
+            if (drums && e.kind == PlayerEvent::Kind::note) {
+                pitch = kitNoteFor(kit, gm.pieceFor(e.pitch), e.pitch);
+                if (pitch < 0) {
+                    ++stats.droppedForKit;
+                    continue;
+                }
+                velocity = kit.velocityCurve().map(velocity);
+            }
+            sequence.addNote(juce::jlimit(0, 127, pitch), start,
+                             te::BeatDuration::fromBeats(juce::jmax(0.01, e.lengthBeats)),
+                             juce::jlimit(1, 127, velocity), 0, um);
+            ++stats.notes;
+            break;
+        }
+        case PlayerEvent::Kind::controller: {
+            const int controller = juce::jlimit(0, 127, e.pitch);
+            int value = juce::jlimit(0, 127, e.value);
+            if (drums && controller == 4 && !kit.getCc4ClosedIsHigh())
+                value = 127 - value;
+            // Tracktion stores controller values as 14 bit numbers.
+            sequence.addControllerEvent(start, controller, value << 7, um);
+            ++stats.controllers;
+            break;
+        }
+        case PlayerEvent::Kind::pitchBend:
+            sequence.addControllerEvent(start, te::MidiControllerEvent::pitchWheelType,
+                                        juce::jlimit(0, 16383, e.value), um);
+            ++stats.pitchBends;
+            break;
+        }
+    }
+
+    return stats;
+}
+
+std::vector<te::MidiClip*> playerRegions(te::Edit& edit)
+{
+    std::vector<te::MidiClip*> result;
+    for (auto* track : te::getAudioTracks(edit))
+        for (auto* clip : track->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                if (PlayerController::isPlayerRegion(*midi))
+                    result.push_back(midi);
+    return result;
+}
+
+void sortBandOrder(std::vector<te::MidiClip*>& clips)
+{
+    std::stable_sort(clips.begin(), clips.end(), [](te::MidiClip* a, te::MidiClip* b) {
+        const int ra = typeRank(PlayerController::playerType(*a));
+        const int rb = typeRank(PlayerController::playerType(*b));
+        if (ra != rb)
+            return ra < rb;
+        return clipStartBeat(*a) < clipStartBeat(*b);
+    });
+}
+
 } // namespace
+
+//==============================================================================
+const juce::Identifier& PlayerController::playerNode()
+{
+    return kPlayerNode;
+}
 
 bool PlayerController::isPlayerRegion(const te::MidiClip& clip)
 {
-    const auto node = findPlayerNode(clip);
-    return node.isValid() && node.getProperty(kTypeProp).toString() == "drummer";
+    return isKnownType(playerType(clip));
+}
+
+bool PlayerController::isDrummerRegion(const te::MidiClip& clip)
+{
+    return playerType(clip) == "drummer";
 }
 
 juce::String PlayerController::playerType(const te::MidiClip& clip)
 {
     const auto node = findPlayerNode(clip);
-    return node.isValid() ? node.getProperty(kTypeProp).toString() : juce::String();
+    return node.isValid() ? normaliseType(node.getProperty(kTypeProp).toString()) : juce::String();
 }
 
-PlayerController::Settings PlayerController::getSettings(const te::MidiClip& clip)
+juce::StringArray PlayerController::playerTypes()
 {
-    Settings settings;
+    return { "drummer", "bass", "keys" };
+}
+
+bool PlayerController::isKnownType(const juce::String& type)
+{
+    return playerTypes().contains(normaliseType(type));
+}
+
+juce::var PlayerController::getRecipe(const te::MidiClip& clip)
+{
     const auto node = findPlayerNode(clip);
     if (!node.isValid())
-        return settings;
-
-    settings.request.style = node.getProperty(kStyleProp, "rock").toString();
-    settings.bars = juce::jmax(1, static_cast<int>(node.getProperty(kBarsProp, 4)));
-    settings.request.bars = settings.bars;
-    settings.request.complexity = static_cast<double>(node.getProperty(kComplexityProp, 0.5));
-    settings.request.intensity = static_cast<double>(node.getProperty(kIntensityProp, 0.5));
-    settings.request.ghostAmount = static_cast<double>(node.getProperty(kGhostProp, 0.3));
-    settings.request.dynamics = static_cast<double>(node.getProperty(kDynamicsProp, 0.5));
-    settings.request.feel = static_cast<double>(node.getProperty(kFeelProp, 0.0));
-    settings.request.humanize = static_cast<double>(node.getProperty(kHumanizeProp, 0.25));
-    settings.request.swing = static_cast<double>(node.getProperty(kSwingProp, 0.0));
-    settings.request.swingSixteenths = static_cast<bool>(node.getProperty(kSwing16Prop, false));
-    settings.request.fills = static_cast<double>(node.getProperty(kFillsProp, 0.0));
-    settings.request.fillComplexity = static_cast<double>(node.getProperty(kFillComplexityProp, 0.5));
-    settings.request.seed = static_cast<juce::uint32>(static_cast<juce::int64>(
-        node.getProperty(kSeedProp, 1)));
-    settings.request.halfTime = static_cast<bool>(node.getProperty(kHalfTimeProp, false));
-    settings.request.doubleTime = static_cast<bool>(node.getProperty(kDoubleTimeProp, false));
-    settings.fillLock = static_cast<bool>(node.getProperty(kFillLockProp, false));
-    settings.swingLock = static_cast<bool>(node.getProperty(kSwingLockProp, false));
-    settings.name = clip.getName();
-    settings.drumMap = node.getProperty(kDrumMapProp, "gm").toString();
-    return settings;
+        return {};
+    auto recipe = nodeToVar(node);
+    setKey(recipe, "type", normaliseType(getKey(recipe, "type").toString()));
+    return recipe;
 }
 
-juce::var PlayerController::settingsToVar(const Settings& settings)
+double PlayerController::defaultSwingFor(const juce::String& type, const juce::String& style, double bpm)
 {
-    auto* object = new juce::DynamicObject();
-    object->setProperty("type", "drummer");
-    object->setProperty("style", settings.request.style);
-    object->setProperty("bars", settings.bars);
-    object->setProperty("complexity", settings.request.complexity);
-    object->setProperty("intensity", settings.request.intensity);
-    object->setProperty("ghostAmount", settings.request.ghostAmount);
-    object->setProperty("dynamics", settings.request.dynamics);
-    object->setProperty("feel", settings.request.feel);
-    object->setProperty("humanize", settings.request.humanize);
-    object->setProperty("swing", settings.request.swing);
-    object->setProperty("swingSixteenths", settings.request.swingSixteenths);
-    object->setProperty("fills", settings.request.fills);
-    object->setProperty("fillComplexity", settings.request.fillComplexity);
-    object->setProperty("seed", static_cast<juce::int64>(settings.request.seed));
-    object->setProperty("halfTime", settings.request.halfTime);
-    object->setProperty("doubleTime", settings.request.doubleTime);
-    object->setProperty("fillLock", settings.fillLock);
-    object->setProperty("swingLock", settings.swingLock);
-    object->setProperty("drumMap", settings.drumMap);
-    object->setProperty("generatorVersion", kGeneratorVersion);
-    return juce::var(object);
+    const bool jazz = (type == "drummer" && style == "jazz") || (type == "bass" && style == "uprightJazz")
+                      || (type == "keys" && style == "jazzComp");
+    if (!jazz)
+        return 0.0;
+
+    // Swing 1.0 is a triplet (2:1) long short pair. Friberg and Sundstrom (2002) measured the
+    // ratio falling with tempo towards even eighths, so flatten linearly from 100 to 300 BPM.
+    const double t = juce::jlimit(0.0, 1.0, (bpm - 100.0) / 200.0);
+    return juce::jlimit(0.15, 1.0, 1.0 - 0.85 * t);
 }
 
-PlayerController::Settings PlayerController::settingsFromVar(const juce::var& value)
+juce::var PlayerController::describeParams(const juce::String& rawType)
 {
-    Settings settings;
-    auto* object = value.getDynamicObject();
-    if (object == nullptr)
-        return settings;
+    const auto type = normaliseType(rawType);
+    auto result = makeObject();
+    if (!isKnownType(type))
+        return result;
 
-    settings.request.style = object->getProperty("style").toString();
-    settings.bars = juce::jmax(1, static_cast<int>(object->getProperty("bars")));
-    settings.request.bars = settings.bars;
-    settings.request.complexity = static_cast<double>(object->getProperty("complexity"));
-    settings.request.intensity = static_cast<double>(object->getProperty("intensity"));
-    settings.request.ghostAmount = static_cast<double>(object->getProperty("ghostAmount"));
-    settings.request.dynamics = static_cast<double>(object->getProperty("dynamics"));
-    settings.request.feel = static_cast<double>(object->getProperty("feel"));
-    settings.request.humanize = static_cast<double>(object->getProperty("humanize"));
-    settings.request.swing = static_cast<double>(object->getProperty("swing"));
-    settings.request.swingSixteenths = static_cast<bool>(object->getProperty("swingSixteenths"));
-    settings.request.fills = static_cast<double>(object->getProperty("fills"));
-    settings.request.fillComplexity = static_cast<double>(object->getProperty("fillComplexity"));
-    settings.request.seed = static_cast<juce::uint32>(static_cast<juce::int64>(
-        object->getProperty("seed")));
-    settings.request.halfTime = static_cast<bool>(object->getProperty("halfTime"));
-    settings.request.doubleTime = static_cast<bool>(object->getProperty("doubleTime"));
-    settings.fillLock = static_cast<bool>(object->getProperty("fillLock"));
-    settings.swingLock = static_cast<bool>(object->getProperty("swingLock"));
-    settings.drumMap = object->getProperty("drumMap").toString();
-    return settings;
-}
+    const auto defaults = copyObject(styleDefaults(type, defaultStyle(type)));
+    if (auto* common = commonDefaults(type, defaultStyle(type), 120.0).getDynamicObject())
+        for (const auto& p : common->getProperties())
+            defaults.getDynamicObject()->setProperty(p.name, p.value);
 
-te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track,
-                                                     double startBeat,
-                                                     int bars,
-                                                     const Settings& settingsIn)
-{
-    auto& edit = track.edit;
-    auto& um = edit.getUndoManager();
-    um.beginNewTransaction("Insert Drummer Region");
+    juce::Array<juce::var> params;
+    for (const auto& key : allowedKeys(type)) {
+        auto entry = makeObject();
+        const auto value = getKey(defaults, key);
+        setKey(entry, "name", key);
+        setKey(entry, "default", value);
+        setKey(entry, "kind", value.isBool() ? "bool" : value.isString() ? "string" : (value.isInt() || value.isInt64()) ? "integer" : "number");
 
-    Settings settings = settingsIn;
-    settings.bars = juce::jmax(1, bars);
-    settings.request.bars = settings.bars;
-    if (settings.drumMap.isEmpty())
-        settings.drumMap = settings.request.style.equalsIgnoreCase("electronic") ? "808" : "avl";
-    settings.request.beatsPerBar = beatsPerBarAt(edit, startBeat);
-    settings.request.bpm = edit.tempoSequence.getTempoAt(
-        te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat))).getBpm();
+        if (key == "feel")
+            setKey(entry, "range", juce::Array<juce::var> { -1.0, 1.0 });
+        else if (value.isDouble() && key != "seed")
+            setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
 
-    const double clampedStart = juce::jmax(0.0, startBeat);
-    const double lengthBeats = static_cast<double>(settings.bars)
-                               * static_cast<double>(settings.request.beatsPerBar);
-    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(clampedStart));
-    const auto endTime = edit.tempoSequence.toTime(
-        te::BeatPosition::fromBeats(clampedStart + lengthBeats));
+        if (key == "style")
+            setKey(entry, "values", stylesFor(type));
+        else if (key == "chordSource")
+            setKey(entry, "values", juce::StringArray { "global", "region" });
+        else if (key == "followTrackId")
+            setKey(entry, "values", juce::StringArray { "", "auto", "<trackId>" });
+        else if (key == "drumMap")
+            setKey(entry, "values", DrumMap::ids());
+        else if (key == "engine")
+            setKey(entry, "values", juce::StringArray { "auto", "groove", "rules" });
 
-    auto clip = track.insertMIDIClip(settings.name, te::TimeRange(startTime, endTime), nullptr);
-    if (clip == nullptr)
-        return nullptr;
-
-    auto node = juce::ValueTree(kPlayerNode);
-    node.setProperty(kTypeProp, "drummer", nullptr);
-    node.setProperty(kStyleProp, settings.request.style, nullptr);
-    node.setProperty(kBarsProp, settings.bars, nullptr);
-    node.setProperty(kComplexityProp, settings.request.complexity, nullptr);
-    node.setProperty(kIntensityProp, settings.request.intensity, nullptr);
-    node.setProperty(kGhostProp, settings.request.ghostAmount, nullptr);
-    node.setProperty(kDynamicsProp, settings.request.dynamics, nullptr);
-    node.setProperty(kFeelProp, settings.request.feel, nullptr);
-    node.setProperty(kHumanizeProp, settings.request.humanize, nullptr);
-    node.setProperty(kSwingProp, settings.request.swing, nullptr);
-    node.setProperty(kSwing16Prop, settings.request.swingSixteenths, nullptr);
-    node.setProperty(kFillsProp, settings.request.fills, nullptr);
-    node.setProperty(kFillComplexityProp, settings.request.fillComplexity, nullptr);
-    node.setProperty(kSeedProp, static_cast<juce::int64>(settings.request.seed), nullptr);
-    node.setProperty(kHalfTimeProp, settings.request.halfTime, nullptr);
-    node.setProperty(kDoubleTimeProp, settings.request.doubleTime, nullptr);
-    node.setProperty(kFillLockProp, settings.fillLock, nullptr);
-    node.setProperty(kSwingLockProp, settings.swingLock, nullptr);
-    node.setProperty(kDrumMapProp, settings.drumMap.isNotEmpty() ? settings.drumMap : juce::String("gm"), nullptr);
-    node.setProperty(kVersionProp, kGeneratorVersion, nullptr);
-    clip->state.appendChild(node, nullptr);
-
-    regenerate(*clip, "Insert Drummer Region", false);
-    return clip.get();
-}
-
-int PlayerController::insertDrummerRegionsPerMarker(te::Edit& edit,
-                                                    te::AudioTrack& track,
-                                                    const Settings& settings)
-{
-    const auto markers = MarkerController::getMarkers(edit);
-    if (markers.empty())
-        return 0;
-
-    int created = 0;
-    for (std::size_t i = 0; i < markers.size(); ++i) {
-        const auto& marker = markers[i];
-        const double start = marker.startBeat;
-        double length = marker.lengthBeats;
-        if (length <= 0.0) {
-            length = i + 1 < markers.size()
-                         ? markers[i + 1].startBeat - marker.startBeat
-                         : static_cast<double>(settings.bars) * 4.0;
-        }
-        const int bars = juce::jmax(1, static_cast<int>(std::round(length / 4.0)));
-        auto region = settings;
-        region.name = marker.name.isNotEmpty() ? marker.name : "Drummer";
-        if (insertDrummerRegion(track, start, bars, region) != nullptr)
-            ++created;
+        params.add(entry);
     }
-    return created;
+
+    setKey(result, "type", type);
+    setKey(result, "displayName", displayName(type));
+    setKey(result, "params", params);
+    setKey(result, "controlKeys", kControlKeys);
+    return result;
+}
+
+juce::var PlayerController::describeStyles(const juce::String& rawType)
+{
+    const auto type = normaliseType(rawType);
+    juce::Array<juce::var> styles;
+
+    for (const auto& id : stylesFor(type)) {
+        auto entry = makeObject();
+        setKey(entry, "id", id);
+        if (type == "bass") {
+            setKey(entry, "name", BassGenerator::styleDisplayName(id));
+            setKey(entry, "description", BassGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", BassGenerator::gmProgramForStyle(id));
+        } else if (type == "keys") {
+            setKey(entry, "name", KeysGenerator::styleDisplayName(id));
+            setKey(entry, "description", KeysGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", KeysGenerator::gmProgramForStyle(id));
+        } else {
+            setKey(entry, "name", id.substring(0, 1).toUpperCase() + id.substring(1));
+            setKey(entry, "grooveFamilies", DrumGrooveEngine::familiesForStyle(id));
+        }
+        styles.add(entry);
+    }
+
+    auto result = makeObject();
+    setKey(result, "type", type);
+    setKey(result, "styles", styles);
+    if (type == "drummer" && GrooveLibrary::shared().isLoaded())
+        setKey(result, "personas", DrumGrooveEngine::describePersonas(GrooveLibrary::shared()));
+    return result;
+}
+
+//==============================================================================
+te::EditItemID PlayerController::resolvedFollowTrack(const te::MidiClip& clip)
+{
+    const auto node = findPlayerNode(clip);
+    if (!node.isValid())
+        return {};
+
+    const auto id = node.getProperty("followTrackId").toString();
+    const auto* ownTrack = clip.getTrack();
+
+    if (id.isEmpty())
+        return {};
+
+    if (id == "auto")
+        return playerType(clip) == "drummer" ? te::EditItemID() : BandContextBuilder::firstDrummerTrack(clip.edit, ownTrack);
+
+    const auto itemId = te::EditItemID::fromString(id);
+    auto* track = te::findTrackForID(clip.edit, itemId);
+    if (track == nullptr || track == ownTrack)
+        return {};
+    return itemId;
+}
+
+BandContext PlayerController::contextFor(const te::MidiClip& clip)
+{
+    const auto node = findPlayerNode(clip);
+    const auto recipe = nodeToVar(node);
+    const double start = clipStartBeat(clip);
+    const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+
+    BandContextBuilder::Options options;
+    options.playerType = playerType(clip);
+    options.followChords = static_cast<bool>(getKey(recipe, "followChords", true));
+    options.chordSource = getKey(recipe, "chordSource", "global").toString();
+    options.regionChords = node.getChildWithName(BandContextBuilder::regionChordsNode());
+    options.followTrackId = resolvedFollowTrack(clip);
+    options.swing = number(getKey(recipe, "swing"), 0.0);
+    options.swingSixteenths = static_cast<bool>(getKey(recipe, "swingSixteenths", false));
+    options.swingLock = static_cast<bool>(getKey(recipe, "swingLock", false));
+    options.feel = number(getKey(recipe, "feel"), 0.0);
+    options.humanize = number(getKey(recipe, "humanize"), 0.5);
+    options.self = &clip;
+
+    return BandContextBuilder::build(clip.edit, start, bars * beatsPerBarAt(clip.edit, start), options);
 }
 
 bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label, bool beginTransaction)
@@ -246,116 +704,363 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         return false;
 
     auto& edit = clip.edit;
-    auto& um = edit.getUndoManager();
-
     if (beginTransaction)
-        um.beginNewTransaction(label);
+        undo::beginTransaction(edit, label);
 
-    auto settings = getSettings(clip);
-    settings.request.bars = settings.bars;
-    const double start = clipStartBeat(clip);
-    settings.request.bpm = edit.tempoSequence.getTempoAt(
-        te::BeatPosition::fromBeats(start)).getBpm();
-    settings.request.beatsPerBar = beatsPerBarAt(edit, start);
+    auto* um = &edit.getUndoManager();
+    auto node = findPlayerNode(clip);
+    const auto type = playerType(clip);
 
-    const auto notes = DrummerGenerator::generate(settings.request);
-    auto& sequence = clip.getSequence();
-    sequence.removeAllNotes(&um);
-    sequence.removeAllControllers(&um);
-
-    const auto sourceMap = DrumMap::generalMidi();
-    DrumMap targetMap = DrumMap::generalMidi();
-    if (settings.drumMap.equalsIgnoreCase("avl"))
-        targetMap = DrumMap::avlDrumkits();
-    else if (settings.drumMap.equalsIgnoreCase("808"))
-        targetMap = DrumMap::tr808();
-    else if (settings.drumMap.equalsIgnoreCase("mtpower"))
-        targetMap = DrumMap::mtPowerDrumKit();
-
-    for (const auto& note : notes) {
-        if (note.articulation == "cc4") {
-            sequence.addControllerEvent(
-                te::BeatPosition::fromBeats(juce::jmax(0.0, note.startBeats)),
-                4,
-                juce::jlimit(0, 127, note.velocity),
-                &um);
-            continue;
-        }
-
-        int pitch = note.pitch;
-        const auto piece = sourceMap.pieceFor(note.pitch);
-        if (piece != DrumPiece::other) {
-            if (!targetMap.hasPiece(piece))
-                continue;
-            pitch = targetMap.noteFor(piece, note.pitch);
-        }
-
-        sequence.addNote(pitch,
-                         te::BeatPosition::fromBeats(juce::jmax(0.0, note.startBeats)),
-                         te::BeatDuration::fromBeats(juce::jmax(0.01, note.lengthBeats)),
-                         juce::jlimit(1, 127, note.velocity),
-                         0,
-                         &um);
+    // Regions written before version 2 keep their keys; they gain the band keys on first regenerate.
+    if (static_cast<int>(node.getProperty(kVersionProp, 1)) < generatorVersion) {
+        const auto common = commonDefaults(type, node.getProperty("style").toString(), bpmAt(edit, clipStartBeat(clip)));
+        if (auto* o = common.getDynamicObject())
+            for (const auto& p : o->getProperties())
+                if (!node.hasProperty(p.name) && p.name != kVersionProp)
+                    node.setProperty(p.name, p.value, um);
+        if (type == "drummer" && !node.hasProperty("engine"))
+            node.setProperty("engine", "rules", um); // keeps old regions on the rules player
+        node.setProperty(kVersionProp, generatorVersion, um);
+        node.setProperty(kTypeProp, type, um);
     }
 
-    // Keep the region length in step with the bar count.
-    const double lengthBeats = static_cast<double>(settings.bars)
-                               * static_cast<double>(settings.request.beatsPerBar);
-    const auto endTime = edit.tempoSequence.toTime(
-        te::BeatPosition::fromBeats(start + lengthBeats));
-    clip.setEnd(endTime, false);
+    const auto recipe = nodeToVar(node);
+    const double start = clipStartBeat(clip);
+    const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    const auto context = contextFor(clip);
+    const auto generated = generateEvents(type, recipe, context, bars);
 
+    // Baked notes are relative to the content start, so a trimmed start must not shift them.
+    if (clip.getPosition().getOffset() > te::TimeDuration())
+        clip.setOffset(te::TimeDuration());
+
+    writeEvents(clip, type, recipe, generated.events, um);
+
+    const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
+    clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
+
+    node.setProperty("lastSource", generated.source, um);
+    node.setProperty("lastEventsHash", playerEventsHash(generated.events), um);
+    if (generated.choice.isObject())
+        node.setProperty("lastGrooveChoice", juce::JSON::toString(generated.choice, true), um);
+    else if (node.hasProperty("lastGrooveChoice"))
+        node.removeProperty("lastGrooveChoice", um);
     return true;
 }
 
-bool PlayerController::setParameter(te::MidiClip& clip,
-                                    const juce::String& name,
-                                    const juce::var& value)
+int PlayerController::regenerateFollowers(te::Edit& edit, const te::Track& changedTrack,
+                                          double startBeat, double endBeat)
 {
-    auto node = findPlayerNode(clip);
-    if (!node.isValid())
-        return false;
+    std::set<juce::String> visited { changedTrack.itemID.toString() };
+    std::vector<juce::String> frontier { changedTrack.itemID.toString() };
+    int count = 0;
 
-    auto& um = clip.edit.getUndoManager();
-    um.beginNewTransaction("Adjust Drummer");
+    for (int depth = 0; depth < 3 && !frontier.empty(); ++depth) {
+        std::vector<te::MidiClip*> candidates;
 
-    if (name == "style") {
-        node.setProperty(kStyleProp, value.toString(), &um);
-    } else if (name == "complexity") {
-        node.setProperty(kComplexityProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "intensity") {
-        node.setProperty(kIntensityProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "ghostAmount") {
-        node.setProperty(kGhostProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "dynamics") {
-        node.setProperty(kDynamicsProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "feel") {
-        node.setProperty(kFeelProp, juce::jlimit(-1.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "humanize") {
-        node.setProperty(kHumanizeProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "swing") {
-        node.setProperty(kSwingProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "fills") {
-        node.setProperty(kFillsProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "fillComplexity") {
-        node.setProperty(kFillComplexityProp, juce::jlimit(0.0, 1.0, static_cast<double>(value)), &um);
-    } else if (name == "seed") {
-        node.setProperty(kSeedProp, static_cast<juce::int64>(value), &um);
-    } else if (name == "halfTime") {
-        node.setProperty(kHalfTimeProp, static_cast<bool>(value), &um);
-    } else if (name == "doubleTime") {
-        node.setProperty(kDoubleTimeProp, static_cast<bool>(value), &um);
-    } else if (name == "fillLock") {
-        node.setProperty(kFillLockProp, static_cast<bool>(value), &um);
-    } else if (name == "swingLock") {
-        node.setProperty(kSwingLockProp, static_cast<bool>(value), &um);
-    } else if (name == "drumMap") {
-        node.setProperty(kDrumMapProp, value.toString(), &um);
-    } else {
-        return false;
+        for (auto* clip : playerRegions(edit)) {
+            const auto* track = clip->getTrack();
+            if (track == nullptr || visited.count(track->itemID.toString()) > 0)
+                continue;
+            if (clipEndBeat(*clip) <= startBeat || clipStartBeat(*clip) >= endBeat)
+                continue;
+            const auto follow = resolvedFollowTrack(*clip);
+            if (follow.isValid()
+                && std::find(frontier.begin(), frontier.end(), follow.toString()) != frontier.end())
+                candidates.push_back(clip);
+        }
+
+        sortBandOrder(candidates);
+        std::vector<juce::String> next;
+
+        for (auto* clip : candidates) {
+            if (regenerate(*clip, {}, false))
+                ++count;
+            const auto id = clip->getTrack()->itemID.toString();
+            if (visited.insert(id).second)
+                next.push_back(id);
+        }
+
+        frontier = next;
     }
 
-    return regenerate(clip, "Adjust Drummer", false);
+    return count;
+}
+
+int PlayerController::regenerateChordFollowers(te::Edit& edit, double startBeat, double endBeat,
+                                               const juce::String& label, bool beginTransaction)
+{
+    std::vector<te::MidiClip*> targets;
+    for (auto* clip : playerRegions(edit)) {
+        const auto node = findPlayerNode(*clip);
+        if (playerType(*clip) == "drummer" || !static_cast<bool>(node.getProperty("followChords", true)))
+            continue;
+        if (node.getProperty("chordSource", "global").toString() == "region")
+            continue;
+        if (clipEndBeat(*clip) <= startBeat || clipStartBeat(*clip) >= endBeat)
+            continue;
+        targets.push_back(clip);
+    }
+
+    if (targets.empty())
+        return 0;
+
+    if (beginTransaction)
+        undo::beginTransaction(edit, label.isNotEmpty() ? label : juce::String("Follow Chords"));
+
+    sortBandOrder(targets);
+    int count = 0;
+    for (auto* clip : targets)
+        if (regenerate(*clip, {}, false))
+            ++count;
+    return count;
+}
+
+//==============================================================================
+te::MidiClip* PlayerController::insertRegion(te::AudioTrack& track, const InsertOptions& options, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) -> te::MidiClip* {
+        if (error != nullptr)
+            *error = message;
+        return nullptr;
+    };
+
+    const auto type = normaliseType(options.type);
+    if (!isKnownType(type))
+        return fail("unknown player type '" + options.type + "'; types: drummer, bass, keys");
+
+    auto& edit = track.edit;
+    if (const auto problem = validateParams(type, options.params, edit, &track); problem.isNotEmpty())
+        return fail(problem);
+
+    const double start = juce::jmax(0.0, options.startBeat);
+    const double bpm = bpmAt(edit, start);
+    const auto style = hasKey(options.params, "style") ? getKey(options.params, "style").toString() : defaultStyle(type);
+
+    auto recipe = copyObject(styleDefaults(type, style));
+    if (auto* common = commonDefaults(type, style, bpm).getDynamicObject())
+        for (const auto& p : common->getProperties())
+            recipe.getDynamicObject()->setProperty(p.name, p.value);
+    if (auto* given = options.params.getDynamicObject())
+        for (const auto& p : given->getProperties())
+            if (!kControlKeys.contains(p.name.toString()))
+                recipe.getDynamicObject()->setProperty(p.name, p.value);
+
+    setKey(recipe, "bars", juce::jlimit(1, 64, hasKey(options.params, "bars")
+                                                   ? static_cast<int>(number(getKey(options.params, "bars"), 4.0))
+                                                   : options.bars));
+    if (!hasKey(options.params, "seed"))
+        setKey(recipe, "seed", static_cast<juce::int64>(juce::Random().nextInt(0x7ffffffe) + 1));
+    recipe = normaliseRecipe(type, recipe);
+
+    if (options.beginTransaction)
+        undo::beginTransaction(edit, options.label.isNotEmpty() ? options.label
+                                                                : "Insert " + displayName(type) + " Region");
+    auto* um = &edit.getUndoManager();
+    BandContextBuilder::bandBrain(edit, true, um);
+
+    const int bars = static_cast<int>(getKey(recipe, "bars"));
+    const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
+    const auto range = te::TimeRange(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start)),
+                                     edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)));
+    const auto name = options.name.isNotEmpty() ? options.name : displayName(type);
+
+    auto clip = track.insertMIDIClip(name, range, nullptr);
+    if (clip == nullptr)
+        return fail("the engine could not create the region");
+
+    if (type == "drummer")
+        clip->setMidiChannel(te::MidiChannel(10));
+
+    juce::ValueTree node(kPlayerNode);
+    writeRecipe(node, recipe, nullptr);
+    clip->state.appendChild(node, nullptr);
+
+    regenerate(*clip, {}, false);
+    regenerateFollowers(edit, track, start, start + lengthBeats);
+    return clip.get();
+}
+
+int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& track, const juce::String& type,
+                                             const juce::var& params, juce::Array<te::MidiClip*>* created,
+                                             juce::String* error)
+{
+    const auto markers = MarkerController::getMarkers(edit);
+    if (markers.empty()) {
+        if (error != nullptr)
+            *error = "the project has no arrangement markers";
+        return 0;
+    }
+
+    if (const auto problem = validateParams(normaliseType(type), params, edit, &track); problem.isNotEmpty()) {
+        if (error != nullptr)
+            *error = problem;
+        return 0;
+    }
+
+    undo::beginTransaction(edit, "Insert " + displayName(normaliseType(type)) + " Regions per Marker");
+
+    // One seed for the whole run keeps the player recognisable from section to section.
+    auto shared = copyObject(params);
+    if (!hasKey(shared, "seed"))
+        setKey(shared, "seed", static_cast<juce::int64>(juce::Random().nextInt(0x7ffffffe) + 1));
+
+    int count = 0;
+    for (std::size_t i = 0; i < markers.size(); ++i) {
+        const auto& marker = markers[i];
+        double length = marker.lengthBeats;
+        if (length <= 0.0)
+            length = i + 1 < markers.size() ? markers[i + 1].startBeat - marker.startBeat : 0.0;
+
+        const int bpb = beatsPerBarAt(edit, marker.startBeat);
+        const int bars = length > 0.0 ? juce::jmax(1, static_cast<int>(std::lround(length / bpb)))
+                                      : juce::jmax(1, static_cast<int>(number(getKey(shared, "bars"), 4.0)));
+
+        InsertOptions options;
+        options.type = type;
+        options.startBeat = marker.startBeat;
+        options.bars = bars;
+        options.params = copyObject(shared);
+        if (auto* o = options.params.getDynamicObject())
+            o->removeProperty("bars");
+        options.name = marker.name.isNotEmpty() ? marker.name : displayName(normaliseType(type));
+        options.beginTransaction = false;
+
+        if (auto* clip = insertRegion(track, options, error)) {
+            ++count;
+            if (created != nullptr)
+                created->add(clip);
+        }
+    }
+    return count;
+}
+
+bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, juce::String* error,
+                                 const juce::String& label)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+        return false;
+    };
+
+    auto node = findPlayerNode(clip);
+    if (!node.isValid() || !isPlayerRegion(clip))
+        return fail("not a Session Player region");
+
+    const auto type = playerType(clip);
+    if (params.getDynamicObject() == nullptr)
+        return fail("params must be an object");
+    if (const auto problem = validateParams(type, params, clip.edit, clip.getTrack()); problem.isNotEmpty())
+        return fail(problem);
+
+    const auto current = nodeToVar(node);
+    auto next = copyObject(current);
+    const double start = clipStartBeat(clip);
+
+    const auto newStyle = getKey(params, "style", getKey(current, "style")).toString();
+    const bool styleChanged = hasKey(params, "style") && newStyle != getKey(current, "style").toString();
+
+    if (styleChanged && !static_cast<bool>(getKey(params, "keepSettingsOnStyleChange", false))) {
+        const auto defaults = styleDefaults(type, newStyle);
+        const bool fillLock = static_cast<bool>(getKey(current, "fillLock", false));
+        if (auto* o = defaults.getDynamicObject())
+            for (const auto& p : o->getProperties()) {
+                const auto key = p.name.toString();
+                if (kKeptOnStyleChange.contains(key))
+                    continue;
+                if (fillLock && (key == "fills" || key == "fillComplexity"))
+                    continue;
+                setKey(next, key, p.value);
+            }
+        if (!static_cast<bool>(getKey(current, "swingLock", false)) && !hasKey(params, "swing"))
+            setKey(next, "swing", defaultSwingFor(type, newStyle, bpmAt(clip.edit, start)));
+    }
+
+    if (auto* given = params.getDynamicObject())
+        for (const auto& p : given->getProperties())
+            if (!kControlKeys.contains(p.name.toString()))
+                setKey(next, p.name.toString(), p.value);
+
+    next = normaliseRecipe(type, next);
+
+    undo::beginTransaction(clip.edit, label.isNotEmpty() ? label : "Adjust " + displayName(type));
+    writeRecipe(node, next, &clip.edit.getUndoManager());
+    regenerate(clip, {}, false);
+    regenerateFollowers(clip.edit, *clip.getTrack(), start, clipEndBeat(clip));
+    return true;
+}
+
+bool PlayerController::setRegionChords(te::MidiClip& clip, const juce::var& chords, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+        return false;
+    };
+
+    auto node = findPlayerNode(clip);
+    if (!node.isValid() || !isPlayerRegion(clip))
+        return fail("not a Session Player region");
+
+    const auto* list = chords.getArray();
+    if (list == nullptr)
+        return fail("chords must be an array of { symbol, startBeat, lengthBeats }");
+
+    juce::ValueTree fresh(BandContextBuilder::regionChordsNode());
+    const double regionLength = clipEndBeat(clip) - clipStartBeat(clip);
+
+    for (const auto& chord : *list) {
+        const auto symbol = getKey(chord, "symbol").toString().trim();
+        const double startBeat = number(getKey(chord, "startBeat"), -1.0);
+        const double lengthBeats = number(getKey(chord, "lengthBeats"), 0.0);
+
+        if (symbol.isEmpty() || !ComposeEngine::parseChordSymbol(symbol).has_value())
+            return fail("cannot read chord symbol '" + symbol + "'");
+        if (startBeat < 0.0 || lengthBeats <= 0.0)
+            return fail("every chord needs startBeat >= 0 and lengthBeats > 0");
+        if (startBeat >= regionLength)
+            return fail("chord '" + symbol + "' starts after the region ends");
+
+        juce::ValueTree entry(kChordNode);
+        entry.setProperty("symbol", symbol, nullptr);
+        entry.setProperty("startBeat", startBeat, nullptr);
+        entry.setProperty("lengthBeats", lengthBeats, nullptr);
+        fresh.appendChild(entry, nullptr);
+    }
+
+    auto& edit = clip.edit;
+    auto* um = &edit.getUndoManager();
+    undo::beginTransaction(edit, "Set Region Chords");
+
+    auto existing = node.getChildWithName(BandContextBuilder::regionChordsNode());
+    if (existing.isValid())
+        node.removeChild(existing, um);
+
+    if (fresh.getNumChildren() > 0) {
+        node.appendChild(fresh, um);
+        node.setProperty("chordSource", "region", um);
+    } else {
+        node.setProperty("chordSource", "global", um);
+    }
+
+    regenerate(clip, {}, false);
+    regenerateFollowers(edit, *clip.getTrack(), clipStartBeat(clip), clipEndBeat(clip));
+    return true;
+}
+
+juce::var PlayerController::getRegionChords(const te::MidiClip& clip)
+{
+    juce::Array<juce::var> result;
+    const auto node = findPlayerNode(clip).getChildWithName(BandContextBuilder::regionChordsNode());
+    for (const auto& chord : node) {
+        auto entry = makeObject();
+        setKey(entry, "symbol", chord.getProperty("symbol"));
+        setKey(entry, "startBeat", chord.getProperty("startBeat"));
+        setKey(entry, "lengthBeats", chord.getProperty("lengthBeats"));
+        result.add(entry);
+    }
+    return result;
 }
 
 bool PlayerController::convertToMidi(te::MidiClip& clip)
@@ -364,17 +1069,197 @@ bool PlayerController::convertToMidi(te::MidiClip& clip)
     if (!node.isValid())
         return false;
 
-    clip.edit.getUndoManager().beginNewTransaction("Convert Drummer to MIDI");
+    undo::beginTransaction(clip.edit, "Convert " + displayName(playerType(clip)) + " to MIDI");
     clip.state.removeChild(node, &clip.edit.getUndoManager());
     return true;
+}
+
+//==============================================================================
+// Legacy Drummer API.
+
+PlayerController::Settings PlayerController::getSettings(const te::MidiClip& clip)
+{
+    Settings settings;
+    const auto node = findPlayerNode(clip);
+    if (!node.isValid())
+        return settings;
+
+    const auto recipe = nodeToVar(node);
+    settings.request = drummerRequestFrom(recipe);
+    settings.bars = juce::jmax(1, static_cast<int>(node.getProperty("bars", 4)));
+    settings.request.bars = settings.bars;
+    settings.fillLock = static_cast<bool>(node.getProperty("fillLock", false));
+    settings.swingLock = static_cast<bool>(node.getProperty("swingLock", false));
+    settings.name = clip.getName();
+    settings.drumMap = node.getProperty("drumMap", "gm").toString();
+    return settings;
+}
+
+juce::var PlayerController::settingsToVar(const Settings& settings)
+{
+    auto v = drummerRequestVar(settings.request);
+    setKey(v, "type", "drummer");
+    setKey(v, "bars", settings.bars);
+    setKey(v, "fillLock", settings.fillLock);
+    setKey(v, "swingLock", settings.swingLock);
+    setKey(v, "drumMap", settings.drumMap);
+    setKey(v, "generatorVersion", generatorVersion);
+    return v;
+}
+
+PlayerController::Settings PlayerController::settingsFromVar(const juce::var& value)
+{
+    Settings settings;
+    if (value.getDynamicObject() == nullptr)
+        return settings;
+
+    settings.request = drummerRequestFrom(value);
+    settings.bars = juce::jmax(1, static_cast<int>(number(getKey(value, "bars"), 4.0)));
+    settings.request.bars = settings.bars;
+    settings.fillLock = static_cast<bool>(getKey(value, "fillLock", false));
+    settings.swingLock = static_cast<bool>(getKey(value, "swingLock", false));
+    settings.drumMap = getKey(value, "drumMap", "gm").toString();
+    return settings;
+}
+
+te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track, double startBeat, int bars,
+                                                    const Settings& settingsIn)
+{
+    auto params = settingsToVar(settingsIn);
+    if (auto* o = params.getDynamicObject()) {
+        o->removeProperty("type");
+        o->removeProperty("generatorVersion");
+    }
+    // Legacy callers expect the kit map to follow the style when none is named.
+    if (settingsIn.drumMap.isEmpty())
+        setKey(params, "drumMap", settingsIn.request.style.equalsIgnoreCase("electronic") ? "808" : "avl");
+    setKey(params, "bars", juce::jmax(1, bars));
+    setKey(params, "engine", "rules");
+
+    InsertOptions options;
+    options.type = "drummer";
+    options.startBeat = startBeat;
+    options.bars = juce::jmax(1, bars);
+    options.params = params;
+    options.name = settingsIn.name;
+    options.label = "Insert Drummer Region";
+    return insertRegion(track, options);
+}
+
+int PlayerController::insertDrummerRegionsPerMarker(te::Edit& edit, te::AudioTrack& track, const Settings& settings)
+{
+    auto params = settingsToVar(settings);
+    if (auto* o = params.getDynamicObject()) {
+        o->removeProperty("type");
+        o->removeProperty("generatorVersion");
+    }
+    if (settings.drumMap.isEmpty())
+        setKey(params, "drumMap", settings.request.style.equalsIgnoreCase("electronic") ? "808" : "avl");
+    setKey(params, "engine", "rules");
+    return insertRegionsPerMarker(edit, track, "drummer", params);
+}
+
+bool PlayerController::setParameter(te::MidiClip& clip, const juce::String& name, const juce::var& value)
+{
+    auto params = makeObject();
+    setKey(params, name, value);
+    // A single knob turn keeps the rest of the settings, as it always did.
+    setKey(params, "keepSettingsOnStyleChange", true);
+    return setParams(clip, params);
+}
+
+//==============================================================================
+juce::var PlayerController::inspect(const te::MidiClip& clip)
+{
+    auto result = makeObject();
+    if (!isPlayerRegion(clip))
+        return result;
+
+    const auto type = playerType(clip);
+    const auto recipe = getRecipe(clip);
+    const auto context = contextFor(clip);
+    const auto& sequence = clip.getSequence();
+
+    int notes = 0, ghosts = 0, lowest = 128, highest = -1, onChordTones = 0, pitched = 0;
+    double velocitySum = 0.0;
+    std::vector<double> starts;
+
+    for (auto* note : sequence.getNotes()) {
+        ++notes;
+        const int pitch = note->getNoteNumber();
+        const int velocity = note->getVelocity();
+        velocitySum += velocity;
+        lowest = juce::jmin(lowest, pitch);
+        highest = juce::jmax(highest, pitch);
+        if (velocity < 45)
+            ++ghosts;
+        starts.push_back(note->getStartBeat().inBeats());
+
+        if (type != "drummer") {
+            ++pitched;
+            const auto& chord = context.chordAt(note->getStartBeat().inBeats() + 0.01);
+            const int pc = ((pitch % 12) + 12) % 12;
+            for (const int pcChord : chord.pitchClasses())
+                if (pcChord == pc) {
+                    ++onChordTones;
+                    break;
+                }
+        }
+    }
+
+    int sustainEvents = 0, pitchBends = 0, hatPedalEvents = 0;
+    for (auto* event : sequence.getControllerEvents()) {
+        const int controller = event->getType();
+        if (controller == 64) ++sustainEvents;
+        else if (controller == 4) ++hatPedalEvents;
+        else if (controller == te::MidiControllerEvent::pitchWheelType) ++pitchBends;
+    }
+
+    // Follow alignment: share of this region's onsets within 30 ms of a followed onset.
+    int aligned = 0;
+    const double bpm = juce::jmax(20.0, context.pocket.bpm);
+    if (!context.followRhythm.empty()) {
+        for (double s : starts)
+            for (const auto& onset : context.followRhythm)
+                if (std::abs(players::beatsToMs(s - onset.beat, bpm)) <= 30.0) {
+                    ++aligned;
+                    break;
+                }
+    }
+
+    setKey(result, "clipId", clip.itemID.toString());
+    setKey(result, "type", type);
+    setKey(result, "style", getKey(recipe, "style"));
+    setKey(result, "bars", getKey(recipe, "bars"));
+    setKey(result, "source", getKey(recipe, "lastSource", "rules"));
+    if (hasKey(recipe, "lastGrooveChoice"))
+        setKey(result, "grooveChoice", juce::JSON::parse(getKey(recipe, "lastGrooveChoice").toString()));
+    setKey(result, "noteCount", notes);
+    setKey(result, "notesPerBar", notes / juce::jmax(1.0, number(getKey(recipe, "bars"), 4.0)));
+    setKey(result, "meanVelocity", notes > 0 ? velocitySum / notes : 0.0);
+    setKey(result, "ghostNotes", ghosts);
+    if (notes > 0) {
+        setKey(result, "lowestNote", lowest);
+        setKey(result, "highestNote", highest);
+    }
+    if (pitched > 0)
+        setKey(result, "chordToneShare", static_cast<double>(onChordTones) / pitched);
+    setKey(result, "sustainPedalEvents", sustainEvents);
+    setKey(result, "pitchBendEvents", pitchBends);
+    setKey(result, "hatPedalEvents", hatPedalEvents);
+    setKey(result, "followTrackId", resolvedFollowTrack(clip).toString());
+    if (!context.followRhythm.empty() && !starts.empty())
+        setKey(result, "followAlignment", static_cast<double>(aligned) / static_cast<double>(starts.size()));
+    setKey(result, "eventsHash", getKey(recipe, "lastEventsHash"));
+    setKey(result, "band", context.toVar());
+    return result;
 }
 
 juce::var PlayerController::describeCommands()
 {
     juce::Array<juce::var> commands;
 
-    auto add = [&commands](const juce::String& id, const juce::String& label,
-                           const juce::String& args) {
+    auto add = [&commands](const juce::String& id, const juce::String& label, const juce::String& args) {
         auto* object = new juce::DynamicObject();
         object->setProperty("id", id);
         object->setProperty("label", label);
@@ -383,29 +1268,30 @@ juce::var PlayerController::describeCommands()
         commands.add(juce::var(object));
     };
 
-    add("kantus.player.insertDrummer",
-        "Insert a Drummer region at the playhead",
-        "style, bars, complexity, intensity, ghostAmount, dynamics, feel, humanize, swing, fills, fillComplexity, seed");
-    add("kantus.player.regenerate", "Regenerate with the current settings", "clipId, seed");
-    add("kantus.player.setParameter", "Change one Drummer parameter", "clipId, name, value");
+    add("kantus.player.insertDrummer", "Insert a Drummer region at the playhead", "style, bars and any Drummer key");
+    add("kantus.player.insertBass", "Insert a Bass Player region at the playhead", "style, bars and any Bass key");
+    add("kantus.player.insertKeys", "Insert a Keyboard Player region at the playhead", "style, bars and any Keys key");
+    add("kantus.player.regenerate", "Regenerate with a new seed", "clipId, seed");
+    add("kantus.player.setParameter", "Change one Session Player key", "clipId, name, value");
     add("kantus.player.convertToMidi", "Remove the PLAYER block and keep the notes", "clipId");
-    add("kantus.player.insertPerMarker", "Create one region per arrangement marker", "style, bars");
+    add("kantus.player.insertPerMarker", "Create one region per arrangement marker", "type, style");
 
     return juce::var(commands);
 }
 
 juce::var PlayerController::toJson(const te::MidiClip& clip)
 {
-    auto settings = getSettings(clip);
-    auto* object = new juce::DynamicObject();
-    object->setProperty("clipId", clip.itemID.toString());
-    object->setProperty("name", clip.getName());
-    object->setProperty("isPlayer", isPlayerRegion(clip));
-    object->setProperty("settings", settingsToVar(settings));
-    object->setProperty("noteCount", clip.getSequence().getNumNotes());
-    object->setProperty("startBeat", clipStartBeat(clip));
-    object->setProperty("lengthBeats", clip.getLengthInBeats().inBeats());
-    return juce::var(object);
+    auto object = makeObject();
+    setKey(object, "clipId", clip.itemID.toString());
+    setKey(object, "name", clip.getName());
+    setKey(object, "isPlayer", isPlayerRegion(clip));
+    setKey(object, "type", playerType(clip));
+    setKey(object, "settings", getRecipe(clip));
+    setKey(object, "regionChords", getRegionChords(clip));
+    setKey(object, "noteCount", clip.getSequence().getNumNotes());
+    setKey(object, "startBeat", clipStartBeat(clip));
+    setKey(object, "lengthBeats", clip.getLengthInBeats().inBeats());
+    return object;
 }
 
 } // namespace kantus

@@ -1,0 +1,660 @@
+#include "tests/BassGeneratorSelfTests.h"
+
+#include "engine/BandContext.h"
+#include "engine/BassGenerator.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <set>
+#include <utility>
+#include <vector>
+
+namespace kantus::tests {
+
+namespace {
+
+ChordSpan makeChord (double start, double end, int root, int bass, std::vector<int> intervals)
+{
+    ChordSpan c;
+    c.startBeat = start;
+    c.endBeat = end;
+    c.rootPc = root;
+    c.bassPc = bass;
+    c.intervals = std::move (intervals);
+    c.symbol = "x";
+    return c;
+}
+
+BandContext makeContext (double lengthBeats, double bpm = 120.0)
+{
+    BandContext c;
+    c.regionLengthBeats = lengthBeats;
+    c.pocket.bpm = bpm;
+    c.pocket.beatsPerBar = 4;
+    c.pocket.humanize = 0.5;
+    c.pocket.bandSeed = 7;
+    return c;
+}
+
+std::vector<PlayerEvent> notesOf (const std::vector<PlayerEvent>& events)
+{
+    std::vector<PlayerEvent> result;
+
+    for (const auto& e : events)
+        if (e.kind == PlayerEvent::Kind::note)
+            result.push_back (e);
+
+    return result;
+}
+
+std::vector<PlayerEvent> bendsOf (const std::vector<PlayerEvent>& events)
+{
+    std::vector<PlayerEvent> result;
+
+    for (const auto& e : events)
+        if (e.kind == PlayerEvent::Kind::pitchBend)
+            result.push_back (e);
+
+    return result;
+}
+
+int pcOf (int midi)
+{
+    return ((midi % 12) + 12) % 12;
+}
+
+BassRequest request (const char* style, std::uint32_t seed)
+{
+    BassRequest r = BassGenerator::defaultsForStyle (style);
+    r.seed = seed;
+    return r;
+}
+
+double ms (double milliseconds, double bpm)
+{
+    return players::msToBeats (milliseconds, bpm);
+}
+
+//==============================================================================
+
+void testGoldenHash (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.normalise();
+
+    BassRequest r = request ("rockFinger", 11);
+    const auto a = BassGenerator::generate (r, ctx);
+    const auto b = BassGenerator::generate (r, ctx);
+    check ("BassGen_GoldenHashDeterministicAndFillLocal same request same hash",
+           playerEventsHash (a) == playerEventsHash (b));
+
+    BassRequest other = r;
+    other.seed = 12;
+    check ("BassGen_GoldenHashDeterministicAndFillLocal different seed changes hash",
+           playerEventsHash (a) != playerEventsHash (BassGenerator::generate (other, ctx)));
+
+    BassRequest noFills = r;
+    noFills.fills = 0.0;
+    BassRequest manyFills = r;
+    manyFills.fills = 0.9;
+
+    auto early = [] (const std::vector<PlayerEvent>& events)
+    {
+        std::vector<PlayerEvent> result;
+
+        for (const auto& e : events)
+            if (e.startBeats < 12.0)
+                result.push_back (e);
+
+        return result;
+    };
+
+    const auto x = early (BassGenerator::generate (noFills, ctx));
+    const auto y = early (BassGenerator::generate (manyFills, ctx));
+    check ("BassGen_GoldenHashDeterministicAndFillLocal fills leave bars 0..2 identical",
+           playerEventsToCanonicalText (x) == playerEventsToCanonicalText (y));
+}
+
+void testSlashChord (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 4.0, 9, -1, { 0, 3, 7, 10 }),
+                   makeChord (4.0, 8.0, 2, 6, { 0, 4, 7 }),
+                   makeChord (8.0, 12.0, 7, -1, { 0, 4, 7 }),
+                   makeChord (12.0, 16.0, 0, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    BassRequest r = request ("motownSoul", 21);
+    r.melody = 0.9;
+    r.complexity = 0.6;
+    const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+    const PlayerEvent* nearest = nullptr;
+
+    for (const auto& n : notes)
+        if (nearest == nullptr || std::abs (n.startBeats - 4.0) < std::abs (nearest->startBeats - 4.0))
+            nearest = &n;
+
+    check ("BassGen_SlashChordAnchorsAndAnticipatesNextChord beat 4 note is F sharp",
+           nearest != nullptr && std::abs (nearest->startBeats - 4.0) < ms (30.0, 120.0)
+               && pcOf (nearest->pitch) == 6);
+
+    int checked = 0;
+    int violations = 0;
+
+    for (const double change : { 4.0, 8.0, 12.0 })
+    {
+        const ChordSpan& next = ctx.chordAt (change);
+
+        for (const auto& n : notes)
+        {
+            if (n.startBeats < change - 0.5 || n.startBeats >= change || n.endBeats() <= change)
+                continue;
+
+            ++checked;
+            const int pc = pcOf (n.pitch);
+            const auto tones = next.pitchClasses();
+            const bool inChord = std::find (tones.begin(), tones.end(), pc) != tones.end();
+            const int anchorPc = next.anchorPc();
+            const bool approach = pcOf (pc - anchorPc) == 1 || pcOf (pc - anchorPc) == 11;
+
+            if (! inChord && ! approach)
+                ++violations;
+        }
+    }
+
+    check ("BassGen_SlashChordAnchorsAndAnticipatesNextChord anticipations are chord tones or approaches",
+           checked > 0 && violations == 0);
+}
+
+void testKickLock (const CheckFn& check)
+{
+    const double bpm = 100.0;
+    BandContext ctx = makeContext (16.0, bpm);
+
+    const double offsets[] = { 0.0, 1.5, 2.0, 2.75 };
+
+    for (int bar = 0; bar < 4; ++bar)
+    {
+        for (const double g : offsets)
+        {
+            RhythmOnset k;
+            k.gridBeat = bar * 4.0 + g;
+            k.beat = k.gridBeat + ms (6.0, bpm);
+            k.offsetMs = 6.0;
+            k.kick = 1.0f;
+            ctx.followRhythm.push_back (k);
+        }
+
+        RhythmOnset first;
+        first.gridBeat = bar * 4.0 + 3.5;
+        first.beat = bar * 4.0 + 3.5 + ms (6.0, bpm);
+        first.offsetMs = 6.0;
+        first.kick = 1.0f;
+        ctx.followRhythm.push_back (first);
+
+        RhythmOnset second = first;
+        second.gridBeat = bar * 4.0 + 3.5;
+        second.beat = bar * 4.0 + 3.6 + ms (6.0, bpm);
+        ctx.followRhythm.push_back (second);
+    }
+
+    ctx.normalise();
+
+    BassRequest r = request ("rockFinger", 31);
+    r.followStrength = 0.9;
+    const auto events = BassGenerator::generate (r, ctx);
+    const auto notes = notesOf (events);
+
+    int kicks = 0;
+    int matched = 0;
+
+    for (const auto& k : ctx.followRhythm)
+    {
+        if (k.kick <= 0.5f)
+            continue;
+
+        ++kicks;
+        const double performed = k.beat + ms (2.0, bpm);
+
+        for (const auto& n : notes)
+            if (n.articulation != "ghost" && std::abs (n.startBeats - performed) < ms (8.0, bpm))
+            {
+                ++matched;
+                break;
+            }
+    }
+
+    check ("BassGen_LocksToKicksAndHonoursRebounds at least 75 percent of kicks locked",
+           kicks > 0 && matched * 4 >= kicks * 3);
+
+    bool doubleViolated = false;
+
+    for (const auto& k : ctx.followRhythm)
+    {
+        if (std::abs (k.beat - (k.gridBeat + 0.1 + ms (6.0, bpm))) > 1.0e-6)
+            continue;
+
+        const double performed = k.beat + ms (2.0, bpm);
+
+        for (const auto& n : notes)
+            if (n.articulation != "ghost" && std::abs (n.startBeats - performed) < ms (30.0, bpm))
+                doubleViolated = true;
+    }
+
+    check ("BassGen_LocksToKicksAndHonoursRebounds no full note on a kick double second hit",
+           ! doubleViolated);
+}
+
+void testMonophonicAndInRange (const CheckFn& check)
+{
+    const auto ids = BassGenerator::styleIds();
+
+    bool overlapFree = true;
+    bool inRange = true;
+    bool lowNoteFound = false;
+
+    for (const int low : { 28, 23 })
+    {
+        for (int i = 0; i < ids.size(); ++i)
+        {
+            BandContext ctx = makeContext (16.0);
+            ctx.chords = { makeChord (0.0, 4.0, 4, -1, { 0, 4, 7 }),
+                           makeChord (4.0, 8.0, 11, -1, { 0, 4, 7 }),
+                           makeChord (8.0, 12.0, 9, -1, { 0, 3, 7 }),
+                           makeChord (12.0, 16.0, 4, -1, { 0, 4, 7 }) };
+            ctx.normalise();
+
+            BassRequest r = request (ids[i].toRawUTF8(), 41 + static_cast<std::uint32_t> (i));
+            r.lowestNote = low;
+            const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+            for (std::size_t n = 0; n < notes.size(); ++n)
+            {
+                if (notes[n].pitch < low || notes[n].pitch > r.highestNote)
+                    inRange = false;
+
+                if (low == 23 && notes[n].pitch < 28 && notes[n].startBeats >= 4.0 && notes[n].startBeats < 8.0)
+                    lowNoteFound = true;
+
+                if (n + 1 < notes.size() && notes[n + 1].articulation != "legato")
+                    if (notes[n + 1].startBeats - notes[n].endBeats() < ms (11.5, 120.0) - 1.0e-9)
+                        overlapFree = false;
+            }
+        }
+    }
+
+    check ("BassGen_MonophonicAndInRange no overlaps between non legato notes", overlapFree);
+    check ("BassGen_MonophonicAndInRange every pitch inside the range", inRange);
+    check ("BassGen_MonophonicAndInRange lowest 23 with a B chord reaches below 28", lowNoteFound);
+}
+
+void testMelodyAndComplexity (const CheckFn& check)
+{
+    // Eight bars of I vi IV V in C: C, A, F, G.
+    const int anchorPcs[] = { 0, 9, 5, 7 };
+    BandContext ctx = makeContext (32.0);
+
+    for (int k = 0; k < 8; ++k)
+    {
+        const int idx = k % 4;
+        const int rootPcs[] = { 0, 9, 5, 7 };
+        ctx.chords.push_back (makeChord (k * 4.0, k * 4.0 + 4.0, rootPcs[idx],
+                                         -1, idx == 1 ? std::vector<int> { 0, 3, 7 } : std::vector<int> { 0, 4, 7 }));
+    }
+
+    ctx.normalise();
+
+    BassRequest low = request ("rockFinger", 51);
+    low.complexity = 0.6;
+    low.melody = 0.1;
+    const auto lowNotes = notesOf (BassGenerator::generate (low, ctx));
+
+    int anchorHits = 0;
+
+    for (const auto& n : lowNotes)
+    {
+        const int idx = static_cast<int> (std::floor (n.startBeats / 4.0)) % 4;
+        const int next = (idx + 1) % 4;
+
+        if (pcOf (n.pitch) == anchorPcs[idx] || pcOf (n.pitch) == anchorPcs[next])
+            ++anchorHits;
+    }
+
+    check ("BassGen_MelodyAndComplexityAreSeparateAxes melody 0.1 keeps anchors",
+           ! lowNotes.empty() && anchorHits * 100 >= static_cast<int> (lowNotes.size()) * 95);
+
+    BassRequest high = low;
+    high.melody = 0.9;
+    const auto highNotes = notesOf (BassGenerator::generate (high, ctx));
+    std::set<int> others;
+
+    for (const auto& n : highNotes)
+    {
+        const int idx = static_cast<int> (std::floor (n.startBeats / 4.0)) % 4;
+
+        if (pcOf (n.pitch) != anchorPcs[idx])
+            others.insert (pcOf (n.pitch));
+    }
+
+    check ("BassGen_MelodyAndComplexityAreSeparateAxes melody 0.9 gives at least 3 other pitch classes",
+           others.size() >= 3);
+
+    BandContext plain = makeContext (16.0);
+    plain.normalise();
+
+    BassRequest sparse = request ("rockFinger", 52);
+    sparse.melody = 0.5;
+    sparse.complexity = 0.1;
+    BassRequest dense = sparse;
+    dense.complexity = 0.9;
+
+    const auto sparseCount = notesOf (BassGenerator::generate (sparse, plain)).size();
+    const auto denseCount = notesOf (BassGenerator::generate (dense, plain)).size();
+
+    check ("BassGen_MelodyAndComplexityAreSeparateAxes complexity 0.1 has far fewer notes",
+           sparseCount > 0 && static_cast<double> (denseCount) >= 1.8 * static_cast<double> (sparseCount));
+}
+
+void testPitchBend (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                   makeChord (4.0, 8.0, 11, -1, { 0, 4, 7 }),
+                   makeChord (8.0, 12.0, 0, -1, { 0, 4, 7 }),
+                   makeChord (12.0, 16.0, 11, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    bool firstIsCentre = true;
+    bool inRange = true;
+    bool rampsResolved = true;
+    bool lastIsCentre = true;
+    int ramps = 0;
+
+    for (const char* style : { "synth808", "motownSoul" })
+    {
+        BassRequest r = request (style, 61);
+        r.slides = 1.0;
+        const auto events = BassGenerator::generate (r, ctx);
+        const auto bends = bendsOf (events);
+        const auto notes = notesOf (events);
+
+        if (bends.empty() || bends.front().startBeats != 0.0 || bends.front().value != 8192)
+            firstIsCentre = false;
+
+        for (const auto& b : bends)
+            if (b.value < 0 || b.value > 16383)
+                inRange = false;
+
+        if (bends.empty() || bends.back().value != 8192)
+            lastIsCentre = false;
+
+        for (const auto& n : notes)
+        {
+            if (n.articulation != "slideIn")
+                continue;
+
+            ++ramps;
+            double nextStart = 1.0e9;
+
+            for (const auto& m : notes)
+                if (m.startBeats > n.startBeats + 1.0e-9)
+                    nextStart = std::min (nextStart, m.startBeats);
+
+            bool resolved = false;
+
+            for (const auto& b : bends)
+                if (b.value == 8192 && b.startBeats >= n.startBeats - ms (2.0, 120.0) && b.startBeats < nextStart)
+                    resolved = true;
+
+            if (! resolved)
+                rampsResolved = false;
+        }
+    }
+
+    check ("BassGen_PitchBendSlidesResetToCentre first event is centre at beat 0", firstIsCentre);
+    check ("BassGen_PitchBendSlidesResetToCentre every bend within 0..16383", inRange);
+    check ("BassGen_PitchBendSlidesResetToCentre slides exist and each returns before the next note",
+           ramps > 0 && rampsResolved);
+    check ("BassGen_PitchBendSlidesResetToCentre last bend is centre", lastIsCentre);
+}
+
+void testGhosts (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.normalise();
+
+    BassRequest r = request ("funkSlap", 71);
+    r.ghostsAndMutes = 0.8;
+    const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+    int ghosts = 0;
+    bool shortEnough = true;
+    bool quiet = true;
+    bool notOnOne = true;
+
+    for (const auto& n : notes)
+    {
+        if (n.articulation != "ghost")
+            continue;
+
+        ++ghosts;
+
+        if (n.lengthBeats >= 0.15)
+            shortEnough = false;
+
+        if (n.velocity < 20 || n.velocity > 42)
+            quiet = false;
+
+        const double inBar = std::fmod (n.startBeats, 4.0);
+
+        if (inBar < 0.05 || inBar > 4.0 - 0.05)
+            notOnOne = false;
+    }
+
+    check ("BassGen_GhostsAreShortQuietAndNeverOnTheOne at least 4 ghosts", ghosts >= 4);
+    check ("BassGen_GhostsAreShortQuietAndNeverOnTheOne ghosts shorter than 0.15 beats", shortEnough);
+    check ("BassGen_GhostsAreShortQuietAndNeverOnTheOne ghost velocity 20..42", quiet);
+    check ("BassGen_GhostsAreShortQuietAndNeverOnTheOne no ghost on a bar start", notOnOne);
+}
+
+void testTurnaround (const CheckFn& check)
+{
+    BandContext ctx = makeContext (32.0);
+    ctx.sections = { SectionSpan { "Verse", SectionRole::verse, 0.0, 16.0, 0.45 },
+                     SectionSpan { "Chorus", SectionRole::chorus, 16.0, 32.0, 0.85 } };
+    ctx.chords = { makeChord (0.0, 16.0, 7, -1, { 0, 4, 7 }),
+                   makeChord (16.0, 32.0, 0, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    BassRequest r = request ("rockFinger", 81);
+    r.bars = 8;
+    r.fills = 0.8;
+    r.melody = 0.9;
+    const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+    const PlayerEvent* last = nullptr;
+
+    for (const auto& n : notes)
+        if (n.startBeats < 16.0 && (last == nullptr || n.startBeats > last->startBeats))
+            last = &n;
+
+    const int cAnchor = 36;
+    check ("BassGen_TurnaroundLeadsIntoNextSection last note before beat 16 near the C anchor",
+           last != nullptr && std::abs (last->pitch - cAnchor) <= 2);
+
+    BassRequest none = r;
+    none.fills = 0.0;
+    const auto plain = notesOf (BassGenerator::generate (none, ctx));
+
+    auto bar3 = [] (const std::vector<PlayerEvent>& events)
+    {
+        std::vector<PlayerEvent> result;
+
+        for (const auto& e : events)
+            if (e.startBeats >= 12.0 && e.startBeats < 16.0)
+                result.push_back (e);
+
+        return playerEventsToCanonicalText (result);
+    };
+
+    check ("BassGen_TurnaroundLeadsIntoNextSection fills change bar 3",
+           bar3 (plain) != bar3 (notes));
+}
+
+void testWalking (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.pocket.swing = 0.6;
+    ctx.chords = { makeChord (0.0, 4.0, 2, -1, { 0, 3, 7, 10 }),
+                   makeChord (4.0, 8.0, 7, -1, { 0, 4, 7, 10 }),
+                   makeChord (8.0, 16.0, 0, -1, { 0, 4, 7, 11 }) };
+    ctx.normalise();
+
+    BassRequest r = request ("uprightJazz", 91);
+    r.complexity = 0.6;
+    const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+    bool onBeats = true;
+    int beats = 0;
+
+    for (int beat = 0; beat < 16; ++beat)
+    {
+        const double swung = ctx.swungBeat (static_cast<double> (beat));
+        bool found = false;
+
+        for (const auto& n : notes)
+            if (std::abs (n.startBeats - swung) < ms (30.0, 120.0))
+            {
+                found = true;
+                break;
+            }
+
+        if (found)
+            ++beats;
+        else
+            onBeats = false;
+    }
+
+    check ("BassGen_WalkingBassLandsOnRootsAndApproaches one note per beat in bars 0..3",
+           onBeats && beats == 16);
+
+    auto noteAt = [&notes] (double beat) -> const PlayerEvent*
+    {
+        for (const auto& n : notes)
+            if (std::abs (n.startBeats - beat) < ms (30.0, 120.0))
+                return &n;
+
+        return nullptr;
+    };
+
+    const auto* one = noteAt (0.0);
+    const auto* five = noteAt (4.0);
+    const auto* eight = noteAt (8.0);
+    check ("BassGen_WalkingBassLandsOnRootsAndApproaches chord roots on beat 1",
+           one != nullptr && five != nullptr && eight != nullptr
+               && pcOf (one->pitch) == 2 && pcOf (five->pitch) == 7 && pcOf (eight->pitch) == 0);
+
+    const auto* approach = noteAt (3.0);
+    const int g = five != nullptr ? pcOf (five->pitch) : -1;
+    const int d = approach != nullptr ? pcOf (approach->pitch - five->pitch) : -1;
+    check ("BassGen_WalkingBassLandsOnRootsAndApproaches beat 4 of bar 0 is a semitone or fifth from G",
+           approach != nullptr && g >= 0
+               && (d == 1 || d == 11 || d == 5 || d == 7));
+}
+
+void testEnergy (const CheckFn& check)
+{
+    auto render = [] (double energy, const char* role, SectionRole sectionRole)
+    {
+        BandContext ctx = makeContext (16.0);
+        ctx.sections = { SectionSpan { role, sectionRole, 0.0, 16.0, energy } };
+        ctx.normalise();
+
+        BassRequest r = request ("rockFinger", 101);
+        r.complexity = 0.6;
+        return notesOf (BassGenerator::generate (r, ctx));
+    };
+
+    const auto verse = render (0.45, "Verse", SectionRole::verse);
+    const auto chorus = render (0.85, "Chorus", SectionRole::chorus);
+
+    auto mean = [] (const std::vector<PlayerEvent>& notes)
+    {
+        double sum = 0.0;
+
+        for (const auto& n : notes)
+            sum += n.velocity;
+
+        return notes.empty() ? 0.0 : sum / static_cast<double> (notes.size());
+    };
+
+    check ("BassGen_SectionEnergyRaisesDrive chorus velocity at least 5 higher",
+           mean (chorus) - mean (verse) >= 5.0);
+    check ("BassGen_SectionEnergyRaisesDrive chorus has at least as many notes",
+           chorus.size() >= verse.size());
+}
+
+void testPresetsAndCatalog (const CheckFn& check)
+{
+    const BassRequest original = request ("funkSlap", 99);
+    const auto first = BassGenerator::requestToVar (original);
+    const auto back = BassGenerator::requestFromVar (first);
+    check ("BassGen_PresetRoundTripAndStyleCatalog preset round trip",
+           juce::JSON::toString (first) == juce::JSON::toString (BassGenerator::requestToVar (back)));
+
+    const auto ids = BassGenerator::styleIds();
+    check ("BassGen_PresetRoundTripAndStyleCatalog twelve styles", ids.size() == 12);
+
+    bool catalogOk = true;
+    bool programsOk = true;
+    bool generates = true;
+    BandContext plain = makeContext (16.0);
+    plain.normalise();
+
+    for (int i = 0; i < ids.size(); ++i)
+    {
+        const auto id = ids[i];
+
+        if (BassGenerator::styleDisplayName (id).isEmpty() || BassGenerator::styleDescription (id).isEmpty()
+            || BassGenerator::styleDescription (id).length() >= 90)
+            catalogOk = false;
+
+        const int gm = BassGenerator::gmProgramForStyle (id);
+
+        if (gm != 32 && gm != 33 && gm != 34 && gm != 36 && gm != 38)
+            programsOk = false;
+
+        if (notesOf (BassGenerator::generate (BassGenerator::defaultsForStyle (id), plain)).empty())
+            generates = false;
+    }
+
+    check ("BassGen_PresetRoundTripAndStyleCatalog names and descriptions present", catalogOk);
+    check ("BassGen_PresetRoundTripAndStyleCatalog GM programs are valid", programsOk);
+    check ("BassGen_PresetRoundTripAndStyleCatalog every style generates notes", generates);
+
+    BassRequest unknown = request ("rockFinger", 5);
+    unknown.style = "notAStyle";
+    check ("BassGen_PresetRoundTripAndStyleCatalog unknown style normalises to rockFinger",
+           BassGenerator::normalised (unknown).style == "rockFinger");
+}
+
+} // namespace
+
+void runBassGeneratorSelfTests (const CheckFn& check)
+{
+    testGoldenHash (check);
+    testSlashChord (check);
+    testKickLock (check);
+    testMonophonicAndInRange (check);
+    testMelodyAndComplexity (check);
+    testPitchBend (check);
+    testGhosts (check);
+    testTurnaround (check);
+    testWalking (check);
+    testEnergy (check);
+    testPresetsAndCatalog (check);
+}
+
+} // namespace kantus::tests

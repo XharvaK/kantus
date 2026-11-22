@@ -1,0 +1,782 @@
+#include "engine/SessionPlayerPatch.h"
+
+#include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AudioSession.h"
+#include "engine/BassGenerator.h"
+#include "engine/DrumMap.h"
+#include "engine/KeysGenerator.h"
+#include "engine/PlayerController.h"
+#include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
+
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <vector>
+
+namespace kantus {
+
+namespace {
+
+juce::var makeObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+void setProp(juce::var& target, const char* name, const juce::var& value)
+{
+    if (auto* object = target.getDynamicObject())
+        object->setProperty(juce::Identifier(name), value);
+}
+
+juce::var prop(const juce::var& object, const char* name)
+{
+    if (auto* dynamicObject = object.getDynamicObject())
+        return dynamicObject->getProperty(juce::Identifier(name));
+
+    return {};
+}
+
+bool hasProp(const juce::var& object, const char* name)
+{
+    auto* dynamicObject = object.getDynamicObject();
+    return dynamicObject != nullptr && dynamicObject->hasProperty(juce::Identifier(name));
+}
+
+/** A new object with the same properties, so callers never mutate their own request. */
+juce::var objectCopy(const juce::var& source)
+{
+    auto result = makeObject();
+
+    if (auto* from = source.getDynamicObject())
+        for (const auto& p : from->getProperties())
+            result.getDynamicObject()->setProperty(p.name, p.value);
+
+    return result;
+}
+
+juce::String lowerWithoutSeparators(const juce::String& text)
+{
+    return text.toLowerCase().removeCharacters("_ -");
+}
+
+/** Files under a folder that match a wildcard, sorted by path so every run picks the same one. */
+std::vector<juce::File> sortedFiles(const juce::File& directory, const juce::String& pattern)
+{
+    std::vector<juce::File> files;
+
+    if (! directory.isDirectory())
+        return files;
+
+    for (const auto& file : directory.findChildFiles(juce::File::findFiles, true, pattern))
+        files.push_back(file);
+
+    std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b) {
+        return a.getFullPathName() < b.getFullPathName();
+    });
+
+    return files;
+}
+
+juce::File firstFile(const juce::File& directory, const juce::String& pattern,
+                     const std::function<bool(const juce::File&)>& accept)
+{
+    for (const auto& file : sortedFiles(directory, pattern))
+        if (accept(file))
+            return file;
+
+    return {};
+}
+
+struct Candidate
+{
+    enum class Kind { sfz, sf2, builtIn };
+
+    Kind kind = Kind::builtIn;
+    juce::File file;
+    int bank = -1;
+    int program = -1;
+    int builtInPreset = -1;
+    juce::String drumMap;
+};
+
+Candidate sfzCandidate(const juce::File& file, const juce::String& drumMap)
+{
+    Candidate c;
+    c.kind = Candidate::Kind::sfz;
+    c.file = file;
+    c.drumMap = drumMap;
+    return c;
+}
+
+Candidate sf2Candidate(const juce::File& file, int bank, int program, const juce::String& drumMap)
+{
+    Candidate c;
+    c.kind = Candidate::Kind::sf2;
+    c.file = file;
+    c.bank = bank;
+    c.program = program;
+    c.drumMap = drumMap;
+    return c;
+}
+
+Candidate builtInCandidate(int preset, const juce::String& drumMap)
+{
+    Candidate c;
+    c.kind = Candidate::Kind::builtIn;
+    c.builtInPreset = preset;
+    c.drumMap = drumMap;
+    return c;
+}
+
+/** The built-in keys preset for a General MIDI program: electric piano and organ, pads, else acoustic. */
+int builtInKeysPresetFor(int program)
+{
+    if (program >= 4 && program <= 23)
+        return 0;
+    if (program >= 88 && program <= 95)
+        return 2;
+    return 1;
+}
+
+/** The order the sound choice tries, from the spec of the Session Players. */
+std::vector<Candidate> candidatesFor(const juce::String& type, const juce::String& style,
+                                     const juce::File& root, int gmProgram)
+{
+    std::vector<Candidate> list;
+    const auto drums = root.getChildFile("Drums");
+    const auto soundFont = firstFile(root.getChildFile("GM"), "GeneralUser-GS.sf2",
+                                     [](const juce::File&) { return true; });
+
+    if (type == "drummer") {
+        if (style == "electronic" || style == "hiphop") {
+            list.push_back(sfzCandidate(firstFile(drums.getChildFile("TR808_Fischer"), "*.sfz",
+                                                  [](const juce::File& f) {
+                                                      return f.getFileName().equalsIgnoreCase("TR808.sfz");
+                                                  }),
+                                        "808"));
+        } else {
+            const bool redZeppelin = style == "rock" || style == "punk";
+            list.push_back(sfzCandidate(firstFile(drums.getChildFile("AVLDrumkits"), "*.sfz",
+                                                  [redZeppelin](const juce::File& f) {
+                                                      const auto key = lowerWithoutSeparators(f.getFullPathName());
+                                                      return key.contains(redZeppelin ? "redzeppelin" : "blackpearl");
+                                                  }),
+                                        "avl"));
+        }
+
+        list.push_back(sfzCandidate(drums.getChildFile("SalamanderDrumkit").getChildFile("ALL.sfz"), "salamander"));
+        list.push_back(sf2Candidate(soundFont, 128, 0, "gm"));
+        list.push_back(builtInCandidate(3, "gm"));
+        return list;
+    }
+
+    if (type == "bass") {
+        list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
+        list.push_back(builtInCandidate(4, ""));
+        return list;
+    }
+
+    // keys
+    if (gmProgram == 0) {
+        const auto pianos = root.getChildFile("Pianos");
+        const auto anySfz = [](const juce::File&) { return true; };
+        list.push_back(sfzCandidate(firstFile(pianos.getChildFile("SalamanderGrandPiano"), "*.sfz", anySfz), ""));
+        list.push_back(sfzCandidate(firstFile(pianos.getChildFile("SplendidGrandPiano"), "*.sfz", anySfz), ""));
+    }
+
+    list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
+    list.push_back(builtInCandidate(builtInKeysPresetFor(gmProgram), ""));
+    return list;
+}
+
+/** Adds a Starter Instrument without an undo transaction of its own (PluginHostManager opens one),
+    so the track, the instrument and the region share one undo step. */
+te::Plugin::Ptr insertStarterSilently(te::AudioTrack& track)
+{
+    const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, StarterInstrumentPlugin::xmlTypeName);
+    auto plugin = track.edit.getPluginCache().createNewPlugin(state);
+
+    if (plugin == nullptr)
+        return {};
+
+    plugin->initialiseFully();
+    auto inserted = track.pluginList.insertPlugin(plugin->state, 0);
+
+    if (inserted == nullptr || ! track.pluginList.contains(inserted.get()))
+        return {};
+
+    return inserted;
+}
+
+const std::vector<juce::String>& playerTypeIds()
+{
+    static const std::vector<juce::String> ids { "drummer", "bass", "keys" };
+    return ids;
+}
+
+juce::StringArray allowedParamKeys(const juce::String& type, juce::StringArray& controlKeys)
+{
+    juce::StringArray keys;
+    const auto described = PlayerController::describeParams(type);
+
+    if (auto* list = prop(described, "params").getArray())
+        for (const auto& entry : *list)
+            keys.add(prop(entry, "name").toString());
+
+    if (auto* list = prop(described, "controlKeys").getArray())
+        for (const auto& entry : *list)
+            controlKeys.add(entry.toString());
+
+    return keys;
+}
+
+juce::StringArray styleIdsOf(const juce::String& type)
+{
+    juce::StringArray ids;
+    const auto described = PlayerController::describeStyles(type);
+    const auto styleRows = prop(described, "styles");
+    if (auto* list = styleRows.getArray())
+        for (const auto& entry : *list)
+            ids.add(prop(entry, "id").toString());
+    return ids;
+}
+
+struct GenreSpec
+{
+    const char* name;
+    const char* drummer;
+    const char* bass;
+    const char* keys;
+    double swing;            // negative leaves swing to the style default
+    bool swingSixteenths;
+};
+
+const std::vector<GenreSpec>& genreTable()
+{
+    static const std::vector<GenreSpec> table {
+        { "rock",       "rock",       "rockFinger",    "blockChords",  -1.0, false },
+        { "pop",        "pop",        "popModern",     "popStabs",     -1.0, false },
+        { "funk",       "funk",       "funkSlap",      "funkClav",     -1.0, false },
+        { "soul",       "soul",       "motownSoul",    "rhodesGroove", -1.0, false },
+        { "motown",     "soul",       "motownSoul",    "rhodesGroove", -1.0, false },
+        { "gospel",     "gospel",     "motownSoul",    "gospelSoul",   -1.0, false },
+        { "neosoul",    "soul",       "motownSoul",    "rhodesGroove",  0.35, true },
+        { "hiphop",     "hiphop",     "synth808",      "rhodesGroove",  0.35, true },
+        { "jazz",       "jazz",       "uprightJazz",   "jazzComp",     -1.0, false },
+        { "ballad",     "ballad",     "balladSustain", "balladPiano",  -1.0, false },
+        { "reggae",     "reggae",     "reggaeOneDrop", "reggaeSkank",  -1.0, false },
+        { "latin",      "latin",      "latinTumbao",   "latinMontuno", -1.0, false },
+        { "disco",      "disco",      "discoOctave",   "popStabs",     -1.0, false },
+        { "country",    "country",    "countryTwoBeat","brokenChords", -1.0, false },
+        { "indie",      "rock",       "indiePick",     "brokenChords", -1.0, false },
+        { "electronic", "electronic", "synth808",      "synthPad",     -1.0, false },
+        { "afrobeat",   "afrobeat",   "funkSlap",      "funkClav",     -1.0, false },
+        { "punk",       "punk",       "indiePick",     "popStabs",     -1.0, false },
+    };
+    return table;
+}
+
+const GenreSpec* findGenre(const juce::String& name)
+{
+    for (const auto& genre : genreTable())
+        if (name == genre.name)
+            return &genre;
+
+    return nullptr;
+}
+
+juce::String styleForGenre(const GenreSpec& genre, const juce::String& type)
+{
+    if (type == "drummer") return genre.drummer;
+    if (type == "bass") return genre.bass;
+    return genre.keys;
+}
+
+} // namespace
+
+//==============================================================================
+juce::var PlayerPatchResult::toVar() const
+{
+    auto object = makeObject();
+    setProp(object, "kind", kind);
+    setProp(object, "name", name);
+    setProp(object, "path", path);
+    setProp(object, "bank", bank);
+    setProp(object, "program", program);
+    setProp(object, "builtInPreset", builtInPreset);
+    setProp(object, "drumMap", drumMap);
+    setProp(object, "loading", loading);
+    return object;
+}
+
+juce::File SessionPlayerPatch::contentRoot()
+{
+    const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                               .getChildFile("Kantus")
+                               .getChildFile("Content");
+
+    if (documents.isDirectory())
+        return documents;
+
+    return juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+        .getChildFile("Documents")
+        .getChildFile("Kantus")
+        .getChildFile("Content");
+}
+
+juce::String SessionPlayerPatch::normaliseType(const juce::String& raw)
+{
+    const auto type = raw.trim().toLowerCase();
+
+    if (type == "keyboard" || type == "piano")
+        return "keys";
+    if (type == "drums" || type == "drum")
+        return "drummer";
+
+    return type;
+}
+
+juce::String SessionPlayerPatch::displayName(const juce::String& type)
+{
+    if (type == "bass") return "Bass Player";
+    if (type == "keys") return "Keyboard Player";
+    return "Drummer";
+}
+
+juce::String SessionPlayerPatch::shortName(const juce::String& type)
+{
+    if (type == "bass") return "Bass";
+    if (type == "keys") return "Keys";
+    return "Drummer";
+}
+
+juce::String SessionPlayerPatch::defaultStyle(const juce::String& type)
+{
+    if (type == "bass") return "rockFinger";
+    if (type == "keys") return "blockChords";
+    return "rock";
+}
+
+juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, const juce::var& params)
+{
+    const auto type = normaliseType(rawType);
+
+    if (! PlayerController::isKnownType(type))
+        return "unknown player type '" + rawType + "'; types: drummer, bass, keys";
+
+    if (params.isVoid() || params.isUndefined())
+        return {};
+
+    auto* object = params.getDynamicObject();
+
+    if (object == nullptr)
+        return "params must be an object";
+
+    juce::StringArray controlKeys;
+    const auto allowed = allowedParamKeys(type, controlKeys);
+
+    for (const auto& p : object->getProperties()) {
+        const auto key = p.name.toString();
+
+        if (controlKeys.contains(key))
+            continue;
+
+        if (! allowed.contains(key))
+            return "unknown key '" + key + "' for a " + type + " region; allowed: " + allowed.joinIntoString(", ");
+    }
+
+    if (hasProp(params, "style")) {
+        const auto style = prop(params, "style").toString();
+        const auto styles = styleIdsOf(type);
+
+        if (! styles.contains(style))
+            return "unknown " + type + " style '" + style + "'; styles: " + styles.joinIntoString(", ");
+    }
+
+    if (hasProp(params, "chordSource")) {
+        const auto source = prop(params, "chordSource").toString();
+
+        if (source != "global" && source != "region")
+            return "chordSource must be global or region";
+    }
+
+    if (hasProp(params, "drumMap") && ! DrumMap::ids().contains(prop(params, "drumMap").toString()))
+        return "unknown drumMap; maps: " + DrumMap::ids().joinIntoString(", ");
+
+    if (hasProp(params, "engine")) {
+        const auto engine = prop(params, "engine").toString();
+
+        if (engine != "auto" && engine != "groove" && engine != "rules")
+            return "engine must be auto, groove or rules";
+    }
+
+    return {};
+}
+
+PlayerPatchResult SessionPlayerPatch::apply(AudioSession& /*session*/, te::AudioTrack& track,
+                                            const juce::String& rawType, const juce::String& rawStyle,
+                                            bool async)
+{
+    const auto type = normaliseType(rawType);
+    const auto style = rawStyle.isNotEmpty() ? rawStyle : defaultStyle(type);
+    PlayerPatchResult result;
+
+    auto* starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+
+    if (starter == nullptr) {
+        for (auto* plugin : track.pluginList) {
+            if (plugin != nullptr && plugin->isSynth()) {
+                result.kind = "kept";
+                result.name = plugin->getName();
+                return result;
+            }
+        }
+
+        starter = dynamic_cast<StarterInstrumentPlugin*>(insertStarterSilently(track).get());
+
+        if (starter == nullptr) {
+            result.kind = "none";
+            return result;
+        }
+    }
+
+    const int gmProgram = type == "bass" ? BassGenerator::gmProgramForStyle(style)
+                          : type == "keys" ? KeysGenerator::gmProgramForStyle(style)
+                                           : -1;
+
+    for (const auto& candidate : candidatesFor(type, style, contentRoot(), gmProgram)) {
+        if (candidate.kind == Candidate::Kind::sfz) {
+            if (! candidate.file.existsAsFile())
+                continue;
+
+            starter->clearSfz();
+            const bool started = async ? starter->loadSfzFileAsync(candidate.file, {})
+                                       : starter->loadSfzFile(candidate.file);
+
+            if (! started)
+                continue;
+
+            result.kind = "sfz";
+            result.name = candidate.file.getFileNameWithoutExtension();
+            result.path = candidate.file.getFullPathName();
+            result.drumMap = candidate.drumMap;
+            result.loading = async && starter->isSfzLoadInProgress();
+            return result;
+        }
+
+        if (candidate.kind == Candidate::Kind::sf2) {
+            if (! candidate.file.existsAsFile())
+                continue;
+
+            const int preset = StarterInstrumentPlugin::findSf2Preset(candidate.file, candidate.bank, candidate.program);
+
+            if (preset < 0)
+                continue;
+
+            const bool started = async ? starter->loadSf2FileAsync(candidate.file, preset, {})
+                                       : starter->loadSf2File(candidate.file, preset);
+
+            if (! started)
+                continue;
+
+            juce::String error;
+            const auto names = StarterInstrumentPlugin::readSf2PresetNames(candidate.file, &error);
+
+            result.kind = "sf2";
+            result.name = preset < names.size() ? names[preset] : candidate.file.getFileNameWithoutExtension();
+            result.path = candidate.file.getFullPathName();
+            result.bank = candidate.bank;
+            result.program = candidate.program;
+            result.drumMap = candidate.drumMap;
+            result.loading = async && starter->isSfzLoadInProgress();
+            return result;
+        }
+
+        starter->clearSfz();
+        starter->setPreset(candidate.builtInPreset);
+        const auto presetNames = StarterInstrumentPlugin::getPresetNames();
+
+        result.kind = "builtIn";
+        result.name = candidate.builtInPreset < presetNames.size() ? presetNames[candidate.builtInPreset] : juce::String();
+        result.builtInPreset = candidate.builtInPreset;
+        result.drumMap = candidate.drumMap;
+        return result;
+    }
+
+    result.kind = "none";
+    return result;
+}
+
+te::MidiClip* SessionPlayerPatch::insertPlayer(AudioSession& session, const InsertRequest& request,
+                                               InsertResult& out, juce::String& error)
+{
+    out = {};
+    const auto type = normaliseType(request.type);
+
+    if (! PlayerController::isKnownType(type)) {
+        error = "unknown player type '" + request.type + "'; types: drummer, bass, keys";
+        return nullptr;
+    }
+
+    auto params = objectCopy(request.params);
+
+    if (const auto problem = validateParams(type, params); problem.isNotEmpty()) {
+        error = problem;
+        return nullptr;
+    }
+
+    const auto style = hasProp(params, "style") ? prop(params, "style").toString() : defaultStyle(type);
+    auto* track = request.track;
+
+    if (track == nullptr) {
+        track = session.getProjectController().addMidiTrack(shortName(type));
+
+        if (track == nullptr) {
+            error = "the engine could not create a MIDI track";
+            return nullptr;
+        }
+    }
+
+    out.track = track;
+
+    if (request.instrument == "auto") {
+        out.patch = apply(session, *track, type, style, request.asyncPatch);
+        out.patched = true;
+
+        if (type == "drummer" && out.patch.drumMap.isNotEmpty() && ! hasProp(params, "drumMap"))
+            setProp(params, "drumMap", out.patch.drumMap);
+    }
+
+    PlayerController::InsertOptions options;
+    options.type = type;
+    options.startBeat = request.startBeat;
+    options.bars = request.bars;
+    options.params = params;
+    options.name = request.name;
+    options.beginTransaction = false;
+
+    out.clip = PlayerController::insertRegion(*track, options, &error);
+    return out.clip;
+}
+
+//==============================================================================
+juce::StringArray SessionPlayerJam::genreNames()
+{
+    juce::StringArray names;
+
+    for (const auto& genre : genreTable())
+        names.add(genre.name);
+
+    return names;
+}
+
+juce::var SessionPlayerJam::describeGenres()
+{
+    juce::Array<juce::var> genres;
+
+    for (const auto& genre : genreTable()) {
+        auto entry = makeObject();
+        setProp(entry, "name", juce::String(genre.name));
+        setProp(entry, "drummer", juce::String(genre.drummer));
+        setProp(entry, "bass", juce::String(genre.bass));
+        setProp(entry, "keys", juce::String(genre.keys));
+
+        if (genre.swing >= 0.0) {
+            setProp(entry, "swing", genre.swing);
+            setProp(entry, "swingSixteenths", genre.swingSixteenths);
+        }
+
+        genres.add(entry);
+    }
+
+    return juce::var(genres);
+}
+
+juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) -> juce::var {
+        if (error != nullptr)
+            *error = message;
+        return {};
+    };
+
+    if (request.getDynamicObject() == nullptr)
+        return fail("the jam request must be an object");
+
+    const auto genreRaw = prop(request, "genre").toString().trim().toLowerCase();
+    const auto* genre = findGenre(genreRaw);
+
+    if (genre == nullptr)
+        return fail("unknown genre '" + genreRaw + "'; genres: " + genreNames().joinIntoString(", "));
+
+    // Players, in band order.
+    juce::StringArray requested;
+
+    if (hasProp(request, "players")) {
+        auto* list = prop(request, "players").getArray();
+
+        if (list == nullptr)
+            return fail("players must be an array of drummer, bass and keys");
+
+        for (const auto& item : *list) {
+            const auto type = SessionPlayerPatch::normaliseType(item.toString());
+
+            if (! PlayerController::isKnownType(type))
+                return fail("unknown player '" + item.toString() + "'; players: drummer, bass, keys");
+
+            requested.addIfNotAlreadyThere(type);
+        }
+    } else {
+        for (const auto& type : playerTypeIds())
+            requested.add(type);
+    }
+
+    if (requested.isEmpty())
+        return fail("players must name at least one player");
+
+    juce::StringArray ordered;
+
+    for (const auto& type : playerTypeIds())
+        if (requested.contains(type))
+            ordered.add(type);
+
+    // Length and place.
+    const int bars = hasProp(request, "bars") ? static_cast<int>(prop(request, "bars")) : 8;
+
+    if (bars < 1 || bars > 64)
+        return fail("bars must be from 1 to 64");
+
+    const double startBeat = hasProp(request, "startBeat") ? static_cast<double>(prop(request, "startBeat")) : 0.0;
+
+    if (startBeat < 0.0)
+        return fail("startBeat must be zero or greater");
+
+    // Existing tracks named by player type.
+    auto& edit = session.getEdit();
+    std::map<juce::String, te::AudioTrack*> tracks;
+
+    if (hasProp(request, "trackIds")) {
+        auto* object = prop(request, "trackIds").getDynamicObject();
+
+        if (object == nullptr)
+            return fail("trackIds must be an object keyed by drummer, bass or keys");
+
+        for (const auto& p : object->getProperties()) {
+            const auto type = SessionPlayerPatch::normaliseType(p.name.toString());
+
+            if (! ordered.contains(type))
+                return fail("trackIds." + p.name.toString() + " names a player that is not in players");
+
+            auto* track = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, te::EditItemID::fromString(p.value.toString())));
+
+            if (track == nullptr)
+                return fail("trackIds." + p.name.toString() + " names no track");
+
+            if (! ProjectController::isMidiTrack(*track))
+                return fail("trackIds." + p.name.toString() + " is not a MIDI track");
+
+            tracks[type] = track;
+        }
+    }
+
+    // Per player params, checked before anything changes.
+    juce::var perPlayer;
+
+    if (hasProp(request, "params")) {
+        perPlayer = prop(request, "params");
+
+        if (perPlayer.getDynamicObject() == nullptr)
+            return fail("params must be an object with drummer, bass and keys objects");
+
+        for (const auto& p : perPlayer.getDynamicObject()->getProperties()) {
+            const auto type = SessionPlayerPatch::normaliseType(p.name.toString());
+
+            if (! ordered.contains(type))
+                return fail("params." + p.name.toString() + " is for a player that is not in players");
+
+            if (const auto problem = SessionPlayerPatch::validateParams(type, p.value); problem.isNotEmpty())
+                return fail(problem);
+        }
+    }
+
+    // The genre gives each player its style, then the jam keys, then the player's own params.
+    auto paramsFor = [&](const juce::String& type) {
+        auto params = makeObject();
+        setProp(params, "style", styleForGenre(*genre, type));
+
+        if (genre->swing >= 0.0) {
+            setProp(params, "swing", genre->swing);
+            setProp(params, "swingSixteenths", genre->swingSixteenths);
+        }
+
+        juce::StringArray controlKeys;
+        const auto allowed = allowedParamKeys(type, controlKeys);
+
+        if (hasProp(request, "intensity") && allowed.contains("intensity"))
+            setProp(params, "intensity", static_cast<double>(prop(request, "intensity")));
+
+        if (hasProp(request, "complexity") && allowed.contains("complexity"))
+            setProp(params, "complexity", static_cast<double>(prop(request, "complexity")));
+
+        if (hasProp(request, "seed"))
+            setProp(params, "seed", static_cast<juce::int64>(prop(request, "seed")));
+
+        if (perPlayer.getDynamicObject() != nullptr)
+            for (const auto& p : perPlayer.getDynamicObject()->getProperties())
+                if (SessionPlayerPatch::normaliseType(p.name.toString()) == type)
+                    if (auto* own = p.value.getDynamicObject())
+                        for (const auto& key : own->getProperties())
+                            setProp(params, key.name.toString().toRawUTF8(), key.value);
+
+        return params;
+    };
+
+    // One undo step for every track, instrument and region. Inside a batch the batch owns the step.
+    const bool ownTransaction = ! undo::isBatchActive();
+    undo::beginTransaction(edit, juce::String("Jam: ") + genre->name);
+    undo::BatchScope scope;
+
+    juce::Array<juce::var> placed;
+
+    for (const auto& type : ordered) {
+        SessionPlayerPatch::InsertRequest insert;
+        insert.type = type;
+        insert.startBeat = startBeat;
+        insert.bars = bars;
+        insert.params = paramsFor(type);
+        insert.track = tracks.count(type) > 0 ? tracks[type] : nullptr;
+        insert.instrument = insert.track != nullptr ? "keep" : "auto";
+        insert.asyncPatch = true;
+
+        SessionPlayerPatch::InsertResult out;
+        juce::String insertError;
+
+        if (SessionPlayerPatch::insertPlayer(session, insert, out, insertError) == nullptr) {
+            if (ownTransaction)
+                edit.getUndoManager().undoCurrentTransactionOnly();
+
+            return fail(insertError);
+        }
+
+        auto entry = makeObject();
+        setProp(entry, "type", type);
+        setProp(entry, "trackId", out.track->itemID.toString());
+        setProp(entry, "clipId", out.clip->itemID.toString());
+        setProp(entry, "patched", out.patched);
+
+        if (out.patched)
+            setProp(entry, "instrument", out.patch.toVar());
+
+        placed.add(entry);
+    }
+
+    auto result = makeObject();
+    setProp(result, "genre", genre->name);
+    setProp(result, "startBeat", startBeat);
+    setProp(result, "bars", bars);
+    setProp(result, "players", juce::var(placed));
+    return result;
+}
+
+} // namespace kantus

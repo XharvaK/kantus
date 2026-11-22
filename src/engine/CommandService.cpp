@@ -28,6 +28,7 @@
 #include "engine/RenderThreading.h"
 #include "engine/ScoreLinter.h"
 #include "engine/SessionSafety.h"
+#include "engine/SessionPlayerPatch.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoMapController.h"
 #include "engine/ToolSettings.h"
@@ -635,6 +636,109 @@ juce::var positionUnionSchema()
                      { requiredBranch({ "bar" }),
                        requiredBranch({ "beat" }),
                        requiredBranch({ "seconds" }) });
+}
+
+juce::var playerInsertSchema(bool typeFixed)
+{
+    auto schema = objectSchema({
+        { "trackId", stringSchema(1) },
+        { "start", positionUnionSchema() },
+        { "bar", integerSchema(1) },
+        { "bars", integerSchema(1, 64) },
+        { "name", stringSchema(1) },
+        { "params", typeSchema("object") },
+        { "instrument", enumSchema("string", { "auto", "keep" }) }
+    });
+
+    if (! typeFixed) {
+        auto properties = schema.getDynamicObject()->getProperty("properties");
+        setProp(properties, "type", enumSchema("string", { "drummer", "bass", "keys" }));
+        setProp(schema, "required", stringArray({ "type" }));
+    }
+
+    return schema;
+}
+
+juce::var playerInsertPerMarkerSchema()
+{
+    return objectSchema({
+        { "type", enumSchema("string", { "drummer", "bass", "keys" }) },
+        { "trackId", stringSchema(1) },
+        { "params", typeSchema("object") },
+        { "instrument", enumSchema("string", { "auto", "keep" }) }
+    },
+    { "type" });
+}
+
+juce::var playerClipIdSchema()
+{
+    return objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" });
+}
+
+juce::var playerSetParamsSchema()
+{
+    return objectSchema({
+        { "clipId", stringSchema(1) },
+        { "params", typeSchema("object") }
+    },
+    { "clipId", "params" });
+}
+
+juce::var playerSetFollowSchema()
+{
+    return objectSchema({
+        { "clipId", stringSchema(1) },
+        { "followTrackId", stringSchema() },
+        { "followChords", booleanSchema() },
+        { "swingLock", booleanSchema() }
+    },
+    { "clipId" });
+}
+
+juce::var playerSetRegionChordsSchema()
+{
+    return objectSchema({
+        { "clipId", stringSchema(1) },
+        { "chords", arraySchema(objectSchema({
+                                    { "symbol", stringSchema(1) },
+                                    { "startBeat", numberSchema(0.0) },
+                                    { "lengthBeats", numberSchema(0.0) }
+                                },
+                                { "symbol", "startBeat", "lengthBeats" })) }
+    },
+    { "clipId", "chords" });
+}
+
+juce::var playerRegenerateSchema()
+{
+    return objectSchema({
+        { "clipId", stringSchema(1) },
+        { "seed", integerSchema(0) },
+        { "newSeed", booleanSchema() }
+    },
+    { "clipId" });
+}
+
+juce::var playerListStylesSchema()
+{
+    return objectSchema({ { "type", enumSchema("string", { "drummer", "bass", "keys" }) } });
+}
+
+juce::var playerJamSchema()
+{
+    return objectSchema({
+        { "genre", stringSchema(1) },
+        { "players", arraySchema(enumSchema("string", { "drummer", "bass", "keys", "drums", "keyboard", "piano" }), 1) },
+        { "start", positionUnionSchema() },
+        { "bar", integerSchema(1) },
+        { "bars", integerSchema(1, 64) },
+        { "trackIds", typeSchema("object") },
+        { "params", typeSchema("object") },
+        { "intensity", numberSchema(0.0, 1.0) },
+        { "complexity", numberSchema(0.0, 1.0) },
+        { "seed", integerSchema(0) }
+    },
+    { "genre" });
 }
 
 int undoDepthOf(te::Edit& edit)
@@ -4673,6 +4777,166 @@ CommandResult handleMarkerList(CommandService& service, const juce::var&)
     return result;
 }
 
+//==============================================================================
+// Session Player helpers: receipts, region reports and the common result envelope.
+//==============================================================================
+
+using PlayerHashes = std::map<juce::String, juce::String>;
+
+/** Every Session Player region in the Edit with its last events hash. */
+PlayerHashes playerHashes(te::Edit& edit)
+{
+    PlayerHashes hashes;
+
+    for (auto* track : te::getAudioTracks(edit))
+        for (auto* clip : track->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                if (PlayerController::isPlayerRegion(*midi))
+                    hashes[midi->itemID.toString()] =
+                        argValue(PlayerController::getRecipe(*midi), "lastEventsHash").toString();
+
+    return hashes;
+}
+
+/** The receipt of one Session Player region (the fields the brief asks every write to return). */
+juce::var playerReceipt(te::Edit& edit, te::MidiClip& clip, const juce::var& instrument)
+{
+    auto receipt = makeObject();
+    const auto recipe = PlayerController::getRecipe(clip);
+    const auto digest = PlayerController::inspect(clip);
+
+    setProp(receipt, "clipId", clip.itemID.toString());
+    setProp(receipt, "trackId", clip.getTrack() != nullptr ? clip.getTrack()->itemID.toString() : juce::String());
+    setProp(receipt, "type", argValue(recipe, "type"));
+    setProp(receipt, "style", argValue(recipe, "style"));
+    setProp(receipt, "startBeat", clipStartBeatAt(edit, clip));
+    setProp(receipt, "bars", argValue(recipe, "bars"));
+    setProp(receipt, "noteCount", clip.getSequence().getNumNotes());
+    setProp(receipt, "source", argValue(digest, "source"));
+
+    if (hasArg(digest, "grooveChoice"))
+        setProp(receipt, "grooveChoice", argValue(digest, "grooveChoice"));
+
+    setProp(receipt, "recipe", recipe);
+    setProp(receipt, "digest", digest);
+
+    if (! instrument.isVoid())
+        setProp(receipt, "instrument", instrument);
+
+    return receipt;
+}
+
+struct RegionReport
+{
+    juce::Array<juce::var> regions;   // primary regions first, then every other region that changed
+    juce::StringArray changedIds;     // ids of the other regions that changed (regenerated followers)
+};
+
+/** Receipts for the primary regions, plus every other player region whose events changed or appeared. */
+RegionReport regionReport(te::Edit& edit, const PlayerHashes& before,
+                          const std::vector<juce::String>& primaryIds,
+                          const std::map<juce::String, juce::var>& instruments)
+{
+    RegionReport report;
+
+    for (const auto& id : primaryIds) {
+        if (auto* clip = findMidiClipById(edit, id)) {
+            const auto found = instruments.find(id);
+            report.regions.add(playerReceipt(edit, *clip,
+                                             found != instruments.end() ? found->second : juce::var()));
+        }
+    }
+
+    for (const auto& [id, hash] : playerHashes(edit)) {
+        if (std::find(primaryIds.begin(), primaryIds.end(), id) != primaryIds.end())
+            continue;
+
+        const auto previous = before.find(id);
+
+        if (previous != before.end() && previous->second == hash)
+            continue;
+
+        if (auto* clip = findMidiClipById(edit, id)) {
+            report.regions.add(playerReceipt(edit, *clip, juce::var()));
+            report.changedIds.add(id);
+        }
+    }
+
+    return report;
+}
+
+juce::var idArray(const juce::StringArray& ids)
+{
+    juce::Array<juce::var> values;
+
+    for (const auto& id : ids)
+        values.add(id);
+
+    return juce::var(values);
+}
+
+/** The common write result: the applied entry, the primary region's receipt and the regions list. */
+CommandResult playerWriteResult(const char* op, te::Edit& edit, const juce::String& primaryClipId,
+                                const juce::var& primaryInstrument, const RegionReport& report)
+{
+    auto entry = appliedEntry(op);
+    setProp(entry, "clipId", primaryClipId);
+
+    auto readback = makeObject();
+
+    if (auto* clip = findMidiClipById(edit, primaryClipId))
+        readback = playerReceipt(edit, *clip, primaryInstrument);
+
+    setProp(readback, "regions", juce::var(report.regions));
+    setProp(readback, "regeneratedRegions", idArray(report.changedIds));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+/** Resolves start (any position form) or bar, defaulting to bar 1. */
+bool playerStartBeat(te::Edit& edit, const juce::var& args, double& beat, juce::String& error)
+{
+    if (hasArg(args, "start"))
+        return resolveBeatPosition(edit, argValue(args, "start"), beat, &error);
+
+    auto position = makeObject();
+    setProp(position, "bar", hasArg(args, "bar") ? argValue(args, "bar") : juce::var(1));
+    return resolveBeatPosition(edit, position, beat, &error);
+}
+
+juce::var copyPlayerObject(const juce::var& source)
+{
+    auto result = makeObject();
+
+    if (auto* from = source.getDynamicObject())
+        for (const auto& p : from->getProperties())
+            setProp(result, p.name.toString().toRawUTF8(), p.value);
+
+    return result;
+}
+
+bool chordSpanOf(te::Edit& edit, const te::EditItemID& id, double& startBeat, double& lengthBeats)
+{
+    for (const auto& chord : ChordController::getChords(edit)) {
+        if (chord.clipId == id) {
+            startBeat = chord.startBeat;
+            lengthBeats = chord.lengthBeats;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+//==============================================================================
+// Chord track commands. Chord changes regenerate the chord following player regions
+// inside the same undo step (regenerateChordFollowers opens no transaction of its own).
+//==============================================================================
+
 CommandResult handleChordAdd(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -4699,19 +4963,25 @@ CommandResult handleChordAdd(CommandService& service, const juce::var& args)
                                    ? static_cast<double>(argValue(args, "lengthBeats"))
                                    : 4.0;
 
+    const auto before = playerHashes(edit);
     auto* chord = ChordController::addChord(edit, name, beat, lengthBeats);
 
     if (chord == nullptr)
         return badArgsResult("the engine could not add the chord", "name");
 
+    const auto chordId = chord->itemID.toString();
+    PlayerController::regenerateChordFollowers(edit, beat, beat + lengthBeats);
+    const auto report = regionReport(edit, before, {}, {});
+
     auto entry = appliedEntry("chord.add");
-    setProp(entry, "chordId", chord->itemID.toString());
+    setProp(entry, "chordId", chordId);
 
     auto readback = makeObject();
-    setProp(readback, "chordId", chord->itemID.toString());
+    setProp(readback, "chordId", chordId);
     setProp(readback, "name", name);
     setProp(readback, "startBeat", beat);
     setProp(readback, "lengthBeats", lengthBeats);
+    setProp(readback, "regeneratedRegions", idArray(report.changedIds));
 
     CommandResult result;
     result.status = "applied_verified";
@@ -4734,12 +5004,27 @@ CommandResult handleChordSet(CommandService& service, const juce::var& args)
                               ? static_cast<double>(argValue(args, "lengthBeats"))
                               : -1.0;
 
+    const auto before = playerHashes(edit);
+    double spanStart = 0.0;
+    double spanLength = 0.0;
+    const bool hadSpan = chordSpanOf(edit, id, spanStart, spanLength);
+
     if (! ChordController::setChord(edit, id, argValue(args, "name").toString(), length))
         return rejectedResult("rejected.not_found", "No chord with that id.");
+
+    // The old and the new span: one range from the chord start to the longer of the two ends.
+    if (hadSpan) {
+        const double newLength = length > 0.0 ? length : spanLength;
+        PlayerController::regenerateChordFollowers(edit, spanStart,
+                                                   spanStart + juce::jmax(spanLength, newLength));
+    }
+
+    const auto report = regionReport(edit, before, {}, {});
 
     auto readback = makeObject();
     setProp(readback, "chordId", chordId);
     setProp(readback, "name", argValue(args, "name").toString());
+    setProp(readback, "regeneratedRegions", idArray(report.changedIds));
 
     CommandResult result;
     result.status = "applied_verified";
@@ -4755,12 +5040,26 @@ CommandResult handleChordRemove(CommandService& service, const juce::var& args)
                                                  : argValue(args, "clipId").toString();
     const auto id = te::EditItemID::fromString(chordId);
 
-    if (id.isInvalid() || ! ChordController::removeChord(edit, id))
+    if (id.isInvalid())
         return rejectedResult("rejected.not_found", "No chord with that id.");
+
+    const auto before = playerHashes(edit);
+    double spanStart = 0.0;
+    double spanLength = 0.0;
+    const bool hadSpan = chordSpanOf(edit, id, spanStart, spanLength);
+
+    if (! ChordController::removeChord(edit, id))
+        return rejectedResult("rejected.not_found", "No chord with that id.");
+
+    if (hadSpan)
+        PlayerController::regenerateChordFollowers(edit, spanStart, spanStart + spanLength);
+
+    const auto report = regionReport(edit, before, {}, {});
 
     auto readback = makeObject();
     setProp(readback, "chordId", chordId);
     setProp(readback, "removed", true);
+    setProp(readback, "regeneratedRegions", idArray(report.changedIds));
 
     CommandResult result;
     result.status = "applied_verified";
@@ -4780,6 +5079,185 @@ CommandResult handleChordList(CommandService& service, const juce::var&)
 
     CommandResult result;
     result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+//==============================================================================
+// Session Player commands.
+//==============================================================================
+
+CommandResult handlePlayerInsert(CommandService& service, const juce::var& args,
+                                 const juce::String& fixedType, const char* op)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto type = fixedType.isNotEmpty() ? fixedType
+                                             : SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
+
+    if (! PlayerController::isKnownType(type))
+        return badArgsResult("type must be drummer, bass or keys", "type");
+
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! playerStartBeat(edit, args, beat, positionError))
+        return badArgsResult(positionError, "start");
+
+    const int bars = hasArg(args, "bars") ? static_cast<int>(argValue(args, "bars")) : 4;
+    const auto params = hasArg(args, "params") ? copyPlayerObject(argValue(args, "params")) : makeObject();
+
+    if (const auto problem = SessionPlayerPatch::validateParams(type, params); problem.isNotEmpty())
+        return badArgsResult(problem, "params");
+
+    te::AudioTrack* track = nullptr;
+
+    if (hasArg(args, "trackId")) {
+        track = findTrackById(edit, argValue(args, "trackId").toString());
+
+        if (track == nullptr)
+            return rejectedResult("rejected.not_found", "No track with that id.");
+
+        if (! ProjectController::isMidiTrack(*track))
+            return badArgsResult("the track is not a MIDI track", "trackId");
+    }
+
+    const auto instrument = hasArg(args, "instrument") ? argValue(args, "instrument").toString()
+                                                       : juce::String(track == nullptr ? "auto" : "keep");
+
+    const auto before = playerHashes(edit);
+    const bool ownTransaction = ! undo::isBatchActive();
+    undo::beginTransaction(edit, "Insert " + SessionPlayerPatch::displayName(type));
+    undo::BatchScope scope;
+
+    SessionPlayerPatch::InsertRequest request;
+    request.type = type;
+    request.track = track;
+    request.startBeat = beat;
+    request.bars = bars;
+    request.params = params;
+    request.name = argValue(args, "name").toString();
+    request.instrument = instrument;
+
+    SessionPlayerPatch::InsertResult placed;
+    juce::String error;
+
+    if (SessionPlayerPatch::insertPlayer(session, request, placed, error) == nullptr) {
+        if (ownTransaction)
+            edit.getUndoManager().undoCurrentTransactionOnly();
+
+        return rejectedResult("rejected.bad_args", error);
+    }
+
+    const auto clipId = placed.clip->itemID.toString();
+    const auto instrumentVar = placed.patched ? placed.patch.toVar() : juce::var();
+    std::map<juce::String, juce::var> instruments;
+    instruments[clipId] = instrumentVar;
+
+    const auto report = regionReport(edit, before, { clipId }, instruments);
+    auto result = playerWriteResult(op, edit, clipId, instrumentVar, report);
+    setProp(result.readback, "trackCreated", ! hasArg(args, "trackId"));
+    return result;
+}
+
+CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto type = SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
+
+    if (! PlayerController::isKnownType(type))
+        return badArgsResult("type must be drummer, bass or keys", "type");
+
+    const auto params = hasArg(args, "params") ? copyPlayerObject(argValue(args, "params")) : makeObject();
+
+    if (const auto problem = SessionPlayerPatch::validateParams(type, params); problem.isNotEmpty())
+        return badArgsResult(problem, "params");
+
+    if (MarkerController::getMarkers(edit).empty())
+        return rejectedResult("rejected.no_op", "The project has no arrangement markers.");
+
+    te::AudioTrack* track = nullptr;
+
+    if (hasArg(args, "trackId")) {
+        track = findTrackById(edit, argValue(args, "trackId").toString());
+
+        if (track == nullptr)
+            return rejectedResult("rejected.not_found", "No track with that id.");
+
+        if (! ProjectController::isMidiTrack(*track))
+            return badArgsResult("the track is not a MIDI track", "trackId");
+    }
+
+    const auto instrument = hasArg(args, "instrument") ? argValue(args, "instrument").toString()
+                                                       : juce::String(track == nullptr ? "auto" : "keep");
+
+    const auto before = playerHashes(edit);
+    const bool ownTransaction = ! undo::isBatchActive();
+    undo::beginTransaction(edit, "Insert " + SessionPlayerPatch::displayName(type) + " Regions per Marker");
+    undo::BatchScope scope;
+
+    if (track == nullptr) {
+        track = session.getProjectController().addMidiTrack(SessionPlayerPatch::shortName(type));
+
+        if (track == nullptr) {
+            if (ownTransaction)
+                edit.getUndoManager().undoCurrentTransactionOnly();
+
+            return rejectedResult("rejected.bad_args", "the engine could not create a MIDI track");
+        }
+    }
+
+    juce::var patchVar;
+    auto insertParams = copyPlayerObject(params);
+
+    if (instrument == "auto") {
+        const auto style = hasArg(params, "style") ? argValue(params, "style").toString()
+                                                   : SessionPlayerPatch::defaultStyle(type);
+        const auto patch = SessionPlayerPatch::apply(session, *track, type, style, true);
+        patchVar = patch.toVar();
+
+        if (type == "drummer" && patch.drumMap.isNotEmpty() && ! hasArg(insertParams, "drumMap"))
+            setProp(insertParams, "drumMap", patch.drumMap);
+    }
+
+    juce::Array<te::MidiClip*> created;
+    juce::String error;
+    const int count = PlayerController::insertRegionsPerMarker(edit, *track, type, insertParams, &created, &error);
+
+    if (count == 0) {
+        if (ownTransaction)
+            edit.getUndoManager().undoCurrentTransactionOnly();
+
+        return rejectedResult("rejected.bad_args",
+                              error.isNotEmpty() ? error : juce::String("No region was created."));
+    }
+
+    std::vector<juce::String> ids;
+    std::map<juce::String, juce::var> instruments;
+
+    for (auto* clip : created) {
+        const auto id = clip->itemID.toString();
+        ids.push_back(id);
+
+        if (! patchVar.isVoid())
+            instruments[id] = patchVar;
+    }
+
+    const auto report = regionReport(edit, before, ids, instruments);
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "count", count);
+    setProp(readback, "regions", juce::var(report.regions));
+    setProp(readback, "regeneratedRegions", idArray(report.changedIds));
+
+    auto entry = appliedEntry("player.insertPerMarker");
+    setProp(entry, "count", count);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
     result.readback = readback;
     return result;
 }
@@ -4834,26 +5312,111 @@ CommandResult handlePlayerInsertDrummer(CommandService& service, const juce::var
     if (hasArg(args, "drumMap"))
         settings.drumMap = argValue(args, "drumMap").toString();
 
+    // Extra recipe keys are merged in after the region exists; they are checked first.
+    const bool merge = hasArg(args, "params");
+    const auto params = merge ? copyPlayerObject(argValue(args, "params")) : makeObject();
+
+    if (merge)
+        if (const auto problem = SessionPlayerPatch::validateParams("drummer", params); problem.isNotEmpty())
+            return badArgsResult(problem, "params");
+
+    const auto before = playerHashes(edit);
+    const bool ownTransaction = ! undo::isBatchActive();
+    undo::beginTransaction(edit, "Insert Drummer Region");
+    undo::BatchScope scope;
+
     auto* clip = PlayerController::insertDrummerRegion(*track, beat, settings.bars, settings);
 
-    if (clip == nullptr)
+    if (clip == nullptr) {
+        if (ownTransaction)
+            edit.getUndoManager().undoCurrentTransactionOnly();
+
         return badArgsResult("the engine could not create the Drummer region", "trackId");
+    }
 
-    auto entry = appliedEntry("player.insertDrummer");
-    setProp(entry, "clipId", clip->itemID.toString());
+    if (merge) {
+        juce::String error;
 
-    auto readback = makeObject();
-    setProp(readback, "clipId", clip->itemID.toString());
-    setProp(readback, "trackId", track->itemID.toString());
-    setProp(readback, "startBeat", clipStartBeatAt(edit, *clip));
-    setProp(readback, "bars", settings.bars);
-    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+        if (! PlayerController::setParams(*clip, params, &error)) {
+            if (ownTransaction)
+                edit.getUndoManager().undoCurrentTransactionOnly();
 
-    CommandResult result;
-    result.status = "applied_verified";
-    result.applied.add(entry);
-    result.readback = readback;
-    return result;
+            return badArgsResult(error, "params");
+        }
+    }
+
+    const auto clipId = clip->itemID.toString();
+    const auto report = regionReport(edit, before, { clipId }, {});
+    return playerWriteResult("player.insertDrummer", edit, clipId, juce::var(), report);
+}
+
+CommandResult handlePlayerSetParams(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+
+    const auto clipId = clip->itemID.toString();
+    const auto before = playerHashes(edit);
+    juce::String error;
+
+    if (! PlayerController::setParams(*clip, argValue(args, "params"), &error))
+        return badArgsResult(error, "params");
+
+    const auto report = regionReport(edit, before, { clipId }, {});
+    return playerWriteResult("player.setParams", edit, clipId, juce::var(), report);
+}
+
+CommandResult handlePlayerSetFollow(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+
+    auto params = makeObject();
+
+    if (hasArg(args, "followTrackId"))
+        setProp(params, "followTrackId", argValue(args, "followTrackId").toString());
+    if (hasArg(args, "followChords"))
+        setProp(params, "followChords", static_cast<bool>(argValue(args, "followChords")));
+    if (hasArg(args, "swingLock"))
+        setProp(params, "swingLock", static_cast<bool>(argValue(args, "swingLock")));
+
+    if (params.getDynamicObject()->getProperties().size() == 0)
+        return badArgsResult("give followTrackId, followChords or swingLock", "followTrackId");
+
+    const auto clipId = clip->itemID.toString();
+    const auto before = playerHashes(edit);
+    juce::String error;
+
+    if (! PlayerController::setParams(*clip, params, &error))
+        return badArgsResult(error, "followTrackId");
+
+    const auto report = regionReport(edit, before, { clipId }, {});
+    return playerWriteResult("player.setFollow", edit, clipId, juce::var(), report);
+}
+
+CommandResult handlePlayerSetRegionChords(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+
+    const auto clipId = clip->itemID.toString();
+    const auto before = playerHashes(edit);
+    juce::String error;
+
+    if (! PlayerController::setRegionChords(*clip, argValue(args, "chords"), &error))
+        return badArgsResult(error, "chords");
+
+    const auto report = regionReport(edit, before, { clipId }, {});
+    return playerWriteResult("player.setRegionChords", edit, clipId, juce::var(), report);
 }
 
 CommandResult handlePlayerSetParam(CommandService& service, const juce::var& args)
@@ -4861,22 +5424,24 @@ CommandResult handlePlayerSetParam(CommandService& service, const juce::var& arg
     auto& edit = service.getSession().getEdit();
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
-    if (clip == nullptr)
-        return rejectedResult("rejected.not_found", "No Drummer region with that id.");
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
 
-    const auto name = argValue(args, "name").toString();
+    const auto clipId = clip->itemID.toString();
+    auto params = makeObject();
+    setProp(params, argValue(args, "name").toString().toRawUTF8(), argValue(args, "value"));
+    // A single knob turn keeps the rest of the settings, as it always did.
+    setProp(params, "keepSettingsOnStyleChange", true);
 
-    if (! PlayerController::setParameter(*clip, name, argValue(args, "value")))
-        return badArgsResult("unknown Drummer parameter", "name");
+    const auto before = playerHashes(edit);
+    juce::String error;
 
-    auto readback = makeObject();
-    setProp(readback, "clipId", clip->itemID.toString());
-    setProp(readback, "settings", PlayerController::toJson(*clip));
+    if (! PlayerController::setParams(*clip, params, &error))
+        return badArgsResult(error, "name");
 
-    CommandResult result;
-    result.status = "applied_verified";
-    result.applied.add(appliedEntry("player.setParam"));
-    result.readback = readback;
+    const auto report = regionReport(edit, before, { clipId }, {});
+    auto result = playerWriteResult("player.setParam", edit, clipId, juce::var(), report);
+    setProp(result.readback, "settings", PlayerController::toJson(*clip));
     return result;
 }
 
@@ -4885,21 +5450,29 @@ CommandResult handlePlayerRegenerate(CommandService& service, const juce::var& a
     auto& edit = service.getSession().getEdit();
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
-    if (clip == nullptr)
-        return rejectedResult("rejected.not_found", "No Drummer region with that id.");
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
 
-    if (! PlayerController::regenerate(*clip, "Regenerate Drummer"))
-        return badArgsResult("the region has no Drummer recipe", "clipId");
+    const auto clipId = clip->itemID.toString();
+    const auto before = playerHashes(edit);
+    const bool newSeed = hasArg(args, "newSeed") && static_cast<bool>(argValue(args, "newSeed"));
 
-    auto readback = makeObject();
-    setProp(readback, "clipId", clip->itemID.toString());
-    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+    if (newSeed || hasArg(args, "seed")) {
+        const juce::int64 seed = newSeed
+                                     ? static_cast<juce::int64>(juce::Random().nextInt(0x7ffffffe) + 1)
+                                     : static_cast<juce::int64>(argValue(args, "seed"));
+        auto params = makeObject();
+        setProp(params, "seed", seed);
 
-    CommandResult result;
-    result.status = "applied_verified";
-    result.applied.add(appliedEntry("player.regenerate"));
-    result.readback = readback;
-    return result;
+        juce::String error;
+        if (! PlayerController::setParams(*clip, params, &error, "Regenerate Session Player"))
+            return badArgsResult(error, "seed");
+    } else if (! PlayerController::regenerate(*clip, "Regenerate Session Player")) {
+        return badArgsResult("the region is not a Session Player region", "clipId");
+    }
+
+    const auto report = regionReport(edit, before, { clipId }, {});
+    return playerWriteResult("player.regenerate", edit, clipId, juce::var(), report);
 }
 
 CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var& args)
@@ -4907,11 +5480,11 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     auto& edit = service.getSession().getEdit();
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
-    if (clip == nullptr)
-        return rejectedResult("rejected.not_found", "No Drummer region with that id.");
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
 
     if (! PlayerController::convertToMidi(*clip))
-        return badArgsResult("the region has no Drummer recipe", "clipId");
+        return badArgsResult("the region is not a Session Player region", "clipId");
 
     auto readback = makeObject();
     setProp(readback, "clipId", clip->itemID.toString());
@@ -4921,6 +5494,124 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     CommandResult result;
     result.status = "applied_verified";
     result.applied.add(appliedEntry("player.convertToMidi"));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerInspectRegion(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "inspect", PlayerController::inspect(*clip));
+    setProp(readback, "recipe", PlayerController::getRecipe(*clip));
+    setProp(readback, "regionChords", PlayerController::getRegionChords(*clip));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerListStyles(CommandService&, const juce::var& args)
+{
+    juce::StringArray types;
+
+    if (hasArg(args, "type")) {
+        const auto type = SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
+
+        if (! PlayerController::isKnownType(type))
+            return badArgsResult("type must be drummer, bass or keys", "type");
+
+        types.add(type);
+    } else {
+        types = PlayerController::playerTypes();
+    }
+
+    juce::Array<juce::var> entries;
+
+    for (const auto& type : types) {
+        const auto styles = PlayerController::describeStyles(type);
+        const auto params = PlayerController::describeParams(type);
+
+        auto entry = makeObject();
+        setProp(entry, "type", type);
+        setProp(entry, "displayName", argValue(params, "displayName"));
+        setProp(entry, "styles", argValue(styles, "styles"));
+
+        if (hasArg(styles, "personas"))
+            setProp(entry, "personas", argValue(styles, "personas"));
+
+        setProp(entry, "params", argValue(params, "params"));
+        setProp(entry, "controlKeys", argValue(params, "controlKeys"));
+        entries.add(entry);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "types", juce::var(entries));
+    setProp(readback, "genres", SessionPlayerJam::describeGenres());
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePlayerJam(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    double beat = 0.0;
+    juce::String positionError;
+
+    if (! playerStartBeat(edit, args, beat, positionError))
+        return badArgsResult(positionError, "start");
+
+    auto request = copyPlayerObject(args);
+    setProp(request, "startBeat", beat);
+
+    const auto before = playerHashes(edit);
+    juce::String error;
+    const auto jam = SessionPlayerJam::run(session, request, &error);
+
+    if (jam.isVoid())
+        return badArgsResult(error, "genre");
+
+    std::vector<juce::String> ids;
+    std::map<juce::String, juce::var> instruments;
+
+    if (auto* players = argValue(jam, "players").getArray()) {
+        for (const auto& entry : *players) {
+            const auto clipId = argValue(entry, "clipId").toString();
+            ids.push_back(clipId);
+
+            if (argValue(entry, "patched"))
+                instruments[clipId] = argValue(entry, "instrument");
+        }
+    }
+
+    const auto report = regionReport(edit, before, ids, instruments);
+
+    auto readback = makeObject();
+    setProp(readback, "genre", argValue(jam, "genre"));
+    setProp(readback, "startBeat", argValue(jam, "startBeat"));
+    setProp(readback, "bars", argValue(jam, "bars"));
+    setProp(readback, "players", argValue(jam, "players"));
+    setProp(readback, "regions", juce::var(report.regions));
+    setProp(readback, "regeneratedRegions", idArray(report.changedIds));
+
+    auto entry = appliedEntry("player.jam");
+    setProp(entry, "genre", argValue(jam, "genre"));
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
     result.readback = readback;
     return result;
 }
@@ -7140,7 +7831,8 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                                    { "feel", numberSchema(-1.0, 1.0) },
                                    { "humanize", numberSchema(0.0, 1.0) },
                                    { "swing", numberSchema(0.0, 1.0) },
-                                   { "fills", numberSchema(0.0, 1.0) }
+                                   { "fills", numberSchema(0.0, 1.0) },
+                                   { "params", typeSchema("object") }
                                },
                                { "trackId" }),
                                { requiredBranch({ "start" }),
@@ -7150,7 +7842,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handlePlayerInsertDrummer(service, args);
                      } });
 
-    list.push_back({ "player.setParam", "Set Drummer Parameter", "reversible", "document",
+    list.push_back({ "player.setParam", "Set Session Player Parameter", "reversible", "document",
                      objectSchema({
                                       { "clipId", stringSchema(1) },
                                       { "name", stringSchema(1) },
@@ -7162,20 +7854,89 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handlePlayerSetParam(service, args);
                      } });
 
-    list.push_back({ "player.regenerate", "Regenerate Drummer", "reversible", "document",
-                     objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
+    list.push_back({ "player.regenerate", "Regenerate Session Player", "reversible", "document",
+                     playerRegenerateSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerRegenerate(service, args);
                      } });
 
-    list.push_back({ "player.convertToMidi", "Convert Drummer to MIDI", "reversible", "document",
-                     objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
+    list.push_back({ "player.convertToMidi", "Convert Session Player to MIDI", "reversible", "document",
+                     playerClipIdSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerConvertToMidi(service, args);
                      } });
 
+    list.push_back({ "player.insert", "Insert Session Player Region", "reversible", "document",
+                     playerInsertSchema(false),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String(), "player.insert");
+                     } });
+
+    list.push_back({ "player.insertBass", "Insert Bass Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("bass"), "player.insertBass");
+                     } });
+
+    list.push_back({ "player.insertKeys", "Insert Keyboard Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("keys"), "player.insertKeys");
+                     } });
+
+    list.push_back({ "player.insertPerMarker", "Insert Session Players per Marker", "reversible", "document",
+                     playerInsertPerMarkerSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsertPerMarker(service, args);
+                     } });
+
+    list.push_back({ "player.setParams", "Set Session Player Parameters", "reversible", "document",
+                     playerSetParamsSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerSetParams(service, args);
+                     } });
+
+    list.push_back({ "player.setFollow", "Set Session Player Follow", "reversible", "document",
+                     playerSetFollowSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerSetFollow(service, args);
+                     } });
+
+    list.push_back({ "player.setRegionChords", "Set Session Player Region Chords", "reversible", "document",
+                     playerSetRegionChordsSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerSetRegionChords(service, args);
+                     } });
+
+    list.push_back({ "player.inspectRegion", "Inspect Session Player Region", "read", "document",
+                     playerClipIdSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInspectRegion(service, args);
+                     } });
+
+    list.push_back({ "player.listStyles", "List Session Player Styles", "read", "document",
+                     playerListStylesSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerListStyles(service, args);
+                     } });
+
+    list.push_back({ "player.jam", "Jam with Session Players", "reversible", "document",
+                     playerJamSchema(),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerJam(service, args);
+                     } });
     list.push_back({ "plugin.listCatalog", "List Plugins", "read", "document",
                      objectSchema({}),
                      [](CommandService& service, const juce::var& args)

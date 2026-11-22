@@ -55,6 +55,10 @@ struct Preset {
 juce::StringArray readPresetNames(const juce::File& sf2File,
                                   juce::String* error = nullptr);
 
+/** Reads the preset headers (name, bank, program, record index) without decoding samples. */
+std::vector<PresetInfo> readPresetInfo(const juce::File& sf2File,
+                                       juce::String* error = nullptr);
+
 /** Decodes one preset (an index into readPresetNames) into float zones.
     Only the selected preset's instrument zones are decoded. */
 bool loadPreset(const juce::File& sf2File,

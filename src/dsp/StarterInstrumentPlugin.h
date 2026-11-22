@@ -18,13 +18,13 @@ namespace kantus {
 namespace te = tracktion;
 
 /**
- * Built-in 16-voice polyphonic starter instrument and lightweight SFZ player.
+ * Built-in 64-voice polyphonic starter instrument and lightweight SFZ player.
  * Real-time audio safe: zero allocations, zero locks, finite samples, exact silence when idle.
  */
 class StarterInstrumentPlugin final : public te::Plugin {
 public:
-    static constexpr int kMaxVoices = 16;
-    static constexpr int kNumBuiltInPresets = 4;
+    static constexpr int kMaxVoices = 64;
+    static constexpr int kNumBuiltInPresets = 5;
 
     static const char* xmlTypeName;
     static const char* getPluginName() noexcept { return "Starter Instrument"; }
@@ -48,6 +48,8 @@ public:
     /** Reads the preset list without decoding samples (cheap enough for a picker). */
     static juce::StringArray readSf2PresetNames(const juce::File& sf2File,
                                                juce::String* error = nullptr);
+    /** Preset index (for loadSf2File) of the first preset with this bank and program, or -1. */
+    static int findSf2Preset(const juce::File& sf2File, int bank, int program);
     bool loadSf2File(const juce::File& sf2File, int presetIndex = 0);
     /** Decodes one SF2 preset on a background thread and publishes it on the
         message thread; the callback runs there with the load result. */
@@ -119,7 +121,21 @@ private:
         acousticKeys = 1,
         analogPad = 2,
         drumKit = 3,
-        sfzSample = 4
+        electricBass = 4,   // built-in preset 4; the value matches the preset index
+        sfzSample = 5       // runtime only, never saved
+    };
+
+    /** A `locc`/`hicc` region gate: the region plays only while CC `cc` is in [lo, hi]. */
+    struct CcGate {
+        int cc = 0;
+        int lo = 0;
+        int hi = 127;
+    };
+
+    /** A `volume_oncc` (dB) or `pan_oncc` (percent) modulation, scaled by cc/127. */
+    struct CcMod {
+        int cc = 0;
+        float amount = 0.0f;
     };
 
     enum class EnvStage : int {
@@ -162,6 +178,24 @@ private:
         int loopEndFrame = -1;
         float tuneCents = 0.0f;
         double sampleRate = 44100.0;
+        /** SFZ exclusive groups: `group` is this region's group, `offBy` the group it fades. */
+        int group = 0;
+        int offBy = 0;
+        /** Fade time when this voice is turned off by an `off_by` group (off_mode fast or normal). */
+        float offFadeSec = 0.005f;
+        /** `lorand` / `hirand` range checked against one random draw per note on. */
+        float loRand = 0.0f;
+        float hiRand = 1.0f;
+        /** `seq_length` / `seq_position` round robin. A length of 1 means no sequence. */
+        int seqLength = 1;
+        int seqPosition = 1;
+        /** `sw_last` keyswitch note this region needs, or -1 for any. */
+        int swLast = -1;
+        /** `loop_mode=one_shot`: ignores note off, released only by choke or steal. */
+        bool oneShot = false;
+        std::vector<CcGate> ccGates;
+        std::vector<CcMod> ccVolume;
+        std::vector<CcMod> ccPan;
         /** SF2 zones share one decoded buffer per sample; SFZ zones own theirs. */
         std::shared_ptr<const juce::AudioBuffer<float>> sharedAudioData;
         juce::AudioBuffer<float> audioData;
@@ -177,6 +211,15 @@ private:
         juce::File sourceFile;
         std::vector<SfzRegion> regions;
         std::array<std::vector<int>, 128> keyRegions;
+        /** `set_ccN` initial controller values, copied to the instance when the bank is switched in. */
+        std::array<std::uint8_t, 128> ccDefaults {};
+        /** Seed of the per-instance random draw for `lorand` / `hirand`, reset at each bank switch. */
+        std::uint32_t randomSeed = 0x2545F491u;
+        /** Keyswitch key range (`sw_lokey` / `sw_hikey`); -1 when the bank has no keyswitches. */
+        int swLow = -1;
+        int swHigh = -1;
+        /** `sw_default`: the keyswitch active when the bank is loaded, or -1. */
+        int swDefault = -1;
     };
 
     struct Voice {
@@ -212,6 +255,8 @@ private:
 
         std::uint32_t sfzBankGen = 0;
         int sfzRegionIndex = -1;
+        /** Region gain (dB from volume and volume_oncc, linear) fixed at note on. */
+        float sfzGain = 1.0f;
         std::uint32_t rngState = 0x12345678u;
 
         TptSvf filterL;
@@ -232,14 +277,18 @@ private:
                                int preset,
                                const SfzBank* bank) noexcept;
     void stopNoteAudioThread(int midiNote, const SfzBank* bank = nullptr) noexcept;
+    void startSfzNoteAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept;
     void startSfzRegionVoiceAudioThread(int midiNote,
                                         float velocity,
                                         int regionIndex,
                                         const SfzBank* bank) noexcept;
+    void chokeSfzGroupAudioThread(int group, std::uint64_t maxAge, const SfzBank* bank) noexcept;
+    void startElectricBassVoiceAudioThread(int midiNote, float velocity) noexcept;
+    float nextRandomUnitAudioThread() noexcept;
     void startReleaseVoicesAudioThread(int midiNote, const SfzBank* bank) noexcept;
     void markVoiceActive(Voice& voice) noexcept;
     void deactivateVoice(Voice& voice) noexcept;
-    int allocateVoiceIndex(int midiNote, VoiceMode mode) noexcept;
+    int allocateVoiceIndex() noexcept;
     void renderVoiceSample(Voice& voice,
                            const SfzBank* bank,
                            float pitchBendRatio,
@@ -301,6 +350,12 @@ private:
     std::uint64_t voiceAgeCounter = 0;
     int lastAudioPreset = 0;
     const SfzBank* lastAudioSfzBank = nullptr;
+    /** Current value of every controller (CC0..127), initialised from `set_ccN` on bank switch. */
+    std::array<std::uint8_t, 128> ccState {};
+    /** Per key round robin counter, advanced once per note on that has a `seq_length` region. */
+    std::array<std::uint32_t, 128> roundRobinCounter {};
+    std::uint32_t randomState = 0x2545F491u;
+    int activeKeyswitch = -1;
     bool sustainPedalDown = false;
     float pitchBendTarget = 0.0f;
     float pitchBendSmoothed = 0.0f;

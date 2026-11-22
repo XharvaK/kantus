@@ -1,0 +1,672 @@
+#include "tests/KeysGeneratorSelfTests.h"
+
+#include "engine/KeysGenerator.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace kantus::tests {
+
+namespace {
+
+ChordSpan makeChord (double start, double end, int root, std::vector<int> intervals, const char* symbol, int bass = -1)
+{
+    ChordSpan c;
+    c.startBeat = start;
+    c.endBeat = end;
+    c.rootPc = root;
+    c.bassPc = bass;
+    c.intervals = std::move (intervals);
+    c.symbol = symbol;
+    return c;
+}
+
+BandContext makeContext (double lengthBeats, std::vector<ChordSpan> chords)
+{
+    BandContext context;
+    context.regionLengthBeats = lengthBeats;
+    context.pocket.bpm = 100.0;
+    context.pocket.beatsPerBar = 4;
+    context.chords = std::move (chords);
+    context.normalise();
+    return context;
+}
+
+BandContext cMajorContext (double lengthBeats)
+{
+    return makeContext (lengthBeats, { makeChord (0.0, lengthBeats, 0, { 0, 4, 7 }, "C") });
+}
+
+std::vector<PlayerEvent> notesOf (const std::vector<PlayerEvent>& events)
+{
+    std::vector<PlayerEvent> result;
+
+    for (const auto& e : events)
+        if (e.isNote())
+            result.push_back (e);
+
+    return result;
+}
+
+std::vector<PlayerEvent> rightNotesOf (const std::vector<PlayerEvent>& events)
+{
+    std::vector<PlayerEvent> result;
+
+    for (const auto& e : events)
+        if (e.isNote() && e.articulation != "left")
+            result.push_back (e);
+
+    return result;
+}
+
+std::vector<PlayerEvent> leftNotesOf (const std::vector<PlayerEvent>& events)
+{
+    std::vector<PlayerEvent> result;
+
+    for (const auto& e : events)
+        if (e.isNote() && e.articulation == "left")
+            result.push_back (e);
+
+    return result;
+}
+
+/** Groups notes whose starts fall within tolerance of the first note of each group. */
+std::vector<std::vector<PlayerEvent>> clusterHits (std::vector<PlayerEvent> notes, double tolerance)
+{
+    std::sort (notes.begin(), notes.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
+    {
+        return a.startBeats < b.startBeats;
+    });
+
+    std::vector<std::vector<PlayerEvent>> groups;
+
+    for (const auto& n : notes)
+    {
+        if (groups.empty() || n.startBeats - groups.back().front().startBeats > tolerance)
+            groups.push_back ({});
+
+        groups.back().push_back (n);
+    }
+
+    return groups;
+}
+
+std::vector<int> sortedPitches (const std::vector<PlayerEvent>& notes, double atStart, double tolerance)
+{
+    std::vector<int> pitches;
+
+    for (const auto& n : notes)
+        if (std::abs (n.startBeats - atStart) <= tolerance)
+            pitches.push_back (n.pitch);
+
+    std::sort (pitches.begin(), pitches.end());
+    return pitches;
+}
+
+} // namespace
+
+void runKeysGeneratorSelfTests (const CheckFn& check)
+{
+    // 1. Determinism, seed sensitivity and fill locality.
+    {
+        const auto context = cMajorContext (16.0);
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.seed = 7;
+
+        const auto first = KeysGenerator::generate (request, context);
+        const auto second = KeysGenerator::generate (request, context);
+        check ("Keys_GoldenHashDeterministicAndFillLocal: same input, same hash",
+               playerEventsHash (first) == playerEventsHash (second));
+
+        auto other = request;
+        other.seed = 8;
+        check ("Keys_GoldenHashDeterministicAndFillLocal: different seed, different hash",
+               playerEventsHash (first) != playerEventsHash (KeysGenerator::generate (other, context)));
+
+        auto noFills = request;
+        noFills.fills = 0.0;
+        auto withFills = request;
+        withFills.fills = 0.9;
+
+        std::vector<PlayerEvent> earlyA;
+        std::vector<PlayerEvent> earlyB;
+
+        for (const auto& e : KeysGenerator::generate (noFills, context))
+            if (e.startBeats < 12.0)
+                earlyA.push_back (e);
+
+        for (const auto& e : KeysGenerator::generate (withFills, context))
+            if (e.startBeats < 12.0)
+                earlyB.push_back (e);
+
+        check ("Keys_GoldenHashDeterministicAndFillLocal: fills leave events before beat 12 identical",
+               playerEventsToCanonicalText (earlyA) == playerEventsToCanonicalText (earlyB));
+    }
+
+    // 2. Voice leading across C Am F G.
+    {
+        const auto context = makeContext (16.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                  makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
+                                                  makeChord (8.0, 12.0, 5, { 0, 4, 7 }, "F"),
+                                                  makeChord (12.0, 16.0, 7, { 0, 4, 7 }, "G") });
+        double topSum = 0.0;
+        double totalSum = 0.0;
+        int moves = 0;
+        bool lowOk = true;
+
+        for (std::uint32_t seed : { 1u, 2u })
+        {
+            auto request = KeysGenerator::defaultsForStyle ("blockChords");
+            request.seed = seed;
+
+            const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+            std::vector<std::vector<int>> voicings;
+
+            for (int bar = 0; bar < 4; ++bar)
+            {
+                const auto barNotes = [&] ()
+                {
+                    std::vector<PlayerEvent> r;
+
+                    for (const auto& n : right)
+                        if (n.startBeats >= bar * 4.0 - 1.0e-6 && n.startBeats < bar * 4.0 + 4.0 - 1.0e-6)
+                            r.push_back (n);
+
+                    return r;
+                }();
+
+                double first = 1.0e9;
+
+                for (const auto& n : barNotes)
+                    first = std::min (first, n.startBeats);
+
+                voicings.push_back (sortedPitches (barNotes, first, 0.05));
+            }
+
+            for (const auto& v : voicings)
+                if (v.size() >= 2 && v[0] < 55 && v[1] - v[0] < 3)
+                    lowOk = false;
+
+            for (std::size_t i = 1; i < voicings.size(); ++i)
+            {
+                const auto& a = voicings[i - 1];
+                const auto& b = voicings[i];
+
+                if (a.empty() || b.empty())
+                    continue;
+
+                topSum += std::abs (b.back() - a.back());
+
+                double total = 0.0;
+
+                for (std::size_t k = 0; k < std::min (a.size(), b.size()); ++k)
+                    total += std::abs (b[k] - a[k]);
+
+                totalSum += total;
+                ++moves;
+            }
+        }
+
+        check ("Keys_VoiceLeadingMovesLittle: mean top voice move at most 3 semitones",
+               moves > 0 && topSum / moves <= 3.0);
+        check ("Keys_VoiceLeadingMovesLittle: mean total move at most 7 semitones",
+               moves > 0 && totalSum / moves <= 7.0);
+        check ("Keys_VoiceLeadingMovesLittle: no chord has its lowest two notes under 55 closer than 3 semitones",
+               lowOk);
+    }
+
+    // 3. Pushes voice the next chord.
+    {
+        const auto context = makeContext (8.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                 makeChord (4.0, 8.0, 7, { 0, 4, 7 }, "G") });
+        bool ok = true;
+
+        for (std::uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            auto request = KeysGenerator::defaultsForStyle ("popStabs");
+            request.complexity = 0.9;
+            request.seed = seed;
+
+            for (const auto& n : rightNotesOf (KeysGenerator::generate (request, context)))
+            {
+                if (n.startBeats > 3.5 && n.startBeats < 4.0 && n.endBeats() > 4.0)
+                {
+                    const int pc = ((n.pitch % 12) + 12) % 12;
+
+                    if (pc != 7 && pc != 11 && pc != 2)
+                        ok = false;
+                }
+            }
+        }
+
+        check ("Keys_PushesVoiceTheNextChord: pushed hits carry the G major chord", ok);
+    }
+
+    // 4. Pedal lifts at every chord change.
+    {
+        const auto context = makeContext (16.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                  makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
+                                                  makeChord (8.0, 12.0, 5, { 0, 4, 7 }, "F"),
+                                                  makeChord (12.0, 16.0, 7, { 0, 4, 7 }, "G") });
+        const auto request = KeysGenerator::defaultsForStyle ("balladPiano");
+        const auto events = KeysGenerator::generate (request, context);
+
+        std::vector<PlayerEvent> pedal;
+
+        for (const auto& e : events)
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 64)
+                pedal.push_back (e);
+
+        bool ok = ! pedal.empty() && pedal.back().value == 0;
+
+        for (double c : { 4.0, 8.0, 12.0 })
+        {
+            bool lifted = false;
+            bool pressed = false;
+
+            for (const auto& e : pedal)
+            {
+                if (e.value == 0 && e.startBeats >= c - 0.05 && e.startBeats <= c)
+                    lifted = true;
+
+                if (e.value == 127 && e.startBeats > c && e.startBeats <= c + 0.25)
+                    pressed = true;
+            }
+
+            ok = ok && lifted && pressed;
+        }
+
+        bool blockHasNoPedal = true;
+        const auto blockEvents = KeysGenerator::generate (KeysGenerator::defaultsForStyle ("blockChords"), context);
+
+        for (const auto& e : blockEvents)
+            if (e.kind == PlayerEvent::Kind::controller)
+                blockHasNoPedal = false;
+
+        check ("Keys_PedalLiftsAtEveryChordChange: balladPiano lifts and presses at each change", ok);
+        check ("Keys_PedalLiftsAtEveryChordChange: blockChords emits no CC64 by default", blockHasNoPedal);
+    }
+
+    // 5. Top voice leads and is louder.
+    {
+        const auto context = cMajorContext (16.0);
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.strum = 0.0;
+        request.humanize = 0.5;
+
+        int good = 0;
+        int total = 0;
+
+        for (std::uint32_t seed = 1; seed <= 10; ++seed)
+        {
+            request.seed = seed;
+
+            for (const auto& group : clusterHits (rightNotesOf (KeysGenerator::generate (request, context)), 0.1))
+            {
+                if (group.size() < 3)
+                    continue;
+
+                ++total;
+                std::size_t topIndex = 0;
+
+                for (std::size_t i = 1; i < group.size(); ++i)
+                    if (group[i].pitch > group[topIndex].pitch)
+                        topIndex = i;
+
+                const auto& top = group[topIndex];
+                double velocityOthers = 0.0;
+                double startOthers = 0.0;
+                int count = 0;
+
+                for (std::size_t i = 0; i < group.size(); ++i)
+                    if (i != topIndex)
+                    {
+                        velocityOthers += group[i].velocity;
+                        startOthers += group[i].startBeats;
+                        ++count;
+                    }
+
+                if (count > 0 && top.velocity > velocityOthers / count && top.startBeats <= startOthers / count)
+                    ++good;
+            }
+        }
+
+        check ("Keys_TopVoiceLeadsAndIsLouder: top note louder and no later on at least 80 percent of chords",
+               total > 0 && good * 10 >= total * 8);
+    }
+
+    // 6. Strum direction.
+    {
+        const auto context = cMajorContext (16.0);
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.humanize = 0.0;
+
+        for (double strum : { 1.0, -1.0 })
+        {
+            request.strum = strum;
+            request.seed = 5;
+            bool ok = true;
+            int checked = 0;
+
+            for (const auto& group : clusterHits (rightNotesOf (KeysGenerator::generate (request, context)), 0.1))
+            {
+                if (group.size() < 2)
+                    continue;
+
+                ++checked;
+                auto sorted = group;
+                std::sort (sorted.begin(), sorted.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
+                {
+                    return a.pitch < b.pitch;
+                });
+
+                for (std::size_t i = 1; i < sorted.size(); ++i)
+                {
+                    const bool increasing = sorted[i].startBeats > sorted[i - 1].startBeats;
+                    const bool decreasing = sorted[i].startBeats < sorted[i - 1].startBeats;
+
+                    if ((strum > 0.0 && ! increasing) || (strum < 0.0 && ! decreasing))
+                        ok = false;
+                }
+            }
+
+            check (strum > 0.0 ? "Keys_StrumRollsInTheRightDirection: positive strum rolls upward"
+                               : "Keys_StrumRollsInTheRightDirection: negative strum rolls downward",
+                   ok && checked > 0);
+        }
+    }
+
+    // 7. Rootless voicings when a bass plays.
+    {
+        auto context = makeContext (12.0, { makeChord (0.0, 4.0, 2, { 0, 3, 7, 10 }, "Dm7"),
+                                            makeChord (4.0, 8.0, 7, { 0, 4, 7, 10 }, "G7"),
+                                            makeChord (8.0, 12.0, 0, { 0, 4, 7, 11 }, "Cmaj7") });
+        context.bandHasBass = true;
+        context.normalise();
+
+        auto request = KeysGenerator::defaultsForStyle ("jazzComp");
+        request.seed = 11;
+        const auto events = KeysGenerator::generate (request, context);
+
+        bool noLeft = leftNotesOf (events).empty();
+        bool thirdSeventh = true;
+        int fourVoice = 0;
+        int omitRoot = 0;
+
+        for (const auto& c : context.chords)
+        {
+            const int third = (c.rootPc + c.third()) % 12;
+            const int seventh = (c.rootPc + c.seventh()) % 12;
+            std::vector<int> pcs;
+
+            for (const auto& n : rightNotesOf (events))
+                if (n.startBeats >= c.startBeat - 1.0e-6 && n.startBeats < c.endBeat - 1.0e-6)
+                    pcs.push_back (((n.pitch % 12) + 12) % 12);
+
+            if (std::find (pcs.begin(), pcs.end(), third) == pcs.end()
+                || std::find (pcs.begin(), pcs.end(), seventh) == pcs.end())
+                thirdSeventh = false;
+
+            const auto voicing = sortedPitches (rightNotesOf (events), c.startBeat, 0.05);
+
+            if (voicing.size() == 4)
+            {
+                ++fourVoice;
+
+                if (std::find_if (voicing.begin(), voicing.end(), [&] (int p)
+                                  { return ((p % 12) + 12) % 12 == c.rootPc; }) == voicing.end())
+                    ++omitRoot;
+            }
+        }
+
+        check ("Keys_RootlessWhenTheBandHasABass: no left hand notes", noLeft);
+        check ("Keys_RootlessWhenTheBandHasABass: every chord has its third and seventh", thirdSeventh);
+        check ("Keys_RootlessWhenTheBandHasABass: at least 70 percent of 4 voice chords omit the root",
+               fourVoice > 0 && omitRoot * 10 >= fourVoice * 7);
+    }
+
+    // 8. Hand toggles and order.
+    {
+        const auto context = makeContext (8.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                 makeChord (4.0, 8.0, 5, { 0, 4, 7 }, "F") });
+
+        auto onlyLeft = KeysGenerator::defaultsForStyle ("blockChords");
+        onlyLeft.rightHand = false;
+        const auto leftEvents = notesOf (KeysGenerator::generate (onlyLeft, context));
+        check ("Keys_HandsRespectTogglesAndOrder: rightHand off gives only left hand notes",
+               ! leftEvents.empty() && rightNotesOf (leftEvents).empty());
+
+        auto noLeft = KeysGenerator::defaultsForStyle ("blockChords");
+        noLeft.leftHand = false;
+        bool allHigh = true;
+
+        for (const auto& n : notesOf (KeysGenerator::generate (noLeft, context)))
+            if (n.pitch < 48)
+                allHigh = false;
+
+        check ("Keys_HandsRespectTogglesAndOrder: leftHand off gives no notes below 48", allHigh);
+
+        const auto both = notesOf (KeysGenerator::generate (KeysGenerator::defaultsForStyle ("blockChords"), context));
+        const auto right = rightNotesOf (both);
+        bool ordered = true;
+
+        for (const auto& l : leftNotesOf (both))
+            for (const auto& r : right)
+                if (r.startBeats <= l.startBeats + 1.0e-6 && r.endBeats() > l.startBeats + 1.0e-6
+                    && l.pitch >= r.pitch)
+                    ordered = false;
+
+        check ("Keys_HandsRespectTogglesAndOrder: every left hand note is below the right hand notes sounding",
+               ordered);
+    }
+
+    // 9. Complexity raises activity. Bar 3 is the turn cell, which the brief fixes for every complexity,
+    // so the check measures the tier bars only.
+    {
+        const auto context = cMajorContext (12.0);
+
+        for (const char* style : { "blockChords", "brokenChords" })
+        {
+            auto low = KeysGenerator::defaultsForStyle (style);
+            low.complexity = 0.1;
+            auto high = KeysGenerator::defaultsForStyle (style);
+            high.complexity = 0.9;
+
+            const auto lowCount = notesOf (KeysGenerator::generate (low, context)).size();
+            const auto highCount = notesOf (KeysGenerator::generate (high, context)).size();
+
+            check (juce::String ("Keys_ComplexityRaisesActivity: ") + style
+                       + " sparse at complexity 0.1",
+                   static_cast<double> (lowCount) * 1.8 <= static_cast<double> (highCount));
+        }
+    }
+
+    // 10. Extensions add colour.
+    {
+        const auto context = cMajorContext (8.0);
+
+        auto plain = KeysGenerator::defaultsForStyle ("rhodesGroove");
+        plain.extensions = 0.0;
+        plain.fills = 0.0;
+        bool onlyTriad = true;
+
+        for (const auto& n : notesOf (KeysGenerator::generate (plain, context)))
+        {
+            const int pc = ((n.pitch % 12) + 12) % 12;
+
+            if (pc != 0 && pc != 4 && pc != 7)
+                onlyTriad = false;
+        }
+
+        auto coloured = plain;
+        coloured.extensions = 1.0;
+        bool hasColour = false;
+
+        for (const auto& n : notesOf (KeysGenerator::generate (coloured, context)))
+        {
+            const int pc = ((n.pitch % 12) + 12) % 12;
+
+            if (pc == 2 || pc == 11)
+                hasColour = true;
+        }
+
+        check ("Keys_ExtensionsAddColour: extensions 0 keeps C E G", onlyTriad);
+        check ("Keys_ExtensionsAddColour: extensions 1 adds D or B", hasColour);
+    }
+
+    // 11. Pads tie common tones.
+    {
+        const auto context = makeContext (8.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                 makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am") });
+        auto request = KeysGenerator::defaultsForStyle ("synthPad");
+        request.seed = 3;
+        const auto notes = notesOf (KeysGenerator::generate (request, context));
+
+        bool sustained = false;
+        bool repeated = false;
+
+        for (const auto& n : notes)
+            if (n.startBeats < 4.0 && n.endBeats() > 4.05)
+                sustained = true;
+
+        for (const auto& n : notes)
+        {
+            if (std::abs (n.startBeats - 4.0) > 0.05)
+                continue;
+
+            for (const auto& other : notes)
+                if (other.pitch == n.pitch && other.startBeats < 3.95 && other.endBeats() > 4.0)
+                    repeated = true;
+        }
+
+        check ("Keys_PadsTieCommonTones: a note sounds across beat 4", sustained);
+        check ("Keys_PadsTieCommonTones: no new note at beat 4 repeats a sounding pitch", ! repeated);
+    }
+
+    // 12. Section energy lifts register and velocity.
+    {
+        const auto makeSection = [] (SectionRole role, double energy)
+        {
+            SectionSpan s;
+            s.name = BandContext::roleId (role);
+            s.role = role;
+            s.startBeat = 0.0;
+            s.endBeat = 16.0;
+            s.energy = energy;
+            return s;
+        };
+
+        auto verse = cMajorContext (16.0);
+        verse.sections = { makeSection (SectionRole::verse, 0.45) };
+        verse.normalise();
+
+        auto chorus = cMajorContext (16.0);
+        chorus.sections = { makeSection (SectionRole::chorus, 0.85) };
+        chorus.normalise();
+
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.intensity = 0.6;
+        request.seed = 9;
+
+        const auto verseNotes = rightNotesOf (KeysGenerator::generate (request, verse));
+        const auto chorusNotes = rightNotesOf (KeysGenerator::generate (request, chorus));
+
+        const auto meanOf = [] (const std::vector<PlayerEvent>& notes, bool pitch)
+        {
+            double sum = 0.0;
+
+            for (const auto& n : notes)
+                sum += pitch ? n.pitch : n.velocity;
+
+            return notes.empty() ? 0.0 : sum / static_cast<double> (notes.size());
+        };
+
+        check ("Keys_SectionEnergyLiftsRegisterAndVelocity: chorus register at least 1 semitone higher",
+               meanOf (chorusNotes, true) >= meanOf (verseNotes, true) + 1.0);
+        check ("Keys_SectionEnergyLiftsRegisterAndVelocity: chorus velocity at least 4 higher",
+               meanOf (chorusNotes, false) >= meanOf (verseNotes, false) + 4.0);
+    }
+
+    // 13. Preset round trip and style catalogue.
+    {
+        const auto request = KeysGenerator::defaultsForStyle ("rhodesGroove");
+        const auto value = KeysGenerator::requestToVar (request);
+        const auto back = KeysGenerator::requestFromVar (value);
+
+        check ("Keys_PresetRoundTripAndStyleCatalog: var round trip is exact",
+               juce::JSON::toString (KeysGenerator::requestToVar (back)) == juce::JSON::toString (value));
+
+        check ("Keys_PresetRoundTripAndStyleCatalog: unknown style normalises to blockChords",
+               KeysGenerator::requestFromVar (juce::var ("nonsense")).style == "blockChords");
+
+        const auto ids = KeysGenerator::styleIds();
+        const juce::StringArray names { "Block Chords", "Broken Chords", "Ballad Piano", "Pop Stabs",
+                                        "Rhodes Groove", "Gospel Soul", "Jazz Comping", "Synth Pad",
+                                        "Reggae Skank", "Funk Clav", "Latin Montuno" };
+        bool catalogue = ids.size() == 11;
+
+        for (int i = 0; i < ids.size() && catalogue; ++i)
+        {
+            const auto id = ids[i];
+            const int gm = KeysGenerator::gmProgramForStyle (id);
+            const auto description = KeysGenerator::styleDescription (id);
+
+            if (KeysGenerator::styleDisplayName (id) != names[i]
+                || description.isEmpty() || description.length() >= 90
+                || (gm != 0 && gm != 4 && gm != 7 && gm != 16 && gm != 89))
+                catalogue = false;
+
+            if (notesOf (KeysGenerator::generate (KeysGenerator::defaultsForStyle (id), cMajorContext (16.0))).empty())
+                catalogue = false;
+        }
+
+        check ("Keys_PresetRoundTripAndStyleCatalog: 11 styles with names, descriptions, GM programs and notes",
+               catalogue);
+    }
+
+    // 14. Every style over C, Am, F, G7 with seeds 1 to 4: no pitch twice within 5 ms, and every left hand
+    // pair keeps at least 3 semitones, and at least 7 when its lower note is below 52.
+    {
+        const auto context = makeContext (16.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                  makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
+                                                  makeChord (8.0, 12.0, 5, { 0, 4, 7 }, "F"),
+                                                  makeChord (12.0, 16.0, 7, { 0, 4, 7, 10 }, "G7") });
+        const double window = players::msToBeats (5.0, context.pocket.bpm);
+        const auto ids = KeysGenerator::styleIds();
+        bool noDuplicates = true;
+        bool pairsOk = true;
+
+        for (int s = 0; s < ids.size(); ++s)
+            for (std::uint32_t seed = 1; seed <= 4; ++seed)
+            {
+                auto request = KeysGenerator::defaultsForStyle (ids[s]);
+                request.seed = seed;
+                const auto notes = notesOf (KeysGenerator::generate (request, context));
+
+                for (std::size_t i = 0; i < notes.size(); ++i)
+                    for (std::size_t j = i + 1; j < notes.size(); ++j)
+                        if (notes[i].pitch == notes[j].pitch && std::abs (notes[i].startBeats - notes[j].startBeats) <= window)
+                            noDuplicates = false;
+
+                const auto left = leftNotesOf (notes);
+
+                for (std::size_t i = 0; i < left.size(); ++i)
+                    for (std::size_t j = i + 1; j < left.size(); ++j)
+                        if (std::abs (left[i].startBeats - left[j].startBeats) <= window)
+                        {
+                            const int lo = std::min (left[i].pitch, left[j].pitch);
+                            const int hi = std::max (left[i].pitch, left[j].pitch);
+
+                            if (hi - lo < 3 || (lo < 52 && hi - lo < 7))
+                                pairsOk = false;
+                        }
+            }
+
+        check ("Keys_NoPitchTwiceWithin5ms: no onset holds the same pitch twice in any style", noDuplicates);
+        check ("Keys_LeftHandPairsObeyIntervalRules: every left hand pair keeps the interval rules", pairsOk);
+    }
+}
+
+} // namespace kantus::tests

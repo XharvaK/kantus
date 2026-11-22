@@ -220,6 +220,8 @@ target_sources(Kantus
         src/engine/RegionController.cpp
         src/engine/PlayerController.h
         src/engine/PlayerController.cpp
+        src/engine/SessionPlayerPatch.h
+        src/engine/SessionPlayerPatch.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
         src/engine/BuiltInPluginPresets.h
@@ -330,6 +332,8 @@ target_sources(Kantus
         src/tests/W0SelfTests.cpp
         src/tests/SoundFontSelfTests.h
         src/tests/SoundFontSelfTests.cpp
+        src/tests/InstrumentSoundSelfTests.h
+        src/tests/InstrumentSoundSelfTests.cpp
         src/tests/RecordArrangeSelfTests.h
         src/tests/RecordArrangeSelfTests.cpp
         src/tests/RegionSelfTests.h
@@ -346,8 +350,32 @@ target_sources(Kantus
         src/engine/DrumMachineKitController.cpp
         src/engine/DrummerGenerator.h
         src/engine/DrummerGenerator.cpp
+        src/engine/BandContext.h
+        src/engine/BandContext.cpp
+        src/engine/BandContextBuilder.h
+        src/engine/BandContextBuilder.cpp
+        src/engine/BassGenerator.h
+        src/engine/BassGenerator.cpp
+        src/engine/KeysGenerator.h
+        src/engine/KeysGenerator.cpp
+        src/engine/GrooveLibrary.h
+        src/engine/GrooveLibrary.cpp
+        src/engine/DrumGrooveEngine.h
+        src/engine/DrumGrooveEngine.cpp
         src/tests/DrummerSelfTests.h
         src/tests/DrummerSelfTests.cpp
+        src/tests/DrummerV2aSelfTests.h
+        src/tests/DrummerV2aSelfTests.cpp
+        src/tests/DrumGrooveEngineSelfTests.h
+        src/tests/DrumGrooveEngineSelfTests.cpp
+        src/tests/GrooveLibrarySelfTests.h
+        src/tests/GrooveLibrarySelfTests.cpp
+        src/tests/BassGeneratorSelfTests.h
+        src/tests/BassGeneratorSelfTests.cpp
+        src/tests/KeysGeneratorSelfTests.h
+        src/tests/KeysGeneratorSelfTests.cpp
+        src/tests/PlayerCommandSelfTests.h
+        src/tests/PlayerCommandSelfTests.cpp
         src/tests/StemSelfTests.h
         src/tests/StemSelfTests.cpp
         src/tests/QuickSamplerSelfTests.h
@@ -527,3 +555,13 @@ endif()
 if(NOT WIN32)
     target_link_libraries(Kantus PRIVATE atomic)
 endif()
+
+# The Drummer's human groove library (Magenta Groove MIDI, CC BY 4.0) ships next to the app,
+# where GrooveLibrary::locateLibraryFile looks first.
+add_custom_command(TARGET Kantus POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Kantus>/resources/drummer"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/groove_library.bin"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/ATTRIBUTION.md"
+            "$<TARGET_FILE_DIR:Kantus>/resources/drummer/"
+    VERBATIM)

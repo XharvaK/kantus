@@ -1,0 +1,105 @@
+#pragma once
+
+#include "engine/BandContext.h"
+
+#include <juce_core/juce_core.h>
+
+#include <vector>
+
+namespace kantus {
+
+/**
+    The recipe for one Bass Player region. Ranges are clamped, never asserted.
+
+    Complexity is rhythm (how busy and syncopated the line is). Melody is pitch
+    vocabulary (root only up to chord tones, passing and approach notes). Logic
+    keeps those two apart (Complexity on the XY pad, Melody in its own menu), so
+    Kantus does too; they interact only gently (very high complexity unlocks
+    passing notes a little earlier).
+
+    MIDI notes are raw integers. 28 is the low E of a four string bass (E1 when
+    C4 is 60), 23 is the low B of a five string bass.
+*/
+struct BassRequest
+{
+    juce::String style = "rockFinger";
+    int bars = 4;
+    double complexity = 0.5;      // rhythm density and syncopation
+    double intensity = 0.5;       // effort: velocity, attack, octave and drive
+    double dynamics = 0.5;        // accent spread
+    double melody = 0.5;          // 0 root only, 0.35 root five octave, 0.6 chord tones, 0.8 passing, 1 riff
+    double octaves = 0.3;         // octave jump probability
+    double phrasing = 0.6;        // note length, 0 staccato .. 1 legato
+    int lowestNote = 28;          // 23..36
+    int highestNote = 55;         // 43..64
+    double slides = 0.3;          // pitch bend slide probability
+    double ghostsAndMutes = 0.3;  // dead notes and muted ghosts
+    double fills = 0.4;           // turnarounds at phrase ends
+    double fillComplexity = 0.5;
+    bool followChords = true;     // false plays the key tonic everywhere
+    double followStrength = 0.75; // how hard the line locks to followed kicks
+    double feel = 0.0;            // -1..1, added to the band feel
+    double humanize = 0.5;        // 0..1, 0.5 is a good player
+    juce::uint32 seed = 1;
+    bool emitKeyswitches = false; // only for keyswitched bass instruments (MIDI 12..21)
+    int channel = 1;
+};
+
+/**
+    Pure, deterministic Bass Player.
+
+    How it plays (the short version, see the .cpp for the long one):
+
+    1. Form. The line is built in four bar phrases: bar 1 states the groove,
+       bars 2 and 3 repeat it with small seeded ornaments, bar 4 turns around
+       into the next phrase (or fills when Fills asks for it). Bars 5 to 8 reuse
+       the groove with a second variant so an eight bar phrase reads A A A' B.
+       A player who repeats with intent sounds human; random per bar does not.
+
+    2. Groove cells. Each style owns one bar rhythm cells in three complexity
+       tiers. A cell step names a role, not a pitch: anchor, octave, fifth, third,
+       seventh, approach, passing, dead note, next chord anticipation.
+
+    3. Harmony. Roles resolve against the chord at the note, with the slash bass
+       as anchor. A note that starts within half a beat before a chord change and
+       rings into it is heard against the next chord (anticipation). Anchor
+       registers are chosen first for every chord span, minimising leaps inside
+       [lowestNote, highestNote], so fills never change later bars.
+
+    4. Band lock. With followed drum kicks (BandContext::followRhythm) the line
+       snaps nearby notes onto strong kicks and takes the kick's own timing,
+       adds anchors on strong kicks it would have missed, never re-triggers on
+       kick doubles closer than 160 ms (rebound rule), and in funk and soul ends
+       notes just before snare backbeats so the snare speaks.
+
+    5. Performance. Velocity follows the metric hierarchy, intensity and section
+       energy; timing follows the band pocket (swing warp, shared drift or the
+       drummer's own pocket, feel) plus a small style offset. A final pass keeps
+       the line strictly monophonic (12 ms gaps) except deliberate legato pairs,
+       and every pitch bend slide returns to centre.
+*/
+class BassGenerator
+{
+public:
+    static std::vector<PlayerEvent> generate (const BassRequest& request, const BandContext& context);
+
+    /** Style ids in display order, with display names and one line descriptions. */
+    static juce::StringArray styleIds();
+    static juce::String styleDisplayName (const juce::String& styleId);
+    static juce::String styleDescription (const juce::String& styleId);
+
+    /** Recommended starting recipe for a style (what choosing the style in the UI loads). */
+    static BassRequest defaultsForStyle (const juce::String& styleId);
+
+    /** General MIDI program (0 based) that suits a style on a GM SoundFont:
+        32 acoustic, 33 finger, 34 pick, 36 slap, 38 synth. */
+    static int gmProgramForStyle (const juce::String& styleId);
+
+    static juce::var requestToVar (const BassRequest& request);
+    static BassRequest requestFromVar (const juce::var& value);
+
+    /** Clamps every field into range and lowercases nothing (style ids are camelCase). */
+    static BassRequest normalised (const BassRequest& request);
+};
+
+} // namespace kantus

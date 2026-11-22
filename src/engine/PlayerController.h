@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/BandContext.h"
 #include "engine/DrummerGenerator.h"
 
 #include <juce_core/juce_core.h>
@@ -9,12 +10,33 @@ namespace kantus {
 
 namespace te = tracktion;
 
-/** Region backed drum player. Notes are baked into an ordinary MIDI clip, so the
-    piano roll, undo, copy and agents all see real notes. The PLAYER child stores
-    the recipe so the region can regenerate after a parameter change.
+/**
+    Region backed Session Players: Drummer, Bass and Keys.
+
+    Notes are baked into an ordinary MIDI clip, so the piano roll, undo, copy and
+    agents all see real notes. A PLAYER child of the clip state stores the recipe
+    (a flat property bag: the player's request plus the common band keys below),
+    so the region regenerates after a parameter, chord or drummer change.
+
+    Common recipe keys (every type):
+        type             drummer, bass or keys
+        generatorVersion 2 for regions written by this version
+        bars, seed, feel, humanize
+        swing, swingSixteenths   the region's swing; followers inherit the followed Drummer's swing
+        swingLock        keep this region's own swing even when following
+        fillLock         keep the fill settings when the style changes
+        followTrackId    "" no follow track, "auto" the first Drummer track, or a track id
+        followChords     follow the Chord track (or the region chords)
+        chordSource      global (Chord track) or region (REGION_CHORDS child of PLAYER)
+        presetId         the preset the settings came from, informational
+
+    Every write runs inside one undo transaction through undo::beginTransaction,
+    so batch.apply can fold it into the batch's single step.
 */
 class PlayerController final {
 public:
+    //==============================================================================
+    // Legacy Drummer API, kept for the Drummer editor, the menu commands and old projects.
     struct Settings {
         DrummerRequest request;
         int bars = 4;
@@ -26,8 +48,6 @@ public:
 
     PlayerController() = delete;
 
-    static bool isPlayerRegion(const te::MidiClip& clip);
-    static juce::String playerType(const te::MidiClip& clip);
     static Settings getSettings(const te::MidiClip& clip);
     static juce::var settingsToVar(const Settings&);
     static Settings settingsFromVar(const juce::var&);
@@ -41,17 +61,94 @@ public:
                                              te::AudioTrack& track,
                                              const Settings& settings);
 
+    /** Sets one recipe key on any player type and regenerates (one undo step). */
+    static bool setParameter(te::MidiClip& clip, const juce::String& name, const juce::var& value);
+
+    //==============================================================================
+    // Generic Session Player API.
+
+    /** True for any Session Player region (drummer, bass, keys). */
+    static bool isPlayerRegion(const te::MidiClip& clip);
+    static bool isDrummerRegion(const te::MidiClip& clip);
+    static juce::String playerType(const te::MidiClip& clip);
+    static juce::StringArray playerTypes();
+    static bool isKnownType(const juce::String& type);
+
+    /** The whole recipe as a var object: the player's request keys plus the common keys. */
+    static juce::var getRecipe(const te::MidiClip& clip);
+
+    /** Every key setParams accepts for a type, with its kind, range and default. */
+    static juce::var describeParams(const juce::String& type);
+    static juce::var describeStyles(const juce::String& type);
+
+    struct InsertOptions {
+        juce::String type = "drummer";
+        double startBeat = 0.0;
+        int bars = 4;
+        juce::var params;            // any recipe keys; missing keys come from the style defaults
+        juce::String name;           // clip name, defaults to the player's display name
+        juce::String label;          // undo label, defaults to "Insert <Player> Region"
+        bool beginTransaction = true;
+    };
+
+    /** Creates a region on a MIDI track and fills it. Unknown keys fail before anything changes. */
+    static te::MidiClip* insertRegion(te::AudioTrack& track, const InsertOptions& options,
+                                      juce::String* error = nullptr);
+
+    /** One region per arrangement marker, sized to the marker in bars of the meter at its start. */
+    static int insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& track, const juce::String& type,
+                                      const juce::var& params, juce::Array<te::MidiClip*>* created = nullptr,
+                                      juce::String* error = nullptr);
+
+    /** Merges keys into the recipe and regenerates the region and the regions that follow it.
+        A style change resets the style dependent keys to the new style's defaults unless the
+        params carry keepSettingsOnStyleChange true. Unknown keys fail before anything changes. */
+    static bool setParams(te::MidiClip& clip, const juce::var& params, juce::String* error = nullptr,
+                          const juce::String& label = {});
+
     static bool regenerate(te::MidiClip& clip,
-                           const juce::String& label = "Regenerate Drummer",
+                           const juce::String& label = "Regenerate Session Player",
                            bool beginTransaction = true);
 
-    static bool setParameter(te::MidiClip& clip, const juce::String& name, const juce::var& value);
+    /** Regenerates the player regions that follow `changedTrack` and overlap [startBeat, endBeat),
+        then the regions that follow those, in band order (drummer, bass, keys). No transaction of
+        its own: call it inside the caller's. Returns how many regions changed. */
+    static int regenerateFollowers(te::Edit& edit, const te::Track& changedTrack,
+                                   double startBeat, double endBeat);
+
+    /** After a Chord track or marker edit: regenerates every chord following region (and its
+        followers) overlapping [startBeat, endBeat). Opens its own transaction when asked. */
+    static int regenerateChordFollowers(te::Edit& edit, double startBeat, double endBeat,
+                                        const juce::String& label = {}, bool beginTransaction = false);
+
+    /** Region chords: an array of { symbol, startBeat, lengthBeats } with starts relative to the
+        region. A non empty array also sets chordSource to region; an empty one clears them and
+        sets chordSource to global. Regenerates. */
+    static bool setRegionChords(te::MidiClip& clip, const juce::var& chords, juce::String* error = nullptr);
+    static juce::var getRegionChords(const te::MidiClip& clip);
 
     /** Removes the PLAYER block and keeps every baked note. */
     static bool convertToMidi(te::MidiClip& clip);
 
+    /** The band context the region was (or would be) generated against. */
+    static BandContext contextFor(const te::MidiClip& clip);
+
+    /** The track id the region follows after resolving "auto", or an invalid id. */
+    static te::EditItemID resolvedFollowTrack(const te::MidiClip& clip);
+
+    /** A compact musical digest of the baked region for agents: counts, ranges, follow
+        alignment, chord tone share, ghosts, slides, pedal and the band context summary. */
+    static juce::var inspect(const te::MidiClip& clip);
+
+    /** The default swing for a style at a tempo: jazz family styles swing harder at slow
+        tempos and flatten towards even eighths at fast ones (Friberg and Sundstrom 2002). */
+    static double defaultSwingFor(const juce::String& type, const juce::String& style, double bpm);
+
     static juce::var describeCommands();
     static juce::var toJson(const te::MidiClip& clip);
+
+    static const juce::Identifier& playerNode();
+    static constexpr int generatorVersion = 2;
 };
 
 } // namespace kantus

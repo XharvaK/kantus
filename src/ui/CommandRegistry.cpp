@@ -394,6 +394,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add an aux channel strip that receives a new bus."));
     add(makeCommand("kantus.player.insertDrummer", "Insert Drummer Region", "Track",
                     "Insert a four bar Drummer region at the playhead."));
+    add(makeCommand("kantus.player.insertBass", "Insert Bass Player Region", "Track",
+                    "Insert a four bar Bass Player region at the playhead."));
+    add(makeCommand("kantus.player.insertKeys", "Insert Keyboard Player Region", "Track",
+                    "Insert a four bar Keyboard Player region at the playhead."));
+    add(makeCommand("kantus.player.jam", "Jam (Drums, Bass, Keys)", "Track",
+                    "Add a drummer, bass and keyboard player for eight bars at the playhead."));
     add(makeCommand("kantus.player.insertDrummerPerMarker", "Drummer at Markers", "Track",
                     "Insert one Drummer region per marker on the selected MIDI track."));
     add(makeCommand("kantus.player.regenerate", "Regenerate Drummer", "Track",
