@@ -275,6 +275,46 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
                bothRestored && ! undoManager.canUndo());
     }
 
+    // 8. Audit32 7.10: at the 1440 window size the palette is 560 px wide, and a short label
+    // leaves the description column the rest of the row so the whole description fits.
+    {
+        commands::CommandRegistry registry;
+
+        for (auto spec : commands::makeCoreCommandCatalog())
+        {
+            if (spec.execute == nullptr)
+                spec.execute = [] {};
+
+            registry.add(std::move(spec));
+        }
+
+        CommandPaletteOverlay palette(session, registry);
+        palette.setSize(kPaletteWidth, kPaletteHeight);
+        palette.open();
+        palette.setQueryForTest({});
+
+        int bounceIndex = -1;
+        int newProjectIndex = -1;
+        const auto items = palette.filteredItems();
+
+        for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+            if (items[static_cast<std::size_t>(i)].id == "kantus.file.exportWav")
+                bounceIndex = i;
+            if (items[static_cast<std::size_t>(i)].id == "kantus.file.newProject")
+                newProjectIndex = i;
+        }
+
+        const bool descriptionPresent = bounceIndex >= 0
+                                        && items[static_cast<std::size_t>(bounceIndex)].detail
+                                               .contains("Bounce the project");
+        const bool fits = descriptionPresent && newProjectIndex >= 0
+                          && palette.detailTextFitsForTest(bounceIndex)
+                          && palette.detailTextFitsForTest(newProjectIndex);
+        palette.close();
+
+        report("Audit32 7.10 palette descriptions are whole at the 1440 window size", fits);
+    }
+
     return failures;
 }
 

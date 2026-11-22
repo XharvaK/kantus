@@ -40,19 +40,24 @@ struct PaletteRowAreas {
     juce::Rectangle<int> detail;
 };
 
-/** Width of the label column. Available rows split the row in thirds. An unavailable row gives the
+/** Width of the label column. An available row gives the label the width its text needs, up to
+    three fifths of the row, so the description column takes the rest. An unavailable row gives the
     label whatever its reason and shortcut do not need, so the reason stays whole and the name is cut. */
 int paletteLabelWidth(int rowWidth,
                       bool available,
+                      const juce::String& labelText,
+                      const juce::Font& labelFont,
                       const juce::String& detailText,
                       const juce::Font& detailFont,
                       const juce::String& shortcut,
                       const juce::Font& shortcutFont)
 {
-    if (available)
-        return rowWidth * 2 / 3;
-
     const int gap = static_cast<int>(norma::core::space::s8);
+
+    if (available)
+        return juce::jmin(rowWidth * 3 / 5,
+                          juce::GlyphArrangement::getStringWidthInt(labelFont, labelText) + 2 * gap);
+
     const int shortcutWidth = shortcut.isEmpty()
                                   ? 0
                                   : juce::GlyphArrangement::getStringWidthInt(shortcutFont, shortcut) + gap;
@@ -64,18 +69,21 @@ int paletteLabelWidth(int rowWidth,
 
 PaletteRowAreas splitPaletteRow(juce::Rectangle<int> row,
                                 bool available,
+                                const juce::String& labelText,
+                                const juce::Font& labelFont,
                                 const juce::String& detailText,
                                 const juce::String& shortcut,
                                 const juce::Font& detailFont,
                                 const juce::Font& shortcutFont)
 {
     const int gap = static_cast<int>(norma::core::space::s8);
-    const int labelWidth = paletteLabelWidth(row.getWidth(), available, detailText, detailFont,
-                                             shortcut, shortcutFont);
+    const int labelWidth = paletteLabelWidth(row.getWidth(), available, labelText, labelFont,
+                                             detailText, detailFont, shortcut, shortcutFont);
 
     PaletteRowAreas areas;
     areas.label = row.removeFromLeft(labelWidth).reduced(gap, 0);
-    areas.detail = row.reduced(gap, 0);
+    areas.detail = row;
+    areas.detail.removeFromRight(gap);
 
     if (shortcut.isNotEmpty())
     {
@@ -590,13 +598,15 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
         }
 
         const auto detailText = available ? item.detail : juce::String(kUnavailableDetail);
+        const auto labelFont = laf.makeFont(norma::core::text::strong);
         const auto detailFont = laf.makeFont(norma::core::text::meta);
         const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
-        const auto areas = splitPaletteRow(row, available, detailText, item.shortcut, detailFont, shortcutFont);
+        const auto areas = splitPaletteRow(row, available, item.label, labelFont, detailText,
+                                           item.shortcut, detailFont, shortcutFont);
 
         graphics.setColour(colour(! available ? theme.text_disabled
                                               : (selected ? theme.accent_text : theme.text_primary)));
-        graphics.setFont(laf.makeFont(norma::core::text::strong));
+        graphics.setFont(labelFont);
         graphics.drawText(item.label, areas.label, juce::Justification::centredLeft, true);
 
         const auto metaColour = colour(available ? theme.text_tertiary : theme.text_disabled);
@@ -654,9 +664,11 @@ bool CommandPaletteOverlay::detailTextFitsForTest(int index) const
     const auto row = juce::Rectangle<int>(rows.getX(), rows.getY(), rows.getWidth(),
                                           static_cast<int>(norma::core::size::row));
     const auto detailText = available ? item.detail : juce::String(kUnavailableDetail);
+    const auto labelFont = laf.makeFont(norma::core::text::strong);
     const auto detailFont = laf.makeFont(norma::core::text::meta);
     const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
-    const auto areas = splitPaletteRow(row, available, detailText, item.shortcut, detailFont, shortcutFont);
+    const auto areas = splitPaletteRow(row, available, item.label, labelFont, detailText,
+                                       item.shortcut, detailFont, shortcutFont);
 
     return ! text_fit::isCut(detailText, detailFont, static_cast<float>(areas.detail.getWidth()));
 }

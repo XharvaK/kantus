@@ -386,7 +386,7 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     // Track
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
                     "Add an audio track to the project."));
-    add(makeCommand("kantus.track.newMidi", "New MIDI Track", "Track",
+    add(makeCommand("kantus.track.newMidi", "New Software Instrument Track", "Track",
                     "Add a MIDI instrument track to the project."));
     add(makeCommand("kantus.track.newQuickSampler", "New Quick Sampler Track", "Track",
                     "Add a MIDI track with the built-in Quick Sampler."));
@@ -487,13 +487,13 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the Autopunch in and out beats. Arguments: startBeat, endBeat."));
     add(makeCommand("kantus.punch.setEnabled", "Set Autopunch Enabled", "Record",
                     "Enable or disable Autopunch explicitly. Arguments: enabled."));
-    add(makeCommand("kantus.punch.setAllowQuickPunchIn", "Allow Quick Autopunch", "Record",
+    add(makeCommand("kantus.punch.setAllowQuickPunchIn", "Allow Quick Punch-In", "Record",
                     "Record on the fly during playback and keep the rolling pre-roll."));
     add(makeCommand("kantus.punch.setLocatorsBySelection", "Set Autopunch Locators by Selection",
                     "Record", "Set the Autopunch range from the selected regions or marquee."));
     add(makeCommand("kantus.transport.toggleMetronome", "Metronome", "Record",
                     "Enable or disable the metronome click.", { key('K') }));
-    add(makeCommand("kantus.transport.toggleMetronomeEmphasis", "Metronome Emphasise Bars", "Record",
+    add(makeCommand("kantus.transport.toggleMetronomeEmphasis", "Metronome Emphasize Bars", "Record",
                     "Emphasise the first beat of each bar in the click."));
     add(makeCommand("kantus.transport.toggleMetronomeRecordingOnly", "Metronome Only While Recording", "Record",
                     "Play the click only while recording."));
@@ -559,7 +559,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.togglePianoRoll", "Piano Roll", "View",
                     "Show or hide the docked Piano Roll.", { key('E') }));
     add(makeCommand("kantus.view.toggleLists", "List Editors", "View",
-                    "Show or hide the List Editors pane with Event, Marker, Tempo and Signature lists."));
+                    "Show or hide the List Editors pane with Event, Marker, Tempo and Signature lists.",
+                    { key('D') }));
     add(makeCommand("kantus.view.customizeControlBar", "Customize Control Bar and Display...", "View",
                     "Choose the control bar buttons and the LCD display mode."));
     add(makeCommand("kantus.view.automation", "Automation Lanes", "View",

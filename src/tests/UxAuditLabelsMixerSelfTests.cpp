@@ -7,6 +7,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "ui/CommandRegistry.h"
 #include "ui/ListEditorModel.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ChannelStripComponent.h"
@@ -311,6 +312,26 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
             }
         }
         report("UX audit labels mixer: piano roll and list editor strings contain no clip", ok);
+    }
+
+    // 11. Audit32 7.10: the Logic wording keeps every command id, and List Editors shows D.
+    {
+        commands::CommandRegistry registry;
+        for (auto spec : commands::makeCoreCommandCatalog())
+            registry.add(std::move(spec));
+
+        const bool quickPunch = registry.displayLabel("kantus.punch.setAllowQuickPunchIn")
+                                == "Allow Quick Punch-In";
+        const bool emphasize = registry.displayLabel("kantus.transport.toggleMetronomeEmphasis")
+                               == "Metronome Emphasize Bars";
+        const bool instrumentTrack = registry.displayLabel("kantus.track.newMidi")
+                                     == "New Software Instrument Track";
+        report("Audit32 7.10 the Logic labels keep their command ids",
+               quickPunch && emphasize && instrumentTrack);
+
+        report("Audit32 7.10 List Editors shows the D shortcut",
+               registry.displayLabel("kantus.view.toggleLists") == "List Editors"
+                   && registry.shortcutText("kantus.view.toggleLists") == "D");
     }
 
     return failures;
