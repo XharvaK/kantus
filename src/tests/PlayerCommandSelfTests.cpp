@@ -8,6 +8,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <set>
@@ -570,6 +571,64 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
               defaultsOk
                   && vget(vget(bass, "recipe"), "followTrackId").toString() == "auto"
                   && numberOf(vget(vget(keys, "recipe"), "swing")) > 0.0);
+    }
+
+    // Audit32 3.7: generated regions never overlap the next note of the same pitch. Drummer
+    // ride and crash lengths and ballad Keys sustains used to ring into the next hit.
+    {
+        const auto drummerTrack = createMidiTrack(service, "Players Audit32 Overlaps Drummer");
+        const auto drummer = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", drummerTrack }, { "bar", 391 },
+                                                        { "bars", 4 }, { "style", "rock" }, { "seed", 7 },
+                                                        { "params", objectOf({ { "engine", "rules" } }) } }));
+        auto* drummerClip = midiClipById(edit, vget(drummer.readback, "clipId").toString());
+
+        const auto keysTrack = createMidiTrack(service, "Players Audit32 Overlaps Keys");
+        const auto keys = insertPlayerRegion(service, "keys", keysTrack, 395, 4,
+                                             objectOf({ { "style", "balladPiano" }, { "seed", 4 },
+                                                        { "humanize", 1.0 } }));
+        auto* keysClip = midiClipById(edit, vget(keys, "clipId").toString());
+
+        auto overlapCount = [](te::MidiClip* clip)
+        {
+            if (clip == nullptr)
+                return -1;
+
+            std::vector<te::MidiNote*> notes;
+
+            for (auto* note : clip->getSequence().getNotes())
+                notes.push_back(note);
+
+            std::stable_sort(notes.begin(), notes.end(),
+                             [](const te::MidiNote* a, const te::MidiNote* b)
+                             {
+                                 if (a->getNoteNumber() != b->getNoteNumber())
+                                     return a->getNoteNumber() < b->getNoteNumber();
+                                 return a->getStartBeat().inBeats() < b->getStartBeat().inBeats();
+                             });
+
+            int overlaps = 0;
+
+            for (std::size_t i = 1; i < notes.size(); ++i)
+            {
+                if (notes[i]->getNoteNumber() != notes[i - 1]->getNoteNumber())
+                    continue;
+
+                const double previousEnd = notes[i - 1]->getStartBeat().inBeats()
+                                         + notes[i - 1]->getLengthBeats().inBeats();
+
+                if (notes[i]->getStartBeat().inBeats() < previousEnd - 1.0e-6)
+                    ++overlaps;
+            }
+
+            return overlaps;
+        };
+
+        check("Audit32 3.7 generated drummer and ballad keys regions have no same pitch overlaps",
+              drummerClip != nullptr && keysClip != nullptr
+                  && drummerClip->getSequence().getNumNotes() > 0
+                  && keysClip->getSequence().getNumNotes() > 0
+                  && overlapCount(drummerClip) == 0 && overlapCount(keysClip) == 0);
     }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls

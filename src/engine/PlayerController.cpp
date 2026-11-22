@@ -457,7 +457,59 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce:
                          ? PlayerController::drumMapFor(clip)
                          : DrumMap::byId(getKey(recipe, "drumMap", "gm").toString());
 
-    for (const auto& e : events) {
+    // A note must not ring into the next note of the same pitch: a sustained Keys or external
+    // VST3 voice cuts early when it does. This runs where the notes are built, on the message
+    // thread, and trims each note to 0.01 beats before the next same-pitch start (0.03 minimum).
+    std::vector<double> noteLengths(events.size(), 0.01);
+    {
+        struct SamePitchNote {
+            std::size_t index;
+            int pitch;
+            double start;
+            double length;
+        };
+
+        std::vector<SamePitchNote> samePitch;
+
+        for (std::size_t i = 0; i < events.size(); ++i) {
+            const auto& e = events[i];
+            if (e.kind != PlayerEvent::Kind::note && e.kind != PlayerEvent::Kind::keyswitch)
+                continue;
+
+            int pitch = e.pitch;
+            if (drums && e.kind == PlayerEvent::Kind::note) {
+                pitch = kitNoteFor(kit, gm.pieceFor(e.pitch), e.pitch);
+                if (pitch < 0)
+                    continue;
+            }
+
+            const auto length = juce::jmax(0.01, e.lengthBeats);
+            noteLengths[i] = length;
+            samePitch.push_back({ i, juce::jlimit(0, 127, pitch),
+                                  juce::jmax(0.0, e.startBeats), length });
+        }
+
+        std::stable_sort(samePitch.begin(), samePitch.end(),
+                         [](const SamePitchNote& a, const SamePitchNote& b) {
+                             if (a.pitch != b.pitch)
+                                 return a.pitch < b.pitch;
+                             return a.start < b.start;
+                         });
+
+        for (std::size_t i = 0; i + 1 < samePitch.size(); ++i) {
+            auto& note = samePitch[i];
+            if (note.pitch != samePitch[i + 1].pitch)
+                continue;
+
+            const double maxEnd = samePitch[i + 1].start - 0.01;
+            const double end = juce::jmax(note.start + 0.03,
+                                          juce::jmin(note.start + note.length, maxEnd));
+            noteLengths[note.index] = end - note.start;
+        }
+    }
+
+    for (std::size_t eventIndex = 0; eventIndex < events.size(); ++eventIndex) {
+        const auto& e = events[eventIndex];
         const auto start = te::BeatPosition::fromBeats(juce::jmax(0.0, e.startBeats));
 
         switch (e.kind) {
@@ -474,7 +526,7 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce:
                 velocity = kit.velocityCurve().map(velocity);
             }
             sequence.addNote(juce::jlimit(0, 127, pitch), start,
-                             te::BeatDuration::fromBeats(juce::jmax(0.01, e.lengthBeats)),
+                             te::BeatDuration::fromBeats(noteLengths[eventIndex]),
                              juce::jlimit(1, 127, velocity), 0, um);
             ++stats.notes;
             break;
