@@ -1,4 +1,5 @@
 #include "engine/StemSeparation.h"
+#include "engine/RenderThreading.h"
 
 #include <juce_events/juce_events.h>
 
@@ -1070,7 +1071,14 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
         return false;
     }
 
-    const te::Edit::ScopedRenderStatus scopedRender (edit, true);
+    // Stem sources can be rendered from a worker, so the render status is taken on the message thread.
+    const MessageThreadRenderStatus scopedRender (edit);
+    if (!scopedRender.isHeld())
+    {
+        if (error != nullptr)
+            *error = "Render cancelled";
+        return false;
+    }
 
     te::Renderer::Parameters params (edit);
     params.destFile = destination;
@@ -1086,17 +1094,32 @@ bool StemSeparationClient::renderSourceToWav (te::Edit& edit,
     params.checkNodesForAudio = false;
 
     destination.deleteFile();
-    te::Renderer::RenderTask task ("Kantus stem source render", params, nullptr, nullptr);
 
-    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
+    juce::String taskError;
+    try
     {
+        te::Renderer::RenderTask task ("Kantus stem source render", params, nullptr, nullptr);
+
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
+        {
+        }
+
+        taskError = task.errorMessage;
+    }
+    catch (const std::exception&)
+    {
+        // The message thread could not be reached because this worker is being asked to exit.
+        if (error != nullptr)
+            *error = "Render cancelled";
+        destination.deleteFile();
+        return false;
     }
 
     if (!destination.existsAsFile() || destination.getSize() <= 44)
     {
         if (error != nullptr)
-            *error = task.errorMessage.isNotEmpty() ? task.errorMessage
-                                                    : juce::String ("Render produced no audio");
+            *error = taskError.isNotEmpty() ? taskError
+                                            : juce::String ("Render produced no audio");
         destination.deleteFile();
         return false;
     }

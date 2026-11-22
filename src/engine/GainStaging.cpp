@@ -2,6 +2,7 @@
 
 #include "engine/AudioAnalysis.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 
 #include <cmath>
 
@@ -73,7 +74,7 @@ ClipNormalizeResult GainStaging::normalizeClip(te::WaveAudioClip& clip,
     result.predictedPeakDb = static_cast<float>(measured.metrics.samplePeakDb + targetGainDb);
     result.predictedTruePeakDb = static_cast<float>(measured.metrics.truePeakDb + targetGainDb);
 
-    clip.edit.getUndoManager().beginNewTransaction("Normalize Clip");
+    undo::beginTransaction(clip.edit, "Normalize Clip");
     clip.setGainDB(static_cast<float>(targetGainDb));
     result.success = true;
     return result;
@@ -120,7 +121,7 @@ bool GainStaging::apply(te::Edit& edit, const std::vector<TrackGainProposal>& pr
     if (proposals.empty())
         return false;
 
-    edit.getUndoManager().beginNewTransaction("Gain Staging");
+    undo::beginTransaction(edit, "Gain Staging");
 
     for (const auto& proposal : proposals) {
         auto* track = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, proposal.trackId));

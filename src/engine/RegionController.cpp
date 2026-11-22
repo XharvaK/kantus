@@ -1,6 +1,7 @@
 #include "engine/RegionController.h"
 
 #include "engine/ComposeEngine.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -146,7 +147,7 @@ RegionController::Result RegionController::setGainDb(const std::vector<te::Clip*
     const float clamped = std::clamp(db, minGainDb, maxGainDb);
 
     if (startTransaction)
-        first->edit.getUndoManager().beginNewTransaction("Set Region Gain");
+        undo::beginTransaction(first->edit, "Set Region Gain");
 
     for (auto* clip : clips)
         if (auto* audio = clip != nullptr ? asAudio(*clip) : nullptr)
@@ -178,7 +179,7 @@ RegionController::Result RegionController::setFades(const std::vector<te::Clip*>
         return Result::failure("not_audio", "Fades apply to audio regions only.");
 
     if (startTransaction)
-        first->edit.getUndoManager().beginNewTransaction("Set Region Fades");
+        undo::beginTransaction(first->edit, "Set Region Fades");
 
     for (auto* clip : clips) {
         auto* audio = clip != nullptr ? asAudio(*clip) : nullptr;
@@ -222,7 +223,7 @@ RegionController::Result RegionController::setTranspose(const std::vector<te::Cl
         return Result::failure("not_audio", "Transpose applies to audio regions only.");
 
     const int clamped = std::clamp(semitones, -maxTransposeSemitones, maxTransposeSemitones);
-    first->edit.getUndoManager().beginNewTransaction("Transpose Region");
+    undo::beginTransaction(first->edit, "Transpose Region");
 
     for (auto* clip : clips)
         if (auto* audio = clip != nullptr ? asAudio(*clip) : nullptr)
@@ -248,8 +249,8 @@ RegionController::Result RegionController::setLoop(const std::vector<te::Clip*>&
     if (first == nullptr || loopableCount == 0)
         return Result::failure("no_loop", "This region cannot loop.");
 
-    first->edit.getUndoManager().beginNewTransaction(enabled ? "Enable Region Looping"
-                                                            : "Disable Region Looping");
+    undo::beginTransaction(first->edit, enabled ? "Enable Region Looping"
+                                               : "Disable Region Looping");
 
     for (auto* clip : clips)
         if (clip != nullptr)
@@ -265,7 +266,7 @@ RegionController::Result RegionController::rename(te::Clip& clip, const juce::St
     if (trimmed.isEmpty())
         return Result::failure("empty_name", "A region name cannot be empty.");
 
-    clip.edit.getUndoManager().beginNewTransaction("Rename Region");
+    undo::beginTransaction(clip.edit, "Rename Region");
     clip.setName(trimmed);
     return Result::success();
 }

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -64,7 +65,24 @@ public:
     void addListener(Listener* listener);
     void removeListener(Listener* listener);
     void notifySessionMutated();
+    /** Bumped by every session mutation (UI refresh, runtime and document). Transport events follow it. */
     std::uint64_t getStateRevision() const noexcept { return stateRevision.load(std::memory_order_acquire); }
+
+    /** Revision of the document: one bump per undo step and per document change made without one.
+        Commands stamp it on every result and check expectedRevision against it. */
+    std::uint64_t getDocumentRevision() const noexcept { return documentRevision.load(std::memory_order_acquire); }
+
+    /** Bumps the document revision for a document change that made no undo step. Message thread only. */
+    void bumpDocumentRevision() noexcept { documentRevision.fetch_add(1, std::memory_order_acq_rel); }
+
+    /** Sets the document revision back to one it had before. Only batch.apply uses it, after a
+        rollback that returned the undo history to where the batch began: the document is then
+        the one that revision named, so a rejected batch leaves the revision unchanged. */
+    void rewindDocumentRevision(std::uint64_t revision) noexcept { documentRevision.store(revision, std::memory_order_release); }
+
+    /** Delivers pending undo-history notifications now, so getDocumentRevision() includes the last
+        undoable change. Does nothing off the message thread. */
+    void flushPendingDocumentChanges();
 
     te::Engine& getEngine() noexcept { return *engine; }
     te::Edit& getEdit() noexcept { return *edit; }
@@ -123,7 +141,11 @@ public:
 
     // Transport and session controls
     void togglePlay();
+    /** Stop for the UI: a second Stop while stopped returns the playhead to the start. */
     void stop();
+    /** With returnToStartWhenStopped false a Stop while already stopped leaves the playhead
+        where it is. Agents use this so a repeated stop does not move the playhead. */
+    void stop(bool returnToStartWhenStopped);
     void rewindToStart();
     void toggleRecord(int preferredTrackIndex = -1);
     void toggleCycle();
@@ -253,8 +275,21 @@ public:
 
     QuickPunchCaptureInfo getQuickPunchCaptureInfo() const;
 
-    /** Prepends the retained pre-punch audio to the take just recorded. */
+    /** Prepends the retained pre-punch audio to each wave take recorded in the Quick Punch pass.
+        Returns true when at least one take got its pre-roll. */
     bool applyQuickPunchPreRoll();
+
+    /** Finds the ring index where take sample 0 sits. The ring window holds ring samples from
+        ringWindowStart on, for channels 0 and 1. takeHead holds the first samples of the take, mono
+        or stereo. Returns nullopt when the take head is silent or nothing in the window matches it.
+        Ties go to the candidate closest to expectedSeam. */
+    static std::optional<std::int64_t> findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
+                                                          std::int64_t ringWindowStart,
+                                                          std::int64_t expectedSeam,
+                                                          const juce::AudioBuffer<float>& takeHead);
+
+    /** Headless hook: adds a clip to the Quick Punch pass, as recordingFinished does for a take. */
+    void addQuickPunchPassClipForTest(te::Clip& clip);
 
     /** Headless hook: pushes one synthetic input block while playback rolls. */
     void pushQuickPunchBlockForTest(int numSamples, float value);
@@ -325,6 +360,7 @@ private:
     void growCaptureRings(double sampleRate);
     void thawQuickPunchRing();
     void writeQuickPunchBlock(const float* const* channels, int numChannels, int numSamples);
+    bool mergeQuickPunchTake(te::WaveAudioClip& recorded);
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
@@ -345,6 +381,7 @@ private:
     juce::CriticalSection backgroundWorkLock;
     juce::Array<BackgroundWork*> backgroundWork;
     std::atomic<std::uint64_t> stateRevision { 1 };
+    std::atomic<std::uint64_t> documentRevision { 1 };
 
     bool hardwareDevicesOpened = false;
     bool midiCallbackRegistered = false;
@@ -353,6 +390,10 @@ private:
     bool ingestingRecording = false;
     bool manualCountInActive = false;
     bool punchGateActive = false;
+    // The autopunch pass in progress: its range, and whether its takes are trimmed to it on finish.
+    bool autopunchPassTrim = false;
+    double autopunchPassStartBeat = 0.0;
+    double autopunchPassEndBeat = 0.0;
     bool quickPunchInputCallbackAttached = false;
     std::atomic<bool> quickPunchRollingArmed { false };
     std::atomic<bool> quickPunchPlaybackActive { false };
@@ -366,6 +407,11 @@ private:
     std::atomic<bool> quickPunchCaptureActive { false };
     std::atomic<bool> quickPunchFrozen { false };               // true while a punch keeps its pre-roll
     std::atomic<std::int64_t> quickPunchSamplesWhileFrozen { 0 };
+    // A punch freezes the ring a short time after its punch index, so the take's first
+    // samples are in the ring for seam matching. The producer sets quickPunchFrozen itself
+    // once the total reaches freezeAt. -1 means no freeze is pending.
+    std::atomic<std::int64_t> quickPunchPunchSample { -1 };
+    std::atomic<std::int64_t> quickPunchFreezeAtSample { -1 };
     double quickPunchSampleRate = 48000.0;
     double quickPunchRetainedSeconds = 0.0;
     double quickPunchCaptureStartBeat = 0.0;
@@ -374,6 +420,10 @@ private:
     juce::int64 quickPunchPreRollSamples = 0;
     bool quickPunchPreRollApplied = false;
     bool quickPunchPassArmed = false;
+    // Wave clips recorded while the Quick Punch pass is armed, filled by recordingFinished.
+    std::vector<te::EditItemID> quickPunchPassClipIds;
+    // Start time (ms) of the record pass transaction recordingFinished saw, -1 when none.
+    juce::int64 quickPunchRecordPassTime = -1;
 
     // Rolling 60 second retrospective capture. Audio and MIDI are separate
     // single-producer rings with the same reserved/committed/cleared protocol.

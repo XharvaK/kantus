@@ -1,4 +1,5 @@
 #include "engine/ComposeEngine.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <array>
@@ -1213,7 +1214,7 @@ te::MidiClip* ComposeEngine::bakeClip(te::AudioTrack& track,
     auto& um = edit.getUndoManager();
 
     if (beginTransaction)
-        um.beginNewTransaction(label);
+        undo::beginTransaction(edit, label);
 
     const double start = std::max(0.0, startBeat);
     const double length = std::max(0.25, lengthBeats);
@@ -1325,7 +1326,7 @@ bool ComposeEngine::regenerateFromRecipe(te::MidiClip& clip, const juce::String&
         return false;
 
     auto& um = clip.edit.getUndoManager();
-    um.beginNewTransaction(label);
+    undo::beginTransaction(clip.edit, label);
     const auto generated = generate(info.kind, info.args);
 
     if (generated.notes.empty() && ! generated.lengthBeats)
@@ -1362,7 +1363,7 @@ bool ComposeEngine::updateRecipe(te::MidiClip& clip,
     }
 
     auto& um = clip.edit.getUndoManager();
-    um.beginNewTransaction(label);
+    undo::beginTransaction(clip.edit, label);
     const auto generated = generate(info.kind, merged);
 
     applyNotes(clip, generated.notes, &um);

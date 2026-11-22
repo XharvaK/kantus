@@ -3,6 +3,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "engine/AudioAnalysis.h"
+#include "engine/UndoScope.h"
 
 #include <cmath>
 
@@ -117,7 +118,7 @@ bool MasteringAssistant::applyPlan(te::Edit& edit,
     }
 
     auto& um = edit.getUndoManager();
-    um.beginNewTransaction("Apply Mastering Assistant");
+    undo::beginTransaction(edit, "Apply Mastering Assistant");
 
     removePlan(edit);
 

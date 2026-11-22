@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace kantus {
@@ -27,6 +28,22 @@ namespace {
 
 constexpr double kQuickPunchSampleRate = 48000.0;
 constexpr double kQuickPunchMaxSeconds = 10.0;
+// The ring keeps rolling this long after a punch index, so the take's first samples are in it
+// for the seam match. A punch whose take stops earlier freezes the ring itself.
+constexpr double kQuickPunchFreezeSeconds = 0.25;
+// The ring holds the retained window plus the samples written before the freeze, so a full
+// pre-roll is not overwritten by the post-punch blocks. Slack covers one large device block.
+constexpr double kQuickPunchRingSeconds = kQuickPunchMaxSeconds + kQuickPunchFreezeSeconds + 0.25;
+// Seam matching (findQuickPunchSeam): take head length, silence limit, and the accepted error.
+constexpr int kSeamHeadSamples = 1024;
+constexpr double kSeamMinRms = 1.0e-4;
+constexpr double kSeamMaxError = 1.0e-3;
+// Errors within this tolerance tie. It must stay far below the error of a one-sample shift on a
+// slow ramp (about 1e-11 normalised), or the tie-break could pick a shifted seam. Exact ties, such
+// as constant or silent-free flat signals, still tie at zero error.
+constexpr double kSeamTieTolerance = 1.0e-12;
+// The 30 Hz punch gate opens and closes this much early and late; takes are trimmed back after.
+constexpr double kPunchLeadSeconds = 0.15;
 constexpr int kQuickPunchChannels = 2;
 constexpr double kRetrospectiveMaxSeconds = 60.0;
 
@@ -107,6 +124,91 @@ void writeStereoRing(std::array<std::vector<float>, 2>& ring,
     }
 
     total.store(end, std::memory_order_release);
+}
+
+// Copies `count` ring samples from absolute index `first` into `out`, which gets two channels.
+// The producer may overwrite the oldest slots during the copy, so the copy is checked against the
+// reserved total afterwards and the overwritten front is dropped. Returns the absolute index of the
+// first kept sample, or -1 when nothing is left.
+std::int64_t copyValidRingWindow(const std::array<std::vector<float>, 2>& ring,
+                                 const std::atomic<std::int64_t>& reserved,
+                                 std::int64_t first, std::int64_t count,
+                                 juce::AudioBuffer<float>& out)
+{
+    const auto capacity = static_cast<std::int64_t>(ring[0].size());
+
+    if (capacity <= 0 || count <= 0 || count > capacity) {
+        out.setSize(2, 0);
+        return -1;
+    }
+
+    out.setSize(2, static_cast<int>(count));
+
+    for (int channel = 0; channel < 2; ++channel)
+        copyRingOut(ring[static_cast<std::size_t>(channel)], capacity, first, count,
+                    out.getWritePointer(channel));
+
+    std::atomic_thread_fence(std::memory_order_acquire);
+    const auto kept = leadingValidSamples(first, count,
+                                          reserved.load(std::memory_order_relaxed), capacity);
+
+    if (kept <= 0) {
+        out.setSize(2, 0);
+        return -1;
+    }
+
+    const auto dropped = count - kept;
+
+    if (dropped > 0) {
+        for (int channel = 0; channel < 2; ++channel) {
+            auto* samples = out.getWritePointer(channel);
+            std::copy(samples + dropped, samples + count, samples);
+        }
+    }
+
+    out.setSize(2, static_cast<int>(kept), true, false, true);
+    return first + dropped;
+}
+
+double bufferEnergy(const juce::AudioBuffer<float>& buffer)
+{
+    double energy = 0.0;
+
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel) {
+        const auto* samples = buffer.getReadPointer(channel);
+
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            energy += static_cast<double>(samples[i]) * samples[i];
+    }
+
+    return energy;
+}
+
+bool isSilentHead(const juce::AudioBuffer<float>& head)
+{
+    const double count = static_cast<double>(head.getNumChannels()) * head.getNumSamples();
+    return count <= 0.0 || std::sqrt(bufferEnergy(head) / count) <= kSeamMinRms;
+}
+
+// Sum of squared differences between ring channel `ringChannel` from `offset` and take channel
+// `takeChannel`. Returns as soon as the sum passes `limit`, because such a candidate cannot win.
+double headSquaredError(const juce::AudioBuffer<float>& ringWindow, int ringChannel, int offset,
+                        const juce::AudioBuffer<float>& takeHead, int takeChannel, int headLength,
+                        double limit)
+{
+    const float* ring = ringWindow.getReadPointer(ringChannel) + offset;
+    const float* take = takeHead.getReadPointer(takeChannel);
+    double sum = 0.0;
+
+    for (int i = 0; i < headLength; ++i) {
+        const double difference = static_cast<double>(ring[i]) - take[i];
+        sum += difference * difference;
+
+        if (sum > limit)
+            break;
+    }
+
+    return sum;
 }
 
 class HeadlessDeviceEngineBehaviour final : public te::EngineBehaviour {
@@ -326,6 +428,17 @@ void AudioSession::cancelAllBackgroundWork()
     MessageThreadRenderStatus::releaseOrphans();
 }
 
+void AudioSession::flushPendingDocumentChanges()
+{
+    auto* messageManager = juce::MessageManager::getInstanceWithoutCreating();
+
+    if (edit == nullptr || messageManager == nullptr || ! messageManager->isThisTheMessageThread())
+        return;
+
+    // The undo listener runs from this call, so changeListenerCallback has bumped the revision on return.
+    edit->getUndoManager().dispatchPendingMessages();
+}
+
 void AudioSession::notifySessionMutated()
 {
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
@@ -416,6 +529,7 @@ void AudioSession::changeListenerCallback(juce::ChangeBroadcaster* source)
         return;
 
     lastUndoSignature = signature;
+    documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([](Listener& l) { l.onSessionMutated(); });
 }
@@ -748,6 +862,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     applyRecordingOverlapPolicyToDevices();
 
+    documentRevision.fetch_add(1, std::memory_order_acq_rel);
     stateRevision.fetch_add(1, std::memory_order_acq_rel);
     listeners.call([this](Listener& l) { l.onEditReplaced(*edit); });
 }
@@ -1106,6 +1221,11 @@ void AudioSession::finishActiveRecording(bool stopPlayback)
 
 void AudioSession::stop()
 {
+    stop(true);
+}
+
+void AudioSession::stop(bool returnToStartWhenStopped)
+{
     if (edit == nullptr)
         return;
 
@@ -1116,7 +1236,7 @@ void AudioSession::stop()
         finishActiveRecording(true);
     else if (transport.isPlaying())
         transport.stop(false, false);
-    else
+    else if (returnToStartWhenStopped)
         rewindToStart();
 
     updateQuickPunchRollingState();
@@ -1217,6 +1337,9 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
     const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     constexpr double kEpsilon = 1.0e-4;
 
+    // A pass only trims to the punch range when it is an autopunch pass. Quick Punch is untouched.
+    autopunchPassTrim = false;
+
     if (punch.enabled && !quickPunch && beat < punch.startBeat - kEpsilon) {
         // Autopunch while stopped: roll playback now and let the gate punch in.
         punchGateActive = true;
@@ -1227,15 +1350,21 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
     }
 
     if (punch.enabled && beat >= punch.endBeat - kEpsilon) {
-        // The playhead is outside the punch range: roll from the punch in.
+        // The playhead is outside the punch range: roll from just before the punch in, so
+        // the gate opens its lead early and the take covers the punch-in point.
         punchGateActive = true;
-        transport.setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, punch.startBeat))));
+        const auto punchInTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, punch.startBeat)));
+        transport.setPosition(te::TimePosition::fromSeconds(
+            std::max(0.0, punchInTime.inSeconds() - kPunchLeadSeconds)));
         transport.play(false);
         startTimerHz(30);
         return;
     }
 
     applyRecordingOverlapPolicyToDevices();
+    autopunchPassTrim = punch.enabled && !quickPunch;
+    autopunchPassStartBeat = punch.startBeat;
+    autopunchPassEndBeat = punch.endBeat;
     transport.record(false, false);
 
     if (quickPunch && PunchController::getAllowQuickPunchIn(*edit))
@@ -1295,9 +1424,17 @@ void AudioSession::timerCallback()
         return;
     }
 
+    // The timer runs at 30 Hz, so the gate opens and closes a lead early. The take is then
+    // trimmed to the punch range when the pass finishes (see recordingFinished).
     const auto punch = PunchController::getSettings(*edit);
-    const auto action = PunchController::gate(beat, punch, transport.isRecording());
+    const double leadBeats = edit->tempoSequence.toBeats(transport.getPosition()
+                                                         + te::TimeDuration::fromSeconds(kPunchLeadSeconds)).inBeats()
+                             - beat;
+    const auto action = PunchController::gate(beat, punch, transport.isRecording(), 1.0e-4, leadBeats);
     if (action == PunchController::GateAction::beginRecording && !transport.isRecording()) {
+        autopunchPassTrim = true;
+        autopunchPassStartBeat = punch.startBeat;
+        autopunchPassEndBeat = punch.endBeat;
         applyRecordingOverlapPolicyToDevices();
         transport.record(false, false);
     } else if (action == PunchController::GateAction::stopRecording && transport.isRecording()) {
@@ -1757,7 +1894,7 @@ void AudioSession::growCaptureRings(double sampleRate)
     // Grow only. Called from the constructor and from audioDeviceAboutToStart,
     // where no callback can be running.
     const auto punchSlots = static_cast<std::size_t>(
-        std::max(1LL, std::llround(sampleRate * kQuickPunchMaxSeconds)));
+        std::max(1LL, std::llround(sampleRate * kQuickPunchRingSeconds)));
     const auto retroSlots = static_cast<std::size_t>(
         std::max(1LL, std::llround(sampleRate * kRetrospectiveMaxSeconds)));
 
@@ -1817,8 +1954,38 @@ void AudioSession::writeQuickPunchBlock(const float* const* channels,
         return;
     }
 
+    // Still rolling. A punch that is armed counts its post-punch samples, and this producer
+    // freezes the ring once the total reaches the freeze point. This is the only producer, so
+    // it is the only one that sets quickPunchFrozen here.
+    const auto freezeAt = quickPunchFreezeAtSample.load(std::memory_order_acquire);
+    const bool armed = freezeAt >= 0;
+    const auto punchAt = quickPunchPunchSample.load(std::memory_order_relaxed);
+    const bool counting = armed && punchAt >= 0 && quickPunchCaptureActive.load(std::memory_order_acquire);
+    const auto first = quickPunchTotalSamples.load(std::memory_order_relaxed);
+
     writeStereoRing(quickPunchRing, quickPunchReservedSamples, quickPunchTotalSamples,
                     channels, numChannels, numSamples);
+
+    if (! armed)
+        return;
+
+    const auto end = first + numSamples;
+
+    if (counting) {
+        const auto counted = end - std::max(first, punchAt);
+
+        if (counted > 0)
+            quickPunchSamplesWhileFrozen.fetch_add(counted, std::memory_order_relaxed);
+    }
+
+    if (end >= freezeAt) {
+        // The seq_cst store and the re-check pair with the disarm in thawQuickPunchRing. If a
+        // disarm or a new capture changed the arm after the store, the freeze is withdrawn.
+        quickPunchFrozen.store(true, std::memory_order_seq_cst);
+
+        if (quickPunchFreezeAtSample.load(std::memory_order_seq_cst) != freezeAt)
+            quickPunchFrozen.store(false, std::memory_order_seq_cst);
+    }
 }
 
 void AudioSession::writeRetrospectiveBlock(const float* const* channels,
@@ -2066,15 +2233,18 @@ void AudioSession::beginQuickPunchCapture(double punchInBeat)
     if (edit == nullptr)
         return;
 
-    // Freeze first, then read the total. Once the ring is frozen the callback only
-    // counts samples, so the retained pre-roll survives any take length.
+    // Nothing freezes here. The ring keeps rolling until the producer reaches the freeze point,
+    // a short time after the punch index, so the take's first samples are in the ring for the
+    // seam match. A take that stops sooner freezes the ring in applyQuickPunchPreRoll.
     quickPunchSamplesWhileFrozen.store(0, std::memory_order_relaxed);
-    quickPunchFrozen.store(true, std::memory_order_release);
 
     const auto capacity = static_cast<std::int64_t>(quickPunchRing[0].size());
     const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
     const auto preRollEnd = quickPunchTotalSamples.load(std::memory_order_acquire);
-    const auto available = std::clamp<std::int64_t>(preRollEnd - cleared, 0, capacity);
+    const auto maxRetained = static_cast<std::int64_t>(std::llround(kQuickPunchMaxSeconds * quickPunchSampleRate));
+    const auto available = std::clamp<std::int64_t>(preRollEnd - cleared, 0, std::min(capacity, maxRetained));
+    const auto freezeDelay = static_cast<std::int64_t>(
+        std::llround(kQuickPunchFreezeSeconds * quickPunchSampleRate));
 
     quickPunchRetainedSeconds = static_cast<double>(available) / quickPunchSampleRate;
     quickPunchPunchInBeat = std::max(0.0, punchInBeat);
@@ -2082,7 +2252,10 @@ void AudioSession::beginQuickPunchCapture(double punchInBeat)
     quickPunchPreRollSamples = available;
     quickPunchPreRollApplied = false;
     quickPunchPassArmed = true;
+    quickPunchPunchSample.store(preRollEnd, std::memory_order_relaxed);
     quickPunchCaptureActive.store(true, std::memory_order_release);
+    // Armed last, so the producer that sees the freeze point also sees the punch index.
+    quickPunchFreezeAtSample.store(preRollEnd + freezeDelay, std::memory_order_seq_cst);
 
     const auto punchTime = edit->tempoSequence.toTime(
         te::BeatPosition::fromBeats(quickPunchPunchInBeat));
@@ -2105,11 +2278,33 @@ void AudioSession::thawQuickPunchRing()
     quickPunchClearedAt.store(quickPunchTotalSamples.load(std::memory_order_acquire),
                               std::memory_order_release);
     quickPunchCaptureActive.store(false, std::memory_order_release);
-    quickPunchFrozen.store(false, std::memory_order_release);
+    // Disarm before unfreezing. The producer re-checks the arm after it sets the freeze.
+    quickPunchFreezeAtSample.store(-1, std::memory_order_seq_cst);
+    quickPunchPunchSample.store(-1, std::memory_order_relaxed);
+    quickPunchFrozen.store(false, std::memory_order_seq_cst);
+    quickPunchPassClipIds.clear();
+    quickPunchRecordPassTime = -1;
 }
+
+//==============================================================================
+// Quick Punch pre-roll merge
+//
+// The pre-roll is the ring up to the seam, and the take starts at the seam. The take is written by
+// Tracktion a few blocks after the punch index, and may be shifted for latency, so the seam is
+// found by matching the take head against the ring (findQuickPunchSeam) rather than taken from the
+// punch index. When the ring is at another sample rate, or the take head is silent, the punch index
+// stands in for the seam.
+//
+// Out of scope for now: the take is read and rewritten whole on the message thread, which a later
+// change can move to a worker. Tracktion's own retrospective buffer is a future source of per-input
+// pre-roll, so a take from an input the ring does not hold could get its pre-roll from there.
 
 bool AudioSession::applyQuickPunchPreRoll()
 {
+    // The pass clips belong to this pass only, so they are consumed even when the merge does nothing.
+    std::vector<te::EditItemID> clipIds;
+    clipIds.swap(quickPunchPassClipIds);
+
     if (edit == nullptr || projectController == nullptr || quickPunchPreRollApplied
         || ! quickPunchPassArmed)
         return false;
@@ -2118,8 +2313,8 @@ bool AudioSession::applyQuickPunchPreRoll()
     // be attached to a later, unrelated take.
     quickPunchPassArmed = false;
 
-    // Releases the ring on every exit. The explicit thaw after the copy below lets the
-    // ring roll again while the merged file is written.
+    // Releases the ring on every exit. The thaw runs after every take has been copied from
+    // the frozen ring, so the ring only rolls again once the merged files are written.
     struct PreRollThaw {
         AudioSession& session;
         bool pending = true;
@@ -2135,45 +2330,50 @@ bool AudioSession::applyQuickPunchPreRoll()
         ~PreRollThaw() { thaw(); }
     } thawGuard { *this };
 
+    // Freeze the ring at its current end. A take that stops before the producer reached its freeze
+    // point is frozen here, exactly as the producer would have frozen it.
+    quickPunchFrozen.store(true, std::memory_order_seq_cst);
+
     if (quickPunchRetainedSeconds <= 0.05 || quickPunchPreRollSamples <= 0)
         return false;
 
-    // Find the take that was just recorded: a single-take wave clip on an
-    // armed track starting at the punch point.
-    te::WaveAudioClip* recorded = nullptr;
-    te::AudioTrack* owner = nullptr;
-    const double punchBeat = quickPunchPunchInBeat;
+    // The record pass joins the Record transaction, so one undo removes the take and its pre-roll.
+    // The pass is the open transaction when its name still starts with "Record", or when ingestion
+    // renamed it but it is still the transaction recordingFinished saw. Otherwise (headless tests)
+    // the merge opens its own transaction.
+    {
+        auto& um = edit->getUndoManager();
+        const bool renamedPassStillOpen = quickPunchRecordPassTime >= 0 && um.canUndo()
+                                          && um.getTimeOfUndoTransaction().toMilliseconds() == quickPunchRecordPassTime;
+        quickPunchRecordPassTime = -1;
 
-    for (auto* track : te::getAudioTracks(*edit)) {
-        if (track == nullptr || ! projectController->isTrackArmed(*track))
-            continue;
-
-        for (auto* clip : track->getClips()) {
-            auto* wave = dynamic_cast<te::WaveAudioClip*>(clip);
-
-            if (wave == nullptr || wave->getTakes().size() > 1)
-                continue;
-
-            const double startBeat = edit->tempoSequence.toBeats(
-                wave->getPosition().getStart()).inBeats();
-
-            if (std::abs(startBeat - punchBeat) <= 0.25) {
-                recorded = wave;
-                owner = track;
-                break;
-            }
-        }
-
-        if (recorded != nullptr)
-            break;
+        if (! RecordController::isInsideRecordPass(*edit) && ! renamedPassStillOpen)
+            undo::beginTransaction(*edit, "Apply Quick Punch Pre-Roll");
     }
 
-    if (recorded == nullptr)
-        return false;
+    bool anyMerged = false;
 
-    const auto sourceFile = recorded->getOriginalFile();
+    for (const auto& clipId : clipIds) {
+        auto* wave = dynamic_cast<te::WaveAudioClip*>(te::findClipForID(*edit, clipId));
 
-    if (! sourceFile.existsAsFile())
+        // A take that is gone, or sits in a multi-take clip, has no single file to merge into.
+        if (wave == nullptr || wave->getTakes().size() > 1)
+            continue;
+
+        if (mergeQuickPunchTake(*wave))
+            anyMerged = true;
+    }
+
+    quickPunchPreRollApplied = true;
+    return anyMerged;
+}
+
+bool AudioSession::mergeQuickPunchTake(te::WaveAudioClip& recorded)
+{
+    auto* owner = dynamic_cast<te::AudioTrack*>(recorded.getClipTrack());
+    const auto sourceFile = recorded.getOriginalFile();
+
+    if (owner == nullptr || ! sourceFile.existsAsFile())
         return false;
 
     juce::AudioFormatManager formats;
@@ -2190,54 +2390,54 @@ bool AudioSession::applyQuickPunchPreRoll()
     if (! reader->read(&take, 0, sourceSamples, 0, true, true))
         return false;
 
-    // Copy the retained window while the ring is still frozen: [max(cleared, end - available), end).
-    // A block that was already past the frozen check when the punch began may still land after
-    // the end index. Its slots can overwrite the oldest part of the window, so the copy is checked
-    // against the reserved total read after the copy, and the overwritten front is dropped.
-    juce::AudioBuffer<float> preRoll;
-
-    {
-        const auto capacity = static_cast<std::int64_t>(quickPunchRing[0].size());
-        const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
-        const std::int64_t windowEnd = quickPunchPreRollEndIndex;
-        const std::int64_t windowStart = std::max({ cleared,
-                                                    windowEnd - static_cast<std::int64_t>(quickPunchPreRollSamples),
-                                                    std::int64_t { 0 } });
-        const std::int64_t count = windowEnd - windowStart;
-
-        if (capacity <= 0 || count <= 0)
-            return false;
-
-        preRoll.setSize(2, static_cast<int>(count));
-
-        for (int channel = 0; channel < 2; ++channel)
-            copyRingOut(quickPunchRing[static_cast<std::size_t>(channel)], capacity, windowStart, count,
-                        preRoll.getWritePointer(channel));
-
-        std::atomic_thread_fence(std::memory_order_acquire);
-        const auto kept = leadingValidSamples(windowStart, count,
-                                              quickPunchReservedSamples.load(std::memory_order_relaxed),
-                                              capacity);
-
-        if (kept <= 0)
-            return false;
-
-        const auto dropped = count - kept;
-
-        if (dropped > 0) {
-            for (int channel = 0; channel < 2; ++channel) {
-                auto* samples = preRoll.getWritePointer(channel);
-                std::copy(samples + dropped, samples + count, samples);
-            }
-        }
-
-        preRoll.setSize(2, static_cast<int>(kept), true, false, true);
-    }
-
-    thawGuard.thaw();
-
     const double sourceRate = reader->sampleRate > 8000.0 ? reader->sampleRate : 48000.0;
     const double ringRate = quickPunchSampleRate > 8000.0 ? quickPunchSampleRate : sourceRate;
+    const bool sameRate = std::abs(sourceRate - ringRate) < 0.5;
+
+    // The ring is frozen, so the committed total is stable for the rest of the merge.
+    const auto committed = quickPunchTotalSamples.load(std::memory_order_acquire);
+    const auto cleared = quickPunchClearedAt.load(std::memory_order_acquire);
+    const std::int64_t expectedSeam = quickPunchPreRollEndIndex;
+    std::int64_t seam = expectedSeam;
+
+    if (sameRate) {
+        const int headSamples = juce::jmin(kSeamHeadSamples, sourceSamples);
+        juce::AudioBuffer<float> takeHead(sourceChannels, headSamples);
+
+        for (int channel = 0; channel < sourceChannels; ++channel)
+            takeHead.copyFrom(channel, 0, take, channel, 0, headSamples);
+
+        const auto margin = static_cast<std::int64_t>(std::llround(kQuickPunchFreezeSeconds * ringRate));
+        const auto searchFirst = std::max(cleared, expectedSeam - margin);
+        juce::AudioBuffer<float> window;
+        const auto windowFirst = copyValidRingWindow(quickPunchRing, quickPunchReservedSamples,
+                                                     searchFirst, committed - searchFirst, window);
+        const auto found = windowFirst >= 0
+                               ? findQuickPunchSeam(window, windowFirst, expectedSeam, takeHead)
+                               : std::nullopt;
+
+        if (found.has_value()) {
+            seam = *found;
+        } else if (! isSilentHead(takeHead)) {
+            // The ring did not capture this take's input, so the take gets no pre-roll.
+            DBG("Quick Punch: no pre-roll for " + sourceFile.getFileName()
+                + ", its head does not match the ring (another input?)");
+            return false;
+        }
+    }
+
+    if (seam > committed)
+        return false;
+
+    // The pre-roll is the ring up to the seam, at most as long as the punch's retained window.
+    const auto retained = static_cast<std::int64_t>(quickPunchPreRollSamples);
+    const std::int64_t windowStart = std::max({ cleared, seam - retained, std::int64_t { 0 } });
+    juce::AudioBuffer<float> preRoll;
+
+    if (copyValidRingWindow(quickPunchRing, quickPunchReservedSamples,
+                            windowStart, seam - windowStart, preRoll) < 0)
+        return false;
+
     const int preRollOut = static_cast<int>(std::llround(
         static_cast<double>(preRoll.getNumSamples()) * sourceRate / ringRate));
 
@@ -2267,9 +2467,9 @@ bool AudioSession::applyQuickPunchPreRoll()
         merged.copyFrom(channel, preRollOut, take, channel, 0, sourceSamples);
     }
 
-    const auto mergedFile = sourceFile.getParentDirectory().getChildFile(
-        "qp_" + juce::String(juce::Time::currentTimeMillis()) + ".wav");
-    mergedFile.deleteFile();
+    // The merged file sits next to the take and is named after it. An existing file is never deleted.
+    const auto mergedFile = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "_qp.wav")
+                                .getNonexistentSibling();
     juce::WavAudioFormat wav;
     auto fileStream = std::make_unique<juce::FileOutputStream>(mergedFile);
 
@@ -2299,13 +2499,12 @@ bool AudioSession::applyQuickPunchPreRoll()
     // The merged file holds the pre-roll ahead of the take, so the take keeps its own start
     // and end. The pre-roll is hidden behind the left edge: the clip offset moves back by the
     // pre-roll length, and nothing before the punch point is overwritten.
-    const auto oldStart = recorded->getPosition().getStart();
-    const auto oldEnd = recorded->getPosition().getEnd();
-    const auto oldOffset = recorded->getPosition().getOffset();
+    const auto oldStart = recorded.getPosition().getStart();
+    const auto oldEnd = recorded.getPosition().getEnd();
+    const auto oldOffset = recorded.getPosition().getOffset();
     const double preRollSeconds = static_cast<double>(preRollOut) / sourceRate;
-    const auto clipName = recorded->getName();
+    const auto clipName = recorded.getName();
 
-    undo::beginTransaction(*edit, "Apply Quick Punch Pre-Roll");
     auto inserted = owner->insertWaveClip(
         clipName, mergedFile,
         te::ClipPosition { { oldStart, oldEnd },
@@ -2317,10 +2516,75 @@ bool AudioSession::applyQuickPunchPreRoll()
         return false;
     }
 
-    recorded->removeFromParent();
+    recorded.removeFromParent();
     inserted->setName(clipName);
-    quickPunchPreRollApplied = true;
     return true;
+}
+
+std::optional<std::int64_t> AudioSession::findQuickPunchSeam(const juce::AudioBuffer<float>& ringWindow,
+                                                             std::int64_t ringWindowStart,
+                                                             std::int64_t expectedSeam,
+                                                             const juce::AudioBuffer<float>& takeHead)
+{
+    const int takeChannels = takeHead.getNumChannels();
+    const int headLength = takeHead.getNumSamples();
+    const int windowLength = ringWindow.getNumSamples();
+
+    if (takeChannels < 1 || takeChannels > 2 || headLength <= 0
+        || ringWindow.getNumChannels() < 2 || windowLength < headLength)
+        return std::nullopt;
+
+    if (isSilentHead(takeHead))
+        return std::nullopt;
+
+    const double takeEnergy = bufferEnergy(takeHead);
+
+    // Errors are normalised by the take head energy. Candidates within the tolerance of the best
+    // one tie, and the tie goes to the candidate closest to the expected seam.
+    double bestError = std::numeric_limits<double>::infinity();
+    std::int64_t bestSeam = -1;
+
+    for (int offset = 0; offset + headLength <= windowLength; ++offset) {
+        // A candidate that passes this limit cannot win or tie, so its sums stop early.
+        const double limit = (bestError + kSeamTieTolerance) * takeEnergy;
+        double sum = 0.0;
+
+        if (takeChannels == 2) {
+            sum = headSquaredError(ringWindow, 0, offset, takeHead, 0, headLength, limit);
+
+            if (sum <= limit)
+                sum += headSquaredError(ringWindow, 1, offset, takeHead, 1, headLength, limit - sum);
+        } else {
+            // A mono take may come from either ring channel.
+            sum = std::min(headSquaredError(ringWindow, 0, offset, takeHead, 0, headLength, limit),
+                           headSquaredError(ringWindow, 1, offset, takeHead, 0, headLength, limit));
+        }
+
+        const double error = sum / takeEnergy;
+
+        if (error > bestError + kSeamTieTolerance)
+            continue;
+
+        const std::int64_t seam = ringWindowStart + offset;
+
+        if (bestSeam < 0 || error < bestError - kSeamTieTolerance) {
+            bestError = error;
+            bestSeam = seam;
+        } else if (std::abs(seam - expectedSeam) < std::abs(bestSeam - expectedSeam)) {
+            bestSeam = seam;
+            bestError = std::min(bestError, error);
+        }
+    }
+
+    if (bestSeam < 0 || bestError >= kSeamMaxError)
+        return std::nullopt;
+
+    return bestSeam;
+}
+
+void AudioSession::addQuickPunchPassClipForTest(te::Clip& clip)
+{
+    quickPunchPassClipIds.push_back(clip.itemID);
 }
 
 void AudioSession::resetQuickPunchCapture()
@@ -2419,11 +2683,33 @@ void AudioSession::recordingFinished(te::InputDeviceInstance&,
     if (rawClips.isEmpty())
         return;
 
+    // A Quick Punch pass remembers its wave takes by id, taken before ingestion can rename or
+    // move them. applyQuickPunchPreRoll looks each id up again. recordingFinished runs on the
+    // message thread, inside the stopRecording call that ends the take.
+    if (quickPunchPassArmed) {
+        for (auto* clip : rawClips)
+            if (dynamic_cast<te::WaveAudioClip*>(clip) != nullptr)
+                quickPunchPassClipIds.push_back(clip->itemID);
+
+        // Ingestion may rename the record pass transaction ("Replace Overlapping Audio" and
+        // others), so the pass is also remembered by its start time for the pre-roll swap.
+        auto& um = edit->getUndoManager();
+        if (RecordController::isInsideRecordPass(*edit) && um.canUndo())
+            quickPunchRecordPassTime = um.getTimeOfUndoTransaction().toMilliseconds();
+    }
+
     struct ScopedIngestGuard {
         bool& flag;
         ~ScopedIngestGuard() { flag = false; }
     } guard { ingestingRecording };
     ingestingRecording = true;
+
+    // Trim inside the record pass transaction, before the take is ingested, so one undo
+    // still removes the whole take.
+    if (autopunchPassTrim) {
+        autopunchPassTrim = false;
+        PunchController::trimPassClips(*edit, rawClips, autopunchPassStartBeat, autopunchPassEndBeat);
+    }
 
     const bool cycleActive = wasLoopingOnRecordStart || edit->getTransport().looping.get();
     if (RecordController::finishRecordPass(*edit, *projectController, *track, rawClips, cycleActive))

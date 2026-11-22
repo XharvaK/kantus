@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/SessionSafety.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace kantus {
@@ -51,6 +52,9 @@ void markDirty(SessionSafety* safety)
     if (safety != nullptr)
         safety->markEdited();
 }
+
+// Edge fade on each end of a trimmed punch take, so the cut does not click.
+constexpr double kPassFadeSeconds = 0.005;
 
 } // namespace
 
@@ -175,18 +179,57 @@ bool PunchController::setAllowQuickPunchIn(te::Edit& edit, SessionSafety* safety
 PunchController::GateAction PunchController::gate(double playheadBeat,
                                                    const Settings& settings,
                                                    bool currentlyRecording,
-                                                   double epsilon)
+                                                   double epsilon,
+                                                   double leadBeats)
 {
     if (!settings.enabled || !settings.isValid())
         return GateAction::none;
 
-    if (currentlyRecording)
-        return playheadBeat >= settings.endBeat - epsilon ? GateAction::stopRecording : GateAction::none;
+    const double lead = std::max(0.0, leadBeats);
 
-    if (playheadBeat >= settings.startBeat - epsilon && playheadBeat < settings.endBeat - epsilon)
+    if (currentlyRecording)
+        return playheadBeat >= settings.endBeat + lead - epsilon ? GateAction::stopRecording : GateAction::none;
+
+    if (playheadBeat >= settings.startBeat - lead - epsilon && playheadBeat < settings.endBeat - epsilon)
         return GateAction::beginRecording;
 
     return GateAction::none;
+}
+
+void PunchController::trimPassClips(te::Edit& edit,
+                                    const juce::Array<te::Clip*>& clips,
+                                    double startBeat,
+                                    double endBeat)
+{
+    if (endBeat <= startBeat)
+        return;
+
+    const auto punchStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto punchEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat));
+    const auto fade = te::TimeDuration::fromSeconds(kPassFadeSeconds);
+
+    for (auto* clip : clips) {
+        if (clip == nullptr)
+            continue;
+
+        const auto clipStart = clip->getPosition().getStart();
+        const auto clipEnd = clip->getPosition().getEnd();
+
+        if (clipEnd <= punchStart || clipStart >= punchEnd)
+            continue;
+
+        // preserveSync keeps the audio where it was on the timeline while the edge moves.
+        if (clipStart < punchStart)
+            clip->setStart(punchStart, true, false);
+
+        if (clipEnd > punchEnd)
+            clip->setEnd(punchEnd, true);
+
+        if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip)) {
+            audio->setFadeIn(fade);
+            audio->setFadeOut(fade);
+        }
+    }
 }
 
 bool PunchController::shouldQuickPunch(const Settings& settings, bool transportPlaying)

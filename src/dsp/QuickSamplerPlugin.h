@@ -66,6 +66,15 @@ public:
     bool loadSampleFile(const juce::File& file);
     void clearSample();
 
+    /** Resolves the stored sample path. Absolute paths are returned as they are; a
+        relative path (written by a project bundle save) is resolved against the folder
+        of the Edit's file. Returns an empty File when a relative path has no Edit file. */
+    static juce::File resolveSamplePath(const te::Edit& edit, const juce::String& stored);
+
+    /** Replaces the stored path text without touching the loaded sample. Bundle saves use
+        this to point the stored path at the copy inside <bundle>/Audio. */
+    void setStoredSamplePath(const juce::String& storedPath);
+
     /** Test-only: installs an in-memory sample so tests need no file on disk.
         The buffer is copied, so the caller may release it immediately. */
     void setSampleForTest(const juce::AudioBuffer<float>& buffer,
@@ -168,8 +177,10 @@ private:
     //==============================================================================
     void createParameters();
     bool decodeFileToBuffer(const juce::File& file, std::shared_ptr<SampleBuffer>& outBuffer);
-    bool loadSampleInternal(const juce::File& file, const juce::String& savedSlices);
-    bool markSampleMissing(const juce::File& file);
+    /** storedText, when not empty, is the path text to keep (a relative bundle path); otherwise the absolute path is stored. */
+    bool loadSampleInternal(const juce::File& file, const juce::String& savedSlices,
+                            const juce::String& storedText = {});
+    bool markSampleMissing(const juce::File& file, const juce::String& storedText = {});
 
     std::shared_ptr<SampleSnapshot> makeSingleSliceSnapshot(std::shared_ptr<SampleBuffer> buffer) const;
     int parseSliceStarts(const juce::String& text,

@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -381,7 +382,14 @@ void RecordController::setReplaceEnabled(te::Edit& edit, bool enabled)
 //==============================================================================
 void RecordController::beginRecordPass(te::Edit& edit)
 {
-    edit.getUndoManager().beginNewTransaction("Record");
+    undo::beginTransaction(edit, "Record");
+}
+
+bool RecordController::isInsideRecordPass(const te::Edit& edit)
+{
+    // Tracktion only offers a non-const undo manager accessor. This reads the transaction name only.
+    auto& um = const_cast<te::Edit&>(edit).getUndoManager();
+    return um.getCurrentTransactionName().startsWithIgnoreCase("Record");
 }
 
 bool RecordController::finishRecordPass(te::Edit& edit,
@@ -390,8 +398,7 @@ bool RecordController::finishRecordPass(te::Edit& edit,
                                         const juce::Array<te::Clip*>& recordedClips,
                                         bool wasCycleRecording)
 {
-    const auto& um = edit.getUndoManager();
-    const bool insideRecordTransaction = um.getCurrentTransactionName().startsWithIgnoreCase("Record");
+    const bool insideRecordTransaction = isInsideRecordPass(edit);
     return controller.ingestRecordedClips(track, recordedClips, wasCycleRecording, !insideRecordTransaction);
 }
 

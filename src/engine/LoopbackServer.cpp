@@ -912,7 +912,7 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
         setProp(health, "status", "ok");
         setProp(health, "pid", currentProcessId());
         setProp(health, "schemaVersion", 1);
-        setProp(health, "revision", static_cast<juce::int64>(session.getStateRevision()));
+        setProp(health, "revision", static_cast<juce::int64>(session.getDocumentRevision()));
         writeJson(*connection, 200, health);
         return;
     }
@@ -958,7 +958,8 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
 
         auto pending = std::make_shared<PendingRequest>();
         pending->work = [this] {
-            session.stop();
+            // The panic stop never rewinds: a stop while already stopped keeps the playhead.
+            session.stop(false);
             session.panicSilence();
         };
 
@@ -973,7 +974,7 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
             auto body = makeObject();
             setProp(body, "stopped", true);
             setProp(body, "writeGrant", false);
-            setProp(body, "revision", static_cast<juce::int64>(session.getStateRevision()));
+            setProp(body, "revision", static_cast<juce::int64>(session.getDocumentRevision()));
             writeJson(*connection, 200, body);
             return;
         }
@@ -1238,7 +1239,9 @@ void LoopbackServer::emitPendingEvents()
         return;
 
     auto payload = makeObject();
-    setProp(payload, "revision", static_cast<juce::int64>(revision));
+    // "revision" is the document revision that expectedRevision is checked against. The event
+    // name still follows the state revision, so transport.changed keeps its meaning.
+    setProp(payload, "revision", static_cast<juce::int64>(session.getDocumentRevision()));
     setProp(payload, "undoDepth", cachedUndoDepth.load(std::memory_order_relaxed));
     setProp(payload, "playing", playing);
     setProp(payload, "recording", recording);

@@ -5,6 +5,7 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
@@ -24,6 +25,7 @@
 namespace kantus {
 
 const juce::Identifier ProjectController::kTrackKindProp { "kantusTrackKind" };
+const juce::Identifier ProjectController::kFormatVersionProp { "kantusFormatVersion" };
 const juce::Identifier ProjectController::kBusNumberProp { "kantusBusNumber" };
 const juce::Identifier ProjectController::kTrackArmedProp { "kantusTrackArmed" };
 const juce::Identifier ProjectController::kTrackMonitoringProp { "kantusTrackMonitoring" };
@@ -479,8 +481,7 @@ te::FolderTrack* ProjectController::createTrackStack(const juce::Array<te::Track
     if (edit == nullptr)
         return nullptr;
 
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction(summing ? "Create Summing Stack" : "Create Folder Stack");
+    undo::beginTransaction(*edit, summing ? "Create Summing Stack" : "Create Folder Stack");
 
     te::Track* firstMovable = nullptr;
     for (auto* track : tracks) {
@@ -525,7 +526,7 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Duplicate Track");
+    undo::beginTransaction(*edit, "Duplicate Track");
 
     const bool isBus = isAuxBusTrack(track);
     const bool isMidi = isMidiTrack(track);
@@ -945,7 +946,7 @@ bool ProjectController::setTrackInputRouting(te::AudioTrack& track,
         return false;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Change Audio Input");
+    undo::beginTransaction(*edit, "Change Audio Input");
 
     for (auto* instance : edit->getAllInputDevices()) {
         if (instance != nullptr
@@ -1548,12 +1549,16 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     if (! editFile.existsAsFile() && ! editFile.create().wasOk())
         return false;
 
+    // Captured before the retriever moves, so a Save As can still find assets that an
+    // earlier save stored relative to the old bundle.
+    const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+
     if (markSaved) {
         edit->editFileRetriever = [editFile] { return editFile; };
         edit->alwaysUseRelativePaths = true;
     }
 
-    if (!bundleAudioAssets(bundleDir, markSaved))
+    if (!bundleAudioAssets(bundleDir, markSaved, previousEditFile))
         return false;
 
     if (!writeEditStateAtomically(editFile))
@@ -1565,7 +1570,8 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     return true;
 }
 
-bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repointReferences)
+bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repointReferences,
+                                          const juce::File& previousEditFile)
 {
     if (edit == nullptr)
         return false;
@@ -1590,6 +1596,18 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
         return sourceFile.copyFileTo(destination);
     };
 
+    // A Save As points the Edit at the new bundle before this runs, so a relative path written
+    // by an earlier save resolves inside the new, still empty bundle. Look beside the previous
+    // Edit file instead when that is where the asset still is.
+    auto fromPreviousLocation = [&previousEditFile](const juce::File& resolved, const juce::String& stored) {
+        if (resolved.existsAsFile() || stored.isEmpty() || juce::File::isAbsolutePath(stored)
+            || previousEditFile == juce::File{})
+            return resolved;
+
+        const juce::File candidate = previousEditFile.getParentDirectory().getChildFile(stored);
+        return candidate.existsAsFile() ? candidate : resolved;
+    };
+
     // Bundle all audio clip assets and vocal take files into bundleDir/Audio.
     for (auto* track : te::getAudioTracks(*edit)) {
         if (track == nullptr)
@@ -1597,7 +1615,8 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
 
         for (auto* clip : track->getClips()) {
             if (auto* waveClip = dynamic_cast<te::WaveAudioClip*>(clip)) {
-                const juce::File src = waveClip->getOriginalFile();
+                const juce::File src = fromPreviousLocation(waveClip->getOriginalFile(),
+                                                            waveClip->getSourceFileReference().source.get());
                 if (!src.existsAsFile())
                     continue;
 
@@ -1629,7 +1648,7 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
                 if (stored.isEmpty())
                     continue;
 
-                const juce::File src = resolveTakeFilePath(stored);
+                const juce::File src = fromPreviousLocation(resolveTakeFilePath(stored), stored);
                 if (!src.existsAsFile())
                     continue;
 
@@ -1656,6 +1675,39 @@ bool ProjectController::bundleAudioAssets(const juce::File& bundleDir, bool repo
             return false;
     }
 
+    // Quick Sampler keeps its sample as a path on the plugin, so it is bundled like a clip.
+    // getAllTracks also reaches folder and return tracks; master plugins live in their own list.
+    auto bundleSampler = [&](QuickSamplerPlugin& sampler) -> bool {
+        const juce::String stored = sampler.getSamplePath();
+        const juce::File src = fromPreviousLocation(QuickSamplerPlugin::resolveSamplePath(*edit, stored), stored);
+        if (!src.existsAsFile())
+            return true;
+
+        if (repointReferences) {
+            const juce::File bundled = copyAudioAssetIntoDirectory(src, audioDir);
+            if (bundled.existsAsFile())
+                sampler.setStoredSamplePath(encodeTakeFilePath(bundled, bundleDir));
+            return true;
+        }
+
+        return copyPreservingName(src, audioDir);
+    };
+
+    for (auto* track : te::getAllTracks(*edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* plugin : track->pluginList) {
+            if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin); sampler != nullptr && !bundleSampler(*sampler))
+                return false;
+        }
+    }
+
+    for (auto* plugin : edit->getMasterPluginList()) {
+        if (auto* sampler = dynamic_cast<QuickSamplerPlugin*>(plugin); sampler != nullptr && !bundleSampler(*sampler))
+            return false;
+    }
+
     return true;
 }
 
@@ -1669,6 +1721,8 @@ bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
     ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
     LowLatencyMigration::markFixed(*edit);
+    // Like the migration marker, the format version is written without an undo step.
+    edit->state.setProperty(kFormatVersionProp, kProjectFormatVersion, nullptr);
     edit->flushState();
 
     const auto xml = edit->state.createXml();
@@ -1739,7 +1793,52 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     // Region automation used to live in a side tree and in projected track points.
     // Move it onto each clip's own automation curves, and drop the projected copies.
     AutomationController::migrateLegacyRegionAutomation(*loaded);
+    // Track modes live on the track state, so the curve bypass is re-applied from them, region curves included.
+    AutomationController(*loaded).refreshAllBypass();
+
+    // Missing means the project predates versioning (0). See migrateProject for why that needs no data change.
+    const int storedVersion = static_cast<int>(loaded->state.getProperty(kFormatVersionProp, 0));
+    migrateProject(*loaded, storedVersion);
+
+    loadedFormatState = loaded->state;
+    loadedFormatVersion = storedVersion;
+    loadedFormatWarning = storedVersion > kProjectFormatVersion
+                              ? juce::String("This project was saved by a newer Kantus (format ")
+                                    + juce::String(storedVersion) + "). This build reads format "
+                                    + juce::String(kProjectFormatVersion)
+                                    + ", so some data may not load correctly."
+                              : juce::String {};
     return loaded;
+}
+
+int ProjectController::getLoadedFormatVersion() const
+{
+    if (edit == nullptr || !(edit->state == loadedFormatState))
+        return kProjectFormatVersion;
+
+    return loadedFormatVersion;
+}
+
+juce::String ProjectController::getLoadedFormatWarning() const
+{
+    if (edit == nullptr || !(edit->state == loadedFormatState))
+        return {};
+
+    return loadedFormatWarning;
+}
+
+void ProjectController::migrateProject(te::Edit& editToMigrate, int fromVersion)
+{
+    // DS-M5 decision: automation curves store parameter units from version 1 on. The DeepSeek
+    // pass already stores curve values in parameter units and migrates the old region automation
+    // nodes on load (AutomationController::migrateLegacyRegionAutomation), so projects without a
+    // version are read as version 1 data and version 0 needs no data change here.
+    juce::ignoreUnused(editToMigrate);
+
+    if (fromVersion >= kProjectFormatVersion)
+        return;
+
+    // Steps for versions above 0 go here, oldest first, each guarded by its version number.
 }
 
 bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::TimeRange> range)
@@ -2115,7 +2214,7 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
     if (targets.isEmpty())
         return;
 
-    edit->getUndoManager().beginNewTransaction("Split Clips at Playhead");
+    undo::beginTransaction(*edit, "Split Clips at Playhead");
     for (auto& clipPtr : targets) {
         if (clipPtr == nullptr)
             continue;
@@ -2139,7 +2238,7 @@ te::Clip* ProjectController::importAudioFile(te::AudioTrack& track, const juce::
         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
     const auto range = te::TimeRange(startTime, startTime + te::TimeDuration::fromSeconds(lengthSeconds));
 
-    edit->getUndoManager().beginNewTransaction("Import Audio");
+    undo::beginTransaction(*edit, "Import Audio");
     auto clip = te::insertWaveClip(track,
                                    file.getFileNameWithoutExtension(),
                                    file,
@@ -2159,7 +2258,7 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     if (edit == nullptr)
         return nullptr;
 
-    edit->getUndoManager().beginNewTransaction("Duplicate Clip");
+    undo::beginTransaction(*edit, "Duplicate Clip");
     const auto originalEnd = clip.getPosition().getEnd();
     auto dup = te::duplicateClip(clip);
     if (dup == nullptr)
@@ -2186,7 +2285,7 @@ void ProjectController::setClipFades(te::AudioClipBase& clip, double fadeInSec, 
         clampedOut *= scale;
     }
 
-    edit->getUndoManager().beginNewTransaction("Set Clip Fades");
+    undo::beginTransaction(*edit, "Set Clip Fades");
     clip.setFadeIn(te::TimeDuration::fromSeconds(clampedIn));
     clip.setFadeOut(te::TimeDuration::fromSeconds(clampedOut));
 }
@@ -2196,7 +2295,7 @@ void ProjectController::setClipLooping(te::Clip& clip, bool enabled, te::TimeDur
     if (edit == nullptr)
         return;
 
-    edit->getUndoManager().beginNewTransaction(enabled ? "Enable Clip Looping" : "Disable Clip Looping");
+    undo::beginTransaction(*edit, enabled ? "Enable Clip Looping" : "Disable Clip Looping");
 
     if (!enabled) {
         clip.disableLooping();
@@ -2297,7 +2396,7 @@ bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
     if (toRemove.isEmpty())
         return false;
 
-    edit->getUndoManager().beginNewTransaction("Cut Clips");
+    undo::beginTransaction(*edit, "Cut Clips");
     for (auto& clipPtr : toRemove) {
         if (clipPtr != nullptr)
             clipPtr->removeFromParent();
@@ -2323,7 +2422,7 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
         return isMidiTrack(track) == clipIsMidi;
     };
 
-    edit->getUndoManager().beginNewTransaction("Paste Clips");
+    undo::beginTransaction(*edit, "Paste Clips");
 
     for (const auto& entry : clipClipboard) {
         te::AudioTrack* destTrack = &targetTrack;
@@ -2391,7 +2490,7 @@ std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te:
     if (targets.empty() || spanBeats <= kBeatEpsilon)
         return createdIds;
 
-    edit->getUndoManager().beginNewTransaction("Repeat Clips");
+    undo::beginTransaction(*edit, "Repeat Clips");
 
     for (const auto& src : targets) {
         const double newStartBeat = std::max(0.0, src.startBeat + spanBeats);
@@ -2424,7 +2523,7 @@ void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
     if (targets.isEmpty())
         return;
 
-    edit->getUndoManager().beginNewTransaction("Toggle Loop");
+    undo::beginTransaction(*edit, "Toggle Loop");
 
     for (auto& clipPtr : targets) {
         if (clipPtr == nullptr)
@@ -2479,7 +2578,7 @@ void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
     if (targets.isEmpty())
         return;
 
-    edit->getUndoManager().beginNewTransaction("Mute/Unmute Clips");
+    undo::beginTransaction(*edit, "Mute/Unmute Clips");
     for (auto& clipPtr : targets) {
         if (clipPtr != nullptr)
             clipPtr->setMuted(anyUnmuted);
@@ -2575,7 +2674,7 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
         toRemove.add(te::MidiClip::Ptr(mc));
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Join MIDI Clips");
+    undo::beginTransaction(*edit, "Join MIDI Clips");
 
     auto merged = ownerTrack->insertMIDIClip(mergedName, te::TimeRange(minStart, maxEnd), nullptr);
     if (merged == nullptr)
@@ -2617,7 +2716,7 @@ void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double b
     if (targets.isEmpty())
         return;
 
-    edit->getUndoManager().beginNewTransaction("Nudge Clips");
+    undo::beginTransaction(*edit, "Nudge Clips");
     for (auto& clipPtr : targets) {
         if (clipPtr == nullptr)
             continue;
@@ -2863,9 +2962,9 @@ bool ProjectController::ingestRecordedClips(te::AudioTrack& track,
     juce::ignoreUnused(wasCycleRecording);
 
     auto& um = edit->getUndoManager();
-    auto beginTxn = [&um, openTransaction](const juce::String& label) {
+    auto beginTxn = [this, &um, openTransaction](const juce::String& label) {
         if (openTransaction || um.getCurrentTransactionName().isEmpty())
-            um.beginNewTransaction(label);
+            undo::beginTransaction(*edit, label);
         else
             um.setCurrentTransactionName(label);
     };
@@ -3643,7 +3742,7 @@ juce::String ProjectController::addTakeToRegionFolder(te::AudioTrack& track,
 
     auto& um = edit->getUndoManager();
     if (openTransaction)
-        um.beginNewTransaction(kind == TakeFolderKind::midi ? "Add MIDI Take" : "Add Vocal Take");
+        undo::beginTransaction(*edit, kind == TakeFolderKind::midi ? "Add MIDI Take" : "Add Vocal Take");
 
     auto foldersTree = track.state.getOrCreateChildWithName(kTakeFoldersNode, &um);
     juce::ValueTree folderTree;
@@ -3723,7 +3822,7 @@ void ProjectController::setTakeFolderExpanded(te::AudioTrack& track, const juce:
     if (!folderTree.isValid())
         return;
 
-    edit->getUndoManager().beginNewTransaction(expanded ? "Expand Take Folder" : "Collapse Take Folder");
+    undo::beginTransaction(*edit, expanded ? "Expand Take Folder" : "Collapse Take Folder");
     folderTree.setProperty(kExpandedProp, expanded, &edit->getUndoManager());
 }
 
@@ -3759,7 +3858,7 @@ void ProjectController::applyQuickSwipeComp(te::AudioTrack& track,
 
     auto& um = edit->getUndoManager();
     if (openTransaction)
-        um.beginNewTransaction("Quick Swipe Comp");
+        undo::beginTransaction(*edit, "Quick Swipe Comp");
 
     const auto existing = readCompSegments(folderTree);
     const auto coalesced = spliceAndCoalesceCompSegments(existing, takeIndex, swipeStart, swipeEnd);
@@ -3789,7 +3888,7 @@ bool ProjectController::selectActiveTake(te::AudioTrack& track, const juce::Stri
     };
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Select Take " + juce::String(takeIndex + 1));
+    undo::beginTransaction(*edit, "Select Take " + juce::String(takeIndex + 1));
 
     writeCompSegments(folderTree, singleSeg, &um);
     folderTree.setProperty(kActiveTakeProp, takeIndex, &um);
@@ -3899,7 +3998,7 @@ bool ProjectController::flattenTakeFolder(te::AudioTrack& track,
         return false;
 
     auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Flatten Take Folder");
+    undo::beginTransaction(*edit, "Flatten Take Folder");
 
     const auto totalFolders = getTakeFolders(track).size();
     const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);

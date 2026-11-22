@@ -19,12 +19,26 @@ bool canTouchEditWithoutHop()
            || juce::MessageManager::existsAndIsCurrentThread();
 }
 
+/** Tracktion rebuilds a curve's iterator on a 10 ms timer after the curve changes (clip
+    curve modifiers in particular), so a render that starts before that timer fires would
+    play the old curve. updateStream runs any pending rebuild now. Message thread only. */
+void flushPendingAutomationStreams(te::Edit& edit)
+{
+    if (!juce::MessageManager::existsAndIsCurrentThread())
+        return;
+
+    for (auto* parameter : edit.getAllAutomatableParams(true))
+        if (parameter != nullptr)
+            parameter->updateStream();
+}
+
 } // namespace
 
 MessageThreadRenderStatus::MessageThreadRenderStatus(te::Edit& editToRender)
     : edit(editToRender)
 {
     if (canTouchEditWithoutHop()) {
+        flushPendingAutomationStreams(edit);
         status = std::make_unique<te::Edit::ScopedRenderStatus>(edit, true);
         return;
     }
@@ -34,6 +48,7 @@ MessageThreadRenderStatus::MessageThreadRenderStatus(te::Edit& editToRender)
     // The lambda only runs if the wait succeeded, so it never outlives this constructor.
     const bool acquired = te::callBlockingCatching([this] {
         lastWorkerAcquireOnMessageThread.store(juce::MessageManager::existsAndIsCurrentThread());
+        flushPendingAutomationStreams(edit);
         status = std::make_unique<te::Edit::ScopedRenderStatus>(edit, true);
     });
 

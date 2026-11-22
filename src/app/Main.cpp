@@ -31,11 +31,18 @@
 #include "tests/Phase4SelfTests.h"
 #include "tests/Phase5SelfTests.h"
 #include "tests/Phase6SelfTests.h"
+#include "tests/Phase65SelfTests.h"
 #include "tests/RtSafetySelfTests.h"
 #include "tests/AuditFixSelfTests.h"
 #include "tests/AuditLoopbackSelfTests.h"
 #include "tests/AuditTempoSelfTests.h"
+#include "tests/AuditBatchSelfTests.h"
 #include "tests/AuditRenderSelfTests.h"
+#include "tests/AuditAgentSelfTests.h"
+#include "tests/AuditMusicSelfTests.h"
+#include "tests/AuditPunchSelfTests.h"
+#include "tests/AuditLowSelfTests.h"
+#include "tests/DmdSpikeSelfTests.h"
 #include "tests/McpSelfTests.h"
 #include "tests/StemSelfTests.h"
 #include "tests/ScannerSelfTests.h"
@@ -997,6 +1004,27 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     kantus::tests::runUxAuditShellSelfTests(session, check);
     kantus::tests::runUxAuditAutomationLaneSelfTests(session, check);
     kantus::tests::runUxAuditAppearanceSelfTests(session, check);
+
+    // 31. Code audit: atomic batch.apply
+    kantus::tests::runAuditBatchSelfTests(session, check);
+
+    // 32. Code audit: agent contract
+    kantus::tests::runAuditAgentSelfTests(session, check);
+
+    // 33. Code audit: musical correctness fixes
+    kantus::tests::runAuditMusicSelfTests(session, check);
+
+    // 34. Code audit: Quick Punch pre-roll
+    kantus::tests::runAuditPunchSelfTests(session, check);
+
+    // 35. Code audit: low findings
+    kantus::tests::runAuditLowSelfTests(session, check);
+
+    // 36. Phase 6.5A: plugin presets
+    kantus::tests::runPhase65SelfTests(session, check);
+
+    // 37. DMD spike: drum machine kit topology
+    kantus::tests::runDmdSpikeSelfTests(session, check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown

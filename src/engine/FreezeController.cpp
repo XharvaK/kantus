@@ -1,6 +1,7 @@
 #include "engine/FreezeController.h"
 
 #include "engine/RenderThreading.h"
+#include "engine/UndoScope.h"
 
 #include <juce_events/juce_events.h>
 
@@ -260,7 +261,7 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
 {
     State state = stateIn;
     auto& um = edit.getUndoManager();
-    um.beginNewTransaction("Freeze Track");
+    undo::beginTransaction(edit, "Freeze Track");
 
     // Remember the states freeze is about to change. Unfreeze restores these
     // instead of blindly unmuting every clip and enabling every plugin.
@@ -330,7 +331,7 @@ bool FreezeController::unfreezeTrack(te::AudioTrack& track)
         return false;
 
     auto& um = edit.getUndoManager();
-    um.beginNewTransaction("Unfreeze Track");
+    undo::beginTransaction(edit, "Unfreeze Track");
 
     if (auto* frozen = te::findClipForID(edit, state.frozenClipId))
         frozen->removeFromParent();

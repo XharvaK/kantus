@@ -1,4 +1,5 @@
 #include "engine/ChordController.h"
+#include "engine/UndoScope.h"
 
 namespace kantus {
 
@@ -8,7 +9,7 @@ te::ChordTrack* ChordController::ensureChordTrack(te::Edit& edit, bool beginTran
         return existing;
 
     if (beginTransaction)
-        edit.getUndoManager().beginNewTransaction("Create Chord Track");
+        undo::beginTransaction(edit, "Create Chord Track");
 
     edit.ensureChordTrack();
     return edit.getChordTrack();
@@ -30,7 +31,7 @@ te::ChordClip* ChordController::addChord(te::Edit& edit,
         return nullptr;
 
     if (beginTransaction)
-        edit.getUndoManager().beginNewTransaction("Add Chord");
+        undo::beginTransaction(edit, "Add Chord");
 
     const auto startTime = edit.tempoSequence.toTime(
         te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
@@ -62,7 +63,7 @@ bool ChordController::setChord(te::Edit& edit,
     if (chordClip == nullptr)
         return false;
 
-    edit.getUndoManager().beginNewTransaction("Edit Chord");
+    undo::beginTransaction(edit, "Edit Chord");
 
     if (auto* generator = chordClip->getPatternGenerator()) {
         generator->setChordProgressionFromChordNames({ name.isNotEmpty() ? name : "C" });
@@ -84,7 +85,7 @@ bool ChordController::removeChord(te::Edit& edit, te::EditItemID clipId)
     if (clip == nullptr)
         return false;
 
-    edit.getUndoManager().beginNewTransaction("Remove Chord");
+    undo::beginTransaction(edit, "Remove Chord");
     clip->removeFromParent();
     return true;
 }

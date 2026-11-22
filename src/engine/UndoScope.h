@@ -37,6 +37,14 @@ bool isBatchActive() noexcept;
 /** Starts a named transaction unless a batch already owns the transaction. */
 void beginTransaction(tracktion::engine::Edit& edit, const juce::String& label);
 
+/** Always starts a new transaction. Only batch.apply uses it, to open the transaction that the
+    whole batch shares. */
+void beginBatchTransaction(tracktion::engine::Edit& edit, const juce::String& label);
+
+/** Ends the open transaction when it holds actions and no batch is running, so the next change
+    starts a new undo step. Keeps a batch's transaction intact. */
+void sealOpenTransaction(tracktion::engine::Edit& edit);
+
 /** Identifies the current position in an undo history: depth, label and creation time of the
     transaction that Undo would revert. Two different positions with the same labels differ in
     time or depth, unlike a joined label list. */

@@ -114,11 +114,12 @@ QuickSamplerPlugin::QuickSamplerPlugin(te::PluginCreationInfo info)
 
     const juce::String persistedPath = samplePathValue.get();
     if (persistedPath.isNotEmpty()) {
-        const juce::File sampleFile(persistedPath);
+        // The stored text is kept as it is, so a relative path survives the load and the next save bundles it again.
+        const juce::File sampleFile = resolveSamplePath(edit, persistedPath);
         if (sampleFile.existsAsFile())
-            loadSampleInternal(sampleFile, slicesValue.get());
+            loadSampleInternal(sampleFile, slicesValue.get(), persistedPath);
         else
-            markSampleMissing(sampleFile);
+            markSampleMissing(sampleFile, persistedPath);
     }
 }
 
@@ -335,27 +336,35 @@ void QuickSamplerPlugin::reclaimRetiredSnapshotsLocked()
         retiredSnapshots.clear();
 }
 
-bool QuickSamplerPlugin::markSampleMissing(const juce::File& file)
+bool QuickSamplerPlugin::markSampleMissing(const juce::File& file, const juce::String& storedText)
 {
     publishSnapshot(nullptr);
 
     sampleMissingFlag.store(true, std::memory_order_release);
-    samplePathValue = file.getFullPathName();
+    if (storedText.isNotEmpty())
+        setStoredSamplePath(storedText);
+    else
+        samplePathValue = file.getFullPathName();
     state.setProperty(kSampleMissingProp, true, nullptr);
     changed();
     return false;
 }
 
-bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::String& savedSlices)
+bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::String& savedSlices,
+                                            const juce::String& storedText)
 {
     if (file == juce::File {})
         return false;
 
-    samplePathValue = file.getFullPathName();
+    // Restores pass the stored text so a relative path is not replaced by the absolute one.
+    if (storedText.isNotEmpty())
+        setStoredSamplePath(storedText);
+    else
+        samplePathValue = file.getFullPathName();
 
     std::shared_ptr<SampleBuffer> buffer;
     if (!decodeFileToBuffer(file, buffer))
-        return markSampleMissing(file);
+        return markSampleMissing(file, storedText);
 
     auto snapshot = makeSingleSliceSnapshot(std::move(buffer));
 
@@ -395,6 +404,29 @@ bool QuickSamplerPlugin::loadSampleInternal(const juce::File& file, const juce::
 bool QuickSamplerPlugin::loadSampleFile(const juce::File& file)
 {
     return loadSampleInternal(file, juce::String {});
+}
+
+juce::File QuickSamplerPlugin::resolveSamplePath(const te::Edit& edit, const juce::String& stored)
+{
+    if (stored.isEmpty())
+        return {};
+
+    if (juce::File::isAbsolutePath(stored))
+        return juce::File(stored);
+
+    if (edit.editFileRetriever) {
+        const juce::File editFile = edit.editFileRetriever();
+        if (editFile != juce::File {})
+            return editFile.getParentDirectory().getChildFile(stored);
+    }
+
+    return {};
+}
+
+void QuickSamplerPlugin::setStoredSamplePath(const juce::String& storedPath)
+{
+    // No undo step: this follows a load, a restore or a bundle save, not a user edit.
+    state.setProperty(kSamplePathProp, storedPath, nullptr);
 }
 
 void QuickSamplerPlugin::clearSample()
@@ -572,7 +604,8 @@ juce::String QuickSamplerPlugin::getSampleName() const
     if (path.isEmpty())
         return "No sample";
 
-    return juce::File(path).getFileName();
+    // The stored path can be relative to the project bundle, so take the name from the text.
+    return path.replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
 }
 
 std::uint32_t QuickSamplerPlugin::getSampleRevision() const noexcept
@@ -771,15 +804,15 @@ void QuickSamplerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& 
         return;
     }
 
-    const juce::File sampleFile(path);
+    const juce::File sampleFile = resolveSamplePath(edit, path);
     if (!sampleFile.existsAsFile()) {
-        markSampleMissing(sampleFile);
+        markSampleMissing(sampleFile, path);
         return;
     }
 
     const bool sameSampleLoaded = hasSample() && getSamplePath() == path;
     if (!sameSampleLoaded || slicesValue.get().isEmpty())
-        loadSampleInternal(sampleFile, slicesValue.get());
+        loadSampleInternal(sampleFile, slicesValue.get(), path);
     else
         sampleMissingFlag.store(false, std::memory_order_release);
 }

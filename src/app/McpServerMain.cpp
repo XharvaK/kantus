@@ -156,9 +156,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "automation.regionSetPoints", "automation.convertScope" }));
 
         list.push_back(makeTool("kantus.plugin", "Plugins",
-                                "List and insert built-in or VST3 plugins, read and set parameters, bypass or remove.",
+                                "List and insert built-in or VST3 plugins, read and set parameters, list and load presets, bypass or remove.",
                                 { "plugin.listCatalog", "plugin.insert", "plugin.listParams",
-                                  "plugin.setParams", "plugin.bypass", "plugin.remove" }));
+                                  "plugin.setParams", "plugin.listPresets", "plugin.loadPreset",
+                                  "plugin.bypass", "plugin.remove" }));
 
         list.push_back(makeTool("kantus.marker", "Markers",
                                 "Add, list, rename, move, resize or remove markers and navigate between them.",
@@ -273,7 +274,7 @@ juce::var sessionErrorEnvelope(AudioSession& session,
     result.requestId = requestId;
     result.status = "rejected";
     result.stateClass = stateClass;
-    result.revision = session.getStateRevision();
+    result.revision = session.getDocumentRevision();
     result.undoDepth = edit.getUndoManager().getUndoDescriptions().size();
     result.redoDepth = edit.getUndoManager().getRedoDescriptions().size();
     result.errorCode = code;

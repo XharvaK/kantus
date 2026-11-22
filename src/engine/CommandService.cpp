@@ -39,6 +39,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <map>
 #include <memory>
@@ -50,6 +51,73 @@
 namespace kantus {
 
 namespace te = tracktion;
+
+namespace {
+
+// Folds "." and ".." segments out of an absolute path. Returns false when ".." would climb
+// above the drive or the top folder, so the caller rejects the path instead of guessing.
+bool foldDotSegments(const juce::String& absolutePath, juce::String& folded)
+{
+    const bool unixRoot = absolutePath.startsWithChar('/');
+    const auto tokens = juce::StringArray::fromTokens(absolutePath, "/\\", "");
+    juce::StringArray kept;
+
+    for (const auto& token : tokens)
+    {
+        if (token.isEmpty() || token == ".")
+            continue;
+
+        if (token == "..")
+        {
+            if (kept.size() <= 1)
+                return false;
+
+            kept.remove(kept.size() - 1);
+            continue;
+        }
+
+        kept.add(token);
+    }
+
+    const auto separator = unixRoot ? juce::String("/") : juce::String("\\");
+    folded = (unixRoot ? separator : juce::String()) + kept.joinIntoString(separator);
+    return true;
+}
+
+} // namespace
+
+juce::File getAgentOutputRoot()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile("Kantus")
+        .getChildFile("agent-output");
+}
+
+bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved)
+{
+    const auto root = getAgentOutputRoot();
+    const auto joined = juce::File::isAbsolutePath(pathText)
+                            ? pathText
+                            : root.getFullPathName() + juce::File::getSeparatorString() + pathText;
+
+    juce::String folded;
+
+    // A UNC or otherwise unusual path folds to something that is not absolute: reject it.
+    if (! foldDotSegments(joined, folded) || ! juce::File::isAbsolutePath(folded))
+        return false;
+
+    const juce::File candidate(folded);
+    const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory);
+
+    const bool insideRoot = candidate == root || candidate.isAChildOf(root);
+    const bool insideTemp = candidate == tempRoot || candidate.isAChildOf(tempRoot);
+
+    if (! insideRoot && ! insideTemp)
+        return false;
+
+    resolved = candidate;
+    return true;
+}
 
 namespace {
 
@@ -579,6 +647,18 @@ int redoDepthOf(te::Edit& edit)
     return edit.getUndoManager().getRedoDescriptions().size();
 }
 
+// Names the newest undo step by its label and the time its first action ran. Unlike the history
+// position signature it leaves out the depth, which stops growing once the history limit trims the
+// oldest steps, so an agent step keeps its name while newer steps pile up above it.
+juce::String newestUndoStepId(const juce::UndoManager& undoManager)
+{
+    if (! undoManager.canUndo())
+        return {};
+
+    return undoManager.getUndoDescription() + "|"
+           + juce::String(undoManager.getTimeOfUndoTransaction().toMilliseconds());
+}
+
 double currentPlayheadBeat(te::Edit& edit)
 {
     return edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
@@ -609,6 +689,32 @@ CommandResult badArgsResult(const juce::String& message, const juce::String& pat
     }
 
     return result;
+}
+
+CommandResult outsideAgentOutputResult(const juce::String& op, const char* path)
+{
+    return badArgsResult(op + " writes only inside " + getAgentOutputRoot().getFullPathName()
+                             + " or the temp folder",
+                         path);
+}
+
+// Flushes the undo notifications of a change that ran since revisionBefore, then bumps the
+// document revision once when that change made no undo step. Message thread only.
+void settleDocumentRevision(AudioSession& session, std::uint64_t revisionBefore)
+{
+    session.flushPendingDocumentChanges();
+
+    if (session.getDocumentRevision() == revisionBefore)
+        session.bumpDocumentRevision();
+}
+
+// Errors that describe a moment rather than the request. A retry must run again, so they are never replayed.
+bool isTransientErrorCode(const juce::String& code)
+{
+    return code == "rejected.stale_revision"
+           || code == "rejected.busy"
+           || code == "rejected.permission_denied"
+           || code == "rejected.timeout";
 }
 
 CommandResult controllerRejection(const juce::String& code, const juce::String& message)
@@ -729,12 +835,14 @@ CommandResult handleTransportPlay(CommandService& service, const juce::var&)
     return result;
 }
 
-CommandResult handleTransportStop(CommandService& service, const juce::var&)
+CommandResult handleTransportStop(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
     auto& edit = session.getEdit();
 
-    session.stop();
+    // Agents get no rewind on a repeated stop unless they ask for it (the UI button keeps Logic's double Stop).
+    const bool returnToStart = hasArg(args, "returnToStart") && static_cast<bool>(argValue(args, "returnToStart"));
+    session.stop(returnToStart);
 
     auto readback = makeObject();
     setProp(readback, "playing", session.isPlaying());
@@ -1427,6 +1535,14 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
 
 te::AutomatableParameter* findTrackParameter(te::Track& track, const juce::String& id)
 {
+    // An exact key (pluginItemId:paramId) names one instance. Plain ids are the fallback.
+    if (id.isNotEmpty()) {
+        for (const auto& ref : AutomationController::collectParameters(track)) {
+            if (ref.parameter != nullptr && ref.key == id)
+                return ref.parameter.get();
+        }
+    }
+
     for (const auto& ref : AutomationController::collectParameters(track)) {
         if (ref.parameter == nullptr)
             continue;
@@ -1443,6 +1559,36 @@ te::AutomatableParameter* findTrackParameter(te::Track& track, const juce::Strin
     }
 
     return nullptr;
+}
+
+// True when a plain id matches more than one plugin parameter on the track and no key matches
+// exactly. Such an id cannot say which instance is meant, so the caller must reject it.
+bool isAmbiguousTrackParameterId(te::Track& track, const juce::String& id)
+{
+    if (id.isEmpty())
+        return false;
+
+    int plainMatches = 0;
+
+    for (const auto& ref : AutomationController::collectParameters(track)) {
+        if (ref.parameter == nullptr)
+            continue;
+
+        if (ref.key == id)
+            return false;
+
+        if (ref.isPluginParameter
+            && (ref.parameter->paramID == id || ref.name.equalsIgnoreCase(id)))
+            ++plainMatches;
+    }
+
+    return plainMatches > 1;
+}
+
+CommandResult ambiguousParameterResult()
+{
+    return badArgsResult("parameter id is ambiguous on this track; use the key from automation.getTrackMode (pluginId:paramId)",
+                         "parameterId");
 }
 
 CommandResult handleAutomationSetTrackMode(CommandService& service, const juce::var& args)
@@ -1490,6 +1636,7 @@ CommandResult handleAutomationGetTrackMode(CommandService& service, const juce::
 
         auto entry = makeObject();
         setProp(entry, "id", ref.parameter->paramID);
+        setProp(entry, "key", ref.key);
         setProp(entry, "name", ref.name);
         setProp(entry, "owner", ref.ownerName);
         setProp(entry, "isVolume", ref.isVolume);
@@ -1520,6 +1667,10 @@ CommandResult handleAutomationAddPoint(CommandService& service, const juce::var&
         return rejectedResult("rejected.not_found", "No track with that id.");
 
     const auto parameterId = argValue(args, "parameterId").toString();
+
+    if (isAmbiguousTrackParameterId(*track, parameterId))
+        return ambiguousParameterResult();
+
     auto* parameter = findTrackParameter(*track, parameterId);
 
     if (parameter == nullptr)
@@ -1573,6 +1724,9 @@ CommandResult handleAutomationClear(CommandService& service, const juce::var& ar
     int cleared = 0;
 
     if (hasArg(args, "parameterId")) {
+        if (isAmbiguousTrackParameterId(*track, argValue(args, "parameterId").toString()))
+            return ambiguousParameterResult();
+
         auto* parameter = findTrackParameter(*track, argValue(args, "parameterId").toString());
 
         if (parameter == nullptr)
@@ -1602,6 +1756,11 @@ CommandResult handleAutomationSetRegionPoints(CommandService& service, const juc
         return rejectedResult("rejected.not_found", "No clip with that id.");
 
     const auto parameterId = argValue(args, "parameterId").toString();
+
+    if (auto* clipTrack = clip->getTrack(); clipTrack != nullptr
+        && isAmbiguousTrackParameterId(*clipTrack, parameterId))
+        return ambiguousParameterResult();
+
     auto* points = argValue(args, "points").getArray();
 
     if (points == nullptr)
@@ -1653,6 +1812,10 @@ CommandResult handleAutomationConvertScope(CommandService& service, const juce::
         return rejectedResult("rejected.not_found", "The clip has no track.");
 
     const auto parameterId = argValue(args, "parameterId").toString();
+
+    if (isAmbiguousTrackParameterId(*track, parameterId))
+        return ambiguousParameterResult();
+
     const auto from = argValue(args, "from").toString().toLowerCase();
     const auto to = argValue(args, "to").toString().toLowerCase();
     AutomationController automation(edit);
@@ -2590,6 +2753,9 @@ CommandResult handleComposeAutomationShape(CommandService& service, const juce::
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with that id.");
 
+    if (isAmbiguousTrackParameterId(*track, argValue(args, "parameterId").toString()))
+        return ambiguousParameterResult();
+
     auto* parameter = findTrackParameter(*track, argValue(args, "parameterId").toString());
 
     if (parameter == nullptr)
@@ -3101,10 +3267,17 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
 
     const auto folderText = argValue(args, "outputFolder").toString();
 
-    options.outputFolder = folderText.isNotEmpty()
-                               ? juce::File(folderText)
-                               : juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                     .getChildFile("KantusEvidence");
+    if (folderText.isNotEmpty())
+    {
+        if (! resolveAgentOutputPath(folderText, options.outputFolder))
+            return outsideAgentOutputResult("analysis.renderEvidence", "outputFolder");
+    }
+    else
+    {
+        options.outputFolder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                   .getChildFile("KantusEvidence");
+    }
+
     options.prefix = hasArg(args, "prefix") ? argValue(args, "prefix").toString()
                                             : juce::String("evidence");
     options.includeSpectrogram = ! hasArg(args, "includeSpectrogram")
@@ -3192,11 +3365,8 @@ CommandResult handleUiScreenshot(CommandService& service, const juce::var& args)
         file = juce::File::getSpecialLocation(juce::File::tempDirectory)
                    .getChildFile("KantusScreenshot_" + juce::String(juce::Time::currentTimeMillis())
                                  + ".png");
-    } else {
-        file = juce::File(pathText);
-
-        if (! juce::File::isAbsolutePath(pathText))
-            file = juce::File::getCurrentWorkingDirectory().getChildFile(pathText);
+    } else if (! resolveAgentOutputPath(pathText, file)) {
+        return outsideAgentOutputResult("ui.screenshot", "path");
     }
 
     file.getParentDirectory().createDirectory();
@@ -3386,12 +3556,44 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
     if (steps < 1)
         return badArgsResult("steps must be at least 1", "steps");
 
+    // Without force an agent undo only reverts steps the agent made. A step the human made stops it,
+    // so the agent cannot revert the user's work by accident. force keeps the old position-only undo.
+    const bool force = hasArg(args, "force") && static_cast<bool>(argValue(args, "force"));
+
     auto& edit = service.getSession().getEdit();
     auto& undoManager = edit.getUndoManager();
     int undone = 0;
+    juce::String stopReason;
+    juce::String blockingLabel;
 
-    while (undone < steps && undoManager.undo())
+    while (undone < steps && undoManager.canUndo())
+    {
+        if (! force && ! service.isNewestUndoStepAgents())
+        {
+            blockingLabel = undoManager.getUndoDescription();
+            stopReason = "The newest undo step (" + blockingLabel
+                         + ") was not made by the agent. Pass force: true to undo it anyway.";
+            break;
+        }
+
+        // The undone step stays in the agent's ledger, so redoing it makes it the agent's again.
+        if (! undoManager.undo())
+            break;
+
         ++undone;
+    }
+
+    if (undone == 0 && stopReason.isNotEmpty())
+    {
+        auto readback = makeObject();
+        setProp(readback, "undoLabel", blockingLabel);
+        setProp(readback, "undoDepth", undoDepthOf(edit));
+        setProp(readback, "redoDepth", redoDepthOf(edit));
+
+        auto result = rejectedResult("rejected.unsafe", stopReason);
+        result.readback = readback;
+        return result;
+    }
 
     if (undone == 0)
         return rejectedResult("rejected.nothing_to_undo", "There is no undo step to reverse.");
@@ -3404,6 +3606,13 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
     CommandResult result;
     result.status = "applied";
     result.applied.add(appliedEntry("history.undo"));
+
+    if (stopReason.isNotEmpty())
+    {
+        setProp(readback, "undoLabel", blockingLabel);
+        addWarning(result, "rejected.unsafe", stopReason, "steps");
+    }
+
     result.readback = readback;
     return result;
 }
@@ -3419,6 +3628,8 @@ CommandResult handleHistoryRedo(CommandService& service, const juce::var& args)
     auto& undoManager = edit.getUndoManager();
     int redone = 0;
 
+    // A redone step keeps its name, so a redone agent step is the agent's again and a redone
+    // human step stays the human's. The ledger needs no update here.
     while (redone < steps && undoManager.redo())
         ++redone;
 
@@ -3564,6 +3775,11 @@ bool mergeStateTree(juce::ValueTree target,
 
 CommandResult handleSessionCommit(CommandService& service, const juce::var& args)
 {
+    // The whole Edit tree is merged, so the caller must prove it checked the tree out.
+    if (! service.getCallExpectedRevision().has_value())
+        return badArgsResult("session.commit requires expectedRevision from session.checkout",
+                             "expectedRevision");
+
     const auto xmlText = argValue(args, "xml").toString();
 
     if (xmlText.isEmpty())
@@ -3580,13 +3796,16 @@ CommandResult handleSessionCommit(CommandService& service, const juce::var& args
     if (! incoming.isValid() || ! incoming.hasType("EDIT"))
         return rejectedResult("rejected.bad_xml", "The XML could not be read as an Edit state.");
 
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
     auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction("Session Commit");
+    const auto revisionBefore = service.getRevision();
+    undo::beginTransaction(edit, "Session Commit");
     mergeStateTree(edit.state, incoming, undoManager);
+    settleDocumentRevision(session, revisionBefore);
 
     auto readback = makeObject();
-    setProp(readback, "revision", static_cast<juce::int64>(service.getRevision() + 1));
+    setProp(readback, "revision", static_cast<juce::int64>(service.getRevision()));
     setProp(readback, "undoDepth", undoDepthOf(edit));
     setProp(readback, "xmlBytes", static_cast<int>(xmlText.getNumBytesAsUTF8()));
 
@@ -5052,6 +5271,93 @@ CommandResult handlePluginRemove(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handlePluginListPresets(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto* plugin = findPluginById(session.getEdit(), argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const int limit = hasArg(args, "limit") ? static_cast<int>(argValue(args, "limit")) : 50;
+    const int offset = hasArg(args, "offset") ? static_cast<int>(argValue(args, "offset")) : 0;
+
+    if (limit < 1 || limit > 200)
+        return badArgsResult("limit must be between 1 and 200", "limit");
+
+    if (offset < 0)
+        return badArgsResult("offset must be zero or more", "offset");
+
+    const auto listing = session.getPluginHostManager().listPresetsForPlugin(*plugin,
+                                                                            argValue(args, "query").toString(),
+                                                                            argValue(args, "category").toString(),
+                                                                            limit,
+                                                                            offset);
+    auto presets = makeArray();
+
+    for (const auto& entry : listing.entries)
+    {
+        auto item = makeObject();
+        setProp(item, "presetId", entry.presetId);
+        setProp(item, "name", entry.name);
+        setProp(item, "category", entry.category);
+        setProp(item, "bank", entry.bank);
+        setProp(item, "source", entry.source);
+        setProp(item, "format", entry.format);
+        setProp(item, "loadable", entry.loadable);
+        addToArray(presets, item);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "presets", presets);
+    setProp(readback, "totalCount", listing.totalCount);
+    setProp(readback, "offset", offset);
+    setProp(readback, "limit", limit);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePluginLoadPreset(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto* plugin = findPluginById(session.getEdit(), argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const auto presetId = argValue(args, "presetId").toString().trim();
+    auto& host = session.getPluginHostManager();
+    const auto entry = host.findPresetForPlugin(*plugin, presetId);
+
+    if (! entry)
+        return rejectedResult("rejected.not_found", "No preset with that id.");
+
+    // rejected.unsupported does not exist in this service, so a preset that only the plugin's own
+    // browser can open is refused as bad_args with the reason in the message.
+    if (! entry->loadable)
+        return badArgsResult("This preset opens only in the plugin's own browser.", "presetId");
+
+    juce::String error;
+
+    if (! host.loadPresetOnPlugin(*plugin, presetId, &error))
+        return rejectedResult("rejected.bad_args", error.isNotEmpty() ? error : juce::String("The preset could not be loaded."));
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "presetId", entry->presetId);
+    setProp(readback, "name", entry->name);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("plugin.loadPreset"));
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleCommentAdd(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
@@ -5310,6 +5616,21 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
             return rejectedResult("rejected.unknown_op",
                                   path + ": unknown op '" + op + "'");
 
+        // Every step must be a document change or a read, so a failed batch can roll it back.
+        // Runtime and session state (transport, tool, project save) and history or nested
+        // batch ops are not part of the batch's transaction, so they are refused before any step runs.
+        const bool rollbackable = spec->safetyClass == "read"
+                                  || (spec->stateClass == "document"
+                                      && op != "batch.apply"
+                                      && op != "history.undo"
+                                      && op != "history.redo"
+                                      && op != "session.commit");
+
+        if (! rollbackable)
+            return badArgsResult("ops[" + juce::String(i) + "] (" + op
+                                     + ") cannot run inside batch.apply because it cannot be rolled back",
+                                 path + ".op");
+
         auto opArgs = entry->hasProperty("args") ? entry->getProperty("args") : makeObject();
 
         if (! opArgs.isObject() || opArgs.isArray())
@@ -5388,9 +5709,12 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
 
     auto& edit = service.getSession().getEdit();
     auto& undoManager = edit.getUndoManager();
-    undoManager.beginNewTransaction(label);
+    const auto historyBefore = undo::makeHistoryPositionSignature(undoManager);
+    undo::beginBatchTransaction(edit, label);
 
     undo::BatchScope batchScope;
+    auto& session = service.getSession();
+    const auto batchRevisionBefore = service.getRevision();
     auto results = makeArray();
     CommandResult result;
 
@@ -5409,6 +5733,24 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
             setProp(readback, "op", step.op);
             setProp(readback, "stepErrorCode", stepResult.errorCode);
             setProp(readback, "stepError", stepResult.errorMessage);
+
+            // The rollback must return the history to where the batch began. If it did not,
+            // the document may be half changed, so say so instead of reporting a clean rejection.
+            if (undo::makeHistoryPositionSignature(undoManager) != historyBefore)
+            {
+                auto partial = rejectedResult("rejected.batch_partial_rollback",
+                                              "Batch step " + juce::String(i) + " (" + step.op
+                                                  + ") failed and the batch could not be fully rolled back. "
+                                                    "Re-read state.get before you plan again.");
+                partial.readback = readback;
+                return partial;
+            }
+
+            // The rollback put the document back as it was, so it keeps the revision it had.
+            // The undo notifications of the steps and of the rollback are flushed first, so
+            // none of them moves the revision after this.
+            session.flushPendingDocumentChanges();
+            session.rewindDocumentRevision(batchRevisionBefore);
 
             const auto code = stepResult.errorCode.isNotEmpty()
                                   ? stepResult.errorCode
@@ -5432,6 +5774,8 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
         setProp(entry, "readback", stepResult.readback);
         addToArray(results, entry);
     }
+
+    settleDocumentRevision(session, batchRevisionBefore);
 
     result.status = "applied_verified";
 
@@ -5504,13 +5848,28 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         MessageThreadRenderStatus::releaseOrphans();
     }
 
+    // A stored result remembers the op it answered, so a reused requestId cannot replay another op.
+    struct StoredResult {
+        juce::String op;
+        CommandResult result;
+    };
+
+    static constexpr std::size_t maxIdempotentEntries = 512;
+
     juce::CriticalSection lock;
     std::map<juce::String, std::shared_ptr<RenderJob>> jobs;
-    std::map<juce::String, CommandResult> idempotentResults;
+    std::map<juce::String, StoredResult> idempotentResults;
+    std::deque<juce::String> idempotentOrder; // insertion order, oldest first
+
+    // Names (newestUndoStepId) of the undo steps the agent's own commands made, oldest first.
+    // history.undo only steps back over these unless force is passed. Bounded by the largest
+    // undo history limit (SessionSafety::applyUndoHistoryLimit clamps it to 1000).
+    static constexpr std::size_t maxAgentStepIds = 1000;
+    std::deque<juce::String> agentStepIds;
     std::atomic<bool> lastCallOffMessageThread { false };
     bool dryRunCall = false;
     bool confirmedCall = false;
-    std::uint64_t revision = 1;
+    std::optional<std::uint64_t> callExpectedRevision;
     int nextJobNumber = 1;
 };
 
@@ -5522,7 +5881,6 @@ CommandService::CommandService(AudioSession& sessionToDrive)
     : impl(std::make_unique<Impl>()),
       session(sessionToDrive)
 {
-    impl->revision = session.getStateRevision();
     session.addBackgroundWork(impl.get());
 }
 
@@ -5581,7 +5939,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "history.undo", "Undo", "reversible", "document",
-                     objectSchema({ { "steps", integerSchema(1, 100) } }),
+                     objectSchema({ { "steps", integerSchema(1, 100) }, { "force", booleanSchema() } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleHistoryUndo(service, args);
@@ -5602,7 +5960,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      } });
 
     list.push_back({ "transport.stop", "Stop", "runtime", "runtime",
-                     objectSchema({}),
+                     objectSchema({ { "returnToStart", booleanSchema() } }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleTransportStop(service, args);
@@ -6865,6 +7223,31 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handlePluginSetParams(service, args);
                      } });
 
+    list.push_back({ "plugin.listPresets", "List Plugin Presets", "read", "document",
+                     objectSchema({
+                                      { "pluginId", stringSchema(1) },
+                                      { "query", stringSchema(0) },
+                                      { "category", stringSchema(0) },
+                                      { "limit", integerSchema(1, 200) },
+                                      { "offset", integerSchema(0) }
+                                  },
+                                  { "pluginId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginListPresets(service, args);
+                     } });
+
+    list.push_back({ "plugin.loadPreset", "Load Plugin Preset", "reversible", "document",
+                     objectSchema({
+                                      { "pluginId", stringSchema(1) },
+                                      { "presetId", stringSchema(1) }
+                                  },
+                                  { "pluginId", "presetId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginLoadPreset(service, args);
+                     } });
+
     list.push_back({ "plugin.bypass", "Bypass Plugin", "reversible", "document",
                      objectSchema({
                                       { "pluginId", stringSchema(1) },
@@ -6957,22 +7340,60 @@ CommandResult CommandService::execute(const juce::String& id,
     impl->lastCallOffMessageThread.store(! onMessageThread, std::memory_order_release);
     impl->dryRunCall = dryRun;
     impl->confirmedCall = confirmed;
+    impl->callExpectedRevision = expectedRevision;
 
     if (requestId.isNotEmpty())
     {
-        const juce::ScopedLock lockGuard(impl->lock);
-        const auto stored = impl->idempotentResults.find(requestId);
+        juce::String storedOp;
+        std::optional<CommandResult> stored;
 
-        if (stored != impl->idempotentResults.end())
-            return stored->second;
+        {
+            const juce::ScopedLock lockGuard(impl->lock);
+            const auto found = impl->idempotentResults.find(requestId);
+
+            if (found != impl->idempotentResults.end())
+            {
+                storedOp = found->second.op;
+                stored = found->second.result;
+            }
+        }
+
+        if (stored.has_value())
+        {
+            if (storedOp == id)
+                return *stored;
+
+            auto result = rejectedResult("rejected.bad_args",
+                                         "requestId was already used for " + storedOp);
+            const auto* reusedSpec = findSpec(id);
+            result.requestId = requestId;
+            result.stateClass = reusedSpec != nullptr ? reusedSpec->stateClass : juce::String("document");
+            result.revision = currentRevision();
+            result.undoDepth = undoDepthOf(session.getEdit());
+            result.redoDepth = redoDepthOf(session.getEdit());
+            return result;
+        }
     }
 
-    auto remember = [this, &requestId, dryRun](const CommandResult& result) {
-        if (requestId.isEmpty() || dryRun || result.status == "needs_confirmation")
+    auto remember = [this, &requestId, &id, dryRun](const CommandResult& result) {
+        if (requestId.isEmpty() || dryRun || result.status == "needs_confirmation"
+            || isTransientErrorCode(result.errorCode))
             return;
 
         const juce::ScopedLock lockGuard(impl->lock);
-        impl->idempotentResults[requestId] = result;
+
+        if (impl->idempotentResults.find(requestId) == impl->idempotentResults.end())
+        {
+            impl->idempotentOrder.push_back(requestId);
+
+            while (impl->idempotentOrder.size() > Impl::maxIdempotentEntries)
+            {
+                impl->idempotentResults.erase(impl->idempotentOrder.front());
+                impl->idempotentOrder.pop_front();
+            }
+        }
+
+        impl->idempotentResults[requestId] = { id, result };
     };
 
     auto finishEnvelope = [this, &requestId](CommandResult& result, const juce::String& stateClass) {
@@ -7073,6 +7494,20 @@ CommandResult CommandService::execute(const juce::String& id,
         return result;
     }
 
+    // A document change is one undo step (its notification is flushed below) or, when it made
+    // none, one explicit bump. Batches settle once for the whole batch, so inner ops skip this.
+    const bool settlesDocument = spec->stateClass == "document"
+                                 && spec->safetyClass != "read"
+                                 && ! dryRun
+                                 && ! undo::isBatchActive();
+
+    // L7: the undo step a top-level document command or batch.apply makes belongs to the agent.
+    // history.undo and history.redo manage the ledger themselves.
+    const bool recordsAgentStep = settlesDocument && spec->id != "history.undo" && spec->id != "history.redo";
+    const auto historyBefore = recordsAgentStep
+                                   ? undo::makeHistoryPositionSignature(session.getEdit().getUndoManager())
+                                   : juce::String();
+
     CommandResult result;
 
     try
@@ -7092,12 +7527,13 @@ CommandResult CommandService::execute(const juce::String& id,
     if (result.status.isEmpty())
         result.status = "applied";
 
-    if (spec->stateClass == "document"
-        && spec->safetyClass != "read"
-        && ! dryRun
-        && ! undo::isBatchActive()
+    if (settlesDocument
         && (result.status == "applied" || result.status == "applied_verified"))
-        noteDocumentMutation();
+        settleDocumentRevision(session, revisionNow);
+
+    if (recordsAgentStep
+        && (result.status == "applied" || result.status == "applied_verified"))
+        recordAgentCommand(historyBefore);
 
     finishEnvelope(result, spec->stateClass);
     remember(result);
@@ -7172,6 +7608,39 @@ bool CommandService::isInBatch() const
     return undo::isBatchActive();
 }
 
+void CommandService::recordAgentCommand(const juce::String& historyBefore)
+{
+    auto& undoManager = session.getEdit().getUndoManager();
+
+    if (undo::makeHistoryPositionSignature(undoManager) == historyBefore || ! undoManager.canUndo())
+        return;
+
+    const auto stepId = newestUndoStepId(undoManager);
+    const juce::ScopedLock lockGuard(impl->lock);
+
+    if (std::find(impl->agentStepIds.begin(), impl->agentStepIds.end(), stepId) != impl->agentStepIds.end())
+        return;
+
+    impl->agentStepIds.push_back(stepId);
+
+    while (impl->agentStepIds.size() > Impl::maxAgentStepIds)
+        impl->agentStepIds.pop_front();
+}
+
+bool CommandService::isNewestUndoStepAgents() const
+{
+    // Membership, not position: a human undo and redo that brings an agent step back to the top
+    // makes it undoable by the agent again (same name), which is intended. A step the human made
+    // has a name the ledger never saw. Names of steps that left the history are never reused.
+    const auto stepId = newestUndoStepId(session.getEdit().getUndoManager());
+
+    if (stepId.isEmpty())
+        return false;
+
+    const juce::ScopedLock lockGuard(impl->lock);
+    return std::find(impl->agentStepIds.begin(), impl->agentStepIds.end(), stepId) != impl->agentStepIds.end();
+}
+
 bool CommandService::isDryRunCall() const
 {
     return impl->dryRunCall;
@@ -7187,22 +7656,16 @@ std::uint64_t CommandService::getRevision() const
     return currentRevision();
 }
 
-std::uint64_t CommandService::currentRevision() const
+std::optional<std::uint64_t> CommandService::getCallExpectedRevision() const
 {
-    const auto liveRevision = session.getStateRevision();
-    const juce::ScopedLock lockGuard(impl->lock);
-
-    if (liveRevision > impl->revision)
-        impl->revision = liveRevision;
-
-    return impl->revision;
+    return impl->callExpectedRevision;
 }
 
-void CommandService::noteDocumentMutation()
+std::uint64_t CommandService::currentRevision() const
 {
-    const auto liveRevision = session.getStateRevision();
-    const juce::ScopedLock lockGuard(impl->lock);
-    impl->revision = std::max(impl->revision + 1, liveRevision);
+    // The document revision lives in the session, so /command and /mcp agree.
+    session.flushPendingDocumentChanges();
+    return session.getDocumentRevision();
 }
 
 bool CommandService::hasRunningRender() const

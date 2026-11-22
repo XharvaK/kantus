@@ -246,9 +246,7 @@ void SessionSafety::markClean()
         // undo step. Otherwise they would coalesce into the saved one and leave the
         // history position unchanged.
         // Inside batch.apply the batch owns the transaction, so leave it whole.
-        auto& um = edit->getUndoManager();
-        if (! undo::isBatchActive() && um.getNumActionsInCurrentTransaction() > 0)
-            um.beginNewTransaction(um.getCurrentTransactionName());
+        undo::sealOpenTransaction(*edit);
     }
 
     forceDirty = false;
@@ -290,9 +288,7 @@ void SessionSafety::discardUnsavedChanges()
         edit->resetChangedStatus();
 
         // Same seal as markClean: later actions must not coalesce into this step.
-        auto& um = edit->getUndoManager();
-        if (! undo::isBatchActive() && um.getNumActionsInCurrentTransaction() > 0)
-            um.beginNewTransaction(um.getCurrentTransactionName());
+        undo::sealOpenTransaction(*edit);
     }
 
     savedSignature = makeChangeSignature();

@@ -12,6 +12,30 @@ endif()
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
+# batch.apply is atomic only while every engine change joins the batch's one undo
+# transaction. A direct beginNewTransaction() call ends that transaction early, so refuse
+# to configure when an engine source has one. PlayerController.cpp is skipped for now;
+# the Session Players work converts it, then this exception goes.
+file(GLOB KANTUS_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/*.cpp")
+set(KANTUS_UNDO_GUARD_OFFENDERS "")
+foreach(KANTUS_ENGINE_SOURCE IN LISTS KANTUS_ENGINE_SOURCES)
+    get_filename_component(KANTUS_ENGINE_NAME "${KANTUS_ENGINE_SOURCE}" NAME)
+    if(KANTUS_ENGINE_NAME STREQUAL "UndoScope.cpp" OR KANTUS_ENGINE_NAME STREQUAL "PlayerController.cpp")
+        continue()
+    endif()
+    file(READ "${KANTUS_ENGINE_SOURCE}" KANTUS_ENGINE_TEXT)
+    string(FIND "${KANTUS_ENGINE_TEXT}" "beginNewTransaction(" KANTUS_ENGINE_HIT)
+    if(NOT KANTUS_ENGINE_HIT EQUAL -1)
+        list(APPEND KANTUS_UNDO_GUARD_OFFENDERS "${KANTUS_ENGINE_NAME}")
+    endif()
+endforeach()
+if(KANTUS_UNDO_GUARD_OFFENDERS)
+    list(JOIN KANTUS_UNDO_GUARD_OFFENDERS ", " KANTUS_UNDO_GUARD_LIST)
+    message(FATAL_ERROR
+        "Use undo::beginTransaction so batch.apply stays atomic. "
+        "Direct beginNewTransaction( calls found in: ${KANTUS_UNDO_GUARD_LIST}")
+endif()
+
 # ARA 2 hosting needs the Celemony ARA SDK at third_party/ARA_SDK
 # (scripts/fetch-deps.ps1 pins it). Default it on when the SDK is present so a
 # normal checkout builds Melodyne ARA support; missing SDK stays a hard error
@@ -196,6 +220,8 @@ target_sources(Kantus
         src/engine/PlayerController.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
+        src/engine/BuiltInPluginPresets.h
+        src/engine/BuiltInPluginPresets.cpp
         src/engine/PluginScanWorker.h
         src/engine/PluginScanWorker.cpp
         src/engine/LibraryManifest.h
@@ -312,6 +338,8 @@ target_sources(Kantus
         src/tests/M2SelfTests.cpp
         src/engine/DrumMap.h
         src/engine/DrumMap.cpp
+        src/engine/DrumMachineKitController.h
+        src/engine/DrumMachineKitController.cpp
         src/engine/DrummerGenerator.h
         src/engine/DrummerGenerator.cpp
         src/tests/DrummerSelfTests.h
@@ -332,6 +360,8 @@ target_sources(Kantus
         src/tests/Phase5SelfTests.cpp
         src/tests/Phase6SelfTests.h
         src/tests/Phase6SelfTests.cpp
+        src/tests/Phase65SelfTests.h
+        src/tests/Phase65SelfTests.cpp
         src/tests/RtAllocationProbe.h
         src/tests/RtAllocationProbe.cpp
         src/tests/RtSafetySelfTests.h
@@ -344,6 +374,18 @@ target_sources(Kantus
         src/tests/AuditTempoSelfTests.cpp
         src/tests/AuditRenderSelfTests.h
         src/tests/AuditRenderSelfTests.cpp
+        src/tests/AuditBatchSelfTests.h
+        src/tests/AuditBatchSelfTests.cpp
+        src/tests/AuditAgentSelfTests.h
+        src/tests/AuditAgentSelfTests.cpp
+        src/tests/AuditMusicSelfTests.h
+        src/tests/AuditMusicSelfTests.cpp
+        src/tests/AuditPunchSelfTests.h
+        src/tests/AuditPunchSelfTests.cpp
+        src/tests/AuditLowSelfTests.h
+        src/tests/AuditLowSelfTests.cpp
+        src/tests/DmdSpikeSelfTests.h
+        src/tests/DmdSpikeSelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h

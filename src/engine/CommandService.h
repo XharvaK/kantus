@@ -13,6 +13,15 @@ namespace kantus {
 class AudioSession;
 class CommandService;
 
+/** Folder that agent-requested files (screenshots, render evidence) are written under:
+    the user application data folder, Kantus\agent-output (the same base as the freeze folder). */
+juce::File getAgentOutputRoot();
+
+/** Resolves a file path an agent asked to write. A relative path lands under the agent
+    output root. "." and ".." are folded before the check. Returns false, and leaves
+    resolved untouched, when the result is outside the agent output root and the temp folder. */
+bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved);
+
 /**
     Result envelope for one engine command (report 15 section 4.4).
 
@@ -54,7 +63,7 @@ struct CommandSpec {
 
     Contract:
     - every mutating document command is one undo transaction with a readable label;
-    - a request id makes retries safe (an in-memory map returns the stored result);
+    - a request id makes retries safe (the last 512 results are kept; a reused id for another op is rejected);
     - expectedRevision rejects stale writes with rejected.stale_revision;
     - destructive commands require confirmed == true, else needs_confirmation;
     - dryRun returns the would-be applied list and warnings and changes nothing;
@@ -109,8 +118,18 @@ public:
     bool isDryRunCall() const;
     bool wasConfirmedCall() const;
 
-    /** The revision the service will stamp on the next envelope. */
+    /** The expectedRevision the execute() call in progress was made with, if any. */
+    std::optional<std::uint64_t> getCallExpectedRevision() const;
+
+    /** The document revision the service will stamp on the next envelope. */
     std::uint64_t getRevision() const;
+
+    /** Undo ledger for history.undo (L7). recordAgentCommand remembers the newest undo step when a
+        command changed the history (historyBefore is undo::makeHistoryPositionSignature from before
+        it ran). isNewestUndoStepAgents tells whether the newest step is one of those. Undo and redo
+        keep a step's name, so neither needs to update the ledger. */
+    void recordAgentCommand(const juce::String& historyBefore);
+    bool isNewestUndoStepAgents() const;
 
     /** The session this service drives. Handlers use it; callers normally do not. */
     AudioSession& getSession() const noexcept { return session; }
@@ -124,7 +143,6 @@ private:
     bool hasRunningRender() const;
 
     std::uint64_t currentRevision() const;
-    void noteDocumentMutation();
 
     struct Impl;
     std::unique_ptr<Impl> impl;

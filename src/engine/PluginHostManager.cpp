@@ -6,7 +6,9 @@
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
+#include "engine/BuiltInPluginPresets.h"
 #include "engine/PluginScanWorker.h"
+#include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
@@ -309,7 +311,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
     // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
-    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -332,7 +334,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
     plugin->initialiseFully();
 
     const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
-    track.edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
         return {};
@@ -348,8 +350,7 @@ bool PluginHostManager::insertEffectsOnTrack(te::AudioTrack& track,
     if (xmlTypeNames.empty())
         return false;
 
-    auto& um = track.edit.getUndoManager();
-    um.beginNewTransaction(transactionName);
+    undo::beginTransaction(track.edit, transactionName);
 
     int nextIndex = insertIndex;
     bool allInserted = true;
@@ -395,7 +396,7 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnMaster(te::Edit& edit,
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
     if (beginTransaction)
-        edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+        undo::beginTransaction(edit, "Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -425,7 +426,7 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnMaster(te::Edit& edit,
 
     auto& masterList = edit.getMasterPluginList();
     const int resolvedIndex = resolveMasterInsertIndex(edit, insertIndex);
-    edit.getUndoManager().beginNewTransaction("Insert " + plugin->getName());
+    undo::beginTransaction(edit, "Insert " + plugin->getName());
     auto inserted = masterList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !masterList.contains(inserted.get()))
         return {};
@@ -731,6 +732,521 @@ void PluginHostManager::restoreLowLatencyBypassedPlugins(te::Edit& edit)
     }
 
     llmBypassedPlugins.clear();
+}
+
+//==============================================================================
+// Plugin presets
+
+namespace {
+
+constexpr int maxPresetFilesPerWalk = 2000;
+constexpr int maxPresetPageSize = 200;
+
+juce::File getUserDocumentsFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+}
+
+juce::File getCommonAppDataFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::commonApplicationDataDirectory);
+}
+
+void setPresetError(juce::String* error, const juce::String& message)
+{
+    if (error != nullptr)
+        *error = message;
+}
+
+// Walks one folder for files matching pattern. The category is the first subfolder below root.
+void appendPresetFiles(std::vector<PresetEntry>& out,
+                       const juce::File& root,
+                       const juce::String& pattern,
+                       const juce::String& source,
+                       const juce::String& format,
+                       bool loadable)
+{
+    if (! root.isDirectory())
+        return;
+
+    int visited = 0;
+
+    for (const auto& item : juce::RangedDirectoryIterator(root, true, pattern, juce::File::findFiles))
+    {
+        if (visited++ >= maxPresetFilesPerWalk)
+            break;
+
+        const auto file = item.getFile();
+
+        juce::StringArray parts;
+        parts.addTokens(file.getRelativePathFrom(root).replaceCharacter('\\', '/'), "/", "");
+
+        PresetEntry entry;
+        entry.presetId = "file:" + file.getFullPathName();
+        entry.name = file.getFileNameWithoutExtension();
+        entry.category = parts.size() > 1 ? parts[0] : juce::String();
+        entry.source = source;
+        entry.format = format;
+        entry.loadable = loadable;
+        out.push_back(entry);
+    }
+}
+
+std::vector<juce::File> getVst3PresetFolders(const juce::PluginDescription& description)
+{
+    if (description.manufacturerName.trim().isEmpty() || description.name.trim().isEmpty())
+        return {};
+
+    const auto vendor = juce::File::createLegalFileName(description.manufacturerName.trim());
+    const auto plugin = juce::File::createLegalFileName(description.name.trim());
+
+    return { getUserDocumentsFolder().getChildFile("VST3 Presets").getChildFile(vendor).getChildFile(plugin),
+             getCommonAppDataFolder().getChildFile("VST3 Presets").getChildFile(vendor).getChildFile(plugin) };
+}
+
+struct NativePresetFolder {
+    juce::File folder;
+    juce::String pattern;
+    juce::String format;
+};
+
+// Native files of three known instruments. They can be listed but only the plugin's own browser opens them.
+std::vector<NativePresetFolder> getNativePresetFolders(const juce::PluginDescription& description)
+{
+    std::vector<NativePresetFolder> folders;
+    const auto documents = getUserDocumentsFolder();
+
+    if (description.name.containsIgnoreCase("Surge"))
+    {
+        folders.push_back({ documents.getChildFile("Surge XT").getChildFile("Patches"), "*.fxp", "fxp" });
+        folders.push_back({ getCommonAppDataFolder().getChildFile("Surge XT").getChildFile("patches_factory"),
+                            "*.fxp", "fxp" });
+    }
+
+    if (description.name.containsIgnoreCase("Vital"))
+        folders.push_back({ documents.getChildFile("Vital"), "*.vital", "vital" });
+
+    if (description.name.containsIgnoreCase("Dexed"))
+        folders.push_back({ documents.getChildFile("DigitalSuburban").getChildFile("Dexed").getChildFile("Cartridges"),
+                            "*.syx", "syx" });
+
+    return folders;
+}
+
+void appendProgramPresets(std::vector<PresetEntry>& out, juce::AudioPluginInstance& instance)
+{
+    const int numPrograms = instance.getNumPrograms();
+
+    if (numPrograms <= 0)
+        return;
+
+    juce::StringArray names;
+
+    for (int i = 0; i < numPrograms; ++i)
+        names.add(instance.getProgramName(i).trim());
+
+    // Some plugins report one empty or "Default" program. That is not a preset list.
+    if (numPrograms == 1 && (names[0].isEmpty() || names[0].equalsIgnoreCase("Default")))
+        return;
+
+    for (int i = 0; i < numPrograms; ++i)
+    {
+        if (names[i].isEmpty())
+            continue;
+
+        PresetEntry entry;
+        entry.presetId = "program:" + juce::String(i);
+        entry.name = names[i];
+        entry.source = "program";
+        entry.format = "program";
+        out.push_back(entry);
+    }
+}
+
+// Every preset the plugin offers, before filtering and paging.
+std::vector<PresetEntry> collectPluginPresets(const te::Plugin& plugin)
+{
+    std::vector<PresetEntry> entries;
+
+    if (const auto* external = dynamic_cast<const te::ExternalPlugin*>(&plugin))
+    {
+        if (auto* instance = external->getAudioPluginInstance())
+            appendProgramPresets(entries, *instance);
+
+        const auto& description = external->desc;
+
+        if (description.pluginFormatName == "VST3")
+            for (const auto& folder : getVst3PresetFolders(description))
+                appendPresetFiles(entries, folder, "*.vstpreset", "vst3preset", "vstpreset", true);
+
+        for (const auto& native : getNativePresetFolders(description))
+            appendPresetFiles(entries, native.folder, native.pattern, "file", native.format, false);
+    }
+    else
+    {
+        const auto xmlTypeName = plugin.state.getProperty(te::IDs::type).toString();
+
+        for (const auto& preset : BuiltInPluginPresets::getPresets(xmlTypeName))
+        {
+            PresetEntry entry;
+            entry.presetId = "builtin:" + juce::String(preset.name);
+            entry.name = preset.name;
+            entry.category = preset.category;
+            entry.source = "builtin";
+            entry.format = "kantus";
+            entries.push_back(entry);
+        }
+    }
+
+    return entries;
+}
+
+int sourceRank(const juce::String& source)
+{
+    if (source == "program")
+        return 0;
+
+    if (source == "vst3preset")
+        return 1;
+
+    if (source == "builtin")
+        return 2;
+
+    return 3;
+}
+
+bool matchesPresetFilters(const PresetEntry& entry, const juce::String& query, const juce::String& category)
+{
+    if (query.isNotEmpty() && ! entry.name.containsIgnoreCase(query) && ! entry.category.containsIgnoreCase(query))
+        return false;
+
+    return category.isEmpty() || entry.category.equalsIgnoreCase(category);
+}
+
+te::AutomatableParameter* findBuiltInParameter(te::Plugin& plugin, const juce::String& paramID)
+{
+    const auto list = plugin.getAutomatableParameters();
+
+    for (auto* parameter : list)
+        if (parameter != nullptr && parameter->paramID == paramID)
+            return parameter;
+
+    return nullptr;
+}
+
+/** One undoable sweep of built-in parameters, following SetPluginParametersAction in CommandService.cpp.
+    It looks the plugin up by id each time, so a deleted plugin can never be touched. */
+class BuiltInPresetAction final : public juce::UndoableAction {
+public:
+    struct Change {
+        juce::String paramID;
+        float oldNormalised = 0.0f;
+        float newNormalised = 0.0f;
+    };
+
+    BuiltInPresetAction(te::Edit& editToChange, te::EditItemID pluginToChange, std::vector<Change> changesToApply)
+        : edit(&editToChange), pluginId(pluginToChange), changes(std::move(changesToApply))
+    {
+    }
+
+    bool perform() override   { return apply(true); }
+    bool undo() override      { return apply(false); }
+
+    int getSizeInUnits() override
+    {
+        return static_cast<int>(changes.size()) * 16;
+    }
+
+private:
+    bool apply(bool useNewValues)
+    {
+        auto plugin = te::findPluginForID(*edit, pluginId);
+
+        if (plugin == nullptr)
+            return false;
+
+        for (const auto& change : changes)
+            if (auto* parameter = findBuiltInParameter(*plugin, change.paramID))
+                parameter->setNormalisedParameter(useNewValues ? change.newNormalised : change.oldNormalised,
+                                                  juce::dontSendNotification);
+
+        return true;
+    }
+
+    te::Edit* edit = nullptr;
+    te::EditItemID pluginId;
+    std::vector<Change> changes;
+};
+
+/** Restores the plugin state blob of an external plugin on undo and redo. The preset is already
+    applied to the instance when the action is recorded, so the first perform only records it. */
+class ExternalPresetStateAction final : public juce::UndoableAction {
+public:
+    ExternalPresetStateAction(te::Edit& editToChange,
+                              te::EditItemID pluginToChange,
+                              juce::MemoryBlock stateBefore,
+                              juce::MemoryBlock stateAfter)
+        : edit(&editToChange), pluginId(pluginToChange),
+          before(std::move(stateBefore)), after(std::move(stateAfter))
+    {
+    }
+
+    bool perform() override
+    {
+        if (! recorded)
+        {
+            recorded = true;
+            return true;
+        }
+
+        return applyState(after);
+    }
+
+    bool undo() override      { return applyState(before); }
+
+    int getSizeInUnits() override
+    {
+        return static_cast<int>(before.getSize() + after.getSize());
+    }
+
+private:
+    bool applyState(const juce::MemoryBlock& state)
+    {
+        auto plugin = te::findPluginForID(*edit, pluginId);
+        auto* external = dynamic_cast<te::ExternalPlugin*>(plugin.get());
+
+        if (external == nullptr)
+            return false;
+
+        if (state.isEmpty())
+            return true;
+
+        auto* instance = external->getAudioPluginInstance();
+
+        if (instance == nullptr)
+            return false;
+
+        instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+        instance->updateHostDisplay(juce::AudioProcessorListener::ChangeDetails()
+                                        .withProgramChanged(true)
+                                        .withParameterInfoChanged(true));
+        return true;
+    }
+
+    te::Edit* edit = nullptr;
+    te::EditItemID pluginId;
+    juce::MemoryBlock before;
+    juce::MemoryBlock after;
+    bool recorded = false;
+};
+
+bool loadBuiltInPreset(te::Plugin& plugin, const PresetEntry& entry, juce::String* error)
+{
+    const auto presetName = entry.presetId.fromFirstOccurrenceOf("builtin:", false, false);
+    const auto xmlTypeName = plugin.state.getProperty(te::IDs::type).toString();
+
+    const BuiltInPluginPreset* preset = nullptr;
+
+    for (const auto& candidate : BuiltInPluginPresets::getPresets(xmlTypeName))
+    {
+        if (juce::String(candidate.name) == presetName)
+        {
+            preset = &candidate;
+            break;
+        }
+    }
+
+    if (preset == nullptr)
+    {
+        setPresetError(error, "No preset with that id.");
+        return false;
+    }
+
+    // Resolve every parameter before the transaction opens, so a bad preset leaves no undo step.
+    std::vector<BuiltInPresetAction::Change> changes;
+
+    for (const auto& value : preset->values)
+    {
+        auto* parameter = findBuiltInParameter(plugin, value.paramID);
+
+        if (parameter == nullptr)
+        {
+            setPresetError(error, "The plugin has no parameter " + juce::String(value.paramID) + ".");
+            return false;
+        }
+
+        BuiltInPresetAction::Change change;
+        change.paramID = value.paramID;
+        change.oldNormalised = parameter->getCurrentNormalisedValue();
+        change.newNormalised = juce::jlimit(0.0f, 1.0f, parameter->valueRange.convertTo0to1(value.value));
+        changes.push_back(change);
+    }
+
+    undo::beginTransaction(plugin.edit, "Load Preset " + entry.name);
+    plugin.edit.getUndoManager().perform(new BuiltInPresetAction(plugin.edit, plugin.itemID, std::move(changes)));
+    return true;
+}
+
+bool loadExternalPreset(te::ExternalPlugin& external, const PresetEntry& entry, juce::String* error)
+{
+    auto* instance = external.getAudioPluginInstance();
+
+    if (instance == nullptr)
+    {
+        setPresetError(error, "The plugin is not loaded.");
+        return false;
+    }
+
+    juce::MemoryBlock before;
+    instance->getStateInformation(before);
+
+    bool applied = false;
+
+    if (entry.source == "program")
+    {
+        const int index = entry.presetId.fromFirstOccurrenceOf("program:", false, false).getIntValue();
+
+        if (index < 0 || index >= instance->getNumPrograms())
+        {
+            setPresetError(error, "No preset with that id.");
+            return false;
+        }
+
+        instance->setCurrentProgram(index);
+        applied = true;
+    }
+    else
+    {
+        const auto path = entry.presetId.fromFirstOccurrenceOf("file:", false, false);
+        juce::MemoryBlock presetData;
+
+        if (auto* vst3 = instance->getVST3Client(); vst3 == nullptr)
+            setPresetError(error, "This plugin does not accept VST3 presets.");
+        else if (! juce::File(path).loadFileAsData(presetData))
+            setPresetError(error, "The preset file could not be read.");
+        else
+            applied = vst3->setPreset(presetData);
+    }
+
+    if (! applied)
+    {
+        if (before.getSize() > 0)
+            instance->setStateInformation(before.getData(), static_cast<int>(before.getSize()));
+
+        if (error != nullptr && error->isEmpty())
+            *error = "The plugin rejected the preset.";
+
+        return false;
+    }
+
+    juce::MemoryBlock after;
+    instance->getStateInformation(after);
+    instance->updateHostDisplay(juce::AudioProcessorListener::ChangeDetails()
+                                    .withProgramChanged(true)
+                                    .withParameterInfoChanged(true));
+
+    // The action records the instance state; the flush then records the state property and
+    // programNum through the edit UndoManager, so undo and redo keep the tree and the instance in step.
+    undo::beginTransaction(external.edit, "Load Preset " + entry.name);
+    external.edit.getUndoManager().perform(new ExternalPresetStateAction(external.edit, external.itemID,
+                                                                         std::move(before), std::move(after)));
+    external.flushPluginStateToValueTree();
+    return true;
+}
+
+} // namespace
+
+std::vector<PresetEntry> PluginHostManager::scanVst3PresetFolder(const juce::File& pluginPresetFolder)
+{
+    std::vector<PresetEntry> entries;
+    appendPresetFiles(entries, pluginPresetFolder, "*.vstpreset", "vst3preset", "vstpreset", true);
+
+    std::sort(entries.begin(), entries.end(), [](const PresetEntry& a, const PresetEntry& b)
+    {
+        if (a.category != b.category)
+            return a.category < b.category;
+
+        return a.name < b.name;
+    });
+
+    return entries;
+}
+
+PresetListing PluginHostManager::listPresetsForPlugin(const te::Plugin& plugin,
+                                                      const juce::String& query,
+                                                      const juce::String& category,
+                                                      int limit,
+                                                      int offset) const
+{
+    const auto trimmedQuery = query.trim();
+    const auto trimmedCategory = category.trim();
+
+    std::vector<PresetEntry> matches;
+
+    for (auto& entry : collectPluginPresets(plugin))
+        if (matchesPresetFilters(entry, trimmedQuery, trimmedCategory))
+            matches.push_back(std::move(entry));
+
+    std::stable_sort(matches.begin(), matches.end(), [](const PresetEntry& a, const PresetEntry& b)
+    {
+        if (sourceRank(a.source) != sourceRank(b.source))
+            return sourceRank(a.source) < sourceRank(b.source);
+
+        if (a.category != b.category)
+            return a.category < b.category;
+
+        if (a.name != b.name)
+            return a.name < b.name;
+
+        return a.presetId < b.presetId;
+    });
+
+    PresetListing listing;
+    listing.totalCount = static_cast<int>(matches.size());
+
+    const int start = juce::jlimit(0, listing.totalCount, offset);
+    const int end = juce::jmin(listing.totalCount, start + juce::jlimit(0, maxPresetPageSize, limit));
+
+    for (int i = start; i < end; ++i)
+        listing.entries.push_back(matches[static_cast<size_t>(i)]);
+
+    return listing;
+}
+
+std::optional<PresetEntry> PluginHostManager::findPresetForPlugin(const te::Plugin& plugin,
+                                                                  const juce::String& presetId) const
+{
+    for (auto& entry : collectPluginPresets(plugin))
+        if (entry.presetId == presetId)
+            return entry;
+
+    return std::nullopt;
+}
+
+bool PluginHostManager::loadPresetOnPlugin(te::Plugin& plugin, const juce::String& presetId, juce::String* error)
+{
+    const auto entry = findPresetForPlugin(plugin, presetId.trim());
+
+    if (! entry)
+    {
+        setPresetError(error, "No preset with that id.");
+        return false;
+    }
+
+    if (! entry->loadable)
+    {
+        setPresetError(error, "This preset opens only in the plugin's own browser.");
+        return false;
+    }
+
+    if (entry->source == "builtin")
+        return loadBuiltInPreset(plugin, *entry, error);
+
+    if (auto* external = dynamic_cast<te::ExternalPlugin*>(&plugin))
+        return loadExternalPreset(*external, *entry, error);
+
+    setPresetError(error, "No preset with that id.");
+    return false;
 }
 
 } // namespace kantus

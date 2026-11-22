@@ -2,6 +2,7 @@
 #include "engine/AutomationController.h"
 
 #include "engine/TempoGrid.h"
+#include "engine/UndoScope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -457,11 +458,11 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
         if (tempo == nullptr)
             return Result::failure(id, "pointMissing", "Tempo point no longer exists.");
 
-        edit.getUndoManager().beginNewTransaction(tempoLabel(true));
+        undo::beginTransaction(edit, tempoLabel(true));
         // A value edit keeps the existing position exactly.
         tempo->set(tempo->getStartBeat(), clampedBpm, clampedCurve, false);
     } else {
-        edit.getUndoManager().beginNewTransaction(tempoLabel(false));
+        undo::beginTransaction(edit, tempoLabel(false));
         edit.tempoSequence.insertTempo(toBeat(beat), clampedBpm, clampedCurve);
     }
 
@@ -497,7 +498,7 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
     const bool wasClamped = std::abs(clampedBpm - bpm) > 0.0001;
 
     const auto snapshot = captureMusicalPositions();
-    edit.getUndoManager().beginNewTransaction("Edit Tempo");
+    undo::beginTransaction(edit, "Edit Tempo");
     tempo->set(tempo->getStartBeat(), clampedBpm, clampedCurve, false);
     restoreMusicalPositions(snapshot);
 
@@ -544,7 +545,7 @@ TempoMapController::Result TempoMapController::moveTempoPoint(int index, double 
                                "The new position would cross a neighbouring tempo change.");
 
     const auto snapshot = captureMusicalPositions();
-    edit.getUndoManager().beginNewTransaction("Move Tempo Change");
+    undo::beginTransaction(edit, "Move Tempo Change");
     tempo->set(toBeat(newStartBeat), tempo->getBpm(), tempo->getCurve(), false);
     normaliseOrder();
     restoreMusicalPositions(snapshot);
@@ -572,7 +573,7 @@ TempoMapController::Result TempoMapController::removeTempoPoint(int index)
 
     const double removedBeat = tempo->getStartBeat().inBeats();
     const auto snapshot = captureMusicalPositions();
-    edit.getUndoManager().beginNewTransaction("Delete Tempo Change");
+    undo::beginTransaction(edit, "Delete Tempo Change");
     edit.tempoSequence.removeTempo(index, false);
     restoreMusicalPositions(snapshot);
 
@@ -609,11 +610,11 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
         if (sig == nullptr)
             return Result::failure(id, "pointMissing", "Time signature point no longer exists.");
 
-        edit.getUndoManager().beginNewTransaction(signatureLabel(true));
+        undo::beginTransaction(edit, signatureLabel(true));
         sig->numerator = clampedNumerator;
         sig->denominator = denominator;
     } else {
-        edit.getUndoManager().beginNewTransaction(signatureLabel(false));
+        undo::beginTransaction(edit, signatureLabel(false));
         auto inserted = edit.tempoSequence.insertTimeSig(toBeat(snappedBeat));
         if (inserted == nullptr)
             return Result::failure(id, "insertFailed", "The engine refused the time signature change.");
@@ -663,7 +664,7 @@ TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, in
     const bool wasClamped = clampedNumerator != numerator;
 
     const auto snapshot = captureMusicalPositions();
-    edit.getUndoManager().beginNewTransaction("Edit Time Signature");
+    undo::beginTransaction(edit, "Edit Time Signature");
     sig->numerator = clampedNumerator;
     sig->denominator = denominator;
     restoreMusicalPositions(snapshot);
@@ -712,7 +713,7 @@ TempoMapController::Result TempoMapController::moveSignaturePoint(int index, dou
                                "The new position would cross a neighbouring time signature change.");
 
     const auto snapshot = captureMusicalPositions();
-    edit.getUndoManager().beginNewTransaction("Move Time Signature Change");
+    undo::beginTransaction(edit, "Move Time Signature Change");
     sig->startBeatNumber = toBeat(target);
     normaliseOrder();
     restoreMusicalPositions(snapshot);
@@ -740,7 +741,7 @@ TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
 
     const double removedBeat = sig->getStartBeat().inBeats();
     const auto snapshot = captureMusicalPositions();
-    edit.getUndoManager().beginNewTransaction("Delete Time Signature Change");
+    undo::beginTransaction(edit, "Delete Time Signature Change");
     edit.tempoSequence.removeTimeSig(index);
     restoreMusicalPositions(snapshot);
 

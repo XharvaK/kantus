@@ -1,4 +1,5 @@
 #include "engine/LowLatencyMigration.h"
+#include "engine/UndoScope.h"
 
 namespace kantus {
 
@@ -46,7 +47,7 @@ bool LowLatencyMigration::reEnableAll(te::Edit& edit, const Notice& notice)
         return false;
 
     auto& um = edit.getUndoManager();
-    um.beginNewTransaction("Re-enable Plugins");
+    undo::beginTransaction(edit, "Re-enable Plugins");
 
     bool changed = false;
     for (const auto& id : notice.pluginIds) {

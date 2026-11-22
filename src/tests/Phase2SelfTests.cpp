@@ -648,7 +648,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         auto commitArgs = makeObject();
         setProp(commitArgs, "xml", modifiedXml);
-        const auto commit = service.execute("session.commit", commitArgs);
+        const auto commit = service.execute("session.commit", commitArgs, {}, checkout.revision);
 
         auto* renamed = findTrackById(edit, trackToRename != nullptr ? trackToRename->itemID.toString() : juce::String());
         const bool commitOk = checkout.status == "applied"
@@ -667,7 +667,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
         const int undoBeforeBad = undoDepthOf(session);
         auto badCommitArgs = makeObject();
         setProp(badCommitArgs, "xml", "<EDIT><BROKEN>");
-        const auto badCommit = service.execute("session.commit", badCommitArgs);
+        const auto badCommit = service.execute("session.commit", badCommitArgs, {}, service.getRevision());
         const bool badOk = badCommit.status == "rejected"
                            && undoDepthOf(session) == undoBeforeBad;
 
@@ -1194,6 +1194,11 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         auto historyArgs = makeObject();
         setProp(historyArgs, "op", "history.undo");
+        // The MCP bridge runs each call on its own service, which did not make the undo step, so the
+        // agent undo needs force (audit L7). This check is about the tool surface, not attribution.
+        auto historyInner = makeObject();
+        setProp(historyInner, "force", true);
+        setProp(historyArgs, "args", historyInner);
         const auto historyResponse = toolCall(session, 902, "kantus.state", historyArgs);
         const auto historyEnvelope = envelopeOf(historyResponse);
 
