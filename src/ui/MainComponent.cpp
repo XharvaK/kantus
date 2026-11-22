@@ -3972,6 +3972,8 @@ void MainComponent::newProject()
         if (safeThis == nullptr)
             return;
 
+        // Stop freezes, exports and render jobs before the tracks they read are deleted.
+        safeThis->session.cancelAllBackgroundWork();
         safeThis->session.getProjectController().resetToEmptyProject(safeThis->session.getPluginHostManager());
         safeThis->session.getSessionSafety().setProjectFile({});
         safeThis->session.getSessionSafety().markClean();

@@ -6,6 +6,7 @@
 #include "engine/FreezeController.h"
 #include "engine/ProjectController.h"
 #include "engine/RenderThreading.h"
+#include "ui/MainComponent.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -313,6 +314,36 @@ void runAuditRenderSelfTests(AudioSession& session, const CheckFn& check)
                   + (ok ? juce::String()
                         : juce::String(" calls=") + juce::String(recorder.cancelCalls)
                               + " sawOld=" + juce::String(static_cast<int>(recorder.sawOldEditInstalled))),
+              ok);
+    }
+
+    // Audit32 1.7: New Project cancels registered background work before it deletes tracks.
+    {
+        AudioSession projectSession(false);
+        auto* track = projectSession.getProjectController().addAudioTrack("Audit32 New Project Track");
+        const auto trackId = track != nullptr ? track->itemID : te::EditItemID();
+
+        MainComponent view(projectSession);
+        view.setSize(1200, 800);
+        view.setHeadlessDialogMode(true);
+
+        AuditOrderRecorder recorder(projectSession, projectSession.getEdit());
+        projectSession.addBackgroundWork(&recorder);
+        projectSession.getSessionSafety().markClean();
+
+        // The session is clean, so the discard prompt proceeds at once.
+        view.newProject();
+        projectSession.removeBackgroundWork(&recorder);
+
+        bool oldTrackGone = true;
+        for (auto* remaining : te::getAllTracks(projectSession.getEdit()))
+            oldTrackGone = oldTrackGone && remaining->itemID != trackId;
+
+        const bool ok = track != nullptr && recorder.cancelCalls == 1 && oldTrackGone;
+        check("Audit32 1.7 new project cancels background work before deleting tracks"
+                  + (ok ? juce::String()
+                        : juce::String(" calls=") + juce::String(recorder.cancelCalls)
+                              + " oldTrackGone=" + juce::String(static_cast<int>(oldTrackGone))),
               ok);
     }
 
