@@ -368,7 +368,7 @@ void KitPadSourcePlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     ScopedAudioFlight flightGuard(audioInFlight);
 
-    const Snapshot* snapshot = activeSnapshot.load(std::memory_order_acquire);
+    const Snapshot* snapshot = activeSnapshot.load(std::memory_order_seq_cst);
     if (snapshot == nullptr || snapshot->padNote < 0) {
         hasLastBlock = false;
         return;

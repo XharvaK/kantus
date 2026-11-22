@@ -323,8 +323,8 @@ void QuickSamplerPlugin::publishSnapshot(std::shared_ptr<SampleSnapshot> snapsho
         retiredSnapshots.push_back(std::move(ownedSnapshot));
 
     ownedSnapshot = std::move(snapshot);
-    activeSnapshot.store(ownedSnapshot.get(), std::memory_order_release);
-    sampleRevision.store(nextRevision, std::memory_order_release);
+    activeSnapshot.store(ownedSnapshot.get(), std::memory_order_seq_cst);
+    sampleRevision.store(nextRevision, std::memory_order_seq_cst);
 
     reclaimRetiredSnapshotsLocked();
 }
@@ -1186,7 +1186,7 @@ void QuickSamplerPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (panicRequested.exchange(false, std::memory_order_acq_rel))
         resetVoicesAudioThread();
 
-    const SampleSnapshot* snapshot = activeSnapshot.load(std::memory_order_acquire);
+    const SampleSnapshot* snapshot = activeSnapshot.load(std::memory_order_seq_cst);
     if (snapshot == nullptr || snapshot->buffer == nullptr)
         return;
 
