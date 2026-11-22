@@ -1,0 +1,1513 @@
+#include "engine/DrumGrooveEngine.h"
+
+#include "engine/DrumMap.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <map>
+#include <utility>
+#include <vector>
+
+namespace kantus {
+
+namespace {
+
+constexpr int kTicksPerBeat = 480;
+constexpr int kBeatsPerBar = 4;
+constexpr double kBarBeats = 4.0;
+constexpr int kLandingTick = 1860;
+constexpr int kLandingCeilingTick = 1800;
+constexpr int kDrumChannel = 10;
+constexpr double kWindowMs = 15.0;
+constexpr double kMaxOffsetMs = 45.0;
+constexpr int kSemiOpenness = 115;
+constexpr int kOpennessJump = 40;
+constexpr int kCc4Closed = 110;
+constexpr int kCc4Pitch = 4;
+
+// Complexity bands: below kSparseComplexity the groove thins to its core, above kRichComplexity every
+// embellishment is kept and the selection leans toward busier performances.
+constexpr double kSparseComplexity = 0.35;
+constexpr double kRichComplexity = 0.65;
+
+std::uint32_t u32 (int value) noexcept
+{
+    return static_cast<std::uint32_t> (value);
+}
+
+double clamp01 (double value) noexcept
+{
+    return juce::jlimit (0.0, 1.0, value);
+}
+
+/** A 16th position that falls on a straight 8th (frac 0 or one half of a beat). */
+bool onEighthGrid (double frac) noexcept
+{
+    return std::abs (frac) < 1.0e-3 || std::abs (frac - 0.5) < 1.0e-3;
+}
+
+/** Kicks kept in a sparse groove: beats 1 and 3, and the "and" of 2 and 4. */
+bool keepsSparseKick (double inBar) noexcept
+{
+    return std::abs (inBar) < 1.0e-3 || std::abs (inBar - 2.0) < 1.0e-3
+        || std::abs (inBar - 1.5) < 1.0e-3 || std::abs (inBar - 3.5) < 1.0e-3;
+}
+
+juce::String lowerTrimmed (const juce::String& text)
+{
+    return text.trim().toLowerCase();
+}
+
+//==============================================================================
+// Styles and families
+
+struct StyleFamilies
+{
+    const char* style;
+    const char* families[4];
+};
+
+constexpr StyleFamilies kStyleFamilies[] =
+{
+    { "rock",        { "rock", nullptr, nullptr, nullptr } },
+    { "pop",         { "pop", "rock", "soul", nullptr } },
+    { "funk",        { "funk", nullptr, nullptr, nullptr } },
+    { "soul",        { "soul", "funk", "gospel", nullptr } },
+    { "hiphop",      { "hiphop", nullptr, nullptr, nullptr } },
+    { "jazz",        { "jazz", nullptr, nullptr, nullptr } },
+    { "latin",       { "latin", "afrocuban", nullptr, nullptr } },
+    { "afrobeat",    { "afrobeat", "highlife", nullptr, nullptr } },
+    { "reggae",      { "reggae", nullptr, nullptr, nullptr } },
+    { "neworleans",  { "neworleans", nullptr, nullptr, nullptr } },
+    { "punk",        { "punk", "rock", nullptr, nullptr } },
+    { "ballad",      { "rock", "soul", "pop", "blues" } },
+    { "country",     { "country", "rock", nullptr, nullptr } },
+    { "disco",       { "dance", "funk", nullptr, nullptr } },
+};
+
+std::vector<juce::String> familyNamesFor (const juce::String& style)
+{
+    std::vector<juce::String> names;
+    const auto key = lowerTrimmed (style);
+
+    for (const auto& row : kStyleFamilies)
+    {
+        if (key != juce::String (row.style))
+            continue;
+
+        for (const char* family : row.families)
+            if (family != nullptr)
+                names.emplace_back (family);
+    }
+
+    return names;
+}
+
+bool isSwungFamily (const juce::String& family)
+{
+    return family == "jazz" || family == "blues" || family == "neworleans";
+}
+
+//==============================================================================
+// Pieces
+
+bool isHatPiece (GroovePiece piece) noexcept
+{
+    return piece == GroovePiece::hatClosed || piece == GroovePiece::hatOpen || piece == GroovePiece::hatPedal;
+}
+
+bool isRidePiece (GroovePiece piece) noexcept
+{
+    return piece == GroovePiece::ride || piece == GroovePiece::rideBell;
+}
+
+bool isCrashPiece (GroovePiece piece) noexcept
+{
+    return piece == GroovePiece::crash || piece == GroovePiece::crash2;
+}
+
+bool isTomPiece (GroovePiece piece) noexcept
+{
+    return piece == GroovePiece::tomHigh || piece == GroovePiece::tomMid || piece == GroovePiece::tomLow;
+}
+
+bool isSnarePiece (GroovePiece piece) noexcept
+{
+    return piece == GroovePiece::snare || piece == GroovePiece::snareRim || piece == GroovePiece::sideStick;
+}
+
+/** Hands: snares, hats except the pedal, toms, crashes and rides. */
+bool isHandPiece (GroovePiece piece) noexcept
+{
+    if (isHatPiece (piece))
+        return piece != GroovePiece::hatPedal;
+
+    return isSnarePiece (piece) || isCrashPiece (piece) || isRidePiece (piece) || isTomPiece (piece);
+}
+
+int pitchOf (GroovePiece piece) noexcept
+{
+    switch (piece)
+    {
+        case GroovePiece::kick:       return 36;
+        case GroovePiece::snare:      return 38;
+        case GroovePiece::snareRim:   return 40;
+        case GroovePiece::sideStick:  return 37;
+        case GroovePiece::hatClosed:  return 42;
+        case GroovePiece::hatOpen:    return 46;
+        case GroovePiece::hatPedal:   return 44;
+        case GroovePiece::tomHigh:    return 50;
+        case GroovePiece::tomMid:     return 47;
+        case GroovePiece::tomLow:     return 43;
+        case GroovePiece::crash:      return 49;
+        case GroovePiece::crash2:     return 57;
+        case GroovePiece::ride:       return 51;
+        case GroovePiece::rideBell:   return 53;
+    }
+
+    return 36;
+}
+
+/** Hit lengths in beats. Open hats are resolved separately, up to the next hat. */
+double baseLengthOf (GroovePiece piece) noexcept
+{
+    if (isHatPiece (piece))
+        return 0.12;
+
+    if (isTomPiece (piece))
+        return 0.3;
+
+    if (isCrashPiece (piece) || isRidePiece (piece))
+        return 1.0;
+
+    return 0.2;
+}
+
+/** Hi-hat openness on the 0..255 scale. Open hats are never closed. */
+int normalisedOpenness (GroovePiece piece, int openness) noexcept
+{
+    if (piece == GroovePiece::hatClosed)
+        return juce::jlimit (0, 255, openness);
+
+    if (piece == GroovePiece::hatOpen)
+        return openness > 0 ? juce::jlimit (0, 255, openness) : 255;
+
+    return 0;
+}
+
+//==============================================================================
+// Timing
+
+struct GridPoint
+{
+    int tick = 0;
+    double offsetMs = 0.0;
+};
+
+int nearestMultiple (int value, int step) noexcept
+{
+    return static_cast<int> (std::floor (static_cast<double> (value) / step + 0.5)) * step;
+}
+
+double offsetMsFor (int tick, int grid, double sourceBpm) noexcept
+{
+    const double ms = static_cast<double> (tick - grid) / kTicksPerBeat * 60000.0 / juce::jmax (20.0, sourceBpm);
+    return juce::jlimit (-kMaxOffsetMs, kMaxOffsetMs, ms);
+}
+
+/** Nearest grid point: multiples of 120 ticks, or for swung feels the nearer of 160 and 120. */
+GridPoint gridFor (int tick, bool swungGrid, double sourceBpm) noexcept
+{
+    int grid = nearestMultiple (tick, 120);
+
+    if (swungGrid)
+    {
+        const int alternative = nearestMultiple (tick, 160);
+
+        if (std::abs (tick - alternative) < std::abs (tick - grid))
+            grid = alternative;
+    }
+
+    return GridPoint { grid, offsetMsFor (tick, grid, sourceBpm) };
+}
+
+double tempoTarget (const DrummerRequest& request, const BandContext& context) noexcept
+{
+    double target = juce::jmax (20.0, context.pocket.bpm);
+
+    if (request.halfTime)
+        target *= 0.5;
+    else if (request.doubleTime)
+        target *= 2.0;
+
+    return target;
+}
+
+//==============================================================================
+// Corpus helpers
+
+/** Non fillish phrases of a performance, as global phrase indices in recorded order. */
+std::vector<int> playablePhrases (const GrooveLibrary& library, int performance)
+{
+    std::vector<int> out;
+    const auto& perf = library.performances()[static_cast<size_t> (performance)];
+    const auto& phrases = library.phrases();
+
+    for (int i = perf.firstPhrase; i < perf.firstPhrase + perf.phraseCount; ++i)
+        if (! phrases[static_cast<size_t> (i)].fillish)
+            out.push_back (i);
+
+    return out;
+}
+
+/** Percentile rank of each value among all values, 0 for the lowest, 1 for the highest. */
+std::vector<double> percentileRanks (const std::vector<double>& values)
+{
+    const auto n = values.size();
+    std::vector<double> ranks (n, 0.5);
+
+    if (n < 2)
+        return ranks;
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        size_t below = 0;
+
+        for (size_t j = 0; j < n; ++j)
+            if (values[j] < values[i])
+                ++below;
+
+        ranks[i] = static_cast<double> (below) / static_cast<double> (n - 1);
+    }
+
+    return ranks;
+}
+
+double phraseBusyness (const GroovePhrase& phrase) noexcept
+{
+    return 0.5 * phrase.density + 0.5 * phrase.syncopation;
+}
+
+/** Styles whose defining feel is a snare backbeat on beats 2 and 4. */
+bool isBackbeatStyle (const juce::String& style)
+{
+    const auto key = lowerTrimmed (style);
+    return key == "rock" || key == "pop" || key == "soul" || key == "funk" || key == "hiphop"
+        || key == "punk" || key == "ballad" || key == "country" || key == "disco";
+}
+
+/** Share of a performance's playable phrases that put a snare (or rim) on both backbeats. */
+double backbeatShare (const GrooveLibrary& library, int performance)
+{
+    const auto playable = playablePhrases (library, performance);
+    int both = 0;
+
+    for (int index : playable)
+    {
+        const auto& phrase = library.phrases()[static_cast<size_t> (index)];
+        const GrooveEvent* events = library.phraseEvents (phrase);
+
+        if (events == nullptr)
+            continue;
+
+        bool onTwo = false;
+        bool onFour = false;
+
+        for (int e = 0; e < phrase.eventCount; ++e)
+        {
+            if (events[e].piece != GroovePiece::snare && events[e].piece != GroovePiece::snareRim)
+                continue;
+
+            onTwo = onTwo || std::abs (events[e].tick - kTicksPerBeat) <= 48;
+            onFour = onFour || std::abs (events[e].tick - 3 * kTicksPerBeat) <= 48;
+        }
+
+        if (onTwo && onFour)
+            ++both;
+    }
+
+    return playable.empty() ? 0.0 : static_cast<double> (both) / static_cast<double> (playable.size());
+}
+
+//==============================================================================
+// Performance choice
+
+struct Candidate
+{
+    int performance = 0;
+    int familyIndex = 0;
+    int drummer = 0;
+    double busy = 0.0;
+    double velocity = 0.0;
+    double busyRank = 0.5;
+    double velRank = 0.5;
+    double score = 0.0;
+};
+
+struct Pick
+{
+    bool found = false;
+    int performance = -1;
+    int familyIndex = 0;
+    double busyRank = 0.5;
+    double velRank = 0.5;
+};
+
+Pick choosePerformance (const DrummerRequest& request, const BandContext& context, const GrooveLibrary& library,
+                        const DrumGrooveOptions& options, const std::vector<int>& familyStyles, std::uint32_t seed)
+{
+    std::vector<Candidate> all;
+    const auto& performances = library.performances();
+    const auto& phrases = library.phrases();
+
+    for (size_t familyIndex = 0; familyIndex < familyStyles.size(); ++familyIndex)
+    {
+        for (size_t p = 0; p < performances.size(); ++p)
+        {
+            const auto& perf = performances[p];
+
+            if (perf.styleIndex != familyStyles[familyIndex])
+                continue;
+
+            const auto playable = playablePhrases (library, static_cast<int> (p));
+
+            if (playable.empty())
+                continue;
+
+            double density = 0.0;
+            double sync = 0.0;
+            double velocity = 0.0;
+
+            for (int index : playable)
+            {
+                const auto& phrase = phrases[static_cast<size_t> (index)];
+                density += phrase.density;
+                sync += phrase.syncopation;
+                velocity += phrase.meanVelocity;
+            }
+
+            const double n = static_cast<double> (playable.size());
+            Candidate candidate;
+            candidate.performance = static_cast<int> (p);
+            candidate.familyIndex = static_cast<int> (familyIndex);
+            candidate.drummer = perf.drummer;
+            candidate.busy = 0.5 * density / n + 0.5 * sync / n;
+            candidate.velocity = velocity / n;
+            all.push_back (candidate);
+        }
+    }
+
+    if (options.drummer != 0)
+    {
+        const bool anyPinned = std::any_of (all.begin(), all.end(),
+                                            [&options] (const Candidate& c) { return c.drummer == options.drummer; });
+
+        if (anyPinned)
+            all.erase (std::remove_if (all.begin(), all.end(),
+                                       [&options] (const Candidate& c) { return c.drummer != options.drummer; }),
+                       all.end());
+    }
+
+    // Backbeat feels need a snare on beats 2 and 4: drop performances whose phrases mostly lack one,
+    // unless that leaves nothing to play. Applied after the persona pin, so a pin still holds.
+    if (isBackbeatStyle (request.style))
+    {
+        constexpr double kMinBackbeatShare = 0.8;
+        const bool anyBackbeat = std::any_of (all.begin(), all.end(), [&library] (const Candidate& c)
+        {
+            return backbeatShare (library, c.performance) >= kMinBackbeatShare;
+        });
+
+        if (anyBackbeat)
+            all.erase (std::remove_if (all.begin(), all.end(), [&library] (const Candidate& c)
+                       {
+                           return backbeatShare (library, c.performance) < kMinBackbeatShare;
+                       }),
+                       all.end());
+    }
+
+    if (all.empty())
+        return {};
+
+    std::vector<double> busy;
+    std::vector<double> velocity;
+
+    for (const auto& candidate : all)
+    {
+        busy.push_back (candidate.busy);
+        velocity.push_back (candidate.velocity);
+    }
+
+    const auto busyRanks = percentileRanks (busy);
+    const auto velRanks = percentileRanks (velocity);
+
+    const double complexity = clamp01 (request.complexity);
+    const double intensity = clamp01 (request.intensity);
+    const double target = tempoTarget (request, context);
+    const bool ballad = lowerTrimmed (request.style) == "ballad";
+
+    Pick pick;
+    double best = -1.0;
+
+    for (size_t i = 0; i < all.size(); ++i)
+    {
+        auto& candidate = all[i];
+        candidate.busyRank = busyRanks[i];
+        candidate.velRank = velRanks[i];
+
+        const auto& perf = performances[static_cast<size_t> (candidate.performance)];
+        const double bpm = juce::jmax (1.0, static_cast<double> (perf.bpm));
+        const double x = std::log (bpm / target) / 0.25;
+        double penalty = x * x;
+
+        if (ballad && target > 95.0)
+            penalty *= 2.0;
+
+        const double tempoFit = std::exp (-penalty);
+        const double familyWeight = candidate.familyIndex == 0 ? 1.0 : 0.6;
+        const double jitter = players::unit (seed, u32 (candidate.performance), players::tag ("perf"));
+
+        candidate.score = familyWeight * (0.4 + tempoFit)
+                        * (1.3 - std::abs (candidate.busyRank - complexity))
+                        * (1.5 - 0.8 * std::abs (candidate.velRank - intensity))
+                        * (0.6 + 0.8 * jitter)
+                        * std::pow (0.2 + candidate.busyRank, 6.0 * (complexity - 0.5));   // steers toward busy or sparse
+
+        if (candidate.score > best)
+        {
+            best = candidate.score;
+            pick.found = true;
+            pick.performance = candidate.performance;
+            pick.familyIndex = candidate.familyIndex;
+            pick.busyRank = candidate.busyRank;
+            pick.velRank = candidate.velRank;
+        }
+    }
+
+    return pick;
+}
+
+//==============================================================================
+// Rendering
+
+struct Hit
+{
+    GroovePiece piece = GroovePiece::kick;
+    int bar = 0;
+    int tick = 0;
+    double grid = 0.0;      // region beat on the output grid, before feel and humanize
+    double beat = 0.0;      // performed region beat
+    int velocity = 100;
+    int openness = 0;
+    bool fill = false;      // articulation "fill"
+    bool fixed = false;     // placed by a fill landing or a crash, never removed by a later pass
+    bool dead = false;
+};
+
+struct FillPool
+{
+    std::vector<int> indices;     // global fill indices
+    std::vector<double> ranks;    // density percentile among the pool
+};
+
+class Renderer
+{
+public:
+    Renderer (const DrummerRequest& r, const BandContext& c, const GrooveLibrary& l)
+        : request (r), context (c), library (l)
+    {
+    }
+
+    // Configuration, set by generate() before rendering.
+    std::uint32_t seed = 1;
+    int bars = 1;
+    int spanBars = 2;
+    double timeScale = 1.0;
+    double realBpm = 120.0;
+    double humanScale = 1.0;
+    double feelMs = 0.0;
+    double feel = 0.0;
+    double complexity = 0.5;
+    double intensity = 0.5;
+    double dynamics = 0.5;
+    double ghostAmount = 0.0;
+    double fillAmount = 0.0;
+    double fillComplexity = 0.5;
+    bool swingOn = false;
+    bool ballad = false;
+    bool swungGrid = false;
+    int drummer = 0;
+    int performanceBpm = 120;
+    double busyRank = 0.5;
+    double velRank = 0.5;
+    std::vector<int> familyStyles;
+
+    // Outputs of the rendering.
+    std::vector<int> usedPhrases;
+    std::vector<int> fillsUsed;
+
+    void prepareBars()
+    {
+        const auto n = static_cast<size_t> (bars);
+        ixBar.assign (n, 0.5);
+        cxBar.assign (n, 0.5);
+        sectionOfBar.assign (n, 0);
+        liftBar.assign (n, false);
+        softBar.assign (n, false);
+        simplifyBar.assign (n, false);
+        thinBar.assign (n, false);
+        landingBar.assign (n, false);
+
+        for (int bar = 0; bar < bars; ++bar)
+        {
+            const auto b = static_cast<size_t> (bar);
+            const double start = bar * kBarBeats;
+            const double energy = context.energyAt (start + 0.01);
+            const double cx = clamp01 (complexity + (energy - 0.5) * 0.35);
+            const double ix = clamp01 (intensity + (energy - 0.5) * 0.5);
+
+            const SectionSpan* section = context.sectionAt (start);
+            const SectionRole role = section != nullptr ? section->role : SectionRole::generic;
+            sectionOfBar[b] = section != nullptr ? static_cast<int> (section - context.sections.data()) : 0;
+
+            cxBar[b] = cx;
+            ixBar[b] = ix;
+            liftBar[b] = (ix > 0.75 && (role == SectionRole::chorus || role == SectionRole::solo)) || ix > 0.85;
+            softBar[b] = ix < 0.25;
+            simplifyBar[b] = (busyRank - cx) > 0.25 && cx <= kRichComplexity;
+            thinBar[b] = cx < kSparseComplexity;
+        }
+    }
+
+    /** Phrase run for the region: the chosen start and the ride-matching phrases in cyclic order. */
+    std::vector<int> chooseRun (const std::vector<int>& playable) const
+    {
+        const auto& phrases = library.phrases();
+        const auto n = playable.size();
+
+        if (n == 0)
+            return {};
+
+        std::vector<double> busy;
+
+        for (int index : playable)
+            busy.push_back (phraseBusyness (phrases[static_cast<size_t> (index)]));
+
+        const auto ranks = percentileRanks (busy);
+        const int chunks = (bars + spanBars - 1) / spanBars;
+
+        double bestScore = 0.0;
+        bool haveBest = false;
+        std::vector<int> bestRun;
+
+        for (size_t s = 0; s < n; ++s)
+        {
+            const bool ride = phrases[static_cast<size_t> (playable[s])].usesRide;
+            std::vector<size_t> cycle;
+
+            for (size_t t = 0; t < n; ++t)
+            {
+                const size_t position = (s + t) % n;
+
+                if (phrases[static_cast<size_t> (playable[position])].usesRide == ride)
+                    cycle.push_back (position);
+            }
+
+            double fit = 0.0;
+
+            for (int chunk = 0; chunk < chunks; ++chunk)
+            {
+                const size_t position = cycle[static_cast<size_t> (chunk) % cycle.size()];
+                fit += 0.3 + 1.0 - std::abs (ranks[position] - complexity);
+            }
+
+            const double score = fit + 0.2 * players::unit (seed, u32 (static_cast<int> (s)), players::tag ("start"));
+
+            if (! haveBest || score > bestScore)
+            {
+                haveBest = true;
+                bestScore = score;
+                bestRun.clear();
+
+                for (size_t position : cycle)
+                    bestRun.push_back (playable[position]);
+            }
+        }
+
+        return bestRun;
+    }
+
+    /** Every 2 bar chunk (4 bars half time, 1 bar double time) takes the next phrase of the run. */
+    void renderGrooves (const std::vector<int>& run)
+    {
+        if (run.empty())
+            return;
+
+        const auto& phrases = library.phrases();
+        const int chunks = (bars + spanBars - 1) / spanBars;
+
+        for (int chunk = 0; chunk < chunks; ++chunk)
+        {
+            const int phraseIndex = run[static_cast<size_t> (chunk) % run.size()];
+            usedPhrases.push_back (phraseIndex);
+
+            const auto& phrase = phrases[static_cast<size_t> (phraseIndex)];
+            const GrooveEvent* events = library.phraseEvents (phrase);
+
+            if (events == nullptr)
+                continue;
+
+            const double chunkStart = static_cast<double> (chunk * spanBars) * kBarBeats;
+
+            for (int e = 0; e < phrase.eventCount; ++e)
+            {
+                const GrooveEvent& event = events[e];
+                const auto point = gridFor (event.tick, swungGrid, performanceBpm);
+                const double grid = chunkStart + static_cast<double> (point.tick) / kTicksPerBeat * timeScale;
+                const int bar = static_cast<int> (std::floor (grid / kBarBeats + 1.0e-9));
+
+                if (bar < 0 || bar >= bars)
+                    continue;
+
+                const double inBar = grid - bar * kBarBeats;
+                const double frac = inBar - std::floor (inBar);
+                const bool eOrA = std::abs (frac - 0.25) < 1.0e-3 || std::abs (frac - 0.75) < 1.0e-3;
+                const bool backbeat = std::abs (inBar - 1.0) < 0.05 || std::abs (inBar - 3.0) < 0.05;
+                const int absBar = context.regionStartBar + bar;
+                const auto b = static_cast<size_t> (bar);
+                const double ix = ixBar[b];
+
+                if (simplifyBar[b] && event.piece == GroovePiece::kick && eOrA
+                    && players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("simpKick")) < 0.6)
+                    continue;
+
+                // Sparse grooves: 16th hats become 8ths, and kick embellishments go.
+                if (thinBar[b] && isHatPiece (event.piece) && ! onEighthGrid (frac))
+                    continue;
+
+                if (thinBar[b] && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
+                    continue;
+
+                // Open hat colour is an embellishment too; a sparse groove keeps closed 8ths only.
+                if (thinBar[b] && event.piece == GroovePiece::hatOpen)
+                    continue;
+
+                // A sparse ride keeps its quarter notes and drops the 8th offbeats.
+                if (thinBar[b] && isRidePiece (event.piece) && std::abs (frac - 0.5) < 1.0e-3)
+                    continue;
+
+                GroovePiece piece = event.piece;
+                int openness = normalisedOpenness (event.piece, event.openness);
+
+                if (piece == GroovePiece::hatClosed && liftBar[b])
+                {
+                    if (players::unit (seed, u32 (sectionOfBar[b]), players::tag ("liftHat")) < 0.5)
+                        openness = kSemiOpenness;
+                    else
+                        piece = GroovePiece::ride;
+                }
+
+                int velocity = performedVelocity (event.velocity, phrase.meanVelocity, ix);
+
+                if (piece == GroovePiece::snare && backbeat && liftBar[b] && velocity > 90)
+                    piece = GroovePiece::snareRim;
+
+                if (piece == GroovePiece::snareRim && softBar[b])
+                    piece = GroovePiece::snare;
+
+                if (piece == GroovePiece::snare && backbeat && ballad && ix < 0.15)
+                    piece = GroovePiece::sideStick;
+
+                if (piece == GroovePiece::snare && velocity < 50
+                    && players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("ghost"))
+                           >= juce::jmin (1.0, ghostAmount * 1.6))
+                    continue;
+
+                // Sparse grooves drop ghosts off the backbeat; backbeat ghosts stay.
+                if (thinBar[b] && piece == GroovePiece::snare && velocity < 50 && ! backbeat)
+                    continue;
+
+                Hit hit;
+                hit.piece = piece;
+                hit.bar = bar;
+                hit.tick = event.tick;
+                hit.grid = grid;
+                hit.beat = placeBeat (grid, point.offsetMs, ! swungGrid, isSnarePiece (piece));
+                hit.velocity = velocity;
+                hit.openness = openness;
+                hits.push_back (hit);
+            }
+        }
+    }
+
+    void applyFills()
+    {
+        if (fillAmount <= 0.0)
+            return;
+
+        for (int bar = 0; bar < bars; ++bar)
+        {
+            const bool transition = context.isTransitionBar (bar);
+            const int absBar = context.regionStartBar + bar;
+            int length = 0;
+
+            if ((bar % 4 == 3 || transition)
+                && players::unit (seed, u32 (absBar), players::tag ("fill")) < 0.35 + 0.65 * fillAmount)
+            {
+                length = fillLengthBase();
+
+                if (transition)
+                    length = juce::jmin (4, length + 1);
+            }
+            else if (fillAmount > 0.6 && bar % 4 == 1
+                     && players::unit (seed, u32 (absBar), players::tag ("pickup")) < fillAmount - 0.5)
+            {
+                length = 1;
+            }
+
+            if (length == 0)
+                continue;
+
+            const int fillIndex = pickFill (absBar, length);
+
+            if (fillIndex >= 0)
+                spliceFill (bar, length, fillIndex);
+        }
+    }
+
+    /** Crash on a fill landing or a section start, kick too when the previous region ended with a fill. */
+    void applyCrashes()
+    {
+        for (int bar = 0; bar < bars; ++bar)
+        {
+            const auto b = static_cast<size_t> (bar);
+            const double start = bar * kBarBeats;
+            const double ix = ixBar[b];
+
+            if (bar == 0 && context.previousRegionEndedWithFill)
+                addFixed (GroovePiece::kick, 0, 0.0, 100 + static_cast<int> (std::lround (15.0 * ix)), 0, false);
+
+            if (context.isSectionStartBar (bar) && ! landingBar[b])
+            {
+                removeHatsAndRides (bar, start);
+                addFixed (GroovePiece::crash, bar, start, 100 + static_cast<int> (std::lround (15.0 * ix)), 0, false);
+            }
+        }
+    }
+
+    void cutAtRegionEnd()
+    {
+        for (auto& hit : hits)
+            if (hit.bar >= bars || hit.beat >= context.regionLengthBeats - 1.0e-9)
+                hit.dead = true;
+    }
+
+    /** At most two hand pieces in any 15 ms window; no hat or ride within 15 ms of a crash or tom. */
+    void limitHands()
+    {
+        // Hats and rides next to a crash or tom go first.
+        for (size_t i = 0; i < hits.size(); ++i)
+        {
+            auto& hit = hits[i];
+
+            if (hit.dead || ! (isHatPiece (hit.piece) || isRidePiece (hit.piece)))
+                continue;
+
+            for (const auto& other : hits)
+            {
+                if (other.dead || ! (isCrashPiece (other.piece) || isTomPiece (other.piece)))
+                    continue;
+
+                if (std::abs (msOf (hit) - msOf (other)) <= kWindowMs + 1.0e-9)
+                {
+                    hit.dead = true;
+                    break;
+                }
+            }
+        }
+
+        std::vector<size_t> order;
+
+        for (size_t i = 0; i < hits.size(); ++i)
+            if (! hits[i].dead && isHandPiece (hits[i].piece))
+                order.push_back (i);
+
+        std::stable_sort (order.begin(), order.end(),
+                          [this] (size_t a, size_t b) { return msOf (hits[a]) < msOf (hits[b]); });
+
+        for (size_t pos = 0; pos < order.size(); ++pos)
+        {
+            const size_t anchor = order[pos];
+
+            while (! hits[anchor].dead)
+            {
+                const double start = msOf (hits[anchor]);
+                std::vector<size_t> members;
+
+                for (size_t q = pos; q < order.size(); ++q)
+                {
+                    const size_t j = order[q];
+
+                    if (hits[j].dead)
+                        continue;
+
+                    if (msOf (hits[j]) > start + kWindowMs + 1.0e-9)
+                        break;
+
+                    members.push_back (j);
+                }
+
+                if (members.size() <= 2)
+                    break;
+
+                size_t victim = members.front();
+
+                for (size_t j : members)
+                {
+                    const int rankJ = victimRank (hits[j]);
+                    const int rankV = victimRank (hits[victim]);
+
+                    if (rankJ < rankV
+                        || (rankJ == rankV && hits[j].velocity < hits[victim].velocity)
+                        || (rankJ == rankV && hits[j].velocity == hits[victim].velocity
+                            && msOf (hits[j]) > msOf (hits[victim])))
+                        victim = j;
+                }
+
+                hits[victim].dead = true;
+            }
+        }
+    }
+
+    /** pieceMask bit i is DrumPiece i; a piece with its bit cleared is never output. */
+    bool pieceAllowed (GroovePiece piece) const
+    {
+        static const DrumMap generalMap = DrumMap::generalMidi();
+        const int bit = static_cast<int> (generalMap.pieceFor (pitchOf (piece)));
+        return bit >= 32 || ((request.pieceMask >> bit) & 1u) != 0u;
+    }
+
+    /** Final notes: articulation, lengths, CC4 hi-hat openness, sorted like the drummer generator. */
+    std::vector<DrumNote> finish() const
+    {
+        std::vector<const Hit*> live;
+
+        for (const auto& hit : hits)
+            if (! hit.dead && pieceAllowed (hit.piece))
+                live.push_back (&hit);
+
+        std::vector<double> hatBeats;
+
+        for (const auto* hit : live)
+            if (isHatPiece (hit->piece))
+                hatBeats.push_back (hit->beat);
+
+        std::sort (hatBeats.begin(), hatBeats.end());
+
+        std::vector<DrumNote> notes;
+        std::vector<std::pair<double, int>> hatOpenness;
+
+        for (const auto* hit : live)
+        {
+            DrumNote note;
+            note.pitch = pitchOf (hit->piece);
+            note.startBeats = hit->beat;
+            note.velocity = juce::jlimit (1, 127, hit->velocity);
+            note.channel = kDrumChannel;
+            note.muted = false;
+            note.articulation = articulationOf (*hit);
+            note.lengthBeats = lengthOf (*hit, note.articulation, hatBeats);
+            notes.push_back (note);
+
+            if (hit->piece == GroovePiece::hatClosed || hit->piece == GroovePiece::hatOpen)
+                hatOpenness.emplace_back (hit->beat, hit->openness);
+        }
+
+        std::sort (hatOpenness.begin(), hatOpenness.end());
+
+        notes.push_back (controllerNote (0.0, kCc4Closed));
+
+        int lastSent = 0;
+
+        for (const auto& entry : hatOpenness)
+        {
+            if (std::abs (entry.second - lastSent) > kOpennessJump)
+            {
+                notes.push_back (controllerNote (entry.first, controllerFor (entry.second)));
+                lastSent = entry.second;
+            }
+        }
+
+        std::stable_sort (notes.begin(), notes.end(), [] (const DrumNote& a, const DrumNote& b)
+        {
+            if (a.startBeats != b.startBeats)
+                return a.startBeats < b.startBeats;
+
+            if (a.pitch != b.pitch)
+                return a.pitch < b.pitch;
+
+            return a.articulation < b.articulation;
+        });
+
+        return notes;
+    }
+
+private:
+    const DrummerRequest& request;
+    const BandContext& context;
+    const GrooveLibrary& library;
+
+    std::vector<double> ixBar;
+    std::vector<double> cxBar;
+    std::vector<int> sectionOfBar;
+    std::vector<bool> liftBar;
+    std::vector<bool> softBar;
+    std::vector<bool> simplifyBar;
+    std::vector<bool> thinBar;
+    std::vector<bool> landingBar;
+    std::vector<Hit> hits;
+    std::map<int, FillPool> pools;
+
+    double msOf (const Hit& hit) const noexcept
+    {
+        return hit.beat * 60000.0 / realBpm;
+    }
+
+    double ixAt (int bar) const noexcept
+    {
+        return ixBar[static_cast<size_t> (bar)];
+    }
+
+    /** Timing transform shared by grooves, fills and landings. */
+    double placeBeat (double gridBeat, double offsetMs, bool straight, bool snare) const
+    {
+        const double base = (swingOn && straight) ? context.swungBeat (gridBeat) : gridBeat;
+        const double ms = offsetMs * humanScale - feelMs - (snare ? feel * 3.0 : 0.0);
+        return juce::jmax (0.0, base + players::msToBeats (ms, realBpm));
+    }
+
+    int performedVelocity (int raw, double mean, double ix) const
+    {
+        const double shaped = mean + (raw - mean) * (0.7 + 0.6 * dynamics);
+        return static_cast<int> (std::lround (shaped))
+             + static_cast<int> (std::lround ((ix - velRank) * 30.0));
+    }
+
+    int fillLengthBase() const noexcept
+    {
+        if (fillAmount < 0.33)
+            return 1;
+
+        return fillAmount < 0.66 ? 2 : 3;
+    }
+
+    FillPool& poolFor (int length)
+    {
+        const auto found = pools.find (length);
+
+        if (found != pools.end())
+            return found->second;
+
+        FillPool pool;
+        const auto& libraryFills = library.fills();
+        std::vector<double> densities;
+
+        for (size_t i = 0; i < libraryFills.size(); ++i)
+        {
+            const auto& fill = libraryFills[i];
+
+            if (fill.lengthBeats < length)
+                continue;
+
+            if (std::find (familyStyles.begin(), familyStyles.end(), fill.styleIndex) == familyStyles.end())
+                continue;
+
+            pool.indices.push_back (static_cast<int> (i));
+            densities.push_back (static_cast<double> (fill.density));
+        }
+
+        pool.ranks = percentileRanks (densities);
+        return pools.emplace (length, std::move (pool)).first->second;
+    }
+
+    int pickFill (int absBar, int length)
+    {
+        const FillPool& pool = poolFor (length);
+        const auto& libraryFills = library.fills();
+        int best = -1;
+        double bestWeight = 0.0;
+
+        for (size_t j = 0; j < pool.indices.size(); ++j)
+        {
+            const auto& fill = libraryFills[static_cast<size_t> (pool.indices[j])];
+            const double sameDrummer = fill.drummer == drummer ? 1.5 : 1.0;
+            const double ratio = juce::jmax (1.0, static_cast<double> (fill.bpm)) / realBpm;
+            const double logRatio = std::log (ratio) / 0.35;
+            const double tempo = std::exp (-logRatio * logRatio);
+            const double weight = sameDrummer * tempo * (1.3 - std::abs (pool.ranks[j] - fillComplexity))
+                                * (0.5 + players::unit (seed, u32 (absBar), players::tag ("fillPick")));
+
+            if (best < 0 || weight > bestWeight)
+            {
+                best = pool.indices[j];
+                bestWeight = weight;
+            }
+        }
+
+        return best;
+    }
+
+    void removeHatsAndRides (int bar, double grid)
+    {
+        for (auto& hit : hits)
+            if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar
+                && std::abs (hit.grid - grid) < 1.0e-6
+                && (isHatPiece (hit.piece) || isRidePiece (hit.piece)))
+                hit.dead = true;
+    }
+
+    void addFixed (GroovePiece piece, int bar, double grid, int velocity, int openness, bool fill)
+    {
+        Hit hit;
+        hit.piece = piece;
+        hit.bar = bar;
+        hit.grid = grid;
+        hit.beat = placeBeat (grid, 0.0, true, isSnarePiece (piece));
+        hit.velocity = velocity;
+        hit.openness = openness;
+        hit.fill = fill;
+        hit.fixed = true;
+        hits.push_back (hit);
+    }
+
+    void spliceFill (int bar, int length, int fillIndex)
+    {
+        const auto& fill = library.fills()[static_cast<size_t> (fillIndex)];
+        const GrooveEvent* events = library.fillEvents (fill);
+
+        if (events == nullptr)
+            return;
+
+        fillsUsed.push_back (fillIndex);
+
+        const double barStart = bar * kBarBeats;
+        const double cut = barStart + (kBeatsPerBar - length);
+        const bool fillSwung = isSwungFamily (library.styles()[fill.styleIndex]);
+        const int threshold = (kBeatsPerBar - length) * kTicksPerBeat - 30;
+
+        // Groove events of this bar from beat 4 - L on are replaced by the fill.
+        for (auto& hit : hits)
+            if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar && hit.grid >= cut - 1.0e-6)
+                hit.dead = true;
+
+        std::vector<GrooveEvent> landingEvents;
+
+        for (int e = 0; e < fill.eventCount; ++e)
+        {
+            const GrooveEvent& event = events[e];
+
+            if (event.tick >= kLandingTick)
+            {
+                landingEvents.push_back (event);
+                continue;
+            }
+
+            if (event.tick < threshold)
+                continue;
+
+            auto point = gridFor (event.tick, fillSwung, fill.bpm);
+
+            if (point.tick > kLandingCeilingTick)
+                point = GridPoint { kLandingCeilingTick, offsetMsFor (event.tick, kLandingCeilingTick, fill.bpm) };
+
+            Hit hit;
+            hit.piece = event.piece;
+            hit.bar = bar;
+            hit.tick = event.tick;
+            hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
+            hit.beat = placeBeat (hit.grid, point.offsetMs, ! fillSwung, isSnarePiece (event.piece));
+            hit.velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar));
+            hit.openness = normalisedOpenness (event.piece, event.openness);
+            hit.fill = true;
+            hits.push_back (hit);
+        }
+
+        const int next = bar + 1;
+
+        if (next >= bars)
+            return;
+
+        const double nextStart = next * kBarBeats;
+        const auto nextIndex = static_cast<size_t> (next);
+
+        if (! landingEvents.empty())
+        {
+            removeHatsAndRides (next, nextStart);
+
+            for (const auto& event : landingEvents)
+            {
+                const int velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (next));
+                Hit hit;
+                hit.piece = event.piece;
+                hit.bar = next;
+                hit.tick = event.tick;
+                hit.grid = nextStart;
+                hit.beat = placeBeat (nextStart, 0.0, true, isSnarePiece (event.piece));
+                hit.velocity = velocity;
+                hit.openness = normalisedOpenness (event.piece, event.openness);
+                hit.fill = ! isCrashPiece (event.piece);
+                hit.fixed = true;
+                hits.push_back (hit);
+            }
+
+            landingBar[nextIndex] = true;
+        }
+        else if (fillAmount > 0.5 || context.isSectionStartBar (next))
+        {
+            removeHatsAndRides (next, nextStart);
+            const int velocity = 96 + static_cast<int> (std::lround (20.0 * ixAt (next)));
+            addFixed (GroovePiece::crash, next, nextStart, velocity, 0, false);
+            addFixed (GroovePiece::kick, next, nextStart, velocity, 0, false);
+            landingBar[nextIndex] = true;
+        }
+    }
+
+    static int victimRank (const Hit& hit) noexcept
+    {
+        if (isHatPiece (hit.piece))
+            return 0;
+
+        return isRidePiece (hit.piece) ? 1 : 2;
+    }
+
+    static juce::String articulationOf (const Hit& hit)
+    {
+        if (hit.fill)
+            return "fill";
+
+        if (isCrashPiece (hit.piece))
+            return "crash";
+
+        if (hit.piece == GroovePiece::hatOpen || (hit.piece == GroovePiece::hatClosed && hit.openness > 0))
+            return "open";
+
+        if (hit.piece == GroovePiece::snare && hit.velocity < 50)
+            return "ghost";
+
+        return "groove";
+    }
+
+    static double lengthOf (const Hit& hit, const juce::String& articulation, const std::vector<double>& hatBeats)
+    {
+        if (isHatPiece (hit.piece) && articulation == "open")
+        {
+            const auto next = std::upper_bound (hatBeats.begin(), hatBeats.end(), hit.beat + 1.0e-9);
+
+            if (next == hatBeats.end())
+                return 1.0;
+
+            return juce::jlimit (0.12, 1.0, *next - hit.beat);
+        }
+
+        return baseLengthOf (hit.piece);
+    }
+
+    static int controllerFor (int openness) noexcept
+    {
+        const auto value = static_cast<int> (std::lround (110.0 - 100.0 * openness / 255.0));
+        return juce::jlimit (0, 127, value);
+    }
+
+    static DrumNote controllerNote (double beat, int value)
+    {
+        DrumNote note;
+        note.pitch = kCc4Pitch;
+        note.startBeats = beat;
+        note.lengthBeats = 0.0;
+        note.velocity = juce::jlimit (1, 127, value);
+        note.channel = kDrumChannel;
+        note.muted = false;
+        note.articulation = "cc4";
+        return note;
+    }
+};
+
+} // namespace
+
+//==============================================================================
+juce::var DrumGrooveChoice::toVar() const
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("served", served);
+    object->setProperty ("reason", reason);
+    object->setProperty ("family", family);
+    object->setProperty ("drummer", drummer);
+    object->setProperty ("performanceIndex", performanceIndex);
+    object->setProperty ("sourceId", sourceId);
+    object->setProperty ("sourceBpm", sourceBpm);
+
+    juce::Array<juce::var> phrases;
+
+    for (int index : phraseIndices)
+        phrases.add (index);
+
+    juce::Array<juce::var> fillList;
+
+    for (int index : fillIndices)
+        fillList.add (index);
+
+    object->setProperty ("phraseIndices", juce::var (phrases));
+    object->setProperty ("fillIndices", juce::var (fillList));
+    return juce::var (object);
+}
+
+//==============================================================================
+juce::StringArray DrumGrooveEngine::familiesForStyle (const juce::String& kantusStyle)
+{
+    juce::StringArray result;
+
+    for (const auto& family : familyNamesFor (kantusStyle))
+        result.add (family);
+
+    return result;
+}
+
+bool DrumGrooveEngine::canServe (const DrummerRequest& request, const BandContext& context,
+                                 const GrooveLibrary& library, juce::String* reason)
+{
+    const auto fail = [reason] (const juce::String& why)
+    {
+        if (reason != nullptr)
+            *reason = why;
+
+        return false;
+    };
+
+    if (! library.isLoaded())
+        return fail ("library not loaded");
+
+    const bool quarterUnit = std::abs (context.pocket.beatUnit - 1.0) < 1.0e-9;
+
+    if (context.pocket.beatsPerBar != kBeatsPerBar || ! quarterUnit)
+        return fail ("meter " + juce::String (context.pocket.beatsPerBar) + "/"
+                     + (quarterUnit ? juce::String ("4") : juce::String ("8")) + " not in corpus");
+
+    const auto families = familyNamesFor (request.style);
+
+    if (families.empty())
+        return fail ("style " + request.style + " is programmed, rules engine plays it");
+
+    for (const auto& family : families)
+    {
+        const int styleIndex = library.styleIndex (family);
+
+        if (styleIndex < 0)
+            continue;
+
+        for (const auto& perf : library.performances())
+            if (perf.styleIndex == styleIndex)
+                return true;
+    }
+
+    return fail ("no performance in corpus for style " + request.style);
+}
+
+std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request, const BandContext& context,
+                                                  const GrooveLibrary& library, const DrumGrooveOptions& options,
+                                                  DrumGrooveChoice* choice)
+{
+    DrumGrooveChoice scratch;
+    DrumGrooveChoice& result = choice != nullptr ? *choice : scratch;
+    result = DrumGrooveChoice();
+
+    juce::String reason;
+
+    if (! canServe (request, context, library, &reason))
+    {
+        result.reason = reason;
+        return {};
+    }
+
+    const auto families = familyNamesFor (request.style);
+    std::vector<int> familyStyles;
+
+    for (const auto& family : families)
+        familyStyles.push_back (library.styleIndex (family));
+
+    const auto seed = players::stream (request.seed, players::tag ("drumGroove"));
+    const auto pick = choosePerformance (request, context, library, options, familyStyles, seed);
+
+    if (! pick.found)
+    {
+        result.reason = "no performance in corpus for style " + request.style;
+        return {};
+    }
+
+    const auto& perf = library.performances()[static_cast<size_t> (pick.performance)];
+    const auto styleName = library.styles()[perf.styleIndex];
+
+    Renderer renderer (request, context, library);
+    renderer.seed = seed;
+    renderer.bars = juce::jmax (1, request.bars);
+    renderer.spanBars = request.halfTime ? 4 : (request.doubleTime ? 1 : 2);
+    renderer.timeScale = request.halfTime ? 2.0 : (request.doubleTime ? 0.5 : 1.0);
+    renderer.realBpm = juce::jmax (20.0, context.pocket.bpm);
+    renderer.humanScale = juce::jlimit (0.0, 1.6, request.humanize / 0.5);
+    renderer.feelMs = context.feelOffsetMs();
+    renderer.feel = juce::jlimit (-1.0, 1.0, request.feel);
+    renderer.complexity = clamp01 (request.complexity);
+    renderer.intensity = clamp01 (request.intensity);
+    renderer.dynamics = clamp01 (request.dynamics);
+    renderer.ghostAmount = clamp01 (request.ghostAmount);
+    renderer.fillAmount = clamp01 (request.fills);
+    renderer.fillComplexity = clamp01 (request.fillComplexity);
+    renderer.swingOn = request.swing > 0.0;
+    renderer.ballad = lowerTrimmed (request.style) == "ballad";
+    renderer.swungGrid = perf.swung || isSwungFamily (styleName);
+    renderer.drummer = perf.drummer;
+    renderer.performanceBpm = perf.bpm;
+    renderer.busyRank = pick.busyRank;
+    renderer.velRank = pick.velRank;
+    renderer.familyStyles = familyStyles;
+    renderer.prepareBars();
+
+    const auto run = renderer.chooseRun (playablePhrases (library, pick.performance));
+    renderer.renderGrooves (run);
+    renderer.applyFills();
+    renderer.applyCrashes();
+    renderer.cutAtRegionEnd();
+    renderer.limitHands();
+
+    auto notes = renderer.finish();
+
+    result.served = true;
+    result.family = families[static_cast<size_t> (pick.familyIndex)];
+    result.drummer = perf.drummer;
+    result.performanceIndex = pick.performance;
+    result.sourceId = perf.sourceId;
+    result.sourceBpm = perf.bpm;
+    result.phraseIndices = renderer.usedPhrases;
+    result.fillIndices = renderer.fillsUsed;
+
+    return notes;
+}
+
+juce::var DrumGrooveEngine::describePersonas (const GrooveLibrary& library)
+{
+    juce::Array<juce::var> rows;
+
+    if (! library.isLoaded())
+        return juce::var (rows);
+
+    const auto& phrases = library.phrases();
+    const auto& performances = library.performances();
+
+    double maxDensity = 1.0;
+    double maxSync = 1.0;
+
+    for (const auto& phrase : phrases)
+    {
+        if (phrase.fillish)
+            continue;
+
+        maxDensity = juce::jmax (maxDensity, static_cast<double> (phrase.density));
+        maxSync = juce::jmax (maxSync, static_cast<double> (phrase.syncopation));
+    }
+
+    struct Persona
+    {
+        bool any = false;
+        int bpmMin = 0;
+        int bpmMax = 0;
+        std::map<int, int> styleCounts;
+        double busySum = 0.0;
+        int busyCount = 0;
+        double pocketSum = 0.0;
+        int pocketCount = 0;
+    };
+
+    std::map<int, Persona> personas;
+
+    for (size_t p = 0; p < performances.size(); ++p)
+    {
+        const auto& perf = performances[p];
+        auto& persona = personas[perf.drummer];
+
+        if (! persona.any)
+        {
+            persona.any = true;
+            persona.bpmMin = perf.bpm;
+            persona.bpmMax = perf.bpm;
+        }
+        else
+        {
+            persona.bpmMin = juce::jmin (persona.bpmMin, perf.bpm);
+            persona.bpmMax = juce::jmax (persona.bpmMax, perf.bpm);
+        }
+
+        const bool swungGrid = perf.swung || isSwungFamily (library.styles()[perf.styleIndex]);
+
+        for (int index : playablePhrases (library, static_cast<int> (p)))
+        {
+            const auto& phrase = phrases[static_cast<size_t> (index)];
+            persona.styleCounts[perf.styleIndex] += 1;
+            persona.busySum += 0.5 * phrase.density / maxDensity + 0.5 * phrase.syncopation / maxSync;
+            persona.busyCount += 1;
+
+            const GrooveEvent* events = library.phraseEvents (phrase);
+
+            if (events == nullptr)
+                continue;
+
+            for (int e = 0; e < phrase.eventCount; ++e)
+            {
+                if (events[e].piece != GroovePiece::kick && events[e].piece != GroovePiece::snare)
+                    continue;
+
+                persona.pocketSum += gridFor (events[e].tick, swungGrid, perf.bpm).offsetMs;
+                persona.pocketCount += 1;
+            }
+        }
+    }
+
+    for (const auto& entry : personas)
+    {
+        const auto& persona = entry.second;
+
+        if (! persona.any)
+            continue;
+
+        std::vector<std::pair<int, int>> styles;
+
+        for (const auto& count : persona.styleCounts)
+            styles.emplace_back (count.second, count.first);
+
+        std::stable_sort (styles.begin(), styles.end(), [] (const std::pair<int, int>& a, const std::pair<int, int>& b)
+        {
+            if (a.first != b.first)
+                return a.first > b.first;
+
+            return a.second < b.second;
+        });
+
+        juce::Array<juce::var> families;
+
+        for (size_t i = 0; i < styles.size() && i < 3; ++i)
+            families.add (library.styles()[styles[i].second]);
+
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("drummer", entry.first);
+        object->setProperty ("families", juce::var (families));
+        object->setProperty ("bpmMin", persona.bpmMin);
+        object->setProperty ("bpmMax", persona.bpmMax);
+        object->setProperty ("pocketMs", persona.pocketCount > 0 ? persona.pocketSum / persona.pocketCount : 0.0);
+        object->setProperty ("busyness", persona.busyCount > 0 ? persona.busySum / persona.busyCount : 0.0);
+        rows.add (juce::var (object));
+    }
+
+    return juce::var (rows);
+}
+
+} // namespace kantus

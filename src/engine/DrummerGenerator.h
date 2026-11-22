@@ -2,6 +2,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include "engine/BandContext.h"
+
 #include <vector>
 
 namespace kantus {
@@ -33,6 +35,9 @@ struct DrumNote
     Ranges follow the Player region contract: Complexity, Intensity, Ghost Amount,
     Dynamics, Humanize and Fill Amount are 0..1, Feel is -1 (laid back) to +1
     (pushing). The generator clamps out of range input instead of asserting.
+
+    pieceMask has one bit per DrumPiece value (bit i set means DrumPiece i may
+    play). Muted pieces are removed after everything else has been decided.
 */
 struct DrummerRequest
 {
@@ -58,52 +63,60 @@ struct DrummerRequest
     int openHatNote = 46;
     int closedHatNote = 42;
     int pedalHatNote = 44;
+    juce::uint32 pieceMask = 0xffffffffu;
 };
 
 /**
-    Pure, deterministic drum generator.
+    Pure, deterministic drum generator: a rules player, not a model.
 
-    The generator is a rules player, not a model. The visible pipeline is:
-    skeleton by style and meter, two and four bar variation, complexity ornaments,
-    ghost layer, fills, swing, piece aware feel, seeded humanize, velocity clamp.
+    Pipeline: skeleton by style and meter (kick, backbeat, ghosts on sixteenth
+    slots, hats with a Moeller contour, ride pattern for jazz), fills (four shapes,
+    chosen per bar), a crash for heavy fills, then the performance pass.
 
-    Core kit notes (kick, snare, toms, clap) use General MIDI numbers. The five note
-    fields in the request cover the cymbals and hats. Translate the result onto a
-    kit with DrumMap::remap().
+    Velocity: the accent family is the backbeat, downbeat and hat accents. The ghost
+    family sits accentGapForStyle() below the accent. Ghost Amount changes how often
+    ghosts appear, never the accent velocity. Intensity moves both families by the
+    same amount, so the gap depends only on the style and on Dynamics. Closed hats
+    follow a four step cycle on sixteenths (or two on eighths) and a rebound taper
+    softens a second hit of the same piece that follows within 120 ms.
 
-    Half Time and Double Time scale the skeleton and the hat subdivision. The bar
-    count is the output bar count, so Half Time covers the same region with half as
-    many written bars. When both flags are set, Half Time wins.
+    Timing: swing comes from BandContext::swungBeat, and Feel and the shared drift
+    come from the BandContext too, so the drummer and the other Session Players move
+    together. Every hit adds a seeded per limb residual keyed by bar, slot tick and
+    piece. The snare leans slightly earlier when pushing. Electronic keeps a fifth of
+    the humanize amount.
 
-    Velocity model: two families. The accent family is the backbeat, downbeat and
-    hat accents. The ghost family is the quiet snare layer. Ghost Amount changes how
-    often ghosts appear, never the accent velocity. Intensity moves both families
-    by the same amount, so the accent to ghost gap depends only on the style and on
-    Dynamics. The gap is exposed by accentGapForStyle() so callers and tests read the
-    same number the generator uses.
+    Limbs: at most two hand pieces sound in any 15 ms window. A crash or tom removes
+    the hat or ride at its slot, and the hat goes before the snare.
 
-    Microtiming is piece aware and style shaped: positive Feel is pushing, so the
-    snare moves up to 12 ms early and the hats move the opposite way, up to about
-    6.6 ms late for rock, with the kick at 20 percent of the snare move. Style
-    ratios scale those amounts. Swing delays off-beat subdivisions before Feel runs.
-    Humanize is a seeded triangular residual with a per piece sigma in milliseconds,
-    and one residual drives both timing and velocity, so the result is correlated and
-    never uniform jitter.
+    Fills: four shapes (snare build, descend, kick and snare, tom groove), chosen by a
+    draw keyed by absolute bar. Fills never write a note at or past the region end,
+    and a fill that ends a middle phrase puts its crash on the next downbeat. Bars
+    that hold no fill are unchanged when fills change.
 
-    Fill ladder for a four bar phrase:
-    fills 0: no fill.
-    fills up to 0.33: one fill at the end of the final bar of the phrase.
-    fills up to 0.66: also a shorter, lighter pickup at the end of bar 2.
-    fills above 0.66: longer fills, a denser subdivision, and a crash on the next
-    downbeat. Mid-phrase fills are always shorter than the phrase-end fill.
-    The final crash sits on the region end, past the last note, so a caller baking
-    into a fixed length clip may drop or move it.
+    Controllers: hi-hat CC4 uses the General MIDI map's Roland polarity, with closed
+    at 110 and open at 10, and the value is sent with each hat change.
+
+    Half Time and Double Time scale the skeleton and the hat subdivision. When both
+    flags are set, Half Time wins.
 */
 class DrummerGenerator
 {
 public:
-    /** Generates the whole region. Same request and seed always produce the same notes. */
+    /**
+        Generates the whole region from a plain context: regionLengthBeats is
+        bars * beatsPerBar, the pocket comes from the request, and no fill precedes
+        the region. Same request and seed always produce the same notes.
+    */
     static std::vector<DrumNote> generate (const DrummerRequest& request);
+
+    /**
+        Generates the region against a shared band context: the swing, feel and
+        drift come from context, the region length bounds every note, and a region
+        that follows a fill starts with a crash. The request supplies the style,
+        the humanize amount and the mask.
+    */
+    static std::vector<DrumNote> generate (const DrummerRequest& request, const BandContext& context);
 
     /**
         Stable FNV-1a 64 bit hash over the rounded note values, as 16 lowercase hex

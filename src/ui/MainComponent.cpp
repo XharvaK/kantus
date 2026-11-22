@@ -9,6 +9,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/SessionPlayerPatch.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
 #include "engine/CommandService.h"
@@ -18,6 +19,7 @@
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
@@ -1691,7 +1693,11 @@ void MainComponent::setupCommands()
     bind("kantus.player.insertDrummer", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         auto* track = getSelectedTrack();
-        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        // A drum machine kit's pad or conductor takes the Drummer on the kit's conductor.
+        const bool onKit = track != nullptr && DrumMachineKitController::findKitForTrack(*track) != nullptr;
+        if (onKit)
+            track = DrumMachineKitController::resolveDrummerTarget(*track);
+        if (! onKit && (track == nullptr || !ProjectController::isMidiTrack(*track))) {
             edit.getUndoManager().beginNewTransaction("Add Drummer Track");
             track = session.getProjectController().addMidiTrack(
                 "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
@@ -1709,6 +1715,72 @@ void MainComponent::setupCommands()
             PlayerController::insertDrummerRegion(*track, beat, 4, settings);
             selectNewTrack(track);
         }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.insertBass", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+        // A drum machine kit plays only the Drummer, so a kit track gets a Bass track of its own.
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
+            edit.getUndoManager().beginNewTransaction("Add Bass Track");
+            track = session.getProjectController().addMidiTrack(
+                "Bass " + juce::String(te::getAudioTracks(edit).size() + 1));
+            if (track != nullptr)
+                SessionPlayerPatch::apply(session, *track, "bass", "rockFinger", true);
+        }
+        if (track != nullptr) {
+            const double beat = edit.tempoSequence.toBeats(
+                edit.getTransport().getPosition()).inBeats();
+            PlayerController::InsertOptions options;
+            options.type = "bass";
+            options.startBeat = beat;
+            options.bars = 4;
+            options.params = juce::var(new juce::DynamicObject());
+            options.params.getDynamicObject()->setProperty(
+                "seed", juce::Time::currentTimeMillis() % 0x7ffffffe + 1);
+            PlayerController::insertRegion(*track, options);
+            selectNewTrack(track);
+        }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.insertKeys", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
+            edit.getUndoManager().beginNewTransaction("Add Keys Track");
+            track = session.getProjectController().addMidiTrack(
+                "Keys " + juce::String(te::getAudioTracks(edit).size() + 1));
+            if (track != nullptr)
+                SessionPlayerPatch::apply(session, *track, "keys", "blockChords", true);
+        }
+        if (track != nullptr) {
+            const double beat = edit.tempoSequence.toBeats(
+                edit.getTransport().getPosition()).inBeats();
+            PlayerController::InsertOptions options;
+            options.type = "keys";
+            options.startBeat = beat;
+            options.bars = 4;
+            options.params = juce::var(new juce::DynamicObject());
+            options.params.getDynamicObject()->setProperty(
+                "seed", juce::Time::currentTimeMillis() % 0x7ffffffe + 1);
+            PlayerController::insertRegion(*track, options);
+            selectNewTrack(track);
+        }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.jam", [this] {
+        auto& edit = session.getEdit();
+        const double beat = edit.tempoSequence.toBeats(
+            edit.getTransport().getPosition()).inBeats();
+        auto request = juce::var(new juce::DynamicObject());
+        request.getDynamicObject()->setProperty("genre", "rock");
+        request.getDynamicObject()->setProperty("bars", 8);
+        request.getDynamicObject()->setProperty("startBeat", beat);
+        juce::String error;
+        if (SessionPlayerJam::run(session, request, &error).isVoid())
+            juce::Logger::writeToLog("Jam failed: " + error);
         refreshAfterCommand();
     });
     bind("kantus.player.insertDrummerPerMarker", [this, selectNewTrack] {
@@ -3503,7 +3575,7 @@ void MainComponent::openDrummerEditor()
     te::MidiClip* playerClip = nullptr;
     for (auto* clip : track->getClips()) {
         if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
-            if (PlayerController::isPlayerRegion(*midi)) {
+            if (PlayerController::isDrummerRegion(*midi)) {
                 playerClip = midi;
                 break;
             }

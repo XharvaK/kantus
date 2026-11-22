@@ -1,0 +1,651 @@
+#include "engine/BandContext.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus {
+
+//==============================================================================
+namespace players {
+
+std::uint32_t mix32 (std::uint32_t value) noexcept
+{
+    value ^= value >> 16;
+    value *= 0x7feb352dU;
+    value ^= value >> 15;
+    value *= 0x846ca68bU;
+    value ^= value >> 16;
+    return value;
+}
+
+std::uint32_t hash (std::uint32_t seed, std::uint32_t a, std::uint32_t b, std::uint32_t c) noexcept
+{
+    auto h = mix32 (seed ^ 0x9e3779b9U);
+    h = mix32 (h ^ (a + 0x85ebca6bU));
+    h = mix32 (h ^ (b + 0xc2b2ae35U));
+    h = mix32 (h ^ (c + 0x27d4eb2fU));
+    return h;
+}
+
+double unit (std::uint32_t seed, std::uint32_t a, std::uint32_t b, std::uint32_t c) noexcept
+{
+    return static_cast<double> (hash (seed, a, b, c)) / 4294967296.0;
+}
+
+double normal (std::uint32_t seed, std::uint32_t a, std::uint32_t b, std::uint32_t c) noexcept
+{
+    // Irwin Hall with four uniforms: variance 4/12, so scale by sqrt(3).
+    double sum = 0.0;
+
+    for (std::uint32_t k = 0; k < 4; ++k)
+        sum += unit (seed ^ (0x51ed2701U * (k + 1)), a, b, c);
+
+    return juce::jlimit (-3.0, 3.0, (sum - 2.0) * 1.7320508075688772);
+}
+
+std::uint32_t stream (std::uint32_t seed, std::uint32_t facet) noexcept
+{
+    return hash (seed, facet, 0x5eedU, 0x0f1cU);
+}
+
+std::uint32_t tag (const char* text) noexcept
+{
+    std::uint32_t h = 2166136261U;
+
+    if (text != nullptr)
+        for (const char* p = text; *p != 0; ++p)
+            h = (h ^ static_cast<std::uint8_t> (*p)) * 16777619U;
+
+    return h;
+}
+
+int stepIndex (double beat, int stepsPerBeat) noexcept
+{
+    return static_cast<int> (std::llround (beat * static_cast<double> (stepsPerBeat)));
+}
+
+} // namespace players
+
+//==============================================================================
+juce::String playerEventsToCanonicalText (const std::vector<PlayerEvent>& events)
+{
+    juce::String text;
+    text.preallocateBytes (events.size() * 48);
+
+    for (const auto& e : events)
+    {
+        text << static_cast<int> (e.kind) << "|" << e.pitch << "|"
+             << static_cast<juce::int64> (std::llround (e.startBeats * 100000.0)) << "|"
+             << static_cast<juce::int64> (std::llround (e.lengthBeats * 100000.0)) << "|"
+             << e.velocity << "|" << e.value << "|" << e.channel << "|" << e.articulation << "\n";
+    }
+
+    return text;
+}
+
+juce::String playerEventsHash (const std::vector<PlayerEvent>& events)
+{
+    static constexpr char digits[] = "0123456789abcdef";
+    const auto text = playerEventsToCanonicalText (events);
+    const auto* bytes = reinterpret_cast<const unsigned char*> (text.toRawUTF8());
+    const auto numBytes = text.getNumBytesAsUTF8();
+
+    std::uint64_t h = 14695981039346656037ULL;
+
+    for (std::size_t i = 0; i < numBytes; ++i)
+    {
+        h ^= static_cast<std::uint64_t> (bytes[i]);
+        h *= 1099511628211ULL;
+    }
+
+    juce::String hex;
+
+    for (int shift = 60; shift >= 0; shift -= 4)
+        hex += juce::String::charToString (static_cast<juce::juce_wchar> (digits[(h >> shift) & 0xfu]));
+
+    return hex;
+}
+
+//==============================================================================
+bool ChordSpan::hasInterval (int semitones) const noexcept
+{
+    const int wanted = ((semitones % 12) + 12) % 12;
+
+    for (int i : intervals)
+        if (((i % 12) + 12) % 12 == wanted)
+            return true;
+
+    return false;
+}
+
+int ChordSpan::third() const noexcept
+{
+    if (hasInterval (4)) return 4;
+    if (hasInterval (3)) return 3;
+    return -1;
+}
+
+int ChordSpan::fifth() const noexcept
+{
+    if (hasInterval (7)) return 7;
+    if (hasInterval (6) && third() == 3) return 6;
+    if (hasInterval (8) && third() == 4) return 8;
+    return 7;
+}
+
+int ChordSpan::seventh() const noexcept
+{
+    if (hasInterval (10)) return 10;
+    if (hasInterval (11)) return 11;
+    if (hasInterval (9) && hasInterval (6) && third() == 3) return 9;
+    return -1;
+}
+
+std::vector<int> ChordSpan::pitchClasses() const
+{
+    std::vector<int> result;
+
+    for (int i : intervals)
+    {
+        const int pc = (((rootPc + i) % 12) + 12) % 12;
+
+        if (std::find (result.begin(), result.end(), pc) == result.end())
+            result.push_back (pc);
+    }
+
+    if (result.empty())
+        result.push_back (rootPc);
+
+    return result;
+}
+
+//==============================================================================
+int BandContext::numBars() const noexcept
+{
+    return juce::jmax (1, static_cast<int> (std::ceil (regionLengthBeats / beatsPerBar() - 1.0e-6)));
+}
+
+int BandContext::barOf (double beat) const noexcept
+{
+    return juce::jmax (0, static_cast<int> (std::floor ((beat + 1.0e-6) / beatsPerBar())));
+}
+
+ChordSpan BandContext::tonicChord (double start, double end) const
+{
+    ChordSpan c;
+    c.startBeat = start;
+    c.endBeat = end;
+    c.rootPc = keyRootPc;
+    c.bassPc = -1;
+    c.intervals = keyIsMinor ? std::vector<int> { 0, 3, 7 } : std::vector<int> { 0, 4, 7 };
+    static const char* names[] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+    c.symbol = juce::String (names[((keyRootPc % 12) + 12) % 12]) + (keyIsMinor ? "m" : "");
+    c.synthesized = true;
+    return c;
+}
+
+void BandContext::normalise()
+{
+    std::vector<ChordSpan> sorted;
+
+    for (auto c : chords)
+    {
+        c.startBeat = juce::jmax (0.0, c.startBeat);
+        c.endBeat = juce::jmin (regionLengthBeats, c.endBeat);
+
+        if (c.endBeat - c.startBeat > 1.0e-6)
+            sorted.push_back (std::move (c));
+    }
+
+    std::stable_sort (sorted.begin(), sorted.end(),
+                      [] (const ChordSpan& a, const ChordSpan& b) { return a.startBeat < b.startBeat; });
+
+    std::vector<ChordSpan> filled;
+    double cursor = 0.0;
+
+    for (auto& c : sorted)
+    {
+        if (c.startBeat < cursor - 1.0e-6)
+            c.startBeat = cursor; // overlapping chords: the earlier one wins until it ends
+
+        if (c.endBeat - c.startBeat <= 1.0e-6)
+            continue;
+
+        if (c.startBeat > cursor + 1.0e-6)
+            filled.push_back (tonicChord (cursor, c.startBeat));
+
+        cursor = c.endBeat;
+        filled.push_back (c);
+    }
+
+    if (cursor < regionLengthBeats - 1.0e-6)
+        filled.push_back (tonicChord (cursor, regionLengthBeats));
+
+    chords = std::move (filled);
+
+    // Nothing known after the region: assume it repeats, so the turn leads back to its start.
+    if (! hasNextChord && ! chords.empty())
+    {
+        nextChord = chords.front();
+        nextChord.synthesized = true;
+        hasNextChord = true;
+    }
+
+    if (hasNextChord)
+    {
+        const double length = juce::jmax (0.25, nextChord.endBeat - nextChord.startBeat);
+        nextChord.startBeat = regionLengthBeats;
+        nextChord.endBeat = regionLengthBeats + juce::jmin (length, beatsPerBar());
+    }
+
+    std::stable_sort (sections.begin(), sections.end(),
+                      [] (const SectionSpan& a, const SectionSpan& b) { return a.startBeat < b.startBeat; });
+    std::stable_sort (followRhythm.begin(), followRhythm.end(),
+                      [] (const RhythmOnset& a, const RhythmOnset& b) { return a.beat < b.beat; });
+}
+
+const ChordSpan& BandContext::chordAt (double beat) const noexcept
+{
+    static const ChordSpan fallback {};
+
+    if (chords.empty())
+        return fallback;
+
+    for (const auto& c : chords)
+        if (beat >= c.startBeat - 1.0e-6 && beat < c.endBeat - 1.0e-6)
+            return c;
+
+    return beat < chords.front().startBeat ? chords.front() : chords.back();
+}
+
+const ChordSpan* BandContext::chordAfter (double beat) const noexcept
+{
+    for (std::size_t i = 0; i < chords.size(); ++i)
+        if (beat >= chords[i].startBeat - 1.0e-6 && beat < chords[i].endBeat - 1.0e-6)
+            return i + 1 < chords.size() ? &chords[i + 1] : nullptr;
+
+    return nullptr;
+}
+
+const ChordSpan& BandContext::chordForAnticipation (double beat, double lookaheadBeats) const noexcept
+{
+    const auto& current = chordAt (beat);
+
+    if (const auto* next = chordAfter (beat))
+        if (next->startBeat > beat + 1.0e-6 && next->startBeat <= beat + lookaheadBeats + 1.0e-6)
+            return *next;
+
+    return current;
+}
+
+std::vector<double> BandContext::chordChangeBeats() const
+{
+    std::vector<double> beats;
+
+    for (std::size_t i = 1; i < chords.size(); ++i)
+    {
+        const bool samePitch = chords[i].rootPc == chords[i - 1].rootPc
+                            && chords[i].bassPc == chords[i - 1].bassPc
+                            && chords[i].intervals == chords[i - 1].intervals;
+
+        if (! samePitch)
+            beats.push_back (chords[i].startBeat);
+    }
+
+    return beats;
+}
+
+bool BandContext::chordChangesAt (double beat, double toleranceBeats) const noexcept
+{
+    for (std::size_t i = 1; i < chords.size(); ++i)
+        if (std::abs (chords[i].startBeat - beat) <= toleranceBeats)
+            return true;
+
+    return false;
+}
+
+//==============================================================================
+const SectionSpan* BandContext::sectionAt (double beat) const noexcept
+{
+    for (const auto& s : sections)
+        if (beat >= s.startBeat - 1.0e-6 && beat < s.endBeat - 1.0e-6)
+            return &s;
+
+    return nullptr;
+}
+
+double BandContext::energyAt (double beat) const noexcept
+{
+    const auto* section = sectionAt (beat);
+    double energy = section != nullptr ? section->energy : 0.5;
+
+    const int bar = barOf (beat);
+
+    if (isTransitionBar (bar))
+    {
+        // Build into the next section: up to +0.12 across the transition bar.
+        const double progress = juce::jlimit (0.0, 1.0, (beat - barStart (bar)) / beatsPerBar());
+        energy += 0.12 * progress;
+    }
+
+    return juce::jlimit (0.0, 1.0, energy);
+}
+
+bool BandContext::isTransitionBar (int bar) const noexcept
+{
+    const double barEnd = barStart (bar + 1);
+
+    if (bar == numBars() - 1 && regionEndsAtSectionChange)
+        return true;
+
+    for (std::size_t i = 1; i < sections.size(); ++i)
+        if (std::abs (sections[i].startBeat - barEnd) < 0.5 && sections[i].role != sections[i - 1].role)
+            return true;
+
+    return false;
+}
+
+bool BandContext::isSectionStartBar (int bar) const noexcept
+{
+    if (bar == 0 && previousRegionEndedWithFill)
+        return true;
+
+    const double start = barStart (bar);
+
+    for (const auto& s : sections)
+        if (std::abs (s.startBeat - start) < 0.5)
+            return true;
+
+    return false;
+}
+
+SectionRole BandContext::roleForName (const juce::String& markerName) noexcept
+{
+    const auto n = markerName.toLowerCase().removeCharacters (" -_.0123456789");
+
+    if (n.startsWith ("prechorus") || n.startsWith ("pre") || n.startsWith ("build") || n.startsWith ("lift"))
+        return SectionRole::preChorus;
+    if (n.startsWith ("postchorus") || n.startsWith ("post"))
+        return SectionRole::postChorus;
+    if (n.startsWith ("intro"))
+        return SectionRole::intro;
+    if (n.startsWith ("verse") || n == "v" || n.startsWith ("strophe"))
+        return SectionRole::verse;
+    if (n.startsWith ("chorus") || n.startsWith ("refrain") || n.startsWith ("hook") || n == "c" || n.startsWith ("drop"))
+        return SectionRole::chorus;
+    if (n.startsWith ("bridge") || n.startsWith ("middle"))
+        return SectionRole::bridge;
+    if (n.startsWith ("solo") || n.startsWith ("instrumental"))
+        return SectionRole::solo;
+    if (n.startsWith ("breakdown") || n.startsWith ("break") || n.startsWith ("interlude"))
+        return SectionRole::breakdown;
+    if (n.startsWith ("outro") || n.startsWith ("ending") || n.startsWith ("coda") || n.startsWith ("end"))
+        return SectionRole::outro;
+
+    return SectionRole::generic;
+}
+
+double BandContext::defaultEnergy (SectionRole role) noexcept
+{
+    switch (role)
+    {
+        case SectionRole::intro:      return 0.30;
+        case SectionRole::verse:      return 0.45;
+        case SectionRole::preChorus:  return 0.62;
+        case SectionRole::chorus:     return 0.85;
+        case SectionRole::postChorus: return 0.75;
+        case SectionRole::bridge:     return 0.55;
+        case SectionRole::solo:       return 0.80;
+        case SectionRole::breakdown:  return 0.25;
+        case SectionRole::outro:      return 0.40;
+        case SectionRole::generic:    break;
+    }
+
+    return 0.5;
+}
+
+juce::String BandContext::roleId (SectionRole role)
+{
+    switch (role)
+    {
+        case SectionRole::intro:      return "intro";
+        case SectionRole::verse:      return "verse";
+        case SectionRole::preChorus:  return "preChorus";
+        case SectionRole::chorus:     return "chorus";
+        case SectionRole::postChorus: return "postChorus";
+        case SectionRole::bridge:     return "bridge";
+        case SectionRole::solo:       return "solo";
+        case SectionRole::breakdown:  return "breakdown";
+        case SectionRole::outro:      return "outro";
+        case SectionRole::generic:    break;
+    }
+
+    return "generic";
+}
+
+//==============================================================================
+double BandContext::swungBeat (double straightBeat) const noexcept
+{
+    const double swing = juce::jlimit (0.0, 1.0, pocket.swing);
+
+    if (swing <= 0.0)
+        return straightBeat;
+
+    const double grid = pocket.swingSixteenths ? 0.25 : 0.5;   // one swung pair spans 2 * grid
+    const double pair = grid * 2.0;
+    const double delay = swing * grid / 3.0;                   // off position moves this far
+    const double pairStart = std::floor ((straightBeat + 1.0e-9) / pair) * pair;
+    const double inPair = straightBeat - pairStart;
+    const double split = grid + delay;
+
+    if (inPair < grid)
+        return pairStart + inPair * (split / grid);
+
+    return pairStart + split + (inPair - grid) * ((pair - split) / grid);
+}
+
+double BandContext::sharedDriftMs (int bar, double beatInBar) const noexcept
+{
+    constexpr double phi = 0.54;
+    const double sigma = 2.0 + 6.0 * juce::jlimit (0.0, 1.0, pocket.humanize);
+    const double innovation = std::sqrt (1.0 - phi * phi);
+    const int stepsPerBar = juce::jmax (1, pocket.beatsPerBar) * 4;
+    const auto seed = players::stream (pocket.bandSeed, players::tag ("bandDrift"));
+
+    // Stationary start for one bar, then step the chain through its 16ths.
+    auto runBar = [&] (int absoluteBar, double startValue, int steps)
+    {
+        double x = startValue;
+
+        for (int k = 1; k <= steps; ++k)
+            x = phi * x + innovation * sigma
+                    * players::normal (seed, static_cast<std::uint32_t> (absoluteBar + 100000),
+                                       static_cast<std::uint32_t> (k));
+
+        return x;
+    };
+
+    const int absoluteBar = regionStartBar + bar;
+
+    // Bar anchor: half a fresh stationary draw, half the previous bar's end state,
+    // so bars join smoothly without recursing to the start of the song.
+    const double previousStart = sigma * players::normal (seed, static_cast<std::uint32_t> (absoluteBar + 99999), 0u);
+    const double previousEnd = runBar (absoluteBar - 1, previousStart, stepsPerBar);
+    const double fresh = sigma * players::normal (seed, static_cast<std::uint32_t> (absoluteBar + 100000), 0u);
+    const double anchor = 0.5 * fresh + 0.5 * previousEnd;
+
+    const double stepPosition = juce::jlimit (0.0, static_cast<double> (stepsPerBar), beatInBar * 4.0);
+    const int lower = static_cast<int> (std::floor (stepPosition));
+    const double frac = stepPosition - lower;
+
+    const double a = runBar (absoluteBar, anchor, lower);
+    if (frac <= 1.0e-9)
+        return a;
+
+    const double b = phi * a + innovation * sigma
+                         * players::normal (seed, static_cast<std::uint32_t> (absoluteBar + 100000),
+                                            static_cast<std::uint32_t> (lower + 1));
+    return a + (b - a) * frac;
+}
+
+double BandContext::pocketOffsetMs (double beat) const noexcept
+{
+    if (! followRhythm.empty())
+    {
+        constexpr double sigmaBeats = 0.35;
+        double sum = 0.0;
+        double weights = 0.0;
+
+        for (const auto& onset : followRhythm)
+        {
+            const double distance = onset.gridBeat - beat;
+
+            if (distance < -1.0)
+                continue;
+            if (distance > 1.0)
+                break;
+
+            // Large offsets are inherent swing or flams, not the pocket.
+            if (std::abs (onset.offsetMs) > 30.0)
+                continue;
+
+            const double pieceWeight = 0.15 + onset.kick * 1.0 + onset.snare * 0.8 + onset.hat * 0.5;
+            const double w = pieceWeight * std::exp (-0.5 * (distance * distance) / (sigmaBeats * sigmaBeats));
+            sum += w * onset.offsetMs;
+            weights += w;
+        }
+
+        if (weights > 0.05)
+            return sum / weights;
+    }
+
+    const int bar = barOf (beat);
+    return sharedDriftMs (bar, beat - barStart (bar));
+}
+
+double BandContext::feelOffsetMs() const noexcept
+{
+    const double beatMs = 60000.0 / juce::jmax (20.0, pocket.bpm);
+    const double limit = juce::jmin (12.0, 0.05 * beatMs);
+    return juce::jlimit (-1.0, 1.0, pocket.feel) * limit;
+}
+
+double BandContext::performedBeat (double straightBeat, double extraMs, bool usePocket) const noexcept
+{
+    const double swung = swungBeat (straightBeat);
+    double ms = extraMs - feelOffsetMs();   // positive feel pushes ahead, so earlier
+
+    if (usePocket)
+        ms += pocketOffsetMs (straightBeat);
+
+    return juce::jmax (0.0, swung + players::msToBeats (ms, juce::jmax (20.0, pocket.bpm)));
+}
+
+//==============================================================================
+const RhythmOnset* BandContext::onsetNear (double gridBeat, double toleranceBeats) const noexcept
+{
+    const RhythmOnset* best = nullptr;
+    double bestDistance = toleranceBeats + 1.0e-9;
+
+    for (const auto& onset : followRhythm)
+    {
+        const double d = std::abs (onset.gridBeat - gridBeat);
+
+        if (d <= bestDistance)
+        {
+            best = &onset;
+            bestDistance = d;
+        }
+    }
+
+    return best;
+}
+
+float BandContext::kickAt (double gridBeat, double toleranceBeats) const noexcept
+{
+    float best = 0.0f;
+
+    for (const auto& onset : followRhythm)
+        if (std::abs (onset.gridBeat - gridBeat) <= toleranceBeats)
+            best = juce::jmax (best, onset.kick);
+
+    return best;
+}
+
+float BandContext::snareAt (double gridBeat, double toleranceBeats) const noexcept
+{
+    float best = 0.0f;
+
+    for (const auto& onset : followRhythm)
+        if (std::abs (onset.gridBeat - gridBeat) <= toleranceBeats)
+            best = juce::jmax (best, onset.snare);
+
+    return best;
+}
+
+std::vector<RhythmOnset> BandContext::kicksIn (double startBeat, double endBeat) const
+{
+    std::vector<RhythmOnset> result;
+
+    for (const auto& onset : followRhythm)
+        if (onset.kick > 0.5f && onset.gridBeat >= startBeat - 1.0e-6 && onset.gridBeat < endBeat - 1.0e-6)
+            result.push_back (onset);
+
+    return result;
+}
+
+juce::var BandContext::toVar() const
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("regionLengthBeats", regionLengthBeats);
+    o->setProperty ("regionStartBar", regionStartBar);
+    o->setProperty ("bpm", pocket.bpm);
+    o->setProperty ("beatsPerBar", pocket.beatsPerBar);
+    o->setProperty ("swing", pocket.swing);
+    o->setProperty ("swingSixteenths", pocket.swingSixteenths);
+    o->setProperty ("feel", pocket.feel);
+    o->setProperty ("humanize", pocket.humanize);
+    o->setProperty ("bandSeed", static_cast<juce::int64> (pocket.bandSeed));
+
+    juce::Array<juce::var> chordList;
+    for (const auto& c : chords)
+    {
+        auto* co = new juce::DynamicObject();
+        co->setProperty ("symbol", c.symbol);
+        co->setProperty ("startBeat", c.startBeat);
+        co->setProperty ("endBeat", c.endBeat);
+        co->setProperty ("synthesized", c.synthesized);
+        chordList.add (juce::var (co));
+    }
+    o->setProperty ("chords", chordList);
+
+    juce::Array<juce::var> sectionList;
+    for (const auto& s : sections)
+    {
+        auto* so = new juce::DynamicObject();
+        so->setProperty ("name", s.name);
+        so->setProperty ("role", roleId (s.role));
+        so->setProperty ("startBeat", s.startBeat);
+        so->setProperty ("endBeat", s.endBeat);
+        so->setProperty ("energy", s.energy);
+        sectionList.add (juce::var (so));
+    }
+    o->setProperty ("sections", sectionList);
+
+    int kicks = 0;
+    for (const auto& r : followRhythm)
+        if (r.kick > 0.5f)
+            ++kicks;
+
+    o->setProperty ("hasFollowTrack", hasFollowTrack);
+    o->setProperty ("followOnsets", static_cast<int> (followRhythm.size()));
+    o->setProperty ("followKicks", kicks);
+    o->setProperty ("audioFollowUnavailable", audioFollowUnavailable);
+    o->setProperty ("previousRegionEndedWithFill", previousRegionEndedWithFill);
+    o->setProperty ("bandHasBass", bandHasBass);
+    o->setProperty ("bandHasKeys", bandHasKeys);
+    o->setProperty ("bandHasDrums", bandHasDrums);
+    return juce::var (o);
+}
+
+} // namespace kantus
