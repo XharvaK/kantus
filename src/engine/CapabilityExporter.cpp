@@ -114,10 +114,16 @@ juce::String keyPart(const juce::String& raw, const char* fallback)
 
 juce::String folderNameFor(const juce::String& keyPartText)
 {
-    // A plugin supplies this name, so it must never climb out of the VST3 folder.
-    const auto legal = juce::File::createLegalFileName(keyPartText).trim();
-    if (legal.isEmpty() || legal.containsOnly("."))
+    // A plugin supplies this name, so it must never climb out of the VST3 folder. Windows also
+    // drops trailing dots and spaces from a folder name, so drop them here and INDEX.md names the
+    // folder that exists on disk.
+    const auto legal = juce::File::createLegalFileName(keyPartText)
+                           .trim()
+                           .trimCharactersAtEnd(" .");
+
+    if (legal.isEmpty())
         return "Unnamed";
+
     return legal;
 }
 

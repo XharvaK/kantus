@@ -712,6 +712,7 @@ void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
     // 6.5A-3: two-stage harvest, unchanged-bundle fingerprints, capability export and the update event.
     testHarvestAnchorsAndFingerprints(check);
     testCapabilityExporterWritesCompactVsSplitAndPreservesOverview(check);
+    testAudit32PresetFolderNames(check);
     testCapabilityUpdateQueuesSseEvent(check);
 }
 

@@ -967,16 +967,41 @@ void appendPresetFiles(std::vector<PresetEntry>& out,
     }
 }
 
+// A manufacturer or plugin name becomes one folder below a VST3 presets root. A name that
+// legalises to nothing, or to a dot-only name such as "." or "..", would resolve to the root
+// itself or to its parent, so it is refused instead.
+std::optional<juce::String> legalPresetFolderName(const juce::String& raw)
+{
+    const auto legal = juce::File::createLegalFileName(raw.trim()).trim();
+
+    if (legal.isEmpty() || legal.containsOnly("."))
+        return std::nullopt;
+
+    return legal;
+}
+
 std::vector<juce::File> getVst3PresetFolders(const juce::PluginDescription& description)
 {
-    if (description.manufacturerName.trim().isEmpty() || description.name.trim().isEmpty())
+    const auto vendor = legalPresetFolderName(description.manufacturerName);
+    const auto plugin = legalPresetFolderName(description.name);
+
+    if (! vendor.has_value() || ! plugin.has_value())
         return {};
 
-    const auto vendor = juce::File::createLegalFileName(description.manufacturerName.trim());
-    const auto plugin = juce::File::createLegalFileName(description.name.trim());
+    const std::vector<juce::File> roots { getUserDocumentsFolder().getChildFile("VST3 Presets"),
+                                          getCommonAppDataFolder().getChildFile("VST3 Presets") };
+    std::vector<juce::File> folders;
 
-    return { getUserDocumentsFolder().getChildFile("VST3 Presets").getChildFile(vendor).getChildFile(plugin),
-             getCommonAppDataFolder().getChildFile("VST3 Presets").getChildFile(vendor).getChildFile(plugin) };
+    for (const auto& root : roots)
+    {
+        const auto folder = root.getChildFile(*vendor).getChildFile(*plugin);
+
+        // Belt and braces: the listing must stay below the presets root it was built from.
+        if (folder.isAChildOf(root))
+            folders.push_back(folder);
+    }
+
+    return folders;
 }
 
 struct NativePresetFolder {
