@@ -687,7 +687,38 @@ void PluginHostManager::writeBuiltInCapabilityDocsOnce()
     if (builtInCapabilityDocsWritten.exchange(true, std::memory_order_acq_rel))
         return;
 
-    CapabilityExporter::exportBuiltIns(engine, activeCapabilityRoot());
+    scheduleBuiltInCapabilityDocs(0);
+}
+
+void PluginHostManager::stopDeferredCapabilityWork()
+{
+    deferredCapabilityWorkStopped.store(true, std::memory_order_release);
+}
+
+void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
+{
+    // The export builds and destroys a temporary Edit. A render pumps the message loop while it runs,
+    // so this callback can arrive inside that render; it then waits until no Edit is rendering.
+    constexpr int retryDelayMs = 2000;
+    constexpr int maxAttempts = 150;
+
+    auto token = aliveToken;
+    juce::Timer::callAfterDelay(retryDelayMs, [this, token, attempt] {
+        if (!token->load(std::memory_order_acquire) || deferredCapabilityWorkStopped.load(std::memory_order_acquire))
+            return;
+
+        bool rendering = false;
+        for (auto* edit : engine.getActiveEdits().getEdits())
+            rendering = rendering || (edit != nullptr && edit->isRendering());
+
+        if (rendering) {
+            if (attempt + 1 < maxAttempts)
+                scheduleBuiltInCapabilityDocs(attempt + 1);
+            return;
+        }
+
+        CapabilityExporter::exportBuiltIns(engine, activeCapabilityRoot());
+    });
 }
 
 juce::File PluginHostManager::activeSettingsFile() const

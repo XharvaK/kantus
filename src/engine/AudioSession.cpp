@@ -344,6 +344,9 @@ void AudioSession::prepareForShutdown()
 
     detachUndoRevisionListener();
 
+    if (pluginHost != nullptr)
+        pluginHost->stopDeferredCapabilityWork();
+
     if (edit != nullptr) {
         edit->getTransport().removeListener(this);
         edit->getTransport().stop(false, false);
