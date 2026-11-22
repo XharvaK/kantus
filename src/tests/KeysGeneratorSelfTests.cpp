@@ -2,6 +2,7 @@
 
 #include "engine/ComposeEngine.h"
 #include "engine/KeysGenerator.h"
+#include "engine/PlayerController.h"
 
 #include <algorithm>
 #include <cmath>
@@ -733,6 +734,66 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         }
 
         check ("Audit32 3.2 dominant and minor extensions keep their quality", dominantsOk && minorsOk);
+    }
+
+    // Audit32 3.8: the chord after the region joins the span list, so a last-bar fill or push
+    // voices what really comes next instead of the region's final chord.
+    {
+        auto context = makeContext (16.0, { makeChord (0.0, 16.0, 0, { 0, 4, 7 }, "C") });
+        context.nextChord = makeChord (16.0, 20.0, 2, { 0, 4, 7 }, "D");
+        context.hasNextChord = true;
+
+        auto request = KeysGenerator::defaultsForStyle ("popStabs");
+        request.seed = 5;
+        request.complexity = 0.9;
+        request.fills = 1.0;
+
+        int fillNotes = 0;
+        int inNextChord = 0;
+        int nextChordColour = 0;
+
+        for (const auto& n : rightNotesOf (KeysGenerator::generate (request, context)))
+        {
+            if (n.articulation != "fill" || n.startBeats < 15.4)
+                continue;
+
+            ++fillNotes;
+            const int pc = ((n.pitch % 12) + 12) % 12;
+
+            if (pc == 2 || pc == 6 || pc == 9)
+                ++inNextChord;
+
+            if (pc == 6 || pc == 9)
+                ++nextChordColour;
+        }
+
+        check ("Audit32 3.8 keys last bar fill pushes voice the next chord",
+               fillNotes > 0 && inNextChord == fillNotes && nextChordColour > 0);
+    }
+
+    // Audit32 3.8: describeParams reports strum as a signed range, like feel.
+    {
+        const auto params = PlayerController::describeParams ("keys");
+        const auto paramList = params.getProperty ("params", juce::var());
+        bool found = false;
+        bool correct = false;
+
+        if (auto* list = paramList.getArray())
+            for (const auto& entry : *list)
+            {
+                if (entry.getProperty ("name", juce::var()).toString() != "strum")
+                    continue;
+
+                found = true;
+                const auto range = entry.getProperty ("range", juce::var());
+
+                if (auto* values = range.getArray())
+                    correct = values->size() == 2
+                              && std::abs (static_cast<double> ((*values)[0]) + 1.0) < 1.0e-9
+                              && std::abs (static_cast<double> ((*values)[1]) - 1.0) < 1.0e-9;
+            }
+
+        check ("Audit32 3.8 keys describeParams reports strum range -1..1", found && correct);
     }
 }
 

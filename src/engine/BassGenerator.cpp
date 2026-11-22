@@ -278,6 +278,27 @@ bool inScale (const ChordSpan& chord, int pc) noexcept
     return false;
 }
 
+/** Tones an upright walk steps through: root, third, fifth, sixth and the seventh
+    (minor over a dominant or minor chord, major over a plain major chord). */
+bool isWalkingTone (const ChordSpan& chord, int pc) noexcept
+{
+    const int relative = pcOf (pc - chord.rootPc);
+    const int third = chord.third();
+    const int fifth = chord.fifth();
+    const int seventh = chord.seventh();
+
+    if (relative == 0 || relative == fifth || relative == 9)
+        return true;
+
+    if (third >= 0 && relative == third)
+        return true;
+
+    if (seventh >= 0)
+        return relative == seventh;
+
+    return relative == (third == 4 ? 11 : 10);
+}
+
 //==============================================================================
 // Role based pitch helpers
 
@@ -437,7 +458,7 @@ struct Note
     bool passing = false;
     bool legato = false;
     bool slid = false;
-    int slideSemitones = 1;
+    int slideSemitones = 1;           // signed: previous pitch minus target pitch
     bool deleted = false;
     int pitch = 60;
     double performed = 0.0;
@@ -1147,14 +1168,9 @@ std::vector<Note> walkingNotes (const Plan& p)
 
             if (std::abs (chord.startBeat - t) < kEps)
             {
-                int pitch = anchor;
-
-                if (t - chord.startBeat >= 0.0 && chord.startBeat <= t - p.beatsPerBar + kEps
-                    && drawUnit (p.seed, "walk", absBar, k, "third") < 0.15)
-                    pitch = rolePitch ('3', chord, anchor, previous, 0, low, high);
-
-                notes.push_back (walkingNote (p, t, pitch, 1.0, "root", absBar));
-                previous = pitch;
+                notes.push_back (walkingNote (p, t, anchor, 1.0, "root", absBar));
+                previous = anchor;
+                direction = 1;
                 continue;
             }
 
@@ -1176,41 +1192,29 @@ std::vector<Note> walkingNotes (const Plan& p)
                 continue;
             }
 
-            // Middle beats walk chord tones and scale steps toward the next bar's anchor.
-            if (previous <= low + 2)
+            // Middle beats walk chord and scale tones in one direction. The direction only turns
+            // at either edge of the octave above the chord root, so a static chord walks by step
+            // instead of ping-ponging between the root and its neighbour.
+            const int windowTop = juce::jmin (anchor + 12, high);
+
+            if (previous <= anchor)
                 direction = 1;
-            else if (previous >= high - 2)
+            else if (previous >= windowTop)
                 direction = -1;
-            else
-                direction = nextBarAnchor >= previous ? 1 : -1;
 
             int pitch = previous + direction;
 
-            for (int distance = 1; distance <= 2; ++distance)
+            for (int distance = 1; distance <= 12; ++distance)
             {
                 const int candidate = previous + direction * distance;
 
                 if (candidate < low || candidate > high)
-                    continue;
+                    break;
 
-                if (chord.hasInterval (candidate - chord.rootPc))
+                if (isWalkingTone (chord, pcOf (candidate)))
                 {
                     pitch = candidate;
                     break;
-                }
-            }
-
-            if (pitch == previous + direction)
-            {
-                for (int distance = 1; distance <= 2; ++distance)
-                {
-                    const int candidate = previous + direction * distance;
-
-                    if (candidate >= low && candidate <= high && inScale (chord, pcOf (candidate)))
-                    {
-                        pitch = candidate;
-                        break;
-                    }
                 }
             }
 
@@ -1391,8 +1395,9 @@ void assignSlides (const Plan& p, std::vector<Note>& notes)
             continue;
 
         const int interval = std::abs (n.pitch - prev.pitch);
+        const int maxInterval = p.style->glides ? 12 : 2;
 
-        if (interval < 1 || interval > 2)
+        if (interval < 1 || interval > maxInterval)
             continue;
 
         const int step = barStepOf (p, n.straight);
@@ -1400,8 +1405,7 @@ void assignSlides (const Plan& p, std::vector<Note>& notes)
 
         if (p.style->glides)
         {
-            slid = n.absBar == prev.absBar
-                   && drawUnit (p.seed, "glide", n.absBar, step, "glide") < 0.4 + 0.6 * slides;
+            slid = drawUnit (p.seed, "glide", n.absBar, step, "glide") < 0.4 + 0.6 * slides;
         }
         else
         {
@@ -1414,7 +1418,12 @@ void assignSlides (const Plan& p, std::vector<Note>& notes)
             continue;
 
         n.slid = true;
-        n.slideSemitones = drawUnit (p.seed, "slide", n.absBar, step, "slideAmount") < 0.5 ? 1 : 2;
+        // A slide-in transition owns the articulation; it is not a legato hold, so the
+        // monophony pass may shorten the previous note by the usual 12 ms.
+        n.legato = false;
+        // Signed so the bend start sits on the side the line comes from: a descending slide
+        // starts above the target and an ascending slide below it.
+        n.slideSemitones = prev.pitch - n.pitch;
         n.articulation = "slideIn";
     }
 }
@@ -1528,7 +1537,11 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         const double rampStart = start - players::msToBeats (1.0, p.bpm);
         const double rampEnd = start + players::msToBeats (80.0, p.bpm);
         const double cut = juce::jmin (rampEnd, nextStart - players::msToBeats (1.0, p.bpm));
-        const int bend = 8192 - 4096 * n.slideSemitones;
+        // The instrument's wheel spans two semitones either way (StarterInstrumentPlugin scales
+        // the normalised wheel by 2), so the slide starts at the signed interval and clamps to
+        // the nearest reachable bend when the interval is wider than the range.
+        const int bend = juce::jlimit (0, 16383,
+                                       8192 + static_cast<int> (std::lround (8192.0 * n.slideSemitones / 2.0)));
 
         PlayerEvent first;
         first.kind = PlayerEvent::Kind::pitchBend;

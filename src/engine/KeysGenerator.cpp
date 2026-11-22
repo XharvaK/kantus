@@ -1431,6 +1431,11 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
     if (context.regionLengthBeats <= 1.0e-6 || context.chords.empty())
         return {};
 
+    // The chord after the region joins the spans, so last-bar pushes and fills lead into what
+    // really comes next. No note is placed in it: the bar loop stops at the region end.
+    if (request.followChords && context.hasNextChord)
+        context.chords.push_back (context.nextChord);
+
     Engine engine (request, context);
     engine.computeVoicings();
 

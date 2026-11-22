@@ -652,7 +652,7 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
         setKey(entry, "default", value);
         setKey(entry, "kind", value.isBool() ? "bool" : value.isString() ? "string" : (value.isInt() || value.isInt64()) ? "integer" : "number");
 
-        if (key == "feel")
+        if (key == "feel" || key == "strum")
             setKey(entry, "range", juce::Array<juce::var> { -1.0, 1.0 });
         else if (value.isDouble() && key != "seed")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });

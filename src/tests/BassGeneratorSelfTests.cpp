@@ -256,6 +256,7 @@ void testMonophonicAndInRange (const CheckFn& check)
     bool overlapFree = true;
     bool inRange = true;
     bool lowNoteFound = false;
+    juce::String overlapDetail;
 
     for (const int low : { 28, 23 })
     {
@@ -281,13 +282,20 @@ void testMonophonicAndInRange (const CheckFn& check)
                     lowNoteFound = true;
 
                 if (n + 1 < notes.size() && notes[n + 1].articulation != "legato")
-                    if (notes[n + 1].startBeats - notes[n].endBeats() < ms (11.5, 120.0) - 1.0e-9)
+                    if (notes[n + 1].startBeats - notes[n].endBeats() < ms (11.5, 120.0) - 1.0e-9) {
                         overlapFree = false;
+
+                        if (overlapDetail.isEmpty())
+                            overlapDetail = " (" + ids[i] + " low " + juce::String (low)
+                                            + " gap " + juce::String ((notes[n + 1].startBeats
+                                                                        - notes[n].endBeats()) * 500.0, 4)
+                                            + " art " + notes[n + 1].articulation + ")";
+                    }
             }
         }
     }
 
-    check ("BassGen_MonophonicAndInRange no overlaps between non legato notes", overlapFree);
+    check ("BassGen_MonophonicAndInRange no overlaps between non legato notes" + overlapDetail, overlapFree);
     check ("BassGen_MonophonicAndInRange every pitch inside the range", inRange);
     check ("BassGen_MonophonicAndInRange lowest 23 with a B chord reaches below 28", lowNoteFound);
 }
@@ -761,6 +769,94 @@ void testAudit32FeelAppliedOnce (const CheckFn& check)
            bassShift.valid && keysShift.valid && std::abs (bassShift.ms - keysShift.ms) <= 0.5);
 }
 
+// Audit32 3.8: a static chord walked in one direction instead of ping-ponging between the
+// root and its neighbour. Eight bars of upright jazz over a static C span at least 5 pitches.
+void testAudit32StaticChordWalk (const CheckFn& check)
+{
+    BandContext ctx = makeContext (32.0);
+    ctx.chords = { makeChord (0.0, 32.0, 0, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    BassRequest r = request ("uprightJazz", 91);
+    r.complexity = 0.6;
+    r.fills = 0.0;
+
+    std::set<int> pitches;
+
+    for (const auto& n : notesOf (BassGenerator::generate (r, ctx)))
+        pitches.insert (n.pitch);
+
+    check ("Audit32 3.8 walking bass on a static C spans at least 5 pitches", pitches.size() >= 5);
+}
+
+// Audit32 3.8: 808 glides may cross the bar line and may span an octave, and the pitch bend
+// is signed: a descending slide starts above the target and glides down to centre.
+void testAudit32GlideDirection (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    int octavePairs = 0;
+    int crossBarSlides = 0;
+    int crossBarDescendingSlides = 0;
+    bool descendingStartsAbove = true;
+
+    for (std::uint32_t seed = 1; seed <= 24; ++seed)
+    {
+        BassRequest r = request ("synth808", seed);
+        r.fills = 0.0;
+        r.slides = 1.0;
+        const auto events = BassGenerator::generate (r, ctx);
+        const auto notes = notesOf (events);
+        const auto bends = bendsOf (events);
+
+        for (std::size_t i = 1; i < notes.size(); ++i)
+        {
+            const auto& prev = notes[i - 1];
+            const auto& n = notes[i];
+            const int delta = prev.pitch - n.pitch;
+            // The 808 plays slightly early or late; the 25 ms tolerance keeps a bar-start note
+            // on its own side of the line for the cross-bar check.
+            const int prevBar = static_cast<int> (std::floor ((prev.startBeats + 0.05) / 4.0));
+            const int bar = static_cast<int> (std::floor ((n.startBeats + 0.05) / 4.0));
+            const bool crossBar = prevBar != bar;
+
+            if (delta == 12 && crossBar)
+                ++octavePairs;
+
+            if (n.articulation != "slideIn")
+                continue;
+
+            if (crossBar)
+                ++crossBarSlides;
+
+            int firstBend = -1;
+
+            for (const auto& b : bends)
+                if (b.articulation == "slideIn"
+                    && b.startBeats >= n.startBeats - ms (2.0, 120.0) - 1.0e-9
+                    && b.startBeats <= n.startBeats + 1.0e-9)
+                {
+                    firstBend = b.value;
+                    break;
+                }
+
+            if (delta > 0)
+            {
+                if (firstBend <= 8192)
+                    descendingStartsAbove = false;
+
+                if (crossBar && delta == 12)
+                    ++crossBarDescendingSlides;
+            }
+        }
+    }
+
+    check ("Audit32 3.8 808 descending octave slides cross the bar line and start above the target",
+           octavePairs > 0 && crossBarSlides > 0 && crossBarDescendingSlides > 0 && descendingStartsAbove);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -777,6 +873,8 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testEnergy (check);
     testPresetsAndCatalog (check);
     testAudit32FeelAppliedOnce (check);
+    testAudit32StaticChordWalk (check);
+    testAudit32GlideDirection (check);
 }
 
 } // namespace kantus::tests
