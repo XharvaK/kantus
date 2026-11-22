@@ -3,6 +3,7 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
+#include "engine/UndoScope.h"
 #include "ui/KantusIcons.h"
 #include "ui/ListEditorModel.h"
 #include "ui/NotesPaneComponent.h"
@@ -146,6 +147,85 @@ bool parseWholeNumber(const juce::String& text, int low, int high, int& value)
 
     value = static_cast<int>(number);
     return true;
+}
+
+/** A pitch typed as a note name, with Logic's C3 = 60 convention. Card 7.5 adds the shared
+    note-name helper; unify this local parser with it when that lands. */
+bool parseNoteNameToPitch(const juce::String& text, int& pitch)
+{
+    const auto trimmed = text.trim();
+
+    if (trimmed.length() < 2)
+        return false;
+
+    int pitchClass = -1;
+
+    switch (juce::CharacterFunctions::toUpperCase(trimmed[0])) {
+        case 'C': pitchClass = 0; break;
+        case 'D': pitchClass = 2; break;
+        case 'E': pitchClass = 4; break;
+        case 'F': pitchClass = 5; break;
+        case 'G': pitchClass = 7; break;
+        case 'A': pitchClass = 9; break;
+        case 'B': pitchClass = 11; break;
+        default: return false;
+    }
+
+    int index = 1;
+    int octaveAdjust = 0;
+
+    if (index < trimmed.length() && (trimmed[index] == '#' || trimmed[index] == 'b')) {
+        if (trimmed[index] == '#') {
+            if (++pitchClass > 11) {
+                pitchClass = 0;
+                ++octaveAdjust;
+            }
+        } else if (--pitchClass < 0) {
+            pitchClass = 11;
+            --octaveAdjust;
+        }
+
+        ++index;
+    }
+
+    // An optional minus reaches C-2, which is MIDI 0; the final range check bounds the rest.
+    bool negative = false;
+
+    if (index < trimmed.length() && trimmed[index] == '-') {
+        negative = true;
+        ++index;
+    }
+
+    if (index >= trimmed.length())
+        return false;
+
+    int octave = 0;
+
+    for (; index < trimmed.length(); ++index) {
+        const auto digit = trimmed[index];
+
+        if (digit < '0' || digit > '9' || octave > 99)
+            return false;
+
+        octave = octave * 10 + static_cast<int>(digit - '0');
+    }
+
+    if (negative)
+        octave = -octave;
+
+    const int note = (octave + octaveAdjust + 2) * 12 + pitchClass;
+
+    if (note < 0 || note > 127)
+        return false;
+
+    pitch = note;
+    return true;
+}
+
+/** A whole number 0 to 127, or a note name such as C3, F#4 or Bb2. */
+bool parsePitchText(const juce::String& text, int& pitch)
+{
+    return parseWholeNumber(text, 0, 127, pitch) || parseNoteNameToPitch(text, pitch);
 }
 
 /** Header drawing in Norma colours, with a chevron as the sort mark. */
@@ -1124,12 +1204,12 @@ private:
 
         if (row.kind == ListEditorRow::Kind::note) {
             const double start = keepIfClose(row.note->getStartBeat().inBeats(), typedStart);
-            um.beginNewTransaction("Edit MIDI Note");
+            undo::beginTransaction(*edit, "Edit MIDI Note");
             row.note->setStartAndLength(te::BeatPosition::fromBeats(start),
                                         row.note->getLengthBeats(), &um);
         } else {
             const double start = keepIfClose(row.controller->getBeatPosition().inBeats(), typedStart);
-            um.beginNewTransaction("Edit MIDI Controller");
+            undo::beginTransaction(*edit, "Edit MIDI Controller");
             row.controller->setBeatPosition(te::BeatPosition::fromBeats(start), &um);
         }
 
@@ -1180,12 +1260,12 @@ private:
                 if (columnId == 4) {
                     int pitch = 0;
 
-                    if (!parseWholeNumber(text, 0, 127, pitch)) {
-                        reason = "Enter a pitch from 0 to 127.";
+                    if (!parsePitchText(text, pitch)) {
+                        reason = "Enter a pitch from 0 to 127 or a note name such as C3.";
                         return CellOutcome::invalid;
                     }
 
-                    um.beginNewTransaction("Edit MIDI Note");
+                    undo::beginTransaction(*edit, "Edit MIDI Note");
                     row.note->setNoteNumber(pitch, &um);
                     return CellOutcome::applied;
                 }
@@ -1198,7 +1278,7 @@ private:
                         return CellOutcome::invalid;
                     }
 
-                    um.beginNewTransaction("Edit MIDI Note");
+                    undo::beginTransaction(*edit, "Edit MIDI Note");
                     row.note->setVelocity(velocity, &um);
                     return CellOutcome::applied;
                 }
@@ -1208,7 +1288,7 @@ private:
                     return CellOutcome::invalid;
                 }
 
-                um.beginNewTransaction("Edit MIDI Note");
+                undo::beginTransaction(*edit, "Edit MIDI Note");
                 ListEditorModel::applyNoteLengthEdit(*row.note, original, text, um);
                 return CellOutcome::applied;
             }
@@ -1229,7 +1309,7 @@ private:
                 }
 
                 auto& um = edit->getUndoManager();
-                um.beginNewTransaction("Edit MIDI Controller");
+                undo::beginTransaction(*edit, "Edit MIDI Controller");
                 row.controller->setControllerValue(value, &um);
                 return CellOutcome::applied;
             }
@@ -1484,7 +1564,7 @@ private:
             const double local = ListEditorModel::clipLocalBeat(*edit, *midi, beat);
             auto& um = edit->getUndoManager();
 
-            um.beginNewTransaction("Add MIDI Event");
+            undo::beginTransaction(*edit, "Add MIDI Event");
 
             if (eventFilter == ListEditorModel::EventFilter::controllers) {
                 added = midi->getSequence().addControllerEvent(
@@ -1542,7 +1622,7 @@ private:
                     return;
 
                 auto& um = edit->getUndoManager();
-                um.beginNewTransaction("Delete MIDI Event");
+                undo::beginTransaction(*edit, "Delete MIDI Event");
 
                 if (row.note != nullptr && midi->getSequence().getNotes().contains(row.note))
                     midi->getSequence().removeNote(*row.note, &um);

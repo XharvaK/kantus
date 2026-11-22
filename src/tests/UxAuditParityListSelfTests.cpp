@@ -132,6 +132,61 @@ int runUxAuditParityListSelfTests(AudioSession& session,
               began && committed && host.getRowTextForTest(0, 1) == "Chorus");
     }
 
+    // Audit 32 card 7.12: a pitch cell takes note names (C3 = 60) as well as numbers.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel look;
+        RightPaneHost host(*edit, controller, look);
+        host.setSize(360, 720);
+        host.openPane(RightPaneHost::Pane::lists);
+        host.showListTab(0);
+
+        auto* track = te::getAudioTracks(*edit).getFirst();
+        auto clipHolder = track != nullptr
+                              ? track->insertMIDIClip("Pitch Names",
+                                                      te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                                                    te::TimePosition::fromSeconds(4.0)),
+                                                      nullptr)
+                              : te::MidiClip::Ptr();
+        auto* clip = dynamic_cast<te::MidiClip*>(clipHolder.get());
+        bool ok = (clip != nullptr);
+
+        if (ok) {
+            clip->getSequence().addNote(61, te::BeatPosition::fromBeats(0.0),
+                                        te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+            host.showListEventsForClip(clip->itemID);
+
+            const bool beganName = host.beginCellEditForTest(0, 4);
+            host.setCellEditorTextForTest("C3");
+            const bool committedName = host.commitCellEditForTest();
+            const bool namedPitch = clip->getSequence().getNotes().getFirst()->getNoteNumber() == 60;
+            const bool namedStep = edit->getUndoManager().getUndoDescription() == "Edit MIDI Note";
+
+            const bool beganSharp = host.beginCellEditForTest(0, 4);
+            host.setCellEditorTextForTest("F#4");
+            const bool committedSharp = host.commitCellEditForTest();
+            const bool sharpPitch = clip->getSequence().getNotes().getFirst()->getNoteNumber() == 78;
+
+            const bool beganFlat = host.beginCellEditForTest(0, 4);
+            host.setCellEditorTextForTest("Bb2");
+            const bool committedFlat = host.commitCellEditForTest();
+            const bool flatPitch = clip->getSequence().getNotes().getFirst()->getNoteNumber() == 58;
+
+            const bool beganNumber = host.beginCellEditForTest(0, 4);
+            host.setCellEditorTextForTest("60");
+            const bool committedNumber = host.commitCellEditForTest();
+            const bool numberPitch = clip->getSequence().getNotes().getFirst()->getNoteNumber() == 60;
+
+            ok = beganName && committedName && namedPitch && namedStep
+                 && beganSharp && committedSharp && sharpPitch
+                 && beganFlat && committedFlat && flatPitch
+                 && beganNumber && committedNumber && numberPitch;
+        }
+
+        check("Audit32 7.12: pitch cells take C3 as 60, F#4 as 78, Bb2 as 58 and 60 as 60", ok);
+    }
+
     return failures;
 }
 
