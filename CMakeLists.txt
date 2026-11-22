@@ -338,6 +338,8 @@ target_sources(Kantus
         src/tests/M2SelfTests.cpp
         src/engine/DrumMap.h
         src/engine/DrumMap.cpp
+        src/engine/DrumMachineKitController.h
+        src/engine/DrumMachineKitController.cpp
         src/engine/DrummerGenerator.h
         src/engine/DrummerGenerator.cpp
         src/tests/DrummerSelfTests.h
@@ -382,6 +384,8 @@ target_sources(Kantus
         src/tests/AuditPunchSelfTests.cpp
         src/tests/AuditLowSelfTests.h
         src/tests/AuditLowSelfTests.cpp
+        src/tests/DmdSpikeSelfTests.h
+        src/tests/DmdSpikeSelfTests.cpp
         src/tests/McpSelfTests.h
         src/tests/McpSelfTests.cpp
         src/tests/ScannerSelfTests.h
