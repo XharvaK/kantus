@@ -1740,7 +1740,10 @@ bool ProjectController::writeEditFile(const juce::File& editFile, bool markSaved
     if (!writeEditStateAtomically(editFile))
         return false;
 
-    edit->editFileRetriever = [editFile] { return editFile; };
+    // The autosave copy must not repoint the live Edit: clip paths resolve against the
+    // project file, and the next save would then treat the autosave folder as home.
+    if (markSaved)
+        edit->editFileRetriever = [editFile] { return editFile; };
 
     if (markSaved)
         edit->resetChangedStatus();

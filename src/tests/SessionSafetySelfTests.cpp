@@ -155,6 +155,37 @@ void runSessionSafetySelfTests(AudioSession& session,
               !dueWithoutChange && !wroteWithoutChange);
     }
 
+    // Audit32 4.6: the autosave copy must not repoint the live Edit at itself, or clip paths
+    // would resolve against the autosave file's folder from then on.
+    {
+        const auto projectFile = testRoot.getChildFile("PlainRetriever.tracktionedit");
+        const auto previousRetriever = edit.editFileRetriever;
+        const bool saved = controller.writeEditFile(projectFile, true);
+
+        safety.setProjectFile(projectFile);
+        safety.markClean();
+
+        auto* probeTrack = controller.addAudioTrack("Audit32 Retriever Probe");
+        const bool wrote = safety.runAutosave(juce::Time::currentTimeMillis() + 61000);
+        const auto autosaveFile = safety.getAutosaveFile();
+        const bool autosaveWritten = autosaveFile.existsAsFile();
+        const auto retriever = edit.editFileRetriever ? edit.editFileRetriever() : juce::File{};
+        const bool keptProjectFile = retriever == projectFile;
+        const bool autosaveIsSeparate = autosaveFile != projectFile;
+        const bool ok = saved && probeTrack != nullptr && wrote && autosaveWritten
+                        && autosaveIsSeparate && keptProjectFile;
+
+        edit.editFileRetriever = previousRetriever;
+
+        check("Audit32 4.6 an autosave leaves the Edit file retriever on the project file"
+                  + (ok ? juce::String()
+                        : juce::String(" saved=") + juce::String(static_cast<int>(saved))
+                              + " wrote=" + juce::String(static_cast<int>(wrote))
+                              + " autosave=" + juce::String(static_cast<int>(autosaveWritten))
+                              + " retriever=" + retriever.getFullPathName()),
+              ok);
+    }
+
     //==============================================================================
     // 4. Atomic write: a blocked temp write leaves the target intact, and a
     //    successful write replaces it without leaving a temp file behind.
