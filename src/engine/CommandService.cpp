@@ -6377,8 +6377,14 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
                                   path + ": unknown op '" + op + "'");
 
         // Every step must be a document change or a read, so a failed batch can roll it back.
-        // Runtime and session state (transport, tool, project save) and history or nested
-        // batch ops are not part of the batch's transaction, so they are refused before any step runs.
+        // Runtime and session state (transport, tool, project save), history or nested batch ops,
+        // and commands that write outside the undo history are not part of the batch's transaction,
+        // so they are refused before any step runs.
+        if (! spec->undoable)
+            return rejectedResult("rejected.batch_op_not_undoable",
+                                  "ops[" + juce::String(i) + "] (" + op
+                                      + ") writes outside the undo history and cannot run in batch.apply");
+
         const bool rollbackable = spec->safetyClass == "read"
                                   || (spec->stateClass == "document"
                                       && op != "batch.apply"
@@ -8106,7 +8112,9 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCommentAdd(service, args);
-                     } });
+                     },
+                     false,
+                     false });
 
     list.push_back({ "comment.list", "List Comments", "read", "document",
                      objectSchema({
@@ -8127,28 +8135,36 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCommentReply(service, args);
-                     } });
+                     },
+                     false,
+                     false });
 
     list.push_back({ "comment.resolve", "Resolve Comment", "reversible", "document",
                      objectSchema({ { "id", stringSchema(1) } }, { "id" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCommentResolve(service, args);
-                     } });
+                     },
+                     false,
+                     false });
 
     list.push_back({ "comment.reopen", "Reopen Comment", "reversible", "document",
                      objectSchema({ { "id", stringSchema(1) } }, { "id" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCommentReopen(service, args);
-                     } });
+                     },
+                     false,
+                     false });
 
     list.push_back({ "comment.delete", "Delete Comment", "reversible", "document",
                      objectSchema({ { "id", stringSchema(1) } }, { "id" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleCommentDelete(service, args);
-                     } });
+                     },
+                     false,
+                     false });
 
     return list;
 }

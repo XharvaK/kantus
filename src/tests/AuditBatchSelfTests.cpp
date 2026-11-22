@@ -554,6 +554,27 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
         undoManager.clearUndoHistory();
     }
 
+    // Audit32 2.4: a non-undoable op is refused before the batch writes anything.
+    {
+        const auto commentFile = CommentStore::pathForSession(session);
+        const auto before = commentFile.existsAsFile() ? commentFile.loadFileAsString()
+                                                       : juce::String("<missing>");
+
+        auto addArgs = makeObject();
+        setProp(addArgs, "body", "Audit32 should never be written");
+        const auto batch = makeBatch("Audit32 non undoable",
+                                     makeOps({ makeOp("comment.add", addArgs) }));
+        const auto result = service.execute("batch.apply", batch);
+
+        const auto after = commentFile.existsAsFile() ? commentFile.loadFileAsString()
+                                                      : juce::String("<missing>");
+        const bool ok = result.status == "rejected"
+                        && result.errorCode == "rejected.batch_op_not_undoable"
+                        && result.errorMessage.contains("comment.add")
+                        && before == after;
+        check("Audit32 2.4 a batch with comment.add is refused before it writes", ok);
+    }
+
     // Remove the tracks this suite created.
     for (const auto& trackId : createdTrackIds)
         if (auto* track = findTrackById(edit, trackId))

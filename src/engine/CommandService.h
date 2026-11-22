@@ -56,6 +56,7 @@ struct CommandSpec {
     juce::var argumentSchema;
     std::function<CommandResult(CommandService&, const juce::var&)> handler;
     bool handlesDryRun = false; // the handler builds a real preview itself
+    bool undoable = true;       // false when the command writes outside the Edit undo history
 };
 
 /**
