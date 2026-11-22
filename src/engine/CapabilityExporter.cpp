@@ -823,6 +823,9 @@ void CapabilityExporter::rebuildIndex(const juce::File& root, const std::vector<
     for (const auto& name : builtInNames)
         text << "- BuiltIn/" << name << "\n";
 
+    if (builtInNames.isEmpty())
+        text << "Not written yet. The app writes them after its first plugin scan, and --export-capabilities writes them at once.\n";
+
     text << "\n## Content\n\n";
     text << "- [Content index](Content/INDEX.md)\n";
 
