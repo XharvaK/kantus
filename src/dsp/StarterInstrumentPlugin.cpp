@@ -475,11 +475,18 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
 
     const auto persistedSfz = sfzPathValue.get();
     if (persistedSfz.isNotEmpty()) {
-        const juce::File sfzFile(persistedSfz);
-        if (sfzFile.existsAsFile()) {
-            loadSfzFile(sfzFile);
+        const juce::File bankFile(persistedSfz);
+        const juce::String kind = state.getProperty(kSampleBankKindProp).toString();
+        const bool isSf2 = kind == "sf2"
+                           || (kind.isEmpty() && persistedSfz.endsWithIgnoreCase(".sf2"));
+        if (bankFile.existsAsFile()) {
+            if (isSf2)
+                loadSf2File(bankFile,
+                            static_cast<int>(state.getProperty(kSf2PresetIndexProp, 0)));
+            else
+                loadSfzFile(bankFile);
         } else {
-            lastSfzError = "Missing SFZ file: " + sfzFile.getFullPathName();
+            lastSfzError = "Missing SFZ file: " + bankFile.getFullPathName();
             sfzMissing = true;
             if (!static_cast<bool>(state.getProperty(kSfzMissingProp)))
                 state.setProperty(kSfzMissingProp, true, nullptr);

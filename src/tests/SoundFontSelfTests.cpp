@@ -2,6 +2,7 @@
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/ProjectController.h"
 
 #include <cmath>
 #include <cstring>
@@ -327,6 +328,43 @@ void runSoundFontSelfTests(AudioSession& session,
             starter->baseClassDeinitialise();
             plugin->deleteFromParent();
         }
+    }
+
+    // Audit32 1.3: a saved SF2 instrument reloads as SF2 with its preset index.
+    {
+        auto bundleEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController pc(session.getEngine(), *bundleEdit);
+        StarterInstrumentPlugin* starter = nullptr;
+
+        if (auto* track = te::getAudioTracks(*bundleEdit).getFirst()) {
+            auto plugin = bundleEdit->getPluginCache().createNewPlugin(
+                StarterInstrumentPlugin::xmlTypeName, {});
+            starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+            track->pluginList.insertPlugin(plugin, -1, nullptr);
+        }
+
+        const bool loaded = starter != nullptr && wrote && starter->loadSf2File(loopedFile, 0);
+        const auto bundle = testRoot.getChildFile("Sf2Bundle");
+        bundle.deleteRecursively();
+        const bool saved = loaded && pc.saveProjectBundle(bundle);
+        std::unique_ptr<te::Edit> reloadedEdit;
+
+        if (saved)
+            reloadedEdit = pc.loadProjectBundle(bundle);
+
+        StarterInstrumentPlugin* reloaded = nullptr;
+
+        if (reloadedEdit != nullptr)
+            if (auto* track = te::getAudioTracks(*reloadedEdit).getFirst())
+                for (auto* plugin : track->pluginList)
+                    if (auto* candidate = dynamic_cast<StarterInstrumentPlugin*>(plugin))
+                        reloaded = candidate;
+
+        const bool ok = saved && reloaded != nullptr
+                        && reloaded->state.getProperty("sampleBankKind").toString() == "sf2"
+                        && static_cast<int>(reloaded->state.getProperty("sf2PresetIndex")) == 0
+                        && reloaded->isSf2Loaded();
+        check("Audit32 1.3 saved SF2 instrument reloads as SF2", ok);
     }
 
     // 6. The real GeneralUser GS bank, when present, lists and plays preset 0.
