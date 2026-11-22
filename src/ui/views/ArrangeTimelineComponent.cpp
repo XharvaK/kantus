@@ -244,6 +244,15 @@ juce::String trackTypeBadgeTooltip(const te::Track& track)
     return "Audio track.";
 }
 
+/** Every global track header label uses one text token and weight, in title case. */
+void paintGlobalLaneLabel(juce::Graphics& g, const NormaLookAndFeel& laf,
+                          const juce::String& text, juce::Rectangle<int> area)
+{
+    g.setColour(NormaLookAndFeel::colour(laf.theme().text_secondary));
+    g.setFont(laf.makeFont(norma::core::text::strong));
+    g.drawFittedText(text, area, juce::Justification::centredLeft, 1);
+}
+
 juce::String automationModeName(AutomationController::Mode mode)
 {
     switch (mode) {
@@ -4126,8 +4135,6 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     const auto tempoLaneRect = laneArea.removeFromBottom(tempoLaneH);
 
     // Lane labels sit in the track header column, outside the ruler clip region.
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
     auto tempoLabel = juce::Rectangle<int>(px(kSpace8),
                                            tempoLaneRect.getY(),
                                            std::max(0, tempoLaneRect.getX() - px(kSpace16)),
@@ -4136,8 +4143,8 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
                                          sigLaneRect.getY(),
                                          std::max(0, sigLaneRect.getX() - px(kSpace16)),
                                          sigLaneRect.getHeight());
-    g.drawText("TEMPO", tempoLabel, juce::Justification::centredLeft);
-    g.drawText("SIGNATURE", sigLabel, juce::Justification::centredLeft);
+    paintGlobalLaneLabel(g, laf, "Tempo", tempoLabel);
+    paintGlobalLaneLabel(g, laf, "Signature", sigLabel);
 
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(0, sigLaneRect.getY(), rulerBounds.getX(), px(kBorderW));
@@ -4412,10 +4419,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.fillRect(rowRect.getX(), rowRect.getY(), gap4, rowRect.getHeight());
 
             auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
-            g.setColour(NormaLookAndFeel::colour(t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::strong));
-            g.drawFittedText("Marker", inner.withTrimmedRight(ctrlSm * 2 + gap8),
-                             juce::Justification::centredLeft, 1);
+            paintGlobalLaneLabel(g, laf, "Marker", inner.withTrimmedRight(ctrlSm * 2 + gap8));
 
             // Header controls are laid out in component coordinates; the
             // header host paints from its own origin, one ruler below.
@@ -4573,7 +4577,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                 nameLine.removeFromRight(px(kSpace32 + kSpace4) + px(kSpace4) + getAutomationModePillWidth()
                                          + gap4);
 
-            text_fit::drawSingleLine(g, track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, true);
+            if (row.kind == RowKind::chordLane)
+                paintGlobalLaneLabel(g, laf, "Chord", nameLine.withTrimmedRight(gap4));
+            else
+                text_fit::drawSingleLine(g, track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, true);
 
             // Stereo meter well below controls line
             // At minimum track height the padding gives way first, so the meter keeps its own 8 px.

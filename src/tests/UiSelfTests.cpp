@@ -300,6 +300,31 @@ void runUiSelfTests(const CheckFn& check)
         juce::ignoreUnused(failure);
     }
 
+    // Audit32 7.8: global track header labels share one token, weight and title case.
+    {
+        const auto arrangeSource = sourceText("src/ui/views/ArrangeTimelineComponent.cpp");
+        juce::String offending;
+        const bool tempoLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                               "paintGlobalLaneLabel(g, laf, \"Tempo\"", offending);
+        const bool signatureLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                                   "paintGlobalLaneLabel(g, laf, \"Signature\"", offending);
+        const bool markerLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                                "paintGlobalLaneLabel(g, laf, \"Marker\"", offending);
+        const bool chordLabel = sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                               "paintGlobalLaneLabel(g, laf, \"Chord\"", offending);
+        const bool noUppercaseLabels = ! sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                                        "\"TEMPO\"", offending)
+                                       && ! sourceContains("src/ui/views/ArrangeTimelineComponent.cpp",
+                                                           "\"SIGNATURE\"", offending);
+        const bool sharedStyle = sourceBlockContains(arrangeSource, "void paintGlobalLaneLabel",
+                                                     "laf.theme().text_secondary", 400)
+                                 && sourceBlockContains(arrangeSource, "void paintGlobalLaneLabel",
+                                                        "norma::core::text::strong", 400);
+        check("Audit32 7.8 global track labels use one token and weight in title case",
+              tempoLabel && signatureLabel && markerLabel && chordLabel && noUppercaseLabels && sharedStyle);
+        juce::ignoreUnused(offending);
+    }
+
     // 5. Token discipline: no alpha multipliers on theme tokens in the core chrome files.
     juce::String offending;
     const bool alphaInLookAndFeel = sourceContains("src/ui/NormaLookAndFeel.cpp", ".withAlpha(", offending);
