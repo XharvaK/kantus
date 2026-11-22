@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <list>
 
 namespace kantus {
 namespace {
@@ -118,11 +120,240 @@ te::VolumeAndPanPlugin* volumePluginFor(te::Track& track)
     return nullptr;
 }
 
+//==============================================================================
+// Transport passes. Controllers are made per UI call, so the state that Latch and Write carry past
+// one call lives beside the Edit. Entries exist only while the transport plays and are taken at Stop.
+
+/** A span a gesture wrote during a pass. Write leaves these spans to the gesture. */
+struct PassSpan {
+    te::AutomatableParameter* parameter = nullptr;
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+};
+
+/** A Latch release during playback. Its value is written from the release beat to the stop beat. */
+struct LatchHold {
+    te::AutomatableParameter* parameter = nullptr;
+    double releaseBeat = 0.0;
+    float value = 0.0f;
+};
+
+struct TransportPass {
+    bool playing = false;
+    double startBeat = 0.0;
+    // The undo position at the latest Latch release. Stop joins the held writes to that
+    // transaction while it is still the open one.
+    juce::String latchUndoSignature;
+    std::vector<LatchHold> holds;
+    std::vector<PassSpan> spans;
+};
+
+struct TransportPassEntry {
+    // Identifies the Edit. The copy keeps the state tree alive, so a reused Edit address cannot match.
+    juce::ValueTree editState;
+    TransportPass pass;
+};
+
+std::vector<TransportPassEntry>& transportPasses()
+{
+    static std::vector<TransportPassEntry> entries;
+    return entries;
+}
+
+TransportPass* findTransportPass(const te::Edit& edit)
+{
+    for (auto& entry : transportPasses())
+        if (entry.editState == edit.state)
+            return &entry.pass;
+
+    return nullptr;
+}
+
+TransportPass& transportPassFor(te::Edit& edit)
+{
+    if (auto* pass = findTransportPass(edit))
+        return *pass;
+
+    transportPasses().push_back({ edit.state, {} });
+    return transportPasses().back().pass;
+}
+
+std::optional<TransportPass> takeTransportPass(te::Edit& edit)
+{
+    auto& entries = transportPasses();
+
+    for (auto entry = entries.begin(); entry != entries.end(); ++entry) {
+        if (entry->editState == edit.state) {
+            auto pass = std::move(entry->pass);
+            entries.erase(entry);
+            return pass;
+        }
+    }
+
+    return std::nullopt;
+}
+
+/**
+ * Replaces the curve between two beats with one flat value. The value just before the span stays as an
+ * anchor one edge step earlier, as a gesture rewrite does. The caller owns the undo transaction.
+ */
+void writeFlatSpan(te::Edit& edit, te::AutomatableParameter& parameter,
+                   double startBeat, double endBeat, float normalized)
+{
+    auto& curve = parameter.getCurve();
+    auto& um = edit.getUndoManager();
+    const float defaultValue = parameter.getCurrentBaseValue();
+    const double anchorBeat = startBeat - kGestureEdgeBeats;
+    const bool hasAnchor = curve.getNumPoints() > 0 && anchorBeat >= 0.0;
+    // Read before the old points inside the span are removed.
+    const float valueBefore = hasAnchor
+        ? curve.getValueAt(positionForBeat(curve, edit, anchorBeat), defaultValue)
+        : 0.0f;
+
+    for (int i = curve.getNumPoints(); --i >= 0;) {
+        const double pointBeat = beatForPosition(edit, curve.getPointPosition(i));
+
+        if (pointBeat + 1.0e-6 >= startBeat && pointBeat <= endBeat + 1.0e-6)
+            curve.removePoint(i, &um);
+    }
+
+    if (hasAnchor) {
+        bool anchored = false;
+
+        for (int i = 0; i < curve.getNumPoints(); ++i) {
+            if (std::abs(beatForPosition(edit, curve.getPointPosition(i)) - anchorBeat) <= 1.0e-6) {
+                anchored = true;
+                break;
+            }
+        }
+
+        if (! anchored)
+            curve.addPoint(positionForBeat(curve, edit, anchorBeat), valueBefore, 0.0f, &um);
+    }
+
+    const float value = parameterValueFor(parameter, normalized);
+    curve.addPoint(positionForBeat(curve, edit, startBeat), value, 0.0f, &um);
+    curve.addPoint(positionForBeat(curve, edit, endBeat), value, 0.0f, &um);
+
+    parameter.curveHasChanged();
+    // The span ends at the stop beat, so the control follows the curve there, not at the playhead.
+    parameter.updateToFollowCurve(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat)));
+}
+
+/** The parts of [startBeat, endBeat] that no span of this parameter covers. */
+std::vector<std::pair<double, double>> uncoveredBeats(double startBeat, double endBeat,
+                                                      const te::AutomatableParameter* parameter,
+                                                      const std::vector<PassSpan>& spans)
+{
+    std::vector<PassSpan> covering;
+
+    for (const auto& span : spans)
+        if (span.parameter == parameter)
+            covering.push_back(span);
+
+    std::sort(covering.begin(), covering.end(),
+              [](const PassSpan& a, const PassSpan& b) { return a.startBeat < b.startBeat; });
+
+    std::vector<std::pair<double, double>> result;
+    double cursor = startBeat;
+
+    for (const auto& span : covering) {
+        if (cursor >= endBeat)
+            break;
+
+        if (span.startBeat > cursor)
+            result.emplace_back(cursor, std::min(span.startBeat, endBeat));
+
+        cursor = std::max(cursor, span.endBeat);
+    }
+
+    if (cursor < endBeat)
+        result.emplace_back(cursor, endBeat);
+
+    result.erase(std::remove_if(result.begin(), result.end(),
+                                [](const std::pair<double, double>& range) {
+                                    return range.second - range.first <= 1.0e-4;
+                                }),
+                 result.end());
+    return result;
+}
+
+/**
+ * Writes the Latch holds that match from their release beat to the stop beat. An empty predicate
+ * matches every hold. The writes join the open Latch transaction when nothing else has started one.
+ */
+/** True while the parameter still belongs to the Edit. A pass keeps raw pointers, and a plugin can be
+    removed while the transport plays, so a pointer is compared against the live list before any use. */
+bool isLiveParameter(te::Edit& edit, const te::AutomatableParameter* parameter)
+{
+    if (parameter == nullptr)
+        return false;
+
+    for (auto* live : edit.getAllAutomatableParams(true))
+        if (live == parameter)
+            return true;
+
+    return false;
+}
+
+void finishLatchHolds(te::Edit& edit, TransportPass& pass, double stopBeat,
+                      const std::function<bool(const LatchHold&)>& matches)
+{
+    std::vector<LatchHold> remaining;
+    bool joined = false;
+
+    for (const auto& hold : pass.holds) {
+        if (! isLiveParameter(edit, hold.parameter))
+            continue;
+
+        if (matches && ! matches(hold)) {
+            remaining.push_back(hold);
+            continue;
+        }
+
+        if (! joined) {
+            auto& um = edit.getUndoManager();
+            joined = um.getNumActionsInCurrentTransaction() > 0
+                     && undo::makeHistoryPositionSignature(um) == pass.latchUndoSignature;
+
+            if (! joined)
+                undo::beginTransaction(edit, "Write Automation (latch)");
+
+            joined = true;
+        }
+
+        const double endBeat = std::max(stopBeat, hold.releaseBeat + 1.0e-4);
+        writeFlatSpan(edit, *hold.parameter, hold.releaseBeat, endBeat, hold.value);
+        pass.spans.push_back({ hold.parameter, hold.releaseBeat, endBeat });
+    }
+
+    pass.holds = std::move(remaining);
+}
+
 } // namespace
 
 AutomationController::AutomationController(te::Edit& editToUse)
-    : edit(editToUse)
+    : edit(editToUse),
+      gesture(gestureFor(editToUse))
 {
+}
+
+AutomationController::Gesture& AutomationController::gestureFor(te::Edit& edit)
+{
+    // A list keeps every entry's address stable. The state copy identifies the Edit; an entry whose
+    // Edit is gone (only this copy still refers to the state) is dropped. Message thread only.
+    static std::list<std::pair<juce::ValueTree, Gesture>> gestures;
+
+    gestures.remove_if([&edit](const auto& entry) {
+        return entry.first != edit.state && entry.first.getReferenceCount() <= 1;
+    });
+
+    for (auto& entry : gestures)
+        if (entry.first == edit.state)
+            return entry.second;
+
+    gestures.emplace_back(edit.state, Gesture {});
+    return gestures.back().second;
 }
 
 juce::String AutomationController::modeToString(Mode mode)
@@ -172,7 +403,17 @@ AutomationController::Mode AutomationController::getTrackMode(const te::Track& t
 
 void AutomationController::setTrackMode(te::Track& track, Mode mode)
 {
+    const bool leavingLatch = getTrackMode(track) == Mode::latch && mode != Mode::latch;
     track.state.setProperty(kAutomationModeProperty, modeToString(mode), nullptr);
+
+    // A held Latch value ends when its track leaves Latch, not only at Stop.
+    if (leavingLatch) {
+        if (auto* pass = findTransportPass(edit); pass != nullptr && pass->playing && ! pass->holds.empty()) {
+            finishLatchHolds(edit, *pass, beatForPosition(edit, edit.getTransport().getPosition()),
+                             [&track](const LatchHold& hold) { return hold.parameter->getTrack() == &track; });
+        }
+    }
+
     refreshTrackBypass(track);
     refreshRecordManager();
 }
@@ -285,6 +526,12 @@ void AutomationController::beginGesture(te::AutomatableParameter& parameter, dou
 
     if (mode == Mode::off || mode == Mode::read)
         return;
+
+    // A new gesture on a parameter that Latch still holds ends the hold where the gesture starts.
+    if (auto* pass = findTransportPass(edit); pass != nullptr && pass->playing && ! pass->holds.empty()) {
+        finishLatchHolds(edit, *pass, std::max(0.0, beat),
+                         [&parameter](const LatchHold& hold) { return hold.parameter == &parameter; });
+    }
 
     gesture = {};
     gesture.active = true;
@@ -410,13 +657,27 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
         }
 
         // Touch lets go of the control and the curve returns to its existing value.
-        // Latch keeps the last value until Stop, and Write keeps it too, so neither
-        // gets a return point. Latch holding the value until Stop, and Write without
-        // a touch, need a transport driven writer and are not part of this change.
+        // Latch and Write keep the written value, so neither gets a return point.
         if (mode == Mode::touch && hadPoints)
             addRawPoint(endBeat + kGestureEdgeBeats, valueAfter);
 
         parameter.curveHasChanged();
+
+        // During playback the pass remembers what this gesture wrote, so Write leaves that span alone.
+        // Latch also holds the released value from here to Stop.
+        if (auto* pass = findTransportPass(edit); pass != nullptr && pass->playing) {
+            pass->spans.push_back({ &parameter, startBeat, endBeat });
+
+            if (mode == Mode::latch) {
+                pass->holds.erase(std::remove_if(pass->holds.begin(), pass->holds.end(),
+                                                 [&parameter](const LatchHold& hold) {
+                                                     return hold.parameter == &parameter;
+                                                 }),
+                                  pass->holds.end());
+                pass->holds.push_back({ &parameter, endBeat, endValue });
+                pass->latchUndoSignature = undo::makeHistoryPositionSignature(undoManager());
+            }
+        }
     }
 
     parameter.parameterChangeGestureEnd();
@@ -432,9 +693,61 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
     gesture = {};
 }
 
-// Red stubs: audit batch F replaces these with the Latch and Write pass.
-void AutomationController::transportStarted(double) {}
-void AutomationController::transportStopped(double) {}
+void AutomationController::transportStarted(double beat)
+{
+    auto& pass = transportPassFor(edit);
+
+    if (pass.playing)
+        return;
+
+    pass.playing = true;
+    pass.startBeat = std::max(0.0, beat);
+    pass.latchUndoSignature.clear();
+    pass.holds.clear();
+    pass.spans.clear();
+}
+
+void AutomationController::transportStopped(double beat)
+{
+    auto taken = takeTransportPass(edit);
+
+    if (! taken || ! taken->playing)
+        return;
+
+    auto& pass = *taken;
+    const double stopBeat = std::max(0.0, beat);
+
+    // Latch holds keep their released value until the transport stops.
+    finishLatchHolds(edit, pass, stopBeat, {});
+
+    // Write overwrites each automated parameter of a Write track across the pass. The pass is one
+    // undo transaction, opened only when something is written.
+    if (stopBeat <= pass.startBeat + 1.0e-4)
+        return;
+
+    bool opened = false;
+
+    for (auto* track : te::getAllTracks(edit)) {
+        if (track == nullptr || getTrackMode(*track) != Mode::write)
+            continue;
+
+        for (const auto& ref : collectParameters(*track)) {
+            if (ref.parameter == nullptr || ! hasAutomation(*ref.parameter))
+                continue;
+
+            const float current = ref.parameter->getCurrentNormalisedValue();
+
+            for (const auto& range : uncoveredBeats(pass.startBeat, stopBeat, ref.parameter.get(), pass.spans)) {
+                if (! opened) {
+                    undo::beginTransaction(edit, "Write Automation (write)");
+                    opened = true;
+                }
+
+                writeFlatSpan(edit, *ref.parameter, range.first, range.second, current);
+            }
+        }
+    }
+}
 
 std::vector<AutomationController::ParameterRef> AutomationController::collectFromPlugins(
     const te::Plugin::Array& plugins)

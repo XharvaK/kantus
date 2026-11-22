@@ -86,14 +86,24 @@ public:
      */
     static juce::String parameterKey(const te::AutomatableParameter&);
 
-    /** Touch mode records only while a control is held. Latch records until the mode changes. */
+    /**
+     * Touch mode records only while a control is held. Latch holds the last value from the release
+     * until the transport stops (transportStopped), or until the track leaves Latch. Outside playback
+     * a release finishes at once.
+     */
     void beginGesture(te::AutomatableParameter&);
     void beginGesture(te::AutomatableParameter&, double beat);
     void noteGestureValue(te::AutomatableParameter&, double beat);
     void endGesture(te::AutomatableParameter&);
     void endGesture(te::AutomatableParameter&, double beat);
 
-    /** Transport hooks for Latch and Write (Red stubs for audit batch F). */
+    /**
+     * Transport hooks for Latch and Write, called on the message thread when playback starts and stops,
+     * with the playhead beat at that moment. Stop writes the Latch holds from their release to the stop
+     * beat. Write tracks overwrite every automated parameter from the start beat to the stop beat with
+     * its current value, except spans that a gesture wrote during the pass. A pass that never started
+     * is a no-op. Pass state lives beside the Edit, so controllers made for one UI call can share it.
+     */
     void transportStarted(double beat);
     void transportStopped(double beat);
 
@@ -203,7 +213,11 @@ private:
     void refreshRecordManager();
 
     te::Edit& edit;
-    Gesture gesture;
+    /** One gesture per Edit, shared by every controller on it: the UI often begins a gesture with one
+        controller and ends it with another. */
+    static Gesture& gestureFor(te::Edit&);
+
+    Gesture& gesture;
 };
 
 } // namespace kantus

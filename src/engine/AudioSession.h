@@ -364,6 +364,10 @@ private:
     void recordingFinished(te::InputDeviceInstance& instance,
                            te::EditItemID targetID,
                            const juce::ReferenceCountedArray<te::Clip>& recordedClips) override;
+    void playbackContextChanged() override;
+
+    /** Tells the automation controller when playback starts or stops, once per change. */
+    void syncAutomationTransport(std::optional<double> stopBeat = {});
 
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void attachUndoRevisionListener();
@@ -455,6 +459,8 @@ private:
     std::atomic<bool> lowLatencyEnabled { false };
     LowLatencyMigration::Notice legacyLowLatencyNotice;
     juce::String lastUndoSignature;
+    // Playback as last reported to the automation controller (Latch holds and Write passes).
+    bool automationTransportPlaying = false;
     juce::String audioDeviceReport;
     std::atomic<bool> audioFallbackNoticePending { false };
     UiHighlight uiHighlight;

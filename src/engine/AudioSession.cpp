@@ -1170,12 +1170,15 @@ bool AudioSession::isUsingAsio() const noexcept
 void AudioSession::togglePlay()
 {
     auto& transport = edit->getTransport();
+    // Read before stopping: the transport can move the playhead back when it stops.
+    const double beatBeforeChange = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     if (transport.isPlaying())
         transport.stop(false, false);
     else {
         transport.play(false);
     }
 
+    syncAutomationTransport(beatBeforeChange);
     updateQuickPunchRollingState();
 }
 
@@ -1235,6 +1238,8 @@ void AudioSession::stop(bool returnToStartWhenStopped)
     cancelRecordGates();
 
     auto& transport = edit->getTransport();
+    // Read before stopping: the transport can move the playhead back when it stops.
+    const double beatBeforeStop = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
     if (transport.isRecording())
         finishActiveRecording(true);
     else if (transport.isPlaying())
@@ -1242,8 +1247,39 @@ void AudioSession::stop(bool returnToStartWhenStopped)
     else if (returnToStartWhenStopped)
         rewindToStart();
 
+    syncAutomationTransport(beatBeforeStop);
     updateQuickPunchRollingState();
     notifySessionMutated();
+}
+
+void AudioSession::playbackContextChanged()
+{
+    // Engine driven starts and stops reach here as the playback graph is allocated and freed.
+    syncAutomationTransport();
+}
+
+void AudioSession::syncAutomationTransport(std::optional<double> stopBeat)
+{
+    if (edit == nullptr || edit->isRendering())
+        return;
+
+    auto& transport = edit->getTransport();
+    const bool playing = transport.isPlaying();
+
+    if (playing == automationTransportPlaying)
+        return;
+
+    automationTransportPlaying = playing;
+
+    // A start reads the playhead it starts from. A stop uses the beat read before the transport
+    // stopped when the caller has one, because stopping can move the playhead back.
+    const double beat = edit->tempoSequence.toBeats(transport.getPosition()).inBeats();
+    AutomationController automation(*edit);
+
+    if (playing)
+        automation.transportStarted(beat);
+    else
+        automation.transportStopped(stopBeat.value_or(beat));
 }
 
 void AudioSession::rewindToStart()

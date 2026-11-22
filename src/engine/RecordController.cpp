@@ -387,6 +387,11 @@ void RecordController::beginRecordPass(te::Edit& edit)
 
 bool RecordController::isInsideRecordPass(const te::Edit& edit)
 {
+    // Kept name based on purpose. JUCE's UndoManager has no transaction identity: the ActionSet that
+    // holds a transaction is private, getTimeOfUndoTransaction has millisecond resolution and is set at
+    // the first action, and beginNewTransaction only records a name for the next action. A pass token
+    // would need a no-op marker action, which would leave an empty Undo step for every pass that
+    // captures nothing. AudioSession::applyQuickPunchPreRoll keeps a time based fallback for the renamed case.
     // Tracktion only offers a non-const undo manager accessor. This reads the transaction name only.
     auto& um = const_cast<te::Edit&>(edit).getUndoManager();
     return um.getCurrentTransactionName().startsWithIgnoreCase("Record");
