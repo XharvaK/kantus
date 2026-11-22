@@ -538,6 +538,23 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         check("Cmd_SchemaListsEveryCommand", ok);
     }
 
+    // Audit32 1.2: render.export refuses a destination outside the agent output roots.
+    {
+        const auto outside = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                 .getChildFile("KantusAudit32Escape.wav");
+        auto args = makeObject();
+        setProp(args, "range", "selection");
+        setProp(args, "format", "wav");
+        setProp(args, "bitDepth", 16);
+        setProp(args, "path", outside.getFullPathName());
+        setProp(args, "startSeconds", 0.0);
+        setProp(args, "endSeconds", 0.2);
+
+        const auto escaped = service.execute("render.export", args, "audit32-1-2");
+        check("Audit32 1.2 render.export refuses paths outside the agent roots",
+              escaped.status == "rejected" && ! outside.existsAsFile());
+    }
+
     // Best-effort cleanup: leave the shared session as it was found.
     for (const auto& trackId : createdTrackIds)
     {

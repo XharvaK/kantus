@@ -517,24 +517,32 @@ EvidenceResult renderEvidence(te::Edit& edit, const EvidenceOptions& options)
     result.metrics = metricsToVar(metrics);
 
     if (options.includeWaveform) {
-        result.waveformPng = options.outputFolder.getChildFile(prefix + "_waveform.png");
-        result.waveformPng = writeWaveform(master, sampleRate, trackBuffers, result.waveformPng);
+        const auto file = options.outputFolder.getChildFile(prefix + "_waveform.png");
+        if (file.isAChildOf(options.outputFolder))
+            result.waveformPng = writeWaveform(master, sampleRate, trackBuffers, file);
     }
 
     if (options.includeSpectrogram) {
-        result.spectrogramPng = options.outputFolder.getChildFile(prefix + "_spectrogram.png");
-        result.spectrogramPng = writeSpectrogram(edit, master, sampleRate, options.startBeat,
-                                                 options.endBeat, result.spectrogramPng);
+        const auto file = options.outputFolder.getChildFile(prefix + "_spectrogram.png");
+        if (file.isAChildOf(options.outputFolder))
+            result.spectrogramPng = writeSpectrogram(edit, master, sampleRate, options.startBeat,
+                                                     options.endBeat, file);
     }
 
     if (options.includeAudition) {
-        result.auditionWav = options.outputFolder.getChildFile(prefix + "_audition.wav");
-        result.auditionWav.deleteFile();
-        masterWav.copyFileTo(result.auditionWav);
+        const auto file = options.outputFolder.getChildFile(prefix + "_audition.wav");
+        if (file.isAChildOf(options.outputFolder)) {
+            result.auditionWav = file;
+            result.auditionWav.deleteFile();
+            masterWav.copyFileTo(result.auditionWav);
+        }
     }
 
-    result.metricsJson = options.outputFolder.getChildFile(prefix + "_metrics.json");
-    result.metricsJson.replaceWithText(juce::JSON::toString(result.metrics, true));
+    const auto metricsFile = options.outputFolder.getChildFile(prefix + "_metrics.json");
+    if (metricsFile.isAChildOf(options.outputFolder)) {
+        result.metricsJson = metricsFile;
+        result.metricsJson.replaceWithText(juce::JSON::toString(result.metrics, true));
+    }
 
     if (options.compareMetrics.existsAsFile()) {
         const auto previous = juce::JSON::parse(options.compareMetrics.loadFileAsString());

@@ -121,6 +121,16 @@ bool resolveAgentOutputPath(const juce::String& pathText, juce::File& resolved)
     return true;
 }
 
+/** A prefix is a single plain filename stem: it never chooses a folder. */
+static bool isSafeFileStem(const juce::String& text)
+{
+    return text.isNotEmpty()
+           && text.length() <= 64
+           && ! text.startsWithChar('.')
+           && ! text.containsAnyOf("/\\:")
+           && ! text.contains("..");
+}
+
 namespace {
 
 //==============================================================================
@@ -3385,6 +3395,8 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
 
     options.prefix = hasArg(args, "prefix") ? argValue(args, "prefix").toString()
                                             : juce::String("evidence");
+    if (! isSafeFileStem(options.prefix))
+        return badArgsResult("prefix must be a plain file name without folders, colons or dots", "prefix");
     options.includeSpectrogram = ! hasArg(args, "includeSpectrogram")
                                  || static_cast<bool>(argValue(args, "includeSpectrogram"));
     options.includeWaveform = ! hasArg(args, "includeWaveform")
@@ -8576,10 +8588,10 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
     if (path.isEmpty())
         return badArgsResult("path is required", "path");
 
-    juce::File destination(path);
+    juce::File destination;
 
-    if (! juce::File::isAbsolutePath(path))
-        destination = juce::File::getCurrentWorkingDirectory().getChildFile(path);
+    if (! resolveAgentOutputPath(path, destination))
+        return outsideAgentOutputResult("render.export", "path");
 
     const auto parent = destination.getParentDirectory();
 

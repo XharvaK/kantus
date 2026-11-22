@@ -1009,6 +1009,34 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase5_5D_RenderEvidenceGeneratesValidPngsAndSnapshotDiff", ok);
     }
 
+    // Audit32 1.2: the evidence prefix cannot choose a folder, and a rejected prefix writes nothing.
+    {
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("KantusAudit32Evidence_"
+                                               + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.deleteRecursively();
+        tempDir.createDirectory();
+
+        bool allRejected = true;
+
+        for (const auto& prefix : { juce::String("..\\x"), juce::String("C:\\x"),
+                                    juce::String("a/b"), juce::String("..") })
+        {
+            auto args = makeObject();
+            setProp(args, "startBeat", 0.0);
+            setProp(args, "endBeat", 1.0);
+            setProp(args, "outputFolder", tempDir.getFullPathName());
+            setProp(args, "prefix", prefix);
+            const auto result = analysisService.execute("analysis.renderEvidence", args);
+            allRejected = allRejected && result.status.startsWith("rejected");
+        }
+
+        const auto files = tempDir.findChildFiles(juce::File::findFiles, true);
+        check("Audit32 1.2 evidence prefix cannot escape the output folder",
+              allRejected && files.isEmpty());
+        tempDir.deleteRecursively();
+    }
+
     // 5D. ui.screenshot captures the real window without resizing it or touching
     // the document.
     {
