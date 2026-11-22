@@ -587,7 +587,8 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
         return result;
 
     const auto defaults = copyObject(styleDefaults(type, defaultStyle(type)));
-    if (auto* common = commonDefaults(type, defaultStyle(type), 120.0).getDynamicObject())
+    const auto commonVar = commonDefaults(type, defaultStyle(type), 120.0);
+    if (auto* common = commonVar.getDynamicObject())
         for (const auto& p : common->getProperties())
             defaults.getDynamicObject()->setProperty(p.name, p.value);
 
@@ -896,7 +897,8 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
     const auto style = hasKey(options.params, "style") ? getKey(options.params, "style").toString() : defaultStyle(type);
 
     auto recipe = copyObject(styleDefaults(type, style));
-    if (auto* common = commonDefaults(type, style, bpm).getDynamicObject())
+    const auto commonVar = commonDefaults(type, style, bpm);
+    if (auto* common = commonVar.getDynamicObject())
         for (const auto& p : common->getProperties())
             recipe.getDynamicObject()->setProperty(p.name, p.value);
     if (auto* given = options.params.getDynamicObject())

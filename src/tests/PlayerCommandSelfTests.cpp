@@ -541,6 +541,37 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                   && numberOf(vget(bassDigest, "followAlignment")) >= 0.5);
     }
 
+    // Audit32 1.1: the common defaults survive describeParams and reach inserted regions.
+    {
+        const auto bassParams = PlayerController::describeParams("bass");
+        juce::var swingEntry, followEntry, chordEntry, followChordsEntry;
+        if (auto* list = vget(bassParams, "params").getArray())
+            for (const auto& entry : *list) {
+                const auto name = vget(entry, "name").toString();
+                if (name == "swing") swingEntry = entry;
+                else if (name == "followTrackId") followEntry = entry;
+                else if (name == "chordSource") chordEntry = entry;
+                else if (name == "followChords") followChordsEntry = entry;
+            }
+
+        const bool defaultsOk = ! vget(swingEntry, "default").isVoid()
+                                && vget(swingEntry, "kind").toString() == "number"
+                                && vget(followEntry, "default").toString() == "auto"
+                                && vget(followEntry, "kind").toString() == "string"
+                                && vget(chordEntry, "default").toString() == "global"
+                                && vget(chordEntry, "kind").toString() == "string"
+                                && vget(followChordsEntry, "kind").toString() == "bool";
+
+        const auto trackId = createMidiTrack(service, "Players Audit32 Defaults");
+        const auto bass = insertPlayerRegion(service, "bass", trackId, 361, 1, objectOf({ { "seed", 3 } }));
+        const auto keys = insertPlayerRegion(service, "keys", trackId, 363, 1,
+                                             objectOf({ { "style", "jazzComp" }, { "seed", 3 } }));
+        check("Audit32 1.1 common defaults survive describeParams and insert",
+              defaultsOk
+                  && vget(vget(bass, "recipe"), "followTrackId").toString() == "auto"
+                  && numberOf(vget(vget(keys, "recipe"), "swing")) > 0.0);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
