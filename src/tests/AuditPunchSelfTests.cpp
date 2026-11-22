@@ -475,7 +475,9 @@ void testOtherInputKeepsNoPreRoll(AudioSession& session, const juce::File& tempD
             const bool untouched = current == clip.get()
                                    && current->getPosition().getOffset().inSeconds() < 1.0e-6
                                    && current->getOriginalFile() == takeFile;
-            const bool noMergedFile = tempDir.findChildFiles(juce::File::findFiles, false, "*_qp*").isEmpty();
+            // Earlier checks in this suite leave their own merged files in tempDir, so only this take's name counts.
+            const bool noMergedFile = tempDir.findChildFiles(juce::File::findFiles, false,
+                                                             "other_input_take_qp*").isEmpty();
 
             if (merged)
                 reason = "the apply reported a pre-roll for the other input";

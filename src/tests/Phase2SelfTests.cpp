@@ -1194,6 +1194,11 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         auto historyArgs = makeObject();
         setProp(historyArgs, "op", "history.undo");
+        // The MCP bridge runs each call on its own service, which did not make the undo step, so the
+        // agent undo needs force (audit L7). This check is about the tool surface, not attribution.
+        auto historyInner = makeObject();
+        setProp(historyInner, "force", true);
+        setProp(historyArgs, "args", historyInner);
         const auto historyResponse = toolCall(session, 902, "kantus.state", historyArgs);
         const auto historyEnvelope = envelopeOf(historyResponse);
 

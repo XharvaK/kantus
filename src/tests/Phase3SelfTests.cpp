@@ -213,7 +213,10 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
                         && loadedMarker->text == notes;
         }
 
-        const bool undoOk = service.execute("history.undo", juce::var()).status == "applied";
+        // The marker edits above are direct (human) changes, so the agent undo needs force (audit L7).
+        auto undoArgs = makeObject();
+        setProp(undoArgs, "force", true);
+        const bool undoOk = service.execute("history.undo", undoArgs).status == "applied";
 
         check("Phase3_3A_MarkerColorAndNotesPersist",
               inMemory && jsonOk && saved && persisted && undoOk);

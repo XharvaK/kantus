@@ -117,19 +117,38 @@ void writeGesture(AutomationController& automation, te::AutomatableParameter& pa
 }
 
 // Renders the first 1.5 seconds of an edit to a WAV and returns its sample peak in dBFS.
-std::optional<double> renderPeakDb(ExportController& exporter, const juce::File& file)
+// Peak of a render after fromSeconds. The volume plugin ramps its gain over the first block, so the
+// first few ms of a render carry the previous level even when the automation is already at silence.
+std::optional<double> renderTailPeakDb(ExportController& exporter, const juce::File& file, double fromSeconds)
 {
     ExportSettings settings;
     settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
                                    te::TimePosition::fromSeconds(1.5));
 
-    const auto outcome = exporter.exportTo(file, settings);
-    const auto measured = analysis::measureFile(file);
-
-    if (!outcome.success || !measured.ok)
+    if (!exporter.exportTo(file, settings).success)
         return std::nullopt;
 
-    return measured.metrics.samplePeakDb;
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return std::nullopt;
+
+    const auto first = static_cast<juce::int64>(fromSeconds * reader->sampleRate);
+    const auto count = static_cast<int>(reader->lengthInSamples - first);
+
+    if (count <= 0)
+        return std::nullopt;
+
+    juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels), count);
+    reader->read(&buffer, 0, count, first, true, true);
+
+    float peak = 0.0f;
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+        peak = std::max(peak, buffer.getMagnitude(channel, 0, count));
+
+    return static_cast<double>(juce::Decibels::gainToDecibels(peak, -200.0f));
 }
 
 void runAutomationKeyCases(AudioSession& session, const CheckFn& check)
@@ -358,6 +377,8 @@ void runOffRegionCases(AudioSession& session, const CheckFn& check)
     auto* track = controller.addAudioTrack("Audit Off Region");
 
     bool ok = false;
+    double readPeakForName = 0.0;
+    double offPeakForName = 0.0;
 
     if (track != nullptr && toneOk) {
         auto* clip = controller.importAudioFile(*track, toneWav, 0.0);
@@ -380,17 +401,22 @@ void runOffRegionCases(AudioSession& session, const CheckFn& check)
             ExportController exporter(*edit);
 
             automation.setTrackMode(*track, AutomationController::Mode::read);
-            const auto readPeak = renderPeakDb(exporter, tempDir.getChildFile("AuditOffRead.wav"));
+            const auto readPeak = renderTailPeakDb(exporter, tempDir.getChildFile("AuditOffRead.wav"), 0.25);
 
             automation.setTrackMode(*track, AutomationController::Mode::off);
-            const auto offPeak = renderPeakDb(exporter, tempDir.getChildFile("AuditOffOff.wav"));
+            const auto offPeak = renderTailPeakDb(exporter, tempDir.getChildFile("AuditOffOff.wav"), 0.25);
 
+            readPeakForName = readPeak.value_or(0.0);
+            offPeakForName = offPeak.value_or(0.0);
             ok = regionOk && readPeak.has_value() && offPeak.has_value()
                  && *readPeak < kSilentDb && *offPeak > kAudibleDb;
         }
     }
 
-    check("Audit Off mode silences region automation", ok);
+    check("Audit Off mode silences region automation"
+              + juce::String(ok ? "" : ": read peak " + juce::String(readPeakForName, 1) + " dB, off peak "
+                                         + juce::String(offPeakForName, 1) + " dB"),
+          ok);
     tempDir.deleteRecursively();
 }
 

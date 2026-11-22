@@ -770,12 +770,13 @@ void appendPresetFiles(std::vector<PresetEntry>& out,
         return;
 
     int visited = 0;
-    juce::DirectoryIterator iterator(root, true, pattern, juce::File::findFiles);
 
-    while (visited < maxPresetFilesPerWalk && iterator.next())
+    for (const auto& item : juce::RangedDirectoryIterator(root, true, pattern, juce::File::findFiles))
     {
-        ++visited;
-        const auto file = iterator.getFile();
+        if (visited++ >= maxPresetFilesPerWalk)
+            break;
+
+        const auto file = item.getFile();
 
         juce::StringArray parts;
         parts.addTokens(file.getRelativePathFrom(root).replaceCharacter('\\', '/'), "/", "");
