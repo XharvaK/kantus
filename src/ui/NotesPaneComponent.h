@@ -6,7 +6,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -54,6 +56,8 @@ public:
     bool replyFromComposer();
     juce::String getComposerText() const { return composer.getText(); }
     void setComposerTextForTest(const juce::String& text) { composer.setText(text, true); }
+    /** Hit zone of an action button in component coordinates: 0 reply, 1 resolve, 2 delete. */
+    juce::Rectangle<int> getActionHitBoundsForTest(int index) const;
     bool resolveSelected();
     bool reopenSelected();
     /** Asks the user to confirm, then removes the selected note only when they confirm (no undo for notes).
@@ -121,6 +125,8 @@ private:
     juce::TextButton deleteButton { "Delete" };
     juce::TextEditor composer;
     juce::TextButton addButton { "Add" };
+    /** Transparent 24 px hit zones over the 20 px action buttons: reply, resolve, delete. */
+    std::array<std::unique_ptr<juce::Component>, 3> actionHitZones;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NotesPaneComponent)
 };

@@ -13,6 +13,7 @@
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
+#include "ui/TextFit.h"
 
 #include <algorithm>
 #include <array>
@@ -67,11 +68,14 @@ constexpr float kBorderW = norma::core::border::width;
 constexpr float kFocusW = norma::core::focus::width;
 
 constexpr float kHeaderColW = kSpace48 * 5.0f + kSpace4;
-constexpr float kCycleStripH = kIconSm;                    // 14 px upper Cycle strip
-constexpr float kPunchStripH = kIconSm;                    // 14 px lower Autopunch strip
-constexpr float kTempoLaneH = kIconSm;                     // 14 px Tempo change lane
-constexpr float kSignatureLaneH = kIconSm;                 // 14 px Signature change lane
-constexpr float kRulerH = kSpace32 + kSpace4 + kPunchStripH + kTempoLaneH + kSignatureLaneH; // 78 px five-band ruler
+// Minimum hit target (Norma: 24 px). Drawn sizes stay smaller where the design calls for them.
+constexpr float kHitTargetMin = kSpace24;
+constexpr float kCycleStripH = kSpace20;                   // 20 px upper Cycle strip (smallest token that clears 20 px)
+constexpr float kPunchStripH = kSpace20;                   // 20 px lower Autopunch strip
+constexpr float kTempoLaneH = kSpace20;                    // 20 px Tempo change lane
+constexpr float kSignatureLaneH = kSpace20;                // 20 px Signature change lane
+constexpr float kRulerBarH = kSpace20 + kSpace2;           // 22 px bar numbers band between the strips
+constexpr float kRulerH = kRulerBarH + kCycleStripH + kPunchStripH + kTempoLaneH + kSignatureLaneH; // 102 px five-band ruler
 constexpr float kCycleBarH = kIconSm - kSpace4;            // 10 px Cycle pill inside upper strip
 constexpr float kLaneChipH = kIconSm - kSpace4;            // 10 px change chip inside a lane
 constexpr float kLaneChipPad = kSpace6;
@@ -123,11 +127,33 @@ constexpr float kAlphaTakeActive = 0.30f;
 constexpr float kAlphaAutoVeil = 0.28f;
 constexpr float kAlphaMarqueeFill = 0.22f;
 constexpr float kAlphaCycleInactive = 0.26f;
+constexpr float kAlphaHoverBar = 0.45f;          // hovered Cycle or Autopunch bar
+constexpr float kAlphaUnpoweredVeil = 0.55f;     // track header over an unpowered track
+constexpr float kAlphaTakeLaneRecess = 0.55f;    // take lane background behind its takes
+constexpr float kAlphaBarTick = 0.6f;            // bar-start tick in the ruler
+constexpr float kAlphaEdgeLine = 0.5f;           // loop boundary line drawn across a region body
+constexpr float kAlphaWaveCentreLine = 0.45f;    // centre line of a waveform
+constexpr float kAlphaFadeCurve = 0.8f;          // fade curve drawn over a fade veil
+constexpr float kAlphaCompSplit = 0.6f;          // comp segment boundary inside a take folder
+constexpr float kAlphaTakeMidi = 0.8f;           // MIDI notes inside a take folder body
+constexpr float kAlphaTakeWaveform = 0.75f;      // audio take waveform inside a take folder
+constexpr float kAlphaTakeCentreLine = 0.4f;     // flat centre line of an empty take waveform
+constexpr float kAlphaMarkerChip = 0.85f;        // marker label chip
+constexpr float kAlphaChordBlock = 0.32f;        // chord name block in the chord lane
+constexpr float kAlphaRecordBlock = 0.32f;       // recording block on a track lane
+constexpr float kAlphaCurveLine = 0.75f;         // single automation value line
+constexpr float kAlphaSelectedLift = 0.06f;      // extra fill on a selected clip
+constexpr float kAlphaHeaderScale = 1.2f;        // take folder header fill, resting
+constexpr float kAlphaHeaderHoverScale = 1.45f;  // take folder header fill, hovered
+constexpr float kAlphaTakeHighlightScale = 1.6f; // comp swipe preview, relative to the marquee fill
 constexpr float kPeakDecayFactor = 0.82f;
 constexpr float kMeterWarnThreshold = 0.65f;
 constexpr float kMeterClipThreshold = 0.88f;
 constexpr float kMinVisiblePeak = 0.005f;
 constexpr float kDefaultThumbVerticalZoom = 0.92f;
+constexpr double kZoomKeyStep = 1.25;           // Cmd+Right zooms in by this factor, Cmd+Left by its inverse
+constexpr double kZoomWheelBase = 1.22;         // Alt+scroll zoom base per wheel step
+constexpr double kZoomSelectionPad = 1.15;      // Zoom to Selection leaves this much room around the span
 
 constexpr double kMinTimelineBeats = 128.0;
 constexpr double kBeatsPerBarSnap = 4.0;   // snap division 4.0 means Bar (map aware)
@@ -1076,6 +1102,22 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTakeLaneBoundsForTest(int audi
     return {};
 }
 
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderHeaderHitBoundsForTest(juce::Rectangle<int> folderRect) const
+{
+    return getTakeFolderHeaderHitRect(folderRect);
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderChooserHitBoundsForTest(juce::Rectangle<int> folderRect) const
+{
+    // The chooser's geometry does not depend on the folder's contents, so an empty folder stands in.
+    return getTakeFolderChooserHitRect(folderRect, ProjectController::TakeFolderInfo{});
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getAutomationBadgeHitBoundsForTest(juce::Rectangle<int> laneRect) const
+{
+    return getAutomationBadgeHitBounds(laneRect);
+}
+
 void ArrangeTimelineComponent::setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat)
 {
     hasMarqueeRange = true;
@@ -1424,7 +1466,7 @@ void ArrangeTimelineComponent::zoomToSelection()
     hasSavedZoom = true;
 
     const double span = std::max(4.0, maxBeat - minBeat);
-    const double paddedSpan = span * 1.15;
+    const double paddedSpan = span * kZoomSelectionPad;
     const double marginBeats = (paddedSpan - span) * 0.5;
     const double targetPxPerBeat = static_cast<double>(timelineBounds.getWidth()) / paddedSpan;
 
@@ -4131,7 +4173,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
                 const bool hoveredCycle = (hoverTarget == HoverTarget::rulerCycleBody
                                            || hoverTarget == HoverTarget::rulerCycleLeft
                                            || hoverTarget == HoverTarget::rulerCycleRight);
-                g.setColour(NormaLookAndFeel::colour(d.cycle).withAlpha(cycleOn ? 1.0f : (hoveredCycle ? 0.45f : kAlphaCycleInactive)));
+                g.setColour(NormaLookAndFeel::colour(d.cycle).withAlpha(cycleOn ? 1.0f : (hoveredCycle ? kAlphaHoverBar : kAlphaCycleInactive)));
                 g.fillRoundedRectangle(cycleRect, kRadiusXs);
                 g.setColour(NormaLookAndFeel::colour(hoveredCycle ? t.solid_fill : d.cycle));
                 g.drawRoundedRectangle(cycleRect, kRadiusXs, kBorderW);
@@ -4175,7 +4217,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
                 g.setColour(NormaLookAndFeel::colour(d.record)
                                 .withAlpha(punchSettings.enabled
                                                ? 1.0f
-                                               : (hoveredPunch ? 0.45f : kAlphaCycleInactive)));
+                                               : (hoveredPunch ? kAlphaHoverBar : kAlphaCycleInactive)));
                 g.fillRoundedRectangle(punchRect, kRadiusXs);
                 g.setColour(NormaLookAndFeel::colour(hoveredPunch ? t.solid_fill : d.record));
                 g.drawRoundedRectangle(punchRect, kRadiusXs, kBorderW);
@@ -4211,7 +4253,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
             continue;
 
         if (tick.isBarStart) {
-            g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.6f));
+            g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaBarTick));
             g.fillRect(x, static_cast<float>(barStripRect.getBottom()) - kTickBarH, kBorderW, kTickBarH);
 
             if (((tick.barNumber - 1) % barLabelStep) == 0) {
@@ -4441,7 +4483,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
                                                : ("Take " + juce::String(row.takeIndex + 1));
             g.setColour(NormaLookAndFeel::colour(isActiveInComp ? t.text_primary : t.text_secondary));
             g.setFont(laf.makeFont(norma::core::text::label));
-            g.drawFittedText(takeLabel, inner, juce::Justification::centredLeft, 1);
+            text_fit::drawSingleLine(g, takeLabel, inner, juce::Justification::centredLeft, true);
 
             if (!nextIsSelected) {
                 g.setColour(NormaLookAndFeel::colour(t.line_divider));
@@ -4459,7 +4501,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
 
         if (controller != nullptr && ! controller->isTrackPowered(*track)) {
-            g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
+            g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(kAlphaUnpoweredVeil));
             g.fillRect(rowRect);
         }
 
@@ -4490,7 +4532,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
 
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::strong));
-            g.drawFittedText(track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
+            text_fit::drawSingleLine(g, track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, true);
         } else {
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
             const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
@@ -4521,10 +4563,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             auto nameLine = topLine;
 
             if (automationVisible)
-                nameLine.removeFromRight(px(kSpace32 + kSpace4) + px(kSpace4) + px(kSpace24)
+                nameLine.removeFromRight(px(kSpace32 + kSpace4) + px(kSpace4) + getAutomationModePillWidth()
                                          + gap4);
 
-            g.drawFittedText(track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
+            text_fit::drawSingleLine(g, track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, true);
 
             // Stereo meter well below controls line
             // At minimum track height the padding gives way first, so the meter keeps its own 8 px.
@@ -4854,7 +4896,7 @@ void ArrangeTimelineComponent::paintTrackLaneBackground(juce::Graphics& g,
     // so the bar zebra reads the same on all of them. Take lanes keep a
     // translucent recess because the zebra still shows through it.
     if (row.kind == RowKind::takeLane) {
-        g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(0.55f));
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(kAlphaTakeLaneRecess));
         g.fillRect(laneRect);
     } else if (row.kind == RowKind::audioTrack && row.audioTrackIndex == selectedTrackIndex) {
         g.setColour(NormaLookAndFeel::colour(t.state_hover));
@@ -4888,9 +4930,9 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                                : baseCol.withAlpha(kAlphaWaveform);
 
     const float fillTop = muted ? kAlphaMutedFill
-                                : std::min(1.0f, kAlphaClipFillTop + (selected ? 0.06f : 0.0f));
+                                : std::min(1.0f, kAlphaClipFillTop + (selected ? kAlphaSelectedLift : 0.0f));
     const float fillBottom = muted ? kAlphaMutedFill
-                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? 0.06f : 0.0f));
+                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? kAlphaSelectedLift : 0.0f));
     juce::ColourGradient clipFill(baseCol.withAlpha(fillTop), clipF.getX(), clipF.getY(),
                                   baseCol.withAlpha(fillBottom), clipF.getX(), clipF.getBottom(), false);
     g.setGradientFill(clipFill);
@@ -4919,10 +4961,9 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
         title += middotSep() + "Loop";
     if (muted)
         title += " [Muted]";
-    g.drawFittedText(title,
-                     headerF.toNearestInt().reduced(px(kSpace6), 0),
-                     juce::Justification::centredLeft,
-                     1);
+    text_fit::drawSingleLine(g, title,
+                             headerF.toNearestInt().reduced(px(kSpace6), 0),
+                             juce::Justification::centredLeft, true);
 
     // Real AudioThumbnail waveform rendering inside clip body
     auto body = clipRect.withTrimmedTop(px(kClipHeaderH)).reduced(px(kSpace2), px(kSpace4));
@@ -4949,7 +4990,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                     auto segRect = juce::Rectangle<int>(x0, body.getY(), std::max(1, x1 - x0), body.getHeight());
                     thumb->drawChannels(g, segRect, loopStartSec, loopStartSec + segLen, kDefaultThumbVerticalZoom);
                     if (elapsed > 0.0) {
-                        g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.5f));
+                        g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaEdgeLine));
                         g.fillRect(x0, body.getY(), px(kBorderW), body.getHeight());
                         g.setColour(waveCol);
                     }
@@ -4962,7 +5003,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                 thumb->drawChannels(g, body, srcStart, srcEnd, kDefaultThumbVerticalZoom);
             }
         } else {
-            g.setColour(waveCol.withAlpha(0.45f));
+            g.setColour(waveCol.withAlpha(kAlphaWaveCentreLine));
             g.fillRect(body.getX(), body.getCentreY(), body.getWidth(), px(kBorderW));
         }
 
@@ -4980,7 +5021,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                 tri.closeSubPath();
                 g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(kAlphaFadeVeil));
                 g.fillPath(tri);
-                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(0.8f));
+                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(kAlphaFadeCurve));
                 g.drawLine(static_cast<float>(body.getX()), static_cast<float>(body.getBottom()),
                            static_cast<float>(body.getX()) + fadeW, static_cast<float>(body.getY()), kBorderW);
             }
@@ -4995,7 +5036,7 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
                 tri.closeSubPath();
                 g.setColour(NormaLookAndFeel::colour(t.surface_sunken).withAlpha(kAlphaFadeVeil));
                 g.fillPath(tri);
-                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(0.8f));
+                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(kAlphaFadeCurve));
                 g.drawLine(xStart, static_cast<float>(body.getY()),
                            static_cast<float>(body.getRight()), static_cast<float>(body.getBottom()), kBorderW);
             }
@@ -5084,9 +5125,9 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
                                : baseCol.withAlpha(kAlphaWaveform);
 
     const float fillTop = muted ? kAlphaMutedFill
-                                : std::min(1.0f, kAlphaClipFillTop + (selected ? 0.06f : 0.0f));
+                                : std::min(1.0f, kAlphaClipFillTop + (selected ? kAlphaSelectedLift : 0.0f));
     const float fillBottom = muted ? kAlphaMutedFill
-                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? 0.06f : 0.0f));
+                                   : std::min(1.0f, kAlphaClipFillBottom + (selected ? kAlphaSelectedLift : 0.0f));
     juce::ColourGradient clipFill(baseCol.withAlpha(fillTop), clipF.getX(), clipF.getY(),
                                   baseCol.withAlpha(fillBottom), clipF.getX(), clipF.getBottom(), false);
     g.setGradientFill(clipFill);
@@ -5126,10 +5167,7 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
                      juce::PathStrokeType(norma::core::border::width * 1.4f));
     }
 
-    g.drawFittedText(title,
-                     titleArea,
-                     juce::Justification::centredLeft,
-                     1);
+    text_fit::drawSingleLine(g, title, titleArea, juce::Justification::centredLeft, true);
 
     // Real MIDI note preview blocks from MidiList (using clip.getOffsetInBeats() when unlooped)
     auto body = clipRect.withTrimmedTop(px(kClipHeaderH)).reduced(px(kSpace2), px(kSpace4));
@@ -5166,7 +5204,7 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
             for (double repOffset = 0.0; repOffset < clipLenB && iterations < kMaxLoopDrawIterations; repOffset += loopLenB, ++iterations) {
                 if (repOffset > 0.0) {
                     const float divX = beatToX(clipStartB + repOffset);
-                    g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(0.5f));
+                    g.setColour(NormaLookAndFeel::colour(t.line_edge).withAlpha(kAlphaEdgeLine));
                     g.fillRect(divX, static_cast<float>(body.getY()), kBorderW, static_cast<float>(body.getHeight()));
                     g.setColour(noteCol);
                 }
@@ -5309,6 +5347,24 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderRect(const ProjectCo
 juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderHeaderRect(juce::Rectangle<int> folderRect) const
 {
     return folderRect.withHeight(std::min(px(kClipHeaderH), folderRect.getHeight()));
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderHeaderHitRect(juce::Rectangle<int> folderRect) const
+{
+    // The header's hit zone reaches the 24 px minimum. It ends where the folder body starts, so it does not overlap the body.
+    return folderRect.withHeight(std::min(px(kHitTargetMin), folderRect.getHeight()));
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderChooserHitRect(juce::Rectangle<int> folderRect,
+                                                                           const ProjectController::TakeFolderInfo& folder) const
+{
+    // The chooser keeps its drawn size; its hit zone spans the full header hit height.
+    const auto chooser = getTakeFolderChooserRect(getTakeFolderHeaderRect(folderRect), folder);
+    if (chooser.isEmpty())
+        return {};
+
+    const auto headerHit = getTakeFolderHeaderHitRect(folderRect);
+    return chooser.withY(headerHit.getY()).withHeight(headerHit.getHeight());
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderDisclosureRect(juce::Rectangle<int> headerRect) const
@@ -5499,7 +5555,7 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         const bool hoveredHeader = ((hoverTarget == HoverTarget::takeFolderHeader || hoverTarget == HoverTarget::takeFolderChooser)
                                     && hoverTrackId == track.itemID
                                     && hoverTakeFolderId == folder.id);
-        g.setColour(col.withAlpha(hoveredHeader ? kAlphaClipHeader * 1.45f : kAlphaClipHeader * 1.2f));
+        g.setColour(col.withAlpha(hoveredHeader ? kAlphaClipHeader * kAlphaHeaderHoverScale : kAlphaClipHeader * kAlphaHeaderScale));
         g.fillPath(makeTopRoundedRect(headerF, kRadiusSm));
 
         const auto discRect = getTakeFolderDisclosureRect(headerRect).toFloat().withSizeKeepingCentre(kSpace8, kSpace8);
@@ -5536,10 +5592,9 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
 
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.setFont(laf.makeFont(norma::core::text::meta));
-            g.drawFittedText(pillLabel,
-                             chooserRect.withTrimmedLeft(px(kSpace4)).withTrimmedRight(px(kSpace12)),
-                             juce::Justification::centredLeft,
-                             1);
+            text_fit::drawSingleLine(g, pillLabel,
+                                     chooserRect.withTrimmedLeft(px(kSpace4)).withTrimmedRight(px(kSpace12)),
+                                     juce::Justification::centredLeft, true);
             textLeft = chooserRect.getRight() + px(kSpace6);
         }
 
@@ -5597,7 +5652,7 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
                     }
                 }
 
-                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(0.6f));
+                g.setColour(NormaLookAndFeel::colour(t.text_primary).withAlpha(kAlphaCompSplit));
                 g.fillRect(sx1, body.getY(), px(kBorderW), body.getHeight());
             }
         }
@@ -5666,7 +5721,7 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
             const int sx1 = px(beatToX(swStart));
             const int sx2 = px(beatToX(swEnd));
             auto previewRect = juce::Rectangle<int>(sx1, takeRect.getY(), std::max(1, sx2 - sx1), takeRect.getHeight());
-            g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(kAlphaMarqueeFill * 1.6f));
+            g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(kAlphaMarqueeFill * kAlphaTakeHighlightScale));
             g.fillRoundedRectangle(previewRect.toFloat(), kRadiusXs);
             g.setColour(NormaLookAndFeel::colour(t.line_ring));
             g.drawRoundedRectangle(previewRect.toFloat(), kRadiusXs, kFocusW);
@@ -5678,16 +5733,16 @@ void ArrangeTimelineComponent::paintTakeLane(juce::Graphics& g,
         if (take.midiSequence.isValid()) {
             const te::MidiList ml(take.midiSequence, nullptr);
             paintMidiSequenceBars(g, ml, take.startBeat, take.startBeat, take.startBeat + take.lengthBeats,
-                                  waveBox, col.withAlpha(0.8f));
+                                  waveBox, col.withAlpha(kAlphaTakeMidi));
         }
     } else if (auto* thumb = getOrCreateThumbnail(take.audioFile);
                thumb != nullptr && thumb->isFullyLoaded() && thumb->getTotalLength() > 0.0) {
         const auto startT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat));
         const auto endT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(take.startBeat + take.lengthBeats));
-        g.setColour(col.withAlpha(0.75f));
+        g.setColour(col.withAlpha(kAlphaTakeWaveform));
         thumb->drawChannels(g, waveBox, 0.0, std::max(0.01, (endT - startT).inSeconds()), kDefaultThumbVerticalZoom);
     } else {
-        g.setColour(col.withAlpha(0.4f));
+        g.setColour(col.withAlpha(kAlphaTakeCentreLine));
         g.fillRect(waveBox.getX(), waveBox.getCentreY(), waveBox.getWidth(), px(kBorderW));
     }
 
@@ -5761,7 +5816,7 @@ void ArrangeTimelineComponent::paintMarkerLane(juce::Graphics& g,
         const auto markerCol = storedColor != 0 ? NormaLookAndFeel::colour(storedColor)
                                                 : defaultMarkerCol;
 
-        g.setColour(markerCol.withAlpha(0.85f));
+        g.setColour(markerCol.withAlpha(kAlphaMarkerChip));
         g.fillRoundedRectangle(rect.toFloat(), kRadiusXs);
 
         if (marker->getMarkerID() == selectedMarkerId) {
@@ -5821,7 +5876,7 @@ void ArrangeTimelineComponent::paintChordLane(juce::Graphics& g,
         if (block.isEmpty())
             continue;
 
-        g.setColour(chordCol.withAlpha(0.32f));
+        g.setColour(chordCol.withAlpha(kAlphaChordBlock));
         g.fillRoundedRectangle(block.toFloat(), static_cast<float>(radius));
         g.setColour(chordCol);
         g.drawRoundedRectangle(block.toFloat().reduced(kBorderW * 0.5f), static_cast<float>(radius), kBorderW);
@@ -5869,7 +5924,7 @@ void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
                                              x2 - x1,
                                              std::max(kSpace24, static_cast<float>(laneRect.getHeight()) - kSpace8));
 
-    g.setColour(recCol.withAlpha(0.32f));
+    g.setColour(recCol.withAlpha(kAlphaRecordBlock));
     g.fillRoundedRectangle(rect, kRadiusSm);
     const auto headerF = rect.withHeight(std::min(kClipHeaderH, rect.getHeight()));
     g.setColour(recCol);
@@ -5878,10 +5933,9 @@ void ArrangeTimelineComponent::paintLiveRecordingClip(juce::Graphics& g,
 
     g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
     g.setFont(laf.makeFont(norma::core::text::meta));
-    g.drawFittedText("REC" + middotSep() + track.getName(),
-                     headerF.toNearestInt().reduced(px(kSpace6), 0),
-                     juce::Justification::centredLeft,
-                     1);
+    text_fit::drawSingleLine(g, "REC" + middotSep() + track.getName(),
+                             headerF.toNearestInt().reduced(px(kSpace6), 0),
+                             juce::Justification::centredLeft, true);
 }
 
 void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
@@ -5913,10 +5967,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
                           : ref.isTrim ? d.solo
                           : d.track_audio;
 
-    auto badgeRect = juce::Rectangle<int>(laneRect.getRight() - px(kSpace6) - px(kAutoBadgeW),
-                                          laneRect.getY() + px(kSpace4),
-                                          px(kAutoBadgeW),
-                                          px(kIconSm + kSpace4));
+    auto badgeRect = getAutomationBadgeBounds(laneRect);
     g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
     g.fillRoundedRectangle(badgeRect.toFloat(), kRadiusXs);
     g.setColour(NormaLookAndFeel::colour(badgeCol));
@@ -6018,7 +6069,7 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
 
     if (numPts == 0) {
         const float y = normalizedAutomationToY(ref.parameter->getCurrentNormalisedValue(), laneRect);
-        g.setColour(curveCol.withAlpha(0.75f));
+        g.setColour(curveCol.withAlpha(kAlphaCurveLine));
         g.drawLine(static_cast<float>(laneRect.getX()), y,
                    static_cast<float>(laneRect.getRight()), y, kBorderW);
         return;
@@ -6466,12 +6517,38 @@ float ArrangeTimelineComponent::normalizedAutomationToY(float value, juce::Recta
     return bottom - clamped * (bottom - top);
 }
 
+int ArrangeTimelineComponent::getAutomationModePillWidth() const
+{
+    // Wide enough for the longest mode name in the pill font, with padding either side; never below 24 px.
+    const auto font = laf.makeFont(norma::core::text::meta, true);
+    float longest = 0.0f;
+    for (const auto mode : { AutomationController::Mode::off, AutomationController::Mode::read,
+                             AutomationController::Mode::touch, AutomationController::Mode::latch,
+                             AutomationController::Mode::write })
+        longest = std::max(longest, juce::GlyphArrangement::getStringWidth(font, automationModeName(mode)));
+
+    return std::max(px(kSpace24), px(longest) + px(kSpace8));
+}
+
 juce::Rectangle<int> ArrangeTimelineComponent::getAutomationModePillBounds(juce::Rectangle<int> rowRect) const
 {
     const int h = px(kControlSm);
-    const int w = px(kSpace24);
+    const int w = getAutomationModePillWidth();
     return { rowRect.getRight() - px(kSpace8) - w,
              rowRect.getY() + px(kSpace4), w, h };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getAutomationBadgeBounds(juce::Rectangle<int> laneRect) const
+{
+    return { laneRect.getRight() - px(kSpace6) - px(kAutoBadgeW),
+             laneRect.getY() + px(kSpace4), px(kAutoBadgeW), px(kIconSm + kSpace4) };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getAutomationBadgeHitBounds(juce::Rectangle<int> laneRect) const
+{
+    // Drawn 18 px tall; the hit zone grows to the 24 px minimum, centred on the badge.
+    const auto badge = getAutomationBadgeBounds(laneRect);
+    return badge.withSizeKeepingCentre(badge.getWidth(), std::max(badge.getHeight(), px(kHitTargetMin)));
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const
@@ -6516,7 +6593,7 @@ juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
         if (getAutomationScopePillBounds(rowRect).contains(pos))
             return automationScopeTooltip(automationScope == AutomationScope::region);
 
-        return {};
+        // Elsewhere on the row the badge and name tooltips below still apply.
     }
 
     const bool hasBadge = row->kind == RowKind::folderStack || row->kind == RowKind::audioTrack;
@@ -6532,7 +6609,7 @@ juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
             if (row->kind == RowKind::audioTrack)
                 nameWidth -= px(kSpace16);
             if (automationVisible && row->kind == RowKind::audioTrack)
-                nameWidth -= px(kSpace32 + kSpace4) + px(kSpace4) + px(kSpace24) + px(kSpace4);
+                nameWidth -= px(kSpace32 + kSpace4) + px(kSpace4) + getAutomationModePillWidth() + px(kSpace4);
 
             const auto name = track->getName();
             const auto nameFont = laf.makeFont(norma::core::text::strong);
@@ -6928,8 +7005,8 @@ bool ArrangeTimelineComponent::keyPressed(const juce::KeyPress& key)
         if (lowerCode == 'm') { toggleMuteSelection(); return true; }
         if (lowerCode == 'j') { joinSelection(); return true; }
         if (lowerCode == 'u') { setCycleToSelection(); return true; }
-        if (code == juce::KeyPress::rightKey) { zoomHorizontal(1.25); return true; }
-        if (code == juce::KeyPress::leftKey) { zoomHorizontal(0.8); return true; }
+        if (code == juce::KeyPress::rightKey) { zoomHorizontal(kZoomKeyStep); return true; }
+        if (code == juce::KeyPress::leftKey) { zoomHorizontal(1.0 / kZoomKeyStep); return true; }
         if (code == juce::KeyPress::upKey) { zoomVertical(px(kSpace8)); return true; }
         if (code == juce::KeyPress::downKey) { zoomVertical(-px(kSpace8)); return true; }
     }
@@ -7308,13 +7385,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         if (auto* track = te::findTrackForID(*edit, row->trackId)) {
             const auto activeRef = AutomationController(*edit).getActiveAutomationParameter(*track);
             if (activeRef.parameter != nullptr) {
-                const auto badgeRect = juce::Rectangle<int>(
-                    laneRect.getRight() - px(kSpace6) - px(kAutoBadgeW),
-                    laneRect.getY() + px(kSpace4),
-                    px(kAutoBadgeW),
-                    px(kIconSm + kSpace4));
-
-                if (badgeRect.contains(pos)) {
+                if (getAutomationBadgeHitBounds(laneRect).contains(pos)) {
                     showAutomationParameterMenu(*track, event.getScreenPosition());
                     return;
                 }
@@ -7407,8 +7478,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             for (int fIdx = static_cast<int>(folders.size()) - 1; fIdx >= 0; --fIdx) {
                 const auto& folder = folders[static_cast<std::size_t>(fIdx)];
                 const auto folderRect = getTakeFolderRect(folder, laneRect);
-                const auto headerBox = getTakeFolderHeaderRect(folderRect);
-                const auto chooserBox = getTakeFolderChooserRect(headerBox, folder);
+                const auto headerBox = getTakeFolderHeaderHitRect(folderRect);
+                const auto chooserBox = getTakeFolderChooserHitRect(folderRect, folder);
 
                 if (!chooserBox.isEmpty() && chooserBox.contains(pos)) {
                     selectedTakeFolderTrackId = row->trackId;
@@ -8450,8 +8521,8 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                         for (int fIdx = static_cast<int>(folders.size()) - 1; fIdx >= 0; --fIdx) {
                             const auto& folder = folders[static_cast<std::size_t>(fIdx)];
                             const auto folderRect = getTakeFolderRect(folder, laneRect);
-                            const auto headerBox = getTakeFolderHeaderRect(folderRect);
-                            const auto chooserBox = getTakeFolderChooserRect(headerBox, folder);
+                            const auto headerBox = getTakeFolderHeaderHitRect(folderRect);
+                            const auto chooserBox = getTakeFolderChooserHitRect(folderRect, folder);
 
                             if (!chooserBox.isEmpty() && chooserBox.contains(pos)) {
                                 hoverTarget = HoverTarget::takeFolderChooser;
@@ -8571,7 +8642,7 @@ void ArrangeTimelineComponent::mouseWheelMove(const juce::MouseEvent& event,
         const float clampedX = std::max(static_cast<float>(timelineBounds.getX()),
                                         static_cast<float>(event.getPosition().x));
         const double anchorBeat = xToBeat(clampedX);
-        const double factor = std::pow(1.22, static_cast<double>(delta * 3.0f));
+        const double factor = std::pow(kZoomWheelBase, static_cast<double>(delta * 3.0f));
         pixelsPerBeat = std::clamp(pixelsPerBeat * factor,
                                    static_cast<double>(kMinPxPerBeat),
                                    static_cast<double>(kMaxPxPerBeat));

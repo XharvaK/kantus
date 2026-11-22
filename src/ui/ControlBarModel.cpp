@@ -350,6 +350,22 @@ std::vector<ControlBarModel::LcdField> ControlBarModel::layoutLcd(juce::Rectangl
 
 ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Config& config, int scale)
 {
+    auto result = layoutReserving(width, height, config, scale, 0);
+    if (result.hidden.isEmpty())
+        return result;
+
+    // Items are hidden, so the More button needs its room at the far right. Lay out again with it reserved.
+    return layoutReserving(width, height, config, scale, moreButtonWidth(scale));
+}
+
+int ControlBarModel::moreButtonWidth(int scale)
+{
+    return px(norma::core::size::controlMd, scale);
+}
+
+ControlBarModel::Layout ControlBarModel::layoutReserving(int width, int height, const Config& config, int scale,
+                                                         int reservedRight)
+{
     const int capsuleGap = px(s8, scale);
     const int zoneGap = px(s12, scale);
     const int clusterGap = lcdGap(scale);
@@ -413,7 +429,8 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
         const int leftW = groupWidth(Group::viewLeft);
         const int rightW = groupWidth(Group::viewRight);
         const int leftAvail = centre - (leftW > 0 ? leftW + zoneGap : 0) - clusterGap - groupWidth(Group::transport);
-        const int rightAvail = (width - centre) - (rightW > 0 ? rightW + zoneGap : 0) - clusterGap - groupWidth(Group::modes);
+        const int rightAvail = (width - centre) - (rightW + reservedRight > 0 ? rightW + reservedRight + zoneGap : 0)
+                               - clusterGap - groupWidth(Group::modes);
         const int maxLcd = 2 * std::min(leftAvail, rightAvail);
         if (maxLcd >= minLcd) {
             lcdWidth = std::min(ideal, maxLcd);
@@ -430,7 +447,7 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
     if (!centred) {
         for (;;) {
             const int leftW = groupWidth(Group::viewLeft);
-            const int rightW = groupWidth(Group::viewRight);
+            const int rightW = groupWidth(Group::viewRight) + reservedRight;
             const int clusterStart = leftW > 0 ? leftW + zoneGap : 0;
             const int clusterEnd = width - (rightW > 0 ? rightW + zoneGap : 0);
             const int room = clusterEnd - clusterStart - groupWidth(Group::transport) - groupWidth(Group::modes)
@@ -478,14 +495,18 @@ ControlBarModel::Layout ControlBarModel::layout(int width, int height, const Con
     int usedLeft = placeRun(Group::viewLeft, 0);
     placeRun(Group::transport, lcdX - clusterGap - groupWidth(Group::transport));
     const int modesEnd = placeRun(Group::modes, lcdX + lcdWidth + clusterGap);
-    placeRun(Group::viewRight, width - groupWidth(Group::viewRight));
+    placeRun(Group::viewRight, width - groupWidth(Group::viewRight) - reservedRight);
 
     for (const auto& spec : catalog()) {
         if (!isShown(&spec))
             result.slots.push_back({ spec.id, {}, false });
     }
 
-    result.usedWidth = std::max(usedLeft, modesEnd) + groupWidth(Group::viewRight);
+    const bool moreShown = reservedRight > 0 && !result.hidden.isEmpty();
+    result.slots.push_back({ "more", moreShown ? juce::Rectangle<int>(width - reservedRight, 0, reservedRight, height)
+                                               : juce::Rectangle<int>(), moreShown });
+
+    result.usedWidth = std::max(usedLeft, modesEnd) + groupWidth(Group::viewRight) + reservedRight;
     result.lcdFields = layoutLcd(result.lcdBounds, config.lcdMode, scale);
     return result;
 }

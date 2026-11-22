@@ -6,6 +6,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace kantus {
@@ -26,7 +27,7 @@ public:
     RegionInspectorComponent(AudioSession& session,
                              NormaLookAndFeel& lookAndFeel,
                              std::function<void()> onChangedCallback);
-    ~RegionInspectorComponent() override = default;
+    ~RegionInspectorComponent() override;
 
     /** Points the card at the current arrange selection. */
     void setClips(const juce::Array<te::Clip*>& clips);
@@ -50,8 +51,16 @@ public:
     /** Visible row captions (Gain, Transpose, Fade In, Fade Out), for self-tests of the wording. */
     juce::StringArray getRowCaptionsForTest() const;
     juce::String getTransposeCaptionTooltipForTest() { return transposeLabel.getTooltip(); }
+    /** Hit zone of the Loop toggle in component coordinates (at least 24 px each way). */
+    juce::Rectangle<int> getLoopToggleHitBoundsForTest() const;
+    /** Width and height of the value box of a row: 0 gain, 1 transpose, 2 fade in, 3 fade out. */
+    juce::Rectangle<int> getValueBoxSizeForTest(int index) const;
+    /** The widest transpose value text, which must fit the transpose value box. */
+    juce::String getTransposeValueTextForTest() const;
 
 private:
+    class HitPad;
+
     void applyThemeColours();
     std::vector<te::Clip*> resolveClips() const;
     void applyGain(bool startTransaction);
@@ -83,6 +92,7 @@ private:
     juce::Slider fadeInSlider;
     juce::Slider fadeOutSlider;
     juce::TextButton loopButton;
+    std::unique_ptr<HitPad> loopHitPad;
     juce::Label timingLabel;
     juce::Label emptyLabel;
 

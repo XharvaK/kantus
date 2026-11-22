@@ -7,6 +7,7 @@
 #include "engine/ProjectController.h"
 #include "engine/TempoGrid.h"
 #include "ui/CommandRegistry.h"
+#include "ui/TextFit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,6 +31,60 @@ juce::String shortcutsText(const commands::CommandSpec& spec)
         parts.add(commands::CommandRegistry::keyPressToText(key));
 
     return parts.joinIntoString(", ");
+}
+
+/** Label, shortcut and detail areas of one palette row. */
+struct PaletteRowAreas {
+    juce::Rectangle<int> label;
+    juce::Rectangle<int> shortcut;
+    juce::Rectangle<int> detail;
+};
+
+/** Width of the label column. Available rows split the row in thirds. An unavailable row gives the
+    label whatever its reason and shortcut do not need, so the reason stays whole and the name is cut. */
+int paletteLabelWidth(int rowWidth,
+                      bool available,
+                      const juce::String& detailText,
+                      const juce::Font& detailFont,
+                      const juce::String& shortcut,
+                      const juce::Font& shortcutFont)
+{
+    if (available)
+        return rowWidth * 2 / 3;
+
+    const int gap = static_cast<int>(norma::core::space::s8);
+    const int shortcutWidth = shortcut.isEmpty()
+                                  ? 0
+                                  : juce::GlyphArrangement::getStringWidthInt(shortcutFont, shortcut) + gap;
+    const int reasonWidth = juce::GlyphArrangement::getStringWidthInt(detailFont, detailText);
+
+    // Insets and gaps around the shortcut and the reason.
+    return juce::jmax(0, rowWidth - (reasonWidth + shortcutWidth + 4 * gap));
+}
+
+PaletteRowAreas splitPaletteRow(juce::Rectangle<int> row,
+                                bool available,
+                                const juce::String& detailText,
+                                const juce::String& shortcut,
+                                const juce::Font& detailFont,
+                                const juce::Font& shortcutFont)
+{
+    const int gap = static_cast<int>(norma::core::space::s8);
+    const int labelWidth = paletteLabelWidth(row.getWidth(), available, detailText, detailFont,
+                                             shortcut, shortcutFont);
+
+    PaletteRowAreas areas;
+    areas.label = row.removeFromLeft(labelWidth).reduced(gap, 0);
+    areas.detail = row.reduced(gap, 0);
+
+    if (shortcut.isNotEmpty())
+    {
+        areas.shortcut = areas.detail.removeFromRight(juce::GlyphArrangement::getStringWidthInt(shortcutFont,
+                                                                                                shortcut));
+        areas.detail.removeFromRight(gap);
+    }
+
+    return areas;
 }
 
 } // namespace
@@ -82,6 +137,12 @@ void CommandPaletteOverlay::setAppearance(Appearance newAppearance)
 {
     appearance = newAppearance;
     laf.setAppearance(appearance);
+    applyQueryEditorColours();
+    repaint();
+}
+
+void CommandPaletteOverlay::lookAndFeelChanged()
+{
     applyQueryEditorColours();
     repaint();
 }
@@ -493,8 +554,8 @@ void CommandPaletteOverlay::resized()
 
 void CommandPaletteOverlay::paint(juce::Graphics& graphics)
 {
-    const auto palette = paletteFor(appearance);
-    const auto& theme = palette.theme;
+    // Read the live palette, so the rows follow a switch made after the palette was built.
+    const auto& theme = laf.theme();
     auto card = getLocalBounds().toFloat().reduced(1.0f);
     const float corner = norma::core::radius::lg;
 
@@ -528,32 +589,28 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
                                           norma::core::radius::sm);
         }
 
-        auto labelArea = row.removeFromLeft(row.getWidth() * 2 / 3)
-                             .reduced(static_cast<int>(norma::core::space::s8), 0);
+        const auto detailText = available ? item.detail : juce::String(kUnavailableDetail);
+        const auto detailFont = laf.makeFont(norma::core::text::meta);
+        const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
+        const auto areas = splitPaletteRow(row, available, detailText, item.shortcut, detailFont, shortcutFont);
+
         graphics.setColour(colour(! available ? theme.text_disabled
                                               : (selected ? theme.accent_text : theme.text_primary)));
         graphics.setFont(laf.makeFont(norma::core::text::strong));
-        graphics.drawText(item.label, labelArea, juce::Justification::centredLeft, true);
+        graphics.drawText(item.label, areas.label, juce::Justification::centredLeft, true);
 
-        auto detailArea = row.reduced(static_cast<int>(norma::core::space::s8), 0);
         const auto metaColour = colour(available ? theme.text_tertiary : theme.text_disabled);
 
         if (item.shortcut.isNotEmpty())
         {
-            const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
-            const int shortcutWidth = juce::GlyphArrangement::getStringWidthInt(shortcutFont,
-                                                                                item.shortcut);
             graphics.setColour(metaColour);
             graphics.setFont(shortcutFont);
-            graphics.drawText(item.shortcut, detailArea.removeFromRight(shortcutWidth),
-                              juce::Justification::centredRight, true);
-            detailArea.removeFromRight(static_cast<int>(norma::core::space::s8));
+            graphics.drawText(item.shortcut, areas.shortcut, juce::Justification::centredRight, true);
         }
 
         graphics.setColour(metaColour);
-        graphics.setFont(laf.makeFont(norma::core::text::meta));
-        graphics.drawText(available ? item.detail : juce::String(kUnavailableDetail), detailArea,
-                          juce::Justification::centredRight, true);
+        graphics.setFont(detailFont);
+        graphics.drawText(detailText, areas.detail, juce::Justification::centredRight, true);
     }
 
     if (filtered.empty())
@@ -584,6 +641,24 @@ void CommandPaletteOverlay::paint(juce::Graphics& graphics)
         graphics.setFont(laf.makeFont(norma::core::text::label));
         graphics.drawText(statusText, statusLine, juce::Justification::centredLeft, true);
     }
+}
+
+bool CommandPaletteOverlay::detailTextFitsForTest(int index) const
+{
+    if (index < 0 || index >= static_cast<int>(filtered.size()))
+        return false;
+
+    const auto& item = filtered[static_cast<std::size_t>(index)];
+    const bool available = isItemAvailable(item);
+    const auto rows = rowsArea();
+    const auto row = juce::Rectangle<int>(rows.getX(), rows.getY(), rows.getWidth(),
+                                          static_cast<int>(norma::core::size::row));
+    const auto detailText = available ? item.detail : juce::String(kUnavailableDetail);
+    const auto detailFont = laf.makeFont(norma::core::text::meta);
+    const auto shortcutFont = laf.makeFont(norma::core::text::meta, true);
+    const auto areas = splitPaletteRow(row, available, detailText, item.shortcut, detailFont, shortcutFont);
+
+    return ! text_fit::isCut(detailText, detailFont, static_cast<float>(areas.detail.getWidth()));
 }
 
 void CommandPaletteOverlay::mouseMove(const juce::MouseEvent& event)

@@ -442,6 +442,14 @@ target_sources(Kantus
         src/tests/UxAuditParityArrangeSelfTests.cpp
         src/tests/UxAuditParityMainSelfTests.h
         src/tests/UxAuditParityMainSelfTests.cpp
+        src/tests/UxAuditCraftLafSelfTests.h
+        src/tests/UxAuditCraftLafSelfTests.cpp
+        src/tests/UxAuditCraftArrangeSelfTests.h
+        src/tests/UxAuditCraftArrangeSelfTests.cpp
+        src/tests/UxAuditCraftMainSelfTests.h
+        src/tests/UxAuditCraftMainSelfTests.cpp
+        src/tests/UxAuditCraftStripsSelfTests.h
+        src/tests/UxAuditCraftStripsSelfTests.cpp
 )
 
 target_include_directories(Kantus

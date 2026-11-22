@@ -55,6 +55,27 @@ void showConfirmation(const juce::String& title,
     });
 }
 
+// A transparent hit zone over a button drawn smaller than the 24 px minimum target.
+// Releasing over the zone clicks the button.
+class ActionHitZone final : public juce::Component,
+                            public juce::SettableTooltipClient {
+public:
+    explicit ActionHitZone(juce::Button& buttonToClick)
+        : target(buttonToClick)
+    {
+        setTooltip(target.getTooltip());
+    }
+
+    void mouseUp(const juce::MouseEvent& event) override
+    {
+        if (target.isEnabled() && getLocalBounds().contains(event.getPosition()))
+            target.triggerClick();
+    }
+
+private:
+    juce::Button& target;
+};
+
 } // namespace
 
 NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lookAndFeel)
@@ -83,8 +104,8 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     openButton.setToggleState(true, juce::dontSendNotification);
 
     listBox.setRowHeight(px(norma::core::space::s48 * 1.5f));
-    listBox.setColour(juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
-    listBox.setColour(juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
+    listBox.setColour(juce::ListBox::backgroundColourId, juce::Colour());
+    listBox.setColour(juce::ListBox::outlineColourId, juce::Colour());
     listBox.setOutlineThickness(0);
     addAndMakeVisible(listBox);
 
@@ -104,6 +125,14 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
             resolveSelected();
     };
     deleteButton.onClick = [this] { deleteSelected(); };
+
+    // The action zones go behind the buttons, so the buttons keep their clicks in their drawn area.
+    actionHitZones[0] = std::make_unique<ActionHitZone>(replyButton);
+    actionHitZones[1] = std::make_unique<ActionHitZone>(resolveButton);
+    actionHitZones[2] = std::make_unique<ActionHitZone>(deleteButton);
+    for (auto& zone : actionHitZones)
+        addAndMakeVisible(*zone);
+
     addAndMakeVisible(replyButton);
     addAndMakeVisible(resolveButton);
     addAndMakeVisible(deleteButton);
@@ -580,9 +609,17 @@ void NotesPaneComponent::resized()
     if (actions.getWidth() > 0)
     {
         const int each = actions.getWidth() / 3;
-        replyButton.setBounds(actions.removeFromLeft(each).reduced(0, px(norma::core::space::s2)));
-        resolveButton.setBounds(actions.removeFromLeft(each).reduced(0, px(norma::core::space::s2)));
-        deleteButton.setBounds(actions.reduced(0, px(norma::core::space::s2)));
+        const auto replyCell = actions.removeFromLeft(each);
+        const auto resolveCell = actions.removeFromLeft(each);
+        const auto deleteCell = actions;
+
+        actionHitZones[0]->setBounds(replyCell);
+        actionHitZones[1]->setBounds(resolveCell);
+        actionHitZones[2]->setBounds(deleteCell);
+
+        replyButton.setBounds(replyCell.reduced(0, px(norma::core::space::s2)));
+        resolveButton.setBounds(resolveCell.reduced(0, px(norma::core::space::s2)));
+        deleteButton.setBounds(deleteCell.reduced(0, px(norma::core::space::s2)));
     }
 
     auto addSlot = composerArea.removeFromRight(px(norma::core::space::s48));
@@ -592,6 +629,11 @@ void NotesPaneComponent::resized()
                                                        px(norma::core::size::controlSm)));
 
     listBox.setBounds(area);
+}
+
+juce::Rectangle<int> NotesPaneComponent::getActionHitBoundsForTest(int index) const
+{
+    return actionHitZones[static_cast<std::size_t>(index)]->getBounds();
 }
 
 int NotesPaneComponent::getNumRows()

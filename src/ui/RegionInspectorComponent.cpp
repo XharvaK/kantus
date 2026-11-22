@@ -4,6 +4,7 @@
 #include "ui/ListEditorModel.h"
 #include "ui/NormaLookAndFeel.h"
 
+#include <array>
 #include <cmath>
 
 namespace kantus {
@@ -38,6 +39,28 @@ juce::String formatSemitones(double value)
 
 } // namespace
 
+// A transparent hit zone behind a control drawn smaller than the 24 px minimum target.
+// A click in its padding clicks the control.
+class RegionInspectorComponent::HitPad final : public juce::Component,
+                                              public juce::SettableTooltipClient {
+public:
+    explicit HitPad(juce::Button& buttonToClick)
+        : target(buttonToClick)
+    {
+    }
+
+    void mouseUp(const juce::MouseEvent& event) override
+    {
+        if (target.isEnabled() && getLocalBounds().contains(event.getPosition()))
+            target.triggerClick();
+    }
+
+private:
+    juce::Button& target;
+};
+
+RegionInspectorComponent::~RegionInspectorComponent() = default;
+
 RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
                                                    NormaLookAndFeel& lookAndFeel,
                                                    std::function<void()> onChangedCallback)
@@ -54,6 +77,7 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     addAndMakeVisible(typeLabel);
 
     nameLabel.setFont(laf.makeFont(norma::core::text::strong));
+    nameLabel.setMinimumHorizontalScale(1.0f); // Cut with an ellipsis, never squeezed
     nameLabel.setEditable(false, true, false);
     nameLabel.setTooltip("Double-click to rename the region");
     nameLabel.onTextChange = [this] { applyRename(); };
@@ -63,11 +87,15 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     loopButton.setClickingTogglesState(true);
     loopButton.setTooltip("Repeat the region content when the region is lengthened");
     loopButton.onClick = [this] { applyLoop(); };
+    loopHitPad = std::make_unique<HitPad>(loopButton);
+    loopHitPad->setTooltip(loopButton.getTooltip());
+    addAndMakeVisible(*loopHitPad);
     addAndMakeVisible(loopButton);
 
     auto setupRowLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::meta));
+        label.setMinimumHorizontalScale(1.0f); // Cut with an ellipsis, never squeezed
         addAndMakeVisible(label);
     };
 
@@ -84,14 +112,12 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
                                       double interval,
                                       float textBoxWidth) {
         slider.setSliderStyle(juce::Slider::LinearHorizontal);
-        slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, px(textBoxWidth),
-                               px(kRowHeight) - px(kGap));
+        // The value box is as tall as its row (24 px, the minimum target); its background is transparent.
+        slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, px(textBoxWidth), px(kRowHeight));
         slider.setRange(minValue, maxValue, interval);
         slider.setTooltip(tooltip);
-        slider.setColour(juce::Slider::textBoxOutlineColourId,
-                         juce::Colours::transparentBlack);
-        slider.setColour(juce::Slider::textBoxBackgroundColourId,
-                         juce::Colours::transparentBlack);
+        slider.setColour(juce::Slider::textBoxOutlineColourId, juce::Colour());
+        slider.setColour(juce::Slider::textBoxBackgroundColourId, juce::Colour());
         addAndMakeVisible(slider);
     };
 
@@ -108,9 +134,10 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
             applyGain(!gestureActive);
     };
 
+    // Wide enough for the longest value, "-24 st", at the label font; narrower boxes squeeze it.
     setupSlider(transposeSlider, "Region transpose in semitones",
                 -RegionController::maxTransposeSemitones,
-                RegionController::maxTransposeSemitones, 1.0, norma::core::space::s48 * 1.0f);
+                RegionController::maxTransposeSemitones, 1.0, norma::core::space::s48 * 1.25f);
     transposeSlider.textFromValueFunction = [](double value) { return formatSemitones(value); };
     transposeSlider.valueFromTextFunction = [](const juce::String& text) {
         return text.getDoubleValue();
@@ -149,13 +176,14 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     };
 
     timingLabel.setFont(laf.makeFont(norma::core::text::meta));
+    timingLabel.setMinimumHorizontalScale(1.0f); // Cut with an ellipsis, never squeezed
     addAndMakeVisible(timingLabel);
 
     emptyLabel.setText("MIDI region. Notes, velocity and controllers are in the Piano Roll.",
                        juce::dontSendNotification);
     emptyLabel.setFont(laf.makeFont(norma::core::text::meta));
     emptyLabel.setJustificationType(juce::Justification::topLeft);
-    emptyLabel.setMinimumHorizontalScale(0.75f);
+    emptyLabel.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(emptyLabel);
 
     applyThemeColours();
@@ -202,6 +230,24 @@ void RegionInspectorComponent::applyThemeColours()
 juce::StringArray RegionInspectorComponent::getRowCaptionsForTest() const
 {
     return { gainLabel.getText(), transposeLabel.getText(), fadeInLabel.getText(), fadeOutLabel.getText() };
+}
+
+juce::Rectangle<int> RegionInspectorComponent::getLoopToggleHitBoundsForTest() const
+{
+    return loopHitPad->getBounds();
+}
+
+juce::Rectangle<int> RegionInspectorComponent::getValueBoxSizeForTest(int index) const
+{
+    const std::array<const juce::Slider*, 4> sliders { &gainSlider, &transposeSlider, &fadeInSlider, &fadeOutSlider };
+    if (index < 0 || index >= static_cast<int>(sliders.size()))
+        return {};
+    return { sliders[index]->getTextBoxWidth(), sliders[index]->getTextBoxHeight() };
+}
+
+juce::String RegionInspectorComponent::getTransposeValueTextForTest() const
+{
+    return formatSemitones(-static_cast<double>(RegionController::maxTransposeSemitones));
 }
 
 int RegionInspectorComponent::preferredHeight() const
@@ -474,7 +520,9 @@ void RegionInspectorComponent::resized()
     area.removeFromTop(px(norma::core::space::s6));
 
     auto nameRow = area.removeFromTop(px(norma::core::font::lineHeight::md));
-    loopButton.setBounds(nameRow.removeFromRight(px(kLoopWidth)).reduced(0, 1));
+    const auto loopBounds = nameRow.removeFromRight(px(kLoopWidth)).reduced(0, 1);
+    loopButton.setBounds(loopBounds);
+    loopHitPad->setBounds(loopBounds.withSizeKeepingCentre(loopBounds.getWidth(), px(norma::core::size::controlSm)));
     nameRow.removeFromRight(px(norma::core::space::s4));
     nameLabel.setBounds(nameRow);
 

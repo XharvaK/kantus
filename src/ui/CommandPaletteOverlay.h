@@ -71,6 +71,10 @@ public:
     int getFirstVisibleRowForTest() const noexcept { return firstVisibleRow; }
     int getVisibleRowCountForTest() const { return getVisibleRowCount(); }
 
+    /** True when the detail text drawn for the filtered row at index is not cut, such as the reason an
+        unavailable command gives. */
+    bool detailTextFitsForTest(int index) const;
+
     /** True while the palette owns the keyboard, so global single keys must not fire. */
     bool shouldBlockSingleKeyShortcuts() const noexcept { return isOpen(); }
 
@@ -82,6 +86,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;

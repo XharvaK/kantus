@@ -33,6 +33,14 @@ constexpr float kInTuneThresholdCents = 5.0f;
 constexpr float kNearTuneThresholdCents = 20.0f;
 constexpr int kUiRefreshHz = 30;
 constexpr double kWheelGestureGapMs = 500.0;
+/** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
+constexpr float kKeyboardGainStepDb = 0.5f;
+constexpr float kKeyboardFineGainStepDb = 0.1f;
+/** Page Up and Page Down move the band frequency by one semitone. */
+constexpr float kSemitonesPerOctave = 12.0f;
+/** Size of the generic plugin panel that lists every parameter. */
+constexpr int kGenericPanelWidth = 540;
+constexpr int kGenericPanelHeight = 560;
 
 juce::String formatFrequencyHz(float hz)
 {
@@ -186,6 +194,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     : eqPlugin(&plugin), laf(lookAndFeel)
 {
     setLookAndFeel(&laf);
+    setWantsKeyboardFocus(true);
     smoothedSpectrumDb.fill(kMinSpectrumDb);
 
     bypassButton.setClickingTogglesState(true);
@@ -263,6 +272,18 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
     configureSlider(freqSlider, kMinFreqHz, kMaxFreqHz, 0.5, 1000.0, 1000.0, "Band center or cutoff frequency (Hz)");
     configureSlider(gainSlider, kMinGainDb, kMaxGainDb, 0.1, 0.0, 0.0, "Band boost or cut (dB)");
     configureSlider(qSlider, 0.25, 12.0, 0.01, 1.0, 1.4, "Band Q factor (scroll wheel on graph also adjusts Q)");
+
+    // Tab order follows the reading order: header, band row, then the band controls.
+    int focusOrder = 0;
+    bypassButton.setExplicitFocusOrder(++focusOrder);
+    resetButton.setExplicitFocusOrder(++focusOrder);
+    for (auto& btn : bandButtons)
+        btn.setExplicitFocusOrder(++focusOrder);
+    bandEnableButton.setExplicitFocusOrder(++focusOrder);
+    bandTypeBox.setExplicitFocusOrder(++focusOrder);
+    freqSlider.setExplicitFocusOrder(++focusOrder);
+    gainSlider.setExplicitFocusOrder(++focusOrder);
+    qSlider.setExplicitFocusOrder(++focusOrder);
 
     syncControlsFromSelectedBand();
     setSize(px(norma::core::space::s48 * 14.0f), px(norma::core::space::s48 * 9.0f));
@@ -826,6 +847,54 @@ void ChannelEqEditorView::mouseWheelMove(const juce::MouseEvent& event, const ju
     p->setBand(target, band);
     syncControlsFromSelectedBand();
     repaint();
+}
+
+bool ChannelEqEditorView::keyPressed(const juce::KeyPress& key)
+{
+    auto* p = eqPlugin.get();
+    if (p == nullptr)
+        return false;
+
+    const int code = key.getKeyCode();
+
+    if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey) {
+        selectBand(selectedBand + (code == juce::KeyPress::rightKey ? 1 : -1));
+        return true;
+    }
+
+    if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey) {
+        auto band = p->getBand(selectedBand);
+
+        // Cut filters have no gain to change.
+        if (band.type == 1 || band.type == 2)
+            return true;
+
+        const float stepDb = key.getModifiers().isShiftDown() ? kKeyboardFineGainStepDb : kKeyboardGainStepDb;
+        band.enabled = true;
+        band.gainDb = std::clamp(band.gainDb + (code == juce::KeyPress::upKey ? stepDb : -stepDb),
+                                 kMinGainDb, kMaxGainDb);
+
+        beginGestureTransaction(p, "Adjust EQ Band");
+        p->setBand(selectedBand, band);
+        syncControlsFromSelectedBand();
+        repaint();
+        return true;
+    }
+
+    if (code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey) {
+        auto band = p->getBand(selectedBand);
+        const float octavesPerPress = (code == juce::KeyPress::pageUpKey ? 1.0f : -1.0f) / kSemitonesPerOctave;
+        band.enabled = true;
+        band.freqHz = std::clamp(band.freqHz * std::pow(2.0f, octavesPerPress), kMinFreqHz, kMaxFreqHz);
+
+        beginGestureTransaction(p, "Adjust EQ Band");
+        p->setBand(selectedBand, band);
+        syncControlsFromSelectedBand();
+        repaint();
+        return true;
+    }
+
+    return false;
 }
 
 void ChannelEqEditorView::timerCallback()
@@ -1860,7 +1929,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
       laf(lafIn),
       undoManager(undoManagerIn)
 {
-    setSize(540, 560);
+    setSize(kGenericPanelWidth, kGenericPanelHeight);
 
     titleLabel.setText(plugin.getName(), juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
@@ -1872,7 +1941,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         addAndMakeVisible(*delaySync);
     }
 
-    rowHeight = juce::jmax(28, juce::roundToInt(norma::core::space::s24));
+    rowHeight = juce::jmax(juce::roundToInt(norma::core::size::controlMd), juce::roundToInt(norma::core::space::s24));
     addAndMakeVisible(viewport);
     viewport.setViewedComponent(&content, false);
     viewport.setScrollBarsShown(true, false);
@@ -1959,8 +2028,8 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         titleLabel.setText(plugin.getName() + juce::String::fromUTF8(" \xc2\xb7 ") + track->getName(),
                            juce::dontSendNotification);
 
-    content.setSize(juce::jmax(10, getWidth() - 24),
-                    static_cast<int>(rows.size()) * rowHeight + 8);
+    content.setSize(juce::jmax(10, getWidth() - juce::roundToInt(norma::core::space::s24)),
+                    static_cast<int>(rows.size()) * rowHeight + juce::roundToInt(norma::core::space::s8));
     applyThemeColours();
     startTimerHz(15);
 }
@@ -2009,7 +2078,8 @@ void GenericPluginEditorView::resized()
     const int nameW = juce::roundToInt(norma::core::space::s48 * 3.4f);
     const int valueW = juce::roundToInt(norma::core::space::s48 * 1.4f);
     const int gap = juce::roundToInt(norma::core::space::s8);
-    const int totalW = juce::jmax(10, viewport.getMaximumVisibleWidth() - 12);
+    // The viewport keeps a scrollbar gutter, so the rows stop short of its full width.
+    const int totalW = juce::jmax(10, viewport.getMaximumVisibleWidth() - juce::roundToInt(norma::core::space::s12));
 
     for (std::size_t i = 0; i < rows.size(); ++i) {
         auto rowArea = juce::Rectangle<int>(0,
@@ -2024,7 +2094,7 @@ void GenericPluginEditorView::resized()
         row.slider.setBounds(rowArea);
     }
 
-    content.setSize(totalW, static_cast<int>(rows.size()) * rowHeight + 8);
+    content.setSize(totalW, static_cast<int>(rows.size()) * rowHeight + juce::roundToInt(norma::core::space::s8));
 }
 
 void GenericPluginEditorView::timerCallback()

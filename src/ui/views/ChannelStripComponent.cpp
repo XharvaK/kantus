@@ -1,6 +1,7 @@
 #include "ui/views/ChannelStripComponent.h"
 
 #include "ui/KantusKnob.h"
+#include "ui/TextFit.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
@@ -39,8 +40,14 @@ constexpr int kNewAuxBusMenuId = 199;
 constexpr int kPeakHoldFrames = 24;
 constexpr float kPeakDecayPerFrame = 0.014f;
 
-constexpr float kMeterWarnThreshold = 48.0f / 66.0f; // -12 dB in [-60..+6]
-constexpr float kMeterClipThreshold = 57.0f / 66.0f; // -3 dB in [-60..+6]
+// Meter well scale: linear in dB from the floor at the bottom to the ceiling at the top.
+constexpr float kMeterFloorDb = -60.0f;
+constexpr float kMeterCeilingDb = 6.0f;
+constexpr float kMeterSpanDb = kMeterCeilingDb - kMeterFloorDb; // 66 dB
+constexpr float kMeterWarnDb = -12.0f;                          // Green below this, amber above
+constexpr float kMeterClipDb = -3.0f;                           // Amber below this, red above
+constexpr float kMeterWarnThreshold = (kMeterWarnDb - kMeterFloorDb) / kMeterSpanDb; // 48 / 66
+constexpr float kMeterClipThreshold = (kMeterClipDb - kMeterFloorDb) / kMeterSpanDb; // 57 / 66
 
 juce::String formatFaderDb(float sliderPos)
 {
@@ -64,12 +71,26 @@ juce::String formatPanValue(float pan)
     return (scaled > 0 ? "+" : "") + juce::String(scaled);
 }
 
+// Hit zone of the FX power button: the left 24 px of a slot (the drawn button is 20 px).
+juce::Rectangle<int> fxPowerHitRect(const juce::Rectangle<int>& slotRect)
+{
+    const int w = std::min(slotRect.getWidth(), px(norma::core::space::s24));
+    return slotRect.withWidth(w);
+}
+
+// Hit zone of the FX chevron: the right 24 px of a slot (the drawn chevron box is 16 px).
+juce::Rectangle<int> fxChevronHitRect(const juce::Rectangle<int>& slotRect)
+{
+    const int w = std::min(slotRect.getWidth(), px(norma::core::space::s24));
+    return slotRect.withLeft(slotRect.getRight() - w);
+}
+
 float dbToMeterNormalized(float db) noexcept
 {
-    if (db <= -60.0f)
+    if (db <= kMeterFloorDb)
         return 0.0f;
-    // Map -60 dB .. +6 dB to 0.0 .. 1.0 smoothly
-    return std::clamp((db + 60.0f) / 66.0f, 0.0f, 1.0f);
+    // Map the floor .. ceiling dB range to 0.0 .. 1.0 smoothly
+    return std::clamp((db - kMeterFloorDb) / kMeterSpanDb, 0.0f, 1.0f);
 }
 
 juce::String formatSendLevelDb(float db)
@@ -209,6 +230,34 @@ public:
 private:
     NormaLookAndFeel& laf;
     Role role = Role::record;
+};
+
+//==============================================================================
+// FocusStop: an invisible keyboard stop over a strip zone (the name, an FX slot)
+//==============================================================================
+
+class ChannelStripComponent::FocusStop final : public juce::Component {
+public:
+    explicit FocusStop(std::function<void()> onReturnPressed)
+        : onReturn(std::move(onReturnPressed))
+    {
+        // Clicks and hover pass through to the strip, which owns the mouse behaviour of each zone.
+        setInterceptsMouseClicks(false, false);
+        setWantsKeyboardFocus(true);
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (!key.isKeyCode(juce::KeyPress::returnKey))
+            return false;
+
+        if (onReturn)
+            onReturn();
+        return true;
+    }
+
+private:
+    std::function<void()> onReturn;
 };
 
 //==============================================================================
@@ -373,6 +422,17 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         }
     };
     addAndMakeVisible(volumeSlider);
+
+    // Keyboard stops: Return on the name renames it, Return on an FX slot opens its menu
+    nameFocusStop = std::make_unique<FocusStop>([this] { beginRename(); });
+    addAndMakeVisible(*nameFocusStop);
+    nameFocusStop->setExplicitFocusOrder(1);
+    for (std::size_t i = 0; i < fxFocusStops.size(); ++i) {
+        const int slotIdx = static_cast<int>(i);
+        fxFocusStops[i] = std::make_unique<FocusStop>([this, slotIdx] { activateFxSlotFromKeyboard(slotIdx); });
+        addAndMakeVisible(*fxFocusStops[i]);
+        fxFocusStops[i]->setExplicitFocusOrder(2 + slotIdx);
+    }
 
     refreshFromTrack();
 }
@@ -988,6 +1048,9 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
             out.sendRingRect = out.sendRect.withLeft(out.sendRect.getRight() - ringSize - gap2)
                                            .withWidth(ringSize)
                                            .withSizeKeepingCentre(ringSize, ringSize);
+            // The drawn ring stays at 20 px; its hit zone is the 24 px minimum target around it.
+            out.sendRingHitRect = out.sendRingRect.withSizeKeepingCentre(px(norma::core::space::s24),
+                                                                          px(norma::core::space::s24));
         }
     } else {
         out.sendRect = sendRow;
@@ -1093,6 +1156,20 @@ void ChannelStripComponent::resized()
 
     panSlider.setBounds(layout.panSliderRect);
     volumeSlider.setBounds(layout.faderRect);
+
+    if (nameFocusStop != nullptr) {
+        nameFocusStop->setBounds(getNameEditorBounds());
+        nameFocusStop->setVisible(!masterStrip);
+    }
+    for (std::size_t i = 0; i < fxFocusStops.size(); ++i) {
+        auto& stop = fxFocusStops[i];
+        if (stop == nullptr)
+            continue;
+        const bool shown = static_cast<int>(i) < layout.visibleFxSlots && !layout.fxRects[i].isEmpty();
+        stop->setVisible(shown);
+        if (shown)
+            stop->setBounds(layout.fxRects[i]);
+    }
 }
 
 ChannelStripComponent::HoverZone ChannelStripComponent::hitTestZone(juce::Point<int> pos) const noexcept
@@ -1111,7 +1188,7 @@ ChannelStripComponent::HoverZone ChannelStripComponent::hitTestZone(juce::Point<
         return HoverZone::addFx;
     if (!masterStrip && layout.sendPrePostRect.contains(pos))
         return HoverZone::sendPrePost;
-    if (!masterStrip && findPrimaryAuxSend() != nullptr && layout.sendRingRect.contains(pos))
+    if (!masterStrip && findPrimaryAuxSend() != nullptr && layout.sendRingHitRect.contains(pos))
         return HoverZone::sendRing;
     if (layout.sendRect.contains(pos))
         return HoverZone::sendSlot;
@@ -1129,16 +1206,45 @@ ChannelStripComponent::FxSubZone ChannelStripComponent::hitTestFxSubZone(
     if (!slotRect.contains(pos))
         return FxSubZone::none;
 
-    const int powerW = px(norma::core::space::s20);
-    const int chevronW = px(norma::core::space::s16);
+    const auto powerHit = fxPowerHitRect(slotRect);
+    const auto chevronHit = fxChevronHitRect(slotRect);
 
-    if (slotRect.getWidth() >= powerW + chevronW + px(norma::core::space::s24)) {
-        if (pos.x < slotRect.getX() + powerW)
+    if (slotRect.getWidth() >= powerHit.getWidth() + chevronHit.getWidth() + px(norma::core::space::s24)) {
+        if (powerHit.contains(pos))
             return FxSubZone::power;
-        if (pos.x >= slotRect.getRight() - chevronW)
+        if (chevronHit.contains(pos))
             return FxSubZone::menu;
     }
     return FxSubZone::label;
+}
+
+juce::Rectangle<int> ChannelStripComponent::getFxPowerHitBoundsForTest(int slotIdx) const
+{
+    return fxPowerHitRect(layout.fxRects[static_cast<std::size_t>(slotIdx)]);
+}
+
+juce::Rectangle<int> ChannelStripComponent::getFxChevronHitBoundsForTest(int slotIdx) const
+{
+    return fxChevronHitRect(layout.fxRects[static_cast<std::size_t>(slotIdx)]);
+}
+
+void ChannelStripComponent::activateFxSlotFromKeyboard(int slotIdx)
+{
+    const auto fx = collectInsertEffects();
+
+    // Compact single-slot mode: one effect is the slot, several effects open the add menu.
+    if (!layout.showSeparateAddFx && slotIdx == 0) {
+        if (fx.size() == 1)
+            showFxContextMenu(*fx[0]);
+        else
+            showAddFxMenu();
+        return;
+    }
+
+    if (slotIdx < static_cast<int>(fx.size()))
+        showFxContextMenu(*fx[static_cast<std::size_t>(slotIdx)]);
+    else
+        showAddFxMenu();
 }
 
 void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
@@ -1226,16 +1332,13 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                            stripeH,
                            norma::core::radius::xs);
 
-    // Strip title
-    const juce::String title = masterStrip
-                                   ? "Stereo Out"
-                                   : (track != nullptr ? track->getName() : "No Track");
+    // Strip title, cut in the middle so both ends of a long name stay readable
     auto titleTextRect = layout.titleRect;
     if (!layout.automationPillRect.isEmpty())
         titleTextRect.setRight(layout.automationPillRect.getX());
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(title, titleTextRect, juce::Justification::centred, 1);
+    text_fit::drawSingleLine(g, getStripTitle(), titleTextRect, juce::Justification::centred, true);
 
     // Track automation mode as a small pill; nothing is drawn when the mode is Off
     const auto automationText = automationModeLabel();
@@ -1474,7 +1577,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         // Center sub-zone: plugin name
         g.setColour(NormaLookAndFeel::colour(bypassed ? t.text_tertiary : t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(plugin.getShortName(14), textRect, juce::Justification::centredLeft, 1);
+        text_fit::drawSingleLine(g, plugin.getShortName(14), textRect, juce::Justification::centredLeft, true);
     };
 
     // Input / Instrument slot
@@ -3367,6 +3470,10 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
             return "Track automation mode is " + modeText + ".";
     }
 
+    // A name cut to fit shows its full text here
+    if (getNameEditorBounds().contains(position) && isStripTitleCut())
+        return getStripTitle();
+
     const auto zone = hitTestZone(position);
 
     if (zone == HoverZone::inputSlot) {
@@ -3415,6 +3522,47 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return "Click to reset the clip indicator.";
 
     return {};
+}
+
+juce::String ChannelStripComponent::getStripTitle() const
+{
+    if (masterStrip)
+        return "Stereo Out";
+    auto* track = audioTrack.get();
+    return track != nullptr ? track->getName() : juce::String("No Track");
+}
+
+bool ChannelStripComponent::isStripTitleCut() const
+{
+    const auto font = laf.makeFont(norma::core::text::label);
+    return text_fit::isCut(getStripTitle(), font, static_cast<float>(getNameEditorBounds().getWidth()));
+}
+
+juce::String ChannelStripComponent::getStripTitleDrawnForTest() const
+{
+    const auto font = laf.makeFont(norma::core::text::label);
+    return text_fit::middleEllipsis(getStripTitle(), font, static_cast<float>(getNameEditorBounds().getWidth()));
+}
+
+bool ChannelStripComponent::isNameKeyboardStopForTest() const
+{
+    return nameFocusStop != nullptr && nameFocusStop->isVisible() && nameFocusStop->getWantsKeyboardFocus();
+}
+
+bool ChannelStripComponent::isFxSlotKeyboardStopForTest(int slotIdx) const
+{
+    const auto& stop = fxFocusStops[static_cast<std::size_t>(slotIdx)];
+    return stop != nullptr && stop->isVisible() && stop->getWantsKeyboardFocus();
+}
+
+int ChannelStripComponent::meterBandForTest(float db) noexcept
+{
+    const float level = dbToMeterNormalized(db);
+    if (level > kMeterClipThreshold)
+        return 2;
+    if (level > kMeterWarnThreshold)
+        return 1;
+    return 0;
 }
 
 juce::PopupMenu ChannelStripComponent::buildFxListMenuForTests()

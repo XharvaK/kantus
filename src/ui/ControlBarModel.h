@@ -85,6 +85,7 @@ public:
         int usedWidth = 0;
         bool fits = false;
         bool lcdCentred = false;
+        /** Items that did not fit, in the order they were hidden. Non-empty means the More button shows. */
         juce::StringArray hidden;
 
         const Slot* find(const juce::String& id) const;
@@ -109,6 +110,13 @@ public:
     static const ItemSpec* findSpec(const juce::String& id);
 
     static Layout layout(int width, int height, const Config& config = Config::defaults(), int scale = 1);
+
+    /** Same as layout, with reservedRight pixels kept free at the far right for the More button. */
+    static Layout layoutReserving(int width, int height, const Config& config, int scale, int reservedRight);
+
+    /** Width of the More button that lists the hidden items; it sits after the right view zone. */
+    static int moreButtonWidth(int scale = 1);
+
     static std::vector<LcdField> layoutLcd(juce::Rectangle<int> lcd, LcdMode mode, int scale = 1);
 
     /** Gap between the transport capsule and the LCD, and between the LCD and the modes. */

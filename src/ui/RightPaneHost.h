@@ -82,6 +82,13 @@ public:
     juce::String getCellEditorTooltipForTest() const;
     void clickHeaderForTest(int columnId);
     juce::String getRowTextForTest(int rowNumber, int columnId) const;
+    /** Hit zone of the list splitter (the pane's left edge), in component coordinates. */
+    juce::Rectangle<int> getSplitterHitBoundsForTest() const;
+    bool isSplitterKeyboardStopForTest() const;
+    /** Presses Up (true) or Down (false) on the splitter's keyboard stop. Returns true when it took the key. */
+    bool pressSplitterKeyForTest(bool upKey);
+    /** True when the List Editors Add and Delete buttons take keyboard focus. */
+    bool buttonsWantKeyboardFocusForTest() const;
 
 private:
     te::Edit* edit = nullptr;
@@ -95,6 +102,10 @@ private:
     juce::TextButton closeButton { "Close" };
     bool resizingWidth = false;
 
+    class SplitterStop;
+    std::unique_ptr<SplitterStop> splitter;
+
+    void setPaneWidth(int width);
     void syncFromProject();
     void persist();
     void updatePaneVisibility();

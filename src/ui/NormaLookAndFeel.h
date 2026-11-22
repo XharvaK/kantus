@@ -158,6 +158,16 @@ public:
                      int width,
                      int height) override;
 
+    void drawAlertBox(juce::Graphics& g,
+                      juce::AlertWindow& alert,
+                      const juce::Rectangle<int>& textArea,
+                      juce::TextLayout& textLayout) override;
+
+    int getAlertWindowButtonHeight() override;
+    juce::Font getAlertWindowTitleFont() override;
+    juce::Font getAlertWindowMessageFont() override;
+    juce::Font getAlertWindowFont() override;
+
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override;
     juce::Font getLabelFont(juce::Label&) override;
 
