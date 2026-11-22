@@ -19,6 +19,7 @@
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
@@ -1692,7 +1693,11 @@ void MainComponent::setupCommands()
     bind("kantus.player.insertDrummer", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         auto* track = getSelectedTrack();
-        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        // A drum machine kit's pad or conductor takes the Drummer on the kit's conductor.
+        const bool onKit = track != nullptr && DrumMachineKitController::findKitForTrack(*track) != nullptr;
+        if (onKit)
+            track = DrumMachineKitController::resolveDrummerTarget(*track);
+        if (! onKit && (track == nullptr || !ProjectController::isMidiTrack(*track))) {
             edit.getUndoManager().beginNewTransaction("Add Drummer Track");
             track = session.getProjectController().addMidiTrack(
                 "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
@@ -1715,7 +1720,9 @@ void MainComponent::setupCommands()
     bind("kantus.player.insertBass", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         auto* track = getSelectedTrack();
-        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        // A drum machine kit plays only the Drummer, so a kit track gets a Bass track of its own.
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
             edit.getUndoManager().beginNewTransaction("Add Bass Track");
             track = session.getProjectController().addMidiTrack(
                 "Bass " + juce::String(te::getAudioTracks(edit).size() + 1));
@@ -1740,7 +1747,8 @@ void MainComponent::setupCommands()
     bind("kantus.player.insertKeys", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         auto* track = getSelectedTrack();
-        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
             edit.getUndoManager().beginNewTransaction("Add Keys Track");
             track = session.getProjectController().addMidiTrack(
                 "Keys " + juce::String(te::getAudioTracks(edit).size() + 1));

@@ -4,6 +4,7 @@
 #include "engine/BassGenerator.h"
 #include "engine/ComposeEngine.h"
 #include "engine/DrumGrooveEngine.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
 #include "engine/GrooveLibrary.h"
 #include "engine/KeysGenerator.h"
@@ -451,7 +452,10 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce:
 
     const bool drums = type == "drummer";
     const auto gm = DrumMap::generalMidi();
-    const auto kit = DrumMap::byId(getKey(recipe, "drumMap", "gm").toString());
+    // A region on a drum machine kit plays the kit's pads; elsewhere the recipe names the map.
+    const auto kit = PlayerController::drumKitFor(clip) != nullptr
+                         ? PlayerController::drumMapFor(clip)
+                         : DrumMap::byId(getKey(recipe, "drumMap", "gm").toString());
 
     for (const auto& e : events) {
         const auto start = te::BeatPosition::fromBeats(juce::jmax(0.0, e.startBeats));
@@ -734,7 +738,11 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     if (clip.getPosition().getOffset() > te::TimeDuration())
         clip.setOffset(te::TimeDuration());
 
-    writeEvents(clip, type, recipe, generated.events, um);
+    const auto stats = writeEvents(clip, type, recipe, generated.events, um);
+
+    // Hits the kit has no pad for (after fallbacks) are dropped; the receipt says how many.
+    if (type == "drummer")
+        node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
 
     const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
     clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
@@ -817,7 +825,51 @@ int PlayerController::regenerateChordFollowers(te::Edit& edit, double startBeat,
 }
 
 //==============================================================================
-te::MidiClip* PlayerController::insertRegion(te::AudioTrack& track, const InsertOptions& options, juce::String* error)
+te::AudioTrack* PlayerController::resolveTargetTrack(te::Track& selected, const juce::String& type,
+                                                     juce::String* error)
+{
+    auto fail = [error](const juce::String& message) -> te::AudioTrack* {
+        if (error != nullptr)
+            *error = message;
+        return nullptr;
+    };
+
+    if (DrumMachineKitController::findKitForTrack(selected) != nullptr) {
+        if (normaliseType(type) != "drummer")
+            return fail("a drum machine kit plays only the Drummer; put the " + displayName(normaliseType(type))
+                        + " on its own track");
+
+        if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(selected))
+            return conductor;
+
+        return fail("the drum machine kit has no conductor track");
+    }
+
+    if (auto* audio = dynamic_cast<te::AudioTrack*>(&selected))
+        return audio;
+
+    return fail("a Session Player needs a MIDI track or a drum machine kit");
+}
+
+te::FolderTrack* PlayerController::drumKitFor(const te::MidiClip& clip)
+{
+    if (auto* track = clip.getTrack())
+        return DrumMachineKitController::findKitForTrack(*track);
+
+    return nullptr;
+}
+
+DrumMap PlayerController::drumMapFor(const te::MidiClip& clip)
+{
+    if (auto* kit = drumKitFor(clip))
+        return DrumMachineKitController::buildKitDrumMap(*kit);
+
+    const auto player = clip.state.getChildWithName(kPlayerNode);
+    return DrumMap::byId(player.getProperty("drumMap", "gm").toString());
+}
+
+//==============================================================================
+te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const InsertOptions& options, juce::String* error)
 {
     auto fail = [error](const juce::String& message) -> te::MidiClip* {
         if (error != nullptr)
@@ -828,6 +880,12 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& track, const Insert
     const auto type = normaliseType(options.type);
     if (!isKnownType(type))
         return fail("unknown player type '" + options.type + "'; types: drummer, bass, keys");
+
+    juce::String targetError;
+    auto* target = resolveTargetTrack(selected, type, &targetError);
+    if (target == nullptr)
+        return fail(targetError);
+    auto& track = *target;
 
     auto& edit = track.edit;
     if (const auto problem = validateParams(type, options.params, edit, &track); problem.isNotEmpty())
@@ -881,7 +939,7 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& track, const Insert
     return clip.get();
 }
 
-int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& track, const juce::String& type,
+int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& selected, const juce::String& type,
                                              const juce::var& params, juce::Array<te::MidiClip*>* created,
                                              juce::String* error)
 {
@@ -891,6 +949,11 @@ int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& tra
             *error = "the project has no arrangement markers";
         return 0;
     }
+
+    auto* target = resolveTargetTrack(selected, normaliseType(type), error);
+    if (target == nullptr)
+        return 0;
+    auto& track = *target;
 
     if (const auto problem = validateParams(normaliseType(type), params, edit, &track); problem.isNotEmpty()) {
         if (error != nullptr)
@@ -1251,6 +1314,31 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
     if (!context.followRhythm.empty() && !starts.empty())
         setKey(result, "followAlignment", static_cast<double>(aligned) / static_cast<double>(starts.size()));
     setKey(result, "eventsHash", getKey(recipe, "lastEventsHash"));
+
+    if (type == "drummer") {
+        setKey(result, "droppedForKit", getKey(recipe, "lastDroppedForKit", 0));
+
+        // On a drum machine kit the pads decide the notes, whatever the recipe's drumMap says.
+        if (auto* kit = drumKitFor(clip)) {
+            auto kitInfo = makeObject();
+            setKey(kitInfo, "folderTrackId", kit->itemID.toString());
+            setKey(kitInfo, "name", kit->getName());
+            juce::Array<juce::var> pads;
+            for (auto* pad : DrumMachineKitController::findPadTracks(*kit)) {
+                auto entry = makeObject();
+                setKey(entry, "trackId", pad->itemID.toString());
+                setKey(entry, "name", pad->getName());
+                setKey(entry, "note", DrumMachineKitController::getPadNote(*pad));
+                pads.add(entry);
+            }
+            setKey(kitInfo, "pads", juce::var(pads));
+            setKey(result, "drumKit", kitInfo);
+            setKey(result, "drumMap", "kit");
+        } else {
+            setKey(result, "drumMap", getKey(recipe, "drumMap", "gm"));
+        }
+    }
+
     setKey(result, "band", context.toVar());
     return result;
 }

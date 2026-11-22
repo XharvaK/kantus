@@ -2,6 +2,7 @@
 
 #include "engine/ChordController.h"
 #include "engine/ComposeEngine.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
 #include "engine/MarkerController.h"
 
@@ -147,7 +148,12 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
 
         const auto player = playerNodeOf (*midi);
         const bool drummerClip = player.getProperty ("type").toString() == "drummer";
-        const auto map = DrumMap::byId (player.getProperty ("drumMap", "gm").toString());
+        // A Drummer on a drum machine kit wrote the kit's pad notes, so read its hits with the kit's map.
+        const auto* kit = drummerClip && midi->getTrack() != nullptr
+                              ? DrumMachineKitController::findKitForTrack (*midi->getTrack())
+                              : nullptr;
+        const auto map = kit != nullptr ? DrumMachineKitController::buildKitDrumMap (*kit)
+                                        : DrumMap::byId (player.getProperty ("drumMap", "gm").toString());
         const double contentStart = midi->getContentStartBeat().inBeats();
 
         // A plain MIDI clip counts as drums when most notes sit on GM drum keys on channel 10.

@@ -19,6 +19,7 @@
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
@@ -5087,6 +5088,38 @@ CommandResult handleChordList(CommandService& service, const juce::var&)
 // Session Player commands.
 //==============================================================================
 
+/** The track a player of this type writes to for a trackId. A drum machine kit folder or pad
+    resolves to the kit's conductor for the Drummer (onKit set); other ids must name a MIDI track.
+    On failure returns nullptr with a ready result in `failure`. */
+te::AudioTrack* resolvePlayerTrack(te::Edit& edit, const juce::String& trackId, const juce::String& type,
+                                   bool& onKit, CommandResult& failure)
+{
+    onKit = false;
+    const auto id = te::EditItemID::fromString(trackId);
+    auto* selected = id.isValid() ? te::findTrackForID(edit, id) : nullptr;
+
+    if (selected == nullptr) {
+        failure = rejectedResult("rejected.not_found", "No track with that id.");
+        return nullptr;
+    }
+
+    onKit = DrumMachineKitController::findKitForTrack(*selected) != nullptr;
+    juce::String error;
+    auto* target = PlayerController::resolveTargetTrack(*selected, type, &error);
+
+    if (target == nullptr) {
+        failure = badArgsResult(error, "trackId");
+        return nullptr;
+    }
+
+    if (! onKit && ! ProjectController::isMidiTrack(*target)) {
+        failure = badArgsResult("the track is not a MIDI track", "trackId");
+        return nullptr;
+    }
+
+    return target;
+}
+
 CommandResult handlePlayerInsert(CommandService& service, const juce::var& args,
                                  const juce::String& fixedType, const char* op)
 {
@@ -5111,19 +5144,20 @@ CommandResult handlePlayerInsert(CommandService& service, const juce::var& args,
         return badArgsResult(problem, "params");
 
     te::AudioTrack* track = nullptr;
+    bool onKit = false;
 
     if (hasArg(args, "trackId")) {
-        track = findTrackById(edit, argValue(args, "trackId").toString());
+        CommandResult failure;
+        track = resolvePlayerTrack(edit, argValue(args, "trackId").toString(), type, onKit, failure);
 
         if (track == nullptr)
-            return rejectedResult("rejected.not_found", "No track with that id.");
-
-        if (! ProjectController::isMidiTrack(*track))
-            return badArgsResult("the track is not a MIDI track", "trackId");
+            return failure;
     }
 
-    const auto instrument = hasArg(args, "instrument") ? argValue(args, "instrument").toString()
-                                                       : juce::String(track == nullptr ? "auto" : "keep");
+    // A kit's pads make the sound, so its conductor never gets an instrument of its own.
+    const auto instrument = onKit ? juce::String("keep")
+                            : hasArg(args, "instrument") ? argValue(args, "instrument").toString()
+                                                         : juce::String(track == nullptr ? "auto" : "keep");
 
     const auto before = playerHashes(edit);
     const bool ownTransaction = ! undo::isBatchActive();
@@ -5178,19 +5212,19 @@ CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::v
         return rejectedResult("rejected.no_op", "The project has no arrangement markers.");
 
     te::AudioTrack* track = nullptr;
+    bool onKit = false;
 
     if (hasArg(args, "trackId")) {
-        track = findTrackById(edit, argValue(args, "trackId").toString());
+        CommandResult failure;
+        track = resolvePlayerTrack(edit, argValue(args, "trackId").toString(), type, onKit, failure);
 
         if (track == nullptr)
-            return rejectedResult("rejected.not_found", "No track with that id.");
-
-        if (! ProjectController::isMidiTrack(*track))
-            return badArgsResult("the track is not a MIDI track", "trackId");
+            return failure;
     }
 
-    const auto instrument = hasArg(args, "instrument") ? argValue(args, "instrument").toString()
-                                                       : juce::String(track == nullptr ? "auto" : "keep");
+    const auto instrument = onKit ? juce::String("keep")
+                            : hasArg(args, "instrument") ? argValue(args, "instrument").toString()
+                                                         : juce::String(track == nullptr ? "auto" : "keep");
 
     const auto before = playerHashes(edit);
     const bool ownTransaction = ! undo::isBatchActive();
@@ -5265,10 +5299,18 @@ CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::v
 CommandResult handlePlayerInsertDrummer(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
-    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+    const auto selectedId = te::EditItemID::fromString(argValue(args, "trackId").toString());
+    auto* selected = selectedId.isValid() ? te::findTrackForID(edit, selectedId) : nullptr;
+
+    if (selected == nullptr)
+        return rejectedResult("rejected.not_found", "No track with that id.");
+
+    // Any audio track takes a Drummer here, as it always did; a kit folder or pad means its conductor.
+    juce::String targetError;
+    auto* track = PlayerController::resolveTargetTrack(*selected, "drummer", &targetError);
 
     if (track == nullptr)
-        return rejectedResult("rejected.not_found", "No track with that id.");
+        return badArgsResult(targetError, "trackId");
 
     double beat = 0.0;
     juce::String positionError;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/BandContext.h"
+#include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
 
 #include <juce_core/juce_core.h>
@@ -91,7 +92,21 @@ public:
         bool beginTransaction = true;
     };
 
-    /** Creates a region on a MIDI track and fills it. Unknown keys fail before anything changes. */
+    /** The track a player of this type writes to when `selected` is chosen. A drum machine kit
+        folder or any of its pads resolves to the kit's conductor for the Drummer; Bass and Keys
+        refuse a kit. Any other audio track resolves to itself. nullptr (with error) otherwise. */
+    static te::AudioTrack* resolveTargetTrack(te::Track& selected, const juce::String& type,
+                                              juce::String* error = nullptr);
+
+    /** The drum machine kit a region plays, or nullptr when its track is not inside a kit. */
+    static te::FolderTrack* drumKitFor(const te::MidiClip& clip);
+
+    /** The map a Drummer region writes with: its kit's pads when it sits on a kit conductor,
+        otherwise the recipe's drumMap. */
+    static DrumMap drumMapFor(const te::MidiClip& clip);
+
+    /** Creates a region on a MIDI track and fills it. A Drummer on a drum kit folder or pad goes to
+        the kit's conductor. Unknown keys fail before anything changes. */
     static te::MidiClip* insertRegion(te::AudioTrack& track, const InsertOptions& options,
                                       juce::String* error = nullptr);
 

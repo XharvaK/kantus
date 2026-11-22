@@ -3,6 +3,7 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/BassGenerator.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
 #include "engine/KeysGenerator.h"
 #include "engine/PlayerController.h"
@@ -668,12 +669,20 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
             if (! ordered.contains(type))
                 return fail("trackIds." + p.name.toString() + " names a player that is not in players");
 
-            auto* track = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, te::EditItemID::fromString(p.value.toString())));
+            auto* selected = te::findTrackForID(edit, te::EditItemID::fromString(p.value.toString()));
 
-            if (track == nullptr)
+            if (selected == nullptr)
                 return fail("trackIds." + p.name.toString() + " names no track");
 
-            if (! ProjectController::isMidiTrack(*track))
+            // A drum machine kit folder or pad takes the Drummer on its conductor.
+            const bool onKit = DrumMachineKitController::findKitForTrack(*selected) != nullptr;
+            juce::String targetError;
+            auto* track = PlayerController::resolveTargetTrack(*selected, type, &targetError);
+
+            if (track == nullptr)
+                return fail("trackIds." + p.name.toString() + ": " + targetError);
+
+            if (! onKit && ! ProjectController::isMidiTrack(*track))
                 return fail("trackIds." + p.name.toString() + " is not a MIDI track");
 
             tracks[type] = track;

@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
 #include "engine/SessionPlayerPatch.h"
 
@@ -465,6 +466,84 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         check("Players_ListStylesAndGenres", countsOk && paramsOk && genresOk);
+    }
+
+    // 14. A Drummer on a drum machine kit writes to the kit's conductor with the kit's pad notes,
+    //     a pad selects the same conductor, Bass refuses the kit, and a Bass follows the kit's kicks.
+    {
+        // Pad notes off the GM keys, so a note on any other key means the kit map was not used.
+        const std::vector<KitPad> pads {
+            KitPad { 48, "Kick", 0, DrumPiece::kick },
+            KitPad { 50, "Snare", 0, DrumPiece::snare },
+            KitPad { 52, "Closed Hat", 1, DrumPiece::hatClosed },
+            KitPad { 53, "Open Hat", 1, DrumPiece::hatOpen },
+        };
+        auto* kit = DrumMachineKitController::createKit(edit, "Players Kit", pads);
+        auto* conductor = kit != nullptr ? DrumMachineKitController::findConductor(*kit) : nullptr;
+        const auto padTracks = kit != nullptr ? DrumMachineKitController::findPadTracks(*kit)
+                                              : std::vector<te::AudioTrack*> {};
+        const auto kitId = kit != nullptr ? kit->itemID.toString() : juce::String();
+        const auto conductorId = conductor != nullptr ? conductor->itemID.toString() : juce::String();
+
+        auto drummerArgs = [](const juce::String& trackId, int bar) {
+            return objectOf({ { "type", "drummer" }, { "trackId", trackId }, { "bar", bar }, { "bars", 2 },
+                              { "params", objectOf({ { "style", "rock" }, { "engine", "rules" }, { "seed", 7 } }) } });
+        };
+
+        const auto onFolder = service.execute("player.insert", drummerArgs(kitId, 341));
+        const auto folderClipId = vget(onFolder.readback, "clipId").toString();
+        bool notesOnPads = false;
+
+        if (auto* clip = midiClipById(edit, folderClipId)) {
+            notesOnPads = clip->getSequence().getNumNotes() > 0;
+            for (auto* note : clip->getSequence().getNotes()) {
+                const int pitch = note->getNoteNumber();
+                notesOnPads = notesOnPads && (pitch == 48 || pitch == 50 || pitch == 52 || pitch == 53);
+            }
+        }
+
+        const auto digest = vget(onFolder.readback, "digest");
+        bool conductorSilent = conductor != nullptr;
+        if (conductor != nullptr)
+            for (auto* plugin : conductor->pluginList)
+                conductorSilent = conductorSilent && ! plugin->isSynth();
+
+        check("Players_DrummerOnKitWritesPadNotesToConductor",
+              kit != nullptr && onFolder.status == "applied_verified"
+                  && vget(onFolder.readback, "trackId").toString() == conductorId
+                  && notesOnPads && conductorSilent
+                  && vget(digest, "drumMap").toString() == "kit"
+                  && vget(vget(digest, "drumKit"), "folderTrackId").toString() == kitId);
+
+        const auto onPad = padTracks.empty()
+                               ? CommandResult {}
+                               : service.execute("player.insert", drummerArgs(padTracks.front()->itemID.toString(), 345));
+        const auto bassOnKit = service.execute("player.insert",
+                                               objectOf({ { "type", "bass" }, { "trackId", kitId }, { "bar", 345 },
+                                                          { "bars", 2 }, { "instrument", "keep" } }));
+        check("Players_KitPadTargetsConductorAndBassRefusesKit",
+              onPad.status == "applied_verified" && vget(onPad.readback, "trackId").toString() == conductorId
+                  && bassOnKit.status.startsWith("rejected"));
+
+        // The follow reads the kit's hits through the kit map, so the bass still locks to the kicks.
+        const auto bassTrack = createMidiTrack(service, "Players Bass Kit");
+        const auto bass = insertPlayerRegion(service, "bass", bassTrack, 341, 2,
+                                             objectOf({ { "seed", 7 }, { "followTrackId", conductorId } }));
+        const auto bassDigest = vget(bass, "digest");
+        check("Players_BassFollowsDrumKitConductor",
+              vget(bassDigest, "followTrackId").toString() == conductorId
+                  && numberOf(vget(bassDigest, "followAlignment")) >= 0.5);
+
+        // Leave no kit behind for the suites that follow.
+        if (auto* bassTrackPtr = trackById(edit, bassTrack))
+            edit.deleteTrack(bassTrackPtr);
+        if (kit != nullptr) {
+            for (auto* pad : DrumMachineKitController::findPadTracks(*kit))
+                edit.deleteTrack(pad);
+            if (auto* kitConductor = DrumMachineKitController::findConductor(*kit))
+                edit.deleteTrack(kitConductor);
+            edit.deleteTrack(kit);
+        }
     }
 
     edit.getUndoManager().clearUndoHistory();
