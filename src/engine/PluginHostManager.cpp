@@ -733,4 +733,10 @@ void PluginHostManager::restoreLowLatencyBypassedPlugins(te::Edit& edit)
     llmBypassedPlugins.clear();
 }
 
+std::vector<PresetEntry> PluginHostManager::scanVst3PresetFolder(const juce::File& pluginPresetFolder)
+{
+    juce::ignoreUnused(pluginPresetFolder);
+    return {};
+}
+
 } // namespace kantus

@@ -31,6 +31,7 @@
 #include "tests/Phase4SelfTests.h"
 #include "tests/Phase5SelfTests.h"
 #include "tests/Phase6SelfTests.h"
+#include "tests/Phase65SelfTests.h"
 #include "tests/RtSafetySelfTests.h"
 #include "tests/AuditFixSelfTests.h"
 #include "tests/AuditLoopbackSelfTests.h"
@@ -1024,6 +1025,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 35. Code audit: low findings
     kantus::tests::runAuditLowSelfTests(session, check);
+
+    // 36. Phase 6.5A: plugin presets
+    kantus::tests::runPhase65SelfTests(session, check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
