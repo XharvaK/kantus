@@ -46,9 +46,12 @@ void sealOpenTransaction(te::Edit& edit)
         undoManager.beginNewTransaction(undoManager.getCurrentTransactionName());
 
         // The history position signature tells transactions apart by their millisecond time.
-        // Keep the sealed transaction and the next one apart, so an action right after a save
-        // is never mistaken for the saved position.
-        juce::Thread::sleep(1);
+        // Wait until the clock actually moves, so an action right after a save always gets a
+        // different stamp from the saved transaction, even on a coarse system clock.
+        const auto sealedAt = juce::Time::getCurrentTime();
+
+        while (juce::Time::getCurrentTime() == sealedAt)
+            juce::Thread::sleep(1);
     }
 }
 
