@@ -732,6 +732,15 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     };
 
     kantus::AudioSession session(false);
+
+    // Suites that speak MCP leave a CommandService bound to this session in the MCP
+    // state map; drop it before the session dies, or the map's exit-time destructor
+    // unregisters background work from a destroyed session.
+    struct McpStateReset {
+        kantus::AudioSession& target;
+        ~McpStateReset() { kantus::resetMcpProtocolState(target); }
+    } mcpStateReset{ session };
+
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();
     auto& host = session.getPluginHostManager();
@@ -1373,6 +1382,12 @@ public:
 
         loopbackServer.reset();
         mainWindow.reset();
+
+        // Agents served over loopback leave a CommandService bound to this session in
+        // the MCP state map; drop it while the session is still alive.
+        if (session != nullptr)
+            kantus::resetMcpProtocolState(*session);
+
         session.reset();
     }
 

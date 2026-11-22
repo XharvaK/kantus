@@ -14,13 +14,12 @@ set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 # batch.apply is atomic only while every engine change joins the batch's one undo
 # transaction. A direct beginNewTransaction() call ends that transaction early, so refuse
-# to configure when an engine source has one. PlayerController.cpp is skipped for now;
-# the Session Players work converts it, then this exception goes.
+# to configure when an engine source has one.
 file(GLOB KANTUS_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/*.cpp")
 set(KANTUS_UNDO_GUARD_OFFENDERS "")
 foreach(KANTUS_ENGINE_SOURCE IN LISTS KANTUS_ENGINE_SOURCES)
     get_filename_component(KANTUS_ENGINE_NAME "${KANTUS_ENGINE_SOURCE}" NAME)
-    if(KANTUS_ENGINE_NAME STREQUAL "UndoScope.cpp" OR KANTUS_ENGINE_NAME STREQUAL "PlayerController.cpp")
+    if(KANTUS_ENGINE_NAME STREQUAL "UndoScope.cpp")
         continue()
     endif()
     file(READ "${KANTUS_ENGINE_SOURCE}" KANTUS_ENGINE_TEXT)
