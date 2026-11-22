@@ -196,6 +196,7 @@ public:
                 // File work only, so it is safe on this thread. The event tells Claude what changed.
                 const auto root = owner.activeCapabilityRoot();
                 CapabilityExporter::exportVst3(root, capabilities, diff.removed);
+                CapabilityExporter::exportContent(root);
                 CapabilityExporter::rebuildIndex(root, capabilities);
                 CapabilityExporter::publishDiff(diff);
             }
@@ -698,7 +699,8 @@ void PluginHostManager::stopDeferredCapabilityWork()
 void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
 {
     // The export builds and destroys a temporary Edit. A render pumps the message loop while it runs,
-    // so this callback can arrive inside that render; it then waits until no Edit is rendering.
+    // so this callback can arrive inside that render; it then waits until no Edit is rendering and no
+    // scan is writing the capability cache.
     constexpr int retryDelayMs = 2000;
     constexpr int maxAttempts = 150;
 
@@ -711,13 +713,18 @@ void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
         for (auto* edit : engine.getActiveEdits().getEdits())
             rendering = rendering || (edit != nullptr && edit->isRendering());
 
-        if (rendering) {
+        if (rendering || scanning.load(std::memory_order_acquire)) {
             if (attempt + 1 < maxAttempts)
                 scheduleBuiltInCapabilityDocs(attempt + 1);
             return;
         }
 
-        CapabilityExporter::exportBuiltIns(engine, activeCapabilityRoot());
+        // The index lists the BuiltIn folder, so it is rebuilt once the built-in files exist.
+        const auto root = activeCapabilityRoot();
+        CapabilityExporter::exportBuiltIns(engine, root);
+        CapabilityExporter::exportContent(root);
+        CapabilityExporter::rebuildIndex(root, CapabilityExporter::flatten(
+                                                   CapabilityExporter::loadCache(activeCapabilityCacheFile())));
     });
 }
 

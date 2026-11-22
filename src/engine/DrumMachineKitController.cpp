@@ -90,10 +90,11 @@ te::FolderTrack* DrumMachineKitController::createKit(te::Edit& edit, const juce:
         track->state.setProperty(kPadNoteProp, pad.note, &um);
         track->state.setProperty(kChokeGroupProp, pad.chokeGroup, &um);
         track->state.setProperty(kPadPieceProp, static_cast<int>(pad.piece), &um);
-        // The pad source goes first. It writes this pad's notes and choke triggers for the sampler after it.
+        // The pad source goes first and writes this pad's notes and choke triggers for the sampler after it.
+        // Both sit before the track's own volume and meter plugins, so the pad fader acts on the pad's audio.
         const auto source = KitPadSourcePlugin::create(conductor->itemID, pad.note, chokePartnersOf(pads, pad));
-        track->pluginList.insertPlugin(source, -1);
-        track->pluginList.insertPlugin(QuickSamplerPlugin::create(), -1);
+        track->pluginList.insertPlugin(source, 0);
+        track->pluginList.insertPlugin(QuickSamplerPlugin::create(), 1);
 
         preceding = track.get();
     }
