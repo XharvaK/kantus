@@ -67,7 +67,7 @@ constexpr float kRadiusSm = norma::core::radius::sm;
 constexpr float kBorderW = norma::core::border::width;
 constexpr float kFocusW = norma::core::focus::width;
 
-constexpr float kHeaderColW = kSpace48 * 5.0f + kSpace4;
+constexpr float kHeaderColW = kSpace48 * 6.0f + kSpace8;
 // Minimum hit target (Norma: 24 px). Drawn sizes stay smaller where the design calls for them.
 constexpr float kHitTargetMin = kSpace24;
 constexpr float kCycleStripH = kSpace20;                   // 20 px upper Cycle strip (smallest token that clears 20 px)
@@ -3904,8 +3904,14 @@ void ArrangeTimelineComponent::resized()
     toolbarInner.removeFromRight(gap4);
     snapBtn.setBounds(toolbarInner.removeFromRight(px(kSnapBtnW)).withSizeKeepingCentre(px(kSnapBtnW), ctrlSm));
     toolbarInner.removeFromRight(gap4);
-    dragModeBtn.setBounds(toolbarInner.removeFromRight(px(kSpace32 + kSpace4))
-                              .withSizeKeepingCentre(px(kSpace32 + kSpace4), ctrlSm));
+
+    // The drag mode button fits its longest label ("Crossfade") and never drops below 72 px.
+    const int dragModeTextW = static_cast<int>(std::ceil(
+                                  text_fit::widthOf(laf.makeFont(norma::core::text::label), "Crossfade")))
+                              + px(kSpace6) * 2;
+    const int dragModeW = std::max(px(kSpace48 + kSpace24), dragModeTextW);
+    dragModeBtn.setBounds(toolbarInner.removeFromRight(dragModeW)
+                              .withSizeKeepingCentre(dragModeW, ctrlSm));
     toolbarInner.removeFromRight(gap4);
     catchBtn.setBounds(toolbarInner.removeFromRight(px(kSpace24))
                            .withSizeKeepingCentre(px(kSpace24), ctrlSm));

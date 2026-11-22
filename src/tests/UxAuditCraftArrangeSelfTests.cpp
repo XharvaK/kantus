@@ -38,6 +38,36 @@ bool atLeast(juce::Rectangle<int> rect, int minimum) noexcept
     return rect.getWidth() >= minimum && rect.getHeight() >= minimum;
 }
 
+juce::TextButton* findTextButton(juce::Component& root, const juce::String& text)
+{
+    for (auto* child : root.getChildren()) {
+        if (auto* button = dynamic_cast<juce::TextButton*>(child)) {
+            if (button->getButtonText() == text)
+                return button;
+        }
+
+        if (auto* nested = findTextButton(*child, text))
+            return nested;
+    }
+
+    return nullptr;
+}
+
+juce::Button* findButtonWithTooltipPrefix(juce::Component& root, const juce::String& prefix)
+{
+    for (auto* child : root.getChildren()) {
+        if (auto* button = dynamic_cast<juce::Button*>(child)) {
+            if (button->getTooltip().startsWith(prefix))
+                return button;
+        }
+
+        if (auto* nested = findButtonWithTooltipPrefix(*child, prefix))
+            return nested;
+    }
+
+    return nullptr;
+}
+
 } // namespace
 
 int runUxAuditCraftArrangeSelfTests(AudioSession& session,
@@ -142,6 +172,37 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("UX audit craft arrange: zoom in changes the zoom", changed);
         record("UX audit craft arrange: zoom out after zoom in restores the original zoom",
                changed && std::abs(restored - original) < 1.0e-6);
+    }
+
+    // 6. Audit32 7.3: the drag mode button fits its longest label and Catch is icon only.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        NormaLookAndFeel laf;
+        fixture.getController().setDragModePolicy(DragModePolicy::xFade);
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+
+        const auto labelFont = laf.makeFont(norma::core::text::label);
+        const int minDragW = static_cast<int>(std::lround(norma::core::space::s48
+                                                          + norma::core::space::s24));
+        auto* dragButton = findTextButton(view, "Crossfade");
+        const bool dragFits = dragButton != nullptr
+                              && dragButton->getWidth() >= minDragW
+                              && text_fit::widthOf(labelFont, "Crossfade")
+                                     <= static_cast<float>(dragButton->getWidth())
+                                            - 2.0f * std::round(norma::core::space::s6);
+        record("Audit32 7.3 drag mode button fits Crossfade at 72 px or more", dragFits);
+
+        auto* catchButton = findButtonWithTooltipPrefix(view, "Catch Playhead");
+        auto* catchIcon = catchButton != nullptr ? dynamic_cast<VectorIconButton*>(catchButton) : nullptr;
+        const bool catchOk = catchIcon != nullptr
+                             && catchIcon->getIcon() == KantusIcon::play
+                             && catchIcon->getButtonText() == "Catch Playhead"
+                             && catchIcon->getName() == "Catch Playhead"
+                             && catchIcon->getWidth() >= static_cast<int>(norma::core::space::s24)
+                             && catchIcon->getTooltip().startsWith("Catch Playhead");
+        record("Audit32 7.3 catch is an icon-only toggle named Catch Playhead", catchOk);
     }
 
     return failures;

@@ -83,8 +83,9 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
         auto view = makeView(edit, controller, laf);
         check("UX audit labels arrange: automation button is named Automation",
               view->getAutomationButtonNameForTest() == "Automation");
-        check("UX audit labels arrange: catch button reads Catch, not C",
-              view->getCatchButtonLabelForTest() == "Catch");
+        check("UX audit labels arrange: catch button is the icon-only Catch Playhead toggle",
+              view->getCatchButtonLabelForTest() == "Catch Playhead"
+                  && view->getCatchButtonTooltipForTest().startsWith("Catch Playhead"));
 
         const std::vector<std::pair<DragModePolicy, juce::String>> policies {
             { DragModePolicy::overlap, "Overlap" },

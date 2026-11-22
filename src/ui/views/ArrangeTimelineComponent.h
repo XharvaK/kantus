@@ -686,7 +686,7 @@ private:
     VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     juce::TextButton snapBtn { "Beat" };
     juce::TextButton dragModeBtn { "Overlap" };
-    juce::TextButton catchBtn { "Catch" };
+    VectorIconButton catchBtn { "Catch Playhead", KantusIcon::play, laf };
     ShortcutTextProvider shortcutTextProvider;
     std::unique_ptr<VectorIconButton> primaryToolBtn;
     std::unique_ptr<VectorIconButton> secondaryToolBtn;

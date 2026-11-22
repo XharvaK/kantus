@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/TextFit.h"
 #include "ui/views/PianoRollComponent.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -28,6 +29,36 @@ int undoSteps(te::Edit& edit)
     auto& undoManager = edit.getUndoManager();
     undoManager.dispatchPendingMessages();
     return undoManager.getUndoDescriptions().size();
+}
+
+juce::TextButton* findTextButton(juce::Component& root, const juce::String& text)
+{
+    for (auto* child : root.getChildren()) {
+        if (auto* button = dynamic_cast<juce::TextButton*>(child)) {
+            if (button->getButtonText() == text)
+                return button;
+        }
+
+        if (auto* nested = findTextButton(*child, text))
+            return nested;
+    }
+
+    return nullptr;
+}
+
+juce::Slider* findSliderWithTooltip(juce::Component& root, const juce::String& prefix)
+{
+    for (auto* child : root.getChildren()) {
+        if (auto* slider = dynamic_cast<juce::Slider*>(child)) {
+            if (slider->getTooltip().startsWith(prefix))
+                return slider;
+        }
+
+        if (auto* nested = findSliderWithTooltip(*child, prefix))
+            return nested;
+    }
+
+    return nullptr;
 }
 
 // A track with one MIDI clip holding three notes, and a piano roll showing it.
@@ -360,6 +391,33 @@ int runUxAuditParityPianoSelfTests(AudioSession& session,
             fx.edit->getUndoManager().undo();
             check("UX audit parity piano: Undo removes a drawn note",
                   fx.clip->getSequence().getNotes().size() == notesBefore);
+        }
+    }
+
+    // Audit32 7.3: the compact piano roll toolbar keeps Quantize readable and shrinks swing first.
+    {
+        PianoFixture fx(session);
+        if (!fx.isReady()) {
+            check("Audit32 7.3 piano roll compact Quantize keeps 48 px and fits its label", false);
+        } else {
+            auto& roll = *fx.pianoRoll;
+            roll.setSize(640, 520);
+            roll.resized();
+
+            auto* quantize = findTextButton(roll, "Quantize");
+            auto* swing = findSliderWithTooltip(roll, "Quantize swing amount");
+            const auto labelFont = fx.look.makeFont(norma::core::text::label);
+            const bool quantizeFits = quantize != nullptr
+                                      && quantize->getWidth() >= static_cast<int>(norma::core::space::s48)
+                                      && text_fit::widthOf(labelFont, "Quantize")
+                                             <= static_cast<float>(quantize->getWidth())
+                                                    - 2.0f * std::round(norma::core::space::s6);
+            const bool swingShrinksFirst = swing != nullptr
+                                           && swing->getWidth() >= static_cast<int>(norma::core::space::s24)
+                                           && swing->getWidth() <= static_cast<int>(norma::core::space::s48
+                                                                                    + norma::core::space::s12);
+            check("Audit32 7.3 piano roll compact Quantize keeps 48 px and fits its label",
+                  quantizeFits && swingShrinksFirst);
         }
     }
 

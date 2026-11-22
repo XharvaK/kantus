@@ -1434,9 +1434,29 @@ void PianoRollComponent::resized()
     tb.removeFromRight(gapGroup);
 
     const int swingReadoutW = px(norma::core::space::s32);
+    const int swingLabelW = compactToolbar
+                                ? 0
+                                : gapTight + px(norma::core::space::s32 + norma::core::space::s8);
+    const int quantizeTextW = static_cast<int>(std::ceil(
+                                  juce::GlyphArrangement::getStringWidth(laf.makeFont(norma::core::text::label),
+                                                                         "Quantize")))
+                              + px(norma::core::space::s6) * 2;
+    const int quantBtnW = std::max(compactToolbar ? px(norma::core::space::s48)
+                                                  : px(norma::core::space::s48 + norma::core::space::s16),
+                                   quantizeTextW);
+    const int gridComboW = px(norma::core::space::s48 + norma::core::space::s12);
+    const int gridLabelW = compactToolbar
+                               ? 0
+                               : gapTight + px(norma::core::space::s24 + norma::core::space::s4);
+    const int swingSliderReserve = swingLabelW + gapGroup + quantBtnW + gapTight + gridComboW
+                                   + gridLabelW + gapGroup;
+    const int swingSliderAvailable = tb.getWidth() - swingReadoutW - gapTight - swingSliderReserve;
+    const int swingSliderW = std::clamp(swingSliderAvailable,
+                                        px(norma::core::space::s24),
+                                        px(norma::core::space::s48 + norma::core::space::s12));
+
     swingReadoutBounds = tb.removeFromRight(swingReadoutW);
     tb.removeFromRight(gapTight);
-    const int swingSliderW = px(norma::core::space::s48 + norma::core::space::s12);
     swingSlider.setBounds(tb.removeFromRight(swingSliderW));
     if (!compactToolbar) {
         tb.removeFromRight(gapTight);
@@ -1446,10 +1466,8 @@ void PianoRollComponent::resized()
     }
     tb.removeFromRight(gapGroup);
 
-    const int quantBtnW = compactToolbar ? px(norma::core::space::s32) : px(norma::core::space::s48 + norma::core::space::s16);
     quantizeBtn.setBounds(tb.removeFromRight(quantBtnW));
     tb.removeFromRight(gapTight);
-    const int gridComboW = px(norma::core::space::s48 + norma::core::space::s12);
     gridCombo.setBounds(tb.removeFromRight(gridComboW));
     if (!compactToolbar) {
         tb.removeFromRight(gapTight);
