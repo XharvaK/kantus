@@ -138,13 +138,17 @@ int runUxAuditMixerSelfTests(AudioSession& session,
         if (ok) {
             ChannelStripComponent strip(edit, host, pc, laf, false);
             strip.setTrack(track);
+            // A headless run must not open a modal alert; the notice callback takes the message.
+            juce::String notice;
+            strip.onNotice = [&notice](const juce::String& message) { notice = message; };
 
             const auto undoBefore = edit.getUndoManager().getUndoDescription();
             const int pluginsBefore = track->pluginList.size();
             strip.insertQuickAddFxForTest("zz no such effect qq");
             const auto undoAfter = edit.getUndoManager().getUndoDescription();
 
-            ok = (undoBefore == undoAfter) && (track->pluginList.size() == pluginsBefore);
+            ok = (undoBefore == undoAfter) && (track->pluginList.size() == pluginsBefore)
+                 && notice.contains("No effect matches");
         }
         report("UX audit mixer: quick add with no match leaves undo description unchanged", ok);
     }

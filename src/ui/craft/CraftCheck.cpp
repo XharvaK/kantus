@@ -265,7 +265,7 @@ private:
     void checkTextFit(juce::Component& c)
     {
         juce::String text;
-        juce::Font font;
+        juce::Font font { juce::FontOptions() };
         double available = 0.0;
 
         if (auto* label = dynamic_cast<juce::Label*>(&c)) {
@@ -305,7 +305,7 @@ private:
     void checkContrast(juce::Component& c)
     {
         juce::Colour foreground;
-        juce::Font font;
+        juce::Font font { juce::FontOptions() };
 
         if (auto* label = dynamic_cast<juce::Label*>(&c)) {
             if (label->getText().isEmpty())
