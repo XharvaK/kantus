@@ -42,20 +42,36 @@ void sealOpenTransaction(te::Edit& edit)
 {
     auto& undoManager = edit.getUndoManager();
 
-    if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0)
+    if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0) {
         undoManager.beginNewTransaction(undoManager.getCurrentTransactionName());
+
+        // The history position signature tells transactions apart by their millisecond time.
+        // Keep the sealed transaction and the next one apart, so an action right after a save
+        // is never mistaken for the saved position.
+        juce::Thread::sleep(1);
+    }
 }
 
 juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager)
 {
     if (! undoManager.canUndo())
-        return "0||0";
+        return {};
 
     // The time stamp is taken when the transaction's first action ran, so it tells apart
-    // two transactions that share a label and depth, while redo keeps the same stamp.
-    return juce::String(undoManager.getUndoDescriptions().size()) + "|"
-           + undoManager.getUndoDescription() + "|"
-           + juce::String(undoManager.getTimeOfUndoTransaction().toMilliseconds());
+    // two transactions that share a label, while redo keeps the same stamp. The depth is
+    // deliberately absent: at the history cap, trimming the oldest step changes the depth
+    // without moving the position. The recent labels cover two transactions made inside
+    // the same millisecond, and the cap trims from the old end, so a suffix stays stable.
+    const auto descriptions = undoManager.getUndoDescriptions();
+    const int tailLength = juce::jmin(4, descriptions.size());
+    juce::String tail;
+
+    for (int i = descriptions.size() - tailLength; i < descriptions.size(); ++i)
+        tail << descriptions[i] << "\n";
+
+    return undoManager.getUndoDescription() + "|"
+           + juce::String(undoManager.getTimeOfUndoTransaction().toMilliseconds())
+           + "|" + tail;
 }
 
 } // namespace undo

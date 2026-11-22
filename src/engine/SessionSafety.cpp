@@ -208,10 +208,10 @@ juce::String SessionSafety::makeChangeSignature() const
         return {};
 
     // The undo history is the document state model: every named transaction is one
-    // user action. The signature identifies the position in that history (depth,
-    // label and creation time of the transaction Undo would revert), so undoing back
-    // to the save point restores it and any new transaction changes it, even when the
-    // new transaction carries the same label as an earlier one.
+    // user action. The signature identifies the position in that history (label and
+    // creation time of the transaction Undo would revert), so undoing back to the save
+    // point restores it and any new transaction changes it, even when the new
+    // transaction carries the same label as an earlier one and at the history cap.
     return undo::makeHistoryPositionSignature(edit->getUndoManager());
 }
 

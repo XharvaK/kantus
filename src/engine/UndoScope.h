@@ -45,9 +45,11 @@ void beginBatchTransaction(tracktion::engine::Edit& edit, const juce::String& la
     starts a new undo step. Keeps a batch's transaction intact. */
 void sealOpenTransaction(tracktion::engine::Edit& edit);
 
-/** Identifies the current position in an undo history: depth, label and creation time of the
-    transaction that Undo would revert. Two different positions with the same labels differ in
-    time or depth, unlike a joined label list. */
+/** Identifies the current position in an undo history by the label and creation time of the
+    transaction that Undo would revert, plus the recent history labels. Two different positions
+    with the same labels differ in time, unlike a joined label list; the recent labels keep
+    positions apart inside one millisecond; and the history cap moving a step does not change it.
+    An empty history gives an empty signature. */
 juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager);
 
 } // namespace kantus::undo

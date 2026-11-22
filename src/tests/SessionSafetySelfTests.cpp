@@ -5,6 +5,7 @@
 #include "engine/SessionStateSerializer.h"
 
 #include <cmath>
+#include <vector>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -323,6 +324,31 @@ void runSessionSafetySelfTests(AudioSession& session,
               probe != nullptr && cleanAtStart && dirtyAfterEdit && undoOk && cleanAfterUndo
                   && cleanTitle == "Kantus - Untitled"
                   && dirtyTitle == "Kantus - Untitled *");
+    }
+
+    // Audit32 2.3: saving at the cap, one edit and one undo must be clean again. The cap trims
+    // the oldest step on the edit, which used to leave the signature at a different depth.
+    {
+        um.clearUndoHistory();
+        safety.setUndoHistoryDepth(100);
+        std::vector<te::AudioTrack*> capTracks;
+
+        for (int i = 0; i < 100; ++i)
+            capTracks.push_back(controller.addAudioTrack("Cap Save " + juce::String(i)));
+
+        safety.markClean();
+        auto* extra = controller.addAudioTrack("Cap Save Extra");
+        const bool dirty = safety.isDirty();
+        const bool undone = controller.undo();
+
+        check("Audit32 2.3 save at the cap, one edit and one undo is clean",
+              capTracks.size() == 100 && extra != nullptr && dirty && undone && !safety.isDirty());
+
+        for (auto* track : capTracks)
+            if (track != nullptr && te::getAllTracks(edit).contains(track))
+                controller.deleteTrack(*track);
+
+        um.clearUndoHistory();
     }
 
     //==============================================================================

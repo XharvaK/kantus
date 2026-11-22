@@ -2,8 +2,10 @@
 
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
+#include "engine/CommentStore.h"
 #include "engine/CommandService.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionSafety.h"
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 
@@ -509,6 +511,47 @@ void runAuditBatchSelfTests(AudioSession& session, const CheckFn& check)
             verdict.reason = "status " + result.status + ", " + result.errorMessage;
 
         check(checkName("Audit H3 batch rejects history ops up front", verdict), verdict.ok);
+    }
+
+    // Audit32 2.3: at the history cap, a clean rollback is not reported as a partial rollback.
+    // The cap trims the oldest step, which used to change the depth in the signature.
+    {
+        auto& undoManager = edit.getUndoManager();
+        session.getSessionSafety().setUndoHistoryDepth(100);
+        undoManager.clearUndoHistory();
+
+        std::vector<juce::String> capTrackIds;
+
+        for (int i = 0; i < 100; ++i)
+        {
+            const auto id = createMidiTrack(service, uniqueName("Audit32 Cap " + juce::String(i)));
+            capTrackIds.push_back(id);
+            createdTrackIds.push_back(id);
+        }
+
+        const bool atCap = undoDepthOf(edit) == 100;
+
+        auto createArgs = makeObject();
+        setProp(createArgs, "name", uniqueName("Audit32 Cap Batch"));
+        setProp(createArgs, "kind", "midi");
+
+        const auto batch = makeBatch("Audit32 cap rollback",
+                                     makeOps({ makeOp("track.create", createArgs),
+                                               makeOp("track.rename", missingTrackRename()) }));
+        const auto result = service.execute("batch.apply", batch);
+
+        Verdict verdict;
+        verdict.ok = atCap && result.status == "rejected"
+                     && result.errorCode != "rejected.batch_partial_rollback";
+
+        if (! verdict.ok)
+            verdict.reason = "cap " + juce::String(static_cast<int>(atCap))
+                             + ", status " + result.status
+                             + ", code " + result.errorCode;
+
+        check(checkName("Audit32 2.3 batch rollback at the cap is not a partial rollback", verdict),
+              verdict.ok);
+        undoManager.clearUndoHistory();
     }
 
     // Remove the tracks this suite created.
