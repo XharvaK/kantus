@@ -652,7 +652,18 @@ public:
     bool isCellEditorShowingForTest() const { return cellEditing; }
     bool buttonsWantKeyboardFocusForTest() const
     {
-        return addButton.getWantsKeyboardFocus() && deleteButton.getWantsKeyboardFocus();
+        // JUCE reports no keyboard focus for a disabled component, and Delete is disabled with
+        // nothing selected, so read the flag with both buttons enabled and then restore them.
+        auto& add = const_cast<juce::TextButton&>(addButton);
+        auto& del = const_cast<juce::TextButton&>(deleteButton);
+        const bool addEnabled = add.isEnabled();
+        const bool deleteEnabled = del.isEnabled();
+        add.setEnabled(true);
+        del.setEnabled(true);
+        const bool wants = add.getWantsKeyboardFocus() && del.getWantsKeyboardFocus();
+        add.setEnabled(addEnabled);
+        del.setEnabled(deleteEnabled);
+        return wants;
     }
     juce::String getCellEditorTooltipForTest() { return cellEditor.getTooltip(); }
 
