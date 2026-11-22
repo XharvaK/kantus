@@ -975,6 +975,7 @@ MainComponent::~MainComponent()
     stopTimer();
     session.removeListener(this);
     session.removeBackgroundWork(this);
+    playerEditorWindow.reset();
     freezeController.reset();
     tooltipWindow.reset();
     menuBar.setModel(nullptr);
@@ -3613,7 +3614,7 @@ void MainComponent::openPlayerEditor()
     }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto* content = new SessionPlayerEditorView(*playerClip, laf, [safeThis] {
+    auto* content = new SessionPlayerEditorView(session, *playerClip, laf, [safeThis] {
         if (safeThis != nullptr) {
             if (safeThis->arrangeView != nullptr)
                 safeThis->arrangeView->refreshFromEdit();
@@ -4524,6 +4525,9 @@ void MainComponent::onUiHighlightChanged()
 
 void MainComponent::cancelAndWaitForEditWork()
 {
+    // The Session Player editor resolves its region through the outgoing Edit; close it first.
+    playerEditorWindow.reset();
+
     // Destroying the controller cancels its freeze worker and waits for it to exit.
     freezeController.reset();
 
@@ -4533,6 +4537,8 @@ void MainComponent::cancelAndWaitForEditWork()
 
 void MainComponent::onEditReplaced(te::Edit&)
 {
+    // The editor holds an EditItemID from the old Edit; it cannot resolve into the new one.
+    playerEditorWindow.reset();
     freezeController.reset();
 
     if (regionInspector != nullptr)

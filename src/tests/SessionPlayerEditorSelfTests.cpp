@@ -98,7 +98,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         auto* clip = track != nullptr ? insertPlayer(*track, "bass", 11) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
-            SessionPlayerEditorView view(*clip, laf);
+            SessionPlayerEditorView view(session, *clip, laf);
             ok = view.getPlayerType() == "bass"
                  && view.getStyleCount() == 12
                  && view.getControlCount() >= 17
@@ -113,7 +113,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         auto* clip = track != nullptr ? insertPlayer(*track, "bass", 12) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
-            SessionPlayerEditorView view(*clip, laf);
+            SessionPlayerEditorView view(session, *clip, laf);
             const int undoBefore = undoDepth(edit);
             const auto hashBefore = recipeValue(*clip, "lastEventsHash").toString();
 
@@ -134,7 +134,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         auto* clip = track != nullptr ? insertPlayer(*track, "bass", 13) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
-            SessionPlayerEditorView view(*clip, laf);
+            SessionPlayerEditorView view(session, *clip, laf);
             const auto current = recipeValue(*clip, "style").toString();
             juce::String next;
             for (const auto& id : BassGenerator::styleIds())
@@ -160,7 +160,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         auto* clip = track != nullptr ? insertPlayer(*track, "keys", 14) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
-            SessionPlayerEditorView view(*clip, laf);
+            SessionPlayerEditorView view(session, *clip, laf);
             const bool controlsFound = view.setControlForTest("leftVoicing", juce::var("shell"))
                                        && view.setControlForTest("sustainPedal", juce::var(0))
                                        && view.setControlForTest("rightVoices", juce::var(3));
@@ -179,7 +179,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         auto* clip = track != nullptr ? insertPlayer(*track, "drummer", 15) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
-            SessionPlayerEditorView view(*clip, laf);
+            SessionPlayerEditorView view(session, *clip, laf);
             const int expectedChoices = GrooveLibrary::shared().isLoaded() ? drummerPersonaCount() + 1 : 1;
             ok = view.getStyleCount() == 16
                  && view.getDrummerChoiceCount() == expectedChoices;
@@ -193,7 +193,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         auto* clip = track != nullptr ? insertPlayer(*track, "bass", 16) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
-            SessionPlayerEditorView view(*clip, laf);
+            SessionPlayerEditorView view(session, *clip, laf);
             view.convertForTest();
             const bool plain = ! PlayerController::isPlayerRegion(*clip) && ! view.isEditable();
             const auto before = notesSnapshot(*clip);
@@ -214,6 +214,46 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         const bool invoked = view.getCommandRegistry().invoke("kantus.player.edit");
         check("PlayerEditor_MenuOpensForAnyPlayer",
               invoked && view.hasDialogRequest("sessionPlayerEditor"));
+    }
+
+    // Audit32 1.5: the editor resolves its region by ID, so a deleted or undone region is safe.
+    {
+        auto* track = projects.addMidiTrack("Editor Dangling");
+        auto* clip = track != nullptr ? insertPlayer(*track, "bass", 31) : nullptr;
+        bool deletedOk = false;
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            clip->removeFromParent();
+            view.refreshFromClip();
+            deletedOk = ! view.hasClip() && ! view.isEditable();
+        }
+
+        check("Audit32 1.5 editor reports no clip after its region is deleted", deletedOk);
+
+        auto* undoTrack = projects.addMidiTrack("Editor Undo Clip");
+        auto* undoTarget = undoTrack != nullptr ? insertPlayer(*undoTrack, "bass", 32) : nullptr;
+        bool undoOk = false;
+
+        if (undoTarget != nullptr) {
+            SessionPlayerEditorView view(session, *undoTarget, laf);
+            edit.getUndoManager().undo();
+            view.refreshFromClip();
+            undoOk = ! view.hasClip();
+        }
+
+        check("Audit32 1.5 editor reports no clip after its region is undone", undoOk);
+    }
+
+    // Audit32 1.5: cancelling Edit work drops the player editor window.
+    {
+        MainComponent view(session);
+        view.setPlayerEditorWindowForTest(std::make_unique<juce::DialogWindow>(
+            "Player Editor Probe", juce::Colours::black, true, false));
+        const bool opened = view.hasPlayerEditorWindowForTest();
+        view.cancelAndWaitForEditWorkForTest();
+        check("Audit32 1.5 cancelAndWaitForEditWork drops the player editor window",
+              opened && ! view.hasPlayerEditorWindowForTest());
     }
 
     // Leave the shared session as this suite found it.

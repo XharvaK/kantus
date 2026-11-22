@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/AudioSession.h"
 #include "engine/PlayerController.h"
 #include "ui/NormaLookAndFeel.h"
 
@@ -18,7 +19,7 @@ namespace kantus {
 */
 class SessionPlayerEditorView final : public juce::Component {
 public:
-    SessionPlayerEditorView(te::MidiClip& clip, NormaLookAndFeel& laf,
+    SessionPlayerEditorView(AudioSession& session, te::MidiClip& clip, NormaLookAndFeel& laf,
                             std::function<void()> onChanged = {});
     ~SessionPlayerEditorView() override;
 
@@ -27,6 +28,9 @@ public:
 
     /** Every control shows the recipe's current value. */
     void refreshFromClip();
+
+    /** True while the region still exists in the session's current Edit. */
+    bool hasClip() const;
 
     //==============================================================================
     // Test hooks.
@@ -65,10 +69,15 @@ private:
     void convertNow();
     void setControlsEnabled(bool enabled);
 
-    te::MidiClip& clip;
+    /** The region in the session's current Edit, or nullptr once it is deleted or the Edit is replaced. */
+    te::MidiClip* resolveClip() const;
+
+    AudioSession& session;
+    te::EditItemID clipId;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
     juce::String playerType;
+    juce::String playerDisplayName;
     bool editable = true;
 
     std::vector<StyleInfo> styles;

@@ -166,6 +166,13 @@ public:
     void revokeAgentForTest() { revokeAgentAndStop(); }
     /** Runs the drag enter path for these files and reports whether the drop hint would show. */
     bool isFileDropHintForTest(const juce::StringArray& files);
+    /** Test hook: installs a stand-in player editor window, and reports whether one exists. */
+    void setPlayerEditorWindowForTest(std::unique_ptr<juce::DialogWindow> window)
+    {
+        playerEditorWindow = std::move(window);
+    }
+    bool hasPlayerEditorWindowForTest() const { return playerEditorWindow != nullptr; }
+    void cancelAndWaitForEditWorkForTest() { cancelAndWaitForEditWork(); }
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();

@@ -223,8 +223,8 @@ private:
 /** The first two bars of the region as a small piano roll. */
 class SessionPlayerEditorView::PreviewComponent final : public juce::Component {
 public:
-    PreviewComponent(te::MidiClip& clipToShow, NormaLookAndFeel& lookAndFeel)
-        : clip(clipToShow), laf(lookAndFeel)
+    PreviewComponent(std::function<te::MidiClip*()> resolver, NormaLookAndFeel& lookAndFeel)
+        : resolveClipToShow(std::move(resolver)), laf(lookAndFeel)
     {
         setInterceptsMouseClicks(false, false);
     }
@@ -240,8 +240,17 @@ public:
         g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::sm, norma::core::border::width);
 
-        const double startBeat = clip.edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
-        const auto& signature = clip.edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
+        auto* clip = resolveClipToShow != nullptr ? resolveClipToShow() : nullptr;
+
+        if (clip == nullptr) {
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.drawText("No region", getLocalBounds(), juce::Justification::centred, true);
+            return;
+        }
+
+        const double startBeat = clip->edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+        const auto& signature = clip->edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
         const int numerator = juce::jmax(1, static_cast<int>(signature.numerator.get()));
         const double spanBeats = 2.0 * static_cast<double>(numerator);
 
@@ -255,7 +264,7 @@ public:
         int low = 127;
         int high = 0;
 
-        const auto& sequence = clip.getSequence();
+        const auto& sequence = clip->getSequence();
         for (int i = 0; i < sequence.getNumNotes(); ++i) {
             auto* note = sequence.getNote(i);
             if (note == nullptr)
@@ -291,23 +300,25 @@ public:
     }
 
 private:
-    te::MidiClip& clip;
+    std::function<te::MidiClip*()> resolveClipToShow;
     NormaLookAndFeel& laf;
 };
 
 //==============================================================================
-SessionPlayerEditorView::SessionPlayerEditorView(te::MidiClip& clipToUse,
+SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
+                                                 te::MidiClip& clipToUse,
                                                  NormaLookAndFeel& lookAndFeel,
                                                  std::function<void()> onChangedCallback)
-    : clip(clipToUse),
+    : session(owningSession),
+      clipId(clipToUse.itemID),
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback)),
       playerType(PlayerController::playerType(clipToUse)),
       editable(PlayerController::isPlayerRegion(clipToUse))
 {
     // setSize runs resized() at once, so it comes after the child components exist.
-    const auto displayName = propertyOf(PlayerController::describeParams(playerType), "displayName").toString();
-    title.setText(displayName + ": " + clip.getName(), juce::dontSendNotification);
+    playerDisplayName = propertyOf(PlayerController::describeParams(playerType), "displayName").toString();
+    title.setText(playerDisplayName + ": " + clipToUse.getName(), juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
     title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(title);
@@ -469,7 +480,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(te::MidiClip& clipToUse,
     pad = std::make_unique<PadComponent>(laf, [this](double x, double y) { pushXY(x, y); });
     addAndMakeVisible(*pad);
 
-    preview = std::make_unique<PreviewComponent>(clip, laf);
+    preview = std::make_unique<PreviewComponent>([this] { return resolveClip(); }, laf);
     addAndMakeVisible(*preview);
 
     refreshFromClip();
@@ -574,8 +585,15 @@ void SessionPlayerEditorView::rebuildFollowItems(Control& control, const juce::v
     addChoice(control, "Drummer (Auto)", juce::var("auto"));
     addChoice(control, "None", juce::var(""));
 
-    for (auto* track : te::getAudioTracks(clip.edit)) {
-        if (track == clip.getTrack())
+    auto* clip = resolveClip();
+
+    if (clip == nullptr) {
+        selectChoice(control, juce::var(""));
+        return;
+    }
+
+    for (auto* track : te::getAudioTracks(clip->edit)) {
+        if (track == clip->getTrack())
             continue;
 
         bool holdsDrummer = false;
@@ -598,8 +616,8 @@ void SessionPlayerEditorView::rebuildFollowItems(Control& control, const juce::v
 
     if (!listed) {
         juce::String name = currentText;
-        if (auto* track = te::findTrackForID(clip.edit, te::EditItemID::fromString(currentText)))
-            name = track->getName();
+        if (auto* namedTrack = te::findTrackForID(clip->edit, te::EditItemID::fromString(currentText)))
+            name = namedTrack->getName();
         addChoice(control, name, current);
     }
 
@@ -615,13 +633,25 @@ SessionPlayerEditorView::Control* SessionPlayerEditorView::findControl(const juc
 }
 
 //==============================================================================
+te::MidiClip* SessionPlayerEditorView::resolveClip() const
+{
+    return dynamic_cast<te::MidiClip*>(te::findClipForID(session.getEdit(), clipId));
+}
+
+bool SessionPlayerEditorView::hasClip() const
+{
+    return resolveClip() != nullptr;
+}
+
 void SessionPlayerEditorView::applyParams(const juce::var& params)
 {
-    if (!editable || !PlayerController::isPlayerRegion(clip))
+    auto* clip = resolveClip();
+
+    if (!editable || clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
         return;
 
     juce::String error;
-    PlayerController::setParams(clip, params, &error);
+    PlayerController::setParams(*clip, params, &error);
 
     if (onChanged)
         onChanged();
@@ -657,10 +687,12 @@ void SessionPlayerEditorView::pushSeed()
 
 void SessionPlayerEditorView::convertNow()
 {
-    if (!PlayerController::isPlayerRegion(clip))
+    auto* clip = resolveClip();
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
         return;
 
-    PlayerController::convertToMidi(clip);
+    PlayerController::convertToMidi(*clip);
     editable = false;
     setControlsEnabled(false);
     hint.setText("This region is plain MIDI now.", juce::dontSendNotification);
@@ -688,10 +720,22 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 
 void SessionPlayerEditorView::refreshFromClip()
 {
-    if (!PlayerController::isPlayerRegion(clip))
-        return;
+    auto* clip = resolveClip();
 
-    const auto recipe = PlayerController::getRecipe(clip);
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+    {
+        if (clip == nullptr) {
+            title.setText(playerDisplayName + ": no region", juce::dontSendNotification);
+            setControlsEnabled(false);
+            hint.setText("This region is no longer in the project.", juce::dontSendNotification);
+            preview->repaint();
+            repaint();
+        }
+
+        return;
+    }
+
+    const auto recipe = PlayerController::getRecipe(*clip);
     const auto style = propertyOf(recipe, "style").toString();
 
     int styleIndex = -1;
@@ -886,7 +930,8 @@ int SessionPlayerEditorView::getDrummerChoiceCount() const
 
 bool SessionPlayerEditorView::isEditable() const
 {
-    return editable && PlayerController::isPlayerRegion(clip);
+    auto* clip = resolveClip();
+    return editable && clip != nullptr && PlayerController::isPlayerRegion(*clip);
 }
 
 bool SessionPlayerEditorView::setStyleForTest(const juce::String& styleId)
