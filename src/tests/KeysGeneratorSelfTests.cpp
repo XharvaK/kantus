@@ -1,10 +1,12 @@
 #include "tests/KeysGeneratorSelfTests.h"
 
+#include "engine/ComposeEngine.h"
 #include "engine/KeysGenerator.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <set>
 #include <vector>
 
 namespace kantus::tests {
@@ -666,6 +668,71 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         check ("Keys_NoPitchTwiceWithin5ms: no onset holds the same pitch twice in any style", noDuplicates);
         check ("Keys_LeftHandPairsObeyIntervalRules: every left hand pair keeps the interval rules", pairsOk);
+    }
+
+    // Audit32 3.2: extended jazz symbols keep their colour. Tracktion's formatted chord name drops
+    // symbols it does not know, so a G13 used to reach the Keys as a plain G major triad.
+    {
+        const auto pitchClassesFor = [] (const char* symbol)
+        {
+            std::set<int> classes;
+            const auto parsed = ComposeEngine::parseChordSymbol (symbol);
+
+            if (! parsed.has_value())
+                return classes;
+
+            const BandContext context = makeContext (8.0, { makeChord (0.0, 8.0, parsed->rootPc,
+                                                                       parsed->intervals, symbol) });
+            auto request = KeysGenerator::defaultsForStyle ("jazzComp");
+            request.seed = 5;
+            // Fill approach chords are transposed by a semitone and would add a G sharp to A7alt.
+            request.fills = 0.0;
+
+            for (const auto& n : rightNotesOf (KeysGenerator::generate (request, context)))
+                classes.insert (((n.pitch % 12) + 12) % 12);
+
+            return classes;
+        };
+
+        const auto g13 = pitchClassesFor ("G13");
+        const auto a7alt = pitchClassesFor ("A7alt");
+
+        check ("Audit32 3.2 G13 jazz keys voicing keeps F and has no F sharp",
+               g13.count (5) > 0 && g13.count (6) == 0);
+        check ("Audit32 3.2 A7alt jazz keys voicing keeps G and has no G sharp",
+               a7alt.count (7) > 0 && a7alt.count (8) == 0);
+
+        const auto hasInterval = [] (const std::vector<int>& intervals, int semitones)
+        {
+            const int wanted = ((semitones % 12) + 12) % 12;
+
+            return std::any_of (intervals.begin(), intervals.end(),
+                                [wanted] (int interval)
+                                { return ((interval % 12) + 12) % 12 == wanted; });
+        };
+
+        bool dominantsOk = true;
+
+        for (const char* symbol : { "C9", "C11", "C13", "C7b9", "C7#9", "C7#11", "C7b13",
+                                    "C7alt", "C7sus4" })
+        {
+            const auto chord = ComposeEngine::parseChordSymbol (symbol);
+            dominantsOk = dominantsOk && chord.has_value()
+                          && hasInterval (chord->intervals, 10)
+                          && ! hasInterval (chord->intervals, 11);
+        }
+
+        bool minorsOk = true;
+
+        for (const char* symbol : { "Cm9", "Cm11" })
+        {
+            const auto chord = ComposeEngine::parseChordSymbol (symbol);
+            minorsOk = minorsOk && chord.has_value()
+                       && hasInterval (chord->intervals, 3)
+                       && hasInterval (chord->intervals, 10);
+        }
+
+        check ("Audit32 3.2 dominant and minor extensions keep their quality", dominantsOk && minorsOk);
     }
 }
 

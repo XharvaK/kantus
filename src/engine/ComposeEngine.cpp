@@ -271,10 +271,12 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
         return { 0, 4, 7, 11, 14 };
     if (suffix.startsWithIgnoreCase("m7b5") || suffix.startsWithIgnoreCase("halfdim"))
         return { 0, 3, 6, 10 };
-    if (suffix.startsWithIgnoreCase("m7"))
-        return { 0, 3, 7, 10 };
+    if (suffix.startsWithIgnoreCase("m11"))
+        return { 0, 3, 7, 10, 14, 17 };
     if (suffix.startsWithIgnoreCase("m9"))
         return { 0, 3, 7, 10, 14 };
+    if (suffix.startsWithIgnoreCase("m7"))
+        return { 0, 3, 7, 10 };
     if (suffix == "m" || suffix.startsWithIgnoreCase("min"))
         return { 0, 3, 7 };
     if (suffix.startsWithIgnoreCase("dim7"))
@@ -283,16 +285,37 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
         return { 0, 3, 6 };
     if (suffix.startsWithIgnoreCase("aug") || suffix == "+")
         return { 0, 4, 8 };
+    // 7sus4 before sus4 and before the dominant checks, which would take it as a plain 7.
+    if (suffix.startsWithIgnoreCase("7sus4"))
+        return { 0, 5, 7, 10 };
     if (suffix.startsWithIgnoreCase("sus4") || suffix == "sus")
         return { 0, 5, 7 };
     if (suffix.startsWithIgnoreCase("sus2"))
         return { 0, 2, 7 };
+    if (suffix == "69")
+        return { 0, 4, 7, 9, 14 };
     if (suffix == "6")
         return { 0, 4, 7, 9 };
     if (suffix == "m6")
         return { 0, 3, 7, 9 };
     if (suffix.startsWithIgnoreCase("add9"))
         return { 0, 4, 7, 14 };
+    // Altered dominant: root, major third, minor seventh and a b9, #9, b13 shell.
+    if (suffix.startsWithIgnoreCase("7alt"))
+        return { 0, 4, 10, 13, 15, 20 };
+    if (suffix.startsWithIgnoreCase("7b9"))
+        return { 0, 4, 7, 10, 13 };
+    if (suffix.startsWithIgnoreCase("7#9"))
+        return { 0, 4, 7, 10, 15 };
+    if (suffix.startsWithIgnoreCase("7#11"))
+        return { 0, 4, 7, 10, 18 };
+    if (suffix.startsWithIgnoreCase("7b13"))
+        return { 0, 4, 7, 10, 20 };
+    // Dominant extensions: every one keeps the minor seventh (10), never a major seventh.
+    if (suffix.startsWithIgnoreCase("13"))
+        return { 0, 4, 7, 10, 14, 21 };
+    if (suffix.startsWithIgnoreCase("11"))
+        return { 0, 4, 7, 10, 14, 17 };
     if (suffix.startsWithIgnoreCase("9"))
         return { 0, 4, 7, 10, 14 };
     if (suffix.startsWithIgnoreCase("7"))

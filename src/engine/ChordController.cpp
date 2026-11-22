@@ -109,9 +109,22 @@ std::vector<ChordController::ChordInfo> ChordController::getChords(const te::Edi
                            - info.startBeat;
 
         if (auto* generator = chordClip->getPatternGenerator()) {
-            const auto names = generator->getChordProgressionChordNames(false);
-            if (!names.isEmpty())
-                info.name = names[0];
+            // Tracktion's formatted chord name drops any symbol it does not know (G13 reads back
+            // as G), so non roman chords report the raw name that was stored. Roman numerals keep
+            // the formatted readback, which the raw list lowercases.
+            const auto& progression = generator->getChordProgression();
+            auto* item = progression.isEmpty() ? nullptr : progression.getFirst();
+
+            if (item != nullptr) {
+                if (item->isRomanNumeral()) {
+                    const auto names = generator->getChordProgressionChordNames(false);
+
+                    if (!names.isEmpty())
+                        info.name = names[0];
+                } else {
+                    info.name = item->chordName.get();
+                }
+            }
         }
 
         if (info.name.isEmpty())

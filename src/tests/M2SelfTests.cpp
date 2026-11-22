@@ -1440,6 +1440,40 @@ void runM2SelfTests(AudioSession& session,
         check("Chord_ArrangeLaneShowsChords", laneOk && lanePainted);
     }
 
+    // Audit32 3.2: chord names keep their extensions. Tracktion's formatted readback drops
+    // symbols it does not know, so a G13 used to come back as G.
+    {
+        auto& edit = session.getEdit();
+        const juce::StringArray symbols { "Dm9", "G13", "Cmaj9", "A7alt" };
+        std::vector<te::ChordClip*> chordClips;
+
+        for (int i = 0; i < symbols.size(); ++i) {
+            if (auto* chordClip = ChordController::addChord(edit, symbols[i],
+                                                           static_cast<double>(i) * 4.0, 4.0))
+                chordClips.push_back(chordClip);
+        }
+
+        const auto readback = ChordController::getChords(edit);
+        bool roundTrip = static_cast<int>(chordClips.size()) == symbols.size();
+
+        for (int i = 0; i < static_cast<int>(chordClips.size()) && roundTrip; ++i) {
+            bool found = false;
+
+            for (const auto& info : readback)
+                if (info.clipId == chordClips[static_cast<std::size_t>(i)]->itemID
+                    && info.name == symbols[i])
+                    found = true;
+
+            roundTrip = found;
+        }
+
+        for (auto* chordClip : chordClips)
+            ChordController::removeChord(edit, chordClip->itemID);
+
+        check("Audit32 3.2 extended chord names round trip through the chord track",
+              roundTrip);
+    }
+
     // M4b: Melodyne hosting scaffold, honest about the ARA build flag and about
     // what the installed plugin actually advertises. Passes with ARA on or off.
     {
