@@ -93,6 +93,10 @@ public:
     void endGesture(te::AutomatableParameter&);
     void endGesture(te::AutomatableParameter&, double beat);
 
+    /** Transport hooks for Latch and Write (Red stubs for audit batch F). */
+    void transportStarted(double beat);
+    void transportStopped(double beat);
+
     static std::vector<ParameterRef> collectParameters(te::AudioTrack& track);
     static std::vector<ParameterRef> collectParameters(te::Track& track);
     static std::vector<ParameterRef> collectMasterParameters(te::Edit& edit);

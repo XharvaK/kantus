@@ -432,6 +432,10 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
     gesture = {};
 }
 
+// Red stubs: audit batch F replaces these with the Latch and Write pass.
+void AutomationController::transportStarted(double) {}
+void AutomationController::transportStopped(double) {}
+
 std::vector<AutomationController::ParameterRef> AutomationController::collectFromPlugins(
     const te::Plugin::Array& plugins)
 {

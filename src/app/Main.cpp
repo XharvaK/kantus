@@ -42,6 +42,7 @@
 #include "tests/AuditAgentSelfTests.h"
 #include "tests/AuditMusicSelfTests.h"
 #include "tests/AuditPunchSelfTests.h"
+#include "tests/AuditBatchFSelfTests.h"
 #include "tests/AuditLowSelfTests.h"
 #include "tests/DmdSpikeSelfTests.h"
 #include "tests/McpSelfTests.h"
@@ -1059,6 +1060,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 37. DMD spike: drum machine kit topology
     kantus::tests::runDmdSpikeSelfTests(session, check);
+
+    // 38. Code audit: Latch, Write and record pass identity
+    kantus::tests::runAuditBatchFSelfTests(session, check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
