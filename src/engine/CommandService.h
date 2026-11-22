@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/AudioSession.h"
+
 #include <juce_core/juce_core.h>
 
 #include <cstdint>
@@ -74,7 +76,7 @@ struct CommandSpec {
     render.export runs ExportController on a background worker and reports through
     render.status.
 */
-class CommandService {
+class CommandService final : private AudioSession::Listener {
 public:
     explicit CommandService(AudioSession& session);
     ~CommandService();
@@ -115,6 +117,9 @@ public:
     /** True while batch.apply runs one of its inner ops. */
     bool isInBatch() const;
 
+    /** Drops the per-Edit idempotency and agent-step caches (called when the Edit is replaced). */
+    void resetPerEditState();
+
     /** The dryRun and confirmed flags of the execute() call in progress. */
     bool isDryRunCall() const;
     bool wasConfirmedCall() const;
@@ -137,6 +142,7 @@ public:
 
 private:
     static std::vector<CommandSpec> buildSpecs();
+    void onEditReplaced(te::Edit&) override;
     static const CommandSpec* findSpec(const juce::String& id);
 
     CommandResult startRenderCommand(const juce::var& args);

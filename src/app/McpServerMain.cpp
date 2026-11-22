@@ -343,7 +343,7 @@ juce::var toolInputSchema(const ToolDefinition& tool)
     auto requestIdSchema = makeObject();
     setProp(requestIdSchema, "type", "string");
     setProp(requestIdSchema, "description",
-            "Optional idempotency key. Defaults to the JSON-RPC id.");
+            "Optional idempotency key. Omit to run every call; the JSON-RPC id is not used.");
     setProp(properties, "requestId", requestIdSchema);
 
     auto revisionSchema = makeObject();
@@ -494,15 +494,18 @@ juce::var handleToolsCall(const juce::var& id,
                                                    "arguments must be a JSON object.", "document"),
                               true);
 
-    // The request id comes from the tool argument or the JSON-RPC id, and it is
-    // present even on rejections that never reach CommandService.
-    juce::String requestId;
+    // The explicit requestId is the idempotency key. The JSON-RPC id is only the transport
+    // correlation id shown in the envelope: a reconnecting client reuses it, so it must not
+    // replay a stale result.
+    juce::String explicitRequestId;
     const auto requestIdValue = getProp(arguments, "requestId");
 
     if (requestIdValue.isString())
-        requestId = requestIdValue.toString();
+        explicitRequestId = requestIdValue.toString();
     else if (isIntegralVar(requestIdValue))
-        requestId = juce::String(static_cast<juce::int64>(requestIdValue));
+        explicitRequestId = juce::String(static_cast<juce::int64>(requestIdValue));
+
+    juce::String requestId = explicitRequestId;
 
     if (requestId.isEmpty())
     {
@@ -576,7 +579,7 @@ juce::var handleToolsCall(const juce::var& id,
 
     const auto result = state.service.execute(op,
                                               commandArgs,
-                                              requestId,
+                                              explicitRequestId,
                                               expectedRevision,
                                               boolProperty(arguments, "dryRun"),
                                               boolProperty(arguments, "confirm"));
@@ -1061,6 +1064,23 @@ int runMcpServerStandalone(const juce::StringArray& args)
             runDirOverride = resolveFilePath(args[++i]);
         else if (args[i] == "--pid" && i + 1 < args.size())
             pidOverride = args[++i].getIntValue();
+    }
+
+    // These flags choose the transport; runMcpServer only knows the server's own switches.
+    juce::StringArray serverArgs;
+
+    for (int i = 0; i < args.size(); ++i)
+    {
+        if (args[i] == "--offline")
+            continue;
+
+        if ((args[i] == "--run-dir" || args[i] == "--pid") && i + 1 < args.size())
+        {
+            ++i;
+            continue;
+        }
+
+        serverArgs.add(args[i]);
     }
 
     if (! offline)

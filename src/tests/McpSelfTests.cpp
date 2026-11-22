@@ -776,6 +776,40 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
                   && run.commandLine.contains("--offline"));
     }
 
+    // Audit32 2.6: the same JSON-RPC id must not replay the first call's result.
+    {
+        const auto stamp = juce::String(juce::Time::currentTimeMillis() % 100000);
+        const auto nameOne = "Audit32 Idem One " + stamp;
+        const auto nameTwo = "Audit32 Idem Two " + stamp;
+
+        const auto createArguments = [](const juce::String& name) {
+            auto inner = makeObject();
+            setProp(inner, "name", name);
+            setProp(inner, "kind", "midi");
+            auto args = makeObject();
+            setProp(args, "op", "track.create");
+            setProp(args, "args", inner);
+            return args;
+        };
+
+        const auto first = toolCall(session, 777, "kantus.track", createArguments(nameOne));
+        const auto second = toolCall(session, 777, "kantus.track", createArguments(nameTwo));
+        std::vector<te::AudioTrack*> made;
+
+        for (auto* track : te::getAudioTracks(session.getEdit()))
+            if (track->getName() == nameOne || track->getName() == nameTwo)
+                made.push_back(track);
+
+        const bool ok = made.size() == 2
+                        && property(envelopeOf(first), "status").toString() == "applied_verified"
+                        && property(envelopeOf(second), "status").toString() == "applied_verified";
+        check("Audit32 2.6 the same JSON-RPC id runs both commands", ok);
+
+        for (auto* track : made)
+            if (te::getAllTracks(session.getEdit()).contains(track))
+                session.getProjectController().deleteTrack(*track);
+    }
+
     // Audit32 2.1: a headless session uses a per-process temp folder and deletes only that.
     {
         juce::File parent;

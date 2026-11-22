@@ -555,6 +555,40 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
               escaped.status == "rejected" && ! outside.existsAsFile());
     }
 
+    // Audit32 2.6: replacing the Edit clears the idempotency and agent-step caches.
+    {
+        AudioSession cacheSession(false);
+        CommandService cacheService(cacheSession);
+
+        auto firstArgs = makeObject();
+        setProp(firstArgs, "name", "Audit32 cache one");
+        setProp(firstArgs, "kind", "midi");
+        const auto first = cacheService.execute("track.create", firstArgs, "audit32-cache");
+        const bool recorded = cacheService.isNewestUndoStepAgents();
+
+        auto replacement = te::Edit::createSingleTrackEdit(cacheSession.getEngine());
+        replacement->getUndoManager().clearUndoHistory();
+        cacheSession.replaceEdit(std::move(replacement));
+
+        // The replacement Edit must not inherit the old Edit's agent-step ledger.
+        const bool clearedOnSwap = ! cacheService.isNewestUndoStepAgents();
+
+        auto secondArgs = makeObject();
+        setProp(secondArgs, "name", "Audit32 cache two");
+        setProp(secondArgs, "kind", "midi");
+        const auto second = cacheService.execute("track.create", secondArgs, "audit32-cache");
+
+        int made = 0;
+
+        for (auto* track : te::getAudioTracks(cacheSession.getEdit()))
+            if (track->getName() == "Audit32 cache two")
+                ++made;
+
+        check("Audit32 2.6 replaceEdit clears the idempotency and agent-step caches",
+              first.status == "applied_verified" && recorded && clearedOnSwap
+                  && second.status == "applied_verified" && made == 1);
+    }
+
     // Best-effort cleanup: leave the shared session as it was found.
     for (const auto& trackId : createdTrackIds)
     {

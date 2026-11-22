@@ -6647,13 +6647,28 @@ CommandService::CommandService(AudioSession& sessionToDrive)
     : impl(std::make_unique<Impl>()),
       session(sessionToDrive)
 {
+    session.addListener(this);
     session.addBackgroundWork(impl.get());
 }
 
 CommandService::~CommandService()
 {
     // Unregister before impl is destroyed, so the session never calls into a dead service.
+    session.removeListener(this);
     session.removeBackgroundWork(impl.get());
+}
+
+void CommandService::onEditReplaced(te::Edit&)
+{
+    resetPerEditState();
+}
+
+void CommandService::resetPerEditState()
+{
+    const juce::ScopedLock lockGuard(impl->lock);
+    impl->idempotentResults.clear();
+    impl->idempotentOrder.clear();
+    impl->agentStepIds.clear();
 }
 
 const std::vector<CommandSpec>& CommandService::specs()
@@ -7735,7 +7750,9 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePunchSetAllowQuickPunchIn(service, args);
-                     } });
+                     },
+                     false,
+                     false });
 
     list.push_back({ "marker.rename", "Rename Marker", "reversible", "document",
                      objectSchema({
