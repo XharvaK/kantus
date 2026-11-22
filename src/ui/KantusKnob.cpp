@@ -15,6 +15,9 @@ int px(float v) noexcept
 KantusKnob::KantusKnob(NormaLookAndFeel& lookAndFeel)
     : laf(lookAndFeel)
 {
+    // Draw with the Norma look the knob was given, even before it has a themed parent
+    // (pop-out windows, the inspector while it is rebuilt).
+    setLookAndFeel(&laf);
     setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     setRotaryParameters(juce::MathConstants<float>::pi * 1.25f,
                         juce::MathConstants<float>::pi * 2.75f,
@@ -27,6 +30,7 @@ KantusKnob::KantusKnob(NormaLookAndFeel& lookAndFeel)
 KantusKnob::~KantusKnob()
 {
     hideValuePopup();
+    setLookAndFeel(nullptr);
 }
 
 void KantusKnob::setValueFormatter(std::function<juce::String(double)> newFormatter)

@@ -182,7 +182,8 @@ public:
     NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
     int getVisibleLibraryRowCountForTest() const noexcept;
     void setLibraryCategoryFilterForTest(const juce::String& category);
-    void setLibrarySearchTextForTest(const juce::String& text) { librarySearch.setText(text, true); }
+    // TextEditor delivers its change message asynchronously, so the hook filters straight away.
+    void setLibrarySearchTextForTest(const juce::String& text) { librarySearch.setText(text, false); updateLibraryFilter(); }
     bool isClearLibrarySearchShowingForTest() const noexcept { return clearSearchBtn.isVisible(); }
     int getSelectedLibraryPatchIndexForTest() const noexcept { return selectedPatchIndex; }
     bool isLibraryPreviewEnabledForTest() const noexcept { return libraryPreviewBtn.isEnabled(); }

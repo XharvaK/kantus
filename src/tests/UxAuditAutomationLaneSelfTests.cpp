@@ -1,6 +1,5 @@
 #include "tests/UxAuditAutomationLaneSelfTests.h"
 
-#include "dsp/ChannelEqProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/PluginHostManager.h"
@@ -95,14 +94,15 @@ int runUxAuditAutomationLaneSelfTests(AudioSession& session,
         return failures;
     }
 
-    // Two instances of the same built-in plugin on one track, in insert order.
-    auto firstEqPtr = host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName);
-    auto secondEqPtr = host.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName);
+    // Two instances of the same built-in plugin on one track, in insert order. The stock
+    // 4-Band EQ exposes automatable parameters; Channel EQ keeps its bands as plain values.
+    auto firstEqPtr = host.insertBuiltInOnTrack(*track, te::EqualiserPlugin::xmlTypeName);
+    auto secondEqPtr = host.insertBuiltInOnTrack(*track, te::EqualiserPlugin::xmlTypeName);
     const te::Plugin* firstEq = firstEqPtr.get();
     const te::Plugin* secondEq = secondEqPtr.get();
 
     if (firstEq == nullptr || secondEq == nullptr || firstEq == secondEq) {
-        report("UX audit automation lane: two Channel EQ instances can be inserted", false);
+        report("UX audit automation lane: two 4-Band EQ instances can be inserted", false);
         return failures;
     }
 
@@ -114,7 +114,7 @@ int runUxAuditAutomationLaneSelfTests(AudioSession& session,
 
     // 1. Identity: the same parameter on two instances gets two keys.
     if (firstParam.parameter == nullptr || secondParam.parameter == nullptr) {
-        report("UX audit automation lane: both Channel EQ instances expose the same parameter", false);
+        report("UX audit automation lane: both 4-Band EQ instances expose the same parameter", false);
         return failures;
     }
 
