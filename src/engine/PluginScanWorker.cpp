@@ -91,11 +91,30 @@ PluginScanWorker::runCommandLineWithTimeout(const juce::String& commandLine, int
 
     outcome.started = true;
 
-    // waitForProcessToFinish sleeps between checks; this is the only wait loop.
-    if (child.waitForProcessToFinish(juce::jmax(0, timeoutMs)) || ! child.isRunning()) {
-        outcome.finished = true;
-        outcome.exitCode = static_cast<int>(child.getExitCode());
-        return outcome;
+    // Wait in short slices so a cancelled scan can kill the child and release workerLock().
+    // A single long wait is what made cancelScan() fall through to TerminateThread.
+    constexpr int kSliceMs = 50;
+    const int budget = juce::jmax(0, timeoutMs);
+    int waited = 0;
+
+    while (waited < budget) {
+        const int slice = juce::jmin(kSliceMs, budget - waited);
+
+        if (child.waitForProcessToFinish(slice) || ! child.isRunning()) {
+            outcome.finished = true;
+            outcome.exitCode = static_cast<int>(child.getExitCode());
+            return outcome;
+        }
+
+        waited += slice;
+
+        if (juce::Thread::currentThreadShouldExit()) {
+            child.kill();
+            child.waitForProcessToFinish(2000);
+            outcome.killed = true;
+            outcome.exitCode = static_cast<int>(child.getExitCode());
+            return outcome;
+        }
     }
 
     child.kill();
@@ -103,6 +122,13 @@ PluginScanWorker::runCommandLineWithTimeout(const juce::String& commandLine, int
     outcome.killed = true;
     outcome.exitCode = static_cast<int>(child.getExitCode());
     return outcome;
+}
+
+PluginScanWorker::ChildProcessOutcome
+PluginScanWorker::runCommandLineWithTimeoutForTest(const juce::String& commandLine, int timeoutMs)
+{
+    const juce::ScopedLock lock(workerLock());
+    return runCommandLineWithTimeout(commandLine, timeoutMs);
 }
 
 //==============================================================================

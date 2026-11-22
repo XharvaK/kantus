@@ -75,6 +75,69 @@ void testTimeoutKillsChild(const CheckFn& check)
    #endif
 }
 
+#if JUCE_WINDOWS
+/** Runs the scan runner on a cancellable thread, as the ScannerThread does. */
+class ScanCancelProbe final : public juce::Thread
+{
+public:
+    explicit ScanCancelProbe(juce::String lineToRun)
+        : juce::Thread("Audit32 Scan Cancel Probe"), commandLine(std::move(lineToRun))
+    {
+    }
+
+    void run() override
+    {
+        outcome = PluginScanWorker::runCommandLineWithTimeoutForTest(commandLine, 30000);
+    }
+
+    PluginScanWorker::ChildProcessOutcome outcome;
+    juce::String commandLine;
+};
+#endif
+
+void testCancelReleasesWorkerLock(const CheckFn& check)
+{
+   #if JUCE_WINDOWS
+    const auto systemDir = juce::File::getSpecialLocation(juce::File::windowsSystemDirectory);
+    const juce::File commandShell = systemDir.getChildFile("cmd.exe");
+    const juce::File pinger = systemDir.getChildFile("ping.exe");
+
+    if (! commandShell.existsAsFile() || ! pinger.existsAsFile()) {
+        check("Audit32 1.10 scan cancel releases the worker lock (skipped: cmd.exe or ping.exe is missing)", true);
+        return;
+    }
+
+    const juce::String innerCommand = "\"" + pinger.getFullPathName()
+                                      + "\" -n 30 127.0.0.1 > nul";
+    const juce::String commandLine = commandShell.getFullPathName().quoted()
+                                     + " /c \"" + innerCommand + "\"";
+
+    ScanCancelProbe probe(commandLine);
+    probe.startThread(juce::Thread::Priority::normal);
+
+    // Let the child start and the wait loop begin.
+    juce::Thread::sleep(300);
+
+    const double before = juce::Time::getMillisecondCounterHiRes();
+    probe.signalThreadShouldExit();
+    const bool stopped = probe.stopThread(1000);
+    const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - before;
+
+    // The next scan takes the same lock: if the cancelled thread kept it, this would hang.
+    const double retryBefore = juce::Time::getMillisecondCounterHiRes();
+    const auto retry = PluginScanWorker::runCommandLineWithTimeoutForTest(
+        commandShell.getFullPathName().quoted() + " /c \"exit 0\"", 5000);
+    const double retryMs = juce::Time::getMillisecondCounterHiRes() - retryBefore;
+
+    const bool ok = stopped && elapsedMs < 1000.0 && probe.outcome.killed
+                    && retry.finished && retryMs < 2000.0;
+    check("Audit32 1.10 scan cancel releases the worker lock", ok);
+   #else
+    juce::ignoreUnused(check);
+    check("Audit32 1.10 scan cancel releases the worker lock (skipped: no helper command on this platform)", true);
+   #endif
+}
+
 void testBlacklistRoundTrip(const CheckFn& check, const juce::File& testDir)
 {
     const juce::File alpha = testDir.getChildFile("Alpha.vst3");
@@ -145,6 +208,7 @@ void runScannerSelfTests(const CheckFn& check)
 
     testMissingExecutable(check, testDir);
     testTimeoutKillsChild(check);
+    testCancelReleasesWorkerLock(check);
     testBlacklistRoundTrip(check, testDir);
     testResultFileIsPerPlugin(check, testDir);
 

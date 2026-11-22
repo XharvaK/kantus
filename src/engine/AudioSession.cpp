@@ -324,6 +324,10 @@ void AudioSession::prepareForShutdown()
     // Background renders and freezes still use the Edit, so stop them before anything is torn down.
     cancelAllBackgroundWork();
 
+    // A scan blocked in a child process holds the worker lock; cancel it before engine teardown.
+    if (pluginHost != nullptr)
+        pluginHost->cancelScan();
+
     if (shutdownPrepared)
         return;
 

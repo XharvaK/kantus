@@ -340,7 +340,7 @@ void PluginHostManager::startAsyncScan(std::function<void(int, bool)> onProgress
         return;
 
     if (scannerThread != nullptr) {
-        scannerThread->stopThread(2000);
+        scannerThread->stopThread(3000);
         scannerThread.reset();
     }
 

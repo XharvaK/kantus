@@ -88,9 +88,14 @@ public:
 
     /** Launches an explicit command line and waits at most timeoutMs, then kills it.
 
-        waitForProcessToFinish polls with a short sleep, so this never busy spins.
+        The wait runs in 50 ms slices and checks threadShouldExit(), so a cancelled scan
+        kills its child and returns instead of blocking workerLock() forever.
     */
     static ChildProcessOutcome runCommandLineWithTimeout(const juce::String& commandLine, int timeoutMs);
+
+    /** Test seam: the same runner under the same worker lock the scans take. */
+    static ChildProcessOutcome runCommandLineWithTimeoutForTest(const juce::String& commandLine,
+                                                               int timeoutMs);
 
     /** Files that crashed or hung while being scanned.
 
