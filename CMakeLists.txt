@@ -434,6 +434,14 @@ target_sources(Kantus
         src/tests/UxAuditLabelsMainSelfTests.cpp
         src/tests/UxAuditLabelsMixerSelfTests.h
         src/tests/UxAuditLabelsMixerSelfTests.cpp
+        src/tests/UxAuditParityPianoSelfTests.h
+        src/tests/UxAuditParityPianoSelfTests.cpp
+        src/tests/UxAuditParityListSelfTests.h
+        src/tests/UxAuditParityListSelfTests.cpp
+        src/tests/UxAuditParityArrangeSelfTests.h
+        src/tests/UxAuditParityArrangeSelfTests.cpp
+        src/tests/UxAuditParityMainSelfTests.h
+        src/tests/UxAuditParityMainSelfTests.cpp
 )
 
 target_include_directories(Kantus

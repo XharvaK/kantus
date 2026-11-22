@@ -87,6 +87,18 @@ public:
     juce::PopupMenu buildFxListMenuForTests();
     juce::PopupMenu buildFxContextMenuForTests(te::Plugin& plugin);
     juce::PopupMenu buildReplaceFxMenuForTests();
+    void beginRenameForTest() { beginRename(); }
+    void setRenameTextForTest(const juce::String& text);
+    void commitRenameForTest() { commitRename(true); }
+    void cancelRenameForTest() { commitRename(false); }
+    bool isRenamingForTest() const noexcept { return renameEditor != nullptr; }
+    /** Names of the effects a Search FX query matches, in the order Return would take them. */
+    juce::StringArray buildSearchFxMatchesForTest(const juce::String& query);
+    /** Opens Search FX for an insert. Headless runs only count the request, see setDialogsSuppressedForTest. */
+    void openSearchFxForTest() { showQuickFxSearch({}); }
+    /** Headless tests: Search FX counts its requests here instead of opening a call-out. */
+    void setDialogsSuppressedForTest(bool suppressed) noexcept { dialogsSuppressed = suppressed; }
+    int getSuppressedSearchFxCountForTest() const noexcept { return suppressedSearchFxCount; }
 
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
@@ -178,6 +190,12 @@ private:
     void notifyValueChanged();
     void notifyListChanged();
 
+    /** Starts the in-place rename of the name area. Does nothing on the master strip. */
+    void beginRename();
+    void commitRename(bool apply);
+    juce::Rectangle<int> getNameEditorBounds() const;
+    void showQuickFxSearch(te::Plugin::Ptr pluginToReplace);
+
     te::PluginList* getActivePluginList() const noexcept;
     te::VolumeAndPanPlugin* getActiveVolumePlugin() const noexcept;
     ChannelEqPlugin* findChannelEq() const noexcept;
@@ -263,6 +281,9 @@ private:
     KantusKnob panSlider;
 
     std::unique_ptr<juce::FileChooser> sfzFileChooser;
+    std::unique_ptr<juce::TextEditor> renameEditor;
+    bool dialogsSuppressed = false;
+    int suppressedSearchFxCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChannelStripComponent)
 };

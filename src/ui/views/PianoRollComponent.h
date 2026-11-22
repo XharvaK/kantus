@@ -66,6 +66,15 @@ public:
 
     /** Test hook: the grid position of a note's centre, for simulated mouse input. */
     juce::Point<float> noteCentreForTest(const te::MidiNote& note) const;
+    /** Test hook: the right-click shortcut menu, built without showing it.
+        Note items are disabled when onNote is false. */
+    juce::PopupMenu buildContextMenuForTest(bool onNote) const;
+    /** Test hook: when suppressed, a right-click records its menu request but never shows a PopupMenu. */
+    void setContextMenuSuppressedForTest(bool suppressed) noexcept;
+    /** Test hook: how many right-click menus were requested. */
+    int getContextMenuRequestCountForTest() const noexcept;
+    /** Test hook: true when the note is in the current selection. */
+    bool isNoteSelectedForTest(const te::MidiNote& note) const;
 
     /** Fired whenever MIDI notes are edited, undone, or redone so Arrange previews stay in sync. */
     std::function<void()> onNotesChanged;
@@ -122,7 +131,9 @@ private:
     void ensureClipCoversBeat(te::MidiClip& clip, double endBeat);
     void notifyNotesChanged();
     void cancelNoteGesture();
-    void showNoteContextMenu(juce::Point<float> pos);
+    void restoreNoteGestureState();
+    void commitNoteGesture();
+    void showNoteContextMenu(juce::Point<float> pos, bool onNote);
 
     // Coordinate mapping & grid helpers
     double getGridBeats() const noexcept;
@@ -254,6 +265,13 @@ private:
     std::vector<juce::ValueTree> marqueeInitialSelection;
     std::vector<juce::ValueTree> gestureStartSelection;
     bool dragDuplicatedNotes = false;
+    bool dragCreatesNote = false;
+    bool contextMenuSuppressedForTest = false;
+    int contextMenuRequestsForTest = 0;
+    bool gestureMovedPastThreshold = false;
+    bool shiftClickPending = false;
+    bool shiftClickNoteWasSelected = false;
+    juce::ValueTree shiftClickNote;
 
     bool suppressListenerRepaint = false;
     double lastPaintedPlayheadSec = -1.0;

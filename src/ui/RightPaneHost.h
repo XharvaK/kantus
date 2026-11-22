@@ -70,6 +70,18 @@ public:
     std::function<void(double startBeat, const juce::String& clipId)> onJumpToComment;
     /** Called after a note is added, replied to, resolved or deleted. */
     std::function<void()> onCommentsChanged;
+    /** Called with one sentence when a list edit is refused, such as moving the first tempo. */
+    std::function<void(const juce::String&)> onNotice;
+
+    /** Test hooks for the List Editors in-cell editor and column sort. */
+    bool beginCellEditForTest(int rowNumber, int columnId);
+    void setCellEditorTextForTest(const juce::String& text);
+    bool commitCellEditForTest();
+    void cancelCellEditForTest();
+    bool isCellEditorShowingForTest() const;
+    juce::String getCellEditorTooltipForTest() const;
+    void clickHeaderForTest(int columnId);
+    juce::String getRowTextForTest(int rowNumber, int columnId) const;
 
 private:
     te::Edit* edit = nullptr;

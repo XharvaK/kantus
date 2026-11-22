@@ -308,6 +308,15 @@ juce::String automationParameterTitle(const AutomationController::ParameterRef& 
     return (plugin != nullptr ? automationPluginTitle(*plugin) : ref.ownerName) + " / " + ref.name;
 }
 
+// Edge zones for trims and fades. A region narrower than three edge zones shrinks them to a third of its
+// width, so its middle third stays a body zone that can still be moved.
+int clipEdgeZonePx(int clipWidth) noexcept
+{
+    return std::min(px(kHandleZone), clipWidth / 3);
+}
+
+const juce::Identifier kStackCollapsedProp("kantusStackCollapsed");
+
 } // namespace
 
 //==============================================================================
@@ -526,8 +535,18 @@ bool ArrangeTimelineComponent::isSupportedDropExtension(const juce::String& ext)
 
 int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis)
 {
-    if (edit == nullptr || controller == nullptr || files.isEmpty())
+    juce::StringArray failedFiles;
+    return handleFileDrop(files, positionInThis, failedFiles);
+}
+
+int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files,
+                                             juce::Point<int> positionInThis,
+                                             juce::StringArray& failedFiles)
+{
+    if (edit == nullptr || controller == nullptr || files.isEmpty()) {
+        failedFiles.addArray(files);
         return 0;
+    }
 
     auto isAudio = [](const juce::File& file) {
         return isSupportedAudioDropExtension(file.getFileExtension());
@@ -549,8 +568,12 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juc
 
     for (const auto& path : files) {
         const juce::File file(path);
-        if (!file.existsAsFile())
+        if (!file.existsAsFile()) {
+            failedFiles.add(file.getFullPathName());
             continue;
+        }
+
+        bool imported = false;
 
         te::AudioTrack* audioTarget = nullptr;
         te::Track* candidate = firstFile ? rowTrack : nullptr;
@@ -563,8 +586,10 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juc
                 lastTransaction = "Import Audio";
             }
 
-            if (audioTarget != nullptr && controller->importAudioFile(*audioTarget, file, dropBeat) != nullptr)
+            if (audioTarget != nullptr && controller->importAudioFile(*audioTarget, file, dropBeat) != nullptr) {
                 ++accepted;
+                imported = true;
+            }
         } else if (isMidi(file)) {
             auto* midiTarget = audioTarget;
             if (midiTarget == nullptr || !ProjectController::isMidiTrack(*midiTarget)) {
@@ -574,9 +599,14 @@ int ArrangeTimelineComponent::handleFileDrop(const juce::StringArray& files, juc
 
             juce::String error;
             if (midiTarget != nullptr
-                && ExportController::importMidi(*edit, *midiTarget, file, dropBeat, &error))
+                && ExportController::importMidi(*edit, *midiTarget, file, dropBeat, &error)) {
                 ++accepted;
+                imported = true;
+            }
         }
+
+        if (!imported)
+            failedFiles.add(file.getFullPathName());
 
         firstFile = false;
     }
@@ -943,8 +973,9 @@ bool ArrangeTimelineComponent::dragFadeForTest(te::Clip& clip,
     if (edit == nullptr || dynamic_cast<te::AudioClipBase*>(&clip) == nullptr)
         return false;
 
-    const double from = juce::jmax(0.0, juce::jmin(startBeat, endBeat));
-    const double to = juce::jmax(0.0, juce::jmax(startBeat, endBeat));
+    // Both ends snap to the grid, as the fade drag does.
+    const double from = snapBeat(juce::jmax(0.0, juce::jmin(startBeat, endBeat)), false);
+    const double to = snapBeat(juce::jmax(0.0, juce::jmax(startBeat, endBeat)), false);
     const auto fromTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(from));
     const auto toTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(to));
     const double seconds = (toTime - fromTime).inSeconds();
@@ -966,7 +997,7 @@ bool ArrangeTimelineComponent::dragClipForTest(te::Clip& clip, double newStartBe
     if (edit == nullptr || track == nullptr)
         return false;
 
-    edit->getUndoManager().beginNewTransaction("Move Clips");
+    edit->getUndoManager().beginNewTransaction("Move Regions");
     clip.setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(std::max(0.0, newStartBeat))),
                   false, true);
     applyDragModeAfterMove(clip.itemID, track);
@@ -1011,6 +1042,38 @@ bool ArrangeTimelineComponent::removeAutomationPointAtForTest(te::Track& track, 
     }
 
     return false;
+}
+
+void ArrangeTimelineComponent::removeTempoPointForTest(int index)
+{
+    removeTempoPointAt(index);
+}
+
+bool ArrangeTimelineComponent::isScissorsLineShowingForTest(juce::Point<int> pos, const juce::ModifierKeys& mods)
+{
+    updateHoverAndCursor(pos, mods);
+    return dragMode == DragMode::none && hoverTarget == HoverTarget::scissorsTool && hoverClipId.isValid();
+}
+
+juce::Point<int> ArrangeTimelineComponent::getTrackNameCentreInHeaderForTest(int audioTrackIndex) const
+{
+    for (const auto& row : displayRows) {
+        if (row.kind == RowKind::audioTrack && row.audioTrackIndex == audioTrackIndex)
+            return getTrackTitleRect(row).getCentre();
+    }
+
+    return {};
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTakeLaneBoundsForTest(int audioTrackIndex, int takeIndex) const
+{
+    const int scrollY = px(static_cast<float>(verticalScrollPx));
+    for (const auto& row : displayRows) {
+        if (row.kind == RowKind::takeLane && row.audioTrackIndex == audioTrackIndex && row.takeIndex == takeIndex)
+            return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY, timelineBounds.getWidth(), row.height };
+    }
+
+    return {};
 }
 
 void ArrangeTimelineComponent::setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat)
@@ -1503,7 +1566,6 @@ void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
         secondaryToolBtn->setIcon(iconForArrangeTool(secondaryTool));
 
     selectedClipIds.clear();
-    collapsedFolderIds.clear();
     trackPeaks.clear();
     hasMarqueeRange = false;
     marqueeTrackId = {};
@@ -2475,6 +2537,16 @@ juce::Rectangle<int> ArrangeTimelineComponent::getEmptyCanvasBounds() const noex
              timelineBounds.getBottom() - rowsBottom };
 }
 
+bool ArrangeTimelineComponent::isStackCollapsed(const te::Track& track) const
+{
+    return static_cast<bool>(track.state.getProperty(kStackCollapsedProp, false));
+}
+
+void ArrangeTimelineComponent::setStackCollapsed(te::Track& track, bool collapsed)
+{
+    track.state.setProperty(kStackCollapsedProp, collapsed, nullptr);
+}
+
 void ArrangeTimelineComponent::rebuildRows()
 {
     displayRows.clear();
@@ -2534,7 +2606,7 @@ void ArrangeTimelineComponent::rebuildRows()
             displayRows.push_back(row);
             cursorY += row.height;
 
-            const bool collapsed = collapsedFolderIds.find(folder->itemID.getRawID()) != collapsedFolderIds.end();
+            const bool collapsed = isStackCollapsed(*folder);
             if (!collapsed) {
                 for (auto* sub : folder->getAllSubTracks(false)) {
                     if (sub != nullptr)
@@ -2644,11 +2716,10 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->discloseBtn->setVisible(true);
             w->discloseBtn->setTooltip("Expand / Collapse Track Stack");
             w->discloseBtn->onClick = [this, tid] {
-                const auto raw = tid.getRawID();
-                if (collapsedFolderIds.find(raw) != collapsedFolderIds.end())
-                    collapsedFolderIds.erase(raw);
-                else
-                    collapsedFolderIds.insert(raw);
+                if (edit != nullptr) {
+                    if (auto* stack = te::findTrackForID(*edit, tid))
+                        setStackCollapsed(*stack, !isStackCollapsed(*stack));
+                }
                 refreshFromEdit();
             };
 
@@ -2889,7 +2960,7 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
         }
 
         if (w->isFolder) {
-            const bool expanded = collapsedFolderIds.find(w->trackId.getRawID()) == collapsedFolderIds.end();
+            const bool expanded = !isStackCollapsed(*track);
             if (firstSync || expanded != w->cachedExpanded) {
                 w->discloseBtn->setExpanded(expanded);
                 w->cachedExpanded = expanded;
@@ -4456,8 +4527,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             g.drawFittedText(track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, 1);
 
             // Stereo meter well below controls line
-            inner.removeFromTop(gap2 + ctrlSm + gap4);
-            const int meterH = std::min(px(kSpace12), std::max(px(kSpace8), inner.getHeight()));
+            // At minimum track height the padding gives way first, so the meter keeps its own 8 px.
+            const int meterMinH = px(kSpace8);
+            inner.removeFromTop(std::clamp(gap2 + ctrlSm + gap4, 0, std::max(0, inner.getHeight() - meterMinH)));
+            const int meterH = std::min(px(kSpace12), std::max(meterMinH, inner.getHeight()));
             auto meterRect = inner.removeFromTop(meterH);
             float peakL = 0.0f;
             float peakR = 0.0f;
@@ -5261,16 +5334,8 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTakeFolderChooserRect(juce::Re
                                 std::max(1, headerRect.getHeight() - px(kSpace4)));
 }
 
-void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
-                                                           const ProjectController::TakeFolderInfo& folder,
-                                                           juce::Point<int> screenPos)
+juce::PopupMenu ArrangeTimelineComponent::buildTakeFolderMenu(const ProjectController::TakeFolderInfo& folder) const
 {
-    if (edit == nullptr || controller == nullptr)
-        return;
-
-    const te::EditItemID tid = track.itemID;
-    const juce::String fid = folder.id;
-
     juce::PopupMenu menu;
     for (int i = 0; i < static_cast<int>(folder.takes.size()); ++i) {
         const auto& tk = folder.takes[static_cast<std::size_t>(i)];
@@ -5280,6 +5345,31 @@ void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
     menu.addSeparator();
     menu.addItem(1001, folder.expanded ? "Collapse Take Folder" : "Expand Take Folder");
     menu.addItem(1002, "Flatten Take Folder");
+    return menu;
+}
+
+juce::PopupMenu ArrangeTimelineComponent::buildTakeLaneMenuForTest(te::AudioTrack& track,
+                                                                   const juce::String& folderId) const
+{
+    if (controller == nullptr)
+        return {};
+
+    if (const auto folder = controller->getTakeFolder(track, folderId))
+        return buildTakeFolderMenu(*folder);
+
+    return {};
+}
+
+void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
+                                                           const ProjectController::TakeFolderInfo& folder,
+                                                           juce::Point<int> screenPos)
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const te::EditItemID tid = track.itemID;
+    const juce::String fid = folder.id;
+    auto menu = buildTakeFolderMenu(folder);
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
@@ -6435,6 +6525,22 @@ juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
             return trackTypeBadgeTooltip(*track);
     }
 
+    // A track name that does not fit in its header shows the full name.
+    if (hasBadge && getTrackTitleRect(*row).contains(pos)) {
+        if (auto* track = te::findTrackForID(*edit, row->trackId)) {
+            auto nameWidth = getTrackTitleRect(*row).getWidth() - px(kSpace4);
+            if (row->kind == RowKind::audioTrack)
+                nameWidth -= px(kSpace16);
+            if (automationVisible && row->kind == RowKind::audioTrack)
+                nameWidth -= px(kSpace32 + kSpace4) + px(kSpace4) + px(kSpace24) + px(kSpace4);
+
+            const auto name = track->getName();
+            const auto nameFont = laf.makeFont(norma::core::text::strong);
+            if (juce::GlyphArrangement::getStringWidth(nameFont, name) > static_cast<float>(nameWidth))
+                return name;
+        }
+    }
+
     return {};
 }
 
@@ -6924,8 +7030,13 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             return;
 
         const auto* row = findRowAtTimelineY(pos.y);
-        if (row != nullptr && row->kind == RowKind::takeLane)
+        if (row != nullptr && row->kind == RowKind::takeLane) {
+            if (auto* at = te::findAudioTrackForID(*edit, row->trackId); at != nullptr && controller != nullptr) {
+                if (const auto folder = controller->getTakeFolder(*at, row->takeFolderId))
+                    showTakeFolderChooserMenu(*at, *folder, event.getScreenPosition());
+            }
             return;
+        }
 
         if (row != nullptr && row->kind == RowKind::markerLane) {
             const double clickBeat = juce::jmax(0.0, snapBeat(xToBeat(static_cast<float>(pos.x)), false));
@@ -7073,7 +7184,6 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
             markerDragInitialStart = edit->tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
             markerDragInitialLength = edit->tempoSequence.toBeats(marker->getPosition().getEnd()).inBeats()
                                       - markerDragInitialStart;
-            edit->getTransport().setPosition(marker->getPosition().getStart());
 
             const auto chip = getMarkerChipRect(*marker);
 
@@ -7179,7 +7289,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
                                                timelineBounds.getWidth(),
                                                row->height);
 
-    // 2. Expanded Take Lane -> Interactive Quick Swipe Comping
+    // 2. Expanded Take Lane -> Interactive Quick Swipe Comping (a drag comps; a click only selects)
     if (row->kind == RowKind::takeLane) {
         dragMode = DragMode::quickSwipeComp;
         activeTrackId = row->trackId;
@@ -7447,8 +7557,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
 
         activeClipId = clip->itemID;
         const auto* audioClip = dynamic_cast<te::AudioClipBase*>(clip);
-        const bool nearLeft = (pos.x - clipRect.getX()) <= px(kHandleZone);
-        const bool nearRight = (clipRect.getRight() - pos.x) <= px(kHandleZone);
+        const int edgeZone = clipEdgeZonePx(clipRect.getWidth());
+        const bool nearLeft = (pos.x - clipRect.getX()) <= edgeZone;
+        const bool nearRight = (clipRect.getRight() - pos.x) <= edgeZone;
         const bool inHeader = (pos.y - clipRect.getY()) <= px(kClipHeaderH);
         const bool inTopHalf = (pos.y - clipRect.getY()) <= (clipRect.getHeight() / 2);
 
@@ -7650,7 +7761,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
                 if (!newSelection.empty())
                     selectedClipIds = std::move(newSelection);
             } else if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Move Clips");
+                edit->getUndoManager().beginNewTransaction("Move Regions");
                 dragTransactionOpened = true;
             }
 
@@ -7746,7 +7857,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             const auto& st = initialClipStates.front();
             if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(te::findClipForID(*edit, st.clipId))) {
                 const auto startT = audioClip->getPosition().getStart();
-                const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(rawBeat));
+                const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat));
                 const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
                 double newIn = std::clamp((cursorT - startT).inSeconds(), 0.0, maxLen);
                 double newOut = std::clamp(st.fadeOutSeconds, 0.0, maxLen);
@@ -7771,7 +7882,7 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             const auto& st = initialClipStates.front();
             if (auto* audioClip = dynamic_cast<te::AudioClipBase*>(te::findClipForID(*edit, st.clipId))) {
                 const auto endT = audioClip->getPosition().getEnd();
-                const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(rawBeat));
+                const auto cursorT = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(snappedBeat));
                 const double maxLen = std::max(0.0, audioClip->getPosition().getLength().inSeconds());
                 double newIn = std::clamp(st.fadeInSeconds, 0.0, maxLen);
                 double newOut = std::clamp((endT - cursorT).inSeconds(), 0.0, maxLen);
@@ -7997,9 +8108,8 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
                                     : map.moveSignaturePoint(pointIndex, targetBeat);
 
             if (!result.ok) {
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                                       "Tempo / Time Signature",
-                                                       result.message);
+                if (onNotice)
+                    onNotice(result.message);
             } else {
                 if (onEditChanged)
                     onEditChanged();
@@ -8042,7 +8152,7 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
         const auto clickRes = CycleStripModel::resolveClick(action, didMove, currentCycleState());
         if (clickRes.shouldToggle)
             requestCycleToggle();
-    } else if (finishedMode == DragMode::quickSwipeComp && controller != nullptr) {
+    } else if (finishedMode == DragMode::quickSwipeComp && didMove && controller != nullptr) {
         if (auto* audioTrack = te::findAudioTrackForID(*edit, activeTrackId)) {
             double swStart = std::min(dragStartBeat, dragCurrentBeat);
             double swEnd = std::max(dragStartBeat, dragCurrentBeat);
@@ -8283,11 +8393,14 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
             }
         } else if (row != nullptr && primaryTool != ArrangeTool::pointer) {
             hoverSnapBeat = snapBeat(xToBeat(static_cast<float>(pos.x)), mods.isShiftDown());
-            hoverTarget = primaryTool == ArrangeTool::marquee ? HoverTarget::marqueeTool
-                                                              : HoverTarget::scissorsTool;
+            // Only the Scissors tool previews a split line; the other tools show a crosshair alone.
+            if (primaryTool == ArrangeTool::marquee)
+                hoverTarget = HoverTarget::marqueeTool;
+            else if (primaryTool == ArrangeTool::scissors)
+                hoverTarget = HoverTarget::scissorsTool;
             standardCursor = juce::MouseCursor::CrosshairCursor;
 
-            if (row->kind == RowKind::audioTrack) {
+            if (primaryTool == ArrangeTool::scissors && row->kind == RowKind::audioTrack) {
                 juce::Rectangle<int> clipRect;
                 if (auto* clip = findClipAt(pos, *row, clipRect))
                     hoverClipId = clip->itemID;
@@ -8366,8 +8479,9 @@ void ArrangeTimelineComponent::updateHoverAndCursor(juce::Point<int> pos, const 
                     if (auto* clip = findClipAt(pos, *row, clipRect)) {
                         hoverClipId = clip->itemID;
                         const auto* audioClip = dynamic_cast<te::AudioClipBase*>(clip);
-                        const bool nearLeft = (pos.x - clipRect.getX()) <= px(kHandleZone);
-                        const bool nearRight = (clipRect.getRight() - pos.x) <= px(kHandleZone);
+                        const int edgeZone = clipEdgeZonePx(clipRect.getWidth());
+                        const bool nearLeft = (pos.x - clipRect.getX()) <= edgeZone;
+                        const bool nearRight = (clipRect.getRight() - pos.x) <= edgeZone;
                         const bool inHeader = (pos.y - clipRect.getY()) <= px(kClipHeaderH);
                         const bool inTopHalf = (pos.y - clipRect.getY()) <= (clipRect.getHeight() / 2);
 
@@ -8819,17 +8933,25 @@ void ArrangeTimelineComponent::showTempoPointMenu(int index, juce::Point<int> sc
             return;
         }
 
-        if (result == 2) {
-            TempoMapController map(*safeThis->edit);
-            const auto outcome = map.removeTempoPoint(index);
-            if (!outcome.ok)
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                                       "Tempo / Time Signature", outcome.message);
-            else if (safeThis->onEditChanged)
-                safeThis->onEditChanged();
-            safeThis->repaint();
-        }
+        if (result == 2)
+            safeThis->removeTempoPointAt(index);
     });
+}
+
+void ArrangeTimelineComponent::removeTempoPointAt(int index)
+{
+    if (edit == nullptr)
+        return;
+
+    TempoMapController map(*edit);
+    const auto outcome = map.removeTempoPoint(index);
+    if (!outcome.ok) {
+        if (onNotice)
+            onNotice(outcome.message);
+    } else if (onEditChanged) {
+        onEditChanged();
+    }
+    repaint();
 }
 
 void ArrangeTimelineComponent::showSignaturePointMenu(int index, juce::Point<int> screenPos)
@@ -8866,11 +8988,12 @@ void ArrangeTimelineComponent::showSignaturePointMenu(int index, juce::Point<int
         if (result == 2) {
             TempoMapController map(*safeThis->edit);
             const auto outcome = map.removeSignaturePoint(index);
-            if (!outcome.ok)
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                                       "Tempo / Time Signature", outcome.message);
-            else if (safeThis->onEditChanged)
+            if (!outcome.ok) {
+                if (safeThis->onNotice)
+                    safeThis->onNotice(outcome.message);
+            } else if (safeThis->onEditChanged) {
                 safeThis->onEditChanged();
+            }
             safeThis->repaint();
         }
     });
@@ -8910,8 +9033,8 @@ void ArrangeTimelineComponent::addTempoChangeAtBeat(double beat)
     const auto result = map.setTempoAtBeat(beat, bpm);
 
     if (!result.ok) {
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                               "Tempo / Time Signature", result.message);
+        if (onNotice)
+            onNotice(result.message);
         return;
     }
 
@@ -8933,8 +9056,8 @@ void ArrangeTimelineComponent::addSignatureChangeAtBeat(double beat)
     const auto result = map.setSignatureAtBeat(beat, current.numerator, current.denominator);
 
     if (!result.ok) {
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                               "Tempo / Time Signature", result.message);
+        if (onNotice)
+            onNotice(result.message);
         return;
     }
 
@@ -9065,9 +9188,8 @@ void ArrangeTimelineComponent::commitMapValueEdit(bool apply)
         }
     }
 
-    if (parsed && !result.ok)
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                               "Tempo / Time Signature", result.message);
+    if (parsed && !result.ok && onNotice)
+        onNotice(result.message);
 
     if (parsed && result.ok && onEditChanged)
         onEditChanged();

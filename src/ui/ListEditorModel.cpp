@@ -143,6 +143,78 @@ juce::String ListEditorModel::formatLength(double beats)
     return text;
 }
 
+int ListEditorModel::positionColumnId(Tab tab, EventLevel level)
+{
+    switch (tab) {
+        case Tab::events: return level == EventLevel::regions ? 3 : 1;
+        case Tab::markers: return 2;
+        case Tab::tempo:
+        case Tab::signature: return 1;
+    }
+    return 0;
+}
+
+juce::Array<int> ListEditorModel::editableColumns(ListEditorRow::Kind kind)
+{
+    switch (kind) {
+        case ListEditorRow::Kind::region: return {};
+        case ListEditorRow::Kind::note: return { 1, 4, 5, 6 };
+        case ListEditorRow::Kind::controller: return { 1, 5 };
+        case ListEditorRow::Kind::marker: return { 1, 2, 3 };
+        case ListEditorRow::Kind::tempo:
+        case ListEditorRow::Kind::signature: return { 1, 2 };
+    }
+    return {};
+}
+
+bool ListEditorModel::isPlainNumber(const juce::String& text)
+{
+    const auto trimmed = text.trim();
+    return trimmed.containsAnyOf("0123456789")
+           && trimmed.containsOnly("0123456789.")
+           && trimmed.indexOfChar('.') == trimmed.lastIndexOfChar('.');
+}
+
+namespace {
+
+int compareCellText(const juce::String& a, const juce::String& b)
+{
+    const auto x = a.trim();
+    const auto y = b.trim();
+
+    if (ListEditorModel::isPlainNumber(x) && ListEditorModel::isPlainNumber(y)) {
+        const double dx = x.getDoubleValue();
+        const double dy = y.getDoubleValue();
+        return dx < dy ? -1 : (dy < dx ? 1 : 0);
+    }
+
+    return x.compareNatural(y, false);
+}
+
+} // namespace
+
+void ListEditorModel::sortRows(std::vector<ListEditorRow>& rows, Tab tab, EventLevel level,
+                               int columnId, bool forwards)
+{
+    if (columnId <= 0)
+        return;
+
+    const bool byPosition = columnId == positionColumnId(tab, level);
+    const auto cell = static_cast<std::size_t>(columnId - 1);
+
+    std::stable_sort(rows.begin(), rows.end(), [byPosition, cell, forwards](const ListEditorRow& a,
+                                                                          const ListEditorRow& b) {
+        int order = 0;
+
+        if (byPosition)
+            order = a.startBeat < b.startBeat ? -1 : (b.startBeat < a.startBeat ? 1 : 0);
+        else if (cell < a.cells.size())
+            order = compareCellText(a.cells[cell], b.cells[cell]);
+
+        return forwards ? order < 0 : order > 0;
+    });
+}
+
 bool ListEditorModel::isEditedText(const juce::String& originalText, const juce::String& editedText)
 {
     return originalText.trim() != editedText.trim();

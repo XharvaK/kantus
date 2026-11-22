@@ -98,6 +98,14 @@ int px(float v) noexcept
     return static_cast<int>(std::lround(v));
 }
 
+// "a.wav", "a.wav and b.mid", "a.wav, b.mid and c.mid".
+juce::String joinNamesWithAnd(const juce::StringArray& names)
+{
+    if (names.size() <= 1)
+        return names.joinIntoString({});
+    return names.joinIntoString(", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
+}
+
 /** Screenshot fixture only: writes a short amplitude shaped sine to a wav file. */
 void writeScreenshotSineWav(const juce::File& file, float freqHz, double seconds)
 {
@@ -2564,6 +2572,7 @@ void MainComponent::setupSubViews()
     // Arrange Timeline View
     arrangeView = std::make_unique<ArrangeTimelineComponent>(edit, controller, laf);
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
+    arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
     arrangeView->onTrackSelected = [this](int trackIdx) {
         selectTrack(trackIdx);
     };
@@ -2636,6 +2645,7 @@ void MainComponent::setupSubViews()
     addAndMakeVisible(*arrangeView);
 
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
+    rightPane->onNotice = [this](const juce::String& message) { showNotice(message); };
     rightPane->getSelectedClips = [this] {
         return arrangeView != nullptr ? arrangeView->getSelectedClipsSnapshot()
                                       : juce::Array<te::Clip*>{};
@@ -3064,34 +3074,23 @@ void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr s
         return;
     }
 
-    auto* window = new juce::AlertWindow(
-        "SoundFont preset",
-        sf2File.getFileName() + " - " + juce::String(names.size()) + " presets",
-        juce::MessageBoxIconType::NoIcon);
-    window->addComboBox("preset", names, "Preset");
-    if (auto* combo = window->getComboBoxComponent("preset"))
-        combo->setSelectedItemIndex(0);
-    window->addButton("Load", 1, juce::KeyPress(juce::KeyPress::returnKey));
-    window->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    // A popup of the presets, at the pointer, that loads the chosen one at once.
+    juce::PopupMenu menu;
+    menu.addSectionHeader(sf2File.getFileName());
+    for (int i = 0; i < names.size(); ++i)
+        menu.addItem(i + 1, names[i]);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    window->enterModalState(
-        true,
-        juce::ModalCallbackFunction::create(
-            [safeThis, window, loadPreset](int result) mutable {
-                if (result != 1)
-                    return;
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
+                       [safeThis, loadPreset](int result) {
+                           if (result < 1)
+                               return;
 
-                int presetIndex = 0;
-                if (auto* combo = window->getComboBoxComponent("preset"))
-                    presetIndex = juce::jmax(0, combo->getSelectedItemIndex());
+                           loadPreset(result - 1);
 
-                loadPreset(presetIndex);
-
-                if (safeThis != nullptr)
-                    safeThis->syncFromSession();
-            }),
-        true);
+                           if (safeThis != nullptr)
+                               safeThis->syncFromSession();
+                       });
 }
 
 void MainComponent::updateLibraryFilter()
@@ -4408,8 +4407,106 @@ void MainComponent::openAudioMidiSettings()
         window_chrome::setTitleBarDark(*settingsWindow, laf.isDark());
 }
 
+namespace {
+
+// Record Settings in a call-out from the Record button. Each change applies as it is made; there is no OK button.
+class RecordSettingsPanel final : public juce::Component {
+public:
+    struct Row {
+        juce::String key;
+        juce::String label;
+        juce::StringArray items;
+        int selected = 0;
+    };
+
+    RecordSettingsPanel(NormaLookAndFeel& lookAndFeel,
+                        const std::vector<Row>& rows,
+                        std::function<void(const juce::String&, int)> onChanged)
+        : laf(lookAndFeel),
+          onChange(std::move(onChanged))
+    {
+        setLookAndFeel(&laf);
+
+        heading.setFont(laf.makeFont(norma::core::text::heading));
+        heading.setText("Record Settings", juce::dontSendNotification);
+        heading.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
+        addAndMakeVisible(heading);
+
+        for (const auto& row : rows) {
+            keys.add(row.key);
+
+            auto* label = labels.add(new juce::Label({}, row.label));
+            label->setFont(laf.makeFont(norma::core::text::label));
+            label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
+            addAndMakeVisible(label);
+
+            const int index = boxes.size();
+            auto* box = boxes.add(new juce::ComboBox(row.key));
+            box->addItemList(row.items, 1);
+            box->setSelectedItemIndex(row.selected, juce::dontSendNotification);
+            box->onChange = [this, index] {
+                if (onChange)
+                    onChange(keys[index], boxes[index]->getSelectedItemIndex());
+            };
+            addAndMakeVisible(box);
+        }
+
+        const int pad = px(norma::core::space::s12);
+        const int gap = px(norma::core::space::s8);
+        const int headingH = px(norma::core::font::lineHeight::lg);
+        const int rowH = px(norma::core::size::controlMd);
+        const int rowCount = static_cast<int>(rows.size());
+        setSize(px(norma::core::space::s48 * 6.0f),
+                2 * pad + headingH + gap + rowCount * (rowH + gap));
+    }
+
+    ~RecordSettingsPanel() override
+    {
+        setLookAndFeel(nullptr);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_overlay));
+    }
+
+    void resized() override
+    {
+        const int gap = px(norma::core::space::s8);
+        const int rowH = px(norma::core::size::controlMd);
+        const int labelW = px(norma::core::space::s48 * 3.0f);
+
+        auto area = getLocalBounds().reduced(px(norma::core::space::s12));
+        heading.setBounds(area.removeFromTop(px(norma::core::font::lineHeight::lg)));
+        area.removeFromTop(gap);
+
+        for (int i = 0; i < boxes.size(); ++i) {
+            auto row = area.removeFromTop(rowH);
+            labels[i]->setBounds(row.removeFromLeft(labelW));
+            row.removeFromLeft(gap);
+            boxes[i]->setBounds(row);
+            area.removeFromTop(gap);
+        }
+    }
+
+private:
+    NormaLookAndFeel& laf;
+    std::function<void(const juce::String&, int)> onChange;
+    juce::Label heading;
+    juce::StringArray keys;
+    juce::OwnedArray<juce::Label> labels;
+    juce::OwnedArray<juce::ComboBox> boxes;
+};
+
+} // namespace
+
 void MainComponent::showRecordSettings()
 {
+    if (headlessDialogMode) {
+        noteDialogRequest("kantus.record.settings");
+        return;
+    }
+
     auto& controller = session.getProjectController();
     const auto& edit = session.getEdit();
 
@@ -4444,86 +4541,66 @@ void MainComponent::showRecordSettings()
     else if (countIn.kind == RecordController::CountInMode::Kind::beats)
         countInIndex = countIn.beats >= 2 ? 8 : 7;
 
-    auto* alert = new juce::AlertWindow("Record Settings", "Recording and count-in behaviour",
-                                        juce::MessageBoxIconType::NoIcon, this);
-    alert->addComboBox("audioOverlap", audioModes, "Audio overlap");
-    alert->addComboBox("midiOverlap", midiModes, "MIDI overlap");
-    alert->addComboBox("countIn", countInModes, "Count-in");
-    alert->addComboBox("replace", onOff, "Replace recording");
-    alert->addComboBox("autoInput", onOff, "Auto Input Monitoring");
-
-    auto setCombo = [alert](const juce::String& name, int index) {
-        if (auto* box = alert->getComboBoxComponent(name))
-            box->setSelectedItemIndex(index, juce::dontSendNotification);
+    const std::vector<RecordSettingsPanel::Row> rows {
+        { "audioOverlap", "Audio overlap", audioModes, audioIndex },
+        { "midiOverlap", "MIDI overlap", midiModes, midiIndex },
+        { "countIn", "Count-in", countInModes, countInIndex },
+        { "replace", "Replace recording", onOff, session.isReplaceRecording() ? 1 : 0 },
+        { "autoInput", "Auto Input Monitoring", onOff,
+          RecordController::isAutoInputMonitoringEnabled(edit) ? 1 : 0 },
     };
-    setCombo("audioOverlap", audioIndex);
-    setCombo("midiOverlap", midiIndex);
-    setCombo("countIn", countInIndex);
-    setCombo("replace", session.isReplaceRecording() ? 1 : 0);
-    setCombo("autoInput", RecordController::isAutoInputMonitoringEnabled(edit) ? 1 : 0);
-    alert->addButton("Done", 1);
-    alert->setLookAndFeel(&laf);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-    alert->enterModalState(true, juce::ModalCallbackFunction::create(
-        [safeThis, safeAlert](int result) {
-            if (safeThis == nullptr || safeAlert == nullptr || result != 1)
-                return;
-            auto* main = safeThis.getComponent();
-            if (main == nullptr)
-                return;
+    auto panel = std::make_unique<RecordSettingsPanel>(
+        laf, rows,
+        [safeThis](const juce::String& key, int index) {
+            if (auto* main = safeThis.getComponent())
+                main->applyRecordSetting(key, index);
+        });
 
-            auto* audioBox = safeAlert->getComboBoxComponent("audioOverlap");
-            auto* midiBox = safeAlert->getComboBoxComponent("midiOverlap");
-            auto* countInBox = safeAlert->getComboBoxComponent("countIn");
-            auto* replaceBox = safeAlert->getComboBoxComponent("replace");
-            auto* autoInputBox = safeAlert->getComboBoxComponent("autoInput");
-            if (audioBox == nullptr || midiBox == nullptr || countInBox == nullptr)
-                return;
+    juce::Component* anchor = recordBtn.isShowing() ? static_cast<juce::Component*>(&recordBtn)
+                                                    : static_cast<juce::Component*>(this);
+    juce::CallOutBox::launchAsynchronously(std::move(panel), *anchor, nullptr);
+}
 
-            const char* audioValues[] = { "takeFolder", "replace", "newTrack" };
-            const char* midiValues[] = { "takeFolder", "merge", "replace", "newTrack" };
+void MainComponent::applyRecordSetting(const juce::String& key, int index)
+{
+    const char* audioValues[] = { "takeFolder", "replace", "newTrack" };
+    const char* midiValues[] = { "takeFolder", "merge", "replace", "newTrack" };
 
-            auto setOverlap = [main](const juce::String& commandId, const char* mode) {
-                auto obj = std::make_unique<juce::DynamicObject>();
-                obj->setProperty("mode", mode);
-                TakeController::applyCommand(main->session, commandId, juce::var(obj.release()));
-            };
-            setOverlap("kantus.record.setOverlapAudio",
-                       audioValues[juce::jlimit(0, 2, audioBox->getSelectedItemIndex())]);
-            setOverlap("kantus.record.setOverlapMidi",
-                       midiValues[juce::jlimit(0, 3, midiBox->getSelectedItemIndex())]);
+    auto setOverlap = [this](const juce::String& commandId, const char* mode) {
+        auto obj = std::make_unique<juce::DynamicObject>();
+        obj->setProperty("mode", mode);
+        TakeController::applyCommand(session, commandId, juce::var(obj.release()));
+    };
 
-            juce::String countInText = "off";
-            const int countInChoice = countInBox->getSelectedItemIndex();
-            if (countInChoice >= 1 && countInChoice <= 6)
-                countInText = juce::String(countInChoice) + " bars";
-            else if (countInChoice == 7)
-                countInText = "1 beat";
-            else if (countInChoice == 8)
-                countInText = "2 beats";
-            auto countInArgs = std::make_unique<juce::DynamicObject>();
-            countInArgs->setProperty("mode", countInText);
-            RecordController::applyCommand(main->session, "kantus.record.setCountIn",
-                                           juce::var(countInArgs.release()));
+    if (key == "audioOverlap") {
+        setOverlap("kantus.record.setOverlapAudio", audioValues[juce::jlimit(0, 2, index)]);
+    } else if (key == "midiOverlap") {
+        setOverlap("kantus.record.setOverlapMidi", midiValues[juce::jlimit(0, 3, index)]);
+    } else if (key == "countIn") {
+        juce::String countInText = "off";
+        if (index >= 1 && index <= 6)
+            countInText = juce::String(index) + " bars";
+        else if (index == 7)
+            countInText = "1 beat";
+        else if (index == 8)
+            countInText = "2 beats";
 
-            if (replaceBox != nullptr) {
-                auto replaceArgs = std::make_unique<juce::DynamicObject>();
-                replaceArgs->setProperty("enabled", replaceBox->getSelectedItemIndex() == 1);
-                RecordController::applyCommand(main->session, "kantus.record.toggleReplace",
-                                               juce::var(replaceArgs.release()));
-            }
+        auto countInArgs = std::make_unique<juce::DynamicObject>();
+        countInArgs->setProperty("mode", countInText);
+        RecordController::applyCommand(session, "kantus.record.setCountIn", juce::var(countInArgs.release()));
+    } else if (key == "replace") {
+        auto replaceArgs = std::make_unique<juce::DynamicObject>();
+        replaceArgs->setProperty("enabled", index == 1);
+        RecordController::applyCommand(session, "kantus.record.toggleReplace", juce::var(replaceArgs.release()));
+    } else if (key == "autoInput") {
+        auto autoArgs = std::make_unique<juce::DynamicObject>();
+        autoArgs->setProperty("enabled", index == 1);
+        RecordController::applyCommand(session, "kantus.record.setAutoInputMonitoring", juce::var(autoArgs.release()));
+    }
 
-            if (autoInputBox != nullptr) {
-                auto autoArgs = std::make_unique<juce::DynamicObject>();
-                autoArgs->setProperty("enabled", autoInputBox->getSelectedItemIndex() == 1);
-                RecordController::applyCommand(main->session, "kantus.record.setAutoInputMonitoring",
-                                               juce::var(autoArgs.release()));
-            }
-
-            main->syncFromSession();
-        }), true);
+    syncFromSession();
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
@@ -5276,14 +5353,20 @@ void MainComponent::filesDropped(const juce::StringArray& files, int x, int y)
                       canvas.getY() + juce::roundToInt(norma::core::space::s16) };
     }
 
-    const int accepted = arrangeView->handleFileDrop(files, dropPoint);
+    juce::StringArray failedFiles;
+    const int accepted = arrangeView->handleFileDrop(files, dropPoint, failedFiles);
     if (accepted > 0)
         refreshAfterCommand();
 
     juce::StringArray sentences;
     if (refused.size() > 0)
         sentences.add("Could not import " + refused.joinIntoString(", ") + ". Kantus imports audio and MIDI files.");
-    if (accepted < importable) {
+    if (!failedFiles.isEmpty()) {
+        juce::StringArray failedNames;
+        for (const auto& path : failedFiles)
+            failedNames.add(juce::File(path).getFileName());
+        sentences.add("Could not import " + joinNamesWithAnd(failedNames) + ".");
+    } else if (accepted < importable) {
         const int failed = importable - accepted;
         sentences.add("Could not import " + juce::String(failed) + (failed == 1 ? " file." : " files."));
     }
@@ -6147,8 +6230,7 @@ void MainComponent::commitLcdEdit(bool apply)
     }
 
     if (parsed && !result.ok)
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                               "Tempo / Time Signature", result.message);
+        showNotice(result.message);
 
     if (arrangeView != nullptr)
         arrangeView->refreshFromEdit();

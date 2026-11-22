@@ -3,6 +3,7 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
+#include "ui/KantusIcons.h"
 #include "ui/ListEditorModel.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/tokens/norma_core.hpp"
@@ -84,6 +85,118 @@ juce::String middleEllipsis(const juce::Font& font, const juce::String& text, in
     return best > 0 ? build(best) : ellipsis;
 }
 
+constexpr const char* kLockedPositionText = "The first tempo or time signature stays at bar 1. Edit its value instead.";
+constexpr const char* kNoLongerText = "That event is no longer in its region.";
+
+/** The Position cell of a row kind; the primary value cell is what Return edits. */
+int positionCellOf(ListEditorRow::Kind kind)
+{
+    switch (kind) {
+        case ListEditorRow::Kind::marker: return 2;
+        case ListEditorRow::Kind::region: return 0;
+        default: return 1;
+    }
+}
+
+int primaryCellOf(ListEditorRow::Kind kind)
+{
+    switch (kind) {
+        case ListEditorRow::Kind::note: return 4;
+        case ListEditorRow::Kind::controller: return 5;
+        case ListEditorRow::Kind::marker: return 1;
+        case ListEditorRow::Kind::tempo:
+        case ListEditorRow::Kind::signature: return 2;
+        case ListEditorRow::Kind::region: break;
+    }
+
+    return 0;
+}
+
+/** The first tempo and signature sit at bar 1, so their position is locked. */
+bool isLockedRow(const ListEditorRow& row)
+{
+    return (row.kind == ListEditorRow::Kind::tempo || row.kind == ListEditorRow::Kind::signature)
+           && row.index == 0;
+}
+
+/** Keeps the current start when a typed one is within a few thousandths of a beat, so OK on the same text moves nothing. */
+double keepIfClose(double current, double typed)
+{
+    return std::abs(typed - current) < 5.0e-3 ? current : typed;
+}
+
+/** A whole number in [low, high], with no sign and no decimal point. */
+bool parseWholeNumber(const juce::String& text, int low, int high, int& value)
+{
+    const auto trimmed = text.trim();
+
+    if (!ListEditorModel::isPlainNumber(trimmed) || trimmed.containsChar('.'))
+        return false;
+
+    const double number = trimmed.getDoubleValue();
+
+    if (number < static_cast<double>(low) || number > static_cast<double>(high))
+        return false;
+
+    value = static_cast<int>(number);
+    return true;
+}
+
+/** Header drawing in Norma colours, with a chevron as the sort mark. */
+class ListHeaderLookAndFeel final : public juce::LookAndFeel_V4 {
+public:
+    explicit ListHeaderLookAndFeel(NormaLookAndFeel& normaLook)
+        : laf(normaLook)
+    {
+    }
+
+    // The header strip itself is drawn by Norma, so it follows the appearance like every other table.
+    void drawTableHeaderBackground(juce::Graphics& g, juce::TableHeaderComponent& header) override
+    {
+        laf.drawTableHeaderBackground(g, header);
+    }
+
+    void drawTableHeaderColumn(juce::Graphics& g, juce::TableHeaderComponent&, const juce::String& columnName,
+                               int, int width, int height, bool isMouseOver, bool isMouseDown,
+                               int columnFlags) override
+    {
+        const auto& theme = laf.theme();
+        const auto highlight = NormaLookAndFeel::colour(theme.state_selected);
+
+        if (isMouseDown)
+            g.fillAll(highlight);
+        else if (isMouseOver)
+            g.fillAll(highlight.withMultipliedAlpha(0.625f));
+
+        auto area = juce::Rectangle<int>(0, 0, width, height).reduced(panePx(norma::core::space::s4), 0);
+
+        // The chevron points up for an ascending column and down for a descending one.
+        if ((columnFlags & (juce::TableHeaderComponent::sortedForwards | juce::TableHeaderComponent::sortedBackwards)) != 0) {
+            const auto box = area.removeFromRight(panePx(norma::core::space::s16)).toFloat();
+            const auto bounds = box.withSizeKeepingCentre(norma::core::space::s8, norma::core::space::s8);
+            auto chevron = makeKantusIconPath(KantusIcon::chevronDown, bounds);
+
+            if ((columnFlags & juce::TableHeaderComponent::sortedForwards) != 0)
+                chevron.applyTransform(juce::AffineTransform::rotation(juce::MathConstants<float>::pi,
+                                                                       bounds.getCentreX(),
+                                                                       bounds.getCentreY()));
+
+            g.setColour(NormaLookAndFeel::colour(theme.text_primary));
+            g.strokePath(chevron, juce::PathStrokeType(norma::core::border::width,
+                                                       juce::PathStrokeType::curved,
+                                                       juce::PathStrokeType::rounded));
+        }
+
+        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawFittedText(columnName, area, juce::Justification::centredLeft, 1);
+    }
+
+private:
+    NormaLookAndFeel& laf;
+};
+
+
 } // namespace
 
 RightPaneHost::State RightPaneHost::StateStore::read(te::Edit& edit)
@@ -160,6 +273,7 @@ public:
         , edit(&editToUse)
         , projectController(&controller)
         , laf(lookAndFeel)
+        , headerLook(lookAndFeel)
     {
         for (auto* button : { &eventTab, &markerTab, &tempoTab, &signatureTab }) {
             button->setClickingTogglesState(false);
@@ -198,7 +312,18 @@ public:
         table.setHeaderHeight(px(norma::core::space::s20));
         table.setMultipleSelectionEnabled(false);
         table.setOutlineThickness(0);
+        table.getHeader().setLookAndFeel(&headerLook);
         addAndMakeVisible(table);
+
+        titleLabel.setText("List Editors", juce::dontSendNotification);
+        titleLabel.setJustificationType(juce::Justification::centredLeft);
+        titleLabel.setFont(laf.makeFont(norma::core::text::meta));
+        addAndMakeVisible(titleLabel);
+
+        cellEditor.setFont(laf.makeFont(norma::core::text::label));
+        cellEditor.onFocusLost = [this] { commitCellEdit(); };
+        cellEditor.onKeyPress = [this](const juce::KeyPress& key) { return handleCellKey(key); };
+        addChildComponent(cellEditor);
 
         addButton.setTooltip("Add at the playhead");
         deleteButton.setTooltip("Delete the selected row");
@@ -241,10 +366,22 @@ public:
                                     NormaLookAndFeel::colour(theme.line_divider));
         table.getHeader().setColour(juce::TableHeaderComponent::highlightColourId,
                                     NormaLookAndFeel::colour(theme.state_selected));
+
+        titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+        cellEditor.setColour(juce::TextEditor::backgroundColourId,
+                             NormaLookAndFeel::colour(theme.surface_sunken));
+        cellEditor.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+        cellEditor.setColour(juce::TextEditor::highlightColourId, NormaLookAndFeel::colour(theme.accent_fill));
+        cellEditor.setColour(juce::TextEditor::highlightedTextColourId,
+                             NormaLookAndFeel::colour(theme.accent_onFill));
+        applyCellEditorOutline();
     }
 
     void setEdit(te::Edit& newEdit)
     {
+        if (cellEditing)
+            closeCellEditor();
+
         edit = &newEdit;
         drilledClipId = {};
         lastMidiClipId = {};
@@ -291,7 +428,9 @@ public:
         options.filter = eventFilter;
         options.midiClip = currentMidiClip();
 
-        return ListEditorModel::build(*edit, options);
+        auto built = ListEditorModel::build(*edit, options);
+        ListEditorModel::sortRows(built, activeTab, eventLevel, sortColumnId, sortForwards);
+        return built;
     }
 
     static bool sameRows(const std::vector<ListEditorRow>& a,
@@ -351,6 +490,7 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced(px(norma::core::space::s8));
+        titleLabel.setBounds(area.removeFromTop(px(norma::core::space::s20)));
         auto tabs = area.removeFromTop(px(norma::core::size::controlMd));
         const int tabWidth = std::max(1, tabs.getWidth() / 4);
         eventTab.setBounds(tabs.removeFromLeft(tabWidth));
@@ -375,12 +515,17 @@ public:
 
         area.removeFromTop(px(norma::core::space::s4));
         table.setBounds(area);
+
+        if (cellEditing)
+            cellEditor.setBounds(cellBoundsFor(cellRowNumber, cellColumn));
     }
 
     void visibilityChanged() override
     {
         if (isVisible())
             refresh();
+        else if (cellEditing)
+            closeCellEditor();
     }
 
     //==========================================================================
@@ -474,37 +619,45 @@ public:
         if (rowNumber < 0 || rowNumber >= static_cast<int>(rows.size()))
             return;
 
-        const auto& row = rows[static_cast<std::size_t>(rowNumber)];
+        const auto row = rows[static_cast<std::size_t>(rowNumber)];
 
-        switch (row.kind) {
-            case ListEditorRow::Kind::region:
-                drillIntoRegion(row);
-                break;
-            case ListEditorRow::Kind::note:
-            case ListEditorRow::Kind::controller:
-                editMidiEvent(rowNumber);
-                break;
-            case ListEditorRow::Kind::marker:
-                if (columnId == 2)
-                    editPosition(rowNumber);
-                else if (columnId == 3)
-                    editMarkerLength(rowNumber);
-                else
-                    editMarkerName(rowNumber);
-                break;
-            case ListEditorRow::Kind::tempo:
-                if (columnId == 1)
-                    editPosition(rowNumber);
-                else
-                    editTempoValue(rowNumber);
-                break;
-            case ListEditorRow::Kind::signature:
-                if (columnId == 1)
-                    editPosition(rowNumber);
-                else
-                    editSignatureValue(rowNumber);
-                break;
+        if (row.kind == ListEditorRow::Kind::region) {
+            drillIntoRegion(row);
+            return;
         }
+
+        beginCellEdit(rowNumber, columnId);
+    }
+
+    void sortOrderChanged(int newSortColumnId, bool isForwards) override
+    {
+        sortColumnId = newSortColumnId;
+        sortForwards = isForwards;
+        reloadRows();
+    }
+
+    // Test hooks: each one takes the same path as the keyboard or the mouse.
+    bool beginCellEditForTest(int rowNumber, int columnId) { return beginCellEdit(rowNumber, columnId); }
+    void setCellEditorTextForTest(const juce::String& text) { cellEditor.setText(text, false); }
+    bool commitCellEditForTest() { return commitCellEdit(); }
+    void cancelCellEditForTest() { cancelCellEdit(); }
+    bool isCellEditorShowingForTest() const { return cellEditing; }
+    juce::String getCellEditorTooltipForTest() { return cellEditor.getTooltip(); }
+
+    void clickHeaderForTest(int columnId)
+    {
+        const bool forwards = columnId == sortColumnId ? !sortForwards : true;
+        table.getHeader().setSortColumnId(columnId, forwards);
+        sortOrderChanged(columnId, forwards);
+    }
+
+    juce::String getRowTextForTest(int rowNumber, int columnId) const
+    {
+        if (rowNumber < 0 || rowNumber >= static_cast<int>(rows.size()) || columnId < 1
+            || columnId > static_cast<int>(rows[static_cast<std::size_t>(rowNumber)].cells.size()))
+            return {};
+
+        return rows[static_cast<std::size_t>(rowNumber)].cells[static_cast<std::size_t>(columnId - 1)];
     }
 
     void selectedRowsChanged(int lastRowSelected) override
@@ -523,24 +676,14 @@ public:
         if (lastRowSelected < 0 || lastRowSelected >= static_cast<int>(rows.size()))
             return;
 
-        switch (rows[static_cast<std::size_t>(lastRowSelected)].kind) {
-            case ListEditorRow::Kind::region:
-                drillIntoRegion(rows[static_cast<std::size_t>(lastRowSelected)]);
-                break;
-            case ListEditorRow::Kind::note:
-            case ListEditorRow::Kind::controller:
-                editMidiEvent(lastRowSelected);
-                break;
-            case ListEditorRow::Kind::marker:
-                editMarkerName(lastRowSelected);
-                break;
-            case ListEditorRow::Kind::tempo:
-                editTempoValue(lastRowSelected);
-                break;
-            case ListEditorRow::Kind::signature:
-                editSignatureValue(lastRowSelected);
-                break;
+        const auto row = rows[static_cast<std::size_t>(lastRowSelected)];
+
+        if (row.kind == ListEditorRow::Kind::region) {
+            drillIntoRegion(row);
+            return;
         }
+
+        beginCellEdit(lastRowSelected, primaryCellOf(row.kind));
     }
 
 private:
@@ -564,7 +707,11 @@ private:
 
     void selectTab(Tab tab)
     {
+        if (cellEditing)
+            closeCellEditor();
+
         activeTab = tab;
+        resetSortToPosition();
 
         eventTab.setToggleState(tab == Tab::events, juce::dontSendNotification);
         markerTab.setToggleState(tab == Tab::markers, juce::dontSendNotification);
@@ -578,7 +725,11 @@ private:
 
     void setEventLevel(ListEditorModel::EventLevel level)
     {
+        if (cellEditing)
+            closeCellEditor();
+
         eventLevel = level;
+        resetSortToPosition();
 
         if (level == ListEditorModel::EventLevel::regions)
             drilledClipId = {};
@@ -608,6 +759,9 @@ private:
 
         for (int i = 0; i < titles.size(); ++i)
             header.addColumn(titles[i], i + 1, widths[i], 30, -1);
+
+        // Removing the columns clears their sort marks, so put the view's sort back.
+        header.setSortColumnId(sortColumnId, sortForwards);
 
         // The marker Text column takes whatever width the pane leaves over.
         header.setStretchToFitActive(activeTab == Tab::markers);
@@ -767,6 +921,10 @@ private:
 
         if (id != lastMidiClipId) {
             lastMidiClipId = id;
+
+            if (cellEditing)
+                closeCellEditor();
+
             refresh();
             return;
         }
@@ -776,6 +934,10 @@ private:
         const bool changed = !sameRows(fresh, rows);
 
         if (changed) {
+            // An open cell may point at a row that just changed or went away, so it closes.
+            if (cellEditing)
+                closeCellEditor();
+
             const int selected = table.getSelectedRow();
             rows = std::move(fresh);
             table.updateContent();
@@ -789,6 +951,10 @@ private:
         }
 
         updatePlayheadRow();
+
+        // The table scrolls under an open cell, so the editor follows it.
+        if (cellEditing)
+            cellEditor.setBounds(cellBoundsFor(cellRowNumber, cellColumn));
 
         if (changed)
             repaint();
@@ -808,348 +974,472 @@ private:
         setEventLevel(ListEditorModel::EventLevel::events);
     }
 
-    void editPosition(int rowNumber)
+    //==========================================================================
+    // In-cell editing, one field at a time. Return or a click away commits,
+    // Escape cancels, and Tab moves to the next editable cell in the row.
+
+    enum class CellOutcome { unchanged, applied, invalid };
+
+    void notify(const juce::String& text)
     {
-        if (edit == nullptr)
-            return;
-
-        const auto row = rows[static_cast<std::size_t>(rowNumber)];
-
-        if ((row.kind == ListEditorRow::Kind::tempo || row.kind == ListEditorRow::Kind::signature)
-            && row.index == 0) {
-            juce::AlertWindow::showMessageBoxAsync(
-                juce::MessageBoxIconType::InfoIcon, "Position locked",
-                "The first tempo or time signature stays at bar 1. Edit its value instead.");
-            return;
-        }
-
-        const juce::String title = row.kind == ListEditorRow::Kind::marker ? "Move Marker"
-                                   : row.kind == ListEditorRow::Kind::tempo ? "Move Tempo Change"
-                                                                            : "Move Time Signature";
-
-        const auto originalPosition = ListEditorModel::formatBarBeat(*edit, row.startBeat);
-
-        auto* alert = new juce::AlertWindow(title,
-                                            "Position as bar.beat, now " + originalPosition,
-                                            juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("position", originalPosition, "Bar.Beat");
-        alert->addButton("OK", 1);
-        alert->addButton("Cancel", 0);
-
-        juce::Component::SafePointer<ListEditors> safeThis(this);
-        juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-
-        alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row, originalPosition](int result) {
-                if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                    return;
-
-                const auto text = safeAlert->getTextEditorContents("position");
-                if (!ListEditorModel::isEditedText(originalPosition, text))
-                    return;
-
-                double beat = 0.0;
-
-                if (!safeThis->readPosition(text, beat))
-                    return;
-
-                if (row.kind == ListEditorRow::Kind::marker) {
-                    MarkerController::move(*safeThis->edit, row.markerId, beat);
-                } else {
-                    TempoMapController map(*safeThis->edit);
-                    if (row.kind == ListEditorRow::Kind::tempo)
-                        map.moveTempoPoint(row.index, beat);
-                    else
-                        map.moveSignaturePoint(row.index, beat);
-                }
-
-                safeThis->refresh();
-            }), true);
+        if (owner.onNotice)
+            owner.onNotice(text);
     }
 
-    bool readPosition(const juce::String& text, double& beat) const
+    te::MidiClip* midiClipFor(const ListEditorRow& row) const
     {
-        if (edit != nullptr && ListEditorModel::parseBarBeat(*edit, text, beat))
-            return true;
+        if (edit == nullptr)
+            return nullptr;
 
-        juce::AlertWindow::showMessageBoxAsync(
-            juce::MessageBoxIconType::InfoIcon, "Position not understood",
-            "Type the position as bar.beat, for example 3.2 or 3.2.50.");
+        return dynamic_cast<te::MidiClip*>(te::findClipForID(*edit, row.clipId));
+    }
+
+    static bool ownsEvent(te::MidiClip& midi, const ListEditorRow& row)
+    {
+        if (row.kind == ListEditorRow::Kind::note)
+            return row.note != nullptr && midi.getSequence().getNotes().contains(row.note);
+
+        if (row.kind == ListEditorRow::Kind::controller)
+            return row.controller != nullptr
+                   && midi.getSequence().getControllerEvents().contains(row.controller);
+
         return false;
     }
 
-    void editMarkerLength(int rowNumber)
+    static CellOutcome outcomeFor(bool ok, const juce::String& message, juce::String& reason)
     {
-        if (edit == nullptr)
-            return;
+        if (ok)
+            return CellOutcome::applied;
 
-        const auto row = rows[static_cast<std::size_t>(rowNumber)];
-
-        const auto originalLength = ListEditorModel::formatLength(std::max(0.0, row.endBeat - row.startBeat));
-
-        auto* alert = new juce::AlertWindow("Marker Length",
-                                            "Length in beats (now " + originalLength + ")",
-                                            juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("length", originalLength, "Beats");
-        alert->addButton("OK", 1);
-        alert->addButton("Cancel", 0);
-
-        juce::Component::SafePointer<ListEditors> safeThis(this);
-        juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-
-        alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row, originalLength](int result) {
-                if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                    return;
-
-                const auto text = safeAlert->getTextEditorContents("length");
-                if (!ListEditorModel::isEditedText(originalLength, text))
-                    return;
-
-                const double length = std::max(0.0, text.getDoubleValue());
-
-                MarkerController::resize(*safeThis->edit, row.markerId, length);
-                safeThis->refresh();
-            }), true);
+        reason = message.isNotEmpty() ? message : juce::String("That change could not be made.");
+        return CellOutcome::invalid;
     }
 
-    void editMarkerName(int rowNumber)
+    /** The text a cell's field is prefilled with, which is also what "edited" is measured against. */
+    juce::String originalCellText(const ListEditorRow& row, int columnId) const
     {
-        if (edit == nullptr)
-            return;
+        if (columnId == positionCellOf(row.kind))
+            return ListEditorModel::formatBarBeat(*edit, row.startBeat);
 
-        const auto row = rows[static_cast<std::size_t>(rowNumber)];
-
-        auto* alert = new juce::AlertWindow("Rename Marker", "Marker name", juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("name", row.cells[0], "Name");
-        alert->addButton("OK", 1);
-        alert->addButton("Cancel", 0);
-
-        juce::Component::SafePointer<ListEditors> safeThis(this);
-        juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-        alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row](int result) {
-                if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                    return;
-
-                const auto text = safeAlert->getTextEditorContents("name");
-                if (!ListEditorModel::isEditedText(row.cells[0], text))
-                    return;
-
-                MarkerController::rename(*safeThis->edit, row.markerId, text);
-                safeThis->refresh();
-            }), true);
-    }
-
-    void editTempoValue(int rowNumber)
-    {
-        if (edit == nullptr)
-            return;
-
-        const auto row = rows[static_cast<std::size_t>(rowNumber)];
-
-        const auto originalBpm = row.cells[1].upToFirstOccurrenceOf(" ", false, false);
-
-        auto* alert = new juce::AlertWindow("Edit Tempo", "Tempo in BPM", juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("bpm", originalBpm, "BPM");
-        alert->addButton("OK", 1);
-        alert->addButton("Cancel", 0);
-
-        juce::Component::SafePointer<ListEditors> safeThis(this);
-        juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-        alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row, originalBpm](int result) {
-                if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                    return;
-
-                const auto text = safeAlert->getTextEditorContents("bpm");
-                if (!ListEditorModel::isEditedText(originalBpm, text))
-                    return;
-
-                TempoMapController map(*safeThis->edit);
-                map.setTempoAtIndex(row.index, text.getDoubleValue());
-                safeThis->refresh();
-            }), true);
-    }
-
-    void editSignatureValue(int rowNumber)
-    {
-        if (edit == nullptr)
-            return;
-
-        const auto row = rows[static_cast<std::size_t>(rowNumber)];
-
-        auto* alert = new juce::AlertWindow("Edit Time Signature",
-                                            "Numerator/denominator, for example 4/4",
-                                            juce::MessageBoxIconType::NoIcon);
-        alert->addTextEditor("signature", row.cells[1], "Signature");
-        alert->addButton("OK", 1);
-        alert->addButton("Cancel", 0);
-
-        juce::Component::SafePointer<ListEditors> safeThis(this);
-        juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-        alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, safeAlert, row](int result) {
-                if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                    return;
-
-                const auto edited = safeAlert->getTextEditorContents("signature");
-                if (!ListEditorModel::isEditedText(row.cells[1], edited))
-                    return;
-
-                auto text = edited.trim();
-                const int slash = text.indexOfChar('/');
-
-                if (slash <= 0)
-                    return;
-
-                const int numerator = text.substring(0, slash).getIntValue();
-                const int denominator = text.substring(slash + 1).getIntValue();
-
-                TempoMapController map(*safeThis->edit);
-                map.setSignatureAtIndex(row.index, numerator, denominator);
-                safeThis->refresh();
-            }), true);
-    }
-
-    void editMidiEvent(int rowNumber)
-    {
-        if (edit == nullptr)
-            return;
-
-        const auto row = rows[static_cast<std::size_t>(rowNumber)];
-
-        if (row.note != nullptr) {
-            // Each field is applied only when its text changed, so OK on an untouched dialog changes nothing.
-            const auto originalPosition = ListEditorModel::formatBarBeat(*edit, row.startBeat);
-            const auto originalPitch = juce::String(row.note->getNoteNumber());
-            const auto originalVelocity = juce::String(row.note->getVelocity());
-            const auto originalLength = ListEditorModel::formatLength(row.note->getLengthBeats().inBeats());
-
-            auto* alert = new juce::AlertWindow("Edit Note", "Position, pitch, velocity and length",
-                                                juce::MessageBoxIconType::NoIcon);
-            alert->addTextEditor("position", originalPosition, "Bar.Beat");
-            alert->addTextEditor("pitch", originalPitch, "Pitch (0-127)");
-            alert->addTextEditor("velocity", originalVelocity, "Velocity (1-127)");
-            alert->addTextEditor("length", originalLength, "Length (beats)");
-            alert->addButton("OK", 1);
-            alert->addButton("Cancel", 0);
-
-            juce::Component::SafePointer<ListEditors> safeThis(this);
-            juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-
-            alert->enterModalState(true, juce::ModalCallbackFunction::create(
-                [safeThis, safeAlert, row, originalPosition, originalPitch, originalVelocity, originalLength](int result) {
-                    if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                        return;
-
-                    auto* clip = te::findClipForID(*safeThis->edit, row.clipId);
-                    auto* midi = dynamic_cast<te::MidiClip*>(clip);
-
-                    if (midi == nullptr || !midi->getSequence().getNotes().contains(row.note))
-                        return;
-
-                    const auto positionText = safeAlert->getTextEditorContents("position");
-                    const auto pitchText = safeAlert->getTextEditorContents("pitch");
-                    const auto velocityText = safeAlert->getTextEditorContents("velocity");
-                    const auto lengthText = safeAlert->getTextEditorContents("length");
-
-                    const bool positionEdited = ListEditorModel::isEditedText(originalPosition, positionText);
-                    const bool pitchEdited = ListEditorModel::isEditedText(originalPitch, pitchText);
-                    const bool velocityEdited = ListEditorModel::isEditedText(originalVelocity, velocityText);
-                    const bool lengthEdited = ListEditorModel::isEditedText(originalLength, lengthText);
-
-                    if (!positionEdited && !pitchEdited && !velocityEdited && !lengthEdited)
-                        return;
-
-                    double timelineBeat = 0.0;
-
-                    if (positionEdited && !safeThis->readPosition(positionText, timelineBeat))
-                        return;
-
-                    auto& um = safeThis->edit->getUndoManager();
-                    um.beginNewTransaction("Edit MIDI Note");
-
-                    if (pitchEdited)
-                        row.note->setNoteNumber(juce::jlimit(0, 127, pitchText.getIntValue()), &um);
-
-                    if (velocityEdited)
-                        row.note->setVelocity(juce::jlimit(1, 127, velocityText.getIntValue()), &um);
-
-                    if (positionEdited) {
-                        const double currentStart = row.note->getStartBeat().inBeats();
-                        const double typedStart = ListEditorModel::clipLocalBeat(
-                            *safeThis->edit, *midi, timelineBeat);
-                        const double start = std::abs(typedStart - currentStart) < 5.0e-3
-                                                 ? currentStart
-                                                 : typedStart;
-                        row.note->setStartAndLength(te::BeatPosition::fromBeats(start),
-                                                    row.note->getLengthBeats(), &um);
-                    }
-
-                    ListEditorModel::applyNoteLengthEdit(*row.note, originalLength, lengthText, um);
-                    safeThis->refresh();
-                }), true);
-        } else if (row.controller != nullptr) {
-            const auto originalPosition = ListEditorModel::formatBarBeat(*edit, row.startBeat);
-            const auto originalValue = juce::String(row.controller->getControllerValue());
-
-            auto* alert = new juce::AlertWindow("Edit Controller", "Position and value",
-                                                juce::MessageBoxIconType::NoIcon);
-            alert->addTextEditor("position", originalPosition, "Bar.Beat");
-            alert->addTextEditor("value", originalValue, "Value (0-127)");
-            alert->addButton("OK", 1);
-            alert->addButton("Cancel", 0);
-
-            juce::Component::SafePointer<ListEditors> safeThis(this);
-            juce::Component::SafePointer<juce::AlertWindow> safeAlert(alert);
-
-            alert->enterModalState(true, juce::ModalCallbackFunction::create(
-                [safeThis, safeAlert, row, originalPosition, originalValue](int result) {
-                    if (safeThis == nullptr || result != 1 || safeAlert == nullptr || safeThis->edit == nullptr)
-                        return;
-
-                    auto* clip = te::findClipForID(*safeThis->edit, row.clipId);
-                    auto* midi = dynamic_cast<te::MidiClip*>(clip);
-
-                    if (midi == nullptr
-                        || !midi->getSequence().getControllerEvents().contains(row.controller))
-                        return;
-
-                    const auto positionText = safeAlert->getTextEditorContents("position");
-                    const auto valueText = safeAlert->getTextEditorContents("value");
-
-                    const bool positionEdited = ListEditorModel::isEditedText(originalPosition, positionText);
-                    const bool valueEdited = ListEditorModel::isEditedText(originalValue, valueText);
-
-                    if (!positionEdited && !valueEdited)
-                        return;
-
-                    double timelineBeat = 0.0;
-
-                    if (positionEdited && !safeThis->readPosition(positionText, timelineBeat))
-                        return;
-
-                    auto& um = safeThis->edit->getUndoManager();
-                    um.beginNewTransaction("Edit MIDI Controller");
-
-                    if (positionEdited) {
-                        const double currentStart = row.controller->getBeatPosition().inBeats();
-                        const double typedStart = ListEditorModel::clipLocalBeat(
-                            *safeThis->edit, *midi, timelineBeat);
-                        const double start = std::abs(typedStart - currentStart) < 5.0e-3
-                                                 ? currentStart
-                                                 : typedStart;
-                        row.controller->setBeatPosition(te::BeatPosition::fromBeats(start), &um);
-                    }
-
-                    if (valueEdited)
-                        row.controller->setControllerValue(
-                            juce::jlimit(0, 127, valueText.getIntValue()), &um);
-
-                    safeThis->refresh();
-                }), true);
+        switch (row.kind) {
+            case ListEditorRow::Kind::note:
+                if (row.note == nullptr)
+                    return {};
+                if (columnId == 4)
+                    return juce::String(row.note->getNoteNumber());
+                if (columnId == 5)
+                    return juce::String(row.note->getVelocity());
+                return ListEditorModel::formatLength(row.note->getLengthBeats().inBeats());
+            case ListEditorRow::Kind::controller:
+                if (row.controller == nullptr)
+                    return {};
+                return juce::String(row.controller->getControllerValue());
+            case ListEditorRow::Kind::marker:
+                if (columnId == 1)
+                    return row.cells[0];
+                return ListEditorModel::formatLength(std::max(0.0, row.endBeat - row.startBeat));
+            case ListEditorRow::Kind::tempo:
+                return row.cells[1].upToFirstOccurrenceOf(" ", false, false);
+            case ListEditorRow::Kind::signature:
+                return row.cells[1];
+            case ListEditorRow::Kind::region:
+                break;
         }
+
+        return {};
+    }
+
+    CellOutcome applyPosition(const ListEditorRow& row, const juce::String& text,
+                              const juce::String& original, juce::String& reason)
+    {
+        if (!ListEditorModel::isEditedText(original, text))
+            return CellOutcome::unchanged;
+
+        if (isLockedRow(row)) {
+            reason = kLockedPositionText;
+            return CellOutcome::invalid;
+        }
+
+        double beat = 0.0;
+
+        if (!ListEditorModel::parseBarBeat(*edit, text, beat)) {
+            reason = "Type the position as bar.beat, for example 3.2 or 3.2.50.";
+            return CellOutcome::invalid;
+        }
+
+        switch (row.kind) {
+            case ListEditorRow::Kind::marker: {
+                const auto result = MarkerController::move(*edit, row.markerId, beat);
+                return outcomeFor(result.ok, result.message, reason);
+            }
+            case ListEditorRow::Kind::tempo: {
+                TempoMapController map(*edit);
+                const auto result = map.moveTempoPoint(row.index, beat);
+                return outcomeFor(result.ok, result.message, reason);
+            }
+            case ListEditorRow::Kind::signature: {
+                TempoMapController map(*edit);
+                const auto result = map.moveSignaturePoint(row.index, beat);
+                return outcomeFor(result.ok, result.message, reason);
+            }
+            case ListEditorRow::Kind::note:
+            case ListEditorRow::Kind::controller:
+                break;
+            case ListEditorRow::Kind::region:
+                return CellOutcome::unchanged;
+        }
+
+        auto* midi = midiClipFor(row);
+
+        if (midi == nullptr || !ownsEvent(*midi, row)) {
+            reason = kNoLongerText;
+            return CellOutcome::invalid;
+        }
+
+        const double typedStart = ListEditorModel::clipLocalBeat(*edit, *midi, beat);
+        auto& um = edit->getUndoManager();
+
+        if (row.kind == ListEditorRow::Kind::note) {
+            const double start = keepIfClose(row.note->getStartBeat().inBeats(), typedStart);
+            um.beginNewTransaction("Edit MIDI Note");
+            row.note->setStartAndLength(te::BeatPosition::fromBeats(start),
+                                        row.note->getLengthBeats(), &um);
+        } else {
+            const double start = keepIfClose(row.controller->getBeatPosition().inBeats(), typedStart);
+            um.beginNewTransaction("Edit MIDI Controller");
+            row.controller->setBeatPosition(te::BeatPosition::fromBeats(start), &um);
+        }
+
+        return CellOutcome::applied;
+    }
+
+    CellOutcome applyField(const ListEditorRow& row, int columnId, const juce::String& text,
+                           const juce::String& original, juce::String& reason)
+    {
+        if (columnId == positionCellOf(row.kind))
+            return applyPosition(row, text, original, reason);
+
+        if (!ListEditorModel::isEditedText(original, text))
+            return CellOutcome::unchanged;
+
+        switch (row.kind) {
+            case ListEditorRow::Kind::marker: {
+                if (columnId == 1) {
+                    if (text.trim().isEmpty()) {
+                        reason = "Enter a marker name.";
+                        return CellOutcome::invalid;
+                    }
+
+                    const auto result = MarkerController::rename(*edit, row.markerId, text);
+                    return outcomeFor(result.ok, result.message, reason);
+                }
+
+                if (!ListEditorModel::isPlainNumber(text)) {
+                    reason = "Enter a length in beats, zero or more.";
+                    return CellOutcome::invalid;
+                }
+
+                const auto result = MarkerController::resize(*edit, row.markerId,
+                                                             text.trim().getDoubleValue());
+                return outcomeFor(result.ok, result.message, reason);
+            }
+
+            case ListEditorRow::Kind::note: {
+                auto* midi = midiClipFor(row);
+
+                if (midi == nullptr || !ownsEvent(*midi, row)) {
+                    reason = kNoLongerText;
+                    return CellOutcome::invalid;
+                }
+
+                auto& um = edit->getUndoManager();
+
+                if (columnId == 4) {
+                    int pitch = 0;
+
+                    if (!parseWholeNumber(text, 0, 127, pitch)) {
+                        reason = "Enter a pitch from 0 to 127.";
+                        return CellOutcome::invalid;
+                    }
+
+                    um.beginNewTransaction("Edit MIDI Note");
+                    row.note->setNoteNumber(pitch, &um);
+                    return CellOutcome::applied;
+                }
+
+                if (columnId == 5) {
+                    int velocity = 0;
+
+                    if (!parseWholeNumber(text, 1, 127, velocity)) {
+                        reason = "Enter a velocity from 1 to 127.";
+                        return CellOutcome::invalid;
+                    }
+
+                    um.beginNewTransaction("Edit MIDI Note");
+                    row.note->setVelocity(velocity, &um);
+                    return CellOutcome::applied;
+                }
+
+                if (!ListEditorModel::isPlainNumber(text) || text.trim().getDoubleValue() <= 0.0) {
+                    reason = "Enter a length in beats, greater than zero.";
+                    return CellOutcome::invalid;
+                }
+
+                um.beginNewTransaction("Edit MIDI Note");
+                ListEditorModel::applyNoteLengthEdit(*row.note, original, text, um);
+                return CellOutcome::applied;
+            }
+
+            case ListEditorRow::Kind::controller: {
+                auto* midi = midiClipFor(row);
+
+                if (midi == nullptr || !ownsEvent(*midi, row)) {
+                    reason = kNoLongerText;
+                    return CellOutcome::invalid;
+                }
+
+                int value = 0;
+
+                if (!parseWholeNumber(text, 0, 127, value)) {
+                    reason = "Enter a value from 0 to 127.";
+                    return CellOutcome::invalid;
+                }
+
+                auto& um = edit->getUndoManager();
+                um.beginNewTransaction("Edit MIDI Controller");
+                row.controller->setControllerValue(value, &um);
+                return CellOutcome::applied;
+            }
+
+            case ListEditorRow::Kind::tempo: {
+                const double bpm = text.trim().getDoubleValue();
+
+                if (!ListEditorModel::isPlainNumber(text) || !TempoMapController::isValidBpm(bpm)) {
+                    reason = "Enter a tempo from " + juce::String(TempoMapController::kMinBpm, 0)
+                             + " to " + juce::String(TempoMapController::kMaxBpm, 0) + " BPM.";
+                    return CellOutcome::invalid;
+                }
+
+                TempoMapController map(*edit);
+                const auto result = map.setTempoAtIndex(row.index, bpm);
+                return outcomeFor(result.ok, result.message, reason);
+            }
+
+            case ListEditorRow::Kind::signature: {
+                const auto trimmed = text.trim();
+                const int slash = trimmed.indexOfChar('/');
+                int numerator = 0;
+                int denominator = 0;
+
+                const bool valid = slash > 0
+                                   && parseWholeNumber(trimmed.substring(0, slash), 1, 999, numerator)
+                                   && parseWholeNumber(trimmed.substring(slash + 1), 1, 999, denominator)
+                                   && TempoMapController::isValidNumerator(numerator)
+                                   && TempoMapController::isValidDenominator(denominator);
+
+                if (!valid) {
+                    reason = "Enter a time signature such as 4/4, with a denominator of 1, 2, 4, 8, 16 or 32.";
+                    return CellOutcome::invalid;
+                }
+
+                TempoMapController map(*edit);
+                const auto result = map.setSignatureAtIndex(row.index, numerator, denominator);
+                return outcomeFor(result.ok, result.message, reason);
+            }
+
+            case ListEditorRow::Kind::region:
+                break;
+        }
+
+        return CellOutcome::unchanged;
+    }
+
+    /** Opens the in-cell editor on one cell. Refused cells explain why, without an alert. */
+    bool beginCellEdit(int rowNumber, int columnId)
+    {
+        if (edit == nullptr || rowNumber < 0 || rowNumber >= static_cast<int>(rows.size()))
+            return false;
+
+        // A refused value stays open until it is fixed or cancelled, so another cell does not replace it.
+        if (cellEditing) {
+            cellEditor.grabKeyboardFocus();
+            return false;
+        }
+
+        const auto row = rows[static_cast<std::size_t>(rowNumber)];
+
+        if (!ListEditorModel::editableColumns(row.kind).contains(columnId))
+            return false;
+
+        if (columnId == positionCellOf(row.kind) && isLockedRow(row)) {
+            notify(kLockedPositionText);
+            return false;
+        }
+
+        if (midiClipFor(row) == nullptr
+            && (row.kind == ListEditorRow::Kind::note || row.kind == ListEditorRow::Kind::controller))
+            return false;
+
+        cellRow = row;
+        cellRowNumber = rowNumber;
+        cellColumn = columnId;
+        cellOriginal = originalCellText(row, columnId);
+        cellEditing = true;
+
+        table.scrollToEnsureRowIsOnscreen(rowNumber);
+        cellEditor.setText(cellOriginal, false);
+        setCellError({});
+        cellEditor.setBounds(cellBoundsFor(rowNumber, columnId));
+        cellEditor.setVisible(true);
+        cellEditor.grabKeyboardFocus();
+        cellEditor.selectAll();
+        return true;
+    }
+
+    /** Applies the open cell. Returns true when the editor closed; false while a refused value stays open. */
+    bool commitCellEdit()
+    {
+        if (!cellEditing)
+            return true;
+
+        juce::String reason;
+        const auto outcome = applyField(cellRow, cellColumn, cellEditor.getText(), cellOriginal, reason);
+
+        if (outcome == CellOutcome::invalid) {
+            setCellError(reason);
+            return false;
+        }
+
+        closeCellEditor();
+
+        if (outcome == CellOutcome::applied)
+            refresh();
+
+        return true;
+    }
+
+    void commitCellEditAndMove(int direction)
+    {
+        if (!cellEditing)
+            return;
+
+        const auto row = cellRow;
+        const int column = cellColumn;
+
+        if (!commitCellEdit())
+            return;
+
+        const auto columns = ListEditorModel::editableColumns(row.kind);
+        const int next = columns.indexOf(column) + direction;
+
+        if (next < 0 || next >= columns.size())
+            return;
+
+        const int rowNumber = findRowIndex(row);
+
+        if (rowNumber >= 0)
+            beginCellEdit(rowNumber, columns[next]);
+    }
+
+    void cancelCellEdit()
+    {
+        if (cellEditing)
+            closeCellEditor();
+    }
+
+    void closeCellEditor()
+    {
+        cellEditing = false;
+        cellEditor.setVisible(false);
+        setCellError({});
+        table.grabKeyboardFocus();
+    }
+
+    void setCellError(const juce::String& reason)
+    {
+        cellError = reason;
+        applyCellEditorOutline();
+        cellEditor.setTooltip(reason);
+    }
+
+    void applyCellEditorOutline()
+    {
+        const auto& theme = laf.theme();
+        const bool failed = cellError.isNotEmpty();
+
+        cellEditor.setColour(juce::TextEditor::outlineColourId,
+                             NormaLookAndFeel::colour(failed ? theme.status_failed : theme.line_edge));
+        cellEditor.setColour(juce::TextEditor::focusedOutlineColourId,
+                             NormaLookAndFeel::colour(failed ? theme.status_failed : theme.line_ring));
+    }
+
+    bool handleCellKey(const juce::KeyPress& key)
+    {
+        if (key.isKeyCode(juce::KeyPress::returnKey)) {
+            commitCellEdit();
+            return true;
+        }
+
+        if (key.isKeyCode(juce::KeyPress::escapeKey)) {
+            cancelCellEdit();
+            return true;
+        }
+
+        if (key.isKeyCode(juce::KeyPress::tabKey)) {
+            commitCellEditAndMove(key.getModifiers().isShiftDown() ? -1 : 1);
+            return true;
+        }
+
+        return false;
+    }
+
+    juce::Rectangle<int> cellBoundsFor(int rowNumber, int columnId) const
+    {
+        return table.getCellPosition(columnId, rowNumber, true).translated(table.getX(), table.getY());
+    }
+
+    int findRowIndex(const ListEditorRow& target) const
+    {
+        for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+            const auto& row = rows[static_cast<std::size_t>(i)];
+
+            if (row.kind == target.kind && row.note == target.note && row.controller == target.controller
+                && row.markerId == target.markerId && row.index == target.index
+                && row.clipId == target.clipId)
+                return i;
+        }
+
+        return -1;
+    }
+
+    /** Reloads the rows in the current view order and keeps the selected row selected. */
+    void reloadRows()
+    {
+        const int selected = table.getSelectedRow();
+        const bool hadSelection = selected >= 0 && selected < static_cast<int>(rows.size());
+        const auto selectedRow = hadSelection ? rows[static_cast<std::size_t>(selected)] : ListEditorRow{};
+
+        rows = buildRows();
+        table.updateContent();
+
+        if (hadSelection) {
+            const int index = findRowIndex(selectedRow);
+
+            if (index >= 0)
+                table.selectRow(index, true);
+            else
+                table.deselectAllRows();
+        }
+
+        updateButtons();
+        updatePlayheadRow();
+        repaint();
+    }
+
+    void resetSortToPosition()
+    {
+        sortColumnId = ListEditorModel::positionColumnId(activeTab, eventLevel);
+        sortForwards = true;
     }
 
     void addRow()
@@ -1215,9 +1505,7 @@ private:
 
         if ((row.kind == ListEditorRow::Kind::tempo || row.kind == ListEditorRow::Kind::signature)
             && row.index == 0) {
-            juce::AlertWindow::showMessageBoxAsync(
-                juce::MessageBoxIconType::InfoIcon, "Position locked",
-                "The first tempo or time signature cannot be deleted. Edit its value instead.");
+            notify("The first tempo or time signature cannot be deleted. Edit its value instead.");
             return;
         }
 
@@ -1274,6 +1562,19 @@ private:
     int playheadRow = -1;
     std::vector<ListEditorRow> rows;
 
+    // The view's sort: position ascending until a header is clicked. Sorting never touches the edit.
+    int sortColumnId = 0;
+    bool sortForwards = true;
+
+    // The open in-cell edit. A refused value keeps cellEditing true with an error in cellError.
+    bool cellEditing = false;
+    int cellRowNumber = -1;
+    int cellColumn = 0;
+    ListEditorRow cellRow;
+    juce::String cellOriginal;
+    juce::String cellError;
+
+    ListHeaderLookAndFeel headerLook;
     juce::TableListBox table { "List Editors", nullptr };
     juce::TextButton eventTab { "Event" };
     juce::TextButton markerTab { "Marker" };
@@ -1283,6 +1584,23 @@ private:
     juce::ComboBox filterBox;
     juce::TextButton addButton { "+" };
     juce::TextButton deleteButton { "-" };
+    juce::Label titleLabel;
+
+    /** A single-line editor that reports Return, Escape and Tab before the text editor uses them. */
+    class CellEditor final : public juce::TextEditor {
+    public:
+        std::function<bool(const juce::KeyPress&)> onKeyPress;
+
+        bool keyPressed(const juce::KeyPress& key) override
+        {
+            if (onKeyPress && onKeyPress(key))
+                return true;
+
+            return juce::TextEditor::keyPressed(key);
+        }
+    };
+
+    CellEditor cellEditor;
 };
 //==============================================================================
 RightPaneHost::RightPaneHost(te::Edit& initialEdit,
@@ -1384,6 +1702,49 @@ void RightPaneHost::showComment(const juce::String& commentId)
 NotesPaneComponent* RightPaneHost::getNotesPane() const noexcept
 {
     return notesPane.get();
+}
+
+bool RightPaneHost::beginCellEditForTest(int rowNumber, int columnId)
+{
+    return listEditors != nullptr && listEditors->beginCellEditForTest(rowNumber, columnId);
+}
+
+void RightPaneHost::setCellEditorTextForTest(const juce::String& text)
+{
+    if (listEditors != nullptr)
+        listEditors->setCellEditorTextForTest(text);
+}
+
+bool RightPaneHost::commitCellEditForTest()
+{
+    return listEditors != nullptr && listEditors->commitCellEditForTest();
+}
+
+void RightPaneHost::cancelCellEditForTest()
+{
+    if (listEditors != nullptr)
+        listEditors->cancelCellEditForTest();
+}
+
+bool RightPaneHost::isCellEditorShowingForTest() const
+{
+    return listEditors != nullptr && listEditors->isCellEditorShowingForTest();
+}
+
+juce::String RightPaneHost::getCellEditorTooltipForTest() const
+{
+    return listEditors != nullptr ? listEditors->getCellEditorTooltipForTest() : juce::String();
+}
+
+void RightPaneHost::clickHeaderForTest(int columnId)
+{
+    if (listEditors != nullptr)
+        listEditors->clickHeaderForTest(columnId);
+}
+
+juce::String RightPaneHost::getRowTextForTest(int rowNumber, int columnId) const
+{
+    return listEditors != nullptr ? listEditors->getRowTextForTest(rowNumber, columnId) : juce::String();
 }
 
 void RightPaneHost::paint(juce::Graphics& g)

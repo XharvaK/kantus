@@ -118,6 +118,8 @@ public:
     void openChordEditor();
     void openStemSeparationWindow();
     void showRecordSettings();
+    /** Applies one Record Settings control at once; index is its selected item. */
+    void applyRecordSetting(const juce::String& key, int index);
     void popOutMixerWindow();
     void popOutPianoRollWindow();
     void openPluginEditor(te::Plugin& plugin);

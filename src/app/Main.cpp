@@ -64,6 +64,10 @@
 #include "tests/UxAuditLabelsArrangeSelfTests.h"
 #include "tests/UxAuditLabelsMainSelfTests.h"
 #include "tests/UxAuditLabelsMixerSelfTests.h"
+#include "tests/UxAuditParityPianoSelfTests.h"
+#include "tests/UxAuditParityListSelfTests.h"
+#include "tests/UxAuditParityArrangeSelfTests.h"
+#include "tests/UxAuditParityMainSelfTests.h"
 #include "ui/AppearanceSettings.h"
 #include "ui/WindowChrome.h"
 #include "ui/craft/CraftCheck.h"
@@ -1012,6 +1016,10 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     kantus::tests::runUxAuditLabelsArrangeSelfTests(session, check);
     kantus::tests::runUxAuditLabelsMainSelfTests(session, check);
     kantus::tests::runUxAuditLabelsMixerSelfTests(session, check);
+    kantus::tests::runUxAuditParityPianoSelfTests(session, check);
+    kantus::tests::runUxAuditParityListSelfTests(session, check);
+    kantus::tests::runUxAuditParityArrangeSelfTests(session, check);
+    kantus::tests::runUxAuditParityMainSelfTests(session, check);
 
     // 31. Code audit: atomic batch.apply
     kantus::tests::runAuditBatchSelfTests(session, check);

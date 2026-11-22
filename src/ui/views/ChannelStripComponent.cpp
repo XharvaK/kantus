@@ -379,6 +379,8 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
 
 ChannelStripComponent::~ChannelStripComponent()
 {
+    // Drop an open rename first, so its focus loss finds nothing left to commit.
+    renameEditor.reset();
     detachLevelMeasurer();
     setLookAndFeel(nullptr);
 }
@@ -397,6 +399,76 @@ void ChannelStripComponent::notifyListChanged()
         onTrackListChanged();
     else if (onTrackStateChanged)
         onTrackStateChanged();
+}
+
+juce::Rectangle<int> ChannelStripComponent::getNameEditorBounds() const
+{
+    auto bounds = layout.titleRect;
+    if (!layout.automationPillRect.isEmpty())
+        bounds.setRight(layout.automationPillRect.getX());
+    return bounds;
+}
+
+void ChannelStripComponent::beginRename()
+{
+    auto* track = audioTrack.get();
+    if (masterStrip || track == nullptr || renameEditor != nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+
+    renameEditor = std::make_unique<juce::TextEditor>("trackName");
+    renameEditor->setFont(laf.makeFont(norma::core::text::label));
+    renameEditor->setJustification(juce::Justification::centred);
+    renameEditor->setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+    renameEditor->setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
+    renameEditor->setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+    renameEditor->setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.accent_fill));
+    renameEditor->setText(track->getName(), juce::dontSendNotification);
+    renameEditor->selectAll();
+    renameEditor->setBounds(getNameEditorBounds());
+    renameEditor->onReturnKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRename(true);
+    };
+    renameEditor->onEscapeKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRename(false);
+    };
+    renameEditor->onFocusLost = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRename(true);
+    };
+    addAndMakeVisible(*renameEditor);
+    renameEditor->grabKeyboardFocus();
+}
+
+void ChannelStripComponent::commitRename(bool apply)
+{
+    if (renameEditor == nullptr)
+        return;
+
+    auto editorToClose = std::move(renameEditor);
+    const juce::String newName = editorToClose->getText().trim();
+    removeChildComponent(editorToClose.get());
+    editorToClose.reset();
+
+    // Empty or unchanged text leaves the track alone, so no undo step is added.
+    auto* track = audioTrack.get();
+    const bool renamed = apply && !masterStrip && track != nullptr && newName.isNotEmpty()
+                         && newName != track->getName();
+    repaint(layout.titleRect);
+    if (renamed) {
+        projectController.renameTrack(*track, newName);
+        notifyListChanged();
+    }
+}
+
+void ChannelStripComponent::setRenameTextForTest(const juce::String& text)
+{
+    if (renameEditor != nullptr)
+        renameEditor->setText(text, juce::dontSendNotification);
 }
 
 ChannelStripComponent::TrackKind ChannelStripComponent::classifyTrack(const te::AudioTrack& track)
@@ -987,6 +1059,9 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 void ChannelStripComponent::resized()
 {
     layout = computeLayout(getLocalBounds());
+
+    if (renameEditor != nullptr)
+        renameEditor->setBounds(getNameEditorBounds());
 
     if (!masterStrip) {
         const int gap2 = px(norma::core::space::s2);
@@ -1889,6 +1964,9 @@ void ChannelStripComponent::mouseDoubleClick(const juce::MouseEvent& event)
             notifyValueChanged();
         }
     }
+
+    if (!masterStrip && getNameEditorBounds().contains(event.getPosition()))
+        beginRename();
 }
 
 void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
@@ -2269,42 +2347,179 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
 namespace {
 
-// The first stock effect, then Airwindows, then VST3 effect whose name contains the query.
+// A stock effect, an Airwindows effect or a VST3 effect whose name contains the query.
 struct QuickFxMatch {
+    juce::String name;
     juce::String xmlType;
     int vstIndex = -1;
 };
 
-QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce::PluginDescription>& vst)
+constexpr int kMaxSearchFxRows = 8;
+
+// Matches in menu order: stock effects, then Airwindows, then VST3 effects. Stops at maxMatches.
+std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
+                                             const juce::Array<juce::PluginDescription>& vst,
+                                             int maxMatches)
 {
+    std::vector<QuickFxMatch> matches;
     const auto needle = query.trim().toLowerCase();
-    QuickFxMatch match;
+    if (needle.isEmpty())
+        return matches;
+
+    const auto full = [&matches, maxMatches] { return static_cast<int>(matches.size()) >= maxMatches; };
 
     for (const auto& effect : stockEffects()) {
-        if (effect.displayName.toLowerCase().contains(needle)) {
-            match.xmlType = effect.xmlTypeName;
-            return match;
-        }
+        if (!full() && effect.displayName.toLowerCase().contains(needle))
+            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
     }
 
     for (const auto& effect : airwindowsEffects()) {
-        if (effect.displayName.toLowerCase().contains(needle)) {
-            match.xmlType = effect.xmlTypeName;
-            return match;
-        }
+        if (!full() && effect.displayName.toLowerCase().contains(needle))
+            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
     }
 
-    for (int i = 0; i < vst.size(); ++i) {
-        if (vst.getReference(i).name.toLowerCase().contains(needle)) {
-            match.vstIndex = i;
-            return match;
-        }
+    for (int i = 0; i < vst.size() && !full(); ++i) {
+        const auto& description = vst.getReference(i);
+        if (description.name.toLowerCase().contains(needle))
+            matches.push_back({ description.name, {}, i });
     }
 
-    return match;
+    return matches;
 }
 
+QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce::PluginDescription>& vst)
+{
+    const auto matches = findQuickFxMatches(query, vst, 1);
+    return matches.empty() ? QuickFxMatch{} : matches.front();
+}
+
+// Search FX: a text field over a live list of the effects it matches. Return takes the top match,
+// Escape closes the call-out. The list keeps its height so the call-out does not jump while typing.
+class QuickFxSearchPanel final : public juce::Component {
+public:
+    QuickFxSearchPanel(NormaLookAndFeel& lookAndFeel,
+                       juce::Array<juce::PluginDescription> vstFx,
+                       std::function<void(const juce::String&)> chooseQuery)
+        : laf(lookAndFeel),
+          vst(std::move(vstFx)),
+          onChoose(std::move(chooseQuery))
+    {
+        const auto& t = laf.theme();
+        editor.setFont(laf.makeFont(norma::core::text::body));
+        editor.setTextToShowWhenEmpty("Type part of an effect name", NormaLookAndFeel::colour(t.text_secondary));
+        editor.setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+        editor.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        editor.setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+        editor.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.accent_fill));
+        editor.onTextChange = [this] { refreshMatches(); };
+        editor.onReturnKey = [this] { chooseTopMatch(); };
+        editor.onEscapeKey = [this] { closeCallOut(); };
+        addAndMakeVisible(editor);
+
+        setSize(px(norma::core::space::s48 * 5.0f),
+                px(norma::core::space::s8) * 2 + px(norma::core::size::controlMd)
+                    + px(norma::core::space::s4) + kMaxSearchFxRows * px(norma::core::size::controlSm));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        g.fillAll(NormaLookAndFeel::colour(t.surface_overlay));
+
+        const int rowH = px(norma::core::size::controlSm);
+        const int inset = px(norma::core::space::s6);
+        auto rows = listArea;
+        g.setFont(laf.makeFont(norma::core::text::label));
+
+        for (int i = 0; i < static_cast<int>(matches.size()) && !rows.isEmpty(); ++i) {
+            const auto row = rows.removeFromTop(rowH);
+            if (i == 0) {
+                g.setColour(NormaLookAndFeel::colour(t.state_selected));
+                g.fillRect(row);
+            }
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.drawText(matches[static_cast<std::size_t>(i)].name, row.reduced(inset, 0),
+                       juce::Justification::centredLeft, true);
+        }
+
+        if (matches.empty() && editor.getText().trim().isNotEmpty() && !rows.isEmpty()) {
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.drawText("No effect matches.", rows.removeFromTop(rowH).reduced(inset, 0),
+                       juce::Justification::centredLeft, true);
+        }
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s8));
+        editor.setBounds(area.removeFromTop(px(norma::core::size::controlMd)));
+        listArea = area.withTrimmedTop(px(norma::core::space::s4));
+    }
+
+    void visibilityChanged() override
+    {
+        if (isShowing())
+            editor.grabKeyboardFocus();
+    }
+
+private:
+    void refreshMatches()
+    {
+        matches = findQuickFxMatches(editor.getText(), vst, kMaxSearchFxRows);
+        repaint();
+    }
+
+    void chooseTopMatch()
+    {
+        if (matches.empty())
+            return;
+
+        onChoose(editor.getText());
+        closeCallOut();
+    }
+
+    void closeCallOut()
+    {
+        if (auto* callOut = findParentComponentOfClass<juce::CallOutBox>())
+            callOut->dismiss();
+    }
+
+    NormaLookAndFeel& laf;
+    juce::Array<juce::PluginDescription> vst;
+    std::function<void(const juce::String&)> onChoose;
+    juce::TextEditor editor;
+    std::vector<QuickFxMatch> matches;
+    juce::Rectangle<int> listArea;
+};
+
 } // namespace
+
+void ChannelStripComponent::showQuickFxSearch(te::Plugin::Ptr pluginToReplace)
+{
+    if (edit == nullptr)
+        return;
+
+    if (dialogsSuppressed) {
+        ++suppressedSearchFxCount;
+        return;
+    }
+
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+    auto panel = std::make_unique<QuickFxSearchPanel>(
+        laf,
+        pluginHost.getAvailableEffects(),
+        [safeThis, pluginToReplace](const juce::String& query) {
+            if (safeThis == nullptr)
+                return;
+
+            if (pluginToReplace != nullptr)
+                safeThis->replaceFxWithQuickMatch(pluginToReplace, query);
+            else
+                safeThis->insertQuickAddFx(query);
+        });
+
+    juce::CallOutBox::launchAsynchronously(std::move(panel), *this, nullptr);
+}
 
 void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
 {
@@ -2489,22 +2704,7 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                            }
 
                            if (result == 98) {
-                               auto* alert = new juce::AlertWindow(
-                                   "Add FX", "Type part of an effect name",
-                                   juce::MessageBoxIconType::NoIcon);
-                               alert->addTextEditor("query", "", "Effect");
-                               alert->addButton("Add", 1, juce::KeyPress(juce::KeyPress::returnKey));
-                               alert->addButton("Cancel", 0,
-                                                juce::KeyPress(juce::KeyPress::escapeKey));
-                               alert->enterModalState(
-                                   true,
-                                   juce::ModalCallbackFunction::create(
-                                       [safeThis, alert](int choice) {
-                                           if (safeThis != nullptr && choice == 1)
-                                               safeThis->insertQuickAddFx(
-                                                   alert->getTextEditorContents("query"));
-                                       }),
-                                   true);
+                               safeThis->showQuickFxSearch({});
                                return;
                            }
 
@@ -2674,21 +2874,7 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                            }
 
                            if (result == 98) {
-                               auto* alert = new juce::AlertWindow(
-                                   "Replace FX", "Type part of an effect name",
-                                   juce::MessageBoxIconType::NoIcon);
-                               alert->addTextEditor("query", "", "Effect");
-                               alert->addButton("Replace", 1, juce::KeyPress(juce::KeyPress::returnKey));
-                               alert->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-                               alert->enterModalState(
-                                   true,
-                                   juce::ModalCallbackFunction::create(
-                                       [safeThis, pluginRef, alert](int choice) {
-                                           if (safeThis != nullptr && choice == 1)
-                                               safeThis->replaceFxWithQuickMatch(
-                                                   pluginRef, alert->getTextEditorContents("query"));
-                                       }),
-                                   true);
+                               safeThis->showQuickFxSearch(pluginRef);
                                return;
                            }
 
@@ -3236,6 +3422,14 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenuForTests(te::Plugin& pl
 juce::PopupMenu ChannelStripComponent::buildReplaceFxMenuForTests()
 {
     return buildReplaceFxMenu(pluginHost.getAvailableEffects());
+}
+
+juce::StringArray ChannelStripComponent::buildSearchFxMatchesForTest(const juce::String& query)
+{
+    juce::StringArray names;
+    for (const auto& match : findQuickFxMatches(query, pluginHost.getAvailableEffects(), kMaxSearchFxRows))
+        names.add(match.name);
+    return names;
 }
 
 } // namespace kantus
