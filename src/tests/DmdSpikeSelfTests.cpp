@@ -3,11 +3,18 @@
 #include "dsp/QuickSamplerPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/ExportController.h"
 #include "engine/ProjectController.h"
 
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kantus::tests {
@@ -176,12 +183,367 @@ void testSaveReloadAndUndo(AudioSession& session, const CheckFn& check)
     tempDir.deleteRecursively();
 }
 
+//==============================================================================
+// Offline render checks (round 2). The pad source plugin reads the conductor from the Edit model, so a
+// te::Renderer export must split the conductor's notes between the pad tracks.
+
+constexpr double kRenderSampleRate = 48000.0;
+constexpr double kAudibleDb = -30.0;
+constexpr double kSilentDb = -80.0;
+constexpr int kTestVelocity = 100;
+
+struct TestNote {
+    int note = 36;
+    double startSeconds = 0.0;
+    double lengthSeconds = 0.2;
+};
+
+// Lets the asynchronous pad snapshots and the Edit's own updates run before a render.
+void pumpMessageThread()
+{
+    for (int i = 0; i < 6; ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+}
+
+// A steady tone for a pad sample. Each pad gets its own pitch so the stems are easy to tell apart.
+juce::AudioBuffer<float> makeToneBuffer(double seconds, int padNote)
+{
+    const int numSamples = static_cast<int>(kRenderSampleRate * seconds);
+    const double frequency = 220.0 + 3.0 * static_cast<double>(padNote);
+    juce::AudioBuffer<float> buffer(2, numSamples);
+
+    for (int i = 0; i < numSamples; ++i) {
+        const double phase = juce::MathConstants<double>::twoPi * frequency * static_cast<double>(i) / kRenderSampleRate;
+        const auto sample = static_cast<float>(0.5 * std::sin(phase));
+        buffer.setSample(0, i, sample);
+        buffer.setSample(1, i, sample);
+    }
+
+    return buffer;
+}
+
+// Puts the notes on one MIDI clip at the start of the conductor, timed with the edit's tempo map.
+bool addConductorNotes(te::Edit& edit, te::AudioTrack& conductor, const std::vector<TestNote>& notes, double clipEndSeconds)
+{
+    auto clip = conductor.insertMIDIClip("Drummer",
+                                         te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                                       te::TimePosition::fromSeconds(clipEndSeconds)),
+                                         nullptr);
+    if (clip == nullptr)
+        return false;
+
+    auto& undo = edit.getUndoManager();
+    const auto& tempo = edit.tempoSequence;
+
+    for (const auto& note : notes) {
+        const double startBeat = tempo.toBeats(te::TimePosition::fromSeconds(note.startSeconds)).inBeats();
+        const double endBeat = tempo.toBeats(te::TimePosition::fromSeconds(note.startSeconds + note.lengthSeconds)).inBeats();
+
+        clip->getSequence().addNote(note.note,
+                                    te::BeatPosition::fromBeats(startBeat),
+                                    te::BeatDuration::fromBeats(endBeat - startBeat),
+                                    kTestVelocity,
+                                    0,
+                                    &undo);
+    }
+
+    return true;
+}
+
+// A kit with a tone on every pad and the notes on the conductor. Returns nullptr when a step fails.
+te::FolderTrack* buildRenderKit(te::Edit& edit, const std::vector<KitPad>& pads, const std::vector<TestNote>& notes,
+                                double clipEndSeconds, double toneSeconds)
+{
+    auto* kit = DrumMachineKitController::createKit(edit, "Render Kit", pads);
+    if (kit == nullptr)
+        return nullptr;
+
+    auto* conductor = DrumMachineKitController::findConductor(*kit);
+    if (conductor == nullptr || !addConductorNotes(edit, *conductor, notes, clipEndSeconds))
+        return nullptr;
+
+    for (auto* pad : DrumMachineKitController::findPadTracks(*kit)) {
+        const int padNote = DrumMachineKitController::getPadNote(*pad);
+        if (auto* sampler = findSampler(*pad))
+            sampler->setSampleForTest(makeToneBuffer(toneSeconds, padNote), kRenderSampleRate, padNote);
+    }
+
+    pumpMessageThread();
+    return kit;
+}
+
+te::AudioTrack* findPadWithNote(te::FolderTrack& kit, int note)
+{
+    for (auto* pad : DrumMachineKitController::findPadTracks(kit))
+        if (DrumMachineKitController::getPadNote(*pad) == note)
+            return pad;
+
+    return nullptr;
+}
+
+// Peak level in dBFS of a rendered file between two times, or nullopt when the file cannot be read.
+std::optional<double> windowPeakDb(const juce::File& file, double startSeconds, double endSeconds)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0)
+        return std::nullopt;
+
+    const auto total = reader->lengthInSamples;
+    const auto first = juce::jlimit<juce::int64>(0, total,
+                                                 static_cast<juce::int64>(std::floor(startSeconds * reader->sampleRate)));
+    const auto last = juce::jlimit<juce::int64>(0, total,
+                                                static_cast<juce::int64>(std::ceil(endSeconds * reader->sampleRate)));
+    const int count = static_cast<int>(last - first);
+    if (count <= 0)
+        return std::nullopt;
+
+    juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels), count);
+    buffer.clear();
+    if (!reader->read(&buffer, 0, count, first, true, reader->numChannels > 1))
+        return std::nullopt;
+
+    const auto peak = static_cast<double>(buffer.getMagnitude(0, count));
+    return 20.0 * std::log10(std::max(peak, 1.0e-9));
+}
+
+std::optional<double> peakOf(const std::optional<juce::File>& file, double startSeconds, double endSeconds)
+{
+    return file.has_value() ? windowPeakDb(*file, startSeconds, endSeconds) : std::nullopt;
+}
+
+bool audibleAt(const std::optional<double>& db)
+{
+    return db.has_value() && *db > kAudibleDb;
+}
+
+bool silentAt(const std::optional<double>& db)
+{
+    return db.has_value() && *db < kSilentDb;
+}
+
+juce::String dbText(const std::optional<double>& db)
+{
+    return db.has_value() ? juce::String(*db, 1) + " dB" : juce::String("no render");
+}
+
+// The measured level goes into the check name on failure, so a PC run shows why it failed.
+void checkAudible(const CheckFn& check, const juce::String& name, const std::optional<double>& db)
+{
+    const bool ok = audibleAt(db);
+    check(ok ? name : name + ": measured " + dbText(db) + ", need above " + juce::String(kAudibleDb, 0) + " dB", ok);
+}
+
+void checkSilent(const CheckFn& check, const juce::String& name, const std::optional<double>& db)
+{
+    const bool ok = silentAt(db);
+    check(ok ? name : name + ": measured " + dbText(db) + ", need below " + juce::String(kSilentDb, 0) + " dB", ok);
+}
+
+// Renders the first seconds of the edit with its current mute, solo and fader state.
+std::optional<juce::File> renderFirstSeconds(te::Edit& edit, double seconds, const juce::File& dir, const juce::String& name)
+{
+    ExportController exporter(edit);
+    ExportSettings settings;
+    settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(seconds));
+
+    const auto file = dir.getChildFile(name);
+    const auto outcome = exporter.exportTo(file, settings);
+    if (!outcome.success || !file.existsAsFile())
+        return std::nullopt;
+
+    return file;
+}
+
+// Conductor notes 36 at 0.0 s and 38 at 1.0 s. Muting one pad silences only its own notes.
+void testConductorMidiSplitsToPadTracks(AudioSession& session, const CheckFn& check, const juce::File& dir)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
+    const std::vector<TestNote> notes { TestNote{36, 0.0, 0.2}, TestNote{38, 1.0, 0.2} };
+    auto* kit = buildRenderKit(*edit, pads, notes, 1.5, 0.5);
+    check("DmdSpike_ConductorMidiSplitsToSeparatePadChildTracks: the kit and its conductor notes are built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    auto* kick = findPadWithNote(*kit, 36);
+    auto* snare = findPadWithNote(*kit, 38);
+    check("DmdSpike_ConductorMidiSplitsToSeparatePadChildTracks: both pads 36 and 38 exist", kick != nullptr && snare != nullptr);
+    if (kick == nullptr || snare == nullptr)
+        return;
+
+    snare->setMute(true);
+    const auto withoutSnare = renderFirstSeconds(*edit, 1.5, dir, "Split_NoSnare.wav");
+    snare->setMute(false);
+
+    kick->setMute(true);
+    const auto withoutKick = renderFirstSeconds(*edit, 1.5, dir, "Split_NoKick.wav");
+    kick->setMute(false);
+
+    checkAudible(check, "DmdSpike_ConductorMidiSplitsToSeparatePadChildTracks: pad 36 sounds at 0.0 s while pad 38 is muted",
+          peakOf(withoutSnare, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_ConductorMidiSplitsToSeparatePadChildTracks: pad 38 is silent at 1.0 s while it is muted",
+          peakOf(withoutSnare, 1.0, 1.1));
+    checkAudible(check, "DmdSpike_ConductorMidiSplitsToSeparatePadChildTracks: pad 38 sounds at 1.0 s while pad 36 is muted",
+          peakOf(withoutKick, 1.0, 1.1));
+    checkSilent(check, "DmdSpike_ConductorMidiSplitsToSeparatePadChildTracks: pad 36 is silent at 0.0 s while it is muted",
+          peakOf(withoutKick, 0.0, 0.1));
+}
+
+// Pads 42 and 46 share a choke group. 46 starts at 0.0 s and 42 at 0.3 s, with 42 muted, so pad 46 must
+// be choked by the conductor note of 42 and not by audio from pad 42's own track.
+void testChokeGroupFades(AudioSession& session, const CheckFn& check, const juce::File& dir)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{42, "Closed Hat", 1, DrumPiece::hatClosed},
+                                     KitPad{46, "Open Hat", 1, DrumPiece::hatOpen} };
+    const std::vector<TestNote> notes { TestNote{46, 0.0, 1.0}, TestNote{42, 0.3, 0.2} };
+    auto* kit = buildRenderKit(*edit, pads, notes, 1.0, 1.0);
+    check("DmdSpike_ChokeGroupFadesOutPadOnSeparateChildTrack: the choke kit and its conductor notes are built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    auto* closed = findPadWithNote(*kit, 42);
+    if (closed == nullptr)
+        return;
+
+    closed->setMute(true);
+    const auto file = renderFirstSeconds(*edit, 0.6, dir, "Choke_ClosedMuted.wav");
+    closed->setMute(false);
+
+    const auto before = peakOf(file, 0.195, 0.205); // pad 46 at 0.2 s, while it rings
+    const auto after = peakOf(file, 0.320, 0.330);  // pad 46 from 20 ms after pad 42 starts
+
+    checkAudible(check, "DmdSpike_ChokeGroupFadesOutPadOnSeparateChildTrack: pad 46 sounds at 0.2 s while pad 42 is muted",
+          before);
+    const bool choked = before.has_value() && after.has_value() && *after <= *before - 40.0;
+    check("DmdSpike_ChokeGroupFadesOutPadOnSeparateChildTrack: pad 46 is at least 40 dB lower 20 ms after pad 42 starts"
+              + juce::String(choked ? "" : ": before " + dbText(before) + ", after " + dbText(after)),
+          choked);
+}
+
+// Kick and snare notes with per-pad fader, mute and solo. Each control moves only its own pad.
+void testFaderMuteSolo(AudioSession& session, const CheckFn& check, const juce::File& dir)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
+    const std::vector<TestNote> notes { TestNote{36, 0.0, 0.2}, TestNote{38, 1.0, 0.2} };
+    auto* kit = buildRenderKit(*edit, pads, notes, 1.5, 0.5);
+    if (kit == nullptr) {
+        check("DmdSpike_PerPadFxFaderMuteSoloStayIndependentAndSumToFolder: the fader kit is built", false);
+        return;
+    }
+
+    auto* kick = findPadWithNote(*kit, 36);
+    auto* snare = findPadWithNote(*kit, 38);
+    if (kick == nullptr || snare == nullptr || kick->getVolumePlugin() == nullptr || snare->getVolumePlugin() == nullptr) {
+        check("DmdSpike_PerPadFxFaderMuteSoloStayIndependentAndSumToFolder: both pads have a fader", false);
+        return;
+    }
+
+    const auto base = renderFirstSeconds(*edit, 1.5, dir, "Fader_Base.wav");
+    const auto kickBase = peakOf(base, 0.0, 0.1);
+    const auto snareBase = peakOf(base, 1.0, 1.1);
+
+    snare->getVolumePlugin()->setVolumeDb(-12.0f);
+    const auto lowered = renderFirstSeconds(*edit, 1.5, dir, "Fader_SnareDown12.wav");
+    snare->getVolumePlugin()->setVolumeDb(0.0f);
+
+    const auto kickLowered = peakOf(lowered, 0.0, 0.1);
+    const auto snareLowered = peakOf(lowered, 1.0, 1.1);
+
+    const bool snareDown = snareBase.has_value() && snareLowered.has_value()
+                           && std::abs((*snareLowered - *snareBase) + 12.0) <= 1.5;
+    const bool kickSame = kickBase.has_value() && kickLowered.has_value() && std::abs(*kickLowered - *kickBase) <= 0.5;
+    check("DmdSpike_PerPadFxFaderMuteSoloStayIndependentAndSumToFolder: lowering the snare fader 12 dB lowers the snare notes by about 12 dB"
+              + juce::String(snareDown ? "" : ": snare " + dbText(snareBase) + " then " + dbText(snareLowered)),
+          snareDown);
+    check("DmdSpike_PerPadFxFaderMuteSoloStayIndependentAndSumToFolder: lowering the snare fader leaves the kick notes unchanged"
+              + juce::String(kickSame ? "" : ": kick " + dbText(kickBase) + " then " + dbText(kickLowered)),
+          kickSame);
+
+    kick->setSolo(true);
+    const auto solo = renderFirstSeconds(*edit, 1.5, dir, "Fader_KickSolo.wav");
+    kick->setSolo(false);
+
+    checkAudible(check, "DmdSpike_PerPadFxFaderMuteSoloStayIndependentAndSumToFolder: soloing the kick renders the kick notes",
+          peakOf(solo, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_PerPadFxFaderMuteSoloStayIndependentAndSumToFolder: soloing the kick silences the snare notes",
+          peakOf(solo, 1.0, 1.1));
+}
+
+// The full kit renders, and each pad renders alone (soloed) only where its own note plays.
+void testFullKitAndPadStems(AudioSession& session, const CheckFn& check, const juce::File& dir)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
+    const std::vector<TestNote> notes { TestNote{36, 0.0, 0.2}, TestNote{38, 1.0, 0.2} };
+    auto* kit = buildRenderKit(*edit, pads, notes, 1.5, 0.5);
+    check("DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: the kit and its conductor notes are built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    auto* kick = findPadWithNote(*kit, 36);
+    auto* snare = findPadWithNote(*kit, 38);
+    if (kick == nullptr || snare == nullptr)
+        return;
+
+    const auto full = renderFirstSeconds(*edit, 1.5, dir, "Full_Kit.wav");
+    checkAudible(check, "DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: full kit render is audible at the kick note",
+          peakOf(full, 0.0, 0.1));
+    checkAudible(check, "DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: full kit render is audible at the snare note",
+          peakOf(full, 1.0, 1.1));
+
+    // ExportController::exportStems skips tracks without clips, and pads have none, so a pad stem is the
+    // edit rendered with only that pad soloed.
+    kick->setSolo(true);
+    const auto kickStem = renderFirstSeconds(*edit, 1.5, dir, "Stem_36.wav");
+    kick->setSolo(false);
+
+    snare->setSolo(true);
+    const auto snareStem = renderFirstSeconds(*edit, 1.5, dir, "Stem_38.wav");
+    snare->setSolo(false);
+
+    checkAudible(check, "DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: kick stem is audible at 0.0 s",
+          peakOf(kickStem, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: kick stem is silent at 1.0 s",
+          peakOf(kickStem, 1.0, 1.1));
+    checkSilent(check, "DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: snare stem is silent at 0.0 s",
+          peakOf(snareStem, 0.0, 0.1));
+    checkAudible(check, "DmdSpike_OfflineExportRendersFullKitAndIndividualPadStems: snare stem is audible at 1.0 s",
+          peakOf(snareStem, 1.0, 1.1));
+}
+
+void runPadRenderTests(AudioSession& session, const CheckFn& check)
+{
+    const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                         .getChildFile("KantusDmdSpikeRender_" + juce::String(juce::Time::currentTimeMillis()));
+    dir.createDirectory();
+
+    testConductorMidiSplitsToPadTracks(session, check, dir);
+    testChokeGroupFades(session, check, dir);
+    testFaderMuteSolo(session, check, dir);
+    testFullKitAndPadStems(session, check, dir);
+
+    dir.deleteRecursively();
+}
+
 } // namespace
 
 void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check)
 {
     testStructureAndRetarget(session, check);
     testSaveReloadAndUndo(session, check);
+    runPadRenderTests(session, check);
 }
 
 } // namespace kantus::tests

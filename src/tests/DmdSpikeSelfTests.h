@@ -5,8 +5,9 @@
 namespace kantus::tests {
 
 /** DMD spike: drum machine kit topology. Covers the kit structure, the Drummer retarget, the kit
-    DrumMap, and save, reload and single-undo integrity. The offline render checks of the spike gate
-    are not built, see the findings in engine/DrumMachineKitController.h. */
+    DrumMap, save, reload and single-undo integrity, and (round 2) offline renders of the pad source
+    plugin: the conductor's notes split between pads, the choke group, per-pad fader, mute and solo,
+    and the full kit plus per-pad stems. See engine/DrumMachineKitController.h for the round 1 findings. */
 void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check);
 
 } // namespace kantus::tests
