@@ -27,6 +27,15 @@ constexpr int kOpennessJump = 40;
 constexpr int kCc4Closed = 110;
 constexpr int kCc4Pitch = 4;
 
+// Measured swing: the mean position of the off-eighth onsets inside their beat, as a
+// fraction of the beat. Even eighths sit at 0.5, a triplet feel at two thirds. A
+// performance is treated as swung when its measured off-eighth reaches this position.
+constexpr double kStraightSwingRatio = 0.5;
+constexpr double kSwungSwingRatio = 0.58;
+constexpr double kOffbeatWindowLow = 0.45;
+constexpr double kOffbeatWindowHigh = 0.72;
+constexpr double kTripletSwingRatio = 2.0 / 3.0;
+
 // Complexity bands: below kSparseComplexity the groove thins to its core, above kRichComplexity every
 // embellishment is kept and the selection leans toward busier performances.
 constexpr double kSparseComplexity = 0.35;
@@ -262,6 +271,45 @@ std::vector<int> playablePhrases (const GrooveLibrary& library, int performance)
     return out;
 }
 
+/** Mean position of the off-eighth onsets of a performance's playable phrases, as a
+    fraction of the beat: 0.5 for even eighths, about two thirds for a triplet feel.
+    Falls back to even eighths when the phrases hold no off-eighth. */
+double measuredSwingRatio (const GrooveLibrary& library, int performance)
+{
+    const auto& phrases = library.phrases();
+    double sum = 0.0;
+    int count = 0;
+
+    for (int index : playablePhrases (library, performance))
+    {
+        const auto& phrase = phrases[static_cast<size_t> (index)];
+        const GrooveEvent* events = library.phraseEvents (phrase);
+
+        if (events == nullptr)
+            continue;
+
+        for (int e = 0; e < phrase.eventCount; ++e)
+        {
+            const int tickInBeat = ((events[e].tick % kTicksPerBeat) + kTicksPerBeat) % kTicksPerBeat;
+            const double inBeat = static_cast<double> (tickInBeat) / kTicksPerBeat;
+
+            if (inBeat < kOffbeatWindowLow || inBeat >= kOffbeatWindowHigh)
+                continue;
+
+            sum += inBeat;
+            ++count;
+        }
+    }
+
+    return count > 0 ? sum / static_cast<double> (count) : kStraightSwingRatio;
+}
+
+/** Kick, hi-hat or ride: a performance without any of them is a colour part, not a groove. */
+bool hasCoreGroovePiece (GroovePiece piece) noexcept
+{
+    return piece == GroovePiece::kick || isHatPiece (piece) || isRidePiece (piece);
+}
+
 /** Percentile rank of each value among all values, 0 for the lowest, 1 for the highest. */
 std::vector<double> percentileRanks (const std::vector<double>& values)
 {
@@ -379,6 +427,7 @@ Pick choosePerformance (const DrummerRequest& request, const BandContext& contex
             double density = 0.0;
             double sync = 0.0;
             double velocity = 0.0;
+            bool hasCore = false;
 
             for (int index : playable)
             {
@@ -386,7 +435,16 @@ Pick choosePerformance (const DrummerRequest& request, const BandContext& contex
                 density += phrase.density;
                 sync += phrase.syncopation;
                 velocity += phrase.meanVelocity;
+
+                if (const GrooveEvent* events = library.phraseEvents (phrase))
+                    for (int e = 0; e < phrase.eventCount; ++e)
+                        if (hasCoreGroovePiece (events[e].piece))
+                            hasCore = true;
             }
+
+            // A groove without kick, hi-hat or ride cannot carry a song, whatever its style.
+            if (! hasCore)
+                continue;
 
             const double n = static_cast<double> (playable.size());
             Candidate candidate;
@@ -535,7 +593,7 @@ public:
     double ghostAmount = 0.0;
     double fillAmount = 0.0;
     double fillComplexity = 0.5;
-    bool swingOn = false;
+    double sourceSwingRatio = kStraightSwingRatio;
     bool ballad = false;
     bool swungGrid = false;
     int drummer = 0;
@@ -734,7 +792,7 @@ public:
                 hit.bar = bar;
                 hit.tick = event.tick;
                 hit.grid = grid;
-                hit.beat = placeBeat (grid, point.offsetMs, ! swungGrid, isSnarePiece (piece));
+                hit.beat = placeBeat (grid, point.offsetMs, sourceSwingRatio, isSnarePiece (piece));
                 hit.velocity = velocity;
                 hit.openness = openness;
                 hits.push_back (hit);
@@ -969,6 +1027,8 @@ private:
     std::vector<bool> landingBar;
     std::vector<Hit> hits;
     std::map<int, FillPool> pools;
+    int previousFill = -1;
+    int priorFill = -1;
 
     double msOf (const Hit& hit) const noexcept
     {
@@ -980,10 +1040,46 @@ private:
         return ixBar[static_cast<size_t> (bar)];
     }
 
-    /** Timing transform shared by grooves, fills and landings. */
-    double placeBeat (double gridBeat, double offsetMs, bool straight, bool snare) const
+    /** Inverse of a warp that moved the off-eighth to sourceRatio: the even grid position
+        an as-played beat came from. */
+    double unwarpSwing (double beat, double sourceRatio) const
     {
-        const double base = (swingOn && straight) ? context.swungBeat (gridBeat) : gridBeat;
+        const double pairStart = std::floor (beat + 1.0e-9);
+        const double inPair = beat - pairStart;
+        const double sourceOffset = juce::jlimit (0.1, 0.9, sourceRatio);
+
+        if (inPair < sourceOffset)
+            return pairStart + inPair * (0.5 / sourceOffset);
+
+        return pairStart + 0.5 + (inPair - sourceOffset) * (0.5 / (1.0 - sourceOffset));
+    }
+
+    /** Moves the source off-eighth (sourceRatio of a beat) to the band's swing position.
+        Downbeats stay put and both halves of the beat scale in proportion, so a swung
+        performance is remapped to the band instead of being swung a second time. A
+        straight source keeps its own microtiming and takes the band warp directly. */
+    double warpSwing (double beat, double sourceRatio) const
+    {
+        if (context.pocket.swingSixteenths)
+        {
+            // A triplet source is already swung; shaping it again would swing it twice.
+            if (sourceRatio >= kSwungSwingRatio)
+                return beat;
+
+            return context.swungBeat (beat);
+        }
+
+        if (sourceRatio < kSwungSwingRatio)
+            return context.swungBeat (beat);
+
+        return context.swungBeat (unwarpSwing (beat, sourceRatio));
+    }
+
+    /** Timing transform shared by grooves, fills and landings. sourceRatio is the
+        off-eighth position the source performance was played at. */
+    double placeBeat (double gridBeat, double offsetMs, double sourceRatio, bool snare) const
+    {
+        const double base = warpSwing (gridBeat, sourceRatio);
         const double ms = offsetMs * humanScale - feelMs - (snare ? feel * 3.0 : 0.0);
         return juce::jmax (0.0, base + players::msToBeats (ms, realBpm));
     }
@@ -1046,14 +1142,24 @@ private:
             const double ratio = juce::jmax (1.0, static_cast<double> (fill.bpm)) / realBpm;
             const double logRatio = std::log (ratio) / 0.35;
             const double tempo = std::exp (-logRatio * logRatio);
+            const double recency = pool.indices[j] == previousFill ? 0.3
+                                 : pool.indices[j] == priorFill ? 0.6 : 1.0;
             const double weight = sameDrummer * tempo * (1.3 - std::abs (pool.ranks[j] - fillComplexity))
-                                * (0.5 + players::unit (seed, u32 (absBar), players::tag ("fillPick")));
+                                * (0.5 + players::unit (seed, u32 (absBar), players::tag ("fillPick"),
+                                                       u32 (pool.indices[j])))
+                                * recency;
 
             if (best < 0 || weight > bestWeight)
             {
                 best = pool.indices[j];
                 bestWeight = weight;
             }
+        }
+
+        if (best >= 0)
+        {
+            priorFill = previousFill;
+            previousFill = best;
         }
 
         return best;
@@ -1074,7 +1180,7 @@ private:
         hit.piece = piece;
         hit.bar = bar;
         hit.grid = grid;
-        hit.beat = placeBeat (grid, 0.0, true, isSnarePiece (piece));
+        hit.beat = placeBeat (grid, 0.0, kStraightSwingRatio, isSnarePiece (piece));
         hit.velocity = velocity;
         hit.openness = openness;
         hit.fill = fill;
@@ -1095,6 +1201,7 @@ private:
         const double barStart = bar * kBarBeats;
         const double cut = barStart + (kBeatsPerBar - length);
         const bool fillSwung = isSwungFamily (library.styles()[fill.styleIndex]);
+        const double fillSwingRatio = fillSwung ? kTripletSwingRatio : kStraightSwingRatio;
         const int threshold = (kBeatsPerBar - length) * kTicksPerBeat - 30;
 
         // Groove events of this bar from beat 4 - L on are replaced by the fill.
@@ -1127,7 +1234,7 @@ private:
             hit.bar = bar;
             hit.tick = event.tick;
             hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
-            hit.beat = placeBeat (hit.grid, point.offsetMs, ! fillSwung, isSnarePiece (event.piece));
+            hit.beat = placeBeat (hit.grid, point.offsetMs, fillSwingRatio, isSnarePiece (event.piece));
             hit.velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar));
             hit.openness = normalisedOpenness (event.piece, event.openness);
             hit.fill = true;
@@ -1154,7 +1261,7 @@ private:
                 hit.bar = next;
                 hit.tick = event.tick;
                 hit.grid = nextStart;
-                hit.beat = placeBeat (nextStart, 0.0, true, isSnarePiece (event.piece));
+                hit.beat = placeBeat (nextStart, 0.0, kStraightSwingRatio, isSnarePiece (event.piece));
                 hit.velocity = velocity;
                 hit.openness = normalisedOpenness (event.piece, event.openness);
                 hit.fill = ! isCrashPiece (event.piece);
@@ -1346,7 +1453,6 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     }
 
     const auto& perf = library.performances()[static_cast<size_t> (pick.performance)];
-    const auto styleName = library.styles()[perf.styleIndex];
 
     Renderer renderer (request, context, library);
     renderer.seed = seed;
@@ -1363,9 +1469,9 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.ghostAmount = clamp01 (request.ghostAmount);
     renderer.fillAmount = clamp01 (request.fills);
     renderer.fillComplexity = clamp01 (request.fillComplexity);
-    renderer.swingOn = request.swing > 0.0;
+    renderer.sourceSwingRatio = measuredSwingRatio (library, pick.performance);
     renderer.ballad = lowerTrimmed (request.style) == "ballad";
-    renderer.swungGrid = perf.swung || isSwungFamily (styleName);
+    renderer.swungGrid = renderer.sourceSwingRatio >= kSwungSwingRatio;
     renderer.drummer = perf.drummer;
     renderer.performanceBpm = perf.bpm;
     renderer.busyRank = pick.busyRank;
@@ -1447,7 +1553,7 @@ juce::var DrumGrooveEngine::describePersonas (const GrooveLibrary& library)
             persona.bpmMax = juce::jmax (persona.bpmMax, perf.bpm);
         }
 
-        const bool swungGrid = perf.swung || isSwungFamily (library.styles()[perf.styleIndex]);
+        const bool swungGrid = measuredSwingRatio (library, static_cast<int> (p)) >= kSwungSwingRatio;
 
         for (int index : playablePhrases (library, static_cast<int> (p)))
         {

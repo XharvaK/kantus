@@ -57,6 +57,28 @@ ChordSpan spanFromSymbol (const juce::String& symbol, double start, double end)
     return span;
 }
 
+/** Inverse of BandContext::swungBeat: the even grid position an as-played onset came from.
+    Snapping uses this so a swung off-eighth returns to its straight 16th slot instead of
+    landing on the next slot (the "a" of the beat) with a large negative offset. */
+double straightenSwing (double beat, const BandContext& frame)
+{
+    const double swing = juce::jlimit (0.0, 1.0, frame.pocket.swing);
+
+    if (swing <= 0.0)
+        return beat;
+
+    const double grid = frame.pocket.swingSixteenths ? 0.25 : 0.5;   // one swung pair spans 2 * grid
+    const double pair = grid * 2.0;
+    const double split = grid + swing * grid / 3.0;
+    const double pairStart = std::floor ((beat + 1.0e-9) / pair) * pair;
+    const double inPair = beat - pairStart;
+
+    if (inPair < split)
+        return pairStart + inPair * (grid / split);
+
+    return pairStart + grid + (inPair - split) * (grid / (pair - split));
+}
+
 bool isMinorScale (te::Scale::ScaleType type)
 {
     switch (type)
@@ -185,7 +207,7 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
 
             RhythmOnset onset;
             onset.beat = absolute - startBeat;
-            onset.gridBeat = std::round (onset.beat * 4.0) / 4.0;
+            onset.gridBeat = std::round (straightenSwing (onset.beat, frame) * 4.0) / 4.0;
             onset.offsetMs = players::beatsToMs (onset.beat - frame.swungBeat (onset.gridBeat), bpm);
             onset.velocity = note->getVelocity();
 

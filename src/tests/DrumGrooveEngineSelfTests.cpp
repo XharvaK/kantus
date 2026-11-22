@@ -1,6 +1,7 @@
 #include "tests/DrumGrooveEngineSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/BandContextBuilder.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveLibrary.h"
@@ -8,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -218,6 +221,138 @@ bool missing (const GrooveLibrary& library, const char* name, const CheckFn& che
     check (juce::String (name) + " (library missing)", true);
     return true;
 }
+
+/** A one style, one performance, one phrase groove image with closed hats on the eighths.
+    offbeatTick is 240 for even eighths and 320 for a triplet feel. The performance flag
+    stays false in both images, so only the measured ratio can classify them. */
+std::vector<std::uint8_t> makeHatGrooveImage (int offbeatTick)
+{
+    std::vector<std::uint8_t> bytes;
+
+    auto u16 = [&bytes] (std::uint16_t value)
+    {
+        bytes.push_back (static_cast<std::uint8_t> (value & 0xff));
+        bytes.push_back (static_cast<std::uint8_t> (value >> 8));
+    };
+
+    auto u32 = [&bytes] (std::uint32_t value)
+    {
+        for (int shift = 0; shift < 32; shift += 8)
+            bytes.push_back (static_cast<std::uint8_t> ((value >> shift) & 0xff));
+    };
+
+    static const char* source = "test/1";
+    const std::uint16_t eventCount = 16;
+    const std::uint32_t stringBytes = static_cast<std::uint32_t> (std::strlen (source)) + 1;
+
+    bytes.push_back ('K'); bytes.push_back ('G'); bytes.push_back ('R'); bytes.push_back ('V');
+    u16 (1);            // format version
+    u16 (480);          // ticks per beat
+    u16 (1);            // styles
+    u16 (1);            // performances
+    u32 (1);            // phrases
+    u32 (0);            // fills
+    u32 (eventCount);   // event records
+    u32 (stringBytes);
+    u32 (0);            // reserved header bytes
+
+    bytes.push_back (4);
+    bytes.push_back ('j'); bytes.push_back ('a'); bytes.push_back ('z'); bytes.push_back ('z');
+
+    // Performance: style 0, drummer 1, 120 BPM, one phrase, swung flag clear.
+    bytes.push_back (0);
+    bytes.push_back (1);
+    u16 (120);
+    u32 (0);
+    u16 (1);
+    bytes.push_back (0);
+    bytes.push_back (0);
+    u32 (0);
+
+    // Phrase: two bars of eighths, not fillish, no crash.
+    u16 (0); u16 (0); u32 (0); u16 (eventCount);
+    bytes.push_back (50);   // density
+    bytes.push_back (10);   // syncopation
+    bytes.push_back (90);   // mean velocity
+    bytes.push_back (0);    // ghost count
+    bytes.push_back (3);    // hat velocity spread
+    bytes.push_back (0);    // flags
+
+    for (int eighth = 0; eighth < 16; ++eighth)
+    {
+        const int tick = (eighth / 2) * 480 + (eighth % 2 != 0 ? offbeatTick : 0);
+        u16 (static_cast<std::uint16_t> (tick));
+        bytes.push_back (4);    // hatClosed
+        bytes.push_back (90);
+        bytes.push_back (0);
+    }
+
+    for (const char* p = source; *p != 0; ++p)
+        bytes.push_back (static_cast<std::uint8_t> (*p));
+
+    bytes.push_back (0);
+    return bytes;
+}
+
+/** Mean position of the off-eighth notes of a render, as a fraction of the beat. */
+double offbeatRatioOf (const std::vector<DrumNote>& notes)
+{
+    double sum = 0.0;
+    int count = 0;
+
+    for (const auto& note : notes)
+    {
+        if (note.pitch != 42 && note.pitch != 46 && note.pitch != 51 && note.pitch != 53)
+            continue;
+
+        const double inBeat = note.startBeats - std::floor (note.startBeats);
+
+        if (inBeat < 0.45 || inBeat >= 0.72)
+            continue;
+
+        sum += inBeat;
+        ++count;
+    }
+
+    return count > 0 ? sum / static_cast<double> (count) : 0.0;
+}
+
+/** The self-test suite runs without opening an audio device. */
+class Audit32HeadlessEngineBehaviour final : public te::EngineBehaviour
+{
+public:
+    bool autoInitialiseDeviceManager() override { return false; }
+};
+
+/** Borrows the running application engine, or builds a headless one for a single Edit. */
+class Audit32EditFixture
+{
+public:
+    Audit32EditFixture()
+    {
+        auto engines = te::Engine::getEngines();
+
+        if (! engines.isEmpty())
+        {
+            edit = te::Edit::createSingleTrackEdit (*engines.getFirst());
+        }
+        else
+        {
+            engine = std::make_unique<te::Engine> (juce::String ("KantusDrumGrooveSelfTest"), nullptr,
+                                                   std::make_unique<Audit32HeadlessEngineBehaviour>());
+            edit = te::Edit::createSingleTrackEdit (*engine);
+        }
+    }
+
+    Audit32EditFixture (const Audit32EditFixture&) = delete;
+    Audit32EditFixture& operator= (const Audit32EditFixture&) = delete;
+
+    te::Edit& get() { return *edit; }
+
+private:
+    std::unique_ptr<te::Engine> engine;
+    std::unique_ptr<te::Edit> edit;
+};
 
 //==============================================================================
 
@@ -734,6 +869,193 @@ void checkHalfTime (const CheckFn& check, const GrooveLibrary& library)
     check ("DrumGroove_HalfTimeSpansTwiceAsLong", backbeatRate (notes, 8, 100.0, true) >= 0.8);
 }
 
+//==============================================================================
+
+/** Renders a synthetic hat performance and returns its measured offbeat ratio. */
+double renderSyntheticOffbeatRatio (const std::vector<std::uint8_t>& image, double bandSwing, bool& loaded)
+{
+    GrooveLibrary library;
+    loaded = library.loadFromMemory (image.data(), image.size());
+
+    if (! loaded)
+        return 0.0;
+
+    auto request = makeRequest ("jazz", 4);
+    request.seed = 9001;
+    request.humanize = 0.0;
+    request.fills = 0.0;
+
+    auto context = makeContext (4, 120.0);
+    context.pocket.swing = bandSwing;
+
+    return offbeatRatioOf (DrumGrooveEngine::generate (request, context, library, {}, nullptr));
+}
+
+void checkAudit32StraightJazzFollowsBandSwing (const CheckFn& check)
+{
+    // The 0..1 swing amount moves the off-eighth to 0.5 + amount / 6 beats (a triplet at
+    // 1.0), so 0.96 puts it at the card's 0.66 ratio.
+    bool loaded = false;
+    const double ratio = renderSyntheticOffbeatRatio (makeHatGrooveImage (240), 0.96, loaded);
+
+    check ("Audit32 3.3 straight jazz performance follows the band swing",
+           loaded && std::abs (ratio - 0.66) <= 0.03);
+}
+
+void checkAudit32SwungJazzRemapsToBandSwing (const CheckFn& check)
+{
+    // The source performance is already at two thirds; the band asks for 0.60.
+    bool loaded = false;
+    const double ratio = renderSyntheticOffbeatRatio (makeHatGrooveImage (320), 0.60, loaded);
+
+    check ("Audit32 3.3 swung jazz performance is remapped to the band swing",
+           loaded && std::abs (ratio - 0.60) <= 0.03);
+}
+
+void checkAudit32SnareOnlyJazzIsNeverChosen (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "Audit32 3.3 snare-only jazz performances are never chosen";
+
+    if (missing (library, name, check))
+        return;
+
+    bool ok = true;
+    int served = 0;
+
+    for (std::uint32_t seed = 1; seed <= 24; ++seed)
+    {
+        auto request = makeRequest ("jazz", 8);
+        request.seed = seed;
+        DrumGrooveChoice choice;
+        renderWith (request, makeContext (8, 120.0), {}, &choice);
+
+        if (! choice.served)
+            continue;
+
+        ++served;
+
+        if (choice.performanceIndex == 118 || choice.performanceIndex == 132
+            || choice.performanceIndex == 133 || choice.performanceIndex == 140)
+            ok = false;
+    }
+
+    check (name, ok && served >= 20);
+}
+
+void checkAudit32FillChoiceVaries (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "Audit32 3.5 fill choice varies across fill bars";
+
+    if (missing (library, name, check))
+        return;
+
+    // One bar per section makes every bar a transition, so the region holds a fill bar for
+    // nearly every bar; twelve sections yield at least eight of them.
+    auto context = makeContext (12, 100.0);
+
+    for (int bar = 0; bar < 12; ++bar)
+    {
+        SectionSpan section;
+        section.name = bar % 2 == 0 ? "Intro" : "Chorus";
+        section.role = bar % 2 == 0 ? SectionRole::intro : SectionRole::chorus;
+        section.startBeat = bar * kBar;
+        section.endBeat = (bar + 1) * kBar;
+        section.energy = bar % 2 == 0 ? 0.3 : 0.85;
+        context.sections.push_back (section);
+    }
+
+    context.regionEndsAtSectionChange = true;
+
+    auto request = makeRequest ("rock", 12);
+    request.seed = 7919;
+    request.fills = 0.9;
+
+    DrumGrooveChoice first;
+    const auto firstNotes = renderWith (request, context, {}, &first);
+    DrumGrooveChoice repeat;
+    const auto repeatNotes = renderWith (request, context, {}, &repeat);
+
+    auto otherRequest = request;
+    otherRequest.seed = 4242;
+    DrumGrooveChoice other;
+    renderWith (otherRequest, context, {}, &other);
+
+    const std::set<int> distinct (first.fillIndices.begin(), first.fillIndices.end());
+    const bool deterministic = first.fillIndices == repeat.fillIndices && sameNotes (firstNotes, repeatNotes);
+    const bool differs = first.fillIndices != other.fillIndices;
+
+    const bool ok = first.served && first.fillIndices.size() >= 8 && distinct.size() >= 3
+                    && deterministic && differs;
+    const auto detail = " (fills " + juce::String (first.fillIndices.size())
+                        + ", distinct " + juce::String (static_cast<int> (distinct.size()))
+                        + ", deterministic " + juce::String (static_cast<int> (deterministic))
+                        + ", differs " + juce::String (static_cast<int> (differs)) + ")";
+    check (ok ? juce::String (name) : juce::String (name) + detail, ok);
+}
+
+void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
+{
+    bool ok = false;
+
+    {
+        Audit32EditFixture fixture;
+        auto& edit = fixture.get();
+        auto tracks = te::getAudioTracks (edit);
+        te::AudioTrack* track = nullptr;
+
+        if (! tracks.isEmpty())
+            track = tracks.getFirst();
+
+        if (track != nullptr)
+        {
+            const auto start = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (0.0));
+            const auto end = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (4.0));
+            auto clip = track->insertMIDIClip ("Audit32 3.6", te::TimeRange (start, end), nullptr);
+
+            if (clip != nullptr)
+            {
+                juce::ValueTree player ("PLAYER");
+                player.setProperty ("type", "drummer", nullptr);
+                clip->state.appendChild (player, nullptr);
+
+                // Swung offbeats at two thirds of beat 0 and beat 1.
+                clip->getSequence().addNote (36, te::BeatPosition::fromBeats (2.0 / 3.0),
+                                             te::BeatDuration::fromBeats (0.25), 100, 0, nullptr);
+                clip->getSequence().addNote (38, te::BeatPosition::fromBeats (1.0 + 2.0 / 3.0),
+                                             te::BeatDuration::fromBeats (0.25), 100, 0, nullptr);
+
+                BandContext frame;
+                frame.regionLengthBeats = 4.0;
+                frame.pocket.bpm = 120.0;
+                frame.pocket.beatsPerBar = 4;
+                frame.pocket.beatUnit = 1.0;
+                frame.pocket.swing = 1.0;   // a full triplet, offbeat at two thirds
+                frame.pocket.humanize = 0.0;
+
+                const auto onsets = BandContextBuilder::rhythmFromTrack (edit, track->itemID, 0.0, 4.0, frame, nullptr);
+
+                bool kickOk = false;
+                bool snareOk = false;
+
+                for (const auto& onset : onsets)
+                {
+                    if (onset.kick > 0.5f)
+                        kickOk = std::abs (onset.gridBeat - 0.5) < 1.0e-9 && std::abs (onset.offsetMs) < 1.0;
+                    if (onset.snare > 0.5f)
+                        snareOk = std::abs (onset.gridBeat - 1.5) < 1.0e-9 && std::abs (onset.offsetMs) < 1.0;
+                }
+
+                frame.followRhythm = onsets;
+                const double pocketOffset = frame.pocketOffsetMs (0.5);
+                ok = kickOk && snareOk && std::abs (pocketOffset) < 1.0
+                     && frame.kickAt (0.5) > 0.5f && frame.snareAt (1.5) > 0.5f;
+            }
+        }
+    }
+
+    check ("Audit32 3.6 swung onsets snap to the straight grid", ok);
+}
+
 } // namespace
 
 void runDrumGrooveEngineSelfTests (const CheckFn& check)
@@ -753,6 +1075,11 @@ void runDrumGrooveEngineSelfTests (const CheckFn& check)
     checkChorus (check, library);
     checkHalfTime (check, library);
     checkPieceMask (check, library);
+    checkAudit32StraightJazzFollowsBandSwing (check);
+    checkAudit32SwungJazzRemapsToBandSwing (check);
+    checkAudit32SnareOnlyJazzIsNeverChosen (check, library);
+    checkAudit32FillChoiceVaries (check, library);
+    checkAudit32SwungOnsetsSnapToTheStraightGrid (check);
 }
 
 } // namespace kantus::tests
