@@ -212,18 +212,29 @@ struct EssentialsWindow::Row final : public juce::Component {
           laf(lookAndFeel),
           openUrl(std::move(onOpenUrl))
     {
-        const auto& t = laf.theme();
-
         getButton.setButtonText("Get");
-        getButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
-        getButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
-        getButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
         getButton.onClick = [this] {
             if (openUrl)
                 openUrl(item.url);
         };
 
+        applyButtonColours();
         addAndMakeVisible(getButton);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        applyButtonColours();
+        repaint();
+    }
+
+    void applyButtonColours()
+    {
+        const auto& t = laf.theme();
+
+        getButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+        getButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
+        getButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
     }
 
     void paint(juce::Graphics& g) override
@@ -294,11 +305,8 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     setLookAndFeel(laf);
     setOpaque(true);
 
-    const auto& t = laf->theme();
-
     titleLabel.setText("Kantus Essentials", juce::dontSendNotification);
     titleLabel.setFont(laf->makeFont(norma::core::text::title));
-    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     titleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(titleLabel);
@@ -306,20 +314,15 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     subtitleLabel.setText("Official free plugins for the Kantus sound. The app rescans VST3 on launch.",
                           juce::dontSendNotification);
     subtitleLabel.setFont(laf->makeFont(norma::core::text::meta));
-    subtitleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(subtitleLabel);
 
-    installButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.accent_fill));
-    installButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.accent_onFill));
-    installButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
     installButton.setTooltip("Runs scripts/install-essentials.ps1. Nothing opens on screen.");
     installButton.onClick = [this] { runInstallScript(); };
     addAndMakeVisible(installButton);
 
     statusLabel.setFont(laf->makeFont(norma::core::text::meta));
-    statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
     statusLabel.setJustificationType(juce::Justification::centredLeft);
     statusLabel.setInterceptsMouseClicks(false, false);
     statusLabel.setMinimumHorizontalScale(1.0f);
@@ -339,6 +342,7 @@ EssentialsWindow::EssentialsWindow(const Options& options)
         rows.push_back(std::move(row));
     }
 
+    applyThemeColours();
     refreshInstalledStates();
     setSize(760, 620);
 }
@@ -433,54 +437,89 @@ void EssentialsWindow::refreshInstalledStates()
 void EssentialsWindow::updateHeaderStatus()
 {
     const int total = getItemCount();
-    const auto& t = laf->theme();
 
     if (total > 0 && installedCount == total) {
-        setStatus("All " + juce::String(total) + " items installed.", t.status_done);
+        setStatus("All " + juce::String(total) + " items installed.", &norma::kantus::ThemeColors::status_done);
         return;
     }
 
     setStatus(juce::String(installedCount) + " of " + juce::String(total)
                   + " items installed. VST3 root: " + vst3Root.getFullPathName(),
-              t.text_tertiary);
+              &norma::kantus::ThemeColors::text_tertiary);
 }
 
-void EssentialsWindow::setStatus(const juce::String& text, std::uint32_t colourArgb)
+void EssentialsWindow::setStatus(const juce::String& text, StatusToken token)
 {
     statusLabel.setText(text, juce::dontSendNotification);
-    statusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(colourArgb));
+    statusToken = token;
+    applyStatusColour();
+}
+
+void EssentialsWindow::applyStatusColour()
+{
+    statusLabel.setColour(juce::Label::textColourId,
+                          NormaLookAndFeel::colour(laf->theme().*statusToken));
+}
+
+void EssentialsWindow::applyThemeColours()
+{
+    const auto& t = laf->theme();
+
+    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
+    subtitleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+
+    installButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.accent_fill));
+    installButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.accent_onFill));
+    installButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+
+    applyStatusColour();
+}
+
+void EssentialsWindow::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void EssentialsWindow::setAppearance(Appearance newAppearance)
+{
+    // A window given a look by its owner follows that look. Only a window with its own look changes here.
+    if (laf == &ownedLookAndFeel)
+        ownedLookAndFeel.setAppearance(newAppearance);
+
+    sendLookAndFeelChange();
 }
 
 void EssentialsWindow::openItemUrl(const juce::String& url)
 {
     if (! openLinks) {
         setStatus("Link opening is disabled in this window. The page is " + url,
-                  laf->theme().text_tertiary);
+                  &norma::kantus::ThemeColors::text_tertiary);
         return;
     }
 
     if (juce::URL(url).launchInDefaultBrowser())
-        setStatus("Opened " + url, laf->theme().text_secondary);
+        setStatus("Opened " + url, &norma::kantus::ThemeColors::text_secondary);
     else
-        setStatus("Could not open a browser. The page is " + url, laf->theme().status_failed);
+        setStatus("Could not open a browser. The page is " + url, &norma::kantus::ThemeColors::status_failed);
 }
 
 //==============================================================================
 void EssentialsWindow::runInstallScript()
 {
     if (isScriptRunning()) {
-        setStatus("The installer is already running.", laf->theme().status_working);
+        setStatus("The installer is already running.", &norma::kantus::ThemeColors::status_working);
         return;
     }
 
     if (! openScript) {
-        setStatus("Script launch is disabled in this window.", laf->theme().text_tertiary);
+        setStatus("Script launch is disabled in this window.", &norma::kantus::ThemeColors::text_tertiary);
         return;
     }
 
     const auto script = findInstallEssentialsScript();
     if (! script.existsAsFile()) {
-        setStatus("install-essentials.ps1 was not found next to Kantus.", laf->theme().status_failed);
+        setStatus("install-essentials.ps1 was not found next to Kantus.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
@@ -504,14 +543,14 @@ void EssentialsWindow::runInstallScript()
     // JUCE starts the child with CREATE_NO_WINDOW on Windows, so PowerShell runs
     // without a console window, and the call returns immediately.
     if (! process->start(command)) {
-        setStatus("Could not start PowerShell.", laf->theme().status_failed);
+        setStatus("Could not start PowerShell.", &norma::kantus::ThemeColors::status_failed);
         return;
     }
 
     scriptProcess = std::move(process);
     installButton.setEnabled(false);
     setStatus("Installer started. Downloads and copies run in the background; this page refreshes when it ends.",
-              laf->theme().status_working);
+              &norma::kantus::ThemeColors::status_working);
     startTimer(500);
 }
 
@@ -536,11 +575,11 @@ void EssentialsWindow::timerCallback()
     if (exitCode == 0) {
         setStatus("Installer finished. " + juce::String(installedCount) + " of "
                       + juce::String(getItemCount()) + " items installed.",
-                  laf->theme().status_done);
+                  &norma::kantus::ThemeColors::status_done);
     } else {
         setStatus("Installer exited with code " + juce::String(static_cast<int>(exitCode))
                       + ". Check the VST3 root and run the script from a terminal.",
-                  laf->theme().status_failed);
+                  &norma::kantus::ThemeColors::status_failed);
     }
 }
 

@@ -245,6 +245,13 @@ void MixerViewComponent::setActiveFilter(TrackFilter filter)
     refreshTracks();
 }
 
+void MixerViewComponent::lookAndFeelChanged()
+{
+    updateDockTabStyles();
+    updateFilterButtonStates();
+    repaint();
+}
+
 void MixerViewComponent::updateDockTabStyles()
 {
     const auto& t = laf.theme();

@@ -61,8 +61,6 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    const auto& theme = laf.theme();
-
     setSize(juce::roundToInt(norma::core::space::s48 * 11.0f),
             juce::roundToInt(norma::core::space::s48 * 8.5f));
 
@@ -74,12 +72,10 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
 
     title.setText("Separate Stems (Demucs)", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     addAndMakeVisible(title);
 
-    auto setupLabel = [this, &theme](juce::Label& label) {
+    auto setupLabel = [this](juce::Label& label) {
         label.setFont(laf.makeFont(norma::core::text::meta));
-        label.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
         label.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(label);
     };
@@ -112,14 +108,32 @@ StemSeparationWindow::StemSeparationWindow(AudioSession& sessionToUse,
     addAndMakeVisible(cancelButton);
 
     status.setFont(laf.makeFont(norma::core::text::meta));
-    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     addAndMakeVisible(status);
 
     progressBar.setPercentageDisplay(true);
     addAndMakeVisible(progressBar);
 
+    applyThemeColours();
     refreshPathLabels();
     startTimerHz(5);
+}
+
+void StemSeparationWindow::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void StemSeparationWindow::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+
+    for (auto* label : { &pythonLabel, &scriptLabel, &outputLabel, &presetLabel, &modelLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+
+    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
 StemSeparationWindow::~StemSeparationWindow()

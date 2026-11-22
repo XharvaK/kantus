@@ -22,20 +22,16 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    const auto& theme = laf.theme();
-
     setSize(juce::roundToInt(norma::core::space::s48 * 9.0f),
             juce::roundToInt(norma::core::space::s48 * 7.5f));
 
     title.setText("Chord Track", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     addAndMakeVisible(title);
 
-    auto setupLabel = [this, &theme](juce::Label& label, const juce::String& text) {
+    auto setupLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::meta));
-        label.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
         addAndMakeVisible(label);
     };
     setupLabel(nameLabel, "Chord");
@@ -51,12 +47,6 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
             addButton.triggerClick();
     };
     nameEditor.setFont(laf.makeFont(norma::core::text::body));
-    nameEditor.setColour(juce::TextEditor::backgroundColourId,
-                         NormaLookAndFeel::colour(theme.surface_sunken));
-    nameEditor.setColour(juce::TextEditor::textColourId,
-                         NormaLookAndFeel::colour(theme.text_primary));
-    nameEditor.setColour(juce::TextEditor::outlineColourId,
-                         NormaLookAndFeel::colour(theme.line_divider));
     addAndMakeVisible(nameEditor);
 
     startSlider.setRange(0.0, 512.0, 1.0);
@@ -83,18 +73,44 @@ ChordEditorWindow::ChordEditorWindow(AudioSession& sessionToUse,
     addAndMakeVisible(removeButton);
 
     status.setFont(laf.makeFont(norma::core::text::meta));
-    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     addAndMakeVisible(status);
 
     list.setRowHeight(px(norma::core::space::s24));
+    list.setOutlineThickness(1);
+    addAndMakeVisible(list);
+
+    applyThemeColours();
+    refreshList();
+}
+
+void ChordEditorWindow::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void ChordEditorWindow::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+
+    for (auto* label : { &nameLabel, &startLabel, &lengthLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+
+    nameEditor.setColour(juce::TextEditor::backgroundColourId,
+                         NormaLookAndFeel::colour(theme.surface_sunken));
+    nameEditor.setColour(juce::TextEditor::textColourId,
+                         NormaLookAndFeel::colour(theme.text_primary));
+    nameEditor.setColour(juce::TextEditor::outlineColourId,
+                         NormaLookAndFeel::colour(theme.line_divider));
+
+    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+
     list.setColour(juce::ListBox::backgroundColourId,
                    NormaLookAndFeel::colour(theme.surface_sunken));
     list.setColour(juce::ListBox::outlineColourId,
                    NormaLookAndFeel::colour(theme.line_divider));
-    list.setOutlineThickness(1);
-    addAndMakeVisible(list);
-
-    refreshList();
 }
 
 void ChordEditorWindow::paint(juce::Graphics& g)

@@ -12,8 +12,13 @@ namespace kantus::menus {
 enum class EntryKind {
     command,
     separator,
-    submenu
+    submenu,
+    recentProjects // File > Open Recent: filled from the recent projects provider when the menu opens.
 };
+
+/** Dynamic Open Recent item ids sit far above the registry ids (registry index plus one). */
+constexpr int kRecentProjectFirstItemId = 100000;
+constexpr int kRecentProjectClearItemId = 100100;
 
 struct MenuEntry {
     EntryKind kind = EntryKind::command;
@@ -55,6 +60,13 @@ public:
     /** Rebuilds item labels, ticks, enabled states and shortcut text. */
     void refresh();
 
+    /** Supplies the File > Open Recent list. It is read each time the File menu opens. */
+    void setRecentProjectsProvider(std::function<juce::Array<juce::File>()> provider);
+    /** Called with the file a recent project item names. */
+    void onRecentProjectChosen(std::function<void(const juce::File&)> callback);
+    /** Called by the Clear Menu item. */
+    void onClearRecentProjects(std::function<void()> callback);
+
     const commands::CommandRegistry& getRegistry() const noexcept { return registry; }
     const std::vector<MenuDefinition>& getDefinitions() const noexcept { return definitions; }
 
@@ -62,6 +74,10 @@ private:
     const commands::CommandRegistry& registry;
     std::vector<MenuDefinition> definitions;
     std::function<void()> onCommandInvokedCallback;
+    std::function<juce::Array<juce::File>()> recentProjectsProvider;
+    std::function<void(const juce::File&)> recentProjectChosenCallback;
+    std::function<void()> clearRecentProjectsCallback;
+    juce::Array<juce::File> recentProjectsShown; // The list the File menu was last built from.
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainMenuModel)
 };

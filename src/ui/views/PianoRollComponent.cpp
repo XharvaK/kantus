@@ -249,6 +249,12 @@ void PianoRollComponent::setupToolbarControls()
     updateDockTabStyles();
 }
 
+void PianoRollComponent::lookAndFeelChanged()
+{
+    updateDockTabStyles();
+    repaint();
+}
+
 void PianoRollComponent::updateDockTabStyles()
 {
     const auto& t = laf.theme();

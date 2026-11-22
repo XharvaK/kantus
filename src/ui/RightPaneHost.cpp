@@ -163,10 +163,6 @@ public:
     {
         for (auto* button : { &eventTab, &markerTab, &tempoTab, &signatureTab }) {
             button->setClickingTogglesState(false);
-            button->setColour(juce::TextButton::buttonOnColourId,
-                              NormaLookAndFeel::colour(laf.theme().accent_fill));
-            button->setColour(juce::TextButton::textColourOnId,
-                              NormaLookAndFeel::colour(laf.theme().accent_onFill));
             addAndMakeVisible(button);
         }
 
@@ -202,18 +198,6 @@ public:
         table.setHeaderHeight(px(norma::core::space::s20));
         table.setMultipleSelectionEnabled(false);
         table.setOutlineThickness(0);
-        table.setColour(juce::TableListBox::backgroundColourId,
-                        NormaLookAndFeel::colour(laf.theme().surface_base));
-        table.setColour(juce::TableListBox::outlineColourId,
-                        NormaLookAndFeel::colour(laf.theme().line_divider));
-        table.getHeader().setColour(juce::TableHeaderComponent::backgroundColourId,
-                                    NormaLookAndFeel::colour(laf.theme().surface_chrome));
-        table.getHeader().setColour(juce::TableHeaderComponent::textColourId,
-                                    NormaLookAndFeel::colour(laf.theme().text_secondary));
-        table.getHeader().setColour(juce::TableHeaderComponent::outlineColourId,
-                                    NormaLookAndFeel::colour(laf.theme().line_divider));
-        table.getHeader().setColour(juce::TableHeaderComponent::highlightColourId,
-                                    NormaLookAndFeel::colour(laf.theme().state_selected));
         addAndMakeVisible(table);
 
         addButton.setTooltip("Add at the playhead");
@@ -225,6 +209,38 @@ public:
 
         selectTab(Tab::events);
         startTimerHz(4);
+        applyThemeColours();
+    }
+
+    void lookAndFeelChanged() override
+    {
+        applyThemeColours();
+        repaint();
+    }
+
+    void applyThemeColours()
+    {
+        const auto& theme = laf.theme();
+
+        for (auto* button : { &eventTab, &markerTab, &tempoTab, &signatureTab }) {
+            button->setColour(juce::TextButton::buttonOnColourId,
+                              NormaLookAndFeel::colour(theme.accent_fill));
+            button->setColour(juce::TextButton::textColourOnId,
+                              NormaLookAndFeel::colour(theme.accent_onFill));
+        }
+
+        table.setColour(juce::TableListBox::backgroundColourId,
+                        NormaLookAndFeel::colour(theme.surface_base));
+        table.setColour(juce::TableListBox::outlineColourId,
+                        NormaLookAndFeel::colour(theme.line_divider));
+        table.getHeader().setColour(juce::TableHeaderComponent::backgroundColourId,
+                                    NormaLookAndFeel::colour(theme.surface_chrome));
+        table.getHeader().setColour(juce::TableHeaderComponent::textColourId,
+                                    NormaLookAndFeel::colour(theme.text_secondary));
+        table.getHeader().setColour(juce::TableHeaderComponent::outlineColourId,
+                                    NormaLookAndFeel::colour(theme.line_divider));
+        table.getHeader().setColour(juce::TableHeaderComponent::highlightColourId,
+                                    NormaLookAndFeel::colour(theme.state_selected));
     }
 
     void setEdit(te::Edit& newEdit)

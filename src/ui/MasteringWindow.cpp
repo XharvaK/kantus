@@ -19,14 +19,10 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
 
     title.setText("Mastering Assistant", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
-    title.setColour(juce::Label::textColourId,
-                    NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(title);
 
     auto setupLabel = [this](juce::Label& label) {
         label.setFont(laf.makeFont(norma::core::text::body));
-        label.setColour(juce::Label::textColourId,
-                        NormaLookAndFeel::colour(laf.theme().text_secondary));
         label.setJustificationType(juce::Justification::topLeft);
         addAndMakeVisible(label);
     };
@@ -34,8 +30,6 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
     setupLabel(predictedLabel);
 
     status.setFont(laf.makeFont(norma::core::text::meta));
-    status.setColour(juce::Label::textColourId,
-                     NormaLookAndFeel::colour(laf.theme().text_tertiary));
     addAndMakeVisible(status);
 
     analyseButton.onClick = [this] { analyse(); };
@@ -46,7 +40,26 @@ MasteringWindow::MasteringWindow(AudioSession& sessionToUse,
     addAndMakeVisible(applyButton);
     addAndMakeVisible(removeButton);
 
+    applyThemeColours();
     refreshLabels();
+}
+
+void MasteringWindow::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void MasteringWindow::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+
+    for (auto* label : { &inputLabel, &predictedLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+
+    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
 void MasteringWindow::analyse()

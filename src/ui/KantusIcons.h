@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cstdint>
+#include <functional>
 
 namespace kantus {
 
@@ -81,6 +82,11 @@ public:
 
     void setSegmentPosition(SegmentPos pos);
     void setActiveColors(std::uint32_t bgToken, std::uint32_t fgToken);
+
+    /** Active colours that follow the live look: each source is read when the button paints, so an
+        appearance switch updates it. Example: [](const NormaLookAndFeel& look) { return look.daw().meterSafe; } */
+    using ColourSource = std::function<std::uint32_t(const NormaLookAndFeel&)>;
+    void setActiveColorSources(ColourSource backgroundSource, ColourSource foregroundSource);
     void setStrokeOnly(bool shouldStrokeOnly);
     void setLabelText(const juce::String& text);
 
@@ -94,6 +100,9 @@ protected:
                      bool shouldDrawButtonAsDown) override;
 
 private:
+    std::uint32_t activeBackground(const norma::kantus::ThemeColors& theme) const;
+    std::uint32_t activeForeground(const norma::kantus::ThemeColors& theme) const;
+
     const NormaLookAndFeel& laf;
     KantusIcon icon;
     KantusIcon activeIcon;
@@ -103,6 +112,8 @@ private:
     std::uint32_t activeBgToken = 0;
     std::uint32_t activeFgToken = 0;
     bool hasCustomActiveColors = false;
+    ColourSource activeBgSource;
+    ColourSource activeFgSource;
 
     bool strokeOnlyOverride = false;
     bool strokeOnlyValue = false;

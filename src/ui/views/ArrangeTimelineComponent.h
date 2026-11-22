@@ -162,6 +162,8 @@ public:
     /** Header parameter picker, keyed per track in "kantusActiveAutoParamId". */
     void setActiveAutomationParameterForTrack(te::Track& track, const juce::String& paramId);
     juce::String getActiveAutomationParameterIdForTrack(te::Track& track) const;
+    juce::PopupMenu buildAutomationParameterMenuForTest(te::Track& track) const { return buildAutomationParameterMenu(track); }
+    juce::String getCatchButtonTooltipForTest() { return catchBtn.getTooltip(); }
 
     /** Non-focus-stealing agent highlight, painted above every lane. */
     void setUiHighlightOverlay(bool active, const juce::String& trackId,
@@ -268,6 +270,7 @@ public:
     // juce::Component overrides
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
+    void lookAndFeelChanged() override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& event) override;
@@ -429,6 +432,9 @@ private:
     void detachAllTrackMeters();
     void updateScrollBars();
     void updateSnapButtonLabel();
+    void updateCatchButtonTooltip();
+    /** Sets the colours of child controls that are painted with explicit colours. */
+    void applyThemeColours();
     void updateDragModeButtonLabel();
     void notifyTrackValueChanged();
 
@@ -589,6 +595,7 @@ private:
     juce::Rectangle<int> getAutomationModePillBounds(juce::Rectangle<int> rowRect) const;
     juce::Rectangle<int> getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const;
     void showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos);
+    juce::PopupMenu buildAutomationParameterMenu(te::Track& track) const;
     void advanceAutomationMode(te::Track& track);
     void paintUiHighlight(juce::Graphics& g);
     float yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept;

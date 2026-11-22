@@ -22,6 +22,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     /** Starts one job through the same path as the Start button. */
     bool startSeparation(juce::String* error = nullptr);
@@ -36,6 +37,7 @@ public:
     bool isRunning() const;
 
 private:
+    void applyThemeColours();
     void timerCallback() override;
     void choosePython();
     void chooseOutputFolder();

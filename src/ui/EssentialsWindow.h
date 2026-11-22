@@ -64,6 +64,10 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
+
+    /** Changes the palette of a window that owns its look. A borrowed look follows its owner. */
+    void setAppearance(Appearance newAppearance);
 
     int getItemCount() const noexcept { return static_cast<int>(rows.size()); }
     int getInstalledCount() const noexcept { return installedCount; }
@@ -83,7 +87,11 @@ private:
 
     void timerCallback() override;
     void openItemUrl(const juce::String& url);
-    void setStatus(const juce::String& text, std::uint32_t colourArgb);
+    using StatusToken = std::uint32_t norma::kantus::ThemeColors::*;
+
+    void setStatus(const juce::String& text, StatusToken token);
+    void applyStatusColour();
+    void applyThemeColours();
     void updateHeaderStatus();
 
     juce::File vst3Root;
@@ -100,6 +108,7 @@ private:
     juce::Component listContent;
     std::vector<std::unique_ptr<Row>> rows;
     std::unique_ptr<juce::ChildProcess> scriptProcess;
+    StatusToken statusToken = &norma::kantus::ThemeColors::text_tertiary;
     int installedCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EssentialsWindow)

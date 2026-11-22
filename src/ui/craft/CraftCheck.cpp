@@ -43,7 +43,7 @@ const std::vector<juce::String>& allViewNames()
         "region", "region-midi", "chords", "mixer", "eq", "pianoroll", "pianoroll-empty",
         "library", "library-v2", "library-empty", "lists", "lists-regions", "lists-marker",
         "lists-tempo", "lists-signature", "palette", "customize", "controlbar-all",
-        "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce",
+        "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
         "focus", "tooltip"
     };
     return names;

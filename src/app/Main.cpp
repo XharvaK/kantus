@@ -49,6 +49,12 @@
 #include "tests/UxAuditMixerSelfTests.h"
 #include "tests/UxAuditDialogsSelfTests.h"
 #include "tests/UxAuditPluginsSelfTests.h"
+#include "tests/UxAuditModulesSelfTests.h"
+#include "tests/UxAuditShellSelfTests.h"
+#include "tests/UxAuditAutomationLaneSelfTests.h"
+#include "tests/UxAuditAppearanceSelfTests.h"
+#include "ui/AppearanceSettings.h"
+#include "ui/WindowChrome.h"
 #include "ui/craft/CraftCheck.h"
 #include "tests/SoundFontSelfTests.h"
 #include "ui/MainComponent.h"
@@ -104,23 +110,6 @@ void writeConsoleLine(const juce::String& text)
 #else
     std::fwrite(text.toRawUTF8(), 1, text.getNumBytesAsUTF8(), stdout);
     std::fputc('\n', stdout);
-#endif
-}
-
-void enableDarkTitleBar(juce::Component& window)
-{
-#if JUCE_WINDOWS
-    if (auto* peer = window.getPeer()) {
-        if (auto hwnd = reinterpret_cast<HWND>(peer->getNativeHandle())) {
-            const BOOL dark = TRUE;
-            constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
-            constexpr DWORD kDwmwaUseImmersiveDarkModeBefore20H1 = 19;
-            if (FAILED(DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &dark, sizeof(dark))))
-                DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkModeBefore20H1, &dark, sizeof(dark));
-        }
-    }
-#else
-    juce::ignoreUnused(window);
 #endif
 }
 
@@ -1004,6 +993,10 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     kantus::tests::runUxAuditDialogsSelfTests(session, check);
     kantus::tests::runUxAuditPluginsSelfTests(session, check);
     kantus::tests::runCraftCheckSelfTests(session, check);
+    kantus::tests::runUxAuditModulesSelfTests(check);
+    kantus::tests::runUxAuditShellSelfTests(session, check);
+    kantus::tests::runUxAuditAutomationLaneSelfTests(session, check);
+    kantus::tests::runUxAuditAppearanceSelfTests(session, check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
@@ -1273,20 +1266,30 @@ public:
     public:
         MainWindow(const juce::String& name,
                    kantus::AudioSession& session,
-                   kantus::Appearance appearance = kantus::Appearance::dark)
+                   kantus::AppearanceChoice choice = kantus::appearance_settings::loadUserChoice())
+            : MainWindow(name, session, choice,
+                         kantus::appearance_settings::resolve(choice,
+                                                              kantus::appearance_settings::isSystemDark()))
+        {
+        }
+
+        MainWindow(const juce::String& name,
+                   kantus::AudioSession& session,
+                   kantus::AppearanceChoice choice,
+                   kantus::Appearance appearance)
             : DocumentWindow(name,
                              kantus::NormaLookAndFeel::colour(
                                  kantus::paletteFor(appearance).theme.surface_chrome),
                              DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar(true);
-            setContentOwned(new kantus::MainComponent(session, appearance), true);
+            setContentOwned(new kantus::MainComponent(session, choice), true);
             setResizable(true, true);
             setResizeLimits(1024, 680, 7680, 4320);
             centreWithSize(1440, 900);
             setVisible(true);
-            if (kantus::isDarkAppearance(appearance))
-                enableDarkTitleBar(*this);
+            // View > Appearance (default System) also sets the native title bar.
+            kantus::window_chrome::setTitleBarDark(*this, kantus::isDarkAppearance(appearance));
 
             if (auto* content = dynamic_cast<kantus::MainComponent*>(getContentComponent()))
                 content->checkForRecoveryOnStartup();

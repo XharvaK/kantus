@@ -32,6 +32,9 @@ public:
                                 NormaLookAndFeel& laf,
                                 juce::KeyListener* globalKeyListener = nullptr);
 
+    /** Re-applies the current appearance to every open window. Call after a live appearance switch. */
+    void refreshAppearance();
+
     /** Closes and destroys all open floating plugin editor windows. */
     void closeAllEditorWindows();
 

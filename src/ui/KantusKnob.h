@@ -35,8 +35,10 @@ public:
     void mouseDoubleClick(const juce::MouseEvent& event) override;
     void paintOverChildren(juce::Graphics& g) override;
     void visibilityChanged() override;
+    void lookAndFeelChanged() override;
 
 private:
+    void applyValuePopupColours(juce::Label& label) const;
     void showValuePopup();
     void updateValuePopup();
     void hideValuePopup();

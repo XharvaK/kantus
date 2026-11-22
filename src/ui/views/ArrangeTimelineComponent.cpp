@@ -1,6 +1,7 @@
 #include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/ChannelStripComponent.h"
 
+#include "dsp/TrimProcessor.h"
 #include "engine/ChordController.h"
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
@@ -201,6 +202,57 @@ juce::String trackTypeBadge(const te::Track& track)
     return "AUD";
 }
 
+/** Plugins the automation menu lists: the insert chain, without the built-in utility plugins. */
+bool isAutomationInsertPlugin(const te::Plugin* plugin) noexcept
+{
+    if (plugin == nullptr)
+        return false;
+
+    return dynamic_cast<const te::VolumeAndPanPlugin*>(plugin) == nullptr
+           && dynamic_cast<const te::LevelMeterPlugin*>(plugin) == nullptr
+           && dynamic_cast<const te::AuxSendPlugin*>(plugin) == nullptr
+           && dynamic_cast<const te::AuxReturnPlugin*>(plugin) == nullptr
+           && dynamic_cast<const TrimPlugin*>(plugin) == nullptr;
+}
+
+/** The plugin's name, numbered "1", "2" in insert order when several plugins on its track share it. */
+juce::String automationPluginTitle(const te::Plugin& plugin)
+{
+    const auto name = plugin.getName();
+    auto* track = plugin.getOwnerTrack();
+
+    if (track == nullptr)
+        return name;
+
+    int sameName = 0;
+    int ordinal = 0;
+
+    for (auto* candidate : track->pluginList.getPlugins()) {
+        if (! isAutomationInsertPlugin(candidate) || candidate->getName() != name)
+            continue;
+
+        ++sameName;
+
+        if (candidate == &plugin)
+            ordinal = sameName;
+    }
+
+    if (ordinal == 0 || sameName < 2)
+        return name;
+
+    return name + " " + juce::String(ordinal);
+}
+
+/** Track parameters keep their own name; plugin parameters read "Plugin name N / Parameter". */
+juce::String automationParameterTitle(const AutomationController::ParameterRef& ref)
+{
+    if (! ref.isPluginParameter || ref.parameter == nullptr)
+        return ref.name;
+
+    const auto* plugin = ref.parameter->getPlugin();
+    return (plugin != nullptr ? automationPluginTitle(*plugin) : ref.ownerName) + " / " + ref.name;
+}
+
 } // namespace
 
 //==============================================================================
@@ -302,10 +354,11 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
 
     catchBtn.setClickingTogglesState(true);
     catchBtn.setToggleState(catchPlayhead, juce::dontSendNotification);
-    catchBtn.setTooltip("Catch Playhead");
+    updateCatchButtonTooltip();
     catchBtn.setWantsKeyboardFocus(true);
     catchBtn.onClick = [this] { setCatchPlayhead(catchBtn.getToggleState()); };
     addAndMakeVisible(catchBtn);
+    applyThemeColours();
 
     const auto savedTools = loadToolSettings(editRef);
     primaryTool = savedTools.primary;
@@ -492,10 +545,6 @@ void ArrangeTimelineComponent::setAutomationVisible(bool visible)
 {
     automationVisible = visible;
     automationBtn.setToggleState(visible, juce::dontSendNotification);
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-    automationBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.cycle));
-    automationBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
     if (mouseInside)
         updateHoverAndCursor(lastMousePos, juce::ModifierKeys::getCurrentModifiers());
     repaint();
@@ -523,7 +572,7 @@ juce::String ArrangeTimelineComponent::getActiveAutomationParameterIdForTrack(te
         return {};
 
     const auto ref = AutomationController(*edit).getActiveAutomationParameter(track);
-    return ref.parameter != nullptr ? ref.parameter->paramID : juce::String();
+    return ref.parameter != nullptr ? ref.key : juce::String();
 }
 
 void ArrangeTimelineComponent::setUiHighlightOverlay(bool active, const juce::String& trackId,
@@ -1094,6 +1143,7 @@ void ArrangeTimelineComponent::setCatchPlayhead(bool enabled)
 {
     catchPlayhead = enabled;
     catchBtn.setToggleState(enabled, juce::dontSendNotification);
+    updateCatchButtonTooltip();
 }
 
 void ArrangeTimelineComponent::setViewState(double newPixelsPerBeat, double newScrollBeats)
@@ -2672,6 +2722,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             headerHost.addChildComponent(w->flattenBtn);
         }
     }
+
+    applyThemeColours();
 }
 
 void ArrangeTimelineComponent::layoutHeaderWidgets()
@@ -2745,9 +2797,6 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
     if (edit == nullptr)
         return;
 
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-
     for (auto* w : headerWidgets) {
         if (w == nullptr)
             continue;
@@ -2761,16 +2810,12 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
         const bool muted = track->isMuted(false);
         if (firstSync || muted != w->cachedMuted) {
             w->muteBtn.setToggleState(muted, juce::dontSendNotification);
-            w->muteBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.mute));
-            w->muteBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
             w->cachedMuted = muted;
         }
 
         const bool solo = track->isSolo(false);
         if (firstSync || solo != w->cachedSolo) {
             w->soloBtn.setToggleState(solo, juce::dontSendNotification);
-            w->soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
-            w->soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
             w->cachedSolo = solo;
         }
 
@@ -2798,16 +2843,12 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
             const bool armed = isTrackArmed(*audioTrack);
             if (firstSync || armed != w->cachedArmed) {
                 w->recordBtn.setToggleState(armed, juce::dontSendNotification);
-                w->recordBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.record));
-                w->recordBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
                 w->cachedArmed = armed;
             }
 
             const bool monitoring = isTrackMonitoring(*audioTrack);
             if (firstSync || monitoring != w->cachedMonitoring) {
                 w->monitorBtn.setToggleState(monitoring, juce::dontSendNotification);
-                w->monitorBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
-                w->monitorBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
                 w->cachedMonitoring = monitoring;
             }
 
@@ -2821,7 +2862,6 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
             if (firstSync || hasTakes != w->cachedHasTakes || expanded != w->cachedExpanded) {
                 if (hasTakes) {
                     w->discloseBtn->setExpanded(expanded);
-                    w->flattenBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
                 }
                 w->cachedHasTakes = hasTakes;
                 w->cachedExpanded = expanded;
@@ -2904,6 +2944,53 @@ void ArrangeTimelineComponent::updateScrollBars()
 
     vScrollBar.setRangeLimits(0.0, std::max(totalH, visibleH), juce::dontSendNotification);
     vScrollBar.setCurrentRange(verticalScrollPx, visibleH, juce::dontSendNotification);
+}
+
+void ArrangeTimelineComponent::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void ArrangeTimelineComponent::applyThemeColours()
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
+    automationBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.cycle));
+    automationBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+
+    for (auto* w : headerWidgets) {
+        if (w == nullptr)
+            continue;
+
+        w->muteBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.mute));
+        w->muteBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+        w->soloBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.solo));
+        w->soloBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+        w->recordBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.record));
+        w->recordBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+        w->monitorBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(d.monitor));
+        w->monitorBtn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.solid_onFill));
+        w->flattenBtn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    }
+
+    if (mapValueEditor != nullptr) {
+        mapValueEditor->setColour(juce::TextEditor::backgroundColourId,
+                                  NormaLookAndFeel::colour(t.surface_raised));
+        mapValueEditor->setColour(juce::TextEditor::textColourId,
+                                  NormaLookAndFeel::colour(t.text_primary));
+        mapValueEditor->setColour(juce::TextEditor::outlineColourId,
+                                  NormaLookAndFeel::colour(t.line_edge));
+        mapValueEditor->setColour(juce::TextEditor::focusedOutlineColourId,
+                                  NormaLookAndFeel::colour(t.accent_fill));
+    }
+}
+
+void ArrangeTimelineComponent::updateCatchButtonTooltip()
+{
+    catchBtn.setTooltip(catchPlayhead ? "Catch Playhead: on. The view follows the playhead."
+                                      : "Catch Playhead: off. The view stays where you scroll.");
 }
 
 void ArrangeTimelineComponent::updateSnapButtonLabel()
@@ -5698,6 +5785,28 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
     g.setFont(laf.makeFont(norma::core::text::meta));
     g.drawFittedText(badgeText, badgeRect, juce::Justification::centred, 1);
 
+    // Plugin parameters also show "Plugin name N / Parameter" in a pill beside the badge, so two
+    // instances of one plugin can be told apart. Volume, Pan and Trim are clear from the badge.
+    if (ref.isPluginParameter) {
+        const auto title = automationParameterTitle(ref);
+        const auto titleFont = laf.makeFont(norma::core::text::meta);
+        const int maxTitleW = std::max(0, (badgeRect.getX() - px(kSpace4) - laneRect.getX()) / 2);
+        const int titleW = std::min(maxTitleW,
+                                    static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(titleFont, title)))
+                                        + px(kSpace6) * 2);
+        if (titleW > px(kSpace6) * 2) {
+            const auto titleRect = juce::Rectangle<int>(badgeRect.getX() - px(kSpace4) - titleW,
+                                                        badgeRect.getY(),
+                                                        titleW,
+                                                        badgeRect.getHeight());
+            g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+            g.fillRoundedRectangle(titleRect.toFloat(), kRadiusXs);
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(titleFont);
+            g.drawFittedText(title, titleRect.reduced(px(kSpace6), 0), juce::Justification::centredRight, 1);
+        }
+    }
+
     const auto curveCol = NormaLookAndFeel::colour(badgeCol);
 
     if (automationScope == AutomationScope::region) {
@@ -6258,24 +6367,73 @@ void ArrangeTimelineComponent::advanceAutomationMode(te::Track& track)
     repaint();
 }
 
+juce::PopupMenu ArrangeTimelineComponent::buildAutomationParameterMenu(te::Track& track) const
+{
+    juce::PopupMenu menu;
+
+    if (edit == nullptr)
+        return menu;
+
+    // Item ids are indices into collectParameters(track) plus one, so the callback can map them back.
+    const auto parameters = AutomationController::collectParameters(track);
+    const auto active = getActiveAutomationParameterIdForTrack(track);
+    const int disabledId = static_cast<int>(parameters.size()) + 1;
+
+    bool hasTrackItems = false;
+
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+        const auto& ref = parameters[i];
+
+        if (ref.parameter == nullptr || ref.isPluginParameter)
+            continue;
+
+        menu.addItem(static_cast<int>(i) + 1, ref.name, true, ref.key == active);
+        hasTrackItems = true;
+    }
+
+    std::vector<const te::Plugin*> plugins;
+
+    for (auto* plugin : track.pluginList.getPlugins()) {
+        if (isAutomationInsertPlugin(plugin))
+            plugins.push_back(plugin);
+    }
+
+    if (hasTrackItems && ! plugins.empty())
+        menu.addSeparator();
+
+    for (const auto* plugin : plugins) {
+        juce::PopupMenu pluginMenu;
+        bool hasParameters = false;
+        bool containsActive = false;
+
+        for (std::size_t i = 0; i < parameters.size(); ++i) {
+            const auto& ref = parameters[i];
+
+            if (ref.parameter == nullptr || ref.parameter->getPlugin() != plugin)
+                continue;
+
+            const bool ticked = ref.key == active;
+            pluginMenu.addItem(static_cast<int>(i) + 1, ref.name, true, ticked);
+            hasParameters = true;
+            containsActive = containsActive || ticked;
+        }
+
+        if (! hasParameters)
+            pluginMenu.addItem(disabledId, "(No Parameters)", false);
+
+        menu.addSubMenu(automationPluginTitle(*plugin), pluginMenu, true, juce::Image(), containsActive);
+    }
+
+    return menu;
+}
+
 void ArrangeTimelineComponent::showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos)
 {
     if (edit == nullptr)
         return;
 
-    juce::PopupMenu menu;
     const auto parameters = AutomationController::collectParameters(track);
-    const auto active = getActiveAutomationParameterIdForTrack(track);
-
-    for (std::size_t i = 0; i < parameters.size(); ++i) {
-        const auto& ref = parameters[i];
-
-        if (ref.parameter == nullptr)
-            continue;
-
-        menu.addItem(static_cast<int>(i) + 1, ref.getDisplayName(), true,
-                     ref.parameter->paramID == active);
-    }
+    auto menu = buildAutomationParameterMenu(track);
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     const te::EditItemID trackId = track.itemID;
@@ -6294,7 +6452,7 @@ void ArrangeTimelineComponent::showAutomationParameterMenu(te::Track& track, juc
             const auto& ref = parameters[static_cast<std::size_t>(result - 1)];
 
             if (ref.parameter != nullptr)
-                safeThis->setActiveAutomationParameterForTrack(*target, ref.parameter->paramID);
+                safeThis->setActiveAutomationParameterForTrack(*target, ref.key);
 
             safeThis->repaint();
         });

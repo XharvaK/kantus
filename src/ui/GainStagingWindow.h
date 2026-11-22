@@ -20,6 +20,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
     void analyse();
@@ -30,6 +31,7 @@ public:
     int getFirstVisibleProposal() const noexcept { return firstVisibleProposal; }
 
 private:
+    void applyThemeColours();
     void refreshLabels();
     void clampFirstVisibleProposal();
 

@@ -88,6 +88,31 @@ bool CommandRegistry::bind(const juce::String& id,
     return false;
 }
 
+bool CommandRegistry::bindLabel(const juce::String& id, std::function<juce::String()> label)
+{
+    for (auto& spec : commandList) {
+        if (spec.id == id) {
+            spec.dynamicLabel = std::move(label);
+            return true;
+        }
+    }
+    return false;
+}
+
+juce::String CommandRegistry::displayLabel(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    if (spec == nullptr)
+        return {};
+
+    if (spec->dynamicLabel != nullptr) {
+        const auto text = spec->dynamicLabel();
+        if (text.isNotEmpty())
+            return text;
+    }
+    return spec->label;
+}
+
 const CommandSpec* CommandRegistry::find(const juce::String& id) const
 {
     for (const auto& spec : commandList) {
@@ -208,7 +233,18 @@ juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
 bool CommandRegistry::isSingleKeyShortcut(const juce::KeyPress& pressed)
 {
     const auto mods = pressed.getModifiers();
-    return !mods.isCommandDown() && !mods.isAltDown();
+    if (mods.isCommandDown() || mods.isAltDown())
+        return false;
+
+    // Function keys type no text, so a text field does not hold them back (F11 full screen).
+    const int code = pressed.getKeyCode();
+    const bool functionKey = code == juce::KeyPress::F1Key || code == juce::KeyPress::F2Key
+                             || code == juce::KeyPress::F3Key || code == juce::KeyPress::F4Key
+                             || code == juce::KeyPress::F5Key || code == juce::KeyPress::F6Key
+                             || code == juce::KeyPress::F7Key || code == juce::KeyPress::F8Key
+                             || code == juce::KeyPress::F9Key || code == juce::KeyPress::F10Key
+                             || code == juce::KeyPress::F11Key || code == juce::KeyPress::F12Key;
+    return !functionKey;
 }
 
 void CommandRegistry::clear()
@@ -252,6 +288,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     { key('E', ctrlShift) }));
     add(makeCommand("kantus.file.exportMidi", "Export MIDI...", "File",
                     "Export the selected MIDI track, or every MIDI track, as a standard MIDI file."));
+    add(makeCommand("kantus.file.clearRecentProjects", "Clear Recent Projects", "File",
+                    "Empty the File > Open Recent list."));
     add(makeCommand("kantus.file.quit", "Quit", "File",
                     "Close Kantus after the unsaved changes prompt.", { ctrlKey('Q') }));
 
@@ -455,8 +493,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Edit the governing tempo at the playhead."));
     add(makeCommand("kantus.transport.setTimeSignature", "Time Signature...", "Record",
                     "Edit the governing time signature at the playhead."));
-    add(makeCommand("kantus.transport.typePosition", "Type Position...", "Record",
-                    "Type a bar, beat, division and tick position in the LCD."));
+    add(makeCommand("kantus.transport.typePosition", "Go to Position...", "Record",
+                    "Type a bar, beat, division and tick to move the playhead.", { key('/') }));
     add(makeCommand("kantus.transport.addTempoChange", "Add Tempo Change at Playhead", "Record",
                     "Insert a new tempo change point at the playhead bar."));
     add(makeCommand("kantus.transport.addTimeSignatureChange", "Add Time Signature Change at Playhead", "Record",
@@ -546,11 +584,26 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Put the keyboard in the Library search field.", { ctrlKey('F') }));
     add(makeCommand("kantus.view.clearLibrarySearch", "Clear Library Search", "View",
                     "Clear the Library search and show every patch."));
-    add(makeCommand("kantus.view.fullScreen", "Full Screen", "View",
-                    "Toggle full screen. Not available in this build."));
+    add(makeCommand("kantus.view.fullScreen", "Enter Full Screen", "View",
+                    "Fill the screen with the Kantus window.", { key(juce::KeyPress::F11Key) }));
+    add(makeCommand("kantus.view.catchPlayhead", "Catch Playhead", "View",
+                    "Scroll the arrange view to keep the playhead in sight."));
     add(makeCommand("kantus.view.screensets", "Screensets", "View",
                     "Save and recall window layouts with the 1 to 9 screenset keys."));
-    add(makeCommand("kantus.edit.undoHistory", "Undo History...", "Window",
+    for (int index = 1; index <= 9; ++index) {
+        add(makeCommand("kantus.view.screenset" + juce::String(index),
+                        "Screenset " + juce::String(index), "View",
+                        "Recall screenset " + juce::String(index)
+                            + ", or create it from the layout on screen when it is empty.",
+                        { key('0' + index) }));
+    }
+    add(makeCommand("kantus.view.appearanceSystem", "System", "View",
+                    "Follow the Windows app mode for the Kantus appearance."));
+    add(makeCommand("kantus.view.appearanceDark", "Dark", "View",
+                    "Use the dark Kantus appearance from now on."));
+    add(makeCommand("kantus.view.appearanceLight", "Light", "View",
+                    "Use the light Kantus appearance from now on."));
+    add(makeCommand("kantus.edit.undoHistory", "Undo History...", "Edit",
                     "Open the undo history and jump to any earlier state."));
 
     // Window

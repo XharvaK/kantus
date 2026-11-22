@@ -1,8 +1,16 @@
 #include "ui/MainMenuModel.h"
 
+#include "ui/RecentProjects.h"
+
 namespace kantus::menus {
 
 namespace {
+
+/** Where the Open Recent items of the menu being built come from. */
+struct RecentProjectsSource {
+    std::function<juce::Array<juce::File>()> provider;
+    juce::Array<juce::File>* shown = nullptr;
+};
 
 MenuEntry command(const juce::String& commandId)
 {
@@ -19,6 +27,23 @@ MenuEntry separator()
     return entry;
 }
 
+MenuEntry submenu(const juce::String& title, std::vector<MenuEntry> children)
+{
+    MenuEntry entry;
+    entry.kind = EntryKind::submenu;
+    entry.title = title;
+    entry.children = std::move(children);
+    return entry;
+}
+
+MenuEntry recentProjectsEntry()
+{
+    MenuEntry entry;
+    entry.kind = EntryKind::recentProjects;
+    entry.title = "Open Recent";
+    return entry;
+}
+
 int itemIdForCommand(const commands::CommandRegistry& registry, const juce::String& commandId)
 {
     const auto& all = registry.all();
@@ -32,7 +57,33 @@ int itemIdForCommand(const commands::CommandRegistry& registry, const juce::Stri
 int appendEntries(const std::vector<MenuEntry>& entries,
                   const commands::CommandRegistry& registry,
                   juce::PopupMenu& menu,
-                  std::vector<juce::String>* missingCommandIds)
+                  std::vector<juce::String>* missingCommandIds,
+                  const RecentProjectsSource& recent);
+
+void appendRecentProjects(juce::PopupMenu& menu, const RecentProjectsSource& recent)
+{
+    const auto projects = recent.provider ? recent.provider() : juce::Array<juce::File>();
+    if (recent.shown != nullptr)
+        *recent.shown = projects;
+
+    if (projects.isEmpty()) {
+        menu.addItem(0, "No Recent Projects", false);
+        return;
+    }
+
+    const auto labels = recent_projects::menuLabels(projects);
+    for (int index = 0; index < projects.size(); ++index)
+        menu.addItem(kRecentProjectFirstItemId + index, labels[index]);
+
+    menu.addSeparator();
+    menu.addItem(kRecentProjectClearItemId, "Clear Menu");
+}
+
+int appendEntries(const std::vector<MenuEntry>& entries,
+                  const commands::CommandRegistry& registry,
+                  juce::PopupMenu& menu,
+                  std::vector<juce::String>* missingCommandIds,
+                  const RecentProjectsSource& recent)
 {
     int added = 0;
 
@@ -44,7 +95,15 @@ int appendEntries(const std::vector<MenuEntry>& entries,
 
         if (entry.kind == EntryKind::submenu) {
             juce::PopupMenu child;
-            appendEntries(entry.children, registry, child, missingCommandIds);
+            appendEntries(entry.children, registry, child, missingCommandIds, recent);
+            menu.addSubMenu(entry.title, child);
+            ++added;
+            continue;
+        }
+
+        if (entry.kind == EntryKind::recentProjects) {
+            juce::PopupMenu child;
+            appendRecentProjects(child, recent);
             menu.addSubMenu(entry.title, child);
             ++added;
             continue;
@@ -60,8 +119,8 @@ int appendEntries(const std::vector<MenuEntry>& entries,
 
         juce::PopupMenu::Item item;
         item.itemID = itemIdForCommand(registry, spec->id);
-        item.text = registry.isPlaceholder(spec->id) ? spec->label + " (not available)"
-                                                     : spec->label;
+        item.text = registry.isPlaceholder(spec->id) ? registry.displayLabel(spec->id) + " (not available)"
+                                                     : registry.displayLabel(spec->id);
         item.isEnabled = registry.isEnabled(spec->id);
         item.isTicked = registry.isChecked(spec->id);
         item.shortcutKeyDescription = registry.shortcutText(spec->id);
@@ -81,6 +140,7 @@ std::vector<MenuDefinition> buildMainMenu()
     menus.push_back({ "File", {
         command("kantus.file.newProject"),
         command("kantus.file.openProject"),
+        recentProjectsEntry(),
         command("kantus.file.save"),
         command("kantus.file.saveAs"),
         separator(),
@@ -93,6 +153,7 @@ std::vector<MenuDefinition> buildMainMenu()
     menus.push_back({ "Edit", {
         command("kantus.edit.undo"),
         command("kantus.edit.redo"),
+        command("kantus.edit.undoHistory"),
         separator(),
         command("kantus.edit.cut"),
         command("kantus.edit.copy"),
@@ -209,17 +270,34 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.customizeControlBar"),
         separator(),
         command("kantus.view.automation"),
+        command("kantus.view.catchPlayhead"),
         command("kantus.view.searchLibrary"),
         separator(),
         command("kantus.view.fullScreen"),
-        command("kantus.view.screensets")
+        submenu("Screensets", {
+            command("kantus.view.screensets"),
+            separator(),
+            command("kantus.view.screenset1"),
+            command("kantus.view.screenset2"),
+            command("kantus.view.screenset3"),
+            command("kantus.view.screenset4"),
+            command("kantus.view.screenset5"),
+            command("kantus.view.screenset6"),
+            command("kantus.view.screenset7"),
+            command("kantus.view.screenset8"),
+            command("kantus.view.screenset9")
+        }),
+        submenu("Appearance", {
+            command("kantus.view.appearanceSystem"),
+            command("kantus.view.appearanceDark"),
+            command("kantus.view.appearanceLight")
+        })
     } });
 
     menus.push_back({ "Window", {
         command("kantus.window.mixerPopOut"),
         command("kantus.window.pianoRollPopOut"),
         separator(),
-        command("kantus.edit.undoHistory"),
         command("kantus.window.audioMidiSettings")
     } });
 
@@ -238,7 +316,7 @@ juce::PopupMenu buildPopupMenu(const MenuDefinition& definition,
                                std::vector<juce::String>* missingCommandIds)
 {
     juce::PopupMenu menu;
-    appendEntries(definition.entries, registry, menu, missingCommandIds);
+    appendEntries(definition.entries, registry, menu, missingCommandIds, {});
     return menu;
 }
 
@@ -275,13 +353,49 @@ juce::PopupMenu MainMenuModel::getMenuForIndex(int topLevelMenuIndex, const juce
     if (topLevelMenuIndex < 0 || topLevelMenuIndex >= static_cast<int>(definitions.size()))
         return {};
 
-    return buildPopupMenu(definitions[static_cast<std::size_t>(topLevelMenuIndex)], registry, nullptr);
+    const RecentProjectsSource recent { recentProjectsProvider, &recentProjectsShown };
+    juce::PopupMenu menu;
+    appendEntries(definitions[static_cast<std::size_t>(topLevelMenuIndex)].entries, registry, menu,
+                  nullptr, recent);
+    return menu;
+}
+
+void MainMenuModel::setRecentProjectsProvider(std::function<juce::Array<juce::File>()> provider)
+{
+    recentProjectsProvider = std::move(provider);
+}
+
+void MainMenuModel::onRecentProjectChosen(std::function<void(const juce::File&)> callback)
+{
+    recentProjectChosenCallback = std::move(callback);
+}
+
+void MainMenuModel::onClearRecentProjects(std::function<void()> callback)
+{
+    clearRecentProjectsCallback = std::move(callback);
 }
 
 void MainMenuModel::menuItemSelected(int menuItemID, int)
 {
     if (menuItemID <= 0)
         return;
+
+    if (menuItemID == kRecentProjectClearItemId) {
+        if (clearRecentProjectsCallback)
+            clearRecentProjectsCallback();
+        return;
+    }
+
+    if (menuItemID >= kRecentProjectFirstItemId) {
+        // Copy the file first: the callback may change the list the menu was built from.
+        const int recentIndex = menuItemID - kRecentProjectFirstItemId;
+        if (recentIndex >= 0 && recentIndex < recentProjectsShown.size()) {
+            const juce::File chosen = recentProjectsShown.getReference(recentIndex);
+            if (recentProjectChosenCallback)
+                recentProjectChosenCallback(chosen);
+        }
+        return;
+    }
 
     const auto& all = registry.all();
     const int index = menuItemID - 1;

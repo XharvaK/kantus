@@ -35,7 +35,8 @@ public:
           pluginId(pluginToEdit.itemID),
           pluginRef(&pluginToEdit),
           attachedKeyListener(globalKeyListener),
-          closeCallback(std::move(onCloseRequest))
+          closeCallback(std::move(onCloseRequest)),
+          laf(lookAndFeel)
     {
         setLookAndFeel(&lookAndFeel);
         setUsingNativeTitleBar(true);
@@ -67,6 +68,16 @@ public:
     }
 
     te::EditItemID getPluginId() const noexcept { return pluginId; }
+
+    void lookAndFeelChanged() override
+    {
+        // Destruction and construction both pass through here; only a window using this look is refreshed.
+        if (&getLookAndFeel() != &laf)
+            return;
+
+        setBackgroundColour(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+        applyKantusWindowChrome(*this, laf);
+    }
 
     void closeButtonPressed() override
     {
@@ -147,6 +158,7 @@ private:
     te::SafeSelectable<te::Plugin> pluginRef;
     juce::KeyListener* attachedKeyListener = nullptr;
     std::function<void(te::EditItemID)> closeCallback;
+    NormaLookAndFeel& laf;
     bool listening = false;
     bool closeRequested = false;
 
@@ -219,6 +231,14 @@ bool PluginEditorWindowManager::openPluginEditorWindow(te::Plugin& plugin,
 
     windows.push_back(std::move(window));
     return true;
+}
+
+void PluginEditorWindowManager::refreshAppearance()
+{
+    for (auto& window : windows) {
+        if (window != nullptr)
+            window->sendLookAndFeelChange();
+    }
 }
 
 void PluginEditorWindowManager::closeAllEditorWindows()
