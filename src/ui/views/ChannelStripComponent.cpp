@@ -2492,20 +2492,40 @@ std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
 
 QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce::PluginDescription>& vst)
 {
+    const auto trimmed = query.trim();
+
+    // A clicked row passes its exact name, which wins over a longer name that contains it.
+    for (const auto& effect : stockEffects()) {
+        if (effect.displayName == trimmed)
+            return { effect.displayName, effect.xmlTypeName, -1 };
+    }
+
+    for (const auto& effect : airwindowsEffects()) {
+        if (effect.displayName == trimmed)
+            return { effect.displayName, effect.xmlTypeName, -1 };
+    }
+
+    for (int i = 0; i < vst.size(); ++i) {
+        if (vst.getReference(i).name == trimmed)
+            return { vst.getReference(i).name, {}, i };
+    }
+
     const auto matches = findQuickFxMatches(query, vst, 1);
     return matches.empty() ? QuickFxMatch{} : matches.front();
 }
 
-// Search FX: a text field over a live list of the effects it matches. Return takes the top match,
-// Escape closes the call-out. The list keeps its height so the call-out does not jump while typing.
-class QuickFxSearchPanel final : public juce::Component {
+// Search FX: a text field over a live list of the effects it matches. Up and Down move the
+// highlighted row, Return inserts it, a click inserts the row under the mouse, and Escape closes
+// the call-out. The list keeps its height so the call-out does not jump while typing.
+class QuickFxSearchPanel final : public juce::Component,
+                                 public juce::KeyListener {
 public:
     QuickFxSearchPanel(NormaLookAndFeel& lookAndFeel,
                        juce::Array<juce::PluginDescription> vstFx,
-                       std::function<void(const juce::String&)> chooseQuery)
+                       std::function<void(const juce::String&)> chooseName)
         : laf(lookAndFeel),
           vst(std::move(vstFx)),
-          onChoose(std::move(chooseQuery))
+          onChoose(std::move(chooseName))
     {
         const auto& t = laf.theme();
         editor.setFont(laf.makeFont(norma::core::text::body));
@@ -2515,13 +2535,19 @@ public:
         editor.setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
         editor.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.accent_fill));
         editor.onTextChange = [this] { refreshMatches(); };
-        editor.onReturnKey = [this] { chooseTopMatch(); };
+        editor.onReturnKey = [this] { chooseHighlightedRow(); };
         editor.onEscapeKey = [this] { closeCallOut(); };
+        editor.addKeyListener(this);
         addAndMakeVisible(editor);
 
         setSize(px(norma::core::space::s48 * 5.0f),
                 px(norma::core::space::s8) * 2 + px(norma::core::size::controlMd)
                     + px(norma::core::space::s4) + kMaxSearchFxRows * px(norma::core::size::controlSm));
+    }
+
+    ~QuickFxSearchPanel() override
+    {
+        editor.removeKeyListener(this);
     }
 
     void paint(juce::Graphics& g) override
@@ -2536,10 +2562,15 @@ public:
 
         for (int i = 0; i < static_cast<int>(matches.size()) && !rows.isEmpty(); ++i) {
             const auto row = rows.removeFromTop(rowH);
-            if (i == 0) {
+
+            if (i == highlightedRow) {
                 g.setColour(NormaLookAndFeel::colour(t.state_selected));
                 g.fillRect(row);
+            } else if (i == hoveredRow) {
+                g.setColour(NormaLookAndFeel::colour(t.state_hover));
+                g.fillRect(row);
             }
+
             g.setColour(NormaLookAndFeel::colour(t.text_primary));
             g.drawText(matches[static_cast<std::size_t>(i)].name, row.reduced(inset, 0),
                        juce::Justification::centredLeft, true);
@@ -2565,19 +2596,97 @@ public:
             editor.grabKeyboardFocus();
     }
 
-private:
-    void refreshMatches()
+    void mouseMove(const juce::MouseEvent& event) override
     {
-        matches = findQuickFxMatches(editor.getText(), vst, kMaxSearchFxRows);
+        setHoveredRow(rowAtPosition(event.getPosition()));
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        setHoveredRow(-1);
+    }
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        const int row = rowAtPosition(event.getPosition());
+
+        if (row < 0)
+            return;
+
+        highlightedRow = row;
+        repaint();
+        chooseRow(row);
+    }
+
+    bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override
+    {
+        if (originatingComponent != &editor)
+            return false;
+
+        if (key.isKeyCode(juce::KeyPress::upKey) || key.isKeyCode(juce::KeyPress::downKey)) {
+            moveHighlight(key.isKeyCode(juce::KeyPress::downKey) ? 1 : -1);
+            return true;
+        }
+
+        if (key.isKeyCode(juce::KeyPress::returnKey)) {
+            chooseHighlightedRow();
+            return true;
+        }
+
+        return false;
+    }
+
+private:
+    int rowAtPosition(juce::Point<int> position) const
+    {
+        const int rowH = px(norma::core::size::controlSm);
+
+        if (rowH <= 0 || !listArea.contains(position))
+            return -1;
+
+        const int row = (position.y - listArea.getY()) / rowH;
+        return row >= 0 && row < static_cast<int>(matches.size()) ? row : -1;
+    }
+
+    void setHoveredRow(int row)
+    {
+        if (hoveredRow == row)
+            return;
+
+        hoveredRow = row;
         repaint();
     }
 
-    void chooseTopMatch()
+    void moveHighlight(int delta)
     {
         if (matches.empty())
             return;
 
-        onChoose(editor.getText());
+        highlightedRow = juce::jlimit(0, static_cast<int>(matches.size()) - 1,
+                                      highlightedRow + delta);
+        repaint();
+    }
+
+    void refreshMatches()
+    {
+        matches = findQuickFxMatches(editor.getText(), vst, kMaxSearchFxRows);
+        highlightedRow = matches.empty()
+                             ? -1
+                             : juce::jlimit(0, static_cast<int>(matches.size()) - 1, highlightedRow);
+        repaint();
+    }
+
+    void chooseHighlightedRow()
+    {
+        chooseRow(highlightedRow);
+    }
+
+    void chooseRow(int row)
+    {
+        if (row < 0 || row >= static_cast<int>(matches.size()))
+            return;
+
+        onChoose(matches[static_cast<std::size_t>(row)].name);
         closeCallOut();
     }
 
@@ -2593,6 +2702,8 @@ private:
     juce::TextEditor editor;
     std::vector<QuickFxMatch> matches;
     juce::Rectangle<int> listArea;
+    int highlightedRow = -1;
+    int hoveredRow = -1;
 };
 
 } // namespace
@@ -2611,17 +2722,33 @@ void ChannelStripComponent::showQuickFxSearch(te::Plugin::Ptr pluginToReplace)
     auto panel = std::make_unique<QuickFxSearchPanel>(
         laf,
         pluginHost.getAvailableEffects(),
-        [safeThis, pluginToReplace](const juce::String& query) {
+        [safeThis, pluginToReplace](const juce::String& name) {
             if (safeThis == nullptr)
                 return;
 
             if (pluginToReplace != nullptr)
-                safeThis->replaceFxWithQuickMatch(pluginToReplace, query);
+                safeThis->replaceFxWithQuickMatch(pluginToReplace, name);
             else
-                safeThis->insertQuickAddFx(query);
+                safeThis->insertQuickAddFx(name);
         });
 
     juce::CallOutBox::launchAsynchronously(std::move(panel), *this, nullptr);
+}
+
+std::unique_ptr<juce::Component> ChannelStripComponent::createSearchFxPanelForTest()
+{
+    if (edit == nullptr)
+        return {};
+
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+
+    return std::make_unique<QuickFxSearchPanel>(
+        laf,
+        pluginHost.getAvailableEffects(),
+        [safeThis](const juce::String& name) {
+            if (safeThis != nullptr)
+                safeThis->insertQuickAddFx(name);
+        });
 }
 
 void ChannelStripComponent::insertQuickAddFx(const juce::String& query)

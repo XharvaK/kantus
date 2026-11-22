@@ -9,9 +9,36 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <cmath>
 #include <memory>
 
 namespace kantus::tests {
+
+namespace {
+
+juce::MouseEvent makeSearchFxMouseEvent(juce::Component& target, juce::Point<float> position)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), position,
+                            juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                            &target, &target, now, position, now, 1, false);
+}
+
+int searchFxPx(float value)
+{
+    return static_cast<int>(std::lround(value));
+}
+
+juce::TextEditor* findSearchFxEditor(juce::Component& panel)
+{
+    for (auto* child : panel.getChildren())
+        if (auto* editor = dynamic_cast<juce::TextEditor*>(child))
+            return editor;
+
+    return nullptr;
+}
+
+} // namespace
 
 int runUxAuditParityMainSelfTests(AudioSession& session,
                                   const std::function<void(const juce::String&, bool)>& check)
@@ -127,6 +154,92 @@ int runUxAuditParityMainSelfTests(AudioSession& session,
                  && juce::TopLevelWindow::getNumTopLevelWindows() == windowsBefore;
         }
         report("UX audit parity main: Search FX lists matches and opens no alert window", ok);
+    }
+
+    // Audit 32 card 7.11: a click on the second Search FX row inserts that row, not the top match;
+    // Down then Return inserts the second row too.
+    {
+        const auto matches = [&] {
+            auto* track = pc.addAudioTrack("Parity Search Rows");
+            juce::StringArray names;
+
+            if (track != nullptr) {
+                ChannelStripComponent strip(edit, host, pc, laf, false);
+                strip.setTrack(track);
+                names = strip.buildSearchFxMatchesForTest("comp");
+            }
+
+            return names;
+        }();
+
+        bool ok = matches.size() >= 2;
+
+        if (ok) {
+            auto runPanel = [&](ChannelStripComponent& strip, bool useClick, bool& rowHandled) {
+                auto panel = strip.createSearchFxPanelForTest();
+                auto* editor = panel != nullptr ? findSearchFxEditor(*panel) : nullptr;
+
+                if (editor == nullptr)
+                    return false;
+
+                editor->setText("comp");
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+                rowHandled = false;
+
+                if (useClick) {
+                    const int rowH = searchFxPx(norma::core::size::controlSm);
+                    const int listTop = searchFxPx(norma::core::space::s8)
+                                        + searchFxPx(norma::core::size::controlMd)
+                                        + searchFxPx(norma::core::space::s4);
+                    const juce::Point<float> secondRow(10.0f,
+                                                       static_cast<float>(listTop + rowH + rowH / 2));
+
+                    panel->mouseMove(makeSearchFxMouseEvent(*panel, secondRow));
+                    panel->mouseDown(makeSearchFxMouseEvent(*panel, secondRow));
+                    rowHandled = true;
+                } else if (auto* listener = dynamic_cast<juce::KeyListener*>(panel.get())) {
+                    const bool downUsed = listener->keyPressed(juce::KeyPress(juce::KeyPress::downKey),
+                                                               editor);
+                    const bool returnUsed = listener->keyPressed(juce::KeyPress(juce::KeyPress::returnKey),
+                                                                 editor);
+                    rowHandled = downUsed && returnUsed;
+                }
+
+                return true;
+            };
+
+            auto* clickTrack = pc.addAudioTrack("Parity Search Click");
+            auto* keyTrack = pc.addAudioTrack("Parity Search Keys");
+            ok = clickTrack != nullptr && keyTrack != nullptr;
+
+            if (ok) {
+                ChannelStripComponent clickComponent(edit, host, pc, laf, false);
+                clickComponent.setTrack(clickTrack);
+                clickComponent.setBounds(0, 0, 160, 640);
+                clickComponent.onNotice = [](const juce::String&) {};
+
+                bool clickHandled = false;
+                const bool clickPanel = runPanel(clickComponent, true, clickHandled);
+                const auto clicked = clickComponent.collectInsertEffectsForTest();
+                const bool clickedSecond = clickHandled && clicked.size() == 1
+                                           && clicked.front()->getDisplayName() == matches[1];
+
+                ChannelStripComponent keyComponent(edit, host, pc, laf, false);
+                keyComponent.setTrack(keyTrack);
+                keyComponent.setBounds(0, 0, 160, 640);
+                keyComponent.onNotice = [](const juce::String&) {};
+
+                bool keyHandled = false;
+                const bool keyPanel = runPanel(keyComponent, false, keyHandled);
+                const auto keyed = keyComponent.collectInsertEffectsForTest();
+                const bool keyedSecond = keyHandled && keyed.size() == 1
+                                         && keyed.front()->getDisplayName() == matches[1];
+
+                ok = clickPanel && clickedSecond && keyPanel && keyedSecond;
+            }
+        }
+
+        report("Audit32 7.11: a Search FX click and Down then Return insert the second row", ok);
     }
 
     // 6. Record Settings, headless: a dialog request is recorded and no window opens

@@ -107,6 +107,8 @@ public:
     juce::StringArray buildSearchFxMatchesForTest(const juce::String& query);
     /** Opens Search FX for an insert. Headless runs only count the request, see setDialogsSuppressedForTest. */
     void openSearchFxForTest() { showQuickFxSearch({}); }
+    /** Builds the Search FX panel without a call-out, so a test can click and key its rows. */
+    std::unique_ptr<juce::Component> createSearchFxPanelForTest();
     /** Headless tests: Search FX counts its requests here instead of opening a call-out. */
     void setDialogsSuppressedForTest(bool suppressed) noexcept { dialogsSuppressed = suppressed; }
     int getSuppressedSearchFxCountForTest() const noexcept { return suppressedSearchFxCount; }
