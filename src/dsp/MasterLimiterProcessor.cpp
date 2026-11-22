@@ -31,9 +31,6 @@ MasterLimiterPlugin::MasterLimiterPlugin(te::PluginCreationInfo info)
       undoManager(getUndoManager())
 {
     loadFromValueTree(state);
-    lookaheadSamples = std::max(1, static_cast<int>(std::lround(
-        sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed), 2.0f, 1.0f, 5.0f)
-        * 0.001 * audioSampleRate)));
     if (info.isNewPlugin && canMutateValueTreeSafely())
         writeAllToValueTree(nullptr);
 }
@@ -48,7 +45,7 @@ void MasterLimiterPlugin::initialise(const te::PluginInitialisationInfo& info)
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0)
                           ? info.sampleRate
                           : 48000.0;
-    updateLatency();
+    resizeForSampleRate();
     clearAudioState();
 }
 
@@ -57,14 +54,14 @@ void MasterLimiterPlugin::deinitialise()
     clearAudioState();
 }
 
-void MasterLimiterPlugin::updateLatency()
+void MasterLimiterPlugin::resizeForSampleRate()
 {
-    const float ms = sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed), 2.0f, 1.0f, 5.0f);
-    lookaheadSamples = std::max(1, static_cast<int>(std::lround(ms * 0.001 * audioSampleRate)));
-    const int size = lookaheadSamples + 4;
-    delayLeft.assign(static_cast<std::size_t>(size), 0.0f);
-    delayRight.assign(static_cast<std::size_t>(size), 0.0f);
-    requiredGainHistory.assign(static_cast<std::size_t>(size), 1.0f);
+    // The buffers cover the 5 ms maximum lookahead once. Changing lookahead afterwards only
+    // moves the read and history windows inside them; nothing is allocated on the audio thread.
+    const int maxSamples = static_cast<int>(std::ceil(0.005 * audioSampleRate)) + 4;
+    delayLeft.assign(static_cast<std::size_t>(maxSamples), 0.0f);
+    delayRight.assign(static_cast<std::size_t>(maxSamples), 0.0f);
+    requiredGainHistory.assign(static_cast<std::size_t>(maxSamples), 1.0f);
     delayWritePos = 0;
     requiredGainWritePos = 0;
 }
@@ -104,12 +101,15 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int numSamples = fc.bufferNumSamples;
     const int startSample = fc.bufferStartSample;
 
-    if (lookaheadSamples <= 0 || static_cast<int>(delayLeft.size()) <= lookaheadSamples)
-        updateLatency();
-
     const int delaySize = static_cast<int>(delayLeft.size());
-    if (delaySize <= 0)
+    if (delaySize <= 4)
         return;
+
+    const int lookaheadSamples = juce::jlimit(
+        1, delaySize - 4,
+        static_cast<int>(std::lround(sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed),
+                                                   2.0f, 1.0f, 5.0f)
+                                     * 0.001 * audioSampleRate)));
 
     const float ceilingLin = juce::Decibels::decibelsToGain(
         sanitizeFloat(ceilingDb.load(std::memory_order_relaxed), -1.0f, -24.0f, 0.0f));
@@ -229,12 +229,13 @@ float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* ri
 
 double MasterLimiterPlugin::getLatencySeconds()
 {
-    if (lookaheadSamples <= 0)
-        updateLatency();
+    if (audioSampleRate <= 0.0)
+        return 0.0;
 
-    return audioSampleRate > 0.0
-               ? static_cast<double>(lookaheadSamples) / audioSampleRate
-               : 0.0;
+    const auto samples = std::max<std::int64_t>(
+        1, std::llround(sanitizeFloat(lookaheadMs.load(std::memory_order_relaxed), 2.0f, 1.0f, 5.0f)
+                        * 0.001 * audioSampleRate));
+    return static_cast<double>(samples) / audioSampleRate;
 }
 
 MasterLimiterPlugin::Params MasterLimiterPlugin::getParams() const noexcept
@@ -252,7 +253,6 @@ void MasterLimiterPlugin::setParams(const Params& params)
     lookaheadMs.store(sanitizeFloat(params.lookaheadMs, 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
     releaseMs.store(sanitizeFloat(params.releaseMs, 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
 
-    updateLatency();
     if (canMutateValueTreeSafely())
         writeAllToValueTree(getUndoManager());
 }
@@ -266,7 +266,6 @@ void MasterLimiterPlugin::setCeilingDb(float db)
 void MasterLimiterPlugin::setLookaheadMs(float ms)
 {
     lookaheadMs.store(sanitizeFloat(ms, 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
-    updateLatency();
     setPropertySafely(kLookaheadMsId, lookaheadMs.load(std::memory_order_relaxed), getUndoManager());
 }
 
@@ -296,10 +295,9 @@ void MasterLimiterPlugin::valueTreePropertyChanged(juce::ValueTree& tree, const 
     if (tree == state) {
         if (prop == kCeilingDbId)
             ceilingDb.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), -1.0f, -24.0f, 0.0f), std::memory_order_relaxed);
-        else if (prop == kLookaheadMsId) {
+        else if (prop == kLookaheadMsId)
             lookaheadMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 2.0f, 1.0f, 5.0f), std::memory_order_relaxed);
-            updateLatency();
-        } else if (prop == kReleaseMsId)
+        else if (prop == kReleaseMsId)
             releaseMs.store(sanitizeFloat(static_cast<float>(state.getProperty(prop)), 80.0f, 10.0f, 1000.0f), std::memory_order_relaxed);
     }
 

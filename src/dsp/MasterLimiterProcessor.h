@@ -3,6 +3,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <atomic>
+#include <array>
 #include <vector>
 
 namespace kantus {
@@ -59,6 +60,13 @@ public:
 
     float getGainReductionDb() const noexcept { return gainReductionDb.load(std::memory_order_relaxed); }
 
+    /** Test hooks: the buffers are sized once per sample-rate change, never on the audio thread. */
+    std::array<const float*, 3> getBufferPointersForTest() const noexcept
+    {
+        return { delayLeft.data(), delayRight.data(), requiredGainHistory.data() };
+    }
+    std::size_t getBufferCapacityForTest() const noexcept { return delayLeft.size(); }
+
     /** Estimates the 4x oversampled peak of an interleaved-free stereo block.
         Public so the headless tests can verify the ceiling the same way the DSP does. */
     static float estimateTruePeak4x(const float* left, const float* right, int numSamples);
@@ -70,7 +78,7 @@ private:
     void writeAllToValueTree(juce::UndoManager* um);
     void loadFromValueTree(const juce::ValueTree& sourceTree);
     void setPropertySafely(const juce::Identifier& id, const juce::var& value, juce::UndoManager* um);
-    void updateLatency();
+    void resizeForSampleRate();
     void clearAudioState() noexcept;
 
     std::atomic<float> ceilingDb { -1.0f };
@@ -79,7 +87,6 @@ private:
     std::atomic<float> gainReductionDb { 0.0f };
 
     double audioSampleRate = 48000.0;
-    int lookaheadSamples = 0;
     int delayWritePos = 0;
     float currentGain = 1.0f;
     float releaseCoeff = 0.0f;

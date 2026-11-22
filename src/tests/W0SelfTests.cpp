@@ -523,6 +523,67 @@ void runW0SelfTests(AudioSession& session,
             pluginPtr->deleteFromParent();
     }
 
+    // Audit32 1.12: changing lookahead between blocks never reallocates the delay buffers.
+    {
+        auto pluginPtr = edit.getPluginCache().createNewPlugin(MasterLimiterPlugin::xmlTypeName, {});
+        auto* limiter = dynamic_cast<MasterLimiterPlugin*>(pluginPtr.get());
+        bool ok = false;
+
+        if (limiter != nullptr) {
+            MasterLimiterPlugin::Params params;
+            params.ceilingDb = -1.0f;
+            params.lookaheadMs = 2.0f;
+            params.releaseMs = 80.0f;
+            limiter->setParams(params);
+            limiter->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), 48000.0, 256 });
+
+            const auto pointers = limiter->getBufferPointersForTest();
+            const auto capacity = limiter->getBufferCapacityForTest();
+
+            auto process = [limiter](float amplitude) {
+                juce::AudioBuffer<float> buffer(2, 512);
+
+                for (int i = 0; i < buffer.getNumSamples(); ++i) {
+                    const auto value = amplitude * std::sin(juce::MathConstants<float>::twoPi * 997.0f
+                                                            * static_cast<float>(i) / 48000.0f);
+                    buffer.setSample(0, i, value);
+                    buffer.setSample(1, i, value);
+                }
+
+                te::MidiMessageArray midi;
+                const auto range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                                 te::TimePosition::fromSeconds(0.02));
+                te::PluginRenderContext context(&buffer, 0, 512, &midi, 0.0, range,
+                                                true, false, false, false);
+                limiter->applyToBuffer(context);
+
+                bool finite = true;
+
+                for (int channel = 0; channel < 2; ++channel)
+                    for (int i = 0; i < buffer.getNumSamples(); ++i)
+                        finite = finite && std::isfinite(buffer.getSample(channel, i));
+
+                return finite;
+            };
+
+            const bool first = process(0.95f);
+            limiter->setLookaheadMs(5.0f);
+            const bool second = process(0.95f);
+            limiter->setLookaheadMs(1.0f);
+            const bool third = process(0.95f);
+            const auto after = limiter->getBufferPointersForTest();
+
+            ok = first && second && third && capacity > 4
+                 && after[0] == pointers[0] && after[1] == pointers[1] && after[2] == pointers[2]
+                 && limiter->getBufferCapacityForTest() == capacity;
+            limiter->baseClassDeinitialise();
+        }
+
+        check("Audit32 1.12 lookahead changes never reallocate the limiter buffers", ok);
+        if (pluginPtr != nullptr)
+            pluginPtr->deleteFromParent();
+    }
+
     //==============================================================================
     // Item 8: no synchronous Tracktion freeze path inside Kantus.
     {
