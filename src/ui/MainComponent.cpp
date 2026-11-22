@@ -2732,6 +2732,7 @@ void MainComponent::setupSubViews()
 
     // Inspector Dual Channel Strips (Selected Track + Stereo Out)
     inspectorTrackStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, false);
+    inspectorTrackStrip->onNotice = [this](const juce::String& message) { showNotice(message); };
     inspectorTrackStrip->setTrack(getTrackAt(selectedTrackIndex));
     inspectorTrackStrip->setSelected(true);
     inspectorTrackStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
@@ -2754,6 +2755,7 @@ void MainComponent::setupSubViews()
     addAndMakeVisible(*inspectorTrackStrip);
 
     inspectorMasterStrip = std::make_unique<ChannelStripComponent>(edit, host, controller, laf, true);
+    inspectorMasterStrip->onNotice = [this](const juce::String& message) { showNotice(message); };
     inspectorMasterStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
         openPluginEditor(plugin);
     };
@@ -4148,8 +4150,6 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
 
 void MainComponent::updatePaneButtonStates()
 {
-    const auto& t = laf.theme();
-
     libraryBtn.setToggleState(showLibrary, juce::dontSendNotification);
     inspectorBtn.setToggleState(showInspector, juce::dontSendNotification);
     mixerBtn.setToggleState((showBottomPane && activeBottomTab == BottomTab::mixer) || mixerPopOutWindow != nullptr,
@@ -6209,6 +6209,8 @@ void MainComponent::commitLcdEdit(bool apply)
                              + static_cast<double>(division - 1) * beatUnit * 0.25
                              + static_cast<double>(tick) / 960.0 * beatUnit * 0.25;
         session.setPositionBeats(beats);
+        // Moving the playhead cannot fail, so there is no tempo map result to report.
+        result.ok = true;
         parsed = true;
     } else {
         const auto parts = juce::StringArray::fromTokens(text, "/ xX", "");

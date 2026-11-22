@@ -2536,8 +2536,12 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
         if (onNotice)
             onNotice(message);
         else
-            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                                   "No Effect Found", message);
+            juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+                                             .withIconType(juce::MessageBoxIconType::InfoIcon)
+                                             .withTitle("No Effect Found")
+                                             .withMessage(message)
+                                             .withButton("OK", 1),
+                                         nullptr);
         return;
     }
 
@@ -2938,8 +2942,12 @@ void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, cons
         if (onNotice)
             onNotice(message);
         else
-            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                                   "No Effect Found", message);
+            juce::AlertWindow::showAsync(juce::MessageBoxOptions()
+                                             .withIconType(juce::MessageBoxIconType::InfoIcon)
+                                             .withTitle("No Effect Found")
+                                             .withMessage(message)
+                                             .withButton("OK", 1),
+                                         nullptr);
         return;
     }
 
