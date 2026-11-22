@@ -1520,6 +1520,13 @@ void ProjectController::setRuntimeBypassHooks(std::function<void()> suspendBypas
     resumeRuntimeBypass = std::move(resumeBypass);
 }
 
+void ProjectController::setRenderClaimHooks(std::function<bool()> claimRender,
+                                            std::function<void()> releaseRender)
+{
+    tryClaimRender = std::move(claimRender);
+    releaseRenderClaim = std::move(releaseRender);
+}
+
 void ProjectController::setDurableStateChangeCallback(std::function<void()> callback)
 {
     durableStateChangeCallback = std::move(callback);
@@ -2105,6 +2112,14 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
     if (exportRunning.exchange(true, std::memory_order_acq_rel))
         return false;
 
+    // One render at a time across the session, including the agent's render.export.
+    if (tryClaimRender != nullptr && ! tryClaimRender()) {
+        exportRunning.store(false, std::memory_order_release);
+        return false;
+    }
+
+    exportClaimedRender = tryClaimRender != nullptr;
+
     // The previous worker has already delivered its result, so this only reaps it.
     stopExportThread();
 
@@ -2135,6 +2150,11 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
             // A cancel path that already resumed makes this a no-op in the host's counter.
             if (resumeRuntimeBypass)
                 resumeRuntimeBypass();
+
+            if (exportClaimedRender && releaseRenderClaim != nullptr) {
+                releaseRenderClaim();
+                exportClaimedRender = false;
+            }
 
             if (callback)
                 callback(result);
@@ -2188,6 +2208,11 @@ void ProjectController::cancelAndWaitForExport()
 
     if (wasRunning && resumeRuntimeBypass)
         resumeRuntimeBypass();
+
+    if (wasRunning && exportClaimedRender && releaseRenderClaim != nullptr) {
+        releaseRenderClaim();
+        exportClaimedRender = false;
+    }
 }
 
 bool ProjectController::undo()

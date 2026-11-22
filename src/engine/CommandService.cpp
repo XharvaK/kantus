@@ -134,6 +134,28 @@ static bool isSafeFileStem(const juce::String& text)
 namespace {
 
 //==============================================================================
+// One render at a time: the claim lives on the session, so both services and the UI agree.
+class RenderClaimScope {
+public:
+    explicit RenderClaimScope(AudioSession& sessionToClaim)
+        : session(sessionToClaim), held(session.tryClaimRender())
+    {
+    }
+
+    ~RenderClaimScope()
+    {
+        if (held)
+            session.releaseRenderClaim();
+    }
+
+    bool isHeld() const noexcept { return held; }
+
+private:
+    AudioSession& session;
+    bool held = false;
+};
+
+//==============================================================================
 // Small JSON helpers. Everything the service publishes is built through these,
 // so the result envelope, the schema and the argument validator agree.
 //==============================================================================
@@ -3101,6 +3123,11 @@ CommandResult handleAnalysisMeasureEdit(CommandService& service, const juce::var
     const auto range = analysisRangeFromArgs(edit, args);
     const bool includeTracks = ! hasArg(args, "includeTracks")
                                || static_cast<bool>(argValue(args, "includeTracks"));
+    RenderClaimScope renderClaim(service.getSession());
+
+    if (! renderClaim.isHeld())
+        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
     const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
     const auto report = analysis::measureEdit(edit, range, includeTracks);
 
@@ -3138,6 +3165,11 @@ CommandResult handleAnalysisEvaluate(CommandService& service, const juce::var& a
         report.master.name = "File";
         report.master.metrics = measurement.metrics;
     } else {
+        RenderClaimScope renderClaim(service.getSession());
+
+        if (! renderClaim.isHeld())
+            return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
         const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
         report = analysis::measureEdit(edit, analysisRangeFromArgs(edit, args), false);
     }
@@ -3227,6 +3259,11 @@ CommandResult handleAnalysisLintScore(CommandService& service, const juce::var& 
 CommandResult handleAnalysisMasking(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
+    RenderClaimScope renderClaim(service.getSession());
+
+    if (! renderClaim.isHeld())
+        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
     const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
 
     // Optional focus: only compare the requested tracks, so a busy session does
@@ -3426,6 +3463,11 @@ CommandResult handleAnalysisRenderEvidence(CommandService& service, const juce::
 
     if (hasArg(args, "compareTo") && argValue(args, "compareTo").toString().isNotEmpty())
         options.compareMetrics = juce::File(argValue(args, "compareTo").toString());
+
+    RenderClaimScope renderClaim(service.getSession());
+
+    if (! renderClaim.isHeld())
+        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
 
     const LowLatencyRenderScope renderScope(service.getSession().getPluginHostManager(), edit);
     const auto evidence = renderEvidence(edit, options);
@@ -6572,6 +6614,7 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
         std::thread thread;
         // Lets cancelAndJoinAll wake a worker that waits on the message thread.
         std::optional<te::ScopedThreadExitStatusEnabler> exitStatus;
+        bool holdsRenderClaim = false;
     };
 
     ~Impl() override
@@ -8679,6 +8722,10 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
 
     const auto resolvedRange = ExportController(edit).resolveRange(requestedRange);
 
+    // One render at a time across the session, shared with the UI bounce and the async export.
+    if (! session.tryClaimRender())
+        return rejectedResult("rejected.busy", "A render is already running. Wait for it or cancel it.");
+
     std::shared_ptr<Impl::RenderJob> job;
     juce::String jobId;
 
@@ -8688,17 +8735,19 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
         job = std::make_shared<Impl::RenderJob>();
         job->id = jobId;
         job->path = destination.getFullPathName();
+        job->holdsRenderClaim = true;
         impl->jobs[jobId] = job;
     }
 
     auto* editPointer = &edit;
+    auto* sessionPointer = &session;
 
     // The worker waits on the gate until its exit status is registered, so a cancel is never lost.
     auto startGate = std::make_shared<juce::WaitableEvent>();
 
     try
     {
-        job->thread = std::thread([job, startGate, editPointer, settings, destination]() {
+        job->thread = std::thread([job, startGate, editPointer, sessionPointer, settings, destination]() {
             startGate->wait();
 
             ExportController exporter(*editPointer);
@@ -8726,6 +8775,11 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
             }
 
             job->running.store(false, std::memory_order_release);
+
+            if (job->holdsRenderClaim) {
+                sessionPointer->releaseRenderClaim();
+                job->holdsRenderClaim = false;
+            }
         });
 
         job->exitStatus.emplace(job->thread.get_id());
@@ -8734,6 +8788,11 @@ CommandResult CommandService::startRenderCommand(const juce::var& args)
     catch (const std::exception& exception)
     {
         job->running.store(false, std::memory_order_release);
+
+        if (job->holdsRenderClaim) {
+            session.releaseRenderClaim();
+            job->holdsRenderClaim = false;
+        }
 
         {
             const juce::ScopedLock lockGuard(impl->lock);

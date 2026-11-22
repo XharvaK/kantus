@@ -304,6 +304,9 @@ AudioSession::AudioSession(bool openHardwareDevices)
             if (pluginHost != nullptr)
                 pluginHost->resumeLowLatencyBypass();
         });
+    projectController->setRenderClaimHooks(
+        [this] { return tryClaimRender(); },
+        [this] { releaseRenderClaim(); });
     projectController->setDurableStateChangeCallback([this] {
         stateRevision.fetch_add(1, std::memory_order_acq_rel);
         listeners.call([](Listener& l) { l.onSessionMutated(); });

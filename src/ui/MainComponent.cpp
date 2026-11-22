@@ -800,6 +800,24 @@ public:
     ExportOutcome outcome;
 };
 
+/** Lets an Edit swap or quit stop a bounce before the Edit it renders is destroyed. */
+class BounceBackgroundWork final : public AudioSession::BackgroundWork {
+public:
+    explicit BounceBackgroundWork(juce::ThreadWithProgressWindow& threadToStop)
+        : thread(threadToStop)
+    {
+    }
+
+    void cancelAndWaitForEditWork() override
+    {
+        thread.signalThreadShouldExit();
+        thread.stopThread(5000);
+    }
+
+private:
+    juce::ThreadWithProgressWindow& thread;
+};
+
 ControlBarOutputMeter::ControlBarOutputMeter(AudioSession& sessionToUse, NormaLookAndFeel& lookAndFeel)
     : session(sessionToUse),
       laf(lookAndFeel)
@@ -4398,9 +4416,19 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
         if (!stems && !target.hasFileExtension(extension))
             target = target.withFileExtension(extension);
 
+        // One render at a time: the agent's render and the async export share this claim.
+        if (! safeThis->session.tryClaimRender()) {
+            safeThis->showNotice("A render is already running. Wait for it or cancel it.");
+            return;
+        }
+
         ExportController exporter(safeThis->session.getEdit());
         BounceProgressThread thread(exporter, effective, stems, target);
+        BounceBackgroundWork work(thread);
+        safeThis->session.addBackgroundWork(&work);
         const bool completed = thread.runThread();
+        safeThis->session.removeBackgroundWork(&work);
+        safeThis->session.releaseRenderClaim();
         MessageThreadRenderStatus::releaseOrphans();
 
         if (!completed)

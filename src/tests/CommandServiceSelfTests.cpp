@@ -589,6 +589,53 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
                   && second.status == "applied_verified" && made == 1);
     }
 
+    // Audit32 4.4: one render claim is shared by both services and the analysis renders.
+    {
+        AudioSession claimSession(false);
+        CommandService first(claimSession);
+        CommandService second(claimSession);
+        const auto claimFolder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                     .getChildFile("KantusAudit44_"
+                                                   + juce::String(juce::Time::currentTimeMillis()));
+        claimFolder.createDirectory();
+
+        auto renderArgs = makeObject();
+        setProp(renderArgs, "range", "selection");
+        setProp(renderArgs, "format", "wav");
+        setProp(renderArgs, "bitDepth", 16);
+        setProp(renderArgs, "path", claimFolder.getChildFile("claim.wav").getFullPathName());
+        setProp(renderArgs, "startSeconds", 0.0);
+        setProp(renderArgs, "endSeconds", 0.2);
+
+        auto evidenceArgs = makeObject();
+        setProp(evidenceArgs, "startBeat", 0.0);
+        setProp(evidenceArgs, "endBeat", 1.0);
+        setProp(evidenceArgs, "outputFolder", claimFolder.getFullPathName());
+        setProp(evidenceArgs, "prefix", "claim");
+
+        auto measureArgs = makeObject();
+        setProp(measureArgs, "startBeat", 0.0);
+        setProp(measureArgs, "endBeat", 1.0);
+
+        const bool claimed = claimSession.tryClaimRender();
+        const auto firstRender = first.execute("render.export", renderArgs, "claim-first");
+        const auto secondRender = second.execute("render.export", renderArgs, "claim-second");
+        const auto evidence = first.execute("analysis.renderEvidence", evidenceArgs);
+        const auto measure = first.execute("analysis.measureEdit", measureArgs);
+        const bool busyEverywhere = firstRender.errorCode == "rejected.busy"
+                                    && secondRender.errorCode == "rejected.busy"
+                                    && evidence.errorCode == "rejected.busy"
+                                    && measure.errorCode == "rejected.busy";
+
+        claimSession.releaseRenderClaim();
+        const auto measureAfter = first.execute("analysis.measureEdit", measureArgs);
+
+        check("Audit32 4.4 one render claim blocks both services and analysis renders",
+              claimed && busyEverywhere && measureAfter.status == "applied");
+
+        claimFolder.deleteRecursively();
+    }
+
     // Best-effort cleanup: leave the shared session as it was found.
     for (const auto& trackId : createdTrackIds)
     {

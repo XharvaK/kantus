@@ -187,6 +187,10 @@ public:
         runtime bypass. Called by AudioSession; tests may leave them empty. */
     void setRuntimeBypassHooks(std::function<void()> suspendBypass,
                                std::function<void()> resumeBypass);
+    /** Installs the session's render claim, so an async export and every other render
+        entry point share one busy state. Called by AudioSession; tests may leave them empty. */
+    void setRenderClaimHooks(std::function<bool()> claimRender,
+                             std::function<void()> releaseRender);
     /** Called after a durable but non-undoable change, so the session revision moves. */
     void setDurableStateChangeCallback(std::function<void()> callback);
     /** Writes a bundle to disk. markSaved == false is the autosave path: the edit's
@@ -413,6 +417,9 @@ private:
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;
+    std::function<bool()> tryClaimRender;
+    std::function<void()> releaseRenderClaim;
+    bool exportClaimedRender = false;
     std::function<void()> durableStateChangeCallback;
 
     ExportResult lastExportResult;

@@ -85,6 +85,18 @@ public:
     void flushPendingDocumentChanges();
 
     te::Engine& getEngine() noexcept { return *engine; }
+
+    //==============================================================================
+    // One render at a time across every entry point (UI bounce, freeze, render.export,
+    // async WAV export and analysis renders). The claim lives on the session so the two
+    // CommandService instances and the UI agree.
+    bool tryClaimRender() noexcept
+    {
+        bool expected = false;
+        return renderClaim.compare_exchange_strong(expected, true, std::memory_order_acq_rel);
+    }
+    void releaseRenderClaim() noexcept { renderClaim.store(false, std::memory_order_release); }
+    bool isRenderClaimed() const noexcept { return renderClaim.load(std::memory_order_acquire); }
     te::Edit& getEdit() noexcept { return *edit; }
     const te::Edit& getEdit() const noexcept { return *edit; }
 
@@ -395,6 +407,7 @@ private:
 
     juce::File headlessTempDirectory;
     bool hardwareDevicesOpened = false;
+    std::atomic<bool> renderClaim { false };
     bool midiCallbackRegistered = false;
     bool deviceManagerListenerRegistered = false;
     bool wasLoopingOnRecordStart = false;
