@@ -156,6 +156,8 @@ target_sources(Kantus
         src/dsp/SoundFontLoader.cpp
         src/dsp/QuickSamplerPlugin.h
         src/dsp/QuickSamplerPlugin.cpp
+        src/dsp/KitPadSourcePlugin.h
+        src/dsp/KitPadSourcePlugin.cpp
         src/dsp/TrimProcessor.h
         src/dsp/TrimProcessor.cpp
         src/engine/AudioSession.h

@@ -1,5 +1,6 @@
 #include "engine/DrumMachineKitController.h"
 
+#include "dsp/KitPadSourcePlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "engine/UndoScope.h"
 
@@ -21,6 +22,20 @@ const juce::String kRolePad("pad");
 juce::String getKitRole(const te::Track& track)
 {
     return track.state.getProperty(kKitRoleProp).toString();
+}
+
+// The other pads of a pad's choke group. A pad in group 0 has no choke partners.
+std::vector<int> chokePartnersOf(const std::vector<KitPad>& pads, const KitPad& pad)
+{
+    std::vector<int> partners;
+    if (pad.chokeGroup <= 0)
+        return partners;
+
+    for (const auto& other : pads)
+        if (other.note != pad.note && other.chokeGroup == pad.chokeGroup)
+            partners.push_back(other.note);
+
+    return partners;
 }
 
 DrumPiece pieceFromStored(int stored)
@@ -75,6 +90,9 @@ te::FolderTrack* DrumMachineKitController::createKit(te::Edit& edit, const juce:
         track->state.setProperty(kPadNoteProp, pad.note, &um);
         track->state.setProperty(kChokeGroupProp, pad.chokeGroup, &um);
         track->state.setProperty(kPadPieceProp, static_cast<int>(pad.piece), &um);
+        // The pad source goes first. It writes this pad's notes and choke triggers for the sampler after it.
+        const auto source = KitPadSourcePlugin::create(conductor->itemID, pad.note, chokePartnersOf(pads, pad));
+        track->pluginList.insertPlugin(source, -1);
         track->pluginList.insertPlugin(QuickSamplerPlugin::create(), -1);
 
         preceding = track.get();

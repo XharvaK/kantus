@@ -3,6 +3,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
+#include "dsp/KitPadSourcePlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
@@ -299,6 +300,7 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
     pm.createBuiltInType<QuickSamplerPlugin>();
+    pm.createBuiltInType<KitPadSourcePlugin>();
     pm.createBuiltInType<TrimPlugin>();
 
     // Tracktion registers most of its effects itself, but these two are not in

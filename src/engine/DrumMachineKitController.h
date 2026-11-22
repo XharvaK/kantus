@@ -59,15 +59,18 @@ struct KitPad {
 };
 
 /**
-    Drum machine kit topology (DMD spike, see the findings above).
+    Drum machine kit topology (DMD spike, see the findings above and the round 2 note below).
 
     A kit is a summing te::FolderTrack (tagged kantusDrumKit). Its first child is the conductor
     (kantusKitRole "conductor"), which holds MIDI, Drummer and step regions. Each pad is a child
-    AudioTrack (kantusKitRole "pad") with its own QuickSamplerPlugin, tagged with kantusPadNote,
-    kantusChokeGroup and kantusPadPiece. The tags live in the track state, so they survive save and load.
+    AudioTrack (kantusKitRole "pad") with a KitPadSourcePlugin followed by its own QuickSamplerPlugin,
+    tagged with kantusPadNote, kantusChokeGroup and kantusPadPiece. The tags live in the track state, so
+    they survive save and load.
 
-    This class does not wire the conductor's MIDI to the pads, and it has no per-pad note filter.
-    Those are the parts the spike gate depends on.
+    Round 2: the pad source plugin does not take MIDI from another track. It reads the conductor's notes
+    from the Edit model and writes its own pad's notes (and the choke All Sound Off for choke partners)
+    into its track's MIDI, so the split also renders offline. It is the per-pad note filter, and the
+    Quick Sampler fades a choke on CC 120 over about 15 ms. See dsp/KitPadSourcePlugin.h.
 */
 class DrumMachineKitController {
 public:
