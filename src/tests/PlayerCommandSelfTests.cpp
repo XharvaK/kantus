@@ -10,7 +10,9 @@
 
 #include <cmath>
 #include <initializer_list>
+#include <set>
 #include <utility>
+#include <vector>
 
 namespace kantus::tests {
 
@@ -136,6 +138,10 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     // below are not capped by the session undo limit, and clear again at the end so the suites
     // that follow start with room in the stack.
     edit.getUndoManager().clearUndoHistory();
+
+    std::set<juce::String> tracksAtStart;
+    for (auto* track : te::getAllTracks(edit))
+        tracksAtStart.insert(track->itemID.toString());
 
     // 1. A bass region follows the Chord track: chord tones on the beat, in the bass range.
     {
@@ -533,17 +539,26 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_BassFollowsDrumKitConductor",
               vget(bassDigest, "followTrackId").toString() == conductorId
                   && numberOf(vget(bassDigest, "followAlignment")) >= 0.5);
+    }
 
-        // Leave no kit behind for the suites that follow.
-        if (auto* bassTrackPtr = trackById(edit, bassTrack))
-            edit.deleteTrack(bassTrackPtr);
-        if (kit != nullptr) {
-            for (auto* pad : DrumMachineKitController::findPadTracks(*kit))
-                edit.deleteTrack(pad);
-            if (auto* kitConductor = DrumMachineKitController::findConductor(*kit))
-                edit.deleteTrack(kitConductor);
-            edit.deleteTrack(kit);
+    // Leave the shared session as this suite found it: later suites walk every track's controls
+    // (keyboard focus within a step budget, for one), so the tracks made here must go.
+    {
+        std::vector<te::Track*> audioTracks, folders;
+
+        for (auto* track : te::getAllTracks(edit)) {
+            if (tracksAtStart.count(track->itemID.toString()) > 0)
+                continue;
+            if (dynamic_cast<te::AudioTrack*>(track) != nullptr)
+                audioTracks.push_back(track);
+            else if (dynamic_cast<te::FolderTrack*>(track) != nullptr)
+                folders.push_back(track);
         }
+
+        for (auto* track : audioTracks)
+            edit.deleteTrack(track);
+        for (auto it = folders.rbegin(); it != folders.rend(); ++it)
+            edit.deleteTrack(*it);
     }
 
     edit.getUndoManager().clearUndoHistory();
