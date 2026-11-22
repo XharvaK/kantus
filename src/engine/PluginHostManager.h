@@ -83,7 +83,25 @@ public:
                                           int insertIndex = -1,
                                           bool beginTransaction = true);
 
-    /** Lists the .vstpreset files under one plugin preset folder. Red stub: not implemented yet. */
+    /** Lists programs, VST3 preset files, built-in presets and known native preset files for a plugin.
+        Filters by query (case-insensitive substring of name or category) and category (exact,
+        case-insensitive), sorts by source, category and name, then returns one page. */
+    PresetListing listPresetsForPlugin(const te::Plugin& plugin,
+                                       const juce::String& query,
+                                       const juce::String& category,
+                                       int limit,
+                                       int offset) const;
+
+    /** Finds one preset by presetId among the presets listPresetsForPlugin would return. */
+    std::optional<PresetEntry> findPresetForPlugin(const te::Plugin& plugin,
+                                                   const juce::String& presetId) const;
+
+    /** Loads a preset on the plugin as one undo step labelled "Load Preset <name>". Message thread only.
+        Returns false with a message in error when the id is unknown or the preset is not loadable here. */
+    bool loadPresetOnPlugin(te::Plugin& plugin, const juce::String& presetId, juce::String* error);
+
+    /** Lists the .vstpreset files under one plugin preset folder (Vendor/Plugin), recursively.
+        The category is the first subfolder below the plugin folder, or "" at its top. */
     static std::vector<PresetEntry> scanVst3PresetFolder(const juce::File& pluginPresetFolder);
 
     /** Inserts a VST3 plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */

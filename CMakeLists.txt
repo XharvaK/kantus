@@ -220,6 +220,8 @@ target_sources(Kantus
         src/engine/PlayerController.cpp
         src/engine/PluginHostManager.h
         src/engine/PluginHostManager.cpp
+        src/engine/BuiltInPluginPresets.h
+        src/engine/BuiltInPluginPresets.cpp
         src/engine/PluginScanWorker.h
         src/engine/PluginScanWorker.cpp
         src/engine/LibraryManifest.h

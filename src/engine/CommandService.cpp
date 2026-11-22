@@ -5271,6 +5271,93 @@ CommandResult handlePluginRemove(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handlePluginListPresets(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto* plugin = findPluginById(session.getEdit(), argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const int limit = hasArg(args, "limit") ? static_cast<int>(argValue(args, "limit")) : 50;
+    const int offset = hasArg(args, "offset") ? static_cast<int>(argValue(args, "offset")) : 0;
+
+    if (limit < 1 || limit > 200)
+        return badArgsResult("limit must be between 1 and 200", "limit");
+
+    if (offset < 0)
+        return badArgsResult("offset must be zero or more", "offset");
+
+    const auto listing = session.getPluginHostManager().listPresetsForPlugin(*plugin,
+                                                                            argValue(args, "query").toString(),
+                                                                            argValue(args, "category").toString(),
+                                                                            limit,
+                                                                            offset);
+    auto presets = makeArray();
+
+    for (const auto& entry : listing.entries)
+    {
+        auto item = makeObject();
+        setProp(item, "presetId", entry.presetId);
+        setProp(item, "name", entry.name);
+        setProp(item, "category", entry.category);
+        setProp(item, "bank", entry.bank);
+        setProp(item, "source", entry.source);
+        setProp(item, "format", entry.format);
+        setProp(item, "loadable", entry.loadable);
+        addToArray(presets, item);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "presets", presets);
+    setProp(readback, "totalCount", listing.totalCount);
+    setProp(readback, "offset", offset);
+    setProp(readback, "limit", limit);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handlePluginLoadPreset(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto* plugin = findPluginById(session.getEdit(), argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const auto presetId = argValue(args, "presetId").toString().trim();
+    auto& host = session.getPluginHostManager();
+    const auto entry = host.findPresetForPlugin(*plugin, presetId);
+
+    if (! entry)
+        return rejectedResult("rejected.not_found", "No preset with that id.");
+
+    // rejected.unsupported does not exist in this service, so a preset that only the plugin's own
+    // browser can open is refused as bad_args with the reason in the message.
+    if (! entry->loadable)
+        return badArgsResult("This preset opens only in the plugin's own browser.", "presetId");
+
+    juce::String error;
+
+    if (! host.loadPresetOnPlugin(*plugin, presetId, &error))
+        return rejectedResult("rejected.bad_args", error.isNotEmpty() ? error : juce::String("The preset could not be loaded."));
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "presetId", entry->presetId);
+    setProp(readback, "name", entry->name);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("plugin.loadPreset"));
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleCommentAdd(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
@@ -7134,6 +7221,31 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePluginSetParams(service, args);
+                     } });
+
+    list.push_back({ "plugin.listPresets", "List Plugin Presets", "read", "document",
+                     objectSchema({
+                                      { "pluginId", stringSchema(1) },
+                                      { "query", stringSchema(0) },
+                                      { "category", stringSchema(0) },
+                                      { "limit", integerSchema(1, 200) },
+                                      { "offset", integerSchema(0) }
+                                  },
+                                  { "pluginId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginListPresets(service, args);
+                     } });
+
+    list.push_back({ "plugin.loadPreset", "Load Plugin Preset", "reversible", "document",
+                     objectSchema({
+                                      { "pluginId", stringSchema(1) },
+                                      { "presetId", stringSchema(1) }
+                                  },
+                                  { "pluginId", "presetId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePluginLoadPreset(service, args);
                      } });
 
     list.push_back({ "plugin.bypass", "Bypass Plugin", "reversible", "document",
