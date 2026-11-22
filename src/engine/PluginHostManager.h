@@ -46,6 +46,12 @@ public:
     /** Returns the persistent VST3 XML cache location (userAppData/Kantus/vst3-cache.xml). */
     static juce::File getCacheFile();
 
+    /** Returns the stage 2 capability cache, vst3-capabilities.json beside getCacheFile(). */
+    static juce::File getCapabilityCacheFile();
+
+    /** Cancels the deferred built-in capability export. AudioSession calls this before it shuts the engine down. */
+    void stopDeferredCapabilityWork();
+
     /** Starts an asynchronous background VST3 scan. Callback receives (numFound, isComplete) on the message thread. */
     void startAsyncScan(std::function<void(int, bool)> onProgressOrComplete = {});
 
@@ -149,6 +155,10 @@ private:
 
     juce::File activeCacheFile() const;
     juce::File activeSettingsFile() const;
+    juce::File activeCapabilityCacheFile() const;
+    juce::File activeCapabilityRoot() const;
+    void writeBuiltInCapabilityDocsOnce();
+    void scheduleBuiltInCapabilityDocs(int attempt);
     PluginScanWorker::Blacklist loadBlacklistFromDisk() const;
     void saveBlacklistToDisk(const PluginScanWorker::Blacklist& blacklist) const;
     bool isDescriptionBlacklistedLocked(const juce::PluginDescription& description) const;
@@ -170,6 +180,8 @@ private:
     PluginScanWorker::Blacklist activeBlacklist;
 
     std::atomic<bool> scanning { false };
+    std::atomic<bool> builtInCapabilityDocsWritten { false };
+    std::atomic<bool> deferredCapabilityWorkStopped { false };
     std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>>(true) };
     std::unique_ptr<ScannerThread> scannerThread;
 

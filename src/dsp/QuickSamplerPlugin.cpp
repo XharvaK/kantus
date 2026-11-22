@@ -869,6 +869,22 @@ void QuickSamplerPlugin::releaseAllVoicesAudioThread(bool fastRelease, float rel
     }
 }
 
+void QuickSamplerPlugin::chokeAllVoicesAudioThread() noexcept
+{
+    // All Sound Off (CC 120) fades every voice to silence in about 15 ms instead of cutting it, which
+    // avoids a click. 60 dB per 9 ms reaches the -100 dB release floor at about 15 ms.
+    const float chokeCoeff = releaseCoefficient(9.0, currentSampleRate); // releaseCoefficient takes milliseconds
+
+    for (auto& voice : voices) {
+        if (!voice.active)
+            continue;
+
+        voice.sustainedByPedal = false;
+        voice.releasing = true;
+        voice.releaseCoeff = chokeCoeff;
+    }
+}
+
 int QuickSamplerPlugin::allocateVoiceIndex() noexcept
 {
     // 1. An inactive voice.
@@ -1045,14 +1061,14 @@ void QuickSamplerPlugin::handleMidiMessageAudioThread(const juce::MidiMessage& m
 
             sustainPedalDown = down;
         } else if (controller == 120) {
-            resetVoicesAudioThread();
+            chokeAllVoicesAudioThread();
         } else if (controller == 123) {
             releaseAllVoicesAudioThread(false, releaseCoeff);
         }
     } else if (msg.isAllNotesOff()) {
         releaseAllVoicesAudioThread(false, releaseCoeff);
     } else if (msg.isAllSoundOff()) {
-        resetVoicesAudioThread();
+        chokeAllVoicesAudioThread();
     }
 }
 

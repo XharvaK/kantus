@@ -156,6 +156,8 @@ target_sources(Kantus
         src/dsp/SoundFontLoader.cpp
         src/dsp/QuickSamplerPlugin.h
         src/dsp/QuickSamplerPlugin.cpp
+        src/dsp/KitPadSourcePlugin.h
+        src/dsp/KitPadSourcePlugin.cpp
         src/dsp/TrimProcessor.h
         src/dsp/TrimProcessor.cpp
         src/engine/AudioSession.h
@@ -224,6 +226,8 @@ target_sources(Kantus
         src/engine/BuiltInPluginPresets.cpp
         src/engine/PluginScanWorker.h
         src/engine/PluginScanWorker.cpp
+        src/engine/CapabilityExporter.h
+        src/engine/CapabilityExporter.cpp
         src/engine/LibraryManifest.h
         src/engine/LibraryManifest.cpp
         src/engine/LoopbackServer.h

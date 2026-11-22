@@ -965,10 +965,13 @@ void runPhase5SelfTests(AudioSession& session, const CheckFn& check)
     }
 
     // 5D. Evidence renders valid PNGs with a metrics file and a before and after
-    // comparison. The folder stays in place so the audit can open the images.
+    // comparison. The folder stays in place so the audit can open the images. Its name carries a hash of
+    // the executable path, so self-tests running at once from two checkouts do not share it.
     {
+        const auto exePathHash = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                     .getFullPathName().hashCode();
         const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                 .getChildFile("KantusPhase5Evidence");
+                                 .getChildFile("KantusPhase5Evidence_" + juce::String::toHexString(exePathHash));
         tempDir.deleteRecursively();
         tempDir.createDirectory();
 

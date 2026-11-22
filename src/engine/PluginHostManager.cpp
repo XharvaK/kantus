@@ -3,10 +3,12 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
+#include "dsp/KitPadSourcePlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/CapabilityExporter.h"
 #include "engine/PluginScanWorker.h"
 #include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
@@ -21,6 +23,51 @@ juce::File getAppDataKantusDir()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
         .getChildFile("Kantus");
+}
+
+bool hasDescriptionsFor(const juce::KnownPluginList& list, const juce::File& file)
+{
+    for (const auto& description : list.getTypes()) {
+        if (description.fileOrIdentifier.isNotEmpty() && juce::File(description.fileOrIdentifier) == file)
+            return true;
+    }
+
+    return false;
+}
+
+// One capability per description. A type that stage 2 reported keeps its result; any other
+// type keeps its description with harvestError set, so the descriptions always survive.
+CapabilityCacheEntry buildCapabilityEntry(const FileFingerprint& fingerprint,
+                                          const juce::Array<juce::PluginDescription>& descriptions,
+                                          const PluginScanWorker::HarvestResult& harvest)
+{
+    CapabilityCacheEntry entry;
+    entry.fingerprint = fingerprint;
+    const auto fingerprintKey = fingerprint.key();
+
+    for (const auto& description : descriptions) {
+        const auto uid = CapabilityExporter::uidFor(description);
+        const PluginCapability* match = nullptr;
+
+        for (const auto& capability : harvest.capabilities) {
+            if (capability.uid == uid && capability.name == description.name) {
+                match = &capability;
+                break;
+            }
+        }
+
+        if (match != nullptr) {
+            auto capability = *match;
+            capability.fingerprint = fingerprintKey;
+            entry.capabilities.push_back(std::move(capability));
+        } else {
+            entry.capabilities.push_back(CapabilityExporter::describeOnly(
+                description, fingerprintKey,
+                harvest.ok ? juce::String("Harvest reported no result for this type") : harvest.error));
+        }
+    }
+
+    return entry;
 }
 
 } // namespace
@@ -74,6 +121,12 @@ public:
         PluginScanWorker worker(executable, 15000);
         const auto files = vst3Format.searchPathsForPlugins(searchPaths, true, false);
 
+        // Stage 2 cache, keyed by file. The before set drives the capabilities.updated diff.
+        const auto capabilityCacheFile = owner.activeCapabilityCacheFile();
+        auto capabilityCache = CapabilityExporter::loadCache(capabilityCacheFile);
+        const auto capabilitiesBefore = CapabilityExporter::byKey(CapabilityExporter::flatten(capabilityCache));
+        juce::StringArray presentPaths;
+
         int lastReportedCount = -1;
         bool blacklistChanged = false;
         for (const auto& path : files) {
@@ -81,16 +134,35 @@ public:
                 break;
 
             const juce::File file(path);
+            presentPaths.add(file.getFullPathName());
+
             if (blacklist.contains(file))
+                continue;
+
+            // An unchanged bundle whose descriptions are already in the working list skips both stages.
+            const auto fingerprint = PluginScanWorker::fingerprintFor(file);
+            const auto cached = capabilityCache.find(file.getFullPathName());
+            if (cached != capabilityCache.end() && cached->second.fingerprint == fingerprint
+                && hasDescriptionsFor(workingList, file))
                 continue;
 
             const auto result = worker.scanFile(file);
             if (result.ok) {
                 for (const auto& description : result.descriptions)
                     workingList.addType(description);
+
+                if (result.descriptions.isEmpty()) {
+                    capabilityCache.erase(file.getFullPathName());
+                } else {
+                    // Stage 2 failures keep the descriptions and never blacklist the file.
+                    const auto harvest = worker.harvestFile(file);
+                    capabilityCache[file.getFullPathName()] =
+                        buildCapabilityEntry(fingerprint, result.descriptions, harvest);
+                }
             } else if (result.crashed || result.timedOut) {
                 blacklist.add(file);
                 blacklistChanged = true;
+                capabilityCache.erase(file.getFullPathName());
             }
 
             const int count = workingList.getNumTypes();
@@ -104,6 +176,30 @@ public:
             owner.saveBlacklistToDisk(blacklist);
             const juce::ScopedLock sl(owner.listLock);
             owner.activeBlacklist = blacklist;
+        }
+
+        if (!threadShouldExit()) {
+            // Plugins whose files are gone leave the capability cache with them.
+            for (auto it = capabilityCache.begin(); it != capabilityCache.end();) {
+                if (presentPaths.contains(it->first))
+                    ++it;
+                else
+                    it = capabilityCache.erase(it);
+            }
+
+            CapabilityExporter::saveCache(capabilityCacheFile, capabilityCache);
+
+            const auto capabilities = CapabilityExporter::flatten(capabilityCache);
+            const auto diff = CapabilityExporter::computeCapabilityDiff(capabilitiesBefore,
+                                                                        CapabilityExporter::byKey(capabilities));
+            if (!diff.isEmpty()) {
+                // File work only, so it is safe on this thread. The event tells Claude what changed.
+                const auto root = owner.activeCapabilityRoot();
+                CapabilityExporter::exportVst3(root, capabilities, diff.removed);
+                CapabilityExporter::exportContent(root);
+                CapabilityExporter::rebuildIndex(root, capabilities);
+                CapabilityExporter::publishDiff(diff);
+            }
         }
        #endif
 
@@ -146,8 +242,10 @@ private:
                 if (!token->load(std::memory_order_acquire))
                     return;
 
-                if (finished)
+                if (finished) {
                     managerPtr->syncDescriptionsToEngine(snapshot);
+                    managerPtr->writeBuiltInCapabilityDocsOnce();
+                }
 
                 if (cb != nullptr)
                     cb(count, finished);
@@ -203,6 +301,7 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<MasterLimiterPlugin>();
     pm.createBuiltInType<UtilityTunerPlugin>();
     pm.createBuiltInType<QuickSamplerPlugin>();
+    pm.createBuiltInType<KitPadSourcePlugin>();
     pm.createBuiltInType<TrimPlugin>();
 
     // Tracktion registers most of its effects itself, but these two are not in
@@ -559,9 +658,74 @@ void PluginHostManager::resumeLowLatencyBypass()
     bypassSuspended.store(false, std::memory_order_relaxed);
 }
 
+juce::File PluginHostManager::getCapabilityCacheFile()
+{
+    return getCacheFile().getSiblingFile("vst3-capabilities.json");
+}
+
 juce::File PluginHostManager::activeCacheFile() const
 {
     return cacheFileOverridePath != juce::File{} ? cacheFileOverridePath : getCacheFile();
+}
+
+juce::File PluginHostManager::activeCapabilityCacheFile() const
+{
+    return activeCacheFile().getSiblingFile("vst3-capabilities.json");
+}
+
+juce::File PluginHostManager::activeCapabilityRoot() const
+{
+    // A test cache override keeps the capability folder beside it, never in the user's profile.
+    if (cacheFileOverridePath != juce::File{})
+        return cacheFileOverridePath.getParentDirectory().getChildFile("Capabilities");
+
+    return CapabilityExporter::defaultRoot();
+}
+
+void PluginHostManager::writeBuiltInCapabilityDocsOnce()
+{
+    // Built-in docs are cheap but not free, so they are written once per app start, not per scan.
+    if (builtInCapabilityDocsWritten.exchange(true, std::memory_order_acq_rel))
+        return;
+
+    scheduleBuiltInCapabilityDocs(0);
+}
+
+void PluginHostManager::stopDeferredCapabilityWork()
+{
+    deferredCapabilityWorkStopped.store(true, std::memory_order_release);
+}
+
+void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
+{
+    // The export builds and destroys a temporary Edit. A render pumps the message loop while it runs,
+    // so this callback can arrive inside that render; it then waits until no Edit is rendering and no
+    // scan is writing the capability cache.
+    constexpr int retryDelayMs = 2000;
+    constexpr int maxAttempts = 150;
+
+    auto token = aliveToken;
+    juce::Timer::callAfterDelay(retryDelayMs, [this, token, attempt] {
+        if (!token->load(std::memory_order_acquire) || deferredCapabilityWorkStopped.load(std::memory_order_acquire))
+            return;
+
+        bool rendering = false;
+        for (auto* edit : engine.getActiveEdits().getEdits())
+            rendering = rendering || (edit != nullptr && edit->isRendering());
+
+        if (rendering || scanning.load(std::memory_order_acquire)) {
+            if (attempt + 1 < maxAttempts)
+                scheduleBuiltInCapabilityDocs(attempt + 1);
+            return;
+        }
+
+        // The index lists the BuiltIn folder, so it is rebuilt once the built-in files exist.
+        const auto root = activeCapabilityRoot();
+        CapabilityExporter::exportBuiltIns(engine, root);
+        CapabilityExporter::exportContent(root);
+        CapabilityExporter::rebuildIndex(root, CapabilityExporter::flatten(
+                                                   CapabilityExporter::loadCache(activeCapabilityCacheFile())));
+    });
 }
 
 juce::File PluginHostManager::activeSettingsFile() const

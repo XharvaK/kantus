@@ -194,6 +194,7 @@ private:
     // Audio-thread helpers (no allocation, no locks, no logging)
     void resetVoicesAudioThread() noexcept;
     void releaseAllVoicesAudioThread(bool fastRelease, float releaseCoeff) noexcept;
+    void chokeAllVoicesAudioThread() noexcept;
     int allocateVoiceIndex() noexcept;
     void deactivateVoice(Voice& voice) noexcept;
     void startVoiceAudioThread(int midiNote,

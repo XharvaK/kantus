@@ -6,10 +6,30 @@ namespace kantus {
 
 namespace {
 
-// Exit codes agreed with runVst3ScanWorker() in src/app/Vst3ScanWorkerMain.cpp.
+// Exit codes agreed with runVst3ScanWorker() and runVst3HarvestWorker() in src/app/Vst3ScanWorkerMain.cpp.
 constexpr int kCleanExitCode = 0;
 constexpr int kFailureExitCode = 1;
 constexpr int kBadArgumentsExitCode = 2;
+
+// Stage 2 instantiates each plugin type, which is slower than a description read.
+constexpr int kHarvestTimeoutMilliseconds = 30000;
+
+// Bounds the walk into a bundle that has no module binary at the usual path.
+constexpr int kMaxBundleEntriesWalked = 4096;
+
+// Serialises every child launch: two threads must never share one plugin's result file.
+juce::CriticalSection& workerLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
+
+juce::File workerTempDirectory()
+{
+    return juce::File::getSpecialLocation(juce::File::tempDirectory)
+        .getChildFile("Kantus")
+        .getChildFile("Vst3Scan");
+}
 
 // A Windows path cannot contain a double quote, so wrapping each argument is
 // enough for CreateProcess to keep a path with spaces together.
@@ -26,11 +46,14 @@ juce::String describeExitCode(int exitCode)
 } // namespace
 
 //==============================================================================
-juce::File PluginScanWorker::resultFileFor(const juce::File& vst3File, const juce::File& tempDir)
+namespace {
+
+// The label and hash part of a result file name. The hash covers the full path, so two
+// folders that both hold "Plugin.vst3" still get different files.
+juce::String fileStemFor(const juce::File& vst3File)
 {
     // Lower case and forward slashes keep the name stable for the one Windows file
-    // spelled with different separators or casing. The hash covers the full path,
-    // so two folders that both hold "Plugin.vst3" still get different files.
+    // spelled with different separators or casing.
     const auto key = vst3File.getFullPathName().replaceCharacter('\\', '/').toLowerCase();
     const auto hash = juce::String::toHexString(static_cast<juce::int64>(key.hashCode64()));
 
@@ -43,7 +66,14 @@ juce::File PluginScanWorker::resultFileFor(const juce::File& vst3File, const juc
     if (label.isEmpty())
         label = "plugin";
 
-    return tempDir.getChildFile("vst3-scan-" + label + "-" + hash + ".xml");
+    return label + "-" + hash;
+}
+
+} // namespace
+
+juce::File PluginScanWorker::resultFileFor(const juce::File& vst3File, const juce::File& tempDir)
+{
+    return tempDir.getChildFile("vst3-scan-" + fileStemFor(vst3File) + ".xml");
 }
 
 //==============================================================================
@@ -104,13 +134,9 @@ PluginScanWorker::Result PluginScanWorker::scanFile(const juce::File& vst3File) 
 
     // Serialise scans: two threads scanning the same plugin would share a result file,
     // and the plugin manager has no reason to run two plugin loads at once.
-    static juce::CriticalSection scanLock;
-    const juce::ScopedLock lock(scanLock);
+    const juce::ScopedLock lock(workerLock());
 
-    const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                   .getChildFile("Kantus")
-                                   .getChildFile("Vst3Scan");
-    const juce::File resultFile = resultFileFor(vst3File, tempDir);
+    const juce::File resultFile = resultFileFor(vst3File, workerTempDirectory());
 
     if (! resultFile.getParentDirectory().createDirectory()) {
         result.error = "Could not create the scan result folder: "
@@ -175,6 +201,137 @@ PluginScanWorker::Result PluginScanWorker::scanFile(const juce::File& vst3File) 
     result.descriptions = scanned.getTypes();
     result.ok = true;
     return result;
+}
+
+//==============================================================================
+PluginScanWorker::HarvestResult PluginScanWorker::harvestFile(const juce::File& vst3File) const
+{
+    HarvestResult result;
+    result.file = vst3File.getFullPathName();
+
+    if (! executable.existsAsFile()) {
+        result.error = "Scanner executable not found: " + executable.getFullPathName();
+        return result;
+    }
+
+    if (! vst3File.exists()) {
+        result.error = "Plugin file not found: " + vst3File.getFullPathName();
+        return result;
+    }
+
+    if (! vst3File.hasFileExtension(".vst3")) {
+        result.error = "Not a VST3 file: " + vst3File.getFullPathName();
+        return result;
+    }
+
+    const juce::ScopedLock lock(workerLock());
+
+    const juce::File resultFile = workerTempDirectory()
+                                      .getChildFile("vst3-harvest-" + fileStemFor(vst3File) + ".json");
+
+    if (! resultFile.getParentDirectory().createDirectory()) {
+        result.error = "Could not create the harvest result folder: "
+                       + resultFile.getParentDirectory().getFullPathName();
+        return result;
+    }
+
+    // A stale file from an earlier crashed harvest must never be read as this one's result.
+    resultFile.deleteFile();
+
+    const juce::String commandLine = quoteArgument(executable.getFullPathName())
+                                   + " " + juce::String(harvestFlag)
+                                   + " " + quoteArgument(vst3File.getFullPathName())
+                                   + " " + quoteArgument(resultFile.getFullPathName());
+
+    const auto outcome = runCommandLineWithTimeout(commandLine, kHarvestTimeoutMilliseconds);
+
+    if (! outcome.started) {
+        result.error = "Could not launch the harvest process: " + executable.getFullPathName();
+        return result;
+    }
+
+    if (outcome.killed || ! outcome.finished) {
+        result.timedOut = true;
+        result.error = "Harvest timed out after " + juce::String(kHarvestTimeoutMilliseconds)
+                       + " ms; the harvest process was terminated";
+        resultFile.deleteFile();
+        return result;
+    }
+
+    if (outcome.exitCode != kCleanExitCode) {
+        if (outcome.exitCode == kFailureExitCode || outcome.exitCode == kBadArgumentsExitCode) {
+            result.error = "Harvest reported a failure (exit code " + juce::String(outcome.exitCode) + ")";
+        } else {
+            result.crashed = true;
+            result.error = "Harvest crashed (exit code " + describeExitCode(outcome.exitCode) + ")";
+        }
+
+        resultFile.deleteFile();
+        return result;
+    }
+
+    if (! resultFile.existsAsFile()) {
+        result.crashed = true;
+        result.error = "Harvest exited without writing a result file";
+        return result;
+    }
+
+    juce::var parsed;
+    const auto text = resultFile.loadFileAsString();
+    resultFile.deleteFile();
+
+    if (juce::JSON::parse(text, parsed).failed() || ! parsed.isArray()) {
+        result.error = "Harvest wrote an unreadable result file";
+        return result;
+    }
+
+    for (const auto& item : *parsed.getArray())
+        result.capabilities.push_back(PluginCapability::fromVar(item));
+
+    result.ok = true;
+    return result;
+}
+
+//==============================================================================
+FileFingerprint PluginScanWorker::fingerprintFor(const juce::File& vst3)
+{
+    FileFingerprint fingerprint;
+    fingerprint.path = vst3.getFullPathName();
+
+    juce::File target = vst3;
+
+    if (vst3.isDirectory()) {
+        const auto moduleBinary = vst3.getChildFile("Contents")
+                                      .getChildFile("x86_64-win")
+                                      .getChildFile(vst3.getFileName());
+
+        if (moduleBinary.existsAsFile()) {
+            target = moduleBinary;
+        } else {
+            juce::File newest;
+            juce::Time newestTime;
+            int walked = 0;
+
+            for (const auto& entry : juce::RangedDirectoryIterator(vst3, true, "*", juce::File::findFiles)) {
+                if (++walked > kMaxBundleEntriesWalked)
+                    break;
+
+                const auto file = entry.getFile();
+                const auto modified = file.getLastModificationTime();
+                if (newest == juce::File{} || modified > newestTime) {
+                    newest = file;
+                    newestTime = modified;
+                }
+            }
+
+            if (newest != juce::File{})
+                target = newest;
+        }
+    }
+
+    fingerprint.mtimeMs = target.getLastModificationTime().toMilliseconds();
+    fingerprint.byteSize = target.existsAsFile() ? target.getSize() : 0;
+    return fingerprint;
 }
 
 //==============================================================================
