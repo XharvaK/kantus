@@ -8,6 +8,7 @@
 #include "app/Vst3ScanWorkerMain.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/CapabilityExporter.h"
 #include "engine/LoopbackServer.h"
 #include "engine/MelodyneSupport.h"
 #include "engine/PluginHostManager.h"
@@ -290,6 +291,23 @@ int runVst3ScanCommand()
     printList(host.getAvailableInstruments());
     printList(host.getAvailableEffects());
     return finished ? 0 : 1;
+}
+
+int runExportCapabilitiesCommand(const juce::StringArray& args)
+{
+    const int flagIndex = args.indexOf("--export-capabilities");
+    if (flagIndex < 0 || flagIndex + 1 >= args.size()) {
+        writeConsoleLine("Usage: Kantus --export-capabilities <folder>");
+        return 2;
+    }
+
+    // No rescan: this writes what the capability cache already holds.
+    kantus::AudioSession session(false);
+    return kantus::CapabilityExporter::runExportCommand(
+        session.getEngine(),
+        resolveCliFile(args[flagIndex + 1]),
+        kantus::PluginHostManager::getCapabilityCacheFile(),
+        [](const juce::String& line) { writeConsoleLine(line); });
 }
 
 int runMelodyneStatusCommand()
@@ -1055,6 +1073,8 @@ public:
         // screenshot modes are separate processes. Without this an open Kantus
         // window makes --self-test, --screenshot and --measure exit silently.
         return args.contains(kantus::PluginScanWorker::workerFlag)
+               || args.contains(kantus::PluginScanWorker::harvestFlag)
+               || args.contains("--export-capabilities")
                || kantus::isCommandLineRequest(args)
                || kantus::isMcpRequest(args)
                || args.contains("--self-test")
@@ -1182,6 +1202,20 @@ public:
 
         if (args.contains(kantus::PluginScanWorker::workerFlag)) {
             const int code = kantus::runVst3ScanWorker(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains(kantus::PluginScanWorker::harvestFlag)) {
+            const int code = kantus::runVst3HarvestWorker(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--export-capabilities")) {
+            const int code = runExportCapabilitiesCommand(args);
             setApplicationReturnValue(code);
             quit();
             return;
