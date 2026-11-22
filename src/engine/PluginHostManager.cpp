@@ -15,6 +15,10 @@
 
 #include <algorithm>
 
+// The engine umbrella header only forward-declares this type; the synchronous parameter refresh
+// below needs the concrete class to call its public valueChangedByPlugin().
+#include <tracktion_engine/plugins/external/tracktion_ExternalAutomatableParameter.h>
+
 namespace kantus {
 
 namespace {
@@ -79,6 +83,50 @@ CapabilityCacheEntry buildCapabilityEntry(const FileFingerprint& fingerprint,
 } // namespace
 
 //==============================================================================
+/** The small decisions of the scanner loop, kept as free functions so ScannerSelfTests can cover
+    the blacklist ordering and the rescan replacement without a real VST3 scan. */
+namespace scan_detail {
+
+/** Records a plugin file the scanner is about to examine. A blacklisted file is refused and is
+    never added to presentPaths, so the cache prune below drops its stale capability entry.
+    Returns true when the file may be scanned. */
+bool admitScannedFile(const juce::File& file,
+                      const PluginScanWorker::Blacklist& blacklist,
+                      juce::StringArray& presentPaths)
+{
+    if (blacklist.contains(file))
+        return false;
+
+    presentPaths.add(file.getFullPathName());
+    return true;
+}
+
+/** Removes the descriptions an earlier scan produced for this file, so a rescan replaces them
+    instead of leaving stale duplicates beside the new ones. */
+void removeDescriptionsForFile(juce::KnownPluginList& list, const juce::File& file)
+{
+    for (const auto& description : list.getTypes()) {
+        if (description.fileOrIdentifier.isNotEmpty()
+            && juce::File(description.fileOrIdentifier) == file) {
+            list.removeType(description);
+        }
+    }
+}
+
+/** Drops cache entries for files the scanner no longer sees, including blacklisted files. */
+void pruneCapabilityCache(CapabilityCache& cache, const juce::StringArray& presentPaths)
+{
+    for (auto it = cache.begin(); it != cache.end();) {
+        if (presentPaths.contains(it->first))
+            ++it;
+        else
+            it = cache.erase(it);
+    }
+}
+
+} // namespace scan_detail
+
+//==============================================================================
 class PluginHostManager::ScannerThread final : public juce::Thread {
 public:
     ScannerThread(PluginHostManager& ownerManager,
@@ -140,9 +188,10 @@ public:
                 break;
 
             const juce::File file(path);
-            presentPaths.add(file.getFullPathName());
 
-            if (blacklist.contains(file))
+            // The blacklist is checked before the file counts as present, so its stale cache entry
+            // is pruned instead of being kept alive by presentPaths.
+            if (! scan_detail::admitScannedFile(file, blacklist, presentPaths))
                 continue;
 
             // An unchanged bundle whose descriptions are already in the working list skips both stages.
@@ -154,6 +203,9 @@ public:
 
             const auto result = worker.scanFile(file);
             if (result.ok) {
+                // Replace the descriptions of an earlier scan of this file.
+                scan_detail::removeDescriptionsForFile(workingList, file);
+
                 for (const auto& description : result.descriptions)
                     workingList.addType(description);
 
@@ -186,12 +238,7 @@ public:
 
         if (!threadShouldExit()) {
             // Plugins whose files are gone leave the capability cache with them.
-            for (auto it = capabilityCache.begin(); it != capabilityCache.end();) {
-                if (presentPaths.contains(it->first))
-                    ++it;
-                else
-                    it = capabilityCache.erase(it);
-            }
+            scan_detail::pruneCapabilityCache(capabilityCache, presentPaths);
 
             CapabilityExporter::saveCache(capabilityCacheFile, capabilityCache);
 
@@ -962,6 +1009,45 @@ void setPresetError(juce::String* error, const juce::String& message)
         *error = message;
 }
 
+/** Stops an external plugin instance rendering while its state is replaced. */
+class ScopedProcessingSuspend
+{
+public:
+    explicit ScopedProcessingSuspend(juce::AudioProcessor& processorToSuspend)
+        : processor(processorToSuspend)
+    {
+        processor.suspendProcessing(true);
+    }
+
+    ~ScopedProcessingSuspend()
+    {
+        processor.suspendProcessing(false);
+    }
+
+    ScopedProcessingSuspend(const ScopedProcessingSuspend&) = delete;
+    ScopedProcessingSuspend& operator=(const ScopedProcessingSuspend&) = delete;
+
+private:
+    juce::AudioProcessor& processor;
+};
+
+/** The synchronous half of te::ExternalPlugin::refreshParameterValues(), which is private in the
+    pinned engine: pull every parameter value back from the instance so plugin.listParams sees the
+    new values before the next async update. With skipSingleCurvePoints set, a parameter whose one
+    automation point would be moved through the edit UndoManager is left to the async update that
+    updateHostDisplay starts: that write must not run inside UndoableAction::perform or undo(). */
+void refreshExternalParameterValues(te::ExternalPlugin& external, bool skipSingleCurvePoints)
+{
+    for (auto* parameter : external.getAutomatableParameters())
+    {
+        if (skipSingleCurvePoints && parameter->getCurve().getNumPoints() == 1)
+            continue;
+
+        if (auto* externalParameter = dynamic_cast<te::ExternalAutomatableParameter*>(parameter))
+            externalParameter->valueChangedByPlugin();
+    }
+}
+
 // Walks one folder for files matching pattern. The category is the first subfolder below root.
 void appendPresetFiles(std::vector<PresetEntry>& out,
                        const juce::File& root,
@@ -1214,9 +1300,12 @@ public:
     ExternalPresetStateAction(te::Edit& editToChange,
                               te::EditItemID pluginToChange,
                               juce::MemoryBlock stateBefore,
-                              juce::MemoryBlock stateAfter)
+                              juce::MemoryBlock stateAfter,
+                              int programBeforeIn,
+                              int programAfterIn)
         : edit(&editToChange), pluginId(pluginToChange),
-          before(std::move(stateBefore)), after(std::move(stateAfter))
+          before(std::move(stateBefore)), after(std::move(stateAfter)),
+          programBefore(programBeforeIn), programAfter(programAfterIn)
     {
     }
 
@@ -1228,10 +1317,10 @@ public:
             return true;
         }
 
-        return applyState(after);
+        return applyState(after, programAfter);
     }
 
-    bool undo() override      { return applyState(before); }
+    bool undo() override      { return applyState(before, programBefore); }
 
     int getSizeInUnits() override
     {
@@ -1239,7 +1328,7 @@ public:
     }
 
 private:
-    bool applyState(const juce::MemoryBlock& state)
+    bool applyState(const juce::MemoryBlock& state, int program)
     {
         auto plugin = te::findPluginForID(*edit, pluginId);
         auto* external = dynamic_cast<te::ExternalPlugin*>(plugin.get());
@@ -1247,15 +1336,25 @@ private:
         if (external == nullptr)
             return false;
 
-        if (state.isEmpty())
-            return true;
-
         auto* instance = external->getAudioPluginInstance();
 
         if (instance == nullptr)
             return false;
 
-        instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+        if (! state.isEmpty())
+        {
+            const ScopedProcessingSuspend suspend(*instance);
+            instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+        }
+
+        // The state chunk does not always carry the program index, so restore it by hand.
+        if (program >= 0)
+            external->setCurrentProgram(program, false);
+
+        // Pull the restored values into the parameter cache now; the one exception is a parameter
+        // with a single automation point, whose refresh must not write through the UndoManager here.
+        refreshExternalParameterValues(*external, true);
+
         instance->updateHostDisplay(juce::AudioProcessorListener::ChangeDetails()
                                         .withProgramChanged(true)
                                         .withParameterInfoChanged(true));
@@ -1266,6 +1365,8 @@ private:
     te::EditItemID pluginId;
     juce::MemoryBlock before;
     juce::MemoryBlock after;
+    int programBefore = -1;
+    int programAfter = -1;
     bool recorded = false;
 };
 
@@ -1328,6 +1429,7 @@ bool loadExternalPreset(te::ExternalPlugin& external, const PresetEntry& entry, 
 
     juce::MemoryBlock before;
     instance->getStateInformation(before);
+    const int programBefore = instance->getNumPrograms() > 0 ? instance->getCurrentProgram() : -1;
 
     bool applied = false;
 
@@ -1341,6 +1443,7 @@ bool loadExternalPreset(te::ExternalPlugin& external, const PresetEntry& entry, 
             return false;
         }
 
+        const ScopedProcessingSuspend suspend(*instance);
         instance->setCurrentProgram(index);
         applied = true;
     }
@@ -1354,13 +1457,19 @@ bool loadExternalPreset(te::ExternalPlugin& external, const PresetEntry& entry, 
         else if (! juce::File(path).loadFileAsData(presetData))
             setPresetError(error, "The preset file could not be read.");
         else
+        {
+            const ScopedProcessingSuspend suspend(*instance);
             applied = vst3->setPreset(presetData);
+        }
     }
 
     if (! applied)
     {
         if (before.getSize() > 0)
+        {
+            const ScopedProcessingSuspend suspend(*instance);
             instance->setStateInformation(before.getData(), static_cast<int>(before.getSize()));
+        }
 
         if (error != nullptr && error->isEmpty())
             *error = "The plugin rejected the preset.";
@@ -1368,17 +1477,25 @@ bool loadExternalPreset(te::ExternalPlugin& external, const PresetEntry& entry, 
         return false;
     }
 
+    // The plugin may not notify a parameter change for a state load, so pull the values now:
+    // plugin.listParams has to show them before this call returns.
+    refreshExternalParameterValues(external, false);
+
+    const int programAfter = instance->getNumPrograms() > 0 ? instance->getCurrentProgram() : -1;
+
     juce::MemoryBlock after;
     instance->getStateInformation(after);
     instance->updateHostDisplay(juce::AudioProcessorListener::ChangeDetails()
                                     .withProgramChanged(true)
                                     .withParameterInfoChanged(true));
 
-    // The action records the instance state; the flush then records the state property and
-    // programNum through the edit UndoManager, so undo and redo keep the tree and the instance in step.
+    // The action records the instance state and program index; the flush then records the state
+    // property and programNum through the edit UndoManager, so undo and redo keep the tree and the
+    // instance in step.
     undo::beginTransaction(external.edit, "Load Preset " + entry.name);
     external.edit.getUndoManager().perform(new ExternalPresetStateAction(external.edit, external.itemID,
-                                                                         std::move(before), std::move(after)));
+                                                                         std::move(before), std::move(after),
+                                                                         programBefore, programAfter));
     external.flushPluginStateToValueTree();
     return true;
 }

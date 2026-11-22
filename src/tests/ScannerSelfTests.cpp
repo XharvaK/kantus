@@ -1,6 +1,18 @@
 #include "tests/ScannerSelfTests.h"
 
+#include "engine/CapabilityExporter.h"
 #include "engine/PluginScanWorker.h"
+
+namespace kantus::scan_detail {
+
+// Defined in PluginHostManager.cpp so the scanner loop can be covered without a real VST3 scan.
+bool admitScannedFile(const juce::File& file,
+                      const PluginScanWorker::Blacklist& blacklist,
+                      juce::StringArray& presentPaths);
+void removeDescriptionsForFile(juce::KnownPluginList& list, const juce::File& file);
+void pruneCapabilityCache(CapabilityCache& cache, const juce::StringArray& presentPaths);
+
+} // namespace kantus::scan_detail
 
 namespace kantus::tests {
 
@@ -197,6 +209,88 @@ void testResultFileIsPerPlugin(const CheckFn& check, const juce::File& testDir)
               && fileOne.getFileName().endsWithIgnoreCase(".xml"));
 }
 
+//==============================================================================
+// Audit 32 card 6.3: a blacklisted file never reaches the capability cache, and a rescan
+// replaces a file's earlier descriptions instead of leaving them beside the new ones.
+
+void testAudit32BlacklistedFileLeavesCapabilityCache(const CheckFn& check, const juce::File& testDir)
+{
+    const juce::File good = testDir.getChildFile("Good.vst3");
+    const juce::File crashed = testDir.getChildFile("Crashed.vst3");
+    good.replaceWithText("plugin");
+    crashed.replaceWithText("plugin");
+
+    PluginScanWorker::Blacklist blacklist;
+    blacklist.add(crashed);
+
+    CapabilityCache cache;
+    cache[good.getFullPathName()] = CapabilityCacheEntry();
+    cache[crashed.getFullPathName()] = CapabilityCacheEntry();
+
+    juce::StringArray presentPaths;
+    const bool goodAdmitted = scan_detail::admitScannedFile(good, blacklist, presentPaths);
+    const bool crashedAdmitted = scan_detail::admitScannedFile(crashed, blacklist, presentPaths);
+
+    scan_detail::pruneCapabilityCache(cache, presentPaths);
+
+    const bool goodKept = cache.find(good.getFullPathName()) != cache.end();
+    const bool crashedDropped = cache.find(crashed.getFullPathName()) == cache.end();
+
+    check("Audit32 6.3 a blacklisted file is dropped from the capability cache",
+          goodAdmitted
+              && ! crashedAdmitted
+              && presentPaths.size() == 1
+              && presentPaths.contains(good.getFullPathName())
+              && goodKept
+              && crashedDropped);
+}
+
+void testAudit32RescanReplacesOldDescriptions(const CheckFn& check, const juce::File& testDir)
+{
+    const juce::File rescanned = testDir.getChildFile("Rescanned.vst3");
+    const juce::File other = testDir.getChildFile("Other.vst3");
+
+    juce::PluginDescription oldDescription;
+    oldDescription.name = "Old Name";
+    oldDescription.pluginFormatName = "VST3";
+    oldDescription.fileOrIdentifier = rescanned.getFullPathName();
+    oldDescription.uniqueId = 100;
+
+    juce::PluginDescription otherDescription;
+    otherDescription.name = "Other";
+    otherDescription.pluginFormatName = "VST3";
+    otherDescription.fileOrIdentifier = other.getFullPathName();
+    otherDescription.uniqueId = 300;
+
+    juce::KnownPluginList list;
+    list.addType(oldDescription);
+    list.addType(otherDescription);
+
+    scan_detail::removeDescriptionsForFile(list, rescanned);
+
+    const bool oldRemoved = list.getNumTypes() == 1
+                            && list.getTypeForFile(rescanned.getFullPathName()) == nullptr
+                            && list.getTypeForFile(other.getFullPathName()) != nullptr;
+
+    juce::PluginDescription newDescription;
+    newDescription.name = "New Name";
+    newDescription.pluginFormatName = "VST3";
+    newDescription.fileOrIdentifier = rescanned.getFullPathName();
+    newDescription.uniqueId = 200;
+    list.addType(newDescription);
+
+    juce::StringArray names;
+
+    for (const auto& description : list.getTypes())
+        names.add(description.name);
+
+    check("Audit32 6.3 a rescan replaces the file's old descriptions",
+          oldRemoved
+              && list.getNumTypes() == 2
+              && ! names.contains("Old Name")
+              && names.contains("New Name"));
+}
+
 } // namespace
 
 void runScannerSelfTests(const CheckFn& check)
@@ -211,6 +305,8 @@ void runScannerSelfTests(const CheckFn& check)
     testCancelReleasesWorkerLock(check);
     testBlacklistRoundTrip(check, testDir);
     testResultFileIsPerPlugin(check, testDir);
+    testAudit32BlacklistedFileLeavesCapabilityCache(check, testDir);
+    testAudit32RescanReplacesOldDescriptions(check, testDir);
 
     testDir.deleteRecursively();
 }
