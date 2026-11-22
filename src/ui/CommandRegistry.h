@@ -21,6 +21,7 @@ struct CommandSpec {
     std::function<bool()> isEnabled; // Null means always enabled.
     std::function<bool()> isChecked; // Null means not a checkable command.
     std::function<void()> execute;   // Null means a named placeholder that cannot run yet.
+    std::function<juce::String()> dynamicLabel; // Optional label computed when a menu opens.
 };
 
 /** Thin command registry with stable ids, unique shortcuts and headless invocation. */
@@ -36,6 +37,11 @@ public:
               std::function<void()> execute,
               std::function<bool()> isEnabled = {},
               std::function<bool()> isChecked = {});
+
+    /** Binds a label computed at display time, such as "Undo Edit Tempo". Returns false for an unknown id. */
+    bool bindLabel(const juce::String& id, std::function<juce::String()> label);
+    /** The dynamic label when one is bound and not empty, otherwise the static label. */
+    juce::String displayLabel(const juce::String& id) const;
 
     const CommandSpec* find(const juce::String& id) const;
     const std::vector<CommandSpec>& all() const noexcept { return commandList; }
@@ -56,6 +62,7 @@ public:
                         bool allowSingleKeyShortcuts,
                         const std::function<bool(const CommandSpec&)>& filter = {}) const;
 
+    /** Every binding of a command, joined with " or ", for example "Ctrl+Shift+Z or Ctrl+Y". */
     juce::String shortcutText(const juce::String& id) const;
 
     static juce::String keyPressToText(const juce::KeyPress& key);

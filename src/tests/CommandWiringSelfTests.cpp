@@ -87,6 +87,10 @@ void runCommandWiringSelfTests(AudioSession& session,
         { "kantus.view.toggleMixer", "View", 'X', 0 },
         { "kantus.view.togglePianoRoll", "View", 'E', 0 },
         { "kantus.view.automation", "View", 'A', 0 },
+        { "kantus.transport.typePosition", "Record", '/', 0 },
+        { "kantus.view.fullScreen", "View", juce::KeyPress::F11Key, 0 },
+        { "kantus.view.screenset1", "View", '1', 0 },
+        { "kantus.view.screenset9", "View", '9', 0 },
         { "kantus.window.mixerPopOut", "Window", '2', ctrl },
         { "kantus.window.pianoRollPopOut", "Window", '4', ctrl },
         { "kantus.window.audioMidiSettings", "Window", ',', ctrl }
@@ -289,7 +293,7 @@ void runCommandWiringSelfTests(AudioSession& session,
     const bool stemsRan = registry.invoke("kantus.mix.separateStems");
     const bool stemsRequested = view.hasDialogRequest("stemSeparation");
 
-    check("Wiring: Open Project and Export WAV request their file dialogs",
+    check("Wiring: Open Project and Bounce request their file dialogs",
           openRan && openRequested && exportRan && exportRequested);
     check("Wiring: Export MIDI requests its file dialog", midiExportRan && midiExportRequested);
     check("Wiring: Gain Staging requests its window",

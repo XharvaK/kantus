@@ -414,6 +414,38 @@ target_sources(Kantus
         src/tests/UxAuditDialogsSelfTests.cpp
         src/tests/UxAuditPluginsSelfTests.h
         src/tests/UxAuditPluginsSelfTests.cpp
+        src/ui/UiSettingsFile.h
+        src/ui/UiSettingsFile.cpp
+        src/ui/AppearanceSettings.h
+        src/ui/AppearanceSettings.cpp
+        src/ui/RecentProjects.h
+        src/ui/RecentProjects.cpp
+        src/ui/WindowChrome.h
+        src/ui/WindowChrome.cpp
+        src/tests/UxAuditModulesSelfTests.h
+        src/tests/UxAuditModulesSelfTests.cpp
+        src/tests/UxAuditShellSelfTests.h
+        src/tests/UxAuditShellSelfTests.cpp
+        src/tests/UxAuditAutomationLaneSelfTests.h
+        src/tests/UxAuditAutomationLaneSelfTests.cpp
+        src/tests/UxAuditAppearanceSelfTests.h
+        src/tests/UxAuditAppearanceSelfTests.cpp
+        src/tests/UxAuditSafetySelfTests.h
+        src/tests/UxAuditSafetySelfTests.cpp
+        src/tests/UxAuditLabelsArrangeSelfTests.h
+        src/tests/UxAuditLabelsArrangeSelfTests.cpp
+        src/tests/UxAuditLabelsMainSelfTests.h
+        src/tests/UxAuditLabelsMainSelfTests.cpp
+        src/tests/UxAuditLabelsMixerSelfTests.h
+        src/tests/UxAuditLabelsMixerSelfTests.cpp
+        src/tests/UxAuditParityPianoSelfTests.h
+        src/tests/UxAuditParityPianoSelfTests.cpp
+        src/tests/UxAuditParityListSelfTests.h
+        src/tests/UxAuditParityListSelfTests.cpp
+        src/tests/UxAuditParityArrangeSelfTests.h
+        src/tests/UxAuditParityArrangeSelfTests.cpp
+        src/tests/UxAuditParityMainSelfTests.h
+        src/tests/UxAuditParityMainSelfTests.cpp
 )
 
 target_include_directories(Kantus

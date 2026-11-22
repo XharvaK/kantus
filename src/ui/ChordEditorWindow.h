@@ -21,6 +21,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     /** Adds a chord through the same path the Add button uses. */
     bool addChord(const juce::String& name, double startBeat, double lengthBeats);
@@ -33,6 +34,7 @@ public:
     bool selectChordRowForTest(int row);
 
 private:
+    void applyThemeColours();
     int getNumRows() override;
     void paintListBoxItem(int row, juce::Graphics& g, int width, int height,
                           bool rowIsSelected) override;

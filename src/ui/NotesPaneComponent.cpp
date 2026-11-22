@@ -36,36 +36,43 @@ juce::uint32 statusColour(const norma::kantus::ThemeColors& theme, const Comment
     return theme.status_working;
 }
 
+/** Default confirmation: an async dialog. onConfirm runs only when the user chooses the confirm button. */
+void showConfirmation(const juce::String& title,
+                      const juce::String& message,
+                      const juce::String& confirmText,
+                      std::function<void()> onConfirm)
+{
+    const auto options = juce::MessageBoxOptions()
+        .withIconType(juce::MessageBoxIconType::QuestionIcon)
+        .withTitle(title)
+        .withMessage(message)
+        .withButton(confirmText, 1)
+        .withButton("Cancel", 0);
+
+    juce::AlertWindow::showAsync(options, [onConfirm = std::move(onConfirm)](int result) {
+        if (result == 1 && onConfirm)
+            onConfirm();
+    });
+}
+
 } // namespace
 
 NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lookAndFeel)
     : edit(&editToUse),
       laf(lookAndFeel)
 {
-    const auto& theme = laf.theme();
-
     titleLabel.setText("NOTES", juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::meta));
-    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     addAndMakeVisible(titleLabel);
 
     countLabel.setFont(laf.makeFont(norma::core::text::meta));
-    countLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     countLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(countLabel);
 
-    auto setupFilter = [this, &theme](juce::TextButton& button, Filter target) {
+    auto setupFilter = [this](juce::TextButton& button, Filter target) {
         button.setClickingTogglesState(true);
         button.setRadioGroupId(7310);
         button.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
-        button.setColour(juce::TextButton::buttonColourId,
-                         NormaLookAndFeel::colour(theme.surface_raised));
-        button.setColour(juce::TextButton::buttonOnColourId,
-                         NormaLookAndFeel::colour(theme.accent_fill));
-        button.setColour(juce::TextButton::textColourOffId,
-                         NormaLookAndFeel::colour(theme.text_secondary));
-        button.setColour(juce::TextButton::textColourOnId,
-                         NormaLookAndFeel::colour(theme.accent_onFill));
         button.onClick = [this, target] { setFilter(target); };
         addAndMakeVisible(button);
     };
@@ -81,9 +88,6 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     listBox.setOutlineThickness(0);
     addAndMakeVisible(listBox);
 
-    styleButton(replyButton, false);
-    styleButton(resolveButton, false);
-    styleButton(deleteButton, false);
     replyButton.setTooltip("Reply to the selected note with the text in the box below");
     resolveButton.setTooltip("Resolve or reopen the selected note");
     deleteButton.setTooltip("Delete the selected note");
@@ -107,6 +111,57 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     composer.setMultiLine(true, true);
     composer.setReturnKeyStartsNewLine(true);
     composer.setFont(laf.makeFont(norma::core::text::body));
+    composer.onTextChange = [this] { updateButtonStates(); };
+    addAndMakeVisible(composer);
+
+    composer.addKeyListener(this);
+
+    addButton.setEnabled(false);
+    addButton.setTooltip("Add a note with the text in the box.");
+    addButton.onClick = [this] { submitComposer(); };
+    addAndMakeVisible(addButton);
+
+    confirmAction = showConfirmation;
+
+    applyThemeColours();
+    updateButtonStates();
+    refresh();
+}
+
+NotesPaneComponent::~NotesPaneComponent()
+{
+    composer.removeKeyListener(this);
+}
+
+void NotesPaneComponent::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void NotesPaneComponent::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    countLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+
+    for (auto* button : { &openButton, &resolvedButton, &allButton }) {
+        button->setColour(juce::TextButton::buttonColourId,
+                          NormaLookAndFeel::colour(theme.surface_raised));
+        button->setColour(juce::TextButton::buttonOnColourId,
+                          NormaLookAndFeel::colour(theme.accent_fill));
+        button->setColour(juce::TextButton::textColourOffId,
+                          NormaLookAndFeel::colour(theme.text_secondary));
+        button->setColour(juce::TextButton::textColourOnId,
+                          NormaLookAndFeel::colour(theme.accent_onFill));
+    }
+
+    styleButton(replyButton, false);
+    styleButton(resolveButton, false);
+    styleButton(deleteButton, false);
+    styleButton(addButton, true);
+
     composer.setColour(juce::TextEditor::backgroundColourId,
                        NormaLookAndFeel::colour(theme.surface_sunken));
     composer.setColour(juce::TextEditor::textColourId,
@@ -118,24 +173,6 @@ NotesPaneComponent::NotesPaneComponent(te::Edit& editToUse, NormaLookAndFeel& lo
     composer.setColour(juce::TextEditor::highlightColourId,
                        NormaLookAndFeel::colour(theme.accent_fill));
     composer.setTextToShowWhenEmpty("Add a note", NormaLookAndFeel::colour(theme.text_tertiary));
-    composer.onTextChange = [this] { updateButtonStates(); };
-    addAndMakeVisible(composer);
-
-    composer.addKeyListener(this);
-
-    styleButton(addButton, true);
-    addButton.setEnabled(false);
-    addButton.setTooltip("Add a note with the text in the box (Ctrl+Enter)");
-    addButton.onClick = [this] { submitComposer(); };
-    addAndMakeVisible(addButton);
-
-    updateButtonStates();
-    refresh();
-}
-
-NotesPaneComponent::~NotesPaneComponent()
-{
-    composer.removeKeyListener(this);
 }
 
 void NotesPaneComponent::setEdit(te::Edit& newEdit)
@@ -404,6 +441,24 @@ bool NotesPaneComponent::deleteSelected()
         return false;
 
     const auto id = comment->id;
+    juce::Component::SafePointer<NotesPaneComponent> safeThis(this);
+
+    // CommentStore has no undo, so the note is removed only after the user confirms.
+    confirmAction("Delete note",
+                  "Delete this note? This cannot be undone.",
+                  "Delete",
+                  [safeThis, id] {
+                      if (safeThis != nullptr)
+                          safeThis->removeComment(id);
+                  });
+
+    return true;
+}
+
+bool NotesPaneComponent::removeComment(const juce::String& id)
+{
+    if (edit == nullptr)
+        return false;
 
     CommentStore store(*edit, getCommentsFile());
 

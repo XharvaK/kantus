@@ -18,6 +18,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     void setRangeSelection(bool useCycle);
     /** Selects Custom range and fills the beat fields, then validates them. */
@@ -28,6 +29,7 @@ public:
     bool isRangeErrorShown() const noexcept { return rangeErrorLabel.isVisible(); }
 
 private:
+    void applyThemeColours();
     bool customRangeIsValid() const;
 
     NormaLookAndFeel& laf;

@@ -183,11 +183,14 @@ if ($Baseline -ne "") {
 
 $byCheck = @($checkTotals.Values | Sort-Object Check)
 $byView = @($viewTotals.Values | Sort-Object View)
+# Windows PowerShell 5.1 rejects a $(if ...) subexpression inside an ordered hashtable literal.
+$viewsText = "all"
+if ($Views.Count -gt 0) { $viewsText = $Views -join "," }
 $summary = [ordered]@{
     generated = (Get-Date).ToString("s")
     sizes = $Sizes
     appearances = $Appearances
-    views = $(if ($Views.Count -eq 0) { "all" } else { $Views -join "," })
+    views = $viewsText
     fails = $totalFails
     warns = $totalWarns
     checked = $totalChecked

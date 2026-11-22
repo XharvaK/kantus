@@ -152,12 +152,7 @@ void KantusKnob::showValuePopup()
     valuePopup = label;
     label->setInterceptsMouseClicks(false, false);
     label->setJustificationType(juce::Justification::centred);
-    label->setColour(juce::Label::backgroundColourId,
-                     NormaLookAndFeel::colour(laf.theme().surface_overlay));
-    label->setColour(juce::Label::textColourId,
-                     NormaLookAndFeel::colour(laf.theme().text_primary));
-    label->setColour(juce::Label::outlineColourId,
-                     NormaLookAndFeel::colour(laf.theme().line_edge));
+    applyValuePopupColours(*label);
     label->setFont(laf.makeFont(norma::core::text::meta, true));
     label->setBorderSize(juce::BorderSize<int>(px(norma::core::space::s2),
                                                px(norma::core::space::s4),
@@ -165,6 +160,24 @@ void KantusKnob::showValuePopup()
                                                px(norma::core::space::s4)));
     parent->addAndMakeVisible(*label);
     updateValuePopup();
+}
+
+void KantusKnob::applyValuePopupColours(juce::Label& label) const
+{
+    label.setColour(juce::Label::backgroundColourId,
+                    NormaLookAndFeel::colour(laf.theme().surface_overlay));
+    label.setColour(juce::Label::textColourId,
+                    NormaLookAndFeel::colour(laf.theme().text_primary));
+    label.setColour(juce::Label::outlineColourId,
+                    NormaLookAndFeel::colour(laf.theme().line_edge));
+}
+
+void KantusKnob::lookAndFeelChanged()
+{
+    if (auto* label = valuePopup.getComponent())
+        applyValuePopupColours(*label);
+
+    repaint();
 }
 
 void KantusKnob::updateValuePopup()

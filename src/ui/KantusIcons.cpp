@@ -679,8 +679,34 @@ void VectorIconButton::setActiveColors(std::uint32_t bgToken, std::uint32_t fgTo
 {
     activeBgToken = bgToken;
     activeFgToken = fgToken;
+    activeBgSource = nullptr;
+    activeFgSource = nullptr;
     hasCustomActiveColors = true;
     repaint();
+}
+
+void VectorIconButton::setActiveColorSources(ColourSource backgroundSource, ColourSource foregroundSource)
+{
+    activeBgSource = std::move(backgroundSource);
+    activeFgSource = std::move(foregroundSource);
+    hasCustomActiveColors = true;
+    repaint();
+}
+
+std::uint32_t VectorIconButton::activeBackground(const norma::kantus::ThemeColors& theme) const
+{
+    if (activeBgSource)
+        return activeBgSource(laf);
+
+    return hasCustomActiveColors ? activeBgToken : theme.accent_fill;
+}
+
+std::uint32_t VectorIconButton::activeForeground(const norma::kantus::ThemeColors& theme) const
+{
+    if (activeFgSource)
+        return activeFgSource(laf);
+
+    return hasCustomActiveColors ? activeFgToken : theme.accent_onFill;
 }
 
 void VectorIconButton::setStrokeOnly(bool shouldStrokeOnly)
@@ -716,9 +742,7 @@ void VectorIconButton::paintButton(juce::Graphics& g,
 
     const auto shape = makeSegmentedPath(bounds, norma::core::radius::sm, segmentPos);
 
-    const std::uint32_t bgToken = toggled
-                                      ? (hasCustomActiveColors ? activeBgToken : t.accent_fill)
-                                      : t.surface_raised;
+    const std::uint32_t bgToken = toggled ? activeBackground(t) : t.surface_raised;
     juce::ColourGradient fill(NormaLookAndFeel::colour(bgToken).brighter(0.06f),
                               bounds.getX(), bounds.getY(),
                               NormaLookAndFeel::colour(bgToken).darker(0.10f),
@@ -750,7 +774,7 @@ void VectorIconButton::paintButton(juce::Graphics& g,
     const std::uint32_t fgToken = !enabled
                                       ? t.text_disabled
                                       : (toggled
-                                             ? (hasCustomActiveColors ? activeFgToken : t.accent_onFill)
+                                             ? activeForeground(t)
                                              : ((shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown)
                                                     ? t.text_primary
                                                     : t.text_secondary));

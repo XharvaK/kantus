@@ -77,13 +77,14 @@ class BuiltInPluginDialogWindow final : public juce::DialogWindow,
 public:
     BuiltInPluginDialogWindow(te::Plugin& plugin,
                               const juce::String& title,
-                              juce::Colour background,
+                              NormaLookAndFeel& lookAndFeel,
                               std::function<void()> onCloseCallback,
                               juce::KeyListener* globalKeyListener)
-        : juce::DialogWindow(title, background, true, true),
+        : juce::DialogWindow(title, NormaLookAndFeel::colour(lookAndFeel.theme().surface_chrome), true, true),
           pluginRef(&plugin),
           attachedKeyListener(globalKeyListener),
-          onClose(std::move(onCloseCallback))
+          onClose(std::move(onCloseCallback)),
+          laf(lookAndFeel)
     {
         if (attachedKeyListener != nullptr)
             addKeyListener(attachedKeyListener);
@@ -97,6 +98,16 @@ public:
         detachListeners();
         clearContentComponent();
         setLookAndFeel(nullptr);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        // Destruction and construction both pass through here; only a window using this look is refreshed.
+        if (&getLookAndFeel() != &laf)
+            return;
+
+        setBackgroundColour(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+        applyKantusWindowChrome(*this, laf);
     }
 
     void closeButtonPressed() override
@@ -158,6 +169,7 @@ private:
     te::SafeSelectable<te::Plugin> pluginRef;
     juce::KeyListener* attachedKeyListener = nullptr;
     std::function<void()> onClose;
+    NormaLookAndFeel& laf;
     bool listening = false;
     bool closeRequested = false;
 
@@ -261,6 +273,13 @@ ChannelEqEditorView::~ChannelEqEditorView()
 {
     stopTimer();
     setLookAndFeel(nullptr);
+}
+
+void ChannelEqEditorView::lookAndFeelChanged()
+{
+    // The pill and band button colours are set while syncing the controls from the plugin.
+    syncControlsFromSelectedBand();
+    repaint();
 }
 
 void ChannelEqEditorView::selectBand(int bandIndex)
@@ -1003,6 +1022,13 @@ void ChannelDynamicsEditorView::syncFromPlugin()
     repaint();
 }
 
+void ChannelDynamicsEditorView::lookAndFeelChanged()
+{
+    // The pill colours are set while syncing the controls from the plugin.
+    syncFromPlugin();
+    repaint();
+}
+
 void ChannelDynamicsEditorView::resized()
 {
     const int pad12 = px(norma::core::space::s12);
@@ -1333,6 +1359,13 @@ void UtilityTunerEditorView::syncFromPlugin()
     repaint();
 }
 
+void UtilityTunerEditorView::lookAndFeelChanged()
+{
+    // The pill colours are set while syncing the controls from the plugin.
+    syncFromPlugin();
+    repaint();
+}
+
 void UtilityTunerEditorView::resized()
 {
     const int pad12 = px(norma::core::space::s12);
@@ -1567,15 +1600,9 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
     : delayPlugin(&pluginIn),
       laf(lafIn)
 {
-    const auto& theme = laf.theme();
-
     syncButton.setClickingTogglesState(true);
     syncButton.setToggleState(static_cast<bool>(pluginIn.state.getProperty(kDelaySyncProperty, false)),
                               juce::dontSendNotification);
-    syncButton.setColour(juce::ToggleButton::textColourId,
-                         NormaLookAndFeel::colour(theme.text_primary));
-    syncButton.setColour(juce::ToggleButton::tickColourId,
-                         NormaLookAndFeel::colour(theme.accent_fill));
     syncButton.setTooltip("Lock the delay time to the project tempo.");
     syncButton.onClick = [this] { setSyncEnabled(syncButton.getToggleState()); };
     addAndMakeVisible(syncButton);
@@ -1609,14 +1636,31 @@ DelaySyncBar::DelaySyncBar(te::DelayPlugin& pluginIn, NormaLookAndFeel& lafIn)
     addAndMakeVisible(divisionBox);
 
     readout.setFont(laf.makeFont(norma::core::text::meta));
-    readout.setColour(juce::Label::textColourId,
-                      NormaLookAndFeel::colour(theme.text_tertiary));
     readout.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(readout);
 
     lastDivision = divisionBox.getText();
+    applyThemeColours();
     refreshReadout();
     startTimerHz(4);
+}
+
+void DelaySyncBar::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void DelaySyncBar::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    syncButton.setColour(juce::ToggleButton::textColourId,
+                         NormaLookAndFeel::colour(theme.text_primary));
+    syncButton.setColour(juce::ToggleButton::tickColourId,
+                         NormaLookAndFeel::colour(theme.accent_fill));
+    readout.setColour(juce::Label::textColourId,
+                      NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
 void DelaySyncBar::paint(juce::Graphics& g)
@@ -1818,10 +1862,8 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
 {
     setSize(540, 560);
 
-    const auto& theme = laf.theme();
     titleLabel.setText(plugin.getName(), juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
-    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     addAndMakeVisible(titleLabel);
 
@@ -1855,16 +1897,11 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         row->name.setText(name, juce::dontSendNotification);
         row->name.setTooltip(rowTooltip.trimEnd());
         row->name.setFont(laf.makeFont(norma::core::text::body));
-        row->name.setColour(juce::Label::textColourId,
-                            NormaLookAndFeel::colour(parameter->hasAutomationPoints()
-                                                         ? theme.text_secondary
-                                                         : theme.text_primary));
         row->name.setJustificationType(juce::Justification::centredLeft);
         content.addAndMakeVisible(row->name);
 
         row->value.setText(parameter->getCurrentValueAsString(), juce::dontSendNotification);
         row->value.setFont(laf.makeFont(norma::core::text::meta));
-        row->value.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
         row->value.setJustificationType(juce::Justification::centredRight);
         content.addAndMakeVisible(row->value);
 
@@ -1873,8 +1910,6 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         row->slider.setTooltip(rowTooltip.trimEnd());
         if (defaultValue)
             row->slider.setDoubleClickReturnValue(true, parameter->valueRange.convertTo0to1(*defaultValue));
-        row->slider.setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(theme.accent_fill));
-        row->slider.setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(theme.surface_sunken));
         row->slider.onDragStart = [this, parameter] {
             if (auto* track = plugin.getOwnerTrack()) {
                 AutomationController automation(plugin.edit);
@@ -1926,12 +1961,36 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
 
     content.setSize(juce::jmax(10, getWidth() - 24),
                     static_cast<int>(rows.size()) * rowHeight + 8);
+    applyThemeColours();
     startTimerHz(15);
 }
 
 GenericPluginEditorView::~GenericPluginEditorView()
 {
     stopTimer();
+}
+
+void GenericPluginEditorView::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void GenericPluginEditorView::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+
+    for (auto& row : rows) {
+        const bool automated = row->parameter != nullptr && row->parameter->hasAutomationPoints();
+
+        row->name.setColour(juce::Label::textColourId,
+                            NormaLookAndFeel::colour(automated ? theme.text_secondary : theme.text_primary));
+        row->value.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+        row->slider.setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(theme.accent_fill));
+        row->slider.setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(theme.surface_sunken));
+    }
 }
 
 void GenericPluginEditorView::resized()
@@ -2020,7 +2079,7 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     auto window = std::make_unique<BuiltInPluginDialogWindow>(
         plugin,
         title,
-        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        laf,
         std::move(onClose),
         globalKeyListener);
 

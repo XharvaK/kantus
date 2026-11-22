@@ -38,14 +38,11 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
 
     title.setText("Bounce", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(title);
 
     auto setupLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::label));
-        label.setColour(juce::Label::textColourId,
-                        NormaLookAndFeel::colour(laf.theme().text_secondary));
         addAndMakeVisible(label);
     };
 
@@ -137,14 +134,13 @@ BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
 
     rangeErrorLabel.setText(kRangeError, juce::dontSendNotification);
     rangeErrorLabel.setFont(laf.makeFont(norma::core::text::meta));
-    rangeErrorLabel.setColour(juce::Label::textColourId,
-                              NormaLookAndFeel::colour(laf.theme().status_failed));
     rangeErrorLabel.setVisible(false);
     addChildComponent(rangeErrorLabel);
 
     stems.setTooltip("Write one file per track, before master plugins");
     addAndMakeVisible(stems);
 
+    applyThemeColours();
     updateControlStates();
 
     bounce.onClick = [this] {
@@ -206,14 +202,31 @@ void BounceDialog::updateControlStates()
     rangeStart.setVisible(customRange);
     rangeEnd.setVisible(customRange);
     customRangeLabel.setVisible(customRange);
-    customRangeLabel.setColour(juce::Label::textColourId,
-                               NormaLookAndFeel::colour(laf.theme().text_secondary));
 
     // A Custom range with unreadable or reversed beats cannot bounce.
     const bool customValid = ! customRange || customRangeIsValid();
     rangeErrorLabel.setVisible(customRange && ! customValid);
     bounce.setEnabled(customValid);
     resized();
+}
+
+void BounceDialog::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void BounceDialog::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+
+    for (auto* label : { &formatLabel, &depthLabel, &rateLabel, &rangeLabel, &normalizeLabel,
+                         &bitrateLabel, &ditherLabel, &customRangeLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+
+    rangeErrorLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.status_failed));
 }
 
 ExportSettings BounceDialog::getSettings() const

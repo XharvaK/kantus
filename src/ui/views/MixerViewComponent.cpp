@@ -20,6 +20,11 @@ int getMixerStripWidth() noexcept
     return px(norma::core::space::s48 * 2.0f + norma::core::space::s32);
 }
 
+juce::String withShortcutHint(const juce::String& text, const juce::String& hint)
+{
+    return hint.isEmpty() ? text : text + " (" + hint + ")";
+}
+
 bool hasWaveInputAssigned(te::Edit& edit, const te::AudioTrack& track)
 {
     for (auto* instance : edit.getAllInputDevices()) {
@@ -92,14 +97,12 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(true, juce::dontSendNotification);
     dockMixerTabBtn.setWantsKeyboardFocus(true);
-    dockMixerTabBtn.setTooltip("Mixer Console (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     addChildComponent(dockMixerTabBtn);
 
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(false, juce::dontSendNotification);
     dockPianoRollTabBtn.setWantsKeyboardFocus(true);
-    dockPianoRollTabBtn.setTooltip("Piano Roll (E)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     dockPianoRollTabBtn.onClick = [this] {
         if (switchToPianoRollCallback)
@@ -121,12 +124,12 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     setupFilterBtn(filterBusesBtn, "Show Aux and Bus channels only", TrackFilter::buses);
 
     addAuxBusBtn.setWantsKeyboardFocus(true);
-    addAuxBusBtn.setTooltip("Create a new Aux Bus return track");
+    addAuxBusBtn.setTooltip("Add an aux channel strip that receives a new bus.");
     addAuxBusBtn.onClick = [this] { addAuxBusTrack(); };
     addAndMakeVisible(addAuxBusBtn);
 
     popOutBtn.setWantsKeyboardFocus(true);
-    popOutBtn.setTooltip("Open Mixer in its own window (Ctrl+2)");
+    refreshShortcutTooltips();
     popOutBtn.onClick = [this] {
         if (popOutCallback)
             popOutCallback();
@@ -141,6 +144,10 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     addAndMakeVisible(stripsViewport);
 
     masterStrip = std::make_unique<ChannelStripComponent>(*edit, pluginHost, projectController, laf, true);
+    masterStrip->onNotice = [this](const juce::String& message) {
+        if (onNotice)
+            onNotice(message);
+    };
     masterStrip->onOpenPluginEditor = [this](te::Plugin& plugin) {
         if (openPluginEditorCallback)
             openPluginEditorCallback(plugin);
@@ -245,6 +252,13 @@ void MixerViewComponent::setActiveFilter(TrackFilter filter)
     refreshTracks();
 }
 
+void MixerViewComponent::lookAndFeelChanged()
+{
+    updateDockTabStyles();
+    updateFilterButtonStates();
+    repaint();
+}
+
 void MixerViewComponent::updateDockTabStyles()
 {
     const auto& t = laf.theme();
@@ -311,7 +325,7 @@ void MixerViewComponent::addAuxBusTrack()
         return;
 
     const int nextBus = projectController.allocateNextAuxBusNumber();
-    auto* newBus = projectController.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
+    auto* newBus = projectController.addAuxBusTrack("Aux " + juce::String(nextBus + 1), nextBus);
     if (newBus == nullptr)
         return;
 
@@ -327,6 +341,35 @@ void MixerViewComponent::addAuxBusTrack()
         mixerStateChangedCallback(true);
 }
 
+void MixerViewComponent::setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider)
+{
+    shortcutTextProvider = std::move(provider);
+    refreshShortcutTooltips();
+}
+
+juce::String MixerViewComponent::shortcutHint(const juce::String& commandId) const
+{
+    return shortcutTextProvider ? shortcutTextProvider(commandId) : juce::String();
+}
+
+void MixerViewComponent::refreshShortcutTooltips()
+{
+    dockMixerTabBtn.setTooltip(withShortcutHint("Mixer", shortcutHint("kantus.view.toggleMixer")));
+    dockPianoRollTabBtn.setTooltip(withShortcutHint("Piano Roll", shortcutHint("kantus.view.togglePianoRoll")));
+    popOutBtn.setTooltip(withShortcutHint("Open Mixer in its own window", shortcutHint("kantus.window.mixerPopOut")));
+}
+
+juce::StringArray MixerViewComponent::getVisibleStringsForTests()
+{
+    juce::StringArray out;
+    for (auto* button : { &dockMixerTabBtn, &dockPianoRollTabBtn, &filterAllBtn, &filterAudioBtn,
+                                &filterMidiBtn, &filterBusesBtn, &addAuxBusBtn, &popOutBtn }) {
+        out.add(button->getButtonText());
+        out.add(button->getTooltip());
+    }
+    return out;
+}
+
 void MixerViewComponent::refreshTracks()
 {
     if (edit == nullptr || stripRack == nullptr)
@@ -336,7 +379,7 @@ void MixerViewComponent::refreshTracks()
     addAuxBusBtn.setEnabled(! auxBusesFull);
     addAuxBusBtn.setTooltip(auxBusesFull
                                 ? "All " + juce::String(ChannelStripComponent::kMaxAuxBusCount) + " buses are in use."
-                                : "Create a new Aux Bus return track");
+                                : "Add an aux channel strip that receives a new bus.");
 
     const auto savedScrollPos = stripsViewport.getViewPosition();
 
@@ -360,6 +403,10 @@ void MixerViewComponent::refreshTracks()
         auto strip = std::make_unique<ChannelStripComponent>(*edit, pluginHost, projectController, laf, false);
         strip->setTrack(track);
         strip->setSelected(selectedTrack != nullptr && track == selectedTrack);
+        strip->onNotice = [this](const juce::String& message) {
+            if (onNotice)
+                onNotice(message);
+        };
 
         strip->onSelectTrack = [this](te::AudioTrack* clickedTrack) {
             const int idx = findAudioTrackIndex(clickedTrack);
@@ -405,7 +452,7 @@ void MixerViewComponent::refreshTracks()
 
     switch (activeFilter) {
         case TrackFilter::buses:
-            stripRack->setEmptyMessage("No Aux Buses yet. Click + Aux Bus to create one");
+            stripRack->setEmptyMessage("No aux channel strips yet. Click + Aux to create one.");
             break;
         case TrackFilter::midi:
             stripRack->setEmptyMessage("No MIDI tracks in this project");
@@ -518,7 +565,7 @@ void MixerViewComponent::resized()
         bar.removeFromLeft(gap8);
     }
 
-    // Right actions: [+ Aux Bus] [Pop Out]
+    // Right actions: [+ Aux] [Pop Out]
     const int popOutW = px(norma::core::space::s48 + norma::core::space::s20);
     popOutBtn.setBounds(bar.removeFromRight(popOutW).withSizeKeepingCentre(popOutW, ctrlSm));
     bar.removeFromRight(gap8);

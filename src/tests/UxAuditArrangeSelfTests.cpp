@@ -91,7 +91,7 @@ int runUxAuditArrangeSelfTests(AudioSession& session,
                              && nearly(startBeatOf(*b), 6.0) && nearly(lengthBeatOf(*b), 2.0);
         report("UX audit arrange: No Overlap trims the neighbour after a body move", trimmed);
 
-        const bool sameStep = trimmed && edit.getUndoManager().getUndoDescription() == "Move Clips";
+        const bool sameStep = trimmed && edit.getUndoManager().getUndoDescription() == "Move Regions";
         if (sameStep)
             edit.getUndoManager().undo();
         const bool reverted = sameStep

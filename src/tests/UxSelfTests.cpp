@@ -255,8 +255,9 @@ int runUxSelfTests(AudioSession& session,
         view.setSize(1440, 900);
         view.configureForScreenshotView("arrange");
 
-        report("Commands: placeholder commands refuse headless invocation",
-               !registry.invoke("kantus.view.fullScreen"));
+        report("Commands: full screen is bound and refuses to run without a window",
+               !registry.isPlaceholder("kantus.view.fullScreen")
+                   && !registry.invoke("kantus.view.fullScreen"));
         report("Commands: screensets are implemented",
                !registry.isPlaceholder("kantus.view.screensets"));
 

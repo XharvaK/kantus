@@ -57,6 +57,20 @@ public:
     /** Note length in beats, trailing zeros trimmed. */
     static juce::String formatLength(double beats);
 
+    /** One-based id of the Position column for the tab and display level, or 0 when there is none. */
+    static int positionColumnId(Tab tab, EventLevel level);
+
+    /** One-based ids of the columns a row kind can edit in place, in Tab order. */
+    static juce::Array<int> editableColumns(ListEditorRow::Kind kind);
+
+    /** Sorts rows by one column. Position sorts by beat; numbers sort by value and text sorts naturally.
+        Equal rows keep their position order. Only the view changes, never the edit. */
+    static void sortRows(std::vector<ListEditorRow>& rows, Tab tab, EventLevel level,
+                         int columnId, bool forwards);
+
+    /** True for a plain decimal such as "120", "0.5" or "120.000", with no sign. */
+    static bool isPlainNumber(const juce::String& text);
+
     /** True when a dialog field's text differs from the text it was prefilled with. */
     static bool isEditedText(const juce::String& originalText, const juce::String& editedText);
 

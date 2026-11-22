@@ -19,6 +19,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     void analyse();
     void apply();
@@ -27,6 +28,7 @@ public:
     bool hasPlan() const noexcept { return plan.valid; }
 
 private:
+    void applyThemeColours();
     void refreshLabels();
 
     AudioSession& session;

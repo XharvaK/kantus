@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -19,6 +20,9 @@ struct EssentialsItem {
         An item with several hints (a group such as TAL Free) counts as installed only when
         every hint matches. */
     juce::String pluginFileHint;
+    /** True when scripts/install-essentials.ps1 downloads a release archive for this item from GitHub.
+        Items without it are opened in the browser by the script instead. */
+    bool installerDownloads = false;
 };
 
 /** Default Windows VST3 root: %CommonProgramFiles%\VST3, normally
@@ -64,6 +68,10 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
+
+    /** Changes the palette of a window that owns its look. A borrowed look follows its owner. */
+    void setAppearance(Appearance newAppearance);
 
     int getItemCount() const noexcept { return static_cast<int>(rows.size()); }
     int getInstalledCount() const noexcept { return installedCount; }
@@ -73,17 +81,35 @@ public:
     /** Rescans the root, updates every row, and rewrites the status line. */
     void refreshInstalledStates();
 
-    /** Starts scripts/install-essentials.ps1 asynchronously. No console window. */
+    /** Asks the user to confirm, then starts scripts/install-essentials.ps1 asynchronously. No console window.
+        The script only starts when the confirmation calls onConfirm. */
     void runInstallScript();
 
     bool isScriptRunning() const noexcept;
+
+    /** Shows the confirmation for runInstallScript. The default is an async AlertWindow that calls
+        onConfirm only when the user chooses confirmText. Tests replace it so no window opens. */
+    std::function<void(const juce::String& title,
+                       const juce::String& message,
+                       const juce::String& confirmText,
+                       std::function<void()> onConfirm)> confirmAction;
+
+    /** Test hooks: the text of the install button, and of the action button on one row. */
+    juce::String getInstallButtonTextForTest() const { return installButton.getButtonText(); }
+    juce::String getRowActionTextForTest(int index) const;
 
 private:
     struct Row;
 
     void timerCallback() override;
     void openItemUrl(const juce::String& url);
-    void setStatus(const juce::String& text, std::uint32_t colourArgb);
+    juce::String installConfirmationMessage() const;
+    void startInstallScript(const juce::File& script);
+    using StatusToken = std::uint32_t norma::kantus::ThemeColors::*;
+
+    void setStatus(const juce::String& text, StatusToken token);
+    void applyStatusColour();
+    void applyThemeColours();
     void updateHeaderStatus();
 
     juce::File vst3Root;
@@ -100,6 +126,7 @@ private:
     juce::Component listContent;
     std::vector<std::unique_ptr<Row>> rows;
     std::unique_ptr<juce::ChildProcess> scriptProcess;
+    StatusToken statusToken = &norma::kantus::ThemeColors::text_tertiary;
     int installedCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EssentialsWindow)

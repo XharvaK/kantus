@@ -45,24 +45,15 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
       laf(lookAndFeel),
       onChanged(std::move(onChangedCallback))
 {
-    const auto& theme = laf.theme();
-
     headerLabel.setText("REGION", juce::dontSendNotification);
     headerLabel.setFont(laf.makeFont(norma::core::text::meta));
-    headerLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     addAndMakeVisible(headerLabel);
 
     typeLabel.setFont(laf.makeFont(norma::core::text::meta));
-    typeLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     typeLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(typeLabel);
 
     nameLabel.setFont(laf.makeFont(norma::core::text::strong));
-    nameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
-    nameLabel.setColour(juce::Label::backgroundWhenEditingColourId,
-                        NormaLookAndFeel::colour(theme.surface_sunken));
-    nameLabel.setColour(juce::Label::textWhenEditingColourId,
-                        NormaLookAndFeel::colour(theme.text_primary));
     nameLabel.setEditable(false, true, false);
     nameLabel.setTooltip("Double-click to rename the region");
     nameLabel.onTextChange = [this] { applyRename(); };
@@ -71,28 +62,22 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     loopButton.setButtonText("Loop");
     loopButton.setClickingTogglesState(true);
     loopButton.setTooltip("Repeat the region content when the region is lengthened");
-    loopButton.setColour(juce::TextButton::buttonOnColourId,
-                         NormaLookAndFeel::colour(theme.accent_fill));
-    loopButton.setColour(juce::TextButton::textColourOnId,
-                         NormaLookAndFeel::colour(theme.accent_onFill));
-    loopButton.setColour(juce::TextButton::textColourOffId,
-                         NormaLookAndFeel::colour(theme.text_secondary));
     loopButton.onClick = [this] { applyLoop(); };
     addAndMakeVisible(loopButton);
 
-    auto setupRowLabel = [this, &theme](juce::Label& label, const juce::String& text) {
+    auto setupRowLabel = [this](juce::Label& label, const juce::String& text) {
         label.setText(text, juce::dontSendNotification);
         label.setFont(laf.makeFont(norma::core::text::meta));
-        label.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
         addAndMakeVisible(label);
     };
 
     setupRowLabel(gainLabel, "Gain");
     setupRowLabel(transposeLabel, "Transpose");
+    transposeLabel.setTooltip("Transpose (semitones)");
     setupRowLabel(fadeInLabel, "Fade In");
     setupRowLabel(fadeOutLabel, "Fade Out");
 
-    auto setupSlider = [this, &theme](juce::Slider& slider,
+    auto setupSlider = [this](juce::Slider& slider,
                                       const juce::String& tooltip,
                                       double minValue,
                                       double maxValue,
@@ -103,8 +88,6 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
                                px(kRowHeight) - px(kGap));
         slider.setRange(minValue, maxValue, interval);
         slider.setTooltip(tooltip);
-        slider.setColour(juce::Slider::textBoxTextColourId,
-                         NormaLookAndFeel::colour(theme.text_primary));
         slider.setColour(juce::Slider::textBoxOutlineColourId,
                          juce::Colours::transparentBlack);
         slider.setColour(juce::Slider::textBoxBackgroundColourId,
@@ -166,18 +149,59 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     };
 
     timingLabel.setFont(laf.makeFont(norma::core::text::meta));
-    timingLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     addAndMakeVisible(timingLabel);
 
     emptyLabel.setText("MIDI region. Notes, velocity and controllers are in the Piano Roll.",
                        juce::dontSendNotification);
     emptyLabel.setFont(laf.makeFont(norma::core::text::meta));
-    emptyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     emptyLabel.setJustificationType(juce::Justification::topLeft);
     emptyLabel.setMinimumHorizontalScale(0.75f);
     addAndMakeVisible(emptyLabel);
 
+    applyThemeColours();
     setVisible(false);
+}
+
+void RegionInspectorComponent::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void RegionInspectorComponent::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    headerLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    typeLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+
+    nameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    nameLabel.setColour(juce::Label::backgroundWhenEditingColourId,
+                        NormaLookAndFeel::colour(theme.surface_sunken));
+    nameLabel.setColour(juce::Label::textWhenEditingColourId,
+                        NormaLookAndFeel::colour(theme.text_primary));
+
+    loopButton.setColour(juce::TextButton::buttonOnColourId,
+                         NormaLookAndFeel::colour(theme.accent_fill));
+    loopButton.setColour(juce::TextButton::textColourOnId,
+                         NormaLookAndFeel::colour(theme.accent_onFill));
+    loopButton.setColour(juce::TextButton::textColourOffId,
+                         NormaLookAndFeel::colour(theme.text_secondary));
+
+    for (auto* label : { &gainLabel, &transposeLabel, &fadeInLabel, &fadeOutLabel })
+        label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+
+    for (auto* slider : { &gainSlider, &transposeSlider, &fadeInSlider, &fadeOutSlider })
+        slider->setColour(juce::Slider::textBoxTextColourId,
+                          NormaLookAndFeel::colour(theme.text_primary));
+
+    timingLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+    emptyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
+}
+
+juce::StringArray RegionInspectorComponent::getRowCaptionsForTest() const
+{
+    return { gainLabel.getText(), transposeLabel.getText(), fadeInLabel.getText(), fadeOutLabel.getText() };
 }
 
 int RegionInspectorComponent::preferredHeight() const

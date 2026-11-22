@@ -35,19 +35,13 @@ GainStagingWindow::GainStagingWindow(AudioSession& sessionToUse,
 
     title.setText("Gain Staging", juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
-    title.setColour(juce::Label::textColourId,
-                    NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(title);
 
     summary.setFont(laf.makeFont(norma::core::text::body));
-    summary.setColour(juce::Label::textColourId,
-                      NormaLookAndFeel::colour(laf.theme().text_secondary));
     summary.setJustificationType(juce::Justification::topLeft);
     addAndMakeVisible(summary);
 
     status.setFont(laf.makeFont(norma::core::text::meta));
-    status.setColour(juce::Label::textColourId,
-                     NormaLookAndFeel::colour(laf.theme().text_tertiary));
     addAndMakeVisible(status);
 
     analyseButton.onClick = [this] { analyse(); };
@@ -56,7 +50,23 @@ GainStagingWindow::GainStagingWindow(AudioSession& sessionToUse,
     addAndMakeVisible(analyseButton);
     addAndMakeVisible(applyButton);
 
+    applyThemeColours();
     refreshLabels();
+}
+
+void GainStagingWindow::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void GainStagingWindow::applyThemeColours()
+{
+    const auto& theme = laf.theme();
+
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    summary.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
+    status.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 }
 
 void GainStagingWindow::analyse()

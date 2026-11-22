@@ -66,6 +66,9 @@ public:
     /** A punch locator drag or the selection command asks the host to apply it. */
     std::function<void(double startBeat, double endBeat, std::optional<bool> enabled)>
         onPunchRangeChanged;
+    /** Messages the arrange shows to the user, such as a rejected tempo or signature change.
+        With no handler set, no message is shown. */
+    std::function<void(const juce::String& message)> onNotice;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
@@ -100,6 +103,10 @@ public:
     void setPunchToSelection();
     /** Runs the same range maths as a pointer drag, without a mouse event. */
     bool dragPunchLocatorsForTest(PunchHit hit, double fromBeat, double toBeat);
+    /** Centre of a track's name in header host coordinates, for headless probing. */
+    juce::Point<int> getTrackNameCentreInHeaderForTest(int audioTrackIndex) const;
+    /** Canvas bounds of one take lane row of a track, for headless probing. */
+    juce::Rectangle<int> getTakeLaneBoundsForTest(int audioTrackIndex, int takeIndex) const;
     /** Exact canvas bounds of a clip on a track, for headless probing. */
     juce::Rectangle<int> getClipBoundsInCanvas(const te::Clip& clip, int audioTrackIndex) const;
     juce::Rectangle<int> getEmptyCanvasBounds() const noexcept;
@@ -162,6 +169,33 @@ public:
     /** Header parameter picker, keyed per track in "kantusActiveAutoParamId". */
     void setActiveAutomationParameterForTrack(te::Track& track, const juce::String& paramId);
     juce::String getActiveAutomationParameterIdForTrack(te::Track& track) const;
+    juce::PopupMenu buildAutomationParameterMenuForTest(te::Track& track) const { return buildAutomationParameterMenu(track); }
+    juce::String getCatchButtonTooltipForTest() { return catchBtn.getTooltip(); }
+    juce::String getCatchButtonLabelForTest() const { return catchBtn.getButtonText(); }
+    juce::String getDragModeButtonLabelForTest() const { return dragModeBtn.getButtonText(); }
+    juce::String getAutomationButtonNameForTest() const { return automationBtn.getName(); }
+    juce::String getAutomationButtonTooltipForTest() { return automationBtn.getTooltip(); }
+    juce::String getPrimaryToolTooltipForTest() { return primaryToolBtn != nullptr ? primaryToolBtn->getTooltip() : juce::String(); }
+    juce::String getTrackMuteTooltipForTest(te::EditItemID trackId);
+    juce::String getTrackTypeBadgeForTest(const te::Track& track) const;
+    juce::String getAutomationModePillTextForTest(te::Track& track) const;
+    juce::String getAutomationModeTooltipForTest(te::Track& track) const;
+    juce::String getAutomationScopePillTextForTest() const;
+    juce::String getAutomationScopeTooltipForTest() const;
+    juce::String getTrackTypeBadgeTooltipForTest(const te::Track& track) const;
+    juce::String getDragModeTooltipForTest() { return dragModeBtn.getTooltip(); }
+    /** Centre of the first audio track row's automation mode pill, or of its scope pill. */
+    juce::Point<int> getAutomationPillCentreForTest(bool scopePill) const;
+    juce::String getHeaderTooltipAtForTest(juce::Point<int> pos) { return headerTooltipAt(pos); }
+    juce::String getShortcutLabelForTest(const juce::String& text, const juce::String& commandId) const
+    {
+        return withShortcutHint(text, commandId);
+    }
+
+    /** Supplies the shortcut text shown in menus and tooltips, looked up by command id. An empty
+        result or an unset provider shows no hint. MainComponent wires the command registry to it. */
+    using ShortcutTextProvider = std::function<juce::String(const juce::String& commandId)>;
+    void setShortcutTextProvider(ShortcutTextProvider provider);
 
     /** Non-focus-stealing agent highlight, painted above every lane. */
     void setUiHighlightOverlay(bool active, const juce::String& trackId,
@@ -180,6 +214,10 @@ public:
     /** Drops audio or MIDI files at a point in this component, creating tracks when the target does not fit.
         Returns the number of files accepted. */
     int handleFileDrop(const juce::StringArray& files, juce::Point<int> positionInThis);
+    /** As above, and fills failedFiles with the full paths of files that could not be imported. */
+    int handleFileDrop(const juce::StringArray& files,
+                       juce::Point<int> positionInThis,
+                       juce::StringArray& failedFiles);
 
     void setPrimaryTool(PrimaryTool tool);
     PrimaryTool getPrimaryTool() const noexcept { return primaryTool; }
@@ -196,12 +234,18 @@ public:
         headless checks; returns true when the tool consumed the click.
     */
     bool applyToolAtForTest(ArrangeTool tool, juce::Point<int> pos, bool ignoreSnap = false);
-    /** Applies a fade drag from a start beat to an end beat in one undo step. */
+    /** Applies a fade drag from a start beat to an end beat in one undo step. Both ends snap as a drag does. */
     bool dragFadeForTest(te::Clip& clip, bool fadeIn, double startBeat, double endBeat);
     /** Ends a body move of one region the way a mouse drag does, then applies the drag mode policy. */
     bool dragClipForTest(te::Clip& clip, double newStartBeat);
     /** Removes the automation point drawn at a beat and normalized value on a lane, as a double-click does. */
     bool removeAutomationPointAtForTest(te::Track& track, double beat, float normalizedValue);
+    /** Menu of the take folder a take lane belongs to: each take, then expand or collapse and flatten. */
+    juce::PopupMenu buildTakeLaneMenuForTest(te::AudioTrack& track, const juce::String& folderId) const;
+    /** True when the scissors split line would be drawn with the pointer at pos under the current tool. */
+    bool isScissorsLineShowingForTest(juce::Point<int> pos, const juce::ModifierKeys& mods = {});
+    /** Runs the tempo point removal the point menu runs, so a rejected removal can be checked. */
+    void removeTempoPointForTest(int index);
     /** Sets the marquee range a marquee drag leaves behind on a track. */
     void setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat);
     /** Display name of an arrange tool for menus and tooltips, such as "Glue Tool" for join. */
@@ -268,6 +312,7 @@ public:
     // juce::Component overrides
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
+    void lookAndFeelChanged() override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& event) override;
@@ -326,12 +371,14 @@ private:
         float inputPeak = 0.0f;
     };
 
-    class HeaderHostComponent final : public juce::Component {
+    class HeaderHostComponent final : public juce::Component,
+                                      public juce::TooltipClient {
     public:
         explicit HeaderHostComponent(ArrangeTimelineComponent& ownerRef) : owner(ownerRef) {}
         void paint(juce::Graphics& g) override;
         void mouseDown(const juce::MouseEvent& event) override;
         void mouseDoubleClick(const juce::MouseEvent& event) override;
+        juce::String getTooltip() override;
 
     private:
         ArrangeTimelineComponent& owner;
@@ -429,6 +476,9 @@ private:
     void detachAllTrackMeters();
     void updateScrollBars();
     void updateSnapButtonLabel();
+    void updateCatchButtonTooltip();
+    /** Sets the colours of child controls that are painted with explicit colours. */
+    void applyThemeColours();
     void updateDragModeButtonLabel();
     void notifyTrackValueChanged();
 
@@ -506,6 +556,10 @@ private:
     juce::Rectangle<int> getTakeFolderDisclosureRect(juce::Rectangle<int> headerRect) const;
     juce::Rectangle<int> getTakeFolderChooserRect(juce::Rectangle<int> headerRect,
                                                   const ProjectController::TakeFolderInfo& folder) const;
+    juce::PopupMenu buildTakeFolderMenu(const ProjectController::TakeFolderInfo& folder) const;
+    /** Collapsed state of a track stack, kept on the track state as a non-undoable property. */
+    bool isStackCollapsed(const te::Track& track) const;
+    void setStackCollapsed(te::Track& track, bool collapsed);
     void showTakeFolderChooserMenu(te::AudioTrack& track,
                                    const ProjectController::TakeFolderInfo& folder,
                                    juce::Point<int> screenPos);
@@ -543,6 +597,7 @@ private:
     bool handleTempoLaneMouseDown(const juce::MouseEvent& event);
     void handleTempoLaneDoubleClick(const juce::MouseEvent& event);
     void showTempoPointMenu(int index, juce::Point<int> screenPos);
+    void removeTempoPointAt(int index);
     void showSignaturePointMenu(int index, juce::Point<int> screenPos);
     void showMapLaneMenu(bool tempoLane, double beat, juce::Point<int> screenPos);
     void beginMapValueEdit(bool tempo, int index, juce::Rectangle<int> anchor);
@@ -588,7 +643,16 @@ private:
                                 juce::Rectangle<int> laneRect) const;
     juce::Rectangle<int> getAutomationModePillBounds(juce::Rectangle<int> rowRect) const;
     juce::Rectangle<int> getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const;
+    juce::Rectangle<int> getTrackBadgeBounds(juce::Rectangle<int> rowRect) const;
+    /** Tooltip for the automation pills, the track type badge and the header row under a point in the header host. */
+    juce::String headerTooltipAt(juce::Point<int> pos);
+    juce::String shortcutHint(const juce::String& commandId) const;
+    juce::String withShortcutHint(const juce::String& text, const juce::String& commandId) const;
+    void updateShortcutTooltips();
+    juce::String primaryToolTooltip() const;
+    juce::String secondaryToolTooltip() const;
     void showAutomationParameterMenu(te::Track& track, juce::Point<int> screenPos);
+    juce::PopupMenu buildAutomationParameterMenu(te::Track& track) const;
     void advanceAutomationMode(te::Track& track);
     void paintUiHighlight(juce::Graphics& g);
     float yToNormalizedAutomation(float y, juce::Rectangle<int> laneRect) const noexcept;
@@ -605,10 +669,11 @@ private:
 
     // Top-left toolbar controls
     juce::TextButton addTrackBtn { "+" };
-    juce::TextButton automationBtn { "A" };
+    VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     juce::TextButton snapBtn { "Beat" };
-    juce::TextButton dragModeBtn { "OV" };
-    juce::TextButton catchBtn { "C" };
+    juce::TextButton dragModeBtn { "Overlap" };
+    juce::TextButton catchBtn { "Catch" };
+    ShortcutTextProvider shortcutTextProvider;
     std::unique_ptr<VectorIconButton> primaryToolBtn;
     std::unique_ptr<VectorIconButton> secondaryToolBtn;
 
@@ -639,7 +704,6 @@ private:
 
     // View & tool state
     std::vector<DisplayRow> displayRows;
-    std::unordered_set<std::uint64_t> collapsedFolderIds;
     std::vector<te::EditItemID> selectedClipIds;
     std::vector<float> trackPeaks;
     int selectedTrackIndex = 0;

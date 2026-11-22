@@ -11,6 +11,11 @@ namespace kantus {
 
 namespace {
 
+juce::String withShortcutHint(const juce::String& text, const juce::String& hint)
+{
+    return hint.isEmpty() ? text : text + " (" + hint + ")";
+}
+
 int px(float value) noexcept
 {
     return static_cast<int>(std::lround(value));
@@ -29,6 +34,7 @@ constexpr double kDefaultClipBars = 4.0;
 constexpr double kMinNoteLengthBeats = 0.125; // 1/32
 constexpr double kMinTimelineBeats = 16.0;
 constexpr double kTimelineTailPaddingBeats = 8.0;
+constexpr int kDoubleClickPreviewMs = 250;
 
 // UI layout dimensions derived exclusively from norma::core tokens
 float toolbarHeightPx() noexcept { return norma::core::size::row; }
@@ -48,6 +54,7 @@ float maxPixelsPerBeatPx() noexcept { return norma::core::space::s48 * 4.0f; }
 float resizeHandleWidthPx() noexcept { return norma::core::space::s8; }
 float noteLabelMinWidthPx() noexcept { return norma::core::space::s24 + norma::core::space::s4; }
 float velocityHitTolerancePx() noexcept { return norma::core::space::s12; }
+float dragThresholdPx() noexcept { return norma::core::space::s4; }
 
 juce::Colour velocityToColour(int velocity, const norma::kantus::DawColors& daw) noexcept
 {
@@ -166,7 +173,6 @@ void PianoRollComponent::setupToolbarControls()
     dockMixerTabBtn.setClickingTogglesState(false);
     dockMixerTabBtn.setToggleState(false, juce::dontSendNotification);
     dockMixerTabBtn.setWantsKeyboardFocus(true);
-    dockMixerTabBtn.setTooltip("Show the Mixer (X)");
     dockMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
     dockMixerTabBtn.onClick = [this] {
         if (switchToMixerCallback)
@@ -177,7 +183,6 @@ void PianoRollComponent::setupToolbarControls()
     dockPianoRollTabBtn.setClickingTogglesState(false);
     dockPianoRollTabBtn.setToggleState(true, juce::dontSendNotification);
     dockPianoRollTabBtn.setWantsKeyboardFocus(true);
-    dockPianoRollTabBtn.setTooltip("Piano Roll (E)");
     dockPianoRollTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addChildComponent(dockPianoRollTabBtn);
 
@@ -193,7 +198,6 @@ void PianoRollComponent::setupToolbarControls()
     gridCombo.onChange = [this] { repaint(); };
     addAndMakeVisible(gridCombo);
 
-    quantizeBtn.setTooltip("Quantize the selected notes, or every note in the region when none are selected (Q)");
     quantizeBtn.setWantsKeyboardFocus(true);
     quantizeBtn.onClick = [this] { quantizeSelection(); };
     addAndMakeVisible(quantizeBtn);
@@ -238,7 +242,7 @@ void PianoRollComponent::setupToolbarControls()
     updateVelocityToggleLabel();
     addAndMakeVisible(velocityToggleBtn);
 
-    popOutBtn.setTooltip("Open Piano Roll in a separate window (Ctrl+4)");
+    refreshShortcutTooltips();
     popOutBtn.setWantsKeyboardFocus(true);
     popOutBtn.onClick = [this] {
         if (popOutCallback)
@@ -247,6 +251,12 @@ void PianoRollComponent::setupToolbarControls()
     addAndMakeVisible(popOutBtn);
 
     updateDockTabStyles();
+}
+
+void PianoRollComponent::lookAndFeelChanged()
+{
+    updateDockTabStyles();
+    repaint();
 }
 
 void PianoRollComponent::updateDockTabStyles()
@@ -277,6 +287,37 @@ void PianoRollComponent::setDockedTabBar(bool docked, std::function<void()> onSw
 void PianoRollComponent::setProjectController(ProjectController* controller) noexcept
 {
     projectController = controller;
+}
+
+void PianoRollComponent::setShortcutTextProvider(std::function<juce::String(const juce::String&)> provider)
+{
+    shortcutTextProvider = std::move(provider);
+    refreshShortcutTooltips();
+}
+
+juce::String PianoRollComponent::shortcutHint(const juce::String& commandId) const
+{
+    return shortcutTextProvider ? shortcutTextProvider(commandId) : juce::String();
+}
+
+void PianoRollComponent::refreshShortcutTooltips()
+{
+    dockMixerTabBtn.setTooltip(withShortcutHint("Show the Mixer", shortcutHint("kantus.view.toggleMixer")));
+    dockPianoRollTabBtn.setTooltip(withShortcutHint("Piano Roll", shortcutHint("kantus.view.togglePianoRoll")));
+    quantizeBtn.setTooltip(withShortcutHint("Quantize the selected notes, or every note in the region when none are selected",
+                                            shortcutHint("kantus.edit.quantize")));
+    popOutBtn.setTooltip(withShortcutHint("Open Piano Roll in a separate window",
+                                          shortcutHint("kantus.window.pianoRollPopOut")));
+}
+
+juce::StringArray PianoRollComponent::getVisibleStringsForTests()
+{
+    juce::StringArray out;
+    for (auto* button : { &dockMixerTabBtn, &dockPianoRollTabBtn, &quantizeBtn, &velocityToggleBtn, &popOutBtn }) {
+        out.add(button->getButtonText());
+        out.add(button->getTooltip());
+    }
+    return out;
 }
 
 void PianoRollComponent::updateVelocityToggleLabel()
@@ -461,11 +502,11 @@ te::MidiClip* PianoRollComponent::ensureTargetClipForEditing()
     }
 
     // Auto-create a 4-bar MidiClip on the target track
-    edit->getUndoManager().beginNewTransaction("Create MIDI Clip");
+    edit->getUndoManager().beginNewTransaction("Create MIDI Region");
     const auto startTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
     const auto endTime = edit->tempoSequence.toTime(
         te::BeatPosition::fromBeats(kDefaultClipBars * getBeatsPerBar()));
-    auto created = track->insertMIDIClip(track->getName() + " Clip",
+    auto created = track->insertMIDIClip(track->getName() + " Region",
                                          te::TimeRange(startTime, endTime),
                                          nullptr);
     if (created != nullptr) {
@@ -1158,8 +1199,12 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
     const double defaultLen = std::max(kMinNoteLengthBeats, getGridBeats());
     const int pitch = yToPitch(pos.y);
 
-    auto& um = edit->getUndoManager();
-    um.beginNewTransaction("Insert MIDI Note");
+    // A drawn note is added silently and committed on mouse-up, so Escape can remove it without an undo step.
+    juce::UndoManager* undo = nullptr;
+    if (!startResizeDrag) {
+        undo = &edit->getUndoManager();
+        undo->beginNewTransaction("Insert MIDI Note");
+    }
 
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
     auto* added = clip->getSequence().addNote(pitch,
@@ -1167,11 +1212,12 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
                                               te::BeatDuration::fromBeats(defaultLen),
                                               kDefaultNoteVelocity,
                                               0,
-                                              &um);
+                                              undo);
     if (added == nullptr)
         return;
 
-    ensureClipCoversBeat(*clip, snappedStart + defaultLen);
+    if (!startResizeDrag)
+        ensureClipCoversBeat(*clip, snappedStart + defaultLen);
 
     clearSelection();
     addToSelection(added->state);
@@ -1182,6 +1228,7 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
     if (startResizeDrag) {
         dragMode = DragMode::resizeNotes;
         dragMutatedNotes = true;
+        dragCreatesNote = true;
         dragStartPos = pos;
         lastDragPos = pos;
         dragAnchorBeat = snappedStart;
@@ -1195,7 +1242,8 @@ void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDr
 
     updateScrollBars();
     repaint();
-    notifyNotesChanged();
+    if (!startResizeDrag)
+        notifyNotesChanged();
 }
 
 void PianoRollComponent::sendPreviewNote(int midiNote, int velocity)
@@ -1254,8 +1302,8 @@ void PianoRollComponent::updateVelocityAtDrag(juce::Point<float> prevPos, juce::
     const float hitTol = velocityHitTolerancePx();
     const bool singlePoint = (maxX - minX) < norma::core::space::s2;
 
+    // Silent while dragging; commitNoteGesture() makes the sweep one undo step on mouse-up.
     auto& seq = clip->getSequence();
-    auto& um = edit->getUndoManager();
     const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
 
     bool anyChanged = false;
@@ -1281,7 +1329,7 @@ void PianoRollComponent::updateVelocityAtDrag(juce::Point<float> prevPos, juce::
             const float interpY = prevPos.y + t * (currPos.y - prevPos.y);
             const int vel = yToVelocity(interpY);
             if (note->getVelocity() != vel) {
-                note->setVelocity(vel, &um);
+                note->setVelocity(vel, nullptr);
                 anyChanged = true;
             }
             activeVelocityReadout = vel;
@@ -1291,7 +1339,7 @@ void PianoRollComponent::updateVelocityAtDrag(juce::Point<float> prevPos, juce::
     if (singlePoint && closestNote != nullptr) {
         const int vel = yToVelocity(currPos.y);
         if (closestNote->getVelocity() != vel) {
-            closestNote->setVelocity(vel, &um);
+            closestNote->setVelocity(vel, nullptr);
             anyChanged = true;
         }
         activeVelocityReadout = vel;
@@ -1366,7 +1414,6 @@ void PianoRollComponent::resized()
     }
 
     const bool compactToolbar = tb.getWidth() < px(norma::core::space::s48 * 17.0f);
-    quantizeBtn.setButtonText(compactToolbar ? "Q" : "Quantize");
 
     const int popOutW = px(norma::core::space::s48 + norma::core::space::s16);
     popOutBtn.setBounds(tb.removeFromRight(popOutW));
@@ -2174,6 +2221,8 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     dragMode = DragMode::none;
     dragMutatedNotes = false;
     dragDuplicatedNotes = false;
+    dragCreatesNote = false;
+    gestureMovedPastThreshold = false;
 
     // 1. Beat Ruler -> scrub playhead
     if (rulerBounds.toFloat().contains(pos)) {
@@ -2193,12 +2242,11 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     // 3. Velocity Lane -> live velocity edit
-    if (showVelocityLane && velocityLaneBounds.toFloat().contains(pos)) {
+    if (showVelocityLane && velocityLaneBounds.toFloat().contains(pos) && !event.mods.isPopupMenu()) {
         auto* clip = targetClip.get();
         if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
             return;
 
-        edit->getUndoManager().beginNewTransaction("Edit MIDI Velocity");
         dragMode = DragMode::velocityEdit;
 
         dragSnapshots.clear();
@@ -2243,7 +2291,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
             addToSelection(hitNote->state);
             repaint();
         }
-        showNoteContextMenu(pos);
+        showNoteContextMenu(pos, hitNote != nullptr);
         return;
     }
 
@@ -2254,13 +2302,13 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     if (hitNote != nullptr) {
+        // Shift-click toggles the note on mouse-up if the mouse did not move, so Shift-drag moves the selection.
         if (event.mods.isShiftDown()) {
-            toggleSelection(hitNote->state);
-            repaint();
-            return;
-        }
-
-        if (!isNoteSelected(hitNote->state)) {
+            shiftClickPending = true;
+            shiftClickNote = hitNote->state;
+            shiftClickNoteWasSelected = isNoteSelected(hitNote->state);
+            addToSelection(hitNote->state);
+        } else if (!isNoteSelected(hitNote->state)) {
             clearSelection();
             addToSelection(hitNote->state);
         }
@@ -2330,8 +2378,6 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
                         });
                     }
                 }
-                if (edit != nullptr)
-                    edit->getUndoManager().beginNewTransaction(hitRightEdge ? "Resize MIDI Notes" : "Move MIDI Notes");
             }
         }
 
@@ -2362,18 +2408,46 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     repaint();
 }
 
-void PianoRollComponent::showNoteContextMenu(juce::Point<float> pos)
+juce::PopupMenu PianoRollComponent::buildContextMenuForTest(bool onNote) const
 {
+    // Note items act on the selection, so they are only enabled when the right-click was on a note.
+    const bool noteItems = onNote && hasNoteSelection();
+
     juce::PopupMenu menu;
-    menu.addItem(1, "Cut", hasNoteSelection());
-    menu.addItem(2, "Copy", hasNoteSelection());
+    menu.addItem(1, "Cut", noteItems);
+    menu.addItem(2, "Copy", noteItems);
     menu.addItem(3, "Paste", canPaste());
-    menu.addItem(4, "Delete", hasNoteSelection());
+    menu.addItem(4, "Delete", noteItems);
     menu.addSeparator();
     menu.addItem(5, "Select All", hasAnyNotes());
     menu.addSeparator();
     menu.addItem(6, "Quantize", hasAnyNotes());
-    menu.addItem(7, "Mute", hasNoteSelection());
+    menu.addItem(7, "Mute", noteItems);
+    return menu;
+}
+
+void PianoRollComponent::setContextMenuSuppressedForTest(bool suppressed) noexcept
+{
+    contextMenuSuppressedForTest = suppressed;
+}
+
+int PianoRollComponent::getContextMenuRequestCountForTest() const noexcept
+{
+    return contextMenuRequestsForTest;
+}
+
+bool PianoRollComponent::isNoteSelectedForTest(const te::MidiNote& note) const
+{
+    return isNoteSelected(note.state);
+}
+
+void PianoRollComponent::showNoteContextMenu(juce::Point<float> pos, bool onNote)
+{
+    ++contextMenuRequestsForTest;
+    if (contextMenuSuppressedForTest)
+        return;
+
+    auto menu = buildContextMenuForTest(onNote);
 
     const auto screenPos = localPointToGlobal(pos.roundToInt());
     juce::Component::SafePointer<PianoRollComponent> safeThis(this);
@@ -2396,6 +2470,110 @@ void PianoRollComponent::showNoteContextMenu(juce::Point<float> pos)
     });
 }
 
+void PianoRollComponent::restoreNoteGestureState()
+{
+    auto* clip = targetClip.get();
+    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    auto& seq = clip->getSequence();
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+
+    for (const auto& snap : dragSnapshots) {
+        auto* note = seq.getNoteFor(snap.state);
+        if (note == nullptr)
+            continue;
+
+        if (dragCreatesNote) {
+            seq.removeNote(*note, nullptr);
+            continue;
+        }
+
+        note->setStartAndLength(te::BeatPosition::fromBeats(snap.startBeat),
+                                te::BeatDuration::fromBeats(snap.lengthBeats),
+                                nullptr);
+        note->setNoteNumber(snap.pitch, nullptr);
+        note->setVelocity(snap.velocity, nullptr);
+    }
+}
+
+void PianoRollComponent::commitNoteGesture()
+{
+    auto* clip = targetClip.get();
+    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+        return;
+
+    struct FinalNote {
+        juce::ValueTree state;
+        double startBeat = 0.0;
+        double lengthBeats = 0.0;
+        int pitch = 60;
+        int velocity = 100;
+    };
+
+    auto& seq = clip->getSequence();
+    std::vector<FinalNote> finals;
+    bool changed = dragCreatesNote;
+    for (const auto& snap : dragSnapshots) {
+        auto* note = seq.getNoteFor(snap.state);
+        if (note == nullptr)
+            continue;
+
+        FinalNote result;
+        result.state = snap.state;
+        result.startBeat = note->getStartBeat().inBeats();
+        result.lengthBeats = note->getLengthBeats().inBeats();
+        result.pitch = note->getNoteNumber();
+        result.velocity = note->getVelocity();
+        changed = changed || result.startBeat != snap.startBeat || result.lengthBeats != snap.lengthBeats
+                  || result.pitch != snap.pitch || result.velocity != snap.velocity;
+        finals.push_back(result);
+    }
+
+    if (!changed)
+        return;
+
+    // Put the notes back to their mouse-down state silently, then apply the final state as one undo step.
+    restoreNoteGestureState();
+
+    const char* name = dragCreatesNote ? "Insert MIDI Note"
+                       : dragMode == DragMode::velocityEdit ? "Edit MIDI Velocity"
+                       : dragMode == DragMode::resizeNotes ? "Resize MIDI Notes"
+                                                           : "Move MIDI Notes";
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction(name);
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+
+    double maxEndBeat = 0.0;
+    for (const auto& result : finals) {
+        maxEndBeat = std::max(maxEndBeat, result.startBeat + result.lengthBeats);
+
+        if (dragCreatesNote) {
+            auto* added = seq.addNote(result.pitch,
+                                      te::BeatPosition::fromBeats(result.startBeat),
+                                      te::BeatDuration::fromBeats(result.lengthBeats),
+                                      result.velocity,
+                                      0,
+                                      &um);
+            clearSelection();
+            if (added != nullptr)
+                addToSelection(added->state);
+            continue;
+        }
+
+        if (auto* note = seq.getNoteFor(result.state)) {
+            note->setStartAndLength(te::BeatPosition::fromBeats(result.startBeat),
+                                    te::BeatDuration::fromBeats(result.lengthBeats),
+                                    &um);
+            note->setNoteNumber(result.pitch, &um);
+            note->setVelocity(result.velocity, &um);
+        }
+    }
+
+    ensureClipCoversBeat(*clip, maxEndBeat);
+    updateScrollBars();
+}
+
 void PianoRollComponent::cancelNoteGesture()
 {
     auto* clip = targetClip.get();
@@ -2404,26 +2582,18 @@ void PianoRollComponent::cancelNoteGesture()
                                || dragMode == DragMode::velocityEdit;
 
     if (restoresNotes && edit != nullptr && clip != nullptr && clip->hasValidSequence()) {
-        auto& seq = clip->getSequence();
-        auto& um = edit->getUndoManager();
-        const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
-
-        for (const auto& snap : dragSnapshots) {
-            auto* note = seq.getNoteFor(snap.state);
-            if (note == nullptr)
-                continue;
-
-            if (dragDuplicatedNotes) {
-                seq.removeNote(*note, &um);
-            } else if (dragMode == DragMode::velocityEdit) {
-                if (note->getVelocity() != snap.velocity)
-                    note->setVelocity(snap.velocity, &um);
-            } else {
-                note->setStartAndLength(te::BeatPosition::fromBeats(snap.startBeat),
-                                        te::BeatDuration::fromBeats(snap.lengthBeats),
-                                        &um);
-                note->setNoteNumber(snap.pitch, &um);
+        if (dragDuplicatedNotes) {
+            // Duplicates were added undoably at mouse-down, so removing them stays undoable.
+            auto& seq = clip->getSequence();
+            auto& um = edit->getUndoManager();
+            const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+            for (const auto& snap : dragSnapshots) {
+                if (auto* note = seq.getNoteFor(snap.state))
+                    seq.removeNote(*note, &um);
             }
+        } else {
+            // Silent, so the cancelled gesture leaves no undo step.
+            restoreNoteGestureState();
         }
     }
 
@@ -2440,12 +2610,15 @@ void PianoRollComponent::cancelNoteGesture()
     dragMode = DragMode::none;
     dragMutatedNotes = false;
     dragDuplicatedNotes = false;
+    dragCreatesNote = false;
     dragSnapshots.clear();
     gestureStartSelection.clear();
     marqueeInitialSelection.clear();
     marqueeRect = {};
     activeVelocityReadout = -1;
     velocityDragRespectsSelection = false;
+    shiftClickPending = false;
+    shiftClickNote = {};
 
     pruneSelection();
     updateScrollBars();
@@ -2458,6 +2631,8 @@ void PianoRollComponent::cancelNoteGesture()
 void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
 {
     const auto pos = event.position;
+    if (pos.getDistanceFrom(dragStartPos) > dragThresholdPx())
+        gestureMovedPastThreshold = true;
 
     switch (dragMode) {
         case DragMode::none:
@@ -2497,7 +2672,8 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             const int deltaPitch = yToPitch(pos.y) - dragAnchorPitch;
 
             auto& seq = clip->getSequence();
-            auto& um = edit->getUndoManager();
+            // Live edits are silent; commitNoteGesture() makes the gesture one undo step. Duplicates stay undoable.
+            juce::UndoManager* undo = dragDuplicatedNotes ? &edit->getUndoManager() : nullptr;
             const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
 
             double maxEndBeat = 0.0;
@@ -2509,8 +2685,8 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
                     const int newPitch = std::clamp(snap.pitch + deltaPitch, kMinMidiNote, kMaxMidiNote);
                     note->setStartAndLength(te::BeatPosition::fromBeats(newStart),
                                             te::BeatDuration::fromBeats(snap.lengthBeats),
-                                            &um);
-                    note->setNoteNumber(newPitch, &um);
+                                            undo);
+                    note->setNoteNumber(newPitch, undo);
                     maxEndBeat = std::max(maxEndBeat, newStart + snap.lengthBeats);
                     if (i == 0)
                         anchorNewPitch = newPitch;
@@ -2525,7 +2701,8 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             }
 
             dragMutatedNotes = true;
-            ensureClipCoversBeat(*clip, maxEndBeat);
+            if (dragDuplicatedNotes)
+                ensureClipCoversBeat(*clip, maxEndBeat);
             updateScrollBars();
             repaint();
             break;
@@ -2543,7 +2720,8 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
                                          : (std::round(rawDeltaBeat / step) * step);
 
             auto& seq = clip->getSequence();
-            auto& um = edit->getUndoManager();
+            // Live edits are silent; commitNoteGesture() makes the gesture one undo step. Duplicates stay undoable.
+            juce::UndoManager* undo = dragDuplicatedNotes ? &edit->getUndoManager() : nullptr;
             const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
 
             double maxEndBeat = 0.0;
@@ -2552,13 +2730,14 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
                     const double newLen = std::max(kMinNoteLengthBeats, snap.lengthBeats + deltaBeat);
                     note->setStartAndLength(te::BeatPosition::fromBeats(snap.startBeat),
                                             te::BeatDuration::fromBeats(newLen),
-                                            &um);
+                                            undo);
                     maxEndBeat = std::max(maxEndBeat, snap.startBeat + newLen);
                 }
             }
 
             dragMutatedNotes = true;
-            ensureClipCoversBeat(*clip, maxEndBeat);
+            if (dragDuplicatedNotes)
+                ensureClipCoversBeat(*clip, maxEndBeat);
             updateScrollBars();
             repaint();
             break;
@@ -2590,7 +2769,7 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
     lastDragPos = pos;
 }
 
-void PianoRollComponent::mouseUp(const juce::MouseEvent&)
+void PianoRollComponent::mouseUp(const juce::MouseEvent& event)
 {
     if (pressedKeyNote >= 0) {
         sendPreviewNote(pressedKeyNote, 0);
@@ -2601,9 +2780,21 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
         lastPreviewPitch = -1;
     }
 
+    // Shift-click without movement toggles the note; a Shift-drag keeps the selection it moved.
+    const bool moved = gestureMovedPastThreshold || event.mouseWasDraggedSinceMouseDown();
+    if (shiftClickPending && !moved && shiftClickNoteWasSelected)
+        toggleSelection(shiftClickNote);
+    shiftClickPending = false;
+    shiftClickNote = {};
+
+    // Duplicates were already undoable at mouse-down; other note gestures become one undo step here.
     const bool didMutate = dragMutatedNotes;
+    if (didMutate && !dragDuplicatedNotes)
+        commitNoteGesture();
+
     dragMutatedNotes = false;
     dragMode = DragMode::none;
+    dragCreatesNote = false;
     marqueeRect = {};
     dragSnapshots.clear();
     marqueeInitialSelection.clear();
@@ -2621,8 +2812,23 @@ void PianoRollComponent::mouseDoubleClick(const juce::MouseEvent& event)
         return;
 
     bool hitRightEdge = false;
-    if (hitTestNote(event.position, hitRightEdge) == nullptr)
-        createNoteAt(event.position, false);
+    if (auto* hitNote = hitTestNote(event.position, hitRightEdge)) {
+        // Logic opens the note in the List Editors; this view has no such path, so select only this note and preview it.
+        clearSelection();
+        addToSelection(hitNote->state);
+        repaint();
+
+        const int pitch = hitNote->getNoteNumber();
+        sendPreviewNote(pitch, hitNote->getVelocity());
+        juce::Component::SafePointer<PianoRollComponent> safeThis(this);
+        juce::Timer::callAfterDelay(kDoubleClickPreviewMs, [safeThis, pitch] {
+            if (safeThis != nullptr)
+                safeThis->sendPreviewNote(pitch, 0);
+        });
+        return;
+    }
+
+    createNoteAt(event.position, false);
 }
 
 void PianoRollComponent::mouseMove(const juce::MouseEvent& event)

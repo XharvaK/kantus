@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/LibraryManifest.h"
 #include "engine/SessionSafety.h"
+#include "ui/AppearanceSettings.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
 #include "ui/KantusIcons.h"
@@ -34,6 +35,18 @@ class RegionInspectorComponent;
 class NoticeBanner;
 struct ExportSettings;
 struct ExportOutcome;
+struct Screenset;
+
+/** Holds keyboard focus while the Library list is in use, so Up, Down and Return reach the rows. */
+class LibraryListKeyTarget final : public juce::Component {
+public:
+    std::function<bool(const juce::KeyPress&)> onKeyPressed;
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        return onKeyPressed != nullptr && onKeyPressed(key);
+    }
+};
 
 /** Single-window Logic-modeled workspace consuming Norma/Kantus tokens. */
 class ControlBarOutputMeter final : public juce::Component {
@@ -49,13 +62,17 @@ private:
 
 class MainComponent final : public juce::Component,
                             public juce::FileDragAndDropTarget,
+                            public juce::TooltipClient,
                             private juce::FocusChangeListener,
                             private juce::KeyListener,
+                            private juce::DarkModeSettingListener,
                             private juce::Timer,
                             private AudioSession::Listener,
                             private AudioSession::BackgroundWork {
 public:
     explicit MainComponent(AudioSession& session, Appearance appearance = Appearance::dark);
+    /** Starts with a View > Appearance choice. System follows the Windows app mode while the window lives. */
+    MainComponent(AudioSession& session, AppearanceChoice choice);
     ~MainComponent() override;
 
     void configureForScreenshotView(const juce::String& viewMode);
@@ -70,6 +87,11 @@ public:
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
     void mouseUp(const juce::MouseEvent& event) override;
+    void mouseMove(const juce::MouseEvent& event) override;
+    void mouseExit(const juce::MouseEvent& event) override;
+
+    /** Tooltips for the LCD fields, which MainComponent paints itself. */
+    juce::String getTooltip() override;
 
     // Drag and drop of audio and MIDI files anywhere in the window.
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
@@ -84,12 +106,20 @@ public:
     void toggleRightPane();
     void showScreensetsMenu();
     void showUndoHistoryWindow();
+
+    /** Applies a Norma appearance to every window and colour this component owns. */
+    void applyAppearance(Appearance newAppearance);
+    AppearanceChoice getAppearanceChoice() const noexcept { return appearanceChoice; }
+    /** Switches to a choice at once. persist saves it to the settings file. */
+    void setAppearanceChoice(AppearanceChoice choice, bool persist);
     void openAudioMidiSettings();
     void toggleTuner();
     void openDrummerEditor();
     void openChordEditor();
     void openStemSeparationWindow();
     void showRecordSettings();
+    /** Applies one Record Settings control at once; index is its selected item. */
+    void applyRecordSetting(const juce::String& key, int index);
     void popOutMixerWindow();
     void popOutPianoRollWindow();
     void openPluginEditor(te::Plugin& plugin);
@@ -101,6 +131,22 @@ public:
     int getShortcutSheetRowCountForTest();
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
     juce::Slider& getMasterVolumeSliderForTest() noexcept { return masterVolumeSlider; }
+    /** Replaces the text of an open LCD editor, as if the user had typed it. */
+    void setLcdEditTextForTest(const juce::String& text);
+    /** Commits the LCD editor as clicking away from it does. Returns false when no editor
+        is open or it would not commit on focus loss. */
+    bool loseLcdEditFocusForTest();
+    int getCurrentScreensetForTest() const noexcept { return currentScreensetIndex; }
+    /** The LCD caption that would be drawn for a field, or empty when the word does not fit. */
+    juce::String getLcdCaptionForTest(const juce::String& fieldId);
+    juce::String getAgentPillTextForTest() { return agentPillBtn.getButtonText(); }
+    /** Runs the Allow Write path: a dialog request when headless, and the grant only for answer 1. */
+    void requestAllowWriteForTest() { requestAllowAgentWrite(); }
+    void answerAllowWriteForTest(int result) { handleAllowWriteAnswer(result); }
+    /** Runs Revoke and Stop, the same path as the agent menu item. */
+    void revokeAgentForTest() { revokeAgentAndStop(); }
+    /** Runs the drag enter path for these files and reports whether the drop hint would show. */
+    bool isFileDropHintForTest(const juce::StringArray& files);
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();
@@ -136,6 +182,12 @@ public:
     NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
     int getVisibleLibraryRowCountForTest() const noexcept;
     void setLibraryCategoryFilterForTest(const juce::String& category);
+    void setLibrarySearchTextForTest(const juce::String& text) { librarySearch.setText(text, true); }
+    bool isClearLibrarySearchShowingForTest() const noexcept { return clearSearchBtn.isVisible(); }
+    int getSelectedLibraryPatchIndexForTest() const noexcept { return selectedPatchIndex; }
+    bool isLibraryPreviewEnabledForTest() const noexcept { return libraryPreviewBtn.isEnabled(); }
+    juce::String getLibraryPreviewTooltipForTest() { return libraryPreviewBtn.getTooltip(); }
+    bool handleLibraryListKeyForTest(const juce::KeyPress& key);
     bool previewLibraryRowForTest(int rowIndex);
     static juce::String countInModeTextForMenuId(int result);
 
@@ -199,6 +251,21 @@ private:
     void setupControls();
     void setupSubViews();
     void setupCommands();
+    void requestAllowAgentWrite();
+    void handleAllowWriteAnswer(int result);
+    void revokeAgentAndStop();
+    juce::String getLibraryPreviewBlockReason() const;
+    void updateLibraryPreviewState();
+    bool handleLibraryListKey(const juce::KeyPress& key);
+    void updateLibraryHover(juce::Point<int> position);
+    void applyThemeColours();
+    void updateDarkModeListener();
+    void darkModeSettingChanged() override;
+    void captureScreenset(int index);
+    void applyScreenset(const Screenset& screenset);
+    void selectScreenset(int index);
+    void openProjectFile(const juce::File& target);
+    void openRecentProject(const juce::File& target);
     void syncFromSession();
     void updatePaneButtonStates();
     void updateAgentPill();
@@ -278,6 +345,7 @@ private:
     int selectedTrackIndex = 0;
     LoopbackServer* loopbackServer = nullptr;
     int selectedPatchIndex = 0;
+    int hoveredLibraryRow = -1;
 
     // Cached layout rectangles
     juce::Rectangle<int> menuBarBounds;
@@ -317,12 +385,12 @@ private:
     VectorIconButton lowLatencyBtn { "Low Latency", KantusIcon::lowLatency, laf };
     VectorIconButton tunerBtn { "Tuner", KantusIcon::tuner, laf };
     juce::TextButton replaceBtn { "Replace" };
-    juce::TextButton punchBtn { "Punch" };
+    juce::TextButton punchBtn { "Autopunch" };
     juce::TextButton countInBtn { "1234" };
     juce::Slider masterVolumeSlider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
     std::unique_ptr<ControlBarOutputMeter> outputMeter;
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
-    juce::TextButton agentPillBtn { "No Agent" };
+    juce::TextButton agentPillBtn { "Agent: Off" };
     juce::TextButton snapshotBtn { "A/B" };
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
@@ -334,11 +402,11 @@ private:
     juce::TextButton libraryPreviewBtn { "Preview" };
     juce::String libraryCategory = "All";
     juce::TextButton clearSearchBtn { "Clear search" };
+    LibraryListKeyTarget libraryKeyTarget;
 
     // Bottom pane header tab buttons
-    juce::TextButton bottomMixerTabBtn { "Mixer (X)" };
-    juce::TextButton bottomEditorTabBtn { "Piano Roll (E)" };
-    juce::TextButton bottomPopOutBtn { "Pop Out" };
+    juce::TextButton bottomMixerTabBtn { "Mixer" };
+    juce::TextButton bottomEditorTabBtn { "Piano Roll" };
 
     // Real Wave 1 views
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;
@@ -395,6 +463,9 @@ private:
     EditorFocus lastEditorFocus = EditorFocus::arrange;
     bool masterVolumeGestureOpen = false;
     std::function<void()> applicationQuitAction;
+    AppearanceChoice appearanceChoice = AppearanceChoice::dark;
+    int currentScreensetIndex = 0; // 0 means no screenset is current.
+    juce::Point<int> lastMousePosition { -1, -1 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };

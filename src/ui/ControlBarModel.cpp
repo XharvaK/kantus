@@ -49,7 +49,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // Kantus has no Quick Help, Toolbar or Smart Controls area yet.
         { "library", "Library", G::viewLeft, ctrl, 0, true, false },
         { "inspector", "Inspector", G::viewLeft, ctrl, 0, true, false },
-        { "editor", "Editors", G::viewLeft, ctrl, 0, true, true },
+        { "editor", "Piano Roll", G::viewLeft, ctrl, 0, true, true },
         { "mixer", "Mixer", G::viewLeft, ctrl, 0, true, false },
 
         // Transport, Logic default set.
@@ -62,7 +62,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
 
         // Modes and Functions. Replace, Autopunch and Low Latency are optional in Logic.
         { "replace", "Replace", G::modes, unscaled(s48 + s16), 3, false, false },
-        { "punch", "Autopunch", G::modes, unscaled(s48 + s8), 3, false, false },
+        { "punch", "Autopunch", G::modes, unscaled(s48 + s24), 3, false, false },
         { "lowLatency", "Low Latency Mode", G::modes, ctrl, 4, false, false },
         { "countIn", "Count-in", G::modes, unscaled(s32 + s8), 0, true, true },
         { "metronome", "Metronome", G::modes, ctrl, 0, true, false },
@@ -73,7 +73,7 @@ const std::vector<ControlBarModel::ItemSpec>& ControlBarModel::catalog()
         // View, right. Logic: List Editors, Note Pad, Project Files. Kantus adds
         // the loopback agent presence pill.
         { "listEditors", "List Editors", G::viewRight, ctrl, 1, true, false },
-        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 2.0f), 2, true, true },
+        { "agentPresence", "Agent Presence", G::viewRight, unscaled(s48 * 3.0f), 2, true, true },
         { "snapshots", "Mix Snapshots", G::viewRight, unscaled(s48 * 1.5f), 2, false, true },
     };
     return items;

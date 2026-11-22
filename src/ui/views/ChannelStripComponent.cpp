@@ -93,14 +93,15 @@ std::vector<int> auxBusNumbersOf(te::AudioTrack& track)
     return numbers;
 }
 
-// "Bus N", or "Bus N · name" once the bus track has been renamed.
+// "Bus N", or "Bus N · name" once the aux strip has been renamed. The strip itself is named "Aux N".
 juce::String auxBusLabelFor(int busIndex, const juce::String& name)
 {
-    const juce::String defaultName = "Bus " + juce::String(busIndex + 1);
+    const juce::String busName = "Bus " + juce::String(busIndex + 1);
+    const juce::String stripName = "Aux " + juce::String(busIndex + 1);
     const juce::String trimmed = name.trim();
-    if (trimmed.isEmpty() || trimmed == defaultName)
-        return defaultName;
-    return defaultName + juce::String::fromUTF8(" \xc2\xb7 ") + trimmed;
+    if (trimmed.isEmpty() || trimmed == busName || trimmed == stripName)
+        return busName;
+    return busName + juce::String::fromUTF8(" \xc2\xb7 ") + trimmed;
 }
 
 // Creates the next free aux bus through the controller. Returns nullptr, with busIndex -1,
@@ -112,7 +113,7 @@ te::AudioTrack* createNextAuxBus(te::Edit& edit, ProjectController& controller, 
         return nullptr;
 
     const int nextBus = controller.allocateNextAuxBusNumber();
-    auto* bus = controller.addAuxBusTrack("Bus " + juce::String(nextBus + 1), nextBus);
+    auto* bus = controller.addAuxBusTrack("Aux " + juce::String(nextBus + 1), nextBus);
     if (bus != nullptr)
         busIndex = nextBus;
     return bus;
@@ -378,6 +379,8 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
 
 ChannelStripComponent::~ChannelStripComponent()
 {
+    // Drop an open rename first, so its focus loss finds nothing left to commit.
+    renameEditor.reset();
     detachLevelMeasurer();
     setLookAndFeel(nullptr);
 }
@@ -396,6 +399,76 @@ void ChannelStripComponent::notifyListChanged()
         onTrackListChanged();
     else if (onTrackStateChanged)
         onTrackStateChanged();
+}
+
+juce::Rectangle<int> ChannelStripComponent::getNameEditorBounds() const
+{
+    auto bounds = layout.titleRect;
+    if (!layout.automationPillRect.isEmpty())
+        bounds.setRight(layout.automationPillRect.getX());
+    return bounds;
+}
+
+void ChannelStripComponent::beginRename()
+{
+    auto* track = audioTrack.get();
+    if (masterStrip || track == nullptr || renameEditor != nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+
+    renameEditor = std::make_unique<juce::TextEditor>("trackName");
+    renameEditor->setFont(laf.makeFont(norma::core::text::label));
+    renameEditor->setJustification(juce::Justification::centred);
+    renameEditor->setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+    renameEditor->setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
+    renameEditor->setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+    renameEditor->setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.accent_fill));
+    renameEditor->setText(track->getName(), juce::dontSendNotification);
+    renameEditor->selectAll();
+    renameEditor->setBounds(getNameEditorBounds());
+    renameEditor->onReturnKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRename(true);
+    };
+    renameEditor->onEscapeKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRename(false);
+    };
+    renameEditor->onFocusLost = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRename(true);
+    };
+    addAndMakeVisible(*renameEditor);
+    renameEditor->grabKeyboardFocus();
+}
+
+void ChannelStripComponent::commitRename(bool apply)
+{
+    if (renameEditor == nullptr)
+        return;
+
+    auto editorToClose = std::move(renameEditor);
+    const juce::String newName = editorToClose->getText().trim();
+    removeChildComponent(editorToClose.get());
+    editorToClose.reset();
+
+    // Empty or unchanged text leaves the track alone, so no undo step is added.
+    auto* track = audioTrack.get();
+    const bool renamed = apply && !masterStrip && track != nullptr && newName.isNotEmpty()
+                         && newName != track->getName();
+    repaint(layout.titleRect);
+    if (renamed) {
+        projectController.renameTrack(*track, newName);
+        notifyListChanged();
+    }
+}
+
+void ChannelStripComponent::setRenameTextForTest(const juce::String& text)
+{
+    if (renameEditor != nullptr)
+        renameEditor->setText(text, juce::dontSendNotification);
 }
 
 ChannelStripComponent::TrackKind ChannelStripComponent::classifyTrack(const te::AudioTrack& track)
@@ -847,6 +920,10 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     body.removeFromTop(gap4); // Top classification stripe clearance
 
     out.titleRect = body.removeFromTop(titleH);
+    if (!masterStrip) {
+        const int pillW = px(norma::core::space::s32 + norma::core::space::s8);
+        out.automationPillRect = out.titleRect.withLeft(out.titleRect.getRight() - pillW).reduced(0, gap2);
+    }
     body.removeFromTop(vertGap);
 
     // Inline EQ Thumbnail (>= 24px tall in every mode)
@@ -982,6 +1059,9 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 void ChannelStripComponent::resized()
 {
     layout = computeLayout(getLocalBounds());
+
+    if (renameEditor != nullptr)
+        renameEditor->setBounds(getNameEditorBounds());
 
     if (!masterStrip) {
         const int gap2 = px(norma::core::space::s2);
@@ -1150,9 +1230,22 @@ void ChannelStripComponent::paint(juce::Graphics& g)
     const juce::String title = masterStrip
                                    ? "Stereo Out"
                                    : (track != nullptr ? track->getName() : "No Track");
+    auto titleTextRect = layout.titleRect;
+    if (!layout.automationPillRect.isEmpty())
+        titleTextRect.setRight(layout.automationPillRect.getX());
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawFittedText(title, layout.titleRect, juce::Justification::centred, 1);
+    g.drawFittedText(title, titleTextRect, juce::Justification::centred, 1);
+
+    // Track automation mode as a small pill; nothing is drawn when the mode is Off
+    const auto automationText = automationModeLabel();
+    if (automationText.isNotEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+        g.fillRoundedRectangle(layout.automationPillRect.toFloat(), norma::core::radius::xs);
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawFittedText(automationText, layout.automationPillRect, juce::Justification::centred, 1);
+    }
 
     // Subtle section rhythm hairlines
     auto drawSectionDivider = [&](int yPos) {
@@ -1287,6 +1380,15 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         g.drawFittedText(text, textRect, juce::Justification::centredLeft, 1);
     };
 
+    // Master slots that do nothing are plain text, so they do not look like buttons
+    auto paintPlainSlot = [&](juce::Rectangle<int> rect, const juce::String& text) {
+        if (rect.isEmpty())
+            return;
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawFittedText(text, rect.reduced(px(norma::core::space::s4), 0), juce::Justification::centredLeft, 1);
+    };
+
     // Logic-style populated FX pill with 3-zone hover (Power | Name | Chevron)
     auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin, bool isHovered) {
         if (rect.isEmpty())
@@ -1377,13 +1479,17 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
     // Input / Instrument slot
     const bool hasInst = (kind == TrackKind::midi && findTrackInstrument() != nullptr);
-    paintSlot(layout.inputRect,
-              getInputOrInstrumentLabel(),
-              hasInst || (!masterStrip && kind == TrackKind::bus),
-              !masterStrip && hoverZone == HoverZone::inputSlot,
-              kind == TrackKind::midi,
-              hasInst ? d.track_midi : t.text_disabled,
-              kind == TrackKind::midi && !hasInst);
+    if (masterStrip) {
+        paintPlainSlot(layout.inputRect, getInputOrInstrumentLabel());
+    } else {
+        paintSlot(layout.inputRect,
+                  getInputOrInstrumentLabel(),
+                  hasInst || (kind == TrackKind::bus),
+                  hoverZone == HoverZone::inputSlot,
+                  kind == TrackKind::midi,
+                  hasInst ? d.track_midi : t.text_disabled,
+                  kind == TrackKind::midi && !hasInst);
+    }
 
     // Interactive FX Insert slots
     const auto fxPlugins = collectInsertEffects();
@@ -1440,7 +1546,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
     // Aux Sends row
     if (masterStrip) {
-        paintSlot(layout.sendRect, "Master Bus", false, false, false, 0, false);
+        paintPlainSlot(layout.sendRect, "Master Bus");
     } else {
         auto* send = findPrimaryAuxSend();
         const bool hasSend = (send != nullptr);
@@ -1534,13 +1640,17 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
     // Output routing slot
     if (layout.showOutputSlot) {
-        paintSlot(layout.outputRect,
-                  getOutputLabel(),
-                  false,
-                  !masterStrip && hoverZone == HoverZone::outputSlot,
-                  false,
-                  0,
-                  false);
+        if (masterStrip) {
+            paintPlainSlot(layout.outputRect, getOutputLabel());
+        } else {
+            paintSlot(layout.outputRect,
+                      getOutputLabel(),
+                      false,
+                      hoverZone == HoverZone::outputSlot,
+                      false,
+                      0,
+                      false);
+        }
     }
 
     // Master badge in R/I/M/S slot on Stereo Out
@@ -1854,6 +1964,9 @@ void ChannelStripComponent::mouseDoubleClick(const juce::MouseEvent& event)
             notifyValueChanged();
         }
     }
+
+    if (!masterStrip && getNameEditorBounds().contains(event.getPosition()))
+        beginRename();
 }
 
 void ChannelStripComponent::mouseDrag(const juce::MouseEvent& event)
@@ -1927,7 +2040,7 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
     juce::PopupMenu menu;
 
     if (kind == TrackKind::bus) {
-        menu.addSectionHeader("Aux Return Bus");
+        menu.addSectionHeader("Input");
         auto* auxRet = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
         const int currentBus = (auxRet != nullptr) ? auxRet->busNumber.get() : 0;
 
@@ -1956,7 +2069,7 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                }
 
                                if (busIdx >= 0) {
-                                   safeThis->edit->getUndoManager().beginNewTransaction("Change Aux Return Bus");
+                                   safeThis->edit->getUndoManager().beginNewTransaction("Change Aux Input");
                                    auto* ret = safeTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
                                    if (ret == nullptr) {
                                        if (auto p = safeThis->edit->getPluginCache().createNewPlugin(te::AuxReturnPlugin::xmlTypeName, {})) {
@@ -2232,37 +2345,191 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                        });
 }
 
+namespace {
+
+// A stock effect, an Airwindows effect or a VST3 effect whose name contains the query.
+struct QuickFxMatch {
+    juce::String name;
+    juce::String xmlType;
+    int vstIndex = -1;
+};
+
+constexpr int kMaxSearchFxRows = 8;
+
+// Matches in menu order: stock effects, then Airwindows, then VST3 effects. Stops at maxMatches.
+std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
+                                             const juce::Array<juce::PluginDescription>& vst,
+                                             int maxMatches)
+{
+    std::vector<QuickFxMatch> matches;
+    const auto needle = query.trim().toLowerCase();
+    if (needle.isEmpty())
+        return matches;
+
+    const auto full = [&matches, maxMatches] { return static_cast<int>(matches.size()) >= maxMatches; };
+
+    for (const auto& effect : stockEffects()) {
+        if (!full() && effect.displayName.toLowerCase().contains(needle))
+            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
+    }
+
+    for (const auto& effect : airwindowsEffects()) {
+        if (!full() && effect.displayName.toLowerCase().contains(needle))
+            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
+    }
+
+    for (int i = 0; i < vst.size() && !full(); ++i) {
+        const auto& description = vst.getReference(i);
+        if (description.name.toLowerCase().contains(needle))
+            matches.push_back({ description.name, {}, i });
+    }
+
+    return matches;
+}
+
+QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce::PluginDescription>& vst)
+{
+    const auto matches = findQuickFxMatches(query, vst, 1);
+    return matches.empty() ? QuickFxMatch{} : matches.front();
+}
+
+// Search FX: a text field over a live list of the effects it matches. Return takes the top match,
+// Escape closes the call-out. The list keeps its height so the call-out does not jump while typing.
+class QuickFxSearchPanel final : public juce::Component {
+public:
+    QuickFxSearchPanel(NormaLookAndFeel& lookAndFeel,
+                       juce::Array<juce::PluginDescription> vstFx,
+                       std::function<void(const juce::String&)> chooseQuery)
+        : laf(lookAndFeel),
+          vst(std::move(vstFx)),
+          onChoose(std::move(chooseQuery))
+    {
+        const auto& t = laf.theme();
+        editor.setFont(laf.makeFont(norma::core::text::body));
+        editor.setTextToShowWhenEmpty("Type part of an effect name", NormaLookAndFeel::colour(t.text_secondary));
+        editor.setColour(juce::TextEditor::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+        editor.setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        editor.setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+        editor.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.accent_fill));
+        editor.onTextChange = [this] { refreshMatches(); };
+        editor.onReturnKey = [this] { chooseTopMatch(); };
+        editor.onEscapeKey = [this] { closeCallOut(); };
+        addAndMakeVisible(editor);
+
+        setSize(px(norma::core::space::s48 * 5.0f),
+                px(norma::core::space::s8) * 2 + px(norma::core::size::controlMd)
+                    + px(norma::core::space::s4) + kMaxSearchFxRows * px(norma::core::size::controlSm));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        g.fillAll(NormaLookAndFeel::colour(t.surface_overlay));
+
+        const int rowH = px(norma::core::size::controlSm);
+        const int inset = px(norma::core::space::s6);
+        auto rows = listArea;
+        g.setFont(laf.makeFont(norma::core::text::label));
+
+        for (int i = 0; i < static_cast<int>(matches.size()) && !rows.isEmpty(); ++i) {
+            const auto row = rows.removeFromTop(rowH);
+            if (i == 0) {
+                g.setColour(NormaLookAndFeel::colour(t.state_selected));
+                g.fillRect(row);
+            }
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.drawText(matches[static_cast<std::size_t>(i)].name, row.reduced(inset, 0),
+                       juce::Justification::centredLeft, true);
+        }
+
+        if (matches.empty() && editor.getText().trim().isNotEmpty() && !rows.isEmpty()) {
+            g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+            g.drawText("No effect matches.", rows.removeFromTop(rowH).reduced(inset, 0),
+                       juce::Justification::centredLeft, true);
+        }
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s8));
+        editor.setBounds(area.removeFromTop(px(norma::core::size::controlMd)));
+        listArea = area.withTrimmedTop(px(norma::core::space::s4));
+    }
+
+    void visibilityChanged() override
+    {
+        if (isShowing())
+            editor.grabKeyboardFocus();
+    }
+
+private:
+    void refreshMatches()
+    {
+        matches = findQuickFxMatches(editor.getText(), vst, kMaxSearchFxRows);
+        repaint();
+    }
+
+    void chooseTopMatch()
+    {
+        if (matches.empty())
+            return;
+
+        onChoose(editor.getText());
+        closeCallOut();
+    }
+
+    void closeCallOut()
+    {
+        if (auto* callOut = findParentComponentOfClass<juce::CallOutBox>())
+            callOut->dismiss();
+    }
+
+    NormaLookAndFeel& laf;
+    juce::Array<juce::PluginDescription> vst;
+    std::function<void(const juce::String&)> onChoose;
+    juce::TextEditor editor;
+    std::vector<QuickFxMatch> matches;
+    juce::Rectangle<int> listArea;
+};
+
+} // namespace
+
+void ChannelStripComponent::showQuickFxSearch(te::Plugin::Ptr pluginToReplace)
+{
+    if (edit == nullptr)
+        return;
+
+    if (dialogsSuppressed) {
+        ++suppressedSearchFxCount;
+        return;
+    }
+
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+    auto panel = std::make_unique<QuickFxSearchPanel>(
+        laf,
+        pluginHost.getAvailableEffects(),
+        [safeThis, pluginToReplace](const juce::String& query) {
+            if (safeThis == nullptr)
+                return;
+
+            if (pluginToReplace != nullptr)
+                safeThis->replaceFxWithQuickMatch(pluginToReplace, query);
+            else
+                safeThis->insertQuickAddFx(query);
+        });
+
+    juce::CallOutBox::launchAsynchronously(std::move(panel), *this, nullptr);
+}
+
 void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
 {
     if (edit == nullptr || query.trim().isEmpty())
         return;
 
-    const auto needle = query.trim().toLowerCase();
-    juce::String xmlType;
-
-    for (const auto& effect : stockEffects())
-        if (effect.displayName.toLowerCase().contains(needle)) {
-            xmlType = effect.xmlTypeName;
-            break;
-        }
-
-    if (xmlType.isEmpty())
-        for (const auto& effect : airwindowsEffects())
-            if (effect.displayName.toLowerCase().contains(needle)) {
-                xmlType = effect.xmlTypeName;
-                break;
-            }
-
     const auto vst = pluginHost.getAvailableEffects();
-    int vstIndex = -1;
-    if (xmlType.isEmpty()) {
-        for (int i = 0; i < vst.size(); ++i) {
-            if (vst.getReference(i).name.toLowerCase().contains(needle)) {
-                vstIndex = i;
-                break;
-            }
-        }
-    }
+    const auto match = findQuickFxMatch(query, vst);
+    const auto& xmlType = match.xmlType;
+    const int vstIndex = match.vstIndex;
 
     if (xmlType.isEmpty() && vstIndex < 0) {
         const auto message = "No effect matches \"" + query.trim() + "\".";
@@ -2304,32 +2571,49 @@ void ChannelStripComponent::showAddFxMenu()
     if (edit == nullptr)
         return;
 
+    const auto vstFx = pluginHost.getAvailableEffects();
+
+    // Compact mode with inserted FX opens the list of them, with Add at the bottom
+    if (!layout.showSeparateAddFx && !collectInsertEffects().empty())
+        showFxMenu(buildFxListMenu(vstFx), vstFx);
+    else
+        showFxMenu(buildAddFxMenu(vstFx), vstFx);
+}
+
+juce::PopupMenu ChannelStripComponent::buildFxListMenu(const juce::Array<juce::PluginDescription>& vstFx)
+{
+    juce::PopupMenu menu;
+
+    // Compact docked mode: every inserted FX with Open Editor / Enabled / Remove submenus
+    const auto existing = collectInsertEffects();
+    if (!existing.empty()) {
+        menu.addSectionHeader("Inserted FX");
+        for (std::size_t i = 0; i < existing.size(); ++i) {
+            auto* p = existing[i];
+            const juce::String label = p->getDisplayName() + (p->isEnabled() ? "" : " (Bypassed)");
+            juce::PopupMenu fxSub;
+            const int baseId = 500 + static_cast<int>(i) * 10;
+            fxSub.addItem(baseId + 1, "Open Editor");
+            // Ticked means enabled everywhere; a bypassed plugin says "(Bypassed)" on its label instead.
+            fxSub.addItem(baseId + 2, "Enabled", true, p->isEnabled());
+            fxSub.addSeparator();
+            fxSub.addItem(baseId + 3, "Remove");
+            menu.addSubMenu(label, fxSub, true, nullptr, false, baseId + 1);
+        }
+        menu.addSeparator();
+    }
+
+    menu.addSubMenu("Add", buildAddFxMenu(vstFx));
+    return menu;
+}
+
+juce::PopupMenu ChannelStripComponent::buildAddFxMenu(const juce::Array<juce::PluginDescription>& vstFx)
+{
     juce::PopupMenu menu;
 
     // Searchable quick add: type part of an effect name and insert the first match.
     menu.addItem(98, "Search FX...");
     menu.addSeparator();
-
-    // In compact docked mode, expose every inserted FX with Open/Bypass/Remove submenus
-    if (!layout.showSeparateAddFx) {
-        const auto existing = collectInsertEffects();
-        if (!existing.empty()) {
-            menu.addSectionHeader("Inserted FX");
-            for (std::size_t i = 0; i < existing.size(); ++i) {
-                auto* p = existing[i];
-                const juce::String label = p->getDisplayName() + (p->isEnabled() ? "" : " (Bypassed)");
-                juce::PopupMenu fxSub;
-                const int baseId = 500 + static_cast<int>(i) * 10;
-                fxSub.addItem(baseId + 1, "Open Editor");
-                fxSub.addItem(baseId + 2, "Bypass", true, !p->isEnabled());
-                fxSub.addSeparator();
-                fxSub.addItem(baseId + 3, "Remove");
-                // The Bypass item carries the tick; the parent label already says "(Bypassed)".
-                menu.addSubMenu(label, fxSub, true, nullptr, false, baseId + 1);
-            }
-            menu.addSeparator();
-        }
-    }
 
     auto* existingEq = findChannelEq();
     auto* existingDyn = findChannelDynamics();
@@ -2374,7 +2658,6 @@ void ChannelStripComponent::showAddFxMenu()
 
     menu.addSeparator();
     menu.addSectionHeader("VST3 Effects");
-    const auto vstFx = pluginHost.getAvailableEffects();
     if (vstFx.isEmpty()) {
         menu.addItem(99, pluginHost.isScanning() ? "Scanning VST3..." : "Scan VST3 Plugins...", !pluginHost.isScanning());
     } else {
@@ -2384,6 +2667,11 @@ void ChannelStripComponent::showAddFxMenu()
         menu.addItem(99, pluginHost.isScanning() ? "Scanning VST3..." : "Rescan VST3 Plugins...", !pluginHost.isScanning());
     }
 
+    return menu;
+}
+
+void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<juce::PluginDescription>& vstFx)
+{
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
                        [safeThis, vstFx](int result) {
@@ -2416,22 +2704,7 @@ void ChannelStripComponent::showAddFxMenu()
                            }
 
                            if (result == 98) {
-                               auto* alert = new juce::AlertWindow(
-                                   "Add FX", "Type part of an effect name",
-                                   juce::MessageBoxIconType::NoIcon);
-                               alert->addTextEditor("query", "", "Effect");
-                               alert->addButton("Add", 1, juce::KeyPress(juce::KeyPress::returnKey));
-                               alert->addButton("Cancel", 0,
-                                                juce::KeyPress(juce::KeyPress::escapeKey));
-                               alert->enterModalState(
-                                   true,
-                                   juce::ModalCallbackFunction::create(
-                                       [safeThis, alert](int choice) {
-                                           if (safeThis != nullptr && choice == 1)
-                                               safeThis->insertQuickAddFx(
-                                                   alert->getTextEditorContents("query"));
-                                       }),
-                                   true);
+                               safeThis->showQuickFxSearch({});
                                return;
                            }
 
@@ -2517,33 +2790,58 @@ void ChannelStripComponent::showAddFxMenu()
                        });
 }
 
-void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
+juce::PopupMenu ChannelStripComponent::buildFxContextMenu(te::Plugin& plugin,
+                                                         const juce::Array<juce::PluginDescription>& vstFx)
 {
-    te::Plugin::Ptr pluginRef(&plugin);
-
     juce::PopupMenu menu;
-    menu.addSectionHeader(plugin.getDisplayName());
+    menu.addSectionHeader(plugin.getDisplayName() + (plugin.isEnabled() ? "" : " (Bypassed)"));
     menu.addItem(1, "Open Editor");
-    menu.addItem(2, "Bypass", true, !plugin.isEnabled());
+    // Ticked means enabled, as in the inserted FX list; a bypassed plugin says "(Bypassed)" in its header.
+    menu.addItem(2, "Enabled", true, plugin.isEnabled());
+    menu.addSubMenu("Replace", buildReplaceFxMenu(vstFx));
+    menu.addSeparator();
+    menu.addItem(3, "Remove");
+    return menu;
+}
 
-    // Replace submenu (Built-in DSP + VST3 Effects)
+juce::PopupMenu ChannelStripComponent::buildReplaceFxMenu(const juce::Array<juce::PluginDescription>& vstFx)
+{
+    // The same plugin list as Add, with Search FX swapping the plugin for the first match
     juce::PopupMenu replaceMenu;
+    replaceMenu.addItem(98, "Search FX...");
+    replaceMenu.addSeparator();
+
     replaceMenu.addSectionHeader("Built-in DSP");
     replaceMenu.addItem(100, "Channel EQ");
     replaceMenu.addItem(101, "Compressor / Gate");
     replaceMenu.addItem(102, "Utility & Tuner");
 
-    const auto vstFx = pluginHost.getAvailableEffects();
+    replaceMenu.addSeparator();
+    replaceMenu.addSectionHeader("Stock Effects");
+    const auto& stock = stockEffects();
+    for (int i = 0; i < static_cast<int>(stock.size()); ++i)
+        replaceMenu.addItem(300 + i, stock[static_cast<size_t>(i)].displayName);
+
+    juce::PopupMenu airMenu;
+    const auto& air = airwindowsEffects();
+    for (int i = 0; i < static_cast<int>(air.size()); ++i)
+        airMenu.addItem(400 + i, air[static_cast<size_t>(i)].displayName);
+    replaceMenu.addSubMenu("Airwindows", airMenu);
+
     if (!vstFx.isEmpty()) {
         replaceMenu.addSeparator();
         replaceMenu.addSectionHeader("VST3 Effects");
         for (int idx = 0; idx < vstFx.size(); ++idx)
             replaceMenu.addItem(200 + idx, vstFx.getReference(idx).name);
     }
-    menu.addSubMenu("Replace", replaceMenu);
+    return replaceMenu;
+}
 
-    menu.addSeparator();
-    menu.addItem(3, "Remove");
+void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
+{
+    te::Plugin::Ptr pluginRef(&plugin);
+    const auto vstFx = pluginHost.getAvailableEffects();
+    auto menu = buildFxContextMenu(plugin, vstFx);
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
@@ -2575,6 +2873,11 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                return;
                            }
 
+                           if (result == 98) {
+                               safeThis->showQuickFxSearch(pluginRef);
+                               return;
+                           }
+
                            if (safeThis->edit == nullptr)
                                return;
 
@@ -2598,6 +2901,10 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
                            else if (result == 102)
                                insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
+                           else if (result >= 300 && result < 300 + static_cast<int>(stockEffects().size()))
+                               insertBuiltIn(stockEffects()[static_cast<size_t>(result - 300)].xmlTypeName);
+                           else if (result >= 400 && result < 400 + static_cast<int>(airwindowsEffects().size()))
+                               insertBuiltIn(airwindowsEffects()[static_cast<size_t>(result - 400)].xmlTypeName);
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                const bool blocked = (desc.isInstrument && safeThis->masterStrip)
@@ -2619,6 +2926,53 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                        });
 }
 
+void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, const juce::String& query)
+{
+    if (edit == nullptr || plugin == nullptr || query.trim().isEmpty())
+        return;
+
+    const auto vst = pluginHost.getAvailableEffects();
+    const auto match = findQuickFxMatch(query, vst);
+    if (match.xmlType.isEmpty() && match.vstIndex < 0) {
+        const auto message = "No effect matches \"" + query.trim() + "\".";
+        if (onNotice)
+            onNotice(message);
+        else
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                                                   "No Effect Found", message);
+        return;
+    }
+
+    // In-place swap at the old slot, sharing one undo transaction, as the Replace submenu does
+    auto* list = getActivePluginList();
+    const int existingIdx = (list != nullptr) ? list->indexOf(plugin.get()) : -1;
+    edit->getUndoManager().beginNewTransaction("Replace Plugin");
+
+    const int targetIdx = (existingIdx >= 0) ? existingIdx : getPreFaderInsertIndex();
+    te::Plugin::Ptr replacement;
+    if (match.xmlType.isNotEmpty()) {
+        const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, match.xmlType);
+        replacement = insertPluginWithoutTransaction(state, targetIdx);
+    } else {
+        const auto& desc = vst.getReference(match.vstIndex);
+        const bool blocked = (desc.isInstrument && masterStrip)
+                             || (desc.fileOrIdentifier.isNotEmpty()
+                                 && pluginHost.isFileBlacklisted(juce::File(desc.fileOrIdentifier)));
+        if (!blocked) {
+            const auto state = te::ExternalPlugin::create(edit->engine, desc);
+            replacement = insertPluginWithoutTransaction(state, targetIdx);
+        }
+    }
+
+    if (replacement != nullptr)
+        plugin->deleteFromParent();
+
+    refreshFromTrack();
+    notifyListChanged();
+    if (replacement != nullptr && onOpenPluginEditor)
+        onOpenPluginEditor(*replacement);
+}
+
 void ChannelStripComponent::showAuxSendMenu()
 {
     auto* track = audioTrack.get();
@@ -2633,7 +2987,7 @@ void ChannelStripComponent::showAuxSendMenu()
     for (const auto& entry : getAuxBusMenuEntries()) {
         if (entry.isNewBus) {
             menu.addSeparator();
-            menu.addItem(kNewAuxBusMenuId, entry.label, entry.enabled);
+            menu.addItem(kNewAuxBusMenuId, "New Aux Channel Strip", entry.enabled);
         } else {
             menu.addItem(kAuxBusMenuBaseId + entry.busIndex, entry.label, true, entry.busIndex == currentBus);
         }
@@ -2654,7 +3008,7 @@ void ChannelStripComponent::showAuxSendMenu()
         menu.addItem(301, "Pre-Fader", true, isPre);
         menu.addItem(302, "Post-Fader", true, !isPre);
         menu.addSeparator();
-        menu.addItem(400, "Remove Send");
+        menu.addItem(400, "Delete Send");
     }
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
@@ -2733,7 +3087,7 @@ void ChannelStripComponent::showAuxSendMenu()
                                safeThis->edit->getUndoManager().beginNewTransaction("Toggle Send Mute");
                                existing->setMute(!existing->isMute());
                            } else if (result == 400) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Remove Aux Send");
+                               safeThis->edit->getUndoManager().beginNewTransaction("Delete Aux Send");
                                existing->deleteFromParent();
                                structural = true;
                            }
@@ -2808,7 +3162,7 @@ void ChannelStripComponent::showOutputRoutingMenu()
 
     menu.addSeparator();
     menu.addSectionHeader("Create & Route to Bus");
-    menu.addItem(kNewAuxBusMenuId, "New Bus", countAuxBusesInUse(*edit) < kMaxAuxBusCount);
+    menu.addItem(kNewAuxBusMenuId, "New Aux Channel Strip", countAuxBusesInUse(*edit) < kMaxAuxBusCount);
 
     juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
     const te::Edit* expectedEdit = edit;
@@ -2952,8 +3306,12 @@ juce::String ChannelStripComponent::getOutputLabel() const
         return "Stereo Out";
 
     auto& out = track->getOutput();
-    if (auto* dest = out.getDestinationTrack())
+    if (auto* dest = out.getDestinationTrack()) {
+        const auto busNumbers = auxBusNumbersOf(*dest);
+        if (!busNumbers.empty() && busNumbers.front() >= 0)
+            return auxBusLabelFor(busNumbers.front(), dest->getName());
         return dest->getName();
+    }
     if (out.usesDefaultAudioOut())
         return "Stereo Out";
     return out.getOutputName().isNotEmpty() ? out.getOutputName() : "Stereo Out";
@@ -2972,6 +3330,22 @@ juce::String ChannelStripComponent::getAuxSendLabel() const
     return busLabel + juce::String::fromUTF8(" \xc2\xb7 ") + formatSendLevelDb(send->getGainDb());
 }
 
+juce::String ChannelStripComponent::automationModeLabel() const
+{
+    auto* track = audioTrack.get();
+    if (masterStrip || edit == nullptr || track == nullptr)
+        return {};
+
+    switch (AutomationController(*edit).getTrackMode(*track)) {
+        case AutomationController::Mode::off: return {};
+        case AutomationController::Mode::read: return "Read";
+        case AutomationController::Mode::touch: return "Touch";
+        case AutomationController::Mode::latch: return "Latch";
+        case AutomationController::Mode::write: return "Write";
+    }
+    return {};
+}
+
 juce::String ChannelStripComponent::getTooltip()
 {
     return getTooltipAt(getMouseXYRelative());
@@ -2979,6 +3353,12 @@ juce::String ChannelStripComponent::getTooltip()
 
 juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) const
 {
+    if (!layout.automationPillRect.isEmpty() && layout.automationPillRect.contains(position)) {
+        const auto modeText = automationModeLabel();
+        if (modeText.isNotEmpty())
+            return "Track automation mode is " + modeText + ".";
+    }
+
     const auto zone = hitTestZone(position);
 
     if (zone == HoverZone::inputSlot) {
@@ -3027,6 +3407,29 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return "Click to reset the clip indicator.";
 
     return {};
+}
+
+juce::PopupMenu ChannelStripComponent::buildFxListMenuForTests()
+{
+    return buildFxListMenu(pluginHost.getAvailableEffects());
+}
+
+juce::PopupMenu ChannelStripComponent::buildFxContextMenuForTests(te::Plugin& plugin)
+{
+    return buildFxContextMenu(plugin, pluginHost.getAvailableEffects());
+}
+
+juce::PopupMenu ChannelStripComponent::buildReplaceFxMenuForTests()
+{
+    return buildReplaceFxMenu(pluginHost.getAvailableEffects());
+}
+
+juce::StringArray ChannelStripComponent::buildSearchFxMatchesForTest(const juce::String& query)
+{
+    juce::StringArray names;
+    for (const auto& match : findQuickFxMatches(query, pluginHost.getAvailableEffects(), kMaxSearchFxRows))
+        names.add(match.name);
+    return names;
 }
 
 } // namespace kantus

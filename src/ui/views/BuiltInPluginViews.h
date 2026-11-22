@@ -25,6 +25,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     bool isSyncEnabled() const noexcept { return syncButton.getToggleState(); }
     juce::String getDivision() const { return activeDivision; }
@@ -41,6 +42,7 @@ public:
     juce::String getReadoutTextForTests() const { return readout.getText(); }
 
 private:
+    void applyThemeColours();
     void timerCallback() override;
     double currentBpm() const;
     void refreshReadout();
@@ -68,6 +70,7 @@ public:
     ~GenericPluginEditorView() override;
 
     void resized() override;
+    void lookAndFeelChanged() override;
 
     /** Number of parameter rows the panel built for this plugin. */
     int getParameterRowCount() const noexcept { return static_cast<int>(rows.size()); }
@@ -89,6 +92,7 @@ public:
 
 private:
     struct ParameterRow;
+    void applyThemeColours();
     void timerCallback() override;
     void refreshValues();
 
@@ -114,6 +118,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
     void mouseUp(const juce::MouseEvent& event) override;
@@ -182,6 +187,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     /** Test seam: re-reads the plugin state into the controls, labels and tooltips. */
     void refreshForTests() { syncFromPlugin(); }
@@ -258,6 +264,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
 private:
     void timerCallback() override;
