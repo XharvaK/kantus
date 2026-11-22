@@ -1250,8 +1250,6 @@ std::vector<Note> walkingNotes (const Plan& p)
 void assignTiming (const Plan& p, std::vector<Note>& notes)
 {
     const auto& r = p.request;
-    const double beatMs = 60000.0 / p.bpm;
-    const double feelMs = r.feel * juce::jmin (8.0, 0.04 * beatMs);
 
     for (auto& n : notes)
     {
@@ -1263,7 +1261,7 @@ void assignTiming (const Plan& p, std::vector<Note>& notes)
 
         const int step = barStepOf (p, n.straight);
         const double residual = drawNormal (p.seed, "timing", n.absBar, step, "timing") * (1.0 + 3.0 * r.humanize);
-        n.performed = p.ctx.performedBeat (n.straight, p.style->pocketMs + residual - feelMs);
+        n.performed = p.ctx.performedBeat (n.straight, p.style->pocketMs + residual);
     }
 }
 

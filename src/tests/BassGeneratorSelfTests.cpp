@@ -2,10 +2,12 @@
 
 #include "engine/BandContext.h"
 #include "engine/BassGenerator.h"
+#include "engine/KeysGenerator.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <set>
 #include <utility>
 #include <vector>
@@ -640,6 +642,125 @@ void testPresetsAndCatalog (const CheckFn& check)
            BassGenerator::normalised (unknown).style == "rockFinger");
 }
 
+// Audit32 3.4: BandContext::performedBeat already applies the band feel, so Bass and Keys must not
+// subtract their own feel again. Moving one context from feel 0 to feel 1 shifts a note by exactly
+// one performed beat feel offset, and both generators shift by the same amount.
+void testAudit32FeelAppliedOnce (const CheckFn& check)
+{
+    constexpr double bpm = 100.0;
+
+    BandContext straight = makeContext (8.0, bpm);
+    straight.chords = { makeChord (0.0, 8.0, 0, -1, { 0, 4, 7 }) };
+    straight.pocket.feel = 0.0;
+    straight.normalise();
+
+    BandContext pushed = straight;
+    pushed.pocket.feel = 1.0;
+
+    auto shiftOf = [] (const std::vector<PlayerEvent>& plainEvents,
+                       const std::vector<PlayerEvent>& feelEvents, double tempoBpm)
+    {
+        struct Result
+        {
+            bool valid = false;
+            double ms = 0.0;
+            juce::String reason;
+        };
+
+        // A note right at the region end can survive in one run only, and Keys interleaves left
+        // and right hand notes that can reorder when feel moves them, so pair onsets per pitch.
+        std::map<int, std::vector<double>> plainByPitch, feltByPitch;
+
+        for (const auto& n : notesOf (plainEvents))
+            plainByPitch[n.pitch].push_back (n.startBeats);
+
+        for (const auto& n : notesOf (feelEvents))
+            feltByPitch[n.pitch].push_back (n.startBeats);
+
+        if (plainByPitch.empty() || plainByPitch.size() != feltByPitch.size())
+            return Result { false, 0.0, "pitch sets differ" };
+
+        double sum = 0.0;
+        int matched = 0;
+        int missingPitches = 0;
+
+        for (auto& [pitch, starts] : plainByPitch)
+        {
+            auto felt = feltByPitch.find (pitch);
+
+            if (felt == feltByPitch.end())
+            {
+                ++missingPitches;
+                continue;
+            }
+
+            if (std::abs (static_cast<int> (felt->second.size()) - static_cast<int> (starts.size())) > 1)
+                return Result { false, 0.0, "pitch " + juce::String (pitch) + " onsets differ" };
+
+            const auto count = std::min (starts.size(), felt->second.size());
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                // performedBeat clamps at beat 0, so the first onset is not a fair comparison.
+                if (starts[i] < 0.25)
+                    continue;
+
+                sum += (felt->second[i] - starts[i]) * 60000.0 / tempoBpm;
+                ++matched;
+            }
+        }
+
+        if (missingPitches > 1)
+            return Result { false, 0.0, "too many pitches only in one run" };
+
+        if (matched == 0)
+            return Result { false, 0.0, "no comparable onsets" };
+
+        return Result { true, sum / static_cast<double> (matched), {} };
+    };
+
+    BassRequest bassPlain = request ("rockFinger", 21);
+    bassPlain.humanize = 0.0;
+    bassPlain.fills = 0.0;
+    bassPlain.feel = 0.0;
+
+    BassRequest bassPushed = bassPlain;
+    bassPushed.feel = 1.0;
+
+    auto keysPlain = KeysGenerator::defaultsForStyle ("jazzComp");
+    keysPlain.seed = 21;
+    keysPlain.humanize = 0.0;
+    keysPlain.fills = 0.0;
+    keysPlain.feel = 0.0;
+
+    auto keysPushed = keysPlain;
+    keysPushed.feel = 1.0;
+
+    const auto bassShift = shiftOf (BassGenerator::generate (bassPlain, straight),
+                                    BassGenerator::generate (bassPushed, pushed), bpm);
+    const auto keysShift = shiftOf (KeysGenerator::generate (keysPlain, straight),
+                                    KeysGenerator::generate (keysPushed, pushed), bpm);
+    // What the band reference itself says a grid beat should move: one feel offset, not two.
+    const double expectedMs =
+        (pushed.performedBeat (4.0, 0.0) - straight.performedBeat (4.0, 0.0)) * 60000.0 / bpm;
+
+    const auto detailFor = [&expectedMs] (bool valid, double ms, const juce::String& reason)
+    {
+        return valid ? " (" + juce::String (ms, 2) + " ms, expected " + juce::String (expectedMs, 2) + ")"
+                     : ": " + reason;
+    };
+
+    check ("Audit32 3.4 bass shifts by one performed beat feel offset"
+               + detailFor (bassShift.valid, bassShift.ms, bassShift.reason),
+           bassShift.valid && std::abs (bassShift.ms - expectedMs) <= 0.5);
+    check ("Audit32 3.4 keys shifts by one performed beat feel offset"
+               + detailFor (keysShift.valid, keysShift.ms, keysShift.reason),
+           keysShift.valid && std::abs (keysShift.ms - expectedMs) <= 0.5);
+    check ("Audit32 3.4 bass and keys land on the same feel offset"
+               + detailFor (keysShift.valid, keysShift.ms - bassShift.ms, keysShift.reason),
+           bassShift.valid && keysShift.valid && std::abs (bassShift.ms - keysShift.ms) <= 0.5);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -655,6 +776,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testWalking (check);
     testEnergy (check);
     testPresetsAndCatalog (check);
+    testAudit32FeelAppliedOnce (check);
 }
 
 } // namespace kantus::tests

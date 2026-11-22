@@ -784,13 +784,6 @@ struct Engine
     void fillApproach (double bs, std::uint32_t absBar, double ix, int fillStartStep);
     void generateBar (int bar);
     void addPedal();
-
-    /** Feel in beats for the request, applied as extra milliseconds (positive feel is earlier). */
-    double feelMs() const noexcept
-    {
-        const double beatMs = 60000.0 / bpm;
-        return request.feel * juce::jmin (8.0, 0.04 * beatMs);
-    }
 };
 
 } // namespace
@@ -896,7 +889,7 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
         const double residual = players::normal (timingSeed, absBar,
                                                  static_cast<std::uint32_t> (step * 8 + hit.voiceIndex), 0u)
                               * (1.0 + 3.0 * humanize);
-        const double extraMs = style.offsetMs + strumMs + leadMs + residual - feelMs();
+        const double extraMs = style.offsetMs + strumMs + leadMs + residual;
         const double outBeat = context.performedBeat (beat, extraMs);
 
         if (outBeat >= regionLen - 1.0e-9)
