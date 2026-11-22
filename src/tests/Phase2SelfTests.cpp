@@ -6,6 +6,7 @@
 #include "engine/CommandService.h"
 #include "engine/LoopbackServer.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/CommandRegistry.h"
 #include "ui/ControlBarModel.h"
@@ -1150,6 +1151,115 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                         && removed.status == "applied_verified";
 
         check("Phase2_2B_PluginLifecycleAndParamReadback", ok);
+    }
+
+    // Audit32 1.9: setParams resolves the plugin and parameter by ID, so delete, undo-delete and
+    // undo-set cannot touch a freed parameter.
+    {
+        auto trackArgs = makeObject();
+        setProp(trackArgs, "name", uniqueName("Audit32 Param Undo"));
+        setProp(trackArgs, "kind", "midi");
+        const auto trackId = property(service.execute("track.create", trackArgs).readback,
+                                      "trackId").toString();
+
+        auto insertArgs = makeObject();
+        setProp(insertArgs, "trackId", trackId);
+        setProp(insertArgs, "type", "builtin");
+        setProp(insertArgs, "xmlTypeName", te::DelayPlugin::xmlTypeName);
+        const auto inserted = service.execute("plugin.insert", insertArgs);
+        const auto pluginId = property(inserted.readback, "pluginId").toString();
+
+        auto listArgs = makeObject();
+        setProp(listArgs, "pluginId", pluginId);
+        const auto listing = service.execute("plugin.listParams", listArgs);
+        auto* paramArray = property(listing.readback, "parameters").getArray();
+
+        juce::String paramId;
+        double originalValue = 0.0;
+        double targetValue = 0.0;
+
+        if (paramArray != nullptr)
+            for (const auto& param : *paramArray)
+                if (! static_cast<bool>(property(param, "isDiscrete"))) {
+                    paramId = property(param, "id").toString();
+                    originalValue = static_cast<double>(property(param, "value"));
+                    const double minimum = static_cast<double>(property(param, "minimum"));
+                    const double maximum = static_cast<double>(property(param, "maximum"));
+                    targetValue = (minimum + maximum) * 0.5;
+                    if (std::abs(targetValue - originalValue) < 0.05)
+                        targetValue = minimum + (maximum - minimum) * 0.25;
+                    break;
+                }
+
+        const auto valueNow = [&]() {
+            auto args = makeObject();
+            setProp(args, "pluginId", pluginId);
+            const auto values = service.execute("plugin.listParams", args);
+            auto* entries = property(values.readback, "parameters").getArray();
+
+            if (entries != nullptr)
+                for (const auto& entry : *entries)
+                    if (property(entry, "id").toString() == paramId)
+                        return static_cast<double>(property(entry, "value"));
+
+            return -9999.0;
+        };
+
+        auto setArgs = makeObject();
+        setProp(setArgs, "pluginId", pluginId);
+        juce::Array<juce::var> setList;
+        auto setEntry = makeObject();
+        setProp(setEntry, "id", paramId);
+        setProp(setEntry, "value", targetValue);
+        setList.add(setEntry);
+        setProp(setArgs, "params", juce::var(setList));
+        const auto set = service.execute("plugin.setParams", setArgs);
+        const bool setOk = set.status == "applied_verified"
+                           && std::abs(valueNow() - targetValue) < 0.001;
+
+        auto removeArgs = makeObject();
+        setProp(removeArgs, "pluginId", pluginId);
+        const auto removed = service.execute("plugin.remove", removeArgs, {}, std::nullopt, false, true);
+        const auto undoRemove = service.execute("history.undo", juce::var());
+        const bool restoredPlugin = undoRemove.status == "applied"
+                                    && std::abs(valueNow() - targetValue) < 0.001;
+
+        const auto undoSet = service.execute("history.undo", juce::var());
+        const bool restoredValue = undoSet.status == "applied"
+                                   && std::abs(valueNow() - originalValue) < 0.001;
+
+        check("Audit32 1.9 setParams undo survives delete and undo-delete",
+              inserted.status == "applied_verified" && paramId.isNotEmpty() && setOk
+                  && removed.status == "applied_verified" && restoredPlugin && restoredValue);
+
+        // A bad item is rejected before the transaction opens, so the history does not move.
+        undo::beginTransaction(edit, "Audit32 pending");
+        const auto depthBefore = edit.getUndoManager().getUndoDescriptions().size();
+        const auto redoBefore = edit.getUndoManager().getRedoDescriptions().size();
+
+        auto badArgs = makeObject();
+        setProp(badArgs, "pluginId", pluginId);
+        juce::Array<juce::var> badList;
+        auto goodEntry = makeObject();
+        setProp(goodEntry, "id", paramId);
+        setProp(goodEntry, "value", targetValue);
+        badList.add(goodEntry);
+        auto badEntry = makeObject();
+        setProp(badEntry, "id", "definitely-not-a-parameter");
+        setProp(badEntry, "value", 1.0);
+        badList.add(badEntry);
+        setProp(badArgs, "params", juce::var(badList));
+
+        const auto bad = service.execute("plugin.setParams", badArgs);
+        const bool badOk = bad.status == "rejected"
+                           && edit.getUndoManager().getUndoDescriptions().size() == depthBefore
+                           && edit.getUndoManager().getRedoDescriptions().size() == redoBefore
+                           && edit.getUndoManager().getNumActionsInCurrentTransaction() == 0;
+        check("Audit32 1.9 a bad parameter item leaves the undo history alone", badOk);
+
+        auto deleteTrackArgs = makeObject();
+        setProp(deleteTrackArgs, "trackId", trackId);
+        service.execute("track.delete", deleteTrackArgs, {}, std::nullopt, false, true);
     }
 
     // 2B. The MCP surface stays compact and routes the new ops.

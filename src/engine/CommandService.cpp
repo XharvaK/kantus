@@ -859,37 +859,41 @@ void addWarning(CommandResult& result,
     result.warnings.add(warning);
 }
 
-/** One undoable parameter sweep across built-in and VST3 parameters. */
+te::AutomatableParameter* findParameterInPlugin(te::Plugin& plugin, const juce::String& id)
+{
+    for (auto* parameter : plugin.getAutomatableParameters())
+        if (parameter != nullptr
+            && (parameter->paramID == id || parameter->getParameterName() == id))
+            return parameter;
+
+    return nullptr;
+}
+
+/** One undoable parameter sweep across built-in and VST3 parameters. The action stores IDs,
+    not parameter pointers: a delete and undo creates a new parameter object for the same ID. */
 class SetPluginParametersAction final : public juce::UndoableAction {
 public:
     struct Change {
-        te::AutomatableParameter* parameter = nullptr;
+        te::EditItemID pluginId;
+        juce::String parameterId;
         float oldNormalised = 0.0f;
         float newNormalised = 0.0f;
     };
 
-    explicit SetPluginParametersAction(std::vector<Change> changesToApply)
-        : changes(std::move(changesToApply))
+    SetPluginParametersAction(te::Edit& editToChange, std::vector<Change> changesToApply)
+        : edit(editToChange), changes(std::move(changesToApply))
     {
     }
 
     bool perform() override
     {
-        for (auto& change : changes)
-            if (change.parameter != nullptr)
-                change.parameter->setNormalisedParameter(change.newNormalised,
-                                                         juce::dontSendNotification);
-
+        apply(true);
         return true;
     }
 
     bool undo() override
     {
-        for (auto& change : changes)
-            if (change.parameter != nullptr)
-                change.parameter->setNormalisedParameter(change.oldNormalised,
-                                                         juce::dontSendNotification);
-
+        apply(false);
         return true;
     }
 
@@ -899,6 +903,22 @@ public:
     }
 
 private:
+    void apply(bool useNewValue)
+    {
+        for (auto& change : changes) {
+            auto plugin = te::findPluginForID(edit, change.pluginId);
+
+            if (plugin == nullptr)
+                continue;
+
+            if (auto* parameter = findParameterInPlugin(*plugin, change.parameterId))
+                parameter->setNormalisedParameter(useNewValue ? change.newNormalised
+                                                              : change.oldNormalised,
+                                                  juce::dontSendNotification);
+        }
+    }
+
+    te::Edit& edit;
     std::vector<Change> changes;
 };
 
@@ -5879,14 +5899,7 @@ CommandResult handlePluginListParams(CommandService& service, const juce::var& a
 
 te::AutomatableParameter* findPluginParameter(te::Plugin& plugin, const juce::String& id)
 {
-    const auto list = plugin.getAutomatableParameters();
-
-    for (auto* parameter : list)
-        if (parameter != nullptr
-            && (parameter->paramID == id || parameter->getParameterName() == id))
-            return parameter;
-
-    return nullptr;
+    return findParameterInPlugin(plugin, id);
 }
 
 CommandResult handlePluginSetParams(CommandService& service, const juce::var& args)
@@ -5902,7 +5915,7 @@ CommandResult handlePluginSetParams(CommandService& service, const juce::var& ar
     if (params == nullptr || params->isEmpty())
         return badArgsResult("params must contain at least one entry", "params");
 
-    undo::beginTransaction(edit, "Set Plugin Parameters");
+    // Validate every item before any transaction opens, so a bad list changes nothing.
     std::vector<SetPluginParametersAction::Change> changes;
 
     for (const auto& item : *params)
@@ -5919,7 +5932,8 @@ CommandResult handlePluginSetParams(CommandService& service, const juce::var& ar
             return badArgsResult("unknown parameter '" + id + "'", "params.id");
 
         SetPluginParametersAction::Change change;
-        change.parameter = parameter;
+        change.pluginId = plugin->itemID;
+        change.parameterId = parameter->paramID.isNotEmpty() ? parameter->paramID : id;
         change.oldNormalised = parameter->getCurrentNormalisedValue();
 
         if (object->hasProperty("normalised"))
@@ -5934,7 +5948,8 @@ CommandResult handlePluginSetParams(CommandService& service, const juce::var& ar
         changes.push_back(change);
     }
 
-    edit.getUndoManager().perform(new SetPluginParametersAction(std::move(changes)));
+    undo::beginTransaction(edit, "Set Plugin Parameters");
+    edit.getUndoManager().perform(new SetPluginParametersAction(edit, std::move(changes)));
     auto appliedParams = makeArray();
 
     for (const auto& item : *params)
