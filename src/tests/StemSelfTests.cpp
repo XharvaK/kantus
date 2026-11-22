@@ -2,9 +2,14 @@
 
 #include "engine/StemSeparation.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
+
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <memory>
+#include <string>
 
 namespace kantus::tests {
 
@@ -38,6 +43,35 @@ int countAudioClips (te::Edit& edit)
             count += track->getClips().size();
 
     return count;
+}
+
+bool writeStemWav (const juce::File& file, double seconds)
+{
+    juce::WavAudioFormat wav;
+    file.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream> (file);
+
+    if (! stream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> output (std::move (stream));
+    std::unique_ptr<juce::AudioFormatWriter> writer (
+        wav.createWriterFor (output, juce::AudioFormatWriterOptions()
+                                         .withSampleRate (48000.0)
+                                         .withNumChannels (1)
+                                         .withBitsPerSample (16)));
+
+    if (writer == nullptr)
+        return false;
+
+    const int samples = static_cast<int> (seconds * 48000.0);
+    juce::AudioBuffer<float> buffer (1, samples);
+
+    for (int i = 0; i < samples; ++i)
+        buffer.setSample (0, i, 0.1f * std::sin (juce::MathConstants<float>::twoPi * 440.0f
+                                                 * static_cast<float> (i) / 48000.0f));
+
+    return writer->writeFromAudioSampleBuffer (buffer, 0, samples);
 }
 
 /** A sidecar link that never produces a result, so cancel must clean up. */
@@ -86,6 +120,50 @@ private:
     std::shared_ptr<std::atomic<int>> commandCount;
     juce::CriticalSection lock;
     std::atomic<bool> alive { true };
+};
+
+/** A sidecar link that reports one done line, then waits. */
+class DoneTransport final : public StemSeparationClient::SidecarTransport
+{
+public:
+    DoneTransport (std::string doneLineToUse, std::shared_ptr<std::atomic<bool>> readFlagToUse)
+        : doneLine (std::move (doneLineToUse)),
+          readFlag (std::move (readFlagToUse))
+    {
+    }
+
+    bool begin (const juce::StringArray&, juce::String*) override { return true; }
+    bool writeText (const juce::String&) override { return true; }
+
+    int readBytes (char* destination, int maxBytes) override
+    {
+        const juce::ScopedLock sl (lock);
+
+        if (position >= doneLine.size())
+        {
+            juce::Thread::sleep (2);
+            return -1;
+        }
+
+        const auto count = juce::jmin (static_cast<std::size_t> (maxBytes),
+                                       doneLine.size() - position);
+        std::memcpy (destination, doneLine.data() + position, count);
+        position += count;
+
+        if (position >= doneLine.size())
+            readFlag->store (true, std::memory_order_release);
+
+        return static_cast<int> (count);
+    }
+
+    bool isProcessAlive() const override { return true; }
+    void stop (bool) override {}
+
+private:
+    std::string doneLine;
+    std::shared_ptr<std::atomic<bool>> readFlag;
+    std::size_t position = 0;
+    juce::CriticalSection lock;
 };
 
 } // namespace
@@ -302,6 +380,73 @@ void runStemSelfTests (const CheckFn& check)
                            && finishedCallbacks == 1
                            && !callbackSuccess);
             }
+
+            temp.deleteRecursively();
+        }
+    }
+
+    // Audit32 1.8: a completion posted after the client is reset imports nothing.
+    {
+        auto* edit = findActiveEdit();
+
+        if (edit == nullptr)
+        {
+            check ("Audit32 1.8 a completion posted after reset imports no stems", false);
+        }
+        else
+        {
+            const auto temp = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                  .getChildFile ("KantusStemResetTest_"
+                                                 + juce::String (juce::Time::currentTimeMillis()));
+            temp.createDirectory();
+
+            const auto vocals = temp.getChildFile ("vocals.wav");
+            const auto drums = temp.getChildFile ("drums.wav");
+            const bool wrote = writeStemWav (vocals, 0.05) && writeStemWav (drums, 0.05);
+            const auto jsonPath = [](const juce::File& file) {
+                return juce::JSON::toString (juce::var (file.getFullPathName()), false);
+            };
+            const std::string doneLine = (juce::String ("{\"event\":\"done\",\"stems\":[\"vocals\",\"drums\"],\"files\":[")
+                                          + jsonPath (vocals) + "," + jsonPath (drums)
+                                          + "],\"device\":\"cpu\",\"gpu\":false,\"model\":\"htdemucs\"}")
+                                             .toStdString();
+
+            auto doneRead = std::make_shared<std::atomic<bool>> (false);
+            bool started = false;
+            int finishedCallbacks = 0;
+            const int tracksBefore = te::getAudioTracks (*edit).size();
+            const int clipsBefore = countAudioClips (*edit);
+
+            {
+                StemSeparationClient client (*edit);
+                client.setTransportForTests (std::make_unique<DoneTransport> (doneLine, doneRead));
+                client.setSourceRange (te::TimeRange (te::TimePosition::fromSeconds (0.0),
+                                                      te::TimePosition::fromSeconds (0.05)));
+                client.onFinished ([&finishedCallbacks] (StemSeparationClient::Result) {
+                    ++finishedCallbacks;
+                });
+
+                juce::String error;
+                started = wrote && client.start (juce::File{}, juce::File{},
+                                                 StemSeparationClient::Preset::twoStems,
+                                                 temp.getChildFile ("Out"), &error);
+
+                for (int i = 0; i < 500 && ! doneRead->load (std::memory_order_acquire); ++i)
+                    juce::Thread::sleep (2);
+
+                // Let the worker post its completion, then drop the callback and destroy the
+                // client: the posted callback must see a dead alive token and skip importStems.
+                juce::Thread::sleep (20);
+                client.onFinished ({});
+            }
+
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+
+            const bool ok = started && doneRead->load (std::memory_order_acquire)
+                            && finishedCallbacks == 0
+                            && te::getAudioTracks (*edit).size() == tracksBefore
+                            && countAudioClips (*edit) == clipsBefore;
+            check ("Audit32 1.8 a completion posted after reset imports no stems", ok);
 
             temp.deleteRecursively();
         }

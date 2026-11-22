@@ -1078,6 +1078,17 @@ void runM2SelfTests(AudioSession& session,
                   && window.getStatusText().containsIgnoreCase("python"));
     }
 
+    // Audit32 1.8: cancelling Edit work drops the stem separation window before the swap.
+    {
+        MainComponent view(session);
+        view.setStemSeparationWindowForTest(std::make_unique<juce::DialogWindow>(
+            "Stem Separation Probe", juce::Colours::black, true, false));
+        const bool opened = view.hasStemSeparationWindowForTest();
+        view.cancelAndWaitForEditWorkForTest();
+        check("Audit32 1.8 cancelAndWaitForEditWork drops the stem separation window",
+              opened && ! view.hasStemSeparationWindowForTest());
+    }
+
     // M4d: clip normalize, gain staging proposals and the mastering plan.
     {
         auto& edit = session.getEdit();

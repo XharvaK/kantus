@@ -976,6 +976,7 @@ MainComponent::~MainComponent()
     session.removeListener(this);
     session.removeBackgroundWork(this);
     playerEditorWindow.reset();
+    stemSeparationWindow.reset();
     freezeController.reset();
     tooltipWindow.reset();
     menuBar.setModel(nullptr);
@@ -4529,6 +4530,9 @@ void MainComponent::cancelAndWaitForEditWork()
 {
     // The Session Player editor resolves its region through the outgoing Edit; close it first.
     playerEditorWindow.reset();
+
+    // The stem panel's client holds the outgoing Edit and may post an import after the swap.
+    stemSeparationWindow.reset();
 
     // Destroying the controller cancels its freeze worker and waits for it to exit.
     freezeController.reset();

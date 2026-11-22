@@ -173,6 +173,12 @@ public:
     }
     bool hasPlayerEditorWindowForTest() const { return playerEditorWindow != nullptr; }
     void cancelAndWaitForEditWorkForTest() { cancelAndWaitForEditWork(); }
+    /** Test hook: installs a stand-in stem separation window, and reports whether one exists. */
+    void setStemSeparationWindowForTest(std::unique_ptr<juce::DialogWindow> window)
+    {
+        stemSeparationWindow = std::move(window);
+    }
+    bool hasStemSeparationWindowForTest() const { return stemSeparationWindow != nullptr; }
 
     void saveProjectInteractive();
     void saveProjectAsInteractive();
