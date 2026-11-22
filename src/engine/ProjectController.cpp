@@ -1895,6 +1895,7 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
             return true;
     }
 
+    bool rendered = false;
     try {
         const MessageThreadRenderStatus scopedRender(*edit);
         if (!scopedRender.isHeld())
@@ -1915,15 +1916,26 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
         params.canRenderInMono = false;
         params.checkNodesForAudio = false;
 
-        te::Renderer::RenderTask task("Export WAV", params, nullptr, nullptr);
-        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        // Destroyed before the render status goes out of scope: a cancelled worker cannot hand
+        // the graph back, so the task is parked for releaseOrphans() on the message thread.
+        std::unique_ptr<te::Renderer::RenderTask> task;
+        try {
+            task = std::make_unique<te::Renderer::RenderTask>("Export WAV", params, nullptr, nullptr);
+            while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            }
+
+            rendered = outWav.existsAsFile() && outWav.getSize() > 0 && task->errorMessage.isEmpty();
+        } catch (const std::exception&) {
+            // The message thread refused the render because this thread is being asked to exit.
+            rendered = false;
         }
 
-        return outWav.existsAsFile() && outWav.getSize() > 0 && task.errorMessage.isEmpty();
+        MessageThreadRenderStatus::orphanRenderTask(std::move(task));
     } catch (const std::exception&) {
-        // The message thread refused the render because this thread is being asked to exit.
-        return false;
+        rendered = false;
     }
+
+    return rendered;
 }
 
 std::optional<te::TimeRange> ProjectController::getDefaultExportRange() const

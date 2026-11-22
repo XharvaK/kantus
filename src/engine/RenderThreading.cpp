@@ -9,14 +9,42 @@ namespace kantus {
 namespace {
 
 std::atomic<bool> lastWorkerAcquireOnMessageThread { false };
+std::atomic<bool> lastRenderTaskDestroyOnMessageThread { false };
+std::atomic<int> destroyedRenderTaskCount { 0 };
 
 std::mutex orphanMutex;
 std::vector<std::unique_ptr<te::Edit::ScopedRenderStatus>> orphans;
+std::vector<std::unique_ptr<te::Renderer::RenderTask>> renderTaskOrphans;
 
 bool canTouchEditWithoutHop()
 {
     return juce::MessageManager::getInstanceWithoutCreating() == nullptr
            || juce::MessageManager::existsAndIsCurrentThread();
+}
+
+/** True when this thread has been asked to exit, so a hop to the message thread is refused and
+    a render task destroyed here cannot hand its node player back. */
+bool isCurrentThreadExiting()
+{
+    if (te::isCurrentThreadSupplyingExitStatus() && te::shouldCurrentThreadExit())
+        return true;
+
+    if (auto* thread = juce::Thread::getCurrentThread())
+        return thread->threadShouldExit();
+
+    return false;
+}
+
+/** Records the thread and destroys the task. Never call while holding orphanMutex: the task's
+    node player may call back into the message thread. */
+void destroyRenderTaskNow(std::unique_ptr<te::Renderer::RenderTask> task)
+{
+    if (task == nullptr)
+        return;
+
+    lastRenderTaskDestroyOnMessageThread.store(canTouchEditWithoutHop());
+    destroyedRenderTaskCount.fetch_add(1);
+    task.reset();
 }
 
 /** Tracktion rebuilds a curve's iterator on a 10 ms timer after the curve changes (clip
@@ -96,13 +124,63 @@ void MessageThreadRenderStatus::releaseOrphans()
     jassert(juce::MessageManager::getInstance()->isThisTheMessageThread());
 
     std::vector<std::unique_ptr<te::Edit::ScopedRenderStatus>> toRelease;
+    std::vector<std::unique_ptr<te::Renderer::RenderTask>> tasksToDestroy;
     {
         std::scoped_lock lock(orphanMutex);
         toRelease.swap(orphans);
+        tasksToDestroy.swap(renderTaskOrphans);
     }
+
+    // The task owns the render graph, so it goes before the status that guards the Edit: a
+    // playback graph may only be built once the render graph has released its plugins.
+    for (auto& task : tasksToDestroy)
+        destroyRenderTaskNow(std::move(task));
 
     // Destroyed outside the lock, on the message thread.
     toRelease.clear();
+}
+
+void MessageThreadRenderStatus::orphanRenderTask(std::unique_ptr<te::Renderer::RenderTask> task)
+{
+    if (task == nullptr)
+        return;
+
+    // Destroying the task before the status that guards the Edit keeps the render graph alive
+    // until its node player has been handed back. That is safe here whenever this thread can
+    // still hop to the message thread: only an exiting worker cannot.
+    if (canTouchEditWithoutHop() || !isCurrentThreadExiting()) {
+        destroyRenderTaskNow(std::move(task));
+        return;
+    }
+
+    {
+        std::scoped_lock lock(orphanMutex);
+        renderTaskOrphans.emplace_back(std::move(task));
+    }
+
+    juce::MessageManager::callAsync([] { MessageThreadRenderStatus::releaseOrphans(); });
+}
+
+int MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest()
+{
+    std::scoped_lock lock(orphanMutex);
+    return static_cast<int>(renderTaskOrphans.size());
+}
+
+bool MessageThreadRenderStatus::didLastRenderTaskDestructionRunOnMessageThreadForTest()
+{
+    return lastRenderTaskDestroyOnMessageThread.load();
+}
+
+int MessageThreadRenderStatus::getDestroyedRenderTaskCountForTest()
+{
+    return destroyedRenderTaskCount.load();
+}
+
+void MessageThreadRenderStatus::resetRenderTaskStatsForTest()
+{
+    destroyedRenderTaskCount.store(0);
+    lastRenderTaskDestroyOnMessageThread.store(false);
 }
 
 int MessageThreadRenderStatus::getOrphanCountForTest()

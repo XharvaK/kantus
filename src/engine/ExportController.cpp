@@ -522,30 +522,36 @@ bool ExportController::renderRange(const te::TimeRange& range,
     bool cancelled = false;
     juce::String taskError;
     {
+        std::unique_ptr<te::Renderer::RenderTask> task;
         try {
-            te::Renderer::RenderTask task("Kantus export", params, nullptr, nullptr);
+            task = std::make_unique<te::Renderer::RenderTask>("Kantus export", params, nullptr, nullptr);
             float lastReported = -1.0f;
-            while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+            while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
                 if (shouldCancel && shouldCancel()) {
-                    task.signalJobShouldExit();
+                    task->signalJobShouldExit();
                     cancelled = true;
                     break;
                 }
                 if (renderProgress) {
-                    const float p = juce::jlimit(0.0f, 1.0f, task.getCurrentTaskProgress());
+                    const float p = juce::jlimit(0.0f, 1.0f, task->getCurrentTaskProgress());
                     if (p > lastReported + 0.005f) {
                         renderProgress(p);
                         lastReported = p;
                     }
                 }
             }
-            taskError = task.errorMessage;
+            taskError = task->errorMessage;
             if (!cancelled && renderProgress)
                 renderProgress(1.0f);
         } catch (const std::exception&) {
             // The message thread could not be reached because this worker is being asked to exit.
             cancelled = true;
         }
+
+        // A cancelled worker cannot destroy the render graph itself: its node player has to go
+        // back to the message thread, which this thread can no longer reach. releaseOrphans()
+        // destroys the task there once the worker has been joined.
+        MessageThreadRenderStatus::orphanRenderTask(std::move(task));
     }
 
     if (cancelled) {

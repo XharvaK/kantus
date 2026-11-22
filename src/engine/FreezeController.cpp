@@ -470,19 +470,25 @@ void FreezeController::Work::run()
             params.checkNodesForAudio = false;
 
             file.deleteFile();
+            std::unique_ptr<te::Renderer::RenderTask> task;
             try {
-                te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
+                task = std::make_unique<te::Renderer::RenderTask>("Freeze Track", params, nullptr, nullptr);
 
-                while (!threadShouldExit() && task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
-                    const auto taskProgress = static_cast<float>(task.getCurrentTaskProgress());
+                while (!threadShouldExit() && task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+                    const auto taskProgress = static_cast<float>(task->getCurrentTaskProgress());
                     progress.store(juce::jlimit(0.0f, 0.95f, taskProgress), std::memory_order_release);
                 }
 
-                taskError = task.errorMessage;
+                taskError = task->errorMessage;
             } catch (const std::exception&) {
                 // The message thread could not be reached because this thread is being asked to exit.
                 aborted = true;
             }
+
+            // This thread is exiting, so it cannot destroy the render graph: the node player
+            // has to go back to the message thread, which signalThreadShouldExit() has now
+            // made unreachable. ~Work joins this thread and releases the task there.
+            MessageThreadRenderStatus::orphanRenderTask(std::move(task));
         }
 
         if (aborted || cancelled.load(std::memory_order_acquire) || threadShouldExit()) {

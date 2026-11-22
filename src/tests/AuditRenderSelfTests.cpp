@@ -113,6 +113,41 @@ public:
     std::atomic<bool> finished { false };
 };
 
+/** Cancels its own render through the thread exit signal once the first block has rendered,
+    which is the state in which a worker can no longer hand its render graph back. */
+class AuditCancelledExportWorker final : public juce::Thread {
+public:
+    AuditCancelledExportWorker(te::Edit& editToExport, const juce::File& destinationFile)
+        : juce::Thread("Audit32 4.3 cancelled export"),
+          edit(editToExport),
+          destination(destinationFile)
+    {
+    }
+
+    void run() override
+    {
+        ExportController exporter(edit);
+        auto settings = makeOneBeatWavSettings();
+        settings.rangeStartBeat = 0.0;
+        settings.rangeEndBeat = 64.0;
+        settings.includeMaster = true;
+
+        outcome = exporter.exportTo(destination,
+                                    settings,
+                                    [this](float progress) {
+                                        if (progress > 0.0f)
+                                            signalThreadShouldExit();
+                                    },
+                                    [this] { return threadShouldExit(); });
+        finished.store(true, std::memory_order_release);
+    }
+
+    te::Edit& edit;
+    juce::File destination;
+    ExportOutcome outcome;
+    std::atomic<bool> finished { false };
+};
+
 /** Owns a FreezeController on the session Edit, the way MainComponent does. */
 class AuditFreezeOwner final : public AudioSession::BackgroundWork {
 public:
@@ -258,6 +293,151 @@ void runAuditRenderSelfTests(AudioSession& session, const CheckFn& check)
                               + " state=" + state
                               + " notRendering=" + juce::String(static_cast<int>(notRendering))
                               + " orphans=" + juce::String(MessageThreadRenderStatus::getOrphanCountForTest())),
+              ok);
+    }
+
+    // Audit32 4.3: a cancelled render hands its task to the message thread, so the render graph
+    // and its plugin instances are never destroyed on the worker that is being asked to exit.
+    const juce::File longTone = tempDir.getChildFile("Audit32LongTone.wav");
+    const bool longToneOk = writeAuditToneWav(longTone, 60.0);
+
+    // 1. ExportController driven by a juce::Thread.
+    {
+        MessageThreadRenderStatus::resetRenderTaskStatsForTest();
+
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        edit->getUndoManager().clearUndoHistory();
+        ProjectController pc(session.getEngine(), *edit);
+        auto* track = pc.addAudioTrack("Audit32 4.3 Cancelled Export");
+        const bool clipOk = track != nullptr && longToneOk
+                            && pc.importAudioFile(*track, longTone, 0.0) != nullptr;
+
+        const juce::File destination = tempDir.getChildFile("Audit32CancelledExport.wav");
+        AuditCancelledExportWorker worker(*edit, destination);
+        worker.startThread(juce::Thread::Priority::normal);
+
+        const bool finished = pumpUntil([&worker] { return worker.finished.load(std::memory_order_acquire); },
+                                        kAuditWaitLimitMs);
+        if (!finished)
+            worker.signalThreadShouldExit();
+
+        worker.waitForThreadToExit(-1);
+        MessageThreadRenderStatus::releaseOrphans();
+
+        const int destroyed = MessageThreadRenderStatus::getDestroyedRenderTaskCountForTest();
+        const bool onMessageThread = MessageThreadRenderStatus::didLastRenderTaskDestructionRunOnMessageThreadForTest();
+        const bool orphansClear = MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest() == 0;
+        const bool ok = clipOk && finished && destroyed == 1 && onMessageThread && orphansClear;
+
+        check("Audit32 4.3 a cancelled export destroys its render task on the message thread"
+                  + (ok ? juce::String()
+                        : juce::String(" clip=") + juce::String(static_cast<int>(clipOk))
+                              + " finished=" + juce::String(static_cast<int>(finished))
+                              + " destroyed=" + juce::String(destroyed)
+                              + " onMessageThread=" + juce::String(static_cast<int>(onMessageThread))
+                              + " orphans=" + juce::String(MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest())
+                              + " error=" + worker.outcome.error),
+              ok);
+    }
+
+    // 2. A freeze cancelled after its first block.
+    {
+        MessageThreadRenderStatus::resetRenderTaskStatsForTest();
+
+        auto& projectController = session.getProjectController();
+        auto* track = projectController.addAudioTrack("Audit32 4.3 Cancelled Freeze");
+        const bool clipOk = track != nullptr && longToneOk
+                            && projectController.importAudioFile(*track, longTone, 0.0) != nullptr;
+
+        AuditFreezeOwner owner(session.getEdit());
+        const bool started = clipOk && owner.controller->freezeAsync(*track, true, false, {});
+
+        bool sawProgress = false;
+        const double freezeDeadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+        while (started && !sawProgress
+               && juce::Time::getMillisecondCounterHiRes() < freezeDeadline) {
+            pumpFor(20.0);
+            sawProgress = owner.controller != nullptr && owner.controller->getProgress() > 0.0f;
+        }
+
+        const bool wasRunning = owner.controller != nullptr && owner.controller->isRunning();
+        if (owner.controller != nullptr)
+            owner.controller.reset();
+
+        MessageThreadRenderStatus::releaseOrphans();
+
+        const int destroyed = MessageThreadRenderStatus::getDestroyedRenderTaskCountForTest();
+        const bool onMessageThread = MessageThreadRenderStatus::didLastRenderTaskDestructionRunOnMessageThreadForTest();
+        const bool orphansClear = MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest() == 0;
+        const bool ok = clipOk && started && sawProgress && wasRunning
+                        && destroyed == 1 && onMessageThread && orphansClear;
+
+        check("Audit32 4.3 a cancelled freeze destroys its render task on the message thread"
+                  + (ok ? juce::String()
+                        : juce::String(" clip=") + juce::String(static_cast<int>(clipOk))
+                              + " started=" + juce::String(static_cast<int>(started))
+                              + " progress=" + juce::String(static_cast<int>(sawProgress))
+                              + " running=" + juce::String(static_cast<int>(wasRunning))
+                              + " destroyed=" + juce::String(destroyed)
+                              + " onMessageThread=" + juce::String(static_cast<int>(onMessageThread))),
+              ok);
+    }
+
+    // 3. The async WAV export, cancelled through the export exit status.
+    {
+        MessageThreadRenderStatus::resetRenderTaskStatsForTest();
+
+        auto& projectController = session.getProjectController();
+        ProjectController::ExportOptions options;
+        options.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(180.0));
+        const juce::File destination = tempDir.getChildFile("Audit32CancelledAsyncExport.wav");
+
+        auto delivered = std::make_shared<std::atomic<bool>>(false);
+        const bool started = projectController.exportWavAsync(destination, options,
+                                                              [delivered](const ProjectController::ExportResult&) {
+                                                                  delivered->store(true, std::memory_order_release);
+                                                              });
+
+        bool sawReport = false;
+        const double exportDeadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+        while (started && !sawReport
+               && juce::Time::getMillisecondCounterHiRes() < exportDeadline) {
+            pumpFor(20.0);
+            sawReport = projectController.getExportProgress() >= 0.05f;
+        }
+
+        // The progress mark is set just before the render task starts, so give it time to build.
+        // The range is long enough that the task cannot finish before the cancel lands.
+        if (sawReport)
+            pumpFor(100.0);
+
+        const bool wasRunning = projectController.isExportRunning();
+        projectController.cancelExport();
+        projectController.cancelAndWaitForExport();
+
+        const int destroyed = MessageThreadRenderStatus::getDestroyedRenderTaskCountForTest();
+        const bool onMessageThread = MessageThreadRenderStatus::didLastRenderTaskDestructionRunOnMessageThreadForTest();
+
+        const double settleDeadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+        while (!delivered->load(std::memory_order_acquire)
+               && juce::Time::getMillisecondCounterHiRes() < settleDeadline) {
+            pumpFor(20.0);
+        }
+
+        const bool deliveredFlag = delivered->load(std::memory_order_acquire);
+        const bool orphansClear = MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest() == 0;
+        const bool ok = started && sawReport && wasRunning && destroyed == 1
+                        && onMessageThread && orphansClear && deliveredFlag;
+
+        check("Audit32 4.3 a cancelled async WAV export destroys its render task on the message thread"
+                  + (ok ? juce::String()
+                        : juce::String(" started=") + juce::String(static_cast<int>(started))
+                              + " progress=" + juce::String(static_cast<int>(sawReport))
+                              + " running=" + juce::String(static_cast<int>(wasRunning))
+                              + " destroyed=" + juce::String(destroyed)
+                              + " onMessageThread=" + juce::String(static_cast<int>(onMessageThread))
+                              + " delivered=" + juce::String(static_cast<int>(deliveredFlag))),
               ok);
     }
 

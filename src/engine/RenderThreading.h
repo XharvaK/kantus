@@ -24,12 +24,25 @@ public:
     bool isHeld() const noexcept;
 
     /** Releases statuses that cancelled workers could not hand back. Call on the message thread
-        right after joining a render worker, before its Edit can be destroyed. Safe to repeat. */
+        right after joining a render worker, before its Edit can be destroyed. Safe to repeat.
+        Render tasks parked with orphanRenderTask() are destroyed here first, so the status is
+        only released after the render graph and its plugins are gone. */
     static void releaseOrphans();
     static int getOrphanCountForTest();
 
+    /** Parks a render task for destruction on the message thread. A worker whose thread is
+        being asked to exit cannot hand its node player back, so the task is destroyed by
+        releaseOrphans() after the worker has been joined instead of on that worker. */
+    static void orphanRenderTask(std::unique_ptr<te::Renderer::RenderTask> task);
+    static int getOrphanedRenderTaskCountForTest();
+
     /** True when the most recent acquisition by any worker ran on the message thread. */
     static bool lastAcquireRanOnMessageThreadForTest();
+
+    /** True when the last parked render task was destroyed on the message thread. */
+    static bool didLastRenderTaskDestructionRunOnMessageThreadForTest();
+    static int getDestroyedRenderTaskCountForTest();
+    static void resetRenderTaskStatsForTest();
 
 private:
     te::Edit& edit;
