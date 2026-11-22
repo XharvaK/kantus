@@ -116,6 +116,7 @@ juce::String statusText(int code)
     switch (code)
     {
         case 200: return "OK";
+        case 204: return "No Content";
         case 400: return "Bad Request";
         case 401: return "Unauthorized";
         case 403: return "Forbidden";
@@ -832,6 +833,17 @@ void writeJson(juce::StreamingSocket& socket, int statusCode, const juce::var& b
                       juce::JSON::toString(body, false));
 }
 
+/** A 204 for a JSON-RPC notification: no message body, so no Content-Length. */
+void writeNoContent(juce::StreamingSocket& socket)
+{
+    const char* response = "HTTP/1.1 204 No Content\r\n"
+                           "Connection: close\r\n"
+                           "Cache-Control: no-store\r\n"
+                           "\r\n";
+    socket.write(response, static_cast<int>(std::strlen(response)));
+    socket.close();
+}
+
 juce::var envelope(const juce::String& code, const juce::String& message)
 {
     CommandResult result;
@@ -1136,9 +1148,11 @@ void LoopbackServer::handleConnection(std::shared_ptr<juce::StreamingSocket> con
             return;
         }
 
+        // A notification has no response. JSON-RPC forbids the "{}" body this
+        // used to send, so answer 204 with no body.
         if (outcome->response.isVoid())
         {
-            writeJson(*connection, 200, makeObject());
+            writeNoContent(*connection);
             return;
         }
 
@@ -1378,17 +1392,36 @@ juce::var LoopbackServer::postJson(const LiveDiscovery& discovery,
     if (httpStatus != nullptr)
         *httpStatus = statusText.upToFirstOccurrenceOf(" ", false, false).getIntValue();
 
+    // A 204 notification has no body; return a void var so the stdio bridge
+    // writes nothing to stdout.
+    const auto bodyText = text.substring(headerEnd + 4);
+
+    if (bodyText.isEmpty())
+        return {};
+
     juce::var parsed;
-    juce::JSON::parse(text.substring(headerEnd + 4), parsed);
+    juce::JSON::parse(bodyText, parsed);
     return parsed;
 }
 
 juce::var LoopbackServer::proxyMcpLine(const LiveDiscovery& discovery, const juce::String& line)
 {
     juce::var message;
+    const auto parseResult = juce::JSON::parse(line, message);
 
-    if (juce::JSON::parse(line, message).failed())
-        return {};
+    if (parseResult.failed())
+    {
+        // JSON-RPC 2.0 parse error: answer with id null instead of dropping the line.
+        auto error = makeObject();
+        setProp(error, "code", -32700);
+        setProp(error, "message", "Parse error: " + parseResult.getErrorMessage());
+
+        auto response = makeObject();
+        setProp(response, "jsonrpc", "2.0");
+        setProp(response, "id", juce::var());
+        setProp(response, "error", error);
+        return response;
+    }
 
     return postJson(discovery, "/mcp", message);
 }

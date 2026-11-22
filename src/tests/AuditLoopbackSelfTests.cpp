@@ -6,8 +6,10 @@
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
+#include <thread>
 
 namespace kantus::tests {
 
@@ -38,6 +40,14 @@ juce::var property(const juce::var& source, const char* name)
         return object->getProperty(name);
 
     return {};
+}
+
+bool hasProperty(const juce::var& source, const char* name)
+{
+    if (auto* object = source.getDynamicObject())
+        return object->hasProperty(name);
+
+    return false;
 }
 
 struct HttpResult {
@@ -310,6 +320,63 @@ void testEventsReportPlayingFromMessageThreadSnapshot(AudioSession& session, con
           started && sawReady && ! wasPlaying && sawPlaying && ! session.isPlaying());
 }
 
+void testNotificationsAndParseErrors(AudioSession& session, const CheckFn& check)
+{
+    const auto runDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getChildFile("KantusAudit25_"
+                                          + juce::String(juce::Time::currentTimeMillis()));
+    LoopbackServer server(session, runDir);
+    const bool started = server.start();
+    const auto port = server.getPort();
+    const auto token = server.getToken();
+    const auto live = LoopbackServer::readLiveDiscovery(runDir, server.getPid());
+
+    auto notification = makeObject();
+    setProp(notification, "jsonrpc", "2.0");
+    setProp(notification, "method", "notifications/initialized");
+    const auto notificationLine = juce::JSON::toString(notification, false);
+
+    HttpResult notificationHttp;
+    juce::var notificationProxyResponse;
+    juce::var parseErrorResponse;
+    std::atomic<bool> done { false };
+
+    if (live.has_value())
+    {
+        std::thread worker([&] {
+            notificationHttp = httpExchange(port, "POST", "/mcp", token, notificationLine);
+            notificationProxyResponse = LoopbackServer::proxyMcpLine(*live, notificationLine);
+            parseErrorResponse = LoopbackServer::proxyMcpLine(*live, "not json");
+            done.store(true, std::memory_order_release);
+        });
+
+        auto* messageManager = juce::MessageManager::getInstance();
+        const auto deadline = juce::Time::getMillisecondCounter() + 15000;
+
+        while (! done.load(std::memory_order_acquire)
+               && juce::Time::getMillisecondCounter() < deadline)
+            messageManager->runDispatchLoopUntil(10);
+
+        worker.join();
+    }
+
+    server.stop();
+
+    const auto error = property(parseErrorResponse, "error");
+    const bool parseErrorOk = property(parseErrorResponse, "jsonrpc").toString() == "2.0"
+                              && hasProperty(parseErrorResponse, "id")
+                              && property(parseErrorResponse, "id").isVoid()
+                              && static_cast<int>(property(error, "code")) == -32700
+                              && property(error, "message").toString().startsWith("Parse error:");
+
+    check("Audit32 2.5 notifications answer 204 with no body and invalid JSON gets -32700",
+          started && live.has_value()
+              && notificationHttp.status == 204
+              && notificationHttp.body.isEmpty()
+              && notificationProxyResponse.isVoid()
+              && parseErrorOk);
+}
+
 } // namespace
 
 void runAuditLoopbackSelfTests(AudioSession& session, const CheckFn& check)
@@ -317,6 +384,9 @@ void runAuditLoopbackSelfTests(AudioSession& session, const CheckFn& check)
     // 29. Code audit loopback fixes
     testStalledSseClientDoesNotBlockLoop(session, check);
     testEventsReportPlayingFromMessageThreadSnapshot(session, check);
+
+    // 29b. Audit 32: MCP proxy notifications and parse errors
+    testNotificationsAndParseErrors(session, check);
 }
 
 } // namespace kantus::tests
