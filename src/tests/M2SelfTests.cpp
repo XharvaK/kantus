@@ -1422,7 +1422,7 @@ void runM2SelfTests(AudioSession& session,
         view.clearDialogRequests();
         const bool invoked = view.getCommandRegistry().invoke("kantus.player.editDrummer");
         check("Drummer_EditorBuildsHeadless",
-              invoked && view.hasDialogRequest("drummerEditor"));
+              invoked && view.hasDialogRequest("sessionPlayerEditor"));
     }
 
     // M4d: the mastering assistant window asks for analysis before it writes.

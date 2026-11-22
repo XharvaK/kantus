@@ -317,6 +317,8 @@ target_sources(Kantus
         src/ui/views/QuickSamplerView.cpp
         src/ui/views/DrummerEditorView.h
         src/ui/views/DrummerEditorView.cpp
+        src/ui/views/SessionPlayerEditorView.h
+        src/ui/views/SessionPlayerEditorView.cpp
         src/ui/views/ChannelStripComponent.h
         src/ui/views/ChannelStripComponent.cpp
         src/ui/views/MixerViewComponent.h
@@ -375,6 +377,8 @@ target_sources(Kantus
         src/tests/KeysGeneratorSelfTests.cpp
         src/tests/PlayerCommandSelfTests.h
         src/tests/PlayerCommandSelfTests.cpp
+        src/tests/SessionPlayerEditorSelfTests.h
+        src/tests/SessionPlayerEditorSelfTests.cpp
         src/tests/StemSelfTests.h
         src/tests/StemSelfTests.cpp
         src/tests/QuickSamplerSelfTests.h

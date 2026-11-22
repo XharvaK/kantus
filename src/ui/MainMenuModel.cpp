@@ -187,7 +187,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.player.jam"),
         command("kantus.player.regenerate"),
         command("kantus.player.convertToMidi"),
-        command("kantus.player.editDrummer"),
+        command("kantus.player.edit"),
         separator(),
         command("kantus.track.chordEditor"),
         separator(),

@@ -39,7 +39,7 @@
 #include "ui/RegionInspectorComponent.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
-#include "ui/views/DrummerEditorView.h"
+#include "ui/views/SessionPlayerEditorView.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/TakeController.h"
@@ -1065,7 +1065,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     // Tool windows are separate top-level windows, so the change above does not reach them.
     for (auto* window : { settingsWindow.get(), builtInPluginWindow.get(), shortcutsWindow.get(),
                           aboutWindow.get(), customizeWindow.get(), essentialsWindow.get(),
-                          drummerWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
+                          playerEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
                           bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get() }) {
         if (window != nullptr) {
             window->setBackgroundColour(chrome);
@@ -2331,7 +2331,8 @@ void MainComponent::setupCommands()
         updateSnapshotPill();
         refreshAfterCommand();
     }, bothSnapshotsExist);
-    bind("kantus.player.editDrummer", [this] { openDrummerEditor(); }, selectedTrackHasPlayerRegion);
+    bind("kantus.player.edit", [this] { openPlayerEditor(); }, selectedTrackHasPlayerRegion);
+    bind("kantus.player.editDrummer", [this] { openPlayerEditor(); }, selectedTrackHasPlayerRegion);
     bind("kantus.track.chordEditor", [this] { openChordEditor(); });
     bind("kantus.track.freeze", [this] {
         if (auto* track = getSelectedTrack()) {
@@ -3561,10 +3562,10 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
         showNotice(plugin.getName() + " has no editor window.");
 }
 
-void MainComponent::openDrummerEditor()
+void MainComponent::openPlayerEditor()
 {
     if (headlessDialogMode) {
-        noteDialogRequest("drummerEditor");
+        noteDialogRequest("sessionPlayerEditor");
         return;
     }
 
@@ -3572,24 +3573,47 @@ void MainComponent::openDrummerEditor()
     if (track == nullptr)
         return;
 
+    // The player region under the playhead, else the first player region on the track.
+    const double playhead = session.getEdit().getTransport().getPosition().inSeconds();
     te::MidiClip* playerClip = nullptr;
     for (auto* clip : track->getClips()) {
-        if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
-            if (PlayerController::isDrummerRegion(*midi)) {
-                playerClip = midi;
-                break;
-            }
+        auto* midi = dynamic_cast<te::MidiClip*>(clip);
+        if (midi == nullptr || !PlayerController::isPlayerRegion(*midi))
+            continue;
+
+        const auto position = midi->getPosition();
+        if (position.getStart().inSeconds() <= playhead && playhead < position.getEnd().inSeconds()) {
+            playerClip = midi;
+            break;
+        }
+    }
+
+    if (playerClip == nullptr) {
+        for (auto* clip : track->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                if (PlayerController::isPlayerRegion(*midi)) {
+                    playerClip = midi;
+                    break;
+                }
         }
     }
 
     if (playerClip == nullptr)
         return;
 
-    if (drummerWindow != nullptr)
-        drummerWindow.reset();
+    if (playerEditorWindow != nullptr)
+        playerEditorWindow.reset();
+
+    const auto playerInfo = PlayerController::describeParams(PlayerController::playerType(*playerClip));
+    juce::String windowTitle = "Session Player";
+    if (auto* infoObject = playerInfo.getDynamicObject()) {
+        const auto name = infoObject->getProperty(juce::Identifier("displayName")).toString();
+        if (name.isNotEmpty())
+            windowTitle = name;
+    }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    auto* content = new DrummerEditorView(*playerClip, laf, [safeThis] {
+    auto* content = new SessionPlayerEditorView(*playerClip, laf, [safeThis] {
         if (safeThis != nullptr) {
             if (safeThis->arrangeView != nullptr)
                 safeThis->arrangeView->refreshFromEdit();
@@ -3598,16 +3622,16 @@ void MainComponent::openDrummerEditor()
     });
     content->setLookAndFeel(&laf);
 
-    drummerWindow = std::make_unique<InfoDialogWindow>(
-        "Drummer",
+    playerEditorWindow = std::make_unique<InfoDialogWindow>(
+        windowTitle,
         NormaLookAndFeel::colour(laf.theme().surface_chrome),
-        [this] { drummerWindow.reset(); });
-    drummerWindow->setLookAndFeel(&laf);
-    drummerWindow->setContentOwned(content, true);
-    drummerWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
-    drummerWindow->setResizable(false, false);
-    drummerWindow->setVisible(true);
-    window_chrome::setTitleBarDark(*drummerWindow, laf.isDark());
+        [this] { playerEditorWindow.reset(); });
+    playerEditorWindow->setLookAndFeel(&laf);
+    playerEditorWindow->setContentOwned(content, true);
+    playerEditorWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    playerEditorWindow->setResizable(false, false);
+    playerEditorWindow->setVisible(true);
+    window_chrome::setTitleBarDark(*playerEditorWindow, laf.isDark());
 }
 
 void MainComponent::openChordEditor()

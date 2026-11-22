@@ -115,7 +115,7 @@ public:
     void setAppearanceChoice(AppearanceChoice choice, bool persist);
     void openAudioMidiSettings();
     void toggleTuner();
-    void openDrummerEditor();
+    void openPlayerEditor();
     void openChordEditor();
     void openStemSeparationWindow();
     void showRecordSettings();
@@ -462,7 +462,7 @@ private:
     std::unique_ptr<juce::DialogWindow> aboutWindow;
     std::unique_ptr<juce::DialogWindow> customizeWindow;
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
-    std::unique_ptr<juce::DialogWindow> drummerWindow;
+    std::unique_ptr<juce::DialogWindow> playerEditorWindow;
     std::unique_ptr<juce::DialogWindow> chordEditorWindow;
     std::unique_ptr<juce::DialogWindow> stemSeparationWindow;
     std::unique_ptr<juce::DialogWindow> bounceWindow;

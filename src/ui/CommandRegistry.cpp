@@ -402,10 +402,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Add a drummer, bass and keyboard player for eight bars at the playhead."));
     add(makeCommand("kantus.player.insertDrummerPerMarker", "Drummer at Markers", "Track",
                     "Insert one Drummer region per marker on the selected MIDI track."));
-    add(makeCommand("kantus.player.regenerate", "Regenerate Drummer", "Track",
+    add(makeCommand("kantus.player.regenerate", "Regenerate Session Player", "Track",
                     "Generate a new performance with the same settings."));
-    add(makeCommand("kantus.player.convertToMidi", "Convert Drummer to MIDI", "Track",
+    add(makeCommand("kantus.player.convertToMidi", "Convert Session Player to MIDI", "Track",
                     "Delete the player block and keep every note."));
+    add(makeCommand("kantus.player.edit", "Edit Session Player...", "Track",
+                    "Open the Session Player controls for the player region on the selected track."));
     add(makeCommand("kantus.player.editDrummer", "Edit Drummer Region...", "Track",
                     "Open the Drummer controls for the first player region on the selected track."));
     add(makeCommand("kantus.track.chordEditor", "Chord Track...", "Track",

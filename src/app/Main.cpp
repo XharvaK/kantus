@@ -85,6 +85,7 @@
 #include "tests/GrooveLibrarySelfTests.h"
 #include "tests/KeysGeneratorSelfTests.h"
 #include "tests/PlayerCommandSelfTests.h"
+#include "tests/SessionPlayerEditorSelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -780,6 +781,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runBassGeneratorSelfTests(check);
         kantus::tests::runKeysGeneratorSelfTests(check);
         kantus::tests::runPlayerCommandSelfTests(session, check);
+        kantus::tests::runSessionPlayerEditorSelfTests(session, check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
                           + juce::String(failed) + " failed.");
@@ -1027,6 +1029,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     kantus::tests::runBassGeneratorSelfTests(check);
     kantus::tests::runKeysGeneratorSelfTests(check);
     kantus::tests::runPlayerCommandSelfTests(session, check);
+    kantus::tests::runSessionPlayerEditorSelfTests(session, check);
 
     // 16. Kantus Essentials: pack list, detection, page and installer dry run
     kantus::tests::runEssentialsSelfTests(check);
