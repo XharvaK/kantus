@@ -16,7 +16,8 @@ constexpr float kInTuneCents = 2.0f;
 } // namespace
 
 TunerComponent::TunerComponent(UtilityTunerPlugin& tunerIn, NormaLookAndFeel& lookAndFeel)
-    : tuner(tunerIn),
+    : plugin(&tunerIn),
+      tuner(&tunerIn),
       laf(lookAndFeel)
 {
     setSize(juce::roundToInt(norma::core::space::s48 * 8.5f),
@@ -52,7 +53,19 @@ void TunerComponent::setReferenceHz(double hz)
 
 void TunerComponent::timerCallback()
 {
-    const auto reading = tuner.getTunerReading();
+    // Removing the plugin detaches its state from the track. The ref-counted pointer keeps the
+    // object itself alive, so check the owner list before reading it.
+    if (plugin == nullptr || tuner == nullptr || ! plugin->state.getParent().isValid())
+    {
+        stopTimer();
+        readingValid = false;
+        frequencyHz = 0.0f;
+        updateNoteFromFrequency();
+        repaint();
+        return;
+    }
+
+    const auto reading = tuner->getTunerReading();
     readingValid = reading.valid;
     frequencyHz = reading.freqHz;
     updateNoteFromFrequency();

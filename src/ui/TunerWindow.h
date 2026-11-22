@@ -1,8 +1,12 @@
 #pragma once
 
+#include <tracktion_engine/tracktion_engine.h>
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace kantus {
+
+namespace te = tracktion;
 
 class UtilityTunerPlugin;
 class NormaLookAndFeel;
@@ -20,12 +24,20 @@ public:
     void setReferenceHz(double hz);
     double getReferenceHz() const noexcept { return referenceHz; }
 
+    //==============================================================================
+    // Test hooks.
+    void timerCallbackForTest() { timerCallback(); }
+    bool isTimerRunningForTest() const { return isTimerRunning(); }
+    bool hasReadingForTest() const noexcept { return readingValid; }
+
 private:
     void timerCallback() override;
     void updateNoteFromFrequency();
     juce::String noteNameForReading(int midiNote, float cents) const;
 
-    UtilityTunerPlugin& tuner;
+    // Keeps the plugin alive when it leaves its track, so the poll below can never dangle.
+    te::Plugin::Ptr plugin;
+    UtilityTunerPlugin* tuner = nullptr;
     NormaLookAndFeel& laf;
     juce::Slider referenceSlider;
     double referenceHz = 440.0;

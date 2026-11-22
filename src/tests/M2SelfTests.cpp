@@ -25,6 +25,7 @@
 #include "ui/ControlBarModel.h"
 #include "ui/GainStagingWindow.h"
 #include "ui/StemSeparationWindow.h"
+#include "ui/TunerWindow.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/DrummerEditorView.h"
 #include "ui/views/BuiltInPluginViews.h"
@@ -940,6 +941,37 @@ void runM2SelfTests(AudioSession& session,
             tuner->baseClassDeinitialise();
         }
         check("Tuner_DetectsSineWithinOneCent", detected);
+    }
+
+    // Audit32 1.6: the tuner window stops polling when its plugin leaves the track.
+    {
+        auto* track = session.getProjectController().addAudioTrack("Audit32 Tuner Window");
+        te::Plugin::Ptr plugin;
+
+        if (track != nullptr) {
+            plugin = session.getEdit().getPluginCache().createNewPlugin(
+                UtilityTunerPlugin::xmlTypeName, {});
+
+            if (plugin != nullptr)
+                track->pluginList.insertPlugin(plugin, -1, nullptr);
+        }
+
+        auto* tuner = dynamic_cast<UtilityTunerPlugin*>(plugin.get());
+        bool ok = false;
+
+        if (tuner != nullptr) {
+            NormaLookAndFeel tunerLaf;
+            TunerComponent component(*tuner, tunerLaf);
+            const bool polling = component.isTimerRunningForTest();
+            plugin->deleteFromParent();
+            component.timerCallbackForTest();
+            ok = polling && ! component.isTimerRunningForTest() && ! component.hasReadingForTest();
+        }
+
+        check("Audit32 1.6 tuner window stops when its plugin is removed", ok);
+
+        if (track != nullptr)
+            session.getProjectController().deleteTrack(*track);
     }
 
     // M3b: the Drummer region bakes notes, regenerates, converts and follows markers.
