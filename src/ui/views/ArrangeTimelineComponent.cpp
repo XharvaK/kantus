@@ -4317,7 +4317,14 @@ void ArrangeTimelineComponent::paintTempoAndSignatureLanes(juce::Graphics& g,
         g.setColour(NormaLookAndFeel::colour(selected ? t.accent_fill
                                                       : (isTempo ? d.track_audio : d.track_midi)));
         g.fillRoundedRectangle(chip, kRadiusXs);
-        g.setColour(NormaLookAndFeel::colour(selected ? t.accent_onFill : t.text_primary));
+
+        // Unselected chip fills are dark; pick the token with the brighter on-fill text there.
+        const auto chipFill = NormaLookAndFeel::colour(isTempo ? d.track_audio : d.track_midi);
+        const std::uint32_t chipText = selected ? t.accent_onFill
+                                                : (chipFill.getPerceivedBrightness() > 0.5f
+                                                       ? t.text_primary
+                                                       : t.accent_onFill);
+        g.setColour(NormaLookAndFeel::colour(chipText));
         g.drawFittedText(text, chip.toNearestInt().reduced(px(kSpace2), 0),
                          juce::Justification::centredLeft, 1);
 

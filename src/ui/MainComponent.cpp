@@ -1033,8 +1033,10 @@ void MainComponent::applyThemeColours()
     librarySearch.setColour(juce::TextEditor::highlightColourId, NormaLookAndFeel::colour(t.accent_fill));
     librarySearch.setColour(juce::TextEditor::highlightedTextColourId, NormaLookAndFeel::colour(t.accent_onFill));
 
-    bottomMixerTabBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
-    bottomEditorTabBtn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+    for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn }) {
+        btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+        btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+    }
 }
 
 void MainComponent::applyAppearance(Appearance newAppearance)

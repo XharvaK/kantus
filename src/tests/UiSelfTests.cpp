@@ -36,17 +36,18 @@ double contrastRatio(std::uint32_t foreground, std::uint32_t background) noexcep
 struct Palette {
     const char* name;
     norma::kantus::ThemeColors theme;
+    norma::kantus::DawColors daw;
 };
 
 std::vector<Palette> allPalettes()
 {
     return {
-        { "dark", norma::kantus::dark::theme },
-        { "light", norma::kantus::light::theme },
-        { "dark_standard", norma::kantus::dark_standard::theme },
-        { "light_standard", norma::kantus::light_standard::theme },
-        { "dark_high", norma::kantus::dark_high::theme },
-        { "light_high", norma::kantus::light_high::theme }
+        { "dark", norma::kantus::dark::theme, norma::kantus::dark::daw },
+        { "light", norma::kantus::light::theme, norma::kantus::light::daw },
+        { "dark_standard", norma::kantus::dark_standard::theme, norma::kantus::dark_standard::daw },
+        { "light_standard", norma::kantus::light_standard::theme, norma::kantus::light_standard::daw },
+        { "dark_high", norma::kantus::dark_high::theme, norma::kantus::dark_high::daw },
+        { "light_high", norma::kantus::light_high::theme, norma::kantus::light_high::daw }
     };
 }
 
@@ -77,6 +78,22 @@ bool sourceContains(const juce::String& relativePath, const juce::String& needle
         }
     }
     return false;
+}
+
+juce::String sourceText(const juce::String& relativePath)
+{
+    const auto file = findSourceFile(relativePath);
+    return file.existsAsFile() ? file.loadFileAsString() : juce::String();
+}
+
+bool sourceBlockContains(const juce::String& text, const juce::String& anchor,
+                         const juce::String& needle, int blockLength)
+{
+    const int anchorIndex = text.indexOf(anchor);
+    if (anchorIndex < 0)
+        return false;
+
+    return text.substring(anchorIndex, anchorIndex + blockLength).contains(needle);
 }
 
 } // namespace
@@ -242,6 +259,46 @@ void runUiSelfTests(const CheckFn& check)
     check("Theme text tiers reach 4.5:1 on every surface in all six appearances", textContrastPasses);
     check("Theme control edges reach 3:1 on every surface in all six appearances", edgeContrastPasses);
     juce::ignoreUnused(contrastFailure);
+
+    // Audit32 7.2: active tabs and unselected ruler chips use on-fill text.
+    {
+        bool lightChipsReadable = true;
+        bool oldTokenUnreadable = true;
+        juce::String failure;
+        for (const auto& palette : allPalettes()) {
+            const auto name = juce::String(palette.name);
+            if (! name.containsIgnoreCase("light"))
+                continue;
+
+            const auto& t = palette.theme;
+            const auto& d = palette.daw;
+            const double audio = contrastRatio(t.accent_onFill, d.track_audio);
+            const double midi = contrastRatio(t.accent_onFill, d.track_midi);
+            if (audio < 4.5 || midi < 4.5) {
+                lightChipsReadable = false;
+                failure = name + " chip on-fill " + juce::String(std::min(audio, midi), 2);
+            }
+            if (contrastRatio(t.text_primary, d.track_audio) >= 4.5
+                || contrastRatio(t.text_primary, d.track_midi) >= 4.5) {
+                oldTokenUnreadable = false;
+            }
+        }
+
+        const auto mainSource = sourceText("src/ui/MainComponent.cpp");
+        const auto arrangeSource = sourceText("src/ui/views/ArrangeTimelineComponent.cpp");
+        const bool tabOnFill = sourceBlockContains(mainSource,
+                                                   "{ &bottomMixerTabBtn, &bottomEditorTabBtn }",
+                                                   "juce::TextButton::textColourOnId", 500);
+        const bool chipOnFill = sourceBlockContains(arrangeSource,
+                                                    "void ArrangeTimelineComponent::paintTempoAndSignatureLanes",
+                                                    "getPerceivedBrightness", 4000)
+                                && sourceBlockContains(arrangeSource,
+                                                       "void ArrangeTimelineComponent::paintTempoAndSignatureLanes",
+                                                       "t.accent_onFill", 4000);
+        check("Audit32 7.2 light chip and active tab text uses the on-fill token",
+              lightChipsReadable && oldTokenUnreadable && tabOnFill && chipOnFill);
+        juce::ignoreUnused(failure);
+    }
 
     // 5. Token discipline: no alpha multipliers on theme tokens in the core chrome files.
     juce::String offending;
