@@ -164,8 +164,9 @@ juce::Colour fillOf(const juce::Component& c)
 {
     if (dynamic_cast<const juce::Label*>(&c) != nullptr)
         return c.findColour(juce::Label::backgroundColourId);
-    if (dynamic_cast<const juce::TextButton*>(&c) != nullptr)
-        return c.findColour(juce::TextButton::buttonColourId);
+    if (const auto* button = dynamic_cast<const juce::TextButton*>(&c))
+        return c.findColour(button->getToggleState() ? juce::TextButton::buttonOnColourId
+                                                     : juce::TextButton::buttonColourId);
     return c.findColour(juce::ResizableWindow::backgroundColourId);
 }
 
@@ -275,8 +276,8 @@ private:
         } else if (auto* button = dynamic_cast<juce::TextButton*>(&c)) {
             text = button->getButtonText();
             font = c.getLookAndFeel().getTextButtonFont(*button, button->getHeight());
-            // Buttons pad the text by half their height on each side.
-            available = button->getWidth() - button->getHeight();
+            // NormaLookAndFeel::drawButtonText insets the text by space s6 on each side.
+            available = button->getWidth() - 2.0 * std::round(norma::core::space::s6);
         } else if (auto* box = dynamic_cast<juce::ComboBox*>(&c)) {
             text = box->getText();
             font = c.getLookAndFeel().getComboBoxFont(*box);
@@ -617,8 +618,10 @@ int runCheckMode(const Options& options, const Logger& log)
     int totalFails = 0;
     int totalWarns = 0;
 
-    auto session = std::make_unique<kantus::AudioSession>(false);
     for (const auto& view : options.views) {
+        // A fresh session per view, as the screenshot matrix runs one process per shot: panes and
+        // other state that one fixture opens in the Edit must not carry over into the next view.
+        auto session = std::make_unique<kantus::AudioSession>(false);
         // Same steps as MainComponent::renderToPng on the offscreen path, without writing a PNG.
         auto mainView = std::make_unique<kantus::MainComponent>(*session, appearance);
         mainView->configureForScreenshotView(view);
@@ -650,8 +653,8 @@ int runCheckMode(const Options& options, const Logger& log)
             + juce::String(report.checked) + " components checked");
 
         mainView.reset();
+        session.reset();
     }
-    session.reset();
 
     outFile.getParentDirectory().createDirectory();
     if (! outFile.replaceWithText(lines.joinIntoString("\n") + "\n")) {
