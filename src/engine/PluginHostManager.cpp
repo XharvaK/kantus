@@ -192,14 +192,25 @@ public:
             const auto capabilities = CapabilityExporter::flatten(capabilityCache);
             const auto diff = CapabilityExporter::computeCapabilityDiff(capabilitiesBefore,
                                                                         CapabilityExporter::byKey(capabilities));
-            if (!diff.isEmpty()) {
-                // File work only, so it is safe on this thread. The event tells Claude what changed.
-                const auto root = owner.activeCapabilityRoot();
+            // File work only, so it is safe on this thread. Plugin docs are rewritten when plugins change
+            // or when they were written by an older exporter; the index and content list every time,
+            // since they are cheap and must never be left stale.
+            const auto root = owner.activeCapabilityRoot();
+            const auto formatFile = root.getChildFile(".kantus-capabilities-format");
+            const bool formatChanged = formatFile.loadFileAsString().trim()
+                                       != juce::String(CapabilityExporter::documentFormatVersion);
+
+            if (!diff.isEmpty() || formatChanged) {
                 CapabilityExporter::exportVst3(root, capabilities, diff.removed);
-                CapabilityExporter::exportContent(root);
-                CapabilityExporter::rebuildIndex(root, capabilities);
-                CapabilityExporter::publishDiff(diff);
+                if (root.isDirectory())
+                    formatFile.replaceWithText(juce::String(CapabilityExporter::documentFormatVersion));
             }
+
+            CapabilityExporter::exportContent(root);
+            CapabilityExporter::rebuildIndex(root, capabilities);
+
+            // The event tells Claude what changed.
+            CapabilityExporter::publishDiff(diff);
         }
        #endif
 

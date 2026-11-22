@@ -94,6 +94,9 @@ public:
     /** Parameters beyond this count move to PARAMETERS_FULL.md and PRESETS_INDEX.md. */
     static constexpr int compactParameterLimit = 35;
 
+    /** Bumped whenever the generated Markdown changes shape, so a scan rewrites docs from older builds. */
+    static constexpr int documentFormatVersion = 1;
+
     /** Programs kept per plugin. */
     static constexpr int maxProgramNames = 512;
 
