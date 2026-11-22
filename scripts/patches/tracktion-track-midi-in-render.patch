@@ -1,0 +1,136 @@
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+index e46f6c7..7060034 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+@@ -117,6 +117,58 @@ namespace
+         return nullptr;
+     }
+ 
++    /** The saved track-MIDI sources assigned to a destination track. Offline renders have no
++        live playback context, so the routing is read from the Edit's input-device state. */
++    std::vector<AudioTrack*> getSavedMidiSourceTracksForTarget (const AudioTrack& destination)
++    {
++        std::vector<AudioTrack*> sources;
++        auto devices = destination.edit.state.getChildWithName (IDs::INPUTDEVICES);
++
++        for (auto device : devices)
++        {
++            if (! device.hasType (IDs::INPUTDEVICE) || ! device.hasProperty (IDs::sourceTrack))
++                continue;
++
++            auto* source = dynamic_cast<AudioTrack*> (
++                findTrackForID (destination.edit, EditItemID::fromVar (device[IDs::sourceTrack])));
++
++            if (source == nullptr || source == &destination)
++                continue;
++
++            for (auto target : device)
++                if (target.hasType (IDs::INPUTDEVICEDESTINATION)
++                    && EditItemID::fromVar (target[IDs::targetID]) == destination.itemID)
++                {
++                    sources.push_back (source);
++                    break;
++                }
++        }
++
++        return sources;
++    }
++
++    /** True when another track takes this track's MIDI as its input. */
++    bool hasSavedMidiTargets (const AudioTrack& source)
++    {
++        const auto devices = source.edit.state.getChildWithName (IDs::INPUTDEVICES);
++
++        for (auto device : devices)
++        {
++            if (! device.hasType (IDs::INPUTDEVICE) || ! device.hasProperty (IDs::sourceTrack))
++                continue;
++
++            if (EditItemID::fromVar (device[IDs::sourceTrack]) != source.itemID)
++                continue;
++
++            for (auto target : device)
++                if (target.hasType (IDs::INPUTDEVICEDESTINATION)
++                    && EditItemID::fromVar (target[IDs::targetID]).isValid())
++                    return true;
++        }
++
++        return false;
++    }
++
+     int getNumChannelsFromDevice (OutputDevice& device)
+     {
+         if (auto waveDevice = dynamic_cast<WaveOutputDevice*> (&device))
+@@ -1229,12 +1281,27 @@ std::unique_ptr<tracktion::graph::Node> createLiveInputsNode (AudioTrack& track,
+ {
+     std::vector<std::unique_ptr<tracktion::graph::Node>> nodes;
+ 
+-    if (! params.forRendering)
+-        if (auto context = track.edit.getCurrentPlaybackContext())
+-            for (auto in : context->getAllInputs())
+-                if ((in->isLivePlayEnabled (track) || in->getInputDevice().isTrackDevice()) && in->getTargets().contains (track.itemID))
+-                    if (auto node = createLiveInputNodeForDevice (*in, playHeadState, params, track.itemID))
+-                        nodes.push_back (std::move (node));
++    if (params.forRendering)
++    {
++        // Offline renders read the saved input-device routing. Hardware inputs stay out; only
++        // another track's MIDI device is a render input, and monitoring is always on offline.
++        for (auto* source : getSavedMidiSourceTracksForTarget (track))
++        {
++            auto& midiDevice = source->getMidiInputDevice();
++
++            nodes.push_back (makeNode<TrackMidiInputDeviceNode> (
++                midiDevice,
++                makeNode<ReturnNode> (getMidiInputDeviceBusID (source->itemID)),
++                params.processState, true));
++        }
++    }
++    else if (auto context = track.edit.getCurrentPlaybackContext())
++    {
++        for (auto in : context->getAllInputs())
++            if ((in->isLivePlayEnabled (track) || in->getInputDevice().isTrackDevice()) && in->getTargets().contains (track.itemID))
++                if (auto node = createLiveInputNodeForDevice (*in, playHeadState, params, track.itemID))
++                    nodes.push_back (std::move (node));
++    }
+ 
+     if (nodes.empty())
+         return {};
+@@ -1690,6 +1757,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+         if (at.getMidiInputDevice().isEnabled())
+             node = makeNode<SendNode> (std::move (node), getMidiInputDeviceBusID (at.itemID));
+     }
++    else if (hasSavedMidiTargets (at))
++    {
++        // An offline render still needs this track's MIDI bus when another track takes it.
++        node = makeNode<SendNode> (std::move (node), getMidiInputDeviceBusID (at.itemID));
++    }
+ 
+     return node;
+ }
+@@ -2195,8 +2267,26 @@ std::unique_ptr<tracktion::graph::Node> createNodeForEdit (EditPlaybackContext&
+ 
+ std::unique_ptr<tracktion::graph::Node> createNodeForEdit (Edit& edit, const CreateNodeParams& originalParams)
+ {
++    // A render of selected tracks must still build the tracks whose MIDI feeds them.
++    juce::Array<Track*> renderTracks;
++
++    if (originalParams.forRendering && originalParams.allowedTracks != nullptr)
++    {
++        renderTracks = *originalParams.allowedTracks;
++
++        for (auto track : *originalParams.allowedTracks)
++            if (auto at = dynamic_cast<AudioTrack*> (track))
++                for (auto* source : getSavedMidiSourceTracksForTarget (*at))
++                    if (! renderTracks.contains (source))
++                        renderTracks.add (source);
++    }
++
+     std::vector<std::unique_ptr<tracktion::graph::Node>> trackNodes;
+     auto params = originalParams;
++
++    if (params.forRendering && params.allowedTracks != nullptr)
++        params.allowedTracks = &renderTracks;
++
+     auto& playHeadState = params.processState.playHeadState;
+ 
+     if (params.implicitlyIncludeSubmixChildTracks && params.allowedTracks != nullptr)

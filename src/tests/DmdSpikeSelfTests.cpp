@@ -1,6 +1,8 @@
 #include "tests/DmdSpikeSelfTests.h"
 
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
@@ -537,6 +539,113 @@ void runPadRenderTests(AudioSession& session, const CheckFn& check)
     dir.deleteRecursively();
 }
 
+// Audit32 5.1: a track's saved MIDI input renders offline, and again after a save and reload.
+void testTrackMidiInOfflineRender(AudioSession& session, const CheckFn& check)
+{
+    const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusAudit51_"
+                                        + juce::String(juce::Time::currentTimeMillis()));
+    temp.createDirectory();
+
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
+
+    auto* conductor = projects.addAudioTrack("Audit32 5.1 Conductor");
+    auto* pad = projects.addAudioTrack("Audit32 5.1 Pad");
+    bool built = conductor != nullptr && pad != nullptr;
+
+    if (built) {
+        const auto clipStart = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(32.0));
+        const auto clipEnd = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(36.0));
+
+        if (auto clip = conductor->insertMIDIClip("Audit32 5.1 Notes", { clipStart, clipEnd }, nullptr)) {
+            clip->getSequence().addNote(36, te::BeatPosition::fromBeats(0.0),
+                                        te::BeatDuration::fromBeats(1.0), 110, 1, nullptr);
+        } else {
+            built = false;
+        }
+
+        auto plugin = edit->getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+
+        if (starter != nullptr) {
+            starter->setPreset(3);
+            pad->pluginList.insertPlugin(plugin, -1, nullptr);
+        } else {
+            built = false;
+        }
+
+        auto deviceState = edit->getEditInputDevices().getInstanceStateForInputDevice(
+            conductor->getMidiInputDevice());
+        juce::ValueTree destination(te::IDs::INPUTDEVICEDESTINATION);
+        destination.setProperty(te::IDs::targetID, pad->itemID.toVar(), nullptr);
+        deviceState.appendChild(destination, nullptr);
+        conductor->getMidiInputDevice().setEnabled(true);
+    }
+
+    auto silenceThenHit = [](const juce::File& file, double rangeStartSeconds,
+                             double hitSeconds, double hitEndSeconds) {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+        if (reader == nullptr || reader->lengthInSamples <= 0)
+            return false;
+
+        const int count = static_cast<int>(reader->lengthInSamples);
+        juce::AudioBuffer<float> buffer(juce::jmax(1, static_cast<int>(reader->numChannels)), count);
+
+        if (! reader->read(&buffer, 0, count, 0, true, true))
+            return false;
+
+        const double rate = reader->sampleRate > 8000.0 ? reader->sampleRate : 48000.0;
+        const int hitSample = juce::jlimit(0, count, static_cast<int>((hitSeconds - rangeStartSeconds) * rate));
+        const int hitEndSample = juce::jlimit(0, count, static_cast<int>((hitEndSeconds - rangeStartSeconds) * rate));
+
+        float before = 0.0f;
+        float after = 0.0f;
+
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel) {
+            const auto* samples = buffer.getReadPointer(channel);
+            before = juce::jmax(before, juce::FloatVectorOperations::findMaximum(
+                                            samples, juce::jmax(0, hitSample)));
+            after = juce::jmax(after, juce::FloatVectorOperations::findMaximum(
+                                          samples + hitSample, juce::jmax(0, hitEndSample - hitSample)));
+        }
+
+        return before < 1.0e-4f && after > 1.0e-3f;
+    };
+
+    const te::TimeRange range(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(31.0)),
+                              edit->tempoSequence.toTime(te::BeatPosition::fromBeats(33.0)));
+    const auto firstFile = temp.getChildFile("first.wav");
+    const bool firstRendered = built && analysis::renderRangeToWav(*edit, { pad }, false, range, firstFile);
+    const bool firstOk = firstRendered && silenceThenHit(firstFile, 15.5, 16.0, 16.01);
+
+    const auto bundle = temp.getChildFile("bundle");
+    const bool saved = built && projects.saveProjectBundle(bundle);
+    std::unique_ptr<te::Edit> reloaded = saved ? projects.loadProjectBundle(bundle) : nullptr;
+    bool reloadOk = false;
+
+    if (reloaded != nullptr) {
+        te::AudioTrack* reloadedPad = nullptr;
+
+        for (auto* track : te::getAudioTracks(*reloaded))
+            if (track->getName() == "Audit32 5.1 Pad")
+                reloadedPad = track;
+
+        const auto secondFile = temp.getChildFile("second.wav");
+        reloadOk = reloadedPad != nullptr
+                   && analysis::renderRangeToWav(*reloaded, { reloadedPad }, false, range, secondFile)
+                   && silenceThenHit(secondFile, 15.5, 16.0, 16.01);
+    }
+
+    check("Audit32 5.1 track MIDI routes through offline renders, including after reload",
+          firstOk && reloadOk);
+    temp.deleteRecursively();
+}
+
 } // namespace
 
 void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check)
@@ -544,6 +653,7 @@ void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check)
     testStructureAndRetarget(session, check);
     testSaveReloadAndUndo(session, check);
     runPadRenderTests(session, check);
+    testTrackMidiInOfflineRender(session, check);
 }
 
 } // namespace kantus::tests
