@@ -355,6 +355,124 @@ void runW0SelfTests(AudioSession& session,
               toneOk && dryOk && bypassedDuringMode && wetOk && sameAudio && restoredAfterRender);
     }
 
+    // Audit32 4.2: an async export holds the Low Latency bypass suspended from the message
+    // thread, and the render guard inside the worker only nests, so the worker never writes
+    // plugin state. Completion and cancel both restore the bypass on the message thread.
+    {
+        auto* track = controller.addAudioTrack("Audit32 4.2 Export Bypass");
+        const juce::File tone = testRoot.getChildFile("Audit32ExportBypassTone.wav");
+        const bool toneOk = writeTestToneWav(tone, 330.0f, 2.0);
+        if (toneOk && track != nullptr) {
+            track->insertWaveClip("Audit32 Bypass Tone",
+                                  tone,
+                                  te::ClipPosition { { te::TimePosition::fromSeconds(0.0),
+                                                       te::TimePosition::fromSeconds(2.0) },
+                                                     {} },
+                                  false);
+        }
+
+        auto pluginPtr = track != nullptr
+                             ? host.insertBuiltInOnTrack(*track, TestGainLatencyPlugin::xmlTypeName)
+                             : te::Plugin::Ptr{};
+        auto* latencyPlugin = dynamic_cast<TestGainLatencyPlugin*>(pluginPtr.get());
+        if (latencyPlugin != nullptr)
+            latencyPlugin->state.setProperty(te::IDs::enabled, true, nullptr);
+
+        ProjectController::ExportOptions options;
+        options.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(1.5));
+        auto* mm = juce::MessageManager::getInstance();
+
+        host.setLowLatencyMode(edit, true, 0.005);
+        const bool bypassedBeforeExport = host.getBypassedPluginCount() >= 1;
+        host.resetLowLatencyBypassStatsForTest();
+
+        const juce::File output = testRoot.getChildFile("Audit32ExportBypass.wav");
+        bool completed = false;
+        ProjectController::ExportResult asyncResult;
+        const bool started = controller.exportWavAsync(output, options,
+                                                       [&](const ProjectController::ExportResult& result) {
+                                                           completed = true;
+                                                           asyncResult = result;
+                                                       });
+
+        const bool suspendedDuringExport = started
+                                           && host.isLowLatencyBypassSuspended()
+                                           && host.getLowLatencyBypassSuspendDepthForTest() >= 1
+                                           && host.getLowLatencyBypassStateWriteCountForTest() == 1
+                                           && host.didLastLowLatencyBypassStateWriteRunOnMessageThreadForTest()
+                                           && latencyPlugin != nullptr
+                                           && latencyPlugin->isEnabled();
+
+        const auto deadline = juce::Time::getMillisecondCounter() + 30000;
+        while (!completed && juce::Time::getMillisecondCounter() < deadline)
+            mm->runDispatchLoopUntil(20);
+        while (controller.isExportRunning() && juce::Time::getMillisecondCounter() < deadline)
+            mm->runDispatchLoopUntil(20);
+
+        const bool restoredAfterCompletion = completed && asyncResult.success
+                                             && !host.isLowLatencyBypassSuspended()
+                                             && host.getLowLatencyBypassSuspendDepthForTest() == 0
+                                             && host.getLowLatencyBypassStateWriteCountForTest() == 2
+                                             && host.didLastLowLatencyBypassStateWriteRunOnMessageThreadForTest()
+                                             && latencyPlugin != nullptr
+                                             && !latencyPlugin->isEnabled();
+
+        check("Audit32 4.2 async export suspends the bypass once and restores it on the message thread"
+                  + (started && suspendedDuringExport && restoredAfterCompletion
+                         ? juce::String()
+                         : juce::String(" started=") + juce::String(static_cast<int>(started))
+                               + " suspended=" + juce::String(static_cast<int>(suspendedDuringExport))
+                               + " depth=" + juce::String(host.getLowLatencyBypassSuspendDepthForTest())
+                               + " writes=" + juce::String(host.getLowLatencyBypassStateWriteCountForTest())
+                               + " restored=" + juce::String(static_cast<int>(restoredAfterCompletion))
+                               + " success=" + juce::String(static_cast<int>(asyncResult.success))),
+              toneOk && bypassedBeforeExport && started && suspendedDuringExport
+                  && restoredAfterCompletion);
+
+        // Cancel path: the worker is stopped through its exit status, so its render task is
+        // handed to the message thread as well. The bypass must still come back exactly once.
+        host.setLowLatencyMode(edit, true, 0.005);
+        host.resetLowLatencyBypassStatsForTest();
+
+        const juce::File cancelledOutput = testRoot.getChildFile("Audit32ExportBypassCancel.wav");
+        bool cancelCompleted = false;
+        const bool cancelStarted = controller.exportWavAsync(cancelledOutput, options,
+                                                             [&](const ProjectController::ExportResult&) {
+                                                                 cancelCompleted = true;
+                                                             });
+        const bool suspendedBeforeCancel = cancelStarted && host.isLowLatencyBypassSuspended();
+
+        controller.cancelExport();
+        controller.cancelAndWaitForExport();
+
+        const bool restoredAfterCancel = !host.isLowLatencyBypassSuspended()
+                                         && host.getLowLatencyBypassSuspendDepthForTest() == 0
+                                         && host.getLowLatencyBypassStateWriteCountForTest() == 2
+                                         && host.didLastLowLatencyBypassStateWriteRunOnMessageThreadForTest()
+                                         && latencyPlugin != nullptr
+                                         && !latencyPlugin->isEnabled();
+
+        // A pending delivery callback must not resume the bypass a second time.
+        const auto settleDeadline = juce::Time::getMillisecondCounter() + 500;
+        while ((!cancelCompleted || controller.isExportRunning())
+               && juce::Time::getMillisecondCounter() < settleDeadline) {
+            mm->runDispatchLoopUntil(20);
+        }
+
+        const bool stillRestored = !host.isLowLatencyBypassSuspended()
+                                   && host.getLowLatencyBypassSuspendDepthForTest() == 0
+                                   && host.getLowLatencyBypassStateWriteCountForTest() == 2;
+
+        host.setLowLatencyMode(edit, false);
+        if (pluginPtr != nullptr)
+            pluginPtr->deleteFromParent();
+
+        check("Audit32 4.2 a cancelled async export restores the bypass on the message thread",
+              toneOk && cancelStarted && suspendedBeforeCancel && restoredAfterCancel && stillRestored
+                  && cancelCompleted);
+    }
+
     {
         auto* track = controller.addAudioTrack("LLM Legacy");
         auto firstPtr = (track != nullptr)

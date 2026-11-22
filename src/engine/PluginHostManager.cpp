@@ -35,6 +35,12 @@ bool hasDescriptionsFor(const juce::KnownPluginList& list, const juce::File& fil
     return false;
 }
 
+bool isMessageThreadOrNoMessageManager()
+{
+    return juce::MessageManager::getInstanceWithoutCreating() == nullptr
+           || juce::MessageManager::existsAndIsCurrentThread();
+}
+
 // One capability per description. A type that stage 2 reported keeps its result; any other
 // type keeps its description with harvestError set, so the descriptions always survive.
 CapabilityCacheEntry buildCapabilityEntry(const FileFingerprint& fingerprint,
@@ -603,6 +609,7 @@ void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double m
     if (!enabled) {
         restoreLowLatencyBypassedPlugins(edit);
         bypassSuspended.store(false, std::memory_order_relaxed);
+        bypassSuspendDepth.store(0, std::memory_order_relaxed);
         lowLatencyModeEnabled.store(false, std::memory_order_relaxed);
         bypassedPluginCount.store(0, std::memory_order_relaxed);
         return;
@@ -638,9 +645,16 @@ void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double m
 
 void PluginHostManager::suspendLowLatencyBypass(te::Edit& edit)
 {
-    if (!lowLatencyModeEnabled.load(std::memory_order_relaxed)
-        || bypassSuspended.load(std::memory_order_relaxed))
+    if (!lowLatencyModeEnabled.load(std::memory_order_relaxed))
         return;
+
+    // An async export suspends on the message thread before its worker starts, then the render
+    // inside the worker suspends again. Only the outermost level may write plugin state, so the
+    // worker never touches the ValueTree or walks the bypass list.
+    if (bypassSuspendDepth.fetch_add(1, std::memory_order_acq_rel) > 0)
+        return;
+
+    jassert(isMessageThreadOrNoMessageManager());
 
     for (auto& entry : llmBypassedPlugins) {
         te::Plugin* plugin = entry.pluginRef.get();
@@ -654,12 +668,24 @@ void PluginHostManager::suspendLowLatencyBypass(te::Edit& edit)
     }
 
     bypassSuspended.store(true, std::memory_order_relaxed);
+    bypassStateWriteCount.fetch_add(1, std::memory_order_relaxed);
+    lastBypassStateWriteOnMessageThread.store(isMessageThreadOrNoMessageManager(),
+                                              std::memory_order_relaxed);
 }
 
 void PluginHostManager::resumeLowLatencyBypass()
 {
+    if (bypassSuspendDepth.load(std::memory_order_acquire) <= 0)
+        return;
+
+    // A nested resume only leaves the outer suspension in place, so it never writes state.
+    if (bypassSuspendDepth.fetch_sub(1, std::memory_order_acq_rel) > 1)
+        return;
+
     if (!bypassSuspended.load(std::memory_order_relaxed))
         return;
+
+    jassert(isMessageThreadOrNoMessageManager());
 
     for (auto& entry : llmBypassedPlugins) {
         if (auto* plugin = entry.pluginRef.get())
@@ -667,6 +693,9 @@ void PluginHostManager::resumeLowLatencyBypass()
     }
 
     bypassSuspended.store(false, std::memory_order_relaxed);
+    bypassStateWriteCount.fetch_add(1, std::memory_order_relaxed);
+    lastBypassStateWriteOnMessageThread.store(isMessageThreadOrNoMessageManager(),
+                                              std::memory_order_relaxed);
 }
 
 juce::File PluginHostManager::getCapabilityCacheFile()

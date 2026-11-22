@@ -2130,6 +2130,12 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
 
             lastExportResult = result;
             exportRunning.store(false, std::memory_order_release);
+
+            // The suspension was taken on the message thread, so it is released here too.
+            // A cancel path that already resumed makes this a no-op in the host's counter.
+            if (resumeRuntimeBypass)
+                resumeRuntimeBypass();
+
             if (callback)
                 callback(result);
         };
@@ -2141,6 +2147,13 @@ bool ProjectController::exportWavAsync(const juce::File& outWav,
     });
 
     exportThreadExitStatus.emplace(exportThread.get_id());
+
+    // The worker renders with the Low Latency bypass suspended, but the bypass writes plugin
+    // state and walks the host's bypass list, which only the message thread may do. Suspend
+    // here, around the whole worker lifetime, so the inner render guard only nests.
+    if (suspendRuntimeBypass)
+        suspendRuntimeBypass();
+
     startGate->signal();
 
     return true;
@@ -2165,10 +2178,16 @@ void ProjectController::stopExportThread()
 
 void ProjectController::cancelAndWaitForExport()
 {
+    // Only an export that actually started took the Low Latency suspension, and a worker that
+    // already delivered cleared this flag and resumed itself.
+    const bool wasRunning = exportRunning.exchange(false, std::memory_order_acq_rel);
+
     exportCancelRequested.store(true, std::memory_order_release);
     stopExportThread();
     MessageThreadRenderStatus::releaseOrphans();
-    exportRunning.store(false, std::memory_order_release);
+
+    if (wasRunning && resumeRuntimeBypass)
+        resumeRuntimeBypass();
 }
 
 bool ProjectController::undo()

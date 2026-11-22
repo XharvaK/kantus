@@ -127,19 +127,44 @@ public:
     /** Enables or disables Low Latency Mode, temporarily bypassing plugins whose latency exceeds maxLatencySeconds.
         The bypass is runtime-only: the plugin state property is written with a null UndoManager and the
         project is never marked dirty by the mode. Writes, renders, exports and freezes must call
-        suspendLowLatencyBypass first and resumeLowLatencyBypass afterwards. */
+        suspendLowLatencyBypass first and resumeLowLatencyBypass afterwards, on the message thread. */
     void setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds = 0.005);
 
-    /** Temporarily re-enables every plugin bypassed by Low Latency Mode before a save or render. */
+    /** Temporarily re-enables every plugin bypassed by Low Latency Mode before a save or render.
+        Calls nest: the outermost suspend writes the plugin state and only the matching outer
+        resume re-applies it, so a render guard inside a suspended export cannot end it early. */
     void suspendLowLatencyBypass(te::Edit& edit);
 
-    /** Re-applies the runtime bypass after a save or render. */
+    /** Re-applies the runtime bypass after a save or render. Pairs with one suspend call. */
     void resumeLowLatencyBypass();
 
     bool isLowLatencyBypassSuspended() const noexcept { return bypassSuspended.load(std::memory_order_relaxed); }
 
     bool isLowLatencyModeEnabled() const noexcept { return lowLatencyModeEnabled.load(std::memory_order_relaxed); }
     int getBypassedPluginCount() const noexcept { return bypassedPluginCount.load(std::memory_order_relaxed); }
+
+    /** Test hooks: how deep the bypass suspension is nested, and how many times the guard
+        actually wrote plugin state (a nested suspend or resume must not write again). */
+    int getLowLatencyBypassSuspendDepthForTest() const noexcept
+    {
+        return bypassSuspendDepth.load(std::memory_order_relaxed);
+    }
+
+    int getLowLatencyBypassStateWriteCountForTest() const noexcept
+    {
+        return bypassStateWriteCount.load(std::memory_order_relaxed);
+    }
+
+    bool didLastLowLatencyBypassStateWriteRunOnMessageThreadForTest() const noexcept
+    {
+        return lastBypassStateWriteOnMessageThread.load(std::memory_order_relaxed);
+    }
+
+    void resetLowLatencyBypassStatsForTest() noexcept
+    {
+        bypassStateWriteCount.store(0, std::memory_order_relaxed);
+        lastBypassStateWriteOnMessageThread.store(true, std::memory_order_relaxed);
+    }
 
     bool isFileBlacklisted(const juce::File& file) const;
     void blacklistPluginFile(const juce::File& file);
@@ -188,6 +213,9 @@ private:
     std::atomic<bool> lowLatencyModeEnabled { false };
     std::atomic<bool> bypassSuspended { false };
     std::atomic<int> bypassedPluginCount { 0 };
+    std::atomic<int> bypassSuspendDepth { 0 };
+    std::atomic<int> bypassStateWriteCount { 0 };
+    std::atomic<bool> lastBypassStateWriteOnMessageThread { true };
     std::vector<BypassedPluginEntry> llmBypassedPlugins;
 };
 
