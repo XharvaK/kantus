@@ -257,13 +257,16 @@ void runWriteUntouchedCase(AudioSession& session, const CheckFn& check)
         AutomationController automation(*edit);
         automation.setTrackMode(*track, AutomationController::Mode::write);
         automation.clearAll(*track);
-        undo::beginTransaction(*edit, "Audit M10 untouched seal");
-
-        const auto signatureBefore = undo::makeHistoryPositionSignature(edit->getUndoManager());
         const auto volume = findVolumeRef(*track);
 
-        if (volume.parameter != nullptr) {
+        // Moving the fader is itself an undoable change, so it happens before the history is sealed.
+        if (volume.parameter != nullptr)
             setNormalized(*volume.parameter, 0.3f);
+
+        undo::beginTransaction(*edit, "Audit M10 untouched seal");
+        const auto signatureBefore = undo::makeHistoryPositionSignature(edit->getUndoManager());
+
+        if (volume.parameter != nullptr) {
             automation.transportStarted(2.0);
             automation.transportStopped(6.0);
 
