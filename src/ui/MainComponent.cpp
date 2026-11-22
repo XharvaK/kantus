@@ -1381,6 +1381,10 @@ void MainComponent::setupCommands()
         if (track == nullptr)
             return false;
 
+        // A drum machine kit pad shows the regions its conductor holds.
+        if (auto* target = DrumMachineKitController::resolveDrummerTarget(*track))
+            track = target;
+
         for (auto* clip : track->getClips())
             if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
                 if (PlayerController::isPlayerRegion(*midi))
@@ -1699,13 +1703,13 @@ void MainComponent::setupCommands()
         const bool onKit = track != nullptr && DrumMachineKitController::findKitForTrack(*track) != nullptr;
         if (onKit)
             track = DrumMachineKitController::resolveDrummerTarget(*track);
+        PlayerPatchResult patch;
         if (! onKit && (track == nullptr || !ProjectController::isMidiTrack(*track))) {
             edit.getUndoManager().beginNewTransaction("Add Drummer Track");
             track = session.getProjectController().addMidiTrack(
                 "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
             if (track != nullptr)
-                session.getPluginHostManager().insertBuiltInOnTrack(
-                    *track, StarterInstrumentPlugin::xmlTypeName, 0);
+                patch = SessionPlayerPatch::apply(session, *track, "drummer", "rock", true);
         }
         if (track != nullptr) {
             const double beat = edit.tempoSequence.toBeats(
@@ -1714,6 +1718,9 @@ void MainComponent::setupCommands()
             settings.request.style = "rock";
             settings.request.seed = static_cast<juce::uint32>(juce::Time::currentTimeMillis());
             settings.bars = 4;
+            // The freshly loaded kit names its own map; otherwise the legacy default stays.
+            if (patch.drumMap.isNotEmpty())
+                settings.drumMap = patch.drumMap;
             PlayerController::insertDrummerRegion(*track, beat, 4, settings);
             selectNewTrack(track);
         }
@@ -1788,15 +1795,19 @@ void MainComponent::setupCommands()
     bind("kantus.player.insertDrummerPerMarker", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         auto* track = getSelectedTrack();
+        // A drum machine kit's pad or conductor takes the Drummer on the kit's conductor.
+        const bool onKit = track != nullptr && DrumMachineKitController::findKitForTrack(*track) != nullptr;
+        if (onKit)
+            track = DrumMachineKitController::resolveDrummerTarget(*track);
+        PlayerPatchResult patch;
 
-        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        if (! onKit && (track == nullptr || !ProjectController::isMidiTrack(*track))) {
             edit.getUndoManager().beginNewTransaction("Add Drummer Track");
             track = session.getProjectController().addMidiTrack(
                 "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
 
             if (track != nullptr)
-                session.getPluginHostManager().insertBuiltInOnTrack(
-                    *track, StarterInstrumentPlugin::xmlTypeName, 0);
+                patch = SessionPlayerPatch::apply(session, *track, "drummer", "rock", true);
         }
 
         if (track != nullptr) {
@@ -1804,6 +1815,9 @@ void MainComponent::setupCommands()
             settings.request.style = "rock";
             settings.request.seed = static_cast<juce::uint32>(juce::Time::currentTimeMillis());
             settings.bars = 4;
+            // The freshly loaded kit names its own map; otherwise the legacy default stays.
+            if (patch.drumMap.isNotEmpty())
+                settings.drumMap = patch.drumMap;
             PlayerController::insertDrummerRegionsPerMarker(edit, *track, settings);
             selectNewTrack(track);
         }
@@ -3566,14 +3580,13 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
 
 void MainComponent::openPlayerEditor()
 {
-    if (headlessDialogMode) {
-        noteDialogRequest("sessionPlayerEditor");
-        return;
-    }
-
     auto* track = getSelectedTrack();
     if (track == nullptr)
         return;
+
+    // A drum machine kit pad or conductor edits the regions on its conductor.
+    if (auto* target = DrumMachineKitController::resolveDrummerTarget(*track))
+        track = target;
 
     // The player region under the playhead, else the first player region on the track.
     const double playhead = session.getEdit().getTransport().getPosition().inSeconds();
@@ -3602,6 +3615,11 @@ void MainComponent::openPlayerEditor()
 
     if (playerClip == nullptr)
         return;
+
+    if (headlessDialogMode) {
+        noteDialogRequest("sessionPlayerEditor");
+        return;
+    }
 
     if (playerEditorWindow != nullptr)
         playerEditorWindow.reset();

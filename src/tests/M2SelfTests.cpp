@@ -3,11 +3,13 @@
 #include "engine/AudioAnalysis.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/ChordController.h"
 #include "engine/BuiltInEffects.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
 #include "engine/FlexController.h"
@@ -1511,6 +1513,149 @@ void runM2SelfTests(AudioSession& session,
         const bool invoked = view.getCommandRegistry().invoke("kantus.mix.masteringAssistant");
         check("Mastering_EditorBuildsHeadless",
               invoked && view.hasDialogRequest("masteringAssistant"));
+    }
+
+    // Audit32 3.1: the UI Drummer patches a new track with a kit, and a kit pad points at its conductor.
+    {
+        auto& edit = session.getEdit();
+        auto& controller = session.getProjectController();
+        MainComponent view(session);
+        view.setSize(1440, 900);
+        view.setHeadlessDialogMode(true);
+
+        auto countPlayerRegions = [](te::AudioTrack& track) {
+            int count = 0;
+
+            for (auto* clip : track.getClips())
+                if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                    if (PlayerController::isPlayerRegion(*midi))
+                        ++count;
+
+            return count;
+        };
+
+        auto loadsDrumKit = [](te::AudioTrack* track) {
+            auto* starter = track != nullptr
+                                ? track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>()
+                                : nullptr;
+
+            if (starter == nullptr)
+                return false;
+
+            const int drumPreset = StarterInstrumentPlugin::getPresetNames().indexOf("Studio Drum Kit");
+            return (drumPreset >= 0 && starter->getPreset() == drumPreset)
+                   || starter->getSfzPath().isNotEmpty()
+                   || starter->isSfzLoadInProgress();
+        };
+
+        // A new Drummer track gets the drum sound the Drummer plays, not the piano at preset 0.
+        {
+            auto* plain = controller.addAudioTrack("Audit32 Drummer Source");
+            if (plain != nullptr)
+                view.selectTrackForTest(te::getAudioTracks(edit).indexOf(plain));
+
+            juce::StringArray tracksBefore;
+            for (auto* track : te::getAudioTracks(edit))
+                tracksBefore.add(track->itemID.toString());
+
+            const bool invoked = view.getCommandRegistry().invoke("kantus.player.insertDrummer");
+
+            te::AudioTrack* created = nullptr;
+            for (auto* track : te::getAudioTracks(edit))
+                if (! tracksBefore.contains(track->itemID.toString()))
+                    created = track;
+
+            check("Audit32 3.1 UI Drummer on a new track loads a drum patch, not the piano",
+                  invoked && created != nullptr && countPlayerRegions(*created) > 0
+                      && loadsDrumKit(created));
+
+            if (created != nullptr)
+                controller.deleteTrack(*created);
+            if (plain != nullptr)
+                controller.deleteTrack(*plain);
+        }
+
+        // The per-marker insert patches a new track the same way.
+        {
+            const auto marker = MarkerController::add(edit, "Audit32 Drummer Marker", 400.0, 8.0);
+            auto* plain = controller.addAudioTrack("Audit32 Drummer Marker Source");
+            if (plain != nullptr)
+                view.selectTrackForTest(te::getAudioTracks(edit).indexOf(plain));
+
+            juce::StringArray tracksBefore;
+            for (auto* track : te::getAudioTracks(edit))
+                tracksBefore.add(track->itemID.toString());
+
+            const bool invoked = marker.ok
+                                 && view.getCommandRegistry().invoke("kantus.player.insertDrummerPerMarker");
+
+            te::AudioTrack* created = nullptr;
+            for (auto* track : te::getAudioTracks(edit))
+                if (! tracksBefore.contains(track->itemID.toString()))
+                    created = track;
+
+            check("Audit32 3.1 insertDrummerPerMarker on a new track loads a drum patch, not the piano",
+                  invoked && created != nullptr && countPlayerRegions(*created) > 0
+                      && loadsDrumKit(created));
+
+            if (created != nullptr)
+                controller.deleteTrack(*created);
+            if (plain != nullptr)
+                controller.deleteTrack(*plain);
+            if (marker.ok)
+                MarkerController::remove(edit, marker.markerId);
+        }
+
+        // A selected kit pad points at its conductor for the per-marker insert and the player editor.
+        {
+            const std::vector<KitPad> pads {
+                KitPad { 36, "Kick", 0, DrumPiece::kick },
+                KitPad { 38, "Snare", 0, DrumPiece::snare },
+            };
+            auto* kit = DrumMachineKitController::createKit(edit, "Audit32 Kit", pads);
+            auto* conductor = kit != nullptr ? DrumMachineKitController::findConductor(*kit) : nullptr;
+            const auto padTracks = kit != nullptr ? DrumMachineKitController::findPadTracks(*kit)
+                                                  : std::vector<te::AudioTrack*> {};
+            const auto marker = MarkerController::add(edit, "Audit32 Kit Section", 408.0, 8.0);
+
+            bool padWriteOk = false;
+            bool padEditOk = false;
+
+            if (kit != nullptr && conductor != nullptr && ! padTracks.empty()) {
+                view.selectTrackForTest(te::getAudioTracks(edit).indexOf(padTracks.front()));
+                const int tracksBefore = te::getAudioTracks(edit).size();
+                const bool invoked = marker.ok
+                                     && view.getCommandRegistry().invoke("kantus.player.insertDrummerPerMarker");
+                const int tracksAfter = te::getAudioTracks(edit).size();
+
+                int padRegions = 0;
+                for (auto* pad : padTracks)
+                    padRegions += countPlayerRegions(*pad);
+
+                padWriteOk = invoked && tracksAfter == tracksBefore
+                             && countPlayerRegions(*conductor) > 0 && padRegions == 0;
+
+                // The insert left the conductor selected; select the pad again for the editor checks.
+                view.selectTrackForTest(te::getAudioTracks(edit).indexOf(padTracks.front()));
+                view.clearDialogRequests();
+                const bool gateOpen = view.getCommandRegistry().isEnabled("kantus.player.editDrummer");
+                const bool editorInvoked = view.getCommandRegistry().invoke("kantus.player.editDrummer");
+                padEditOk = gateOpen && editorInvoked && view.hasDialogRequest("sessionPlayerEditor");
+            }
+
+            check("Audit32 3.1 insertDrummerPerMarker on a kit pad writes to the conductor", padWriteOk);
+            check("Audit32 3.1 selectedTrackHasPlayerRegion and openPlayerEditor resolve a kit pad to the conductor",
+                  padEditOk);
+
+            for (auto* pad : padTracks)
+                controller.deleteTrack(*pad);
+            if (conductor != nullptr)
+                controller.deleteTrack(*conductor);
+            if (kit != nullptr)
+                controller.deleteTrack(*kit);
+            if (marker.ok)
+                MarkerController::remove(edit, marker.markerId);
+        }
     }
 }
 
