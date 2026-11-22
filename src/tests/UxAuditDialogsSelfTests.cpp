@@ -113,6 +113,8 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
         auto& undoManager = edit->getUndoManager();
         undoManager.beginNewTransaction("UX Audit Probe Edit");
         edit->state.setProperty("uxAuditProbe", 1, &undoManager);
+        // The UndoManager announces changes asynchronously; deliver them as the message loop would.
+        undoManager.dispatchPendingMessages();
 
         const bool listed = history.getRowCount() == before + 1
                             && history.getRowText(before).containsIgnoreCase("UX Audit Probe Edit");
