@@ -2781,6 +2781,8 @@ void MainComponent::setupControls()
 
     // Bottom pane header controls
     bottomMixerTabBtn.setButtonText(labelWithShortcut(commandRegistry, "Mixer", "kantus.view.toggleMixer"));
+    bottomMixerTabBtn.setWantsKeyboardFocus(true);
+    bottomEditorTabBtn.setWantsKeyboardFocus(true);
     bottomEditorTabBtn.setButtonText(labelWithShortcut(commandRegistry, "Piano Roll", "kantus.view.togglePianoRoll"));
     for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn }) {
         btn->setWantsKeyboardFocus(true);

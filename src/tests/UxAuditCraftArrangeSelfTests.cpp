@@ -50,7 +50,7 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
             ++failures;
     };
 
-    const int minHit = norma::core::space::s24;
+    const int minHit = static_cast<int>(norma::core::space::s24);
 
     // 1. Hit zones for the take header, the chooser pill and the automation badge reach 24 px.
     {

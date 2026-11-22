@@ -592,7 +592,9 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
         auto* exportTrack = te::getAudioTracks(exportEdit).getFirst();
 
         const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                                 .getChildFile("KantusPhase6Bounce");
+                                 .getChildFile("KantusPhase6Bounce_"
+                                               + juce::String::toHexString(juce::File::getSpecialLocation(
+                                                     juce::File::currentExecutableFile).getFullPathName().hashCode64()));
         tempDir.deleteRecursively();
         tempDir.createDirectory();
         const auto tone = tempDir.getChildFile("bounce_tone.wav");

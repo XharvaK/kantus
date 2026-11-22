@@ -361,7 +361,8 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
         const auto centre = view.getTrackNameCentreInHeaderForTest(trackIndex);
 
         const auto tooltip = view.getHeaderTooltipAtForTest(centre);
-        const bool tooltipOk = track != nullptr && tooltip == longName;
+        // Track names are capped in length, so compare with the name the track actually has.
+        const bool tooltipOk = track != nullptr && tooltip == track->getName() && tooltip.isNotEmpty();
         // On failure the name carries what was found, since the runner prints names only.
         report("UX audit parity arrange: A long track name yields a tooltip with the full name"
                    + (tooltipOk ? juce::String()
