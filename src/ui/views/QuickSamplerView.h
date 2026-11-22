@@ -36,6 +36,8 @@ public:
     juce::String getStatusTextForTests() const { return statusText; }
     /** Test hook: the captions, tooltips and slice readout of every control, in order. */
     juce::StringArray getVisibleStringsForTests();
+    /** Hit zone of a parameter slider in component coordinates, by control index. */
+    juce::Rectangle<int> getParamSliderHitBoundsForTest(int index) const;
     /** Test seam: presses Detect Slices. */
     void pressDetectSlicesForTests()
     {

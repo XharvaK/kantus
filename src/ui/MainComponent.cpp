@@ -9,6 +9,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/QuickSamplerPlugin.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "engine/SessionPlayerPatch.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
 #include "engine/CommandService.h"
@@ -18,6 +19,7 @@
 #include "engine/LoopbackServer.h"
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
@@ -96,6 +98,37 @@ juce::String fittedLcdCaption(const juce::String& caption, const juce::Font& fon
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
+}
+
+// Arrange minimums and bottom dock sizes. The dock gives up height before the arrange does.
+constexpr float kMinArrangeHeight = norma::core::space::s48 * 4.0f + norma::core::space::s8; // 200 px
+constexpr float kMinArrangeWidth = norma::core::space::s48 * 6.0f + norma::core::space::s32; // 320 px
+constexpr float kDefaultDockHeight = norma::core::space::s48 * 8.75f;                        // 420 px
+constexpr float kMinDockHeight = norma::core::space::s48 * 2.0f;                             // 96 px
+constexpr float kDockSplitterHeight = norma::core::space::s24;                               // divider hit zone
+constexpr float kCommandPaletteWidth = 560.0f;
+constexpr float kCommandPaletteHeight = 420.0f;
+
+const juce::Identifier kBottomDockNode { "KANTUS_BOTTOM_DOCK" };
+const juce::Identifier kBottomDockHeightProp { "height" };
+
+// The dock height is view state kept with the Edit, as the right pane width is. It is not an undoable edit.
+int readBottomDockHeight(const te::Edit& edit)
+{
+    const auto node = edit.state.getChildWithName(kBottomDockNode);
+    if (!node.isValid())
+        return px(kDefaultDockHeight);
+    return static_cast<int>(node.getProperty(kBottomDockHeightProp, px(kDefaultDockHeight)));
+}
+
+void writeBottomDockHeight(te::Edit& edit, int height)
+{
+    auto node = edit.state.getChildWithName(kBottomDockNode);
+    if (!node.isValid()) {
+        node = juce::ValueTree(kBottomDockNode);
+        edit.state.addChild(node, -1, nullptr);
+    }
+    node.setProperty(kBottomDockHeightProp, height, nullptr);
 }
 
 // "a.wav", "a.wav and b.mid", "a.wav, b.mid and c.mid".
@@ -504,17 +537,71 @@ private:
     NormaLookAndFeel& laf;
 };
 
+/** MIDI input switches, one row of 24 px each. JUCE's selector draws its MIDI rows at 22 px. */
+class MidiInputRowsComponent final : public juce::Component {
+public:
+    MidiInputRowsComponent(juce::AudioDeviceManager& manager, NormaLookAndFeel& lookAndFeel)
+        : deviceManager(manager)
+    {
+        heading.setText("MIDI Inputs", juce::dontSendNotification);
+        heading.setFont(lookAndFeel.makeFont(norma::core::text::label));
+        heading.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(lookAndFeel.theme().text_secondary));
+        addAndMakeVisible(heading);
+
+        noInputsLabel.setText("No MIDI inputs found", juce::dontSendNotification);
+        noInputsLabel.setFont(lookAndFeel.makeFont(norma::core::text::label));
+        noInputsLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(lookAndFeel.theme().text_secondary));
+        addChildComponent(noInputsLabel);
+
+        for (const auto& device : juce::MidiInput::getAvailableDevices()) {
+            auto row = std::make_unique<juce::ToggleButton>(device.name);
+            row->setToggleState(deviceManager.isMidiInputDeviceEnabled(device.identifier), juce::dontSendNotification);
+            row->onClick = [this, identifier = device.identifier, button = row.get()] {
+                deviceManager.setMidiInputDeviceEnabled(identifier, button->getToggleState());
+            };
+            addAndMakeVisible(*row);
+            rows.push_back(std::move(row));
+        }
+        noInputsLabel.setVisible(rows.empty());
+    }
+
+    /** Heading plus one row per device; an empty list still takes one row for its notice. */
+    int getPreferredHeight() const
+    {
+        return px(norma::core::space::s24) * (1 + juce::jmax(1, static_cast<int>(rows.size())));
+    }
+
+    void resized() override
+    {
+        const int rowH = px(norma::core::space::s24);
+        auto area = getLocalBounds();
+        heading.setBounds(area.removeFromTop(rowH));
+        if (rows.empty())
+            noInputsLabel.setBounds(area.removeFromTop(rowH));
+        for (auto& row : rows)
+            row->setBounds(area.removeFromTop(rowH));
+    }
+
+private:
+    juce::AudioDeviceManager& deviceManager;
+    juce::Label heading;
+    juce::Label noInputsLabel;
+    std::vector<std::unique_ptr<juce::ToggleButton>> rows;
+};
+
 /** Shared Audio and MIDI settings panel used by the dialog and the screenshot harness. */
 class SettingsPanelComponent final : public juce::Component {
 public:
     SettingsPanelComponent(juce::AudioDeviceManager& manager, NormaLookAndFeel& lookAndFeel)
         : laf(lookAndFeel),
           deviceManager(manager),
-          selector(manager, 0, 32, 1, 32, true, true, true, false)
+          selector(manager, 0, 32, 1, 32, false, true, true, false),
+          midiRows(manager, lookAndFeel)
     {
         setLookAndFeel(&laf);
         selector.setLookAndFeel(&laf);
         addAndMakeVisible(selector);
+        addAndMakeVisible(midiRows);
         setSize(px(norma::core::space::s48 * 12.0f), px(norma::core::space::s48 * 10.5f));
     }
 
@@ -570,6 +657,7 @@ public:
                            + px(norma::core::font::lineHeight::xs)
                            + px(norma::core::space::s24)
                            + px(norma::core::space::s6));
+        midiRows.setBounds(area.removeFromBottom(midiRows.getPreferredHeight()));
         selector.setBounds(area);
     }
 
@@ -577,6 +665,7 @@ private:
     NormaLookAndFeel& laf;
     juce::AudioDeviceManager& deviceManager;
     juce::AudioDeviceSelectorComponent selector;
+    MidiInputRowsComponent midiRows;
 };
 
 } // namespace
@@ -756,6 +845,58 @@ void ControlBarOutputMeter::paint(juce::Graphics& g)
     g.setFont(laf.makeFont(norma::core::text::meta, true));
     g.drawFittedText("OUT", labelArea.toNearestInt(), juce::Justification::centredLeft, 1);
 }
+
+/** Divider between the arrange and the bottom dock. Drag it to resize the dock, or focus it and press Up or Down. */
+class DockSplitter final : public juce::Component {
+public:
+    std::function<void()> onDragStart;
+    std::function<void(int distanceFromDragStart)> onDragTo;
+    std::function<void(int dividerDeltaY)> onNudge;
+
+    explicit DockSplitter(NormaLookAndFeel& lookAndFeel) : laf(lookAndFeel)
+    {
+        setWantsKeyboardFocus(true);
+        setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const int lineH = px(norma::core::border::width);
+        g.setColour(NormaLookAndFeel::colour(laf.theme().line_divider));
+        g.fillRect(0, (getHeight() - lineH) / 2, getWidth(), lineH);
+    }
+
+    void mouseDown(const juce::MouseEvent&) override
+    {
+        if (onDragStart != nullptr)
+            onDragStart();
+    }
+
+    void mouseDrag(const juce::MouseEvent& event) override
+    {
+        if (onDragTo != nullptr)
+            onDragTo(event.getDistanceFromDragStartY());
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        const int step = px(norma::core::space::s8);
+        if (key.getKeyCode() == juce::KeyPress::upKey) {
+            if (onNudge != nullptr)
+                onNudge(-step);
+            return true;
+        }
+        if (key.getKeyCode() == juce::KeyPress::downKey) {
+            if (onNudge != nullptr)
+                onNudge(step);
+            return true;
+        }
+        return false;
+    }
+
+private:
+    NormaLookAndFeel& laf;
+};
 
 MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     : session(audioSession)
@@ -1152,6 +1293,18 @@ void MainComponent::setControlBarConfig(const ControlBarModel::Config& config)
     repaint(controlBarBounds);
 }
 
+juce::Component* MainComponent::getFocusTargetForTest(const juce::String& name)
+{
+    if (name == "library") return &libraryBtn;
+    if (name == "librarySearch") return &librarySearch;
+    if (name == "libraryPreview") return &libraryPreviewBtn;
+    if (name == "bottomMixerTab") return &bottomMixerTabBtn;
+    if (name == "bottomPianoRollTab") return &bottomEditorTabBtn;
+    if (name == "tuner") return &tunerBtn;
+    if (name == "more") return &moreControlsBtn;
+    return nullptr;
+}
+
 juce::Rectangle<int> MainComponent::getControlBarItemBounds(const juce::String& id) const
 {
     for (const auto& slot : controlBarSlots) {
@@ -1540,7 +1693,11 @@ void MainComponent::setupCommands()
     bind("kantus.player.insertDrummer", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         auto* track = getSelectedTrack();
-        if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        // A drum machine kit's pad or conductor takes the Drummer on the kit's conductor.
+        const bool onKit = track != nullptr && DrumMachineKitController::findKitForTrack(*track) != nullptr;
+        if (onKit)
+            track = DrumMachineKitController::resolveDrummerTarget(*track);
+        if (! onKit && (track == nullptr || !ProjectController::isMidiTrack(*track))) {
             edit.getUndoManager().beginNewTransaction("Add Drummer Track");
             track = session.getProjectController().addMidiTrack(
                 "Drummer " + juce::String(te::getAudioTracks(edit).size() + 1));
@@ -1558,6 +1715,72 @@ void MainComponent::setupCommands()
             PlayerController::insertDrummerRegion(*track, beat, 4, settings);
             selectNewTrack(track);
         }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.insertBass", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+        // A drum machine kit plays only the Drummer, so a kit track gets a Bass track of its own.
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
+            edit.getUndoManager().beginNewTransaction("Add Bass Track");
+            track = session.getProjectController().addMidiTrack(
+                "Bass " + juce::String(te::getAudioTracks(edit).size() + 1));
+            if (track != nullptr)
+                SessionPlayerPatch::apply(session, *track, "bass", "rockFinger", true);
+        }
+        if (track != nullptr) {
+            const double beat = edit.tempoSequence.toBeats(
+                edit.getTransport().getPosition()).inBeats();
+            PlayerController::InsertOptions options;
+            options.type = "bass";
+            options.startBeat = beat;
+            options.bars = 4;
+            options.params = juce::var(new juce::DynamicObject());
+            options.params.getDynamicObject()->setProperty(
+                "seed", juce::Time::currentTimeMillis() % 0x7ffffffe + 1);
+            PlayerController::insertRegion(*track, options);
+            selectNewTrack(track);
+        }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.insertKeys", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
+            edit.getUndoManager().beginNewTransaction("Add Keys Track");
+            track = session.getProjectController().addMidiTrack(
+                "Keys " + juce::String(te::getAudioTracks(edit).size() + 1));
+            if (track != nullptr)
+                SessionPlayerPatch::apply(session, *track, "keys", "blockChords", true);
+        }
+        if (track != nullptr) {
+            const double beat = edit.tempoSequence.toBeats(
+                edit.getTransport().getPosition()).inBeats();
+            PlayerController::InsertOptions options;
+            options.type = "keys";
+            options.startBeat = beat;
+            options.bars = 4;
+            options.params = juce::var(new juce::DynamicObject());
+            options.params.getDynamicObject()->setProperty(
+                "seed", juce::Time::currentTimeMillis() % 0x7ffffffe + 1);
+            PlayerController::insertRegion(*track, options);
+            selectNewTrack(track);
+        }
+        refreshAfterCommand();
+    });
+    bind("kantus.player.jam", [this] {
+        auto& edit = session.getEdit();
+        const double beat = edit.tempoSequence.toBeats(
+            edit.getTransport().getPosition()).inBeats();
+        auto request = juce::var(new juce::DynamicObject());
+        request.getDynamicObject()->setProperty("genre", "rock");
+        request.getDynamicObject()->setProperty("bars", 8);
+        request.getDynamicObject()->setProperty("startBeat", beat);
+        juce::String error;
+        if (SessionPlayerJam::run(session, request, &error).isVoid())
+            juce::Logger::writeToLog("Jam failed: " + error);
         refreshAfterCommand();
     });
     bind("kantus.player.insertDrummerPerMarker", [this, selectNewTrack] {
@@ -2370,6 +2593,20 @@ void MainComponent::setupControls()
     configureButton(replaceBtn, "Replace recording over the overlapped part of a region");
     configureButton(punchBtn, "Autopunch: record only inside the Autopunch locators (independent of cycle)");
     configureButton(countInBtn, "Count-in before recording. Click for values.");
+
+    moreControlsBtn.setTooltip("More controls");
+    moreControlsBtn.setWantsKeyboardFocus(true);
+    moreControlsBtn.onClick = [this] { showControlBarOverflowMenu(); };
+    moreControlsBtn.addMouseListener(this, false);
+    addChildComponent(moreControlsBtn);
+
+    dockSplitter = std::make_unique<DockSplitter>(laf);
+    dockSplitter->onDragStart = [this] { dockHeightAtDragStart = bottomPaneBounds.getHeight(); };
+    dockSplitter->onDragTo = [this](int distance) {
+        storeBottomDockHeight(juce::jmin(dockMaxHeight, dockHeightAtDragStart - distance));
+    };
+    dockSplitter->onNudge = [this](int dividerDeltaY) { moveDockSplitter(dividerDeltaY); };
+    addChildComponent(*dockSplitter);
 
     playBtn.setActiveIcon(KantusIcon::pause);
 
@@ -3336,7 +3573,7 @@ void MainComponent::openDrummerEditor()
     te::MidiClip* playerClip = nullptr;
     for (auto* clip : track->getClips()) {
         if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
-            if (PlayerController::isPlayerRegion(*midi)) {
+            if (PlayerController::isDrummerRegion(*midi)) {
                 playerClip = midi;
                 break;
             }
@@ -4119,33 +4356,28 @@ void MainComponent::runBounce(const ExportSettings& settings, bool stems)
         if (!completed)
             return;
 
-        if (!thread.outcome.success) {
-            juce::AlertWindow::showAsync(
-                juce::MessageBoxOptions()
-                    .withIconType(juce::MessageBoxIconType::WarningIcon)
-                    .withTitle("Bounce failed")
-                    .withMessage(thread.outcome.error.isNotEmpty() ? thread.outcome.error
-                                                                   : juce::String("The bounce did not finish."))
-                    .withButton("OK", 1),
-                nullptr);
+        if (safeThis == nullptr)
             return;
-        }
-
-        juce::String message = "Bounced " + juce::String(static_cast<int>(thread.outcome.files.size()))
-                               + (thread.outcome.files.size() == 1 ? " file." : " files.");
-        if (thread.outcome.measured) {
-            message << "\nIntegrated " << juce::String(thread.outcome.metrics.integratedLufs, 1)
-                    << " LUFS, true peak " << juce::String(thread.outcome.metrics.truePeakDb, 1)
-                    << " dBTP.";
-        }
-
-        juce::AlertWindow::showAsync(juce::MessageBoxOptions()
-                                         .withIconType(juce::MessageBoxIconType::InfoIcon)
-                                         .withTitle("Bounce complete")
-                                         .withMessage(message)
-                                         .withButton("OK", 1),
-                                     nullptr);
+        safeThis->announceBounceOutcome(thread.outcome);
     });
+}
+
+void MainComponent::announceBounceOutcome(const ExportOutcome& outcome)
+{
+    if (!outcome.success) {
+        showNotice("Bounce failed. "
+                   + (outcome.error.isNotEmpty() ? outcome.error : juce::String("The bounce did not finish.")));
+        return;
+    }
+
+    juce::String message = "Bounce complete. Bounced " + juce::String(static_cast<int>(outcome.files.size()))
+                           + (outcome.files.size() == 1 ? " file." : " files.");
+    if (outcome.measured) {
+        message << " Integrated " << juce::String(outcome.metrics.integratedLufs, 1)
+                << " LUFS, true peak " << juce::String(outcome.metrics.truePeakDb, 1)
+                << " dBTP.";
+    }
+    showNotice(message);
 }
 
 void MainComponent::updatePaneButtonStates()
@@ -4755,7 +4987,7 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     if (lcdEditor != nullptr)
         commitLcdEdit(true);
 
-    if (lcdFieldBounds("menu").contains(pos)) {
+    if (lcdMenuHitBounds().contains(pos)) {
         showLcdMenu();
         return;
     }
@@ -4860,6 +5092,7 @@ void MainComponent::resized()
     auto bar = controlBarBounds.reduced(gap12, px(norma::core::space::s6));
 
     const auto barLayout = ControlBarModel::layout(bar.getWidth(), bar.getHeight(), controlBarConfig);
+    hiddenControlBarItems = barLayout.hidden;
     controlBarSlots.clear();
     controlBarSlots.reserve(barLayout.slots.size());
     for (const auto& slot : barLayout.slots) {
@@ -4916,6 +5149,7 @@ void MainComponent::resized()
     placeButton(listEditorsBtn, "listEditors");
     placeButton(agentPillBtn, "agentPresence");
     placeButton(snapshotBtn, "snapshots");
+    placeButton(moreControlsBtn, "more");
     applyControlBarSegments();
 
     lcdBounds = barLayout.lcdBounds.translated(bar.getX(), bar.getY());
@@ -4980,10 +5214,14 @@ void MainComponent::resized()
         auto insp = inspectorBounds.reduced(gap8, gap8);
         insp.removeFromTop(px(norma::core::font::lineHeight::size3xl + norma::core::space::s4));
 
+        const int minStripH = px(norma::core::space::s48 * 5.0f);
         const bool hasRegion = regionInspector != nullptr && regionInspector->hasClips();
 
-        if (hasRegion) {
-            regionInspector->setBounds(insp.removeFromTop(regionInspector->preferredHeight()));
+        // The Region card gives up height first, so both channel strips keep their minimum height.
+        const int regionH = juce::jmin(regionInspector != nullptr ? regionInspector->preferredHeight() : 0,
+                                       insp.getHeight() - gap8 * 2 - minStripH * 2);
+        if (hasRegion && regionH >= px(norma::core::space::s32)) {
+            regionInspector->setBounds(insp.removeFromTop(regionH));
             insp.removeFromTop(gap8);
             regionInspector->setVisible(true);
         } else if (regionInspector != nullptr) {
@@ -4991,9 +5229,8 @@ void MainComponent::resized()
             regionInspector->setVisible(false);
         }
 
-        // Keep both strips usable; when the pane is short the master strip steps
-        // aside so the track strip (and the Region card) never get clipped.
-        const int minStripH = px(norma::core::space::s48 * 5.0f);
+        // Keep both strips usable; when the pane is still short the master strip steps
+        // aside so the track strip never gets clipped.
         const bool showMaster = insp.getHeight() - gap8 >= minStripH * 2;
 
         if (showMaster) {
@@ -5027,19 +5264,22 @@ void MainComponent::resized()
         }
     }
 
-    // Collapsible Bottom Pane (Mixer / Piano Roll Editor)
-    if (mixerView != nullptr)
-        mixerView->setVisible(showBottomPane && activeBottomTab == BottomTab::mixer
-                              && mixerPopOutWindow == nullptr);
-    if (pianoRollView != nullptr)
-        pianoRollView->setVisible(showBottomPane && activeBottomTab == BottomTab::editor
-                                  && pianoRollPopOutWindow == nullptr);
+    // Collapsible Bottom Pane (Mixer / Piano Roll Editor), below the arrange with its splitter in a
+    // strip of its own. The dock gives up height first; it hides only when its minimum will not fit
+    // above the arrange's minimum height.
+    const int splitterH = px(kDockSplitterHeight);
+    const int dockMinH = px(kMinDockHeight);
+    dockMaxHeight = area.getHeight() - splitterH - px(kMinArrangeHeight);
+    const bool dockShown = showBottomPane && dockMaxHeight >= dockMinH;
 
-    if (showBottomPane) {
-        const int bottomH = px(norma::core::space::s48 * 8.75f);
+    if (dockShown) {
+        const int bottomH = juce::jlimit(dockMinH, dockMaxHeight, readBottomDockHeight(session.getEdit()));
         bottomPaneBounds = area.removeFromBottom(bottomH);
+        dockSplitterBounds = area.removeFromBottom(splitterH);
 
         auto bottomBar = bottomPaneBounds.withHeight(rowH).reduced(gap12, gap4);
+        bottomMixerTabBtn.setVisible(true);
+        bottomEditorTabBtn.setVisible(true);
         bottomMixerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s8)));
         bottomBar.removeFromLeft(gap4);
         bottomEditorTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s16)));
@@ -5051,14 +5291,33 @@ void MainComponent::resized()
             pianoRollView->setBounds(dockContent);
     } else {
         bottomPaneBounds = {};
+        dockSplitterBounds = {};
+        bottomMixerTabBtn.setVisible(false);
+        bottomEditorTabBtn.setVisible(false);
     }
 
+    if (dockSplitter != nullptr) {
+        dockSplitter->setBounds(dockSplitterBounds);
+        dockSplitter->setVisible(dockShown);
+    }
+    if (mixerView != nullptr)
+        mixerView->setVisible(dockShown && activeBottomTab == BottomTab::mixer
+                              && mixerPopOutWindow == nullptr);
+    if (pianoRollView != nullptr)
+        pianoRollView->setVisible(dockShown && activeBottomTab == BottomTab::editor
+                                  && pianoRollPopOutWindow == nullptr);
+
     // Right pane (Lists) sits between the workspace and the bottom pane edge.
+    // The right pane narrows before the arrange drops below its minimum width, and hides when too narrow.
     if (rightPane != nullptr && rightPane->isVisible()) {
-        const int paneW = juce::jlimit(RightPaneHost::State::kMinWidth,
-                                       RightPaneHost::State::kMaxWidth,
-                                       rightPane->getPaneWidth());
-        rightPane->setBounds(area.removeFromRight(paneW));
+        const int paneW = juce::jmin(juce::jlimit(RightPaneHost::State::kMinWidth,
+                                                  RightPaneHost::State::kMaxWidth,
+                                                  rightPane->getPaneWidth()),
+                                     area.getWidth() - px(kMinArrangeWidth));
+        if (paneW >= RightPaneHost::State::kMinWidth)
+            rightPane->setBounds(area.removeFromRight(paneW));
+        else
+            rightPane->setBounds({});
     } else if (rightPane != nullptr) {
         rightPane->setBounds({});
     }
@@ -5089,14 +5348,19 @@ void MainComponent::resized()
         settingsPreview->toFront(false);
     }
 
-    // Predictable Tab order: control bar, Inspector, arrange canvas, dock.
+    // Predictable Tab order, in reading order: control bar, Library, Inspector, arrange canvas, dock.
     int focusOrder = 1;
     for (auto* btn : std::initializer_list<juce::Component*> {
              &libraryBtn, &inspectorBtn, &editorBtn, &mixerBtn,
              &rewindBtn, &forwardBtn, &stopBtn, &playBtn, &recordBtn, &cycleBtn,
-             &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn,
-             &masterVolumeSlider, &listEditorsBtn, &agentPillBtn, &snapshotBtn })
+             &replaceBtn, &punchBtn, &lowLatencyBtn, &countInBtn, &clickBtn, &tunerBtn,
+             &masterVolumeSlider, &listEditorsBtn, &agentPillBtn, &snapshotBtn, &moreControlsBtn })
         btn->setExplicitFocusOrder(focusOrder++);
+
+    for (auto* c : std::initializer_list<juce::Component*> {
+             &librarySearch, &clearSearchBtn, &libraryCategoryBox, &libraryKeyTarget, &libraryPreviewBtn,
+             &scanVst3Btn })
+        c->setExplicitFocusOrder(focusOrder++);
 
     if (inspectorTrackStrip != nullptr)
         inspectorTrackStrip->setExplicitFocusOrder(40);
@@ -5104,6 +5368,10 @@ void MainComponent::resized()
         inspectorMasterStrip->setExplicitFocusOrder(41);
     if (arrangeView != nullptr)
         arrangeView->setExplicitFocusOrder(60);
+    if (dockSplitter != nullptr)
+        dockSplitter->setExplicitFocusOrder(70);
+    bottomMixerTabBtn.setExplicitFocusOrder(75);
+    bottomEditorTabBtn.setExplicitFocusOrder(76);
     if (mixerView != nullptr)
         mixerView->setExplicitFocusOrder(80);
     if (pianoRollView != nullptr)
@@ -5111,8 +5379,8 @@ void MainComponent::resized()
 
     if (commandPalette != nullptr)
     {
-        const int paletteW = juce::jmin(px(560.0f), getWidth() - px(norma::core::space::s32));
-        const int paletteH = juce::jmin(px(420.0f), getHeight() - px(norma::core::space::s48));
+        const int paletteW = juce::jmin(px(kCommandPaletteWidth), getWidth() - px(norma::core::space::s32));
+        const int paletteH = juce::jmin(px(kCommandPaletteHeight), getHeight() - px(norma::core::space::s48));
         commandPalette->setBounds((getWidth() - paletteW) / 2,
                                   juce::jmax(px(norma::core::space::s32), getHeight() / 7),
                                   paletteW, paletteH);
@@ -5132,7 +5400,7 @@ void MainComponent::paint(juce::Graphics& g)
         paintLibraryPane(g, libraryBounds);
     if (showInspector)
         paintInspectorPane(g, inspectorBounds);
-    if (showBottomPane)
+    if (showBottomPane && !bottomPaneBounds.isEmpty())
         paintBottomPane(g, bottomPaneBounds);
 }
 
@@ -5406,6 +5674,103 @@ float MainComponent::getFreezeProgressForDisplay() const noexcept
         return -1.0f;
 
     return freezeController->getProgress();
+}
+
+juce::Rectangle<int> MainComponent::lcdMenuHitBounds() const
+{
+    const auto field = lcdFieldBounds("menu");
+    if (field.isEmpty())
+        return {};
+
+    // A 24 px target centred on the chevron. Where it would reach the field to its left, the
+    // edge stops at the midpoint of the gap between them, and the zone runs further right.
+    const int target = px(norma::core::space::s24);
+    int leftEdge = field.getCentreX() - target / 2;
+    int neighbourRight = lcdBounds.getX();
+    for (const auto& other : lcdFields) {
+        if (other.id != "menu" && other.bounds.getRight() <= field.getX())
+            neighbourRight = juce::jmax(neighbourRight, other.bounds.getRight());
+    }
+    leftEdge = juce::jmax(leftEdge, (neighbourRight + field.getX()) / 2);
+    return { leftEdge, lcdBounds.getY(), target, lcdBounds.getHeight() };
+}
+
+void MainComponent::setBottomDockHeightForTest(int height)
+{
+    storeBottomDockHeight(height);
+}
+
+void MainComponent::storeBottomDockHeight(int height)
+{
+    // Only the minimum is enforced here. resized() fits the dock to the room it has, and the
+    // callers that move the splitter cap the height at dockMaxHeight.
+    writeBottomDockHeight(session.getEdit(), juce::jmax(px(kMinDockHeight), height));
+    resized();
+    repaint();
+}
+
+void MainComponent::moveDockSplitter(int dividerDeltaY)
+{
+    if (bottomPaneBounds.isEmpty())
+        return;
+    storeBottomDockHeight(juce::jmin(dockMaxHeight, bottomPaneBounds.getHeight() - dividerDeltaY));
+}
+
+juce::PopupMenu MainComponent::buildControlBarOverflowMenu() const
+{
+    juce::PopupMenu menu;
+    for (int i = 0; i < hiddenControlBarItems.size(); ++i) {
+        const auto& id = hiddenControlBarItems[i];
+        const auto* spec = ControlBarModel::findSpec(id);
+        // Master Volume and the Output Meter have no button to press, so their rows show without an action.
+        const bool hasAction = id != "masterVolume" && id != "outputMeter";
+        menu.addItem(i + 1, spec != nullptr ? spec->label : id, hasAction);
+    }
+    return menu;
+}
+
+void MainComponent::showControlBarOverflowMenu()
+{
+    const auto items = hiddenControlBarItems;
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    buildControlBarOverflowMenu().showMenuAsync(
+        juce::PopupMenu::Options().withTargetComponent(&moreControlsBtn),
+        [safeThis, items](int result) {
+            if (safeThis == nullptr || result < 1 || result > items.size())
+                return;
+            safeThis->runControlBarItem(items[result - 1]);
+        });
+}
+
+void MainComponent::runControlBarItem(const juce::String& id)
+{
+    // Pressing the control's own button runs the command it runs on the bar.
+    if (auto* button = controlBarButtonFor(id))
+        button->triggerClick();
+}
+
+juce::Button* MainComponent::controlBarButtonFor(const juce::String& id)
+{
+    if (id == "library") return &libraryBtn;
+    if (id == "inspector") return &inspectorBtn;
+    if (id == "editor") return &editorBtn;
+    if (id == "mixer") return &mixerBtn;
+    if (id == "rewind") return &rewindBtn;
+    if (id == "forward") return &forwardBtn;
+    if (id == "stop") return &stopBtn;
+    if (id == "play") return &playBtn;
+    if (id == "record") return &recordBtn;
+    if (id == "cycle") return &cycleBtn;
+    if (id == "replace") return &replaceBtn;
+    if (id == "punch") return &punchBtn;
+    if (id == "lowLatency") return &lowLatencyBtn;
+    if (id == "countIn") return &countInBtn;
+    if (id == "metronome") return &clickBtn;
+    if (id == "tuner") return &tunerBtn;
+    if (id == "listEditors") return &listEditorsBtn;
+    if (id == "agentPresence") return &agentPillBtn;
+    if (id == "snapshots") return &snapshotBtn;
+    return nullptr;
 }
 
 juce::Rectangle<int> MainComponent::lcdFieldBounds(const juce::String& id) const
@@ -6243,15 +6608,8 @@ void MainComponent::commitLcdEdit(bool apply)
 }
 
 void MainComponent::timerCallback(){
-    if (!headlessDialogMode && session.consumeAudioFallbackNotice()) {
-        juce::AlertWindow::showAsync(
-            juce::MessageBoxOptions()
-                .withIconType(juce::MessageBoxIconType::WarningIcon)
-                .withTitle("Audio device")
-                .withMessage("The saved audio device was unavailable. Kantus fell back to the system default.")
-                .withButton("OK", 1),
-            nullptr);
-    }
+    if (!headlessDialogMode && session.consumeAudioFallbackNotice())
+        showNotice("The saved audio device was unavailable. Kantus fell back to the system default.");
 
     // Autosave and the dirty title marker run once per second; the meters run at 30 Hz.
     const auto nowMs = juce::Time::currentTimeMillis();

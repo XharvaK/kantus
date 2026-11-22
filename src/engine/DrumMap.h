@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -28,6 +29,7 @@ enum class DrumPiece
     rim,
     shaker,
     tambourine,
+    snareRim,
     other
 };
 
@@ -54,6 +56,20 @@ struct RemapResult
 };
 
 /**
+    Piecewise linear velocity curve from generator velocity to kit velocity.
+
+    points are (input, output) pairs sorted by input. Inputs below the first point
+    and above the last one take the end values. The result is clamped to 1..127.
+    An empty curve is the identity.
+*/
+struct VelocityCurveProfile
+{
+    std::vector<std::pair<int, int>> points;
+
+    int map (int velocity) const;
+};
+
+/**
     A note layout for one drum instrument.
 
     The map is a plain ordered list, so noteFor() is deterministic when a kit maps
@@ -61,9 +77,12 @@ struct RemapResult
     entry for a role wins.
 
     Articulation level substitutions are fixed and documented:
-    snareGhost resolves through snare and hatPedal resolves through hatClosed, so a
-    kit without a dedicated ghost sample or a pedal hat still plays the note.
+    snareGhost and snareRim resolve through snare, and hatPedal resolves through
+    hatClosed, so a kit without a dedicated sample still plays the note.
     Every other missing role has no substitute and returns the fallback note.
+
+    Notes that a kit ships only as chokes, swishes or stick clicks are deliberately
+    left unbound, so they never play a role.
 */
 class DrumMap
 {
@@ -99,26 +118,59 @@ public:
     */
     RemapResult remap (const juce::MidiMessageSequence& source, const DrumMap& target) const;
 
+    /** Hi-hat pedal polarity. True means closed is the high value (Roland and VST). */
+    bool getCc4ClosedIsHigh() const noexcept { return cc4ClosedIsHigh; }
+    void setCc4ClosedIsHigh (bool closedIsHigh) noexcept { cc4ClosedIsHigh = closedIsHigh; }
+
+    /**
+        Controller value for a hi-hat openness from 0 (closed) to 1 (open).
+
+        Closed high gives round (110 - 100 * openness), clamped to 0..127. The
+        inverted polarity gives 127 minus that value.
+    */
+    int cc4Value (double openness) const;
+
+    /** Generator velocity to kit velocity for this map. */
+    const VelocityCurveProfile& velocityCurve() const noexcept { return velocityCurveProfile; }
+    void setVelocityCurve (VelocityCurveProfile curve) { velocityCurveProfile = std::move (curve); }
+
     /** General MIDI percussion, 35 and 36 kick through 82 shaker. */
     static DrumMap generalMidi();
 
     /**
-        AVL Drumkits SFZ kits.
+        AVL Drumkits SFZ kits (Black Pearl and Red Zeppelin share this layout).
 
-        Assumption: the AVL Drumkits SFZ kits ship the General MIDI note layout.
-        The table is written out explicitly so a kit that deviates is corrected in
-        one place rather than in the generator.
+        Built from the SFZ key and sample names on disk. Keys 35, 48, 50, 52 and 58
+        are chokes, swishes or stick clicks and are not bound. 56 cowbell is kept as
+        an unplayed role. The snare layers are 1-26, 27-52, 53-77, 78-102 and
+        103-127, and the velocity curve keeps ghosts in the softest layer.
     */
     static DrumMap avlDrumkits();
 
     /**
-        Roland TR-808 style electronic kit on a GM-like layout.
+        Roland TR-808 kit from TR808.sfz (Fischer samples).
 
-        Kick, snare, rim, clap, hats and toms sit on their GM numbers so a GM groove
-        plays without edits. The 808 has one cymbal, so it serves crash and ride, and
-        the map has no ride bell and no china.
+        Kick, rimshot, snare, clap, toms, hats and the single cymbal sit on their
+        note numbers. The cymbal serves crash and ride, and the map has no ride bell
+        and no china. Cowbell, congas and claves are kept as unplayed roles.
     */
     static DrumMap tr808();
+
+    /**
+        Salamander Drumkit, from ALL.sfz with no includes.
+
+        The kit has two toms (43 low, 45 high), so the high and mid tom both play 45.
+        Snare off samples (37, 39) are not bound because they are not rimshots.
+        The snare layers are ghost 1-29, mezzo piano 30-59, forte 60-100 and fortissimo
+        101-127, and the velocity curve keeps ghosts in the ghost layer.
+    */
+    static DrumMap salamanderDrumkit();
+
+    /**
+        Roland TD-11 note layout. Tom 1 is tomHigh, tom 2 tomMid and tom 3 tomLow.
+        Hat bow and edge, crash and ride pairs and the rim notes are all bound.
+    */
+    static DrumMap rolandTd11();
 
     /**
         MT Power Drum Kit 2.
@@ -128,9 +180,17 @@ public:
     */
     static DrumMap mtPowerDrumKit();
 
+    /** Map for a stable id: gm, avl, 808, salamander, td11 or mtpower. Unknown ids give gm. */
+    static DrumMap byId (const juce::String& id);
+
+    /** The ids byId() accepts. */
+    static juce::StringArray ids();
+
 private:
     juce::String name;
     std::vector<DrumMapEntry> entries;
+    bool cc4ClosedIsHigh = true;
+    VelocityCurveProfile velocityCurveProfile;
 };
 
 } // namespace kantus

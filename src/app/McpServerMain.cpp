@@ -171,9 +171,12 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.player", "Players",
-                                "Insert Drummer regions, change parameters, regenerate or convert to MIDI.",
-                                { "player.insertDrummer", "player.setParam", "player.regenerate",
-                                  "player.convertToMidi" }));
+                                "Insert Drummer, Bass and Keys regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI.",
+                                { "player.insert", "player.insertDrummer", "player.insertBass",
+                                  "player.insertKeys", "player.insertPerMarker", "player.setParam",
+                                  "player.setParams", "player.setFollow", "player.setRegionChords",
+                                  "player.regenerate", "player.convertToMidi", "player.inspectRegion",
+                                  "player.listStyles", "player.jam" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
                                 "Edit tempo and time signature points, and the chord track.",

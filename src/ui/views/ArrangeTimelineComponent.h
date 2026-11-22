@@ -107,6 +107,12 @@ public:
     juce::Point<int> getTrackNameCentreInHeaderForTest(int audioTrackIndex) const;
     /** Canvas bounds of one take lane row of a track, for headless probing. */
     juce::Rectangle<int> getTakeLaneBoundsForTest(int audioTrackIndex, int takeIndex) const;
+    /** Hit zone of a take folder header inside a folder rectangle, for the 24 px hit target check. */
+    juce::Rectangle<int> getTakeFolderHeaderHitBoundsForTest(juce::Rectangle<int> folderRect) const;
+    /** Hit zone of the take folder chooser pill inside a folder rectangle, for the 24 px hit target check. */
+    juce::Rectangle<int> getTakeFolderChooserHitBoundsForTest(juce::Rectangle<int> folderRect) const;
+    /** Hit zone of an automation badge in a lane rectangle, for the 24 px hit target check. */
+    juce::Rectangle<int> getAutomationBadgeHitBoundsForTest(juce::Rectangle<int> laneRect) const;
     /** Exact canvas bounds of a clip on a track, for headless probing. */
     juce::Rectangle<int> getClipBoundsInCanvas(const te::Clip& clip, int audioTrackIndex) const;
     juce::Rectangle<int> getEmptyCanvasBounds() const noexcept;
@@ -553,6 +559,11 @@ private:
     juce::Rectangle<int> getTakeFolderRect(const ProjectController::TakeFolderInfo& folder,
                                            juce::Rectangle<int> laneRect) const;
     juce::Rectangle<int> getTakeFolderHeaderRect(juce::Rectangle<int> folderRect) const;
+    /** Hit zone of a take folder header: the 24 px minimum, ending where the folder body starts. */
+    juce::Rectangle<int> getTakeFolderHeaderHitRect(juce::Rectangle<int> folderRect) const;
+    /** Hit zone of the chooser pill: its drawn width, spanning the full header hit height. */
+    juce::Rectangle<int> getTakeFolderChooserHitRect(juce::Rectangle<int> folderRect,
+                                                     const ProjectController::TakeFolderInfo& folder) const;
     juce::Rectangle<int> getTakeFolderDisclosureRect(juce::Rectangle<int> headerRect) const;
     juce::Rectangle<int> getTakeFolderChooserRect(juce::Rectangle<int> headerRect,
                                                   const ProjectController::TakeFolderInfo& folder) const;
@@ -641,8 +652,11 @@ private:
                                 te::AutomatableParameter& parameter,
                                 double beat,
                                 juce::Rectangle<int> laneRect) const;
+    int getAutomationModePillWidth() const;
     juce::Rectangle<int> getAutomationModePillBounds(juce::Rectangle<int> rowRect) const;
     juce::Rectangle<int> getAutomationScopePillBounds(juce::Rectangle<int> rowRect) const;
+    juce::Rectangle<int> getAutomationBadgeBounds(juce::Rectangle<int> laneRect) const;
+    juce::Rectangle<int> getAutomationBadgeHitBounds(juce::Rectangle<int> laneRect) const;
     juce::Rectangle<int> getTrackBadgeBounds(juce::Rectangle<int> rowRect) const;
     /** Tooltip for the automation pills, the track type badge and the header row under a point in the header host. */
     juce::String headerTooltipAt(juce::Point<int> pos);

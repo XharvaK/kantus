@@ -261,10 +261,11 @@ std::vector<PresetInfo> readPresets(const Chunk& phdr)
         if (name == "EOP")
             break;
 
+        // SF2 sfPresetHeader: wPreset (the program) is at byte 20, wBank at byte 22.
         PresetInfo info;
         info.name = name;
-        info.bank = readU16(record + 20);
-        info.program = readU16(record + 22);
+        info.program = readU16(record + 20);
+        info.bank = readU16(record + 22);
         info.index = static_cast<int>(i);
         presets.push_back(std::move(info));
     }
@@ -577,6 +578,36 @@ juce::StringArray readPresetNames(const juce::File& sf2File, juce::String* error
         *error = localError;
 
     return names;
+}
+
+std::vector<PresetInfo> readPresetInfo(const juce::File& sf2File, juce::String* error)
+{
+    juce::String localError;
+    std::vector<PresetInfo> presets;
+
+    if (! sf2File.existsAsFile()) {
+        localError = "Missing SoundFont: " + sf2File.getFullPathName();
+    } else if (sf2File.getSize() <= 0 || sf2File.getSize() > kMaxSf2FileBytes) {
+        localError = "SoundFont is empty or larger than the 512 MB limit";
+    } else {
+        juce::MemoryBlock block;
+        if (! sf2File.loadFileAsData(block)) {
+            localError = "Could not read SoundFont: " + sf2File.getFullPathName();
+        } else {
+            Sf2Chunks chunks;
+            chunks.file = std::move(block);
+            if (parseRiff(chunks.file, chunks, localError))
+                presets = readPresets(chunks.phdr);
+
+            if (localError.isEmpty() && presets.empty())
+                localError = "SoundFont has no presets";
+        }
+    }
+
+    if (error != nullptr)
+        *error = localError;
+
+    return presets;
 }
 
 bool loadPreset(const juce::File& sf2File,

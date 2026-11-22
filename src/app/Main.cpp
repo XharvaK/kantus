@@ -70,10 +70,21 @@
 #include "tests/UxAuditParityListSelfTests.h"
 #include "tests/UxAuditParityArrangeSelfTests.h"
 #include "tests/UxAuditParityMainSelfTests.h"
+#include "tests/UxAuditCraftLafSelfTests.h"
+#include "tests/UxAuditCraftArrangeSelfTests.h"
+#include "tests/UxAuditCraftMainSelfTests.h"
+#include "tests/UxAuditCraftStripsSelfTests.h"
 #include "ui/AppearanceSettings.h"
 #include "ui/WindowChrome.h"
 #include "ui/craft/CraftCheck.h"
 #include "tests/SoundFontSelfTests.h"
+#include "tests/InstrumentSoundSelfTests.h"
+#include "tests/BassGeneratorSelfTests.h"
+#include "tests/DrumGrooveEngineSelfTests.h"
+#include "tests/DrummerV2aSelfTests.h"
+#include "tests/GrooveLibrarySelfTests.h"
+#include "tests/KeysGeneratorSelfTests.h"
+#include "tests/PlayerCommandSelfTests.h"
 #include "ui/MainComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -722,6 +733,15 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     };
 
     kantus::AudioSession session(false);
+
+    // Suites that speak MCP leave a CommandService bound to this session in the MCP
+    // state map; drop it before the session dies, or the map's exit-time destructor
+    // unregisters background work from a destroyed session.
+    struct McpStateReset {
+        kantus::AudioSession& target;
+        ~McpStateReset() { kantus::resetMcpProtocolState(target); }
+    } mcpStateReset{ session };
+
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();
     auto& host = session.getPluginHostManager();
@@ -738,6 +758,28 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     if (args.contains("--self-test-phase6")) {
         kantus::tests::runPhase6SelfTests(session, check);
+        writeConsoleLine("---------------------------------------------------------------");
+        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
+                          + juce::String(failed) + " failed.");
+        return (failed == 0) ? 0 : 1;
+    }
+
+    if (args.contains("--self-test-instruments")) {
+        kantus::tests::runInstrumentSoundSelfTests(session, check);
+        writeConsoleLine("---------------------------------------------------------------");
+        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
+                          + juce::String(failed) + " failed.");
+        return (failed == 0) ? 0 : 1;
+    }
+
+    if (args.contains("--self-test-players")) {
+        kantus::tests::runGrooveLibrarySelfTests(check);
+        kantus::tests::runDrummerSelfTests(check);
+        kantus::tests::runDrummerV2aSelfTests(check);
+        kantus::tests::runDrumGrooveEngineSelfTests(check);
+        kantus::tests::runBassGeneratorSelfTests(check);
+        kantus::tests::runKeysGeneratorSelfTests(check);
+        kantus::tests::runPlayerCommandSelfTests(session, check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
                           + juce::String(failed) + " failed.");
@@ -933,6 +975,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 6c. Native SoundFont 2 loader
     kantus::tests::runSoundFontSelfTests(session, tempDir.getChildFile("SoundFont"), check);
+    kantus::tests::runInstrumentSoundSelfTests(session, check);
 
     tempDir.deleteRecursively();
 
@@ -976,6 +1019,14 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 15. M3 Drummer generator and drum map suite
     kantus::tests::runDrummerSelfTests(check);
+
+    // 15b. Session Players: groove library, Drummer v2a, human groove engine, Bass, Keys
+    kantus::tests::runGrooveLibrarySelfTests(check);
+    kantus::tests::runDrummerV2aSelfTests(check);
+    kantus::tests::runDrumGrooveEngineSelfTests(check);
+    kantus::tests::runBassGeneratorSelfTests(check);
+    kantus::tests::runKeysGeneratorSelfTests(check);
+    kantus::tests::runPlayerCommandSelfTests(session, check);
 
     // 16. Kantus Essentials: pack list, detection, page and installer dry run
     kantus::tests::runEssentialsSelfTests(check);
@@ -1039,6 +1090,10 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     kantus::tests::runUxAuditParityListSelfTests(session, check);
     kantus::tests::runUxAuditParityArrangeSelfTests(session, check);
     kantus::tests::runUxAuditParityMainSelfTests(session, check);
+    kantus::tests::runUxAuditCraftLafSelfTests(session, check);
+    kantus::tests::runUxAuditCraftArrangeSelfTests(session, check);
+    kantus::tests::runUxAuditCraftMainSelfTests(session, check);
+    kantus::tests::runUxAuditCraftStripsSelfTests(session, check);
 
     // 31. Code audit: atomic batch.apply
     kantus::tests::runAuditBatchSelfTests(session, check);
@@ -1093,6 +1148,8 @@ public:
                || args.contains("--self-test")
                || args.contains("--self-test-phase5")
                || args.contains("--self-test-phase6")
+               || args.contains("--self-test-instruments")
+               || args.contains("--self-test-players")
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--evaluate")
@@ -1157,7 +1214,8 @@ public:
         }
 
         if (args.contains("--self-test") || args.contains("--self-test-phase5")
-            || args.contains("--self-test-phase6")) {
+            || args.contains("--self-test-phase6") || args.contains("--self-test-instruments")
+            || args.contains("--self-test-players")) {
             const int code = runHeadlessSelfTest(args);
             setApplicationReturnValue(code);
             quit();
@@ -1328,6 +1386,12 @@ public:
 
         loopbackServer.reset();
         mainWindow.reset();
+
+        // Agents served over loopback leave a CommandService bound to this session in
+        // the MCP state map; drop it while the session is still alive.
+        if (session != nullptr)
+            kantus::resetMcpProtocolState(*session);
+
         session.reset();
     }
 

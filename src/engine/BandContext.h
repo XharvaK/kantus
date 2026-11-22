@@ -1,0 +1,312 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <vector>
+
+namespace kantus {
+
+/**
+    The shared band brain for Session Players (Drummer, Bass, Keys).
+
+    BandContext is a plain value: everything a player needs to know about the
+    song around one region, already resolved from the Edit by
+    BandContextBuilder on the message thread. Generators read it and never
+    touch the Edit, so they stay pure, deterministic and testable without a
+    session.
+
+    All beats here are region relative: beat 0 is the region start. Absolute
+    song position only enters through regionStartBar, which keys the shared
+    pocket so two regions at the same song bar breathe the same way.
+*/
+
+//==============================================================================
+/** Deterministic coordinate hashing shared by every player.
+
+    Draws are keyed by musical coordinates (seed stream, bar, step, tag), never
+    by how many events were generated before, so changing fills or ghosts in
+    one bar never moves a note in another bar.
+*/
+namespace players {
+
+std::uint32_t mix32 (std::uint32_t value) noexcept;
+std::uint32_t hash (std::uint32_t seed, std::uint32_t a, std::uint32_t b = 0, std::uint32_t c = 0) noexcept;
+
+/** Uniform in [0, 1). */
+double unit (std::uint32_t seed, std::uint32_t a, std::uint32_t b = 0, std::uint32_t c = 0) noexcept;
+
+/** Approximately standard normal (sum of four uniforms, scaled), clamped to +/-3. */
+double normal (std::uint32_t seed, std::uint32_t a, std::uint32_t b = 0, std::uint32_t c = 0) noexcept;
+
+/** Independent sub-seed for one facet of a player (pattern, pitch, timing...). */
+std::uint32_t stream (std::uint32_t seed, std::uint32_t facet) noexcept;
+
+/** Stable tag from a short text, for readable call sites: tag ("ghost"). */
+std::uint32_t tag (const char* text) noexcept;
+
+/** Index of a 16th step from a region beat, rounding to the nearest step. */
+int stepIndex (double beat, int stepsPerBeat = 4) noexcept;
+
+/** Milliseconds to beats at a tempo. */
+inline double msToBeats (double ms, double bpm) noexcept { return ms * bpm / 60000.0; }
+
+/** Beats to milliseconds at a tempo. */
+inline double beatsToMs (double beats, double bpm) noexcept { return beats * 60000.0 / bpm; }
+
+} // namespace players
+
+//==============================================================================
+/** One output event from a melodic Session Player (Bass, Keys).
+
+    Kinds:
+    note        pitch, velocity, startBeats, lengthBeats.
+    controller  controller number in pitch, value 0..127 in value, at startBeats.
+    pitchBend   14 bit value 0..16383 in value (8192 is centre), at startBeats.
+    keyswitch   a short note used only by articulation keyswitched instruments.
+
+    articulation is a short readable tag ("root", "ghost", "slideIn",
+    "approach", "fill", "push", "pedal") used by inspectRegion digests and tests.
+*/
+struct PlayerEvent
+{
+    /** note: pitch, startBeats, lengthBeats, velocity.
+        controller: pitch is the controller number (64 sustain, 4 foot), value is 0..127.
+        pitchBend: value is 0..16383 with 8192 at centre (bend range plus or minus 2 semitones).
+        keyswitch: a short note that only selects an articulation on the instrument. */
+    enum class Kind { note, controller, pitchBend, keyswitch };
+
+    Kind kind = Kind::note;
+    int pitch = 36;
+    double startBeats = 0.0;
+    double lengthBeats = 0.25;
+    int velocity = 100;
+    int value = 0;
+    int channel = 1;
+    juce::String articulation;
+
+    bool isNote() const noexcept { return kind == Kind::note; }
+    double endBeats() const noexcept { return startBeats + lengthBeats; }
+};
+
+/** Canonical text, one line per event, for hashing and traces:
+    kind|pitch|startMicroBeats|lengthMicroBeats|velocity|value|channel|articulation */
+juce::String playerEventsToCanonicalText (const std::vector<PlayerEvent>& events);
+
+/** FNV-1a 64 bit over the canonical text, 16 lowercase hex characters. */
+juce::String playerEventsHash (const std::vector<PlayerEvent>& events);
+
+//==============================================================================
+enum class SectionRole
+{
+    generic,
+    intro,
+    verse,
+    preChorus,
+    chorus,
+    postChorus,
+    bridge,
+    solo,
+    breakdown,
+    outro
+};
+
+/** One chord over a span of the region. Pitch classes are 0..11, C is 0. */
+struct ChordSpan
+{
+    double startBeat = 0.0;
+    double endBeat = 4.0;
+    juce::String symbol = "C";
+    int rootPc = 0;
+    int bassPc = -1;                       // slash bass (D/F# gives 6), -1 when none
+    std::vector<int> intervals { 0, 4, 7 }; // semitones above the root, sorted, 0 first
+    bool synthesized = false;              // tonic fallback, not from the Chord track
+
+    /** The note a bass player anchors on: the slash bass when present, else the root. */
+    int anchorPc() const noexcept { return bassPc >= 0 ? bassPc : rootPc; }
+
+    bool hasInterval (int semitones) const noexcept;
+
+    /** 3 (minor) or 4 (major) when the chord has a third, else -1 (sus, power). */
+    int third() const noexcept;
+
+    /** 7 normally, 6 diminished, 8 augmented. */
+    int fifth() const noexcept;
+
+    /** 10, 11 or 9 (diminished seventh) when present, else -1. */
+    int seventh() const noexcept;
+
+    bool isMinor() const noexcept { return third() == 3; }
+    double lengthBeats() const noexcept { return endBeat - startBeat; }
+
+    /** Every chord tone as a pitch class, root first. */
+    std::vector<int> pitchClasses() const;
+};
+
+/** One arrangement section from the marker track. */
+struct SectionSpan
+{
+    juce::String name;
+    SectionRole role = SectionRole::generic;
+    double startBeat = 0.0;
+    double endBeat = 16.0;
+    double energy = 0.5;    // 0..1 baseline energy for the section
+};
+
+/** One hit of the followed track (usually the Drummer), as played. */
+struct RhythmOnset
+{
+    double beat = 0.0;        // as played, region relative
+    double gridBeat = 0.0;    // nearest straight 16th
+    double offsetMs = 0.0;    // (beat - gridBeat) in milliseconds
+    float kick = 0.0f;        // 0..1 piece weights
+    float snare = 0.0f;
+    float hat = 0.0f;
+    float cymbal = 0.0f;
+    int velocity = 100;
+};
+
+/** Tempo, meter and the band's shared pocket. */
+struct PocketFrame
+{
+    double bpm = 120.0;
+    int beatsPerBar = 4;
+    double beatUnit = 1.0;            // quarter notes per beat: 1 for x/4, 0.5 for x/8
+    double swing = 0.0;               // 0..1, 1 is a full triplet feel
+    bool swingSixteenths = false;     // swing the 16ths instead of the 8ths
+    double feel = 0.0;                // -1 laid back .. +1 pushing
+    double humanize = 0.5;            // 0..1, 0.5 is "as a good player plays"
+    std::uint32_t bandSeed = 1;       // one seed for the whole band's pocket
+};
+
+//==============================================================================
+struct BandContext
+{
+    double regionLengthBeats = 16.0;
+    int regionStartBar = 0;           // absolute song bar of region beat 0
+
+    int keyRootPc = 0;
+    bool keyIsMinor = false;
+
+    PocketFrame pocket;
+    std::vector<ChordSpan> chords;     // sorted, gap free over [0, regionLengthBeats) after normalise()
+
+    /** The chord heard right after the region ends, so fills, walks and pushes lead into it.
+        The builder takes it from the Chord track; when nothing follows (no Chord track, region
+        chords, a jam loop) normalise() assumes the region repeats and uses its first chord,
+        marked synthesized. startBeat is regionLengthBeats. */
+    ChordSpan nextChord;
+    bool hasNextChord = false;
+
+    std::vector<SectionSpan> sections; // sorted, may be empty
+    std::vector<RhythmOnset> followRhythm; // sorted by beat, may be empty
+
+    bool hasFollowTrack = false;
+    bool audioFollowUnavailable = false;   // following an audio track before audio analysis exists
+    bool previousRegionEndedWithFill = false;
+    bool regionEndsAtSectionChange = false;
+
+    // Band membership, so players leave room for each other.
+    bool bandHasBass = false;
+    bool bandHasKeys = false;
+    bool bandHasDrums = false;
+
+    //==========================================================================
+    // Meter helpers
+
+    double beatsPerBar() const noexcept { return static_cast<double> (juce::jmax (1, pocket.beatsPerBar)); }
+    int numBars() const noexcept;
+    int barOf (double beat) const noexcept;
+    double barStart (int bar) const noexcept { return bar * beatsPerBar(); }
+
+    //==========================================================================
+    // Harmony
+
+    /** Sorts, clips to the region, fills gaps with the key tonic, merges nothing. */
+    void normalise();
+
+    /** Chord sounding at a region beat. Never fails: falls back to the key tonic. */
+    const ChordSpan& chordAt (double beat) const noexcept;
+
+    /** The first chord that starts after the chord sounding at beat, or nullptr. */
+    const ChordSpan* chordAfter (double beat) const noexcept;
+
+    /** The chord a note at beat should be heard against when it anticipates the
+        next change: if a chord change falls inside (beat, beat + lookaheadBeats],
+        the next chord, else the current one. */
+    const ChordSpan& chordForAnticipation (double beat, double lookaheadBeats) const noexcept;
+
+    /** Region beats where a new chord starts, excluding beat 0. */
+    std::vector<double> chordChangeBeats() const;
+
+    bool chordChangesAt (double beat, double toleranceBeats = 1.0e-3) const noexcept;
+
+    /** Tonic triad of the key, used for empty Chord tracks. */
+    ChordSpan tonicChord (double start, double end) const;
+
+    //==========================================================================
+    // Arrangement
+
+    const SectionSpan* sectionAt (double beat) const noexcept;
+
+    /** Section energy at a beat (0.5 without markers), lifted over the last bar
+        before a section change so the band builds into it. */
+    double energyAt (double beat) const noexcept;
+
+    /** True for the last bar before a different section starts, inside the region
+        or at its end when regionEndsAtSectionChange is set. */
+    bool isTransitionBar (int bar) const noexcept;
+
+    /** True when bar begins a new section (or is bar 0 after a fill upstream). */
+    bool isSectionStartBar (int bar) const noexcept;
+
+    static SectionRole roleForName (const juce::String& markerName) noexcept;
+    static double defaultEnergy (SectionRole role) noexcept;
+    static juce::String roleId (SectionRole role);
+
+    //==========================================================================
+    // Pocket and timing, shared so the whole band swings and breathes together
+
+    /** Piecewise linear swing warp of a straight grid position. With 8th swing the
+        first half of each beat stretches and the second half shrinks, so an off 8th
+        moves by swing / 6 beats (a full triplet at swing 1) and 16ths move in
+        proportion. Downbeats never move. */
+    double swungBeat (double straightBeat) const noexcept;
+
+    /** Shared correlated drift in milliseconds at a bar and beat: a first order
+        autoregressive process (phi 0.54, the lag one correlation measured on
+        human hi-hats) stepped on 16ths, seeded by bandSeed and the absolute bar,
+        with RMS 2 + 6 * humanize ms. Same inputs always give the same value. */
+    double sharedDriftMs (int bar, double beatInBar) const noexcept;
+
+    /** Where the band's pocket sits at a beat, in milliseconds. With a followed
+        drum track this is the drummer's own local timing (kernel weighted mean of
+        nearby hit offsets, kicks and snares weighted most); without one it is
+        sharedDriftMs. */
+    double pocketOffsetMs (double beat) const noexcept;
+
+    /** Systematic Feel offset in milliseconds: feel * min (12, 5 percent of a beat),
+        negative feel is late (laid back), positive is early (pushing). */
+    double feelOffsetMs() const noexcept;
+
+    /** Final performed beat: swing, then pocket, feel and extra milliseconds. */
+    double performedBeat (double straightBeat, double extraMs, bool usePocket = true) const noexcept;
+
+    //==========================================================================
+    // Follow track
+
+    /** Followed onset nearest gridBeat within toleranceBeats, or nullptr. */
+    const RhythmOnset* onsetNear (double gridBeat, double toleranceBeats = 0.07) const noexcept;
+
+    /** Kick weight (0..1) at a straight grid beat, 0 without a follow track. */
+    float kickAt (double gridBeat, double toleranceBeats = 0.07) const noexcept;
+    float snareAt (double gridBeat, double toleranceBeats = 0.07) const noexcept;
+
+    /** Every followed kick inside [startBeat, endBeat). */
+    std::vector<RhythmOnset> kicksIn (double startBeat, double endBeat) const;
+
+    /** Summary for state readback and receipts. */
+    juce::var toVar() const;
+};
+
+} // namespace kantus

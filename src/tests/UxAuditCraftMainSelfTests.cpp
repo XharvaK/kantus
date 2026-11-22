@@ -1,0 +1,176 @@
+#include "tests/UxAuditCraftMainSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/ExportController.h"
+#include "ui/ControlBarModel.h"
+#include "ui/MainComponent.h"
+#include "ui/tokens/norma_core.hpp"
+
+#include <set>
+
+namespace kantus::tests {
+namespace {
+
+int targetSize()
+{
+    return static_cast<int>(norma::core::space::s24);
+}
+
+int arrangeMinHeight()
+{
+    return static_cast<int>(norma::core::space::s48 * 4.0f + norma::core::space::s8);
+}
+
+int defaultDockHeight()
+{
+    return static_cast<int>(norma::core::space::s48 * 8.75f);
+}
+
+} // namespace
+
+int runUxAuditCraftMainSelfTests(AudioSession& session,
+                                 const std::function<void(const juce::String&, bool)>& report)
+{
+    int failures = 0;
+    auto check = [&report, &failures](const juce::String& name, bool ok) {
+        report("UX audit craft main: " + name, ok);
+        if (!ok)
+            ++failures;
+    };
+
+    // 1. The arrange keeps its minimum height with the mixer docked at 1024x680.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1024, 680);
+        view.toggleMixerPane();
+        check("arrange keeps minimum height at 1024x680 with the mixer docked",
+              view.getArrangeBoundsForTest().getHeight() >= arrangeMinHeight()
+                  && !view.getBottomDockBoundsForTest().isEmpty());
+    }
+
+    // 2. The dock is 420 px at large sizes, and its splitter hit zone is at least 24 px tall.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setBottomDockHeightForTest(defaultDockHeight());
+        view.setSize(1920, 1080);
+        view.toggleMixerPane();
+        check("bottom dock keeps its 420 px height at 1920x1080",
+              view.getBottomDockBoundsForTest().getHeight() == defaultDockHeight());
+        check("dock splitter hit zone is at least 24 px tall",
+              view.getDockSplitterBoundsForTest().getHeight() >= targetSize());
+        view.setBottomDockHeightForTest(defaultDockHeight());
+    }
+
+    // 3. Dragging the divider changes the dock height, and the height survives a new window.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1024, 680);
+        view.toggleMixerPane();
+        view.setBottomDockHeightForTest(defaultDockHeight());
+        const int startHeight = view.getBottomDockBoundsForTest().getHeight();
+        view.moveDockSplitterForTest(80);
+        const int shrunk = view.getBottomDockBoundsForTest().getHeight();
+        view.moveDockSplitterForTest(-40);
+        const int grown = view.getBottomDockBoundsForTest().getHeight();
+        check("dragging the divider down shrinks the dock and up grows it",
+              shrunk == startHeight - 80 && grown == startHeight - 40);
+
+        MainComponent reopened(session);
+        reopened.setHeadlessDialogMode(true);
+        reopened.setSize(1024, 680);
+        reopened.toggleMixerPane();
+        check("dock height survives a new window on the same project",
+              reopened.getBottomDockBoundsForTest().getHeight() == grown);
+        view.setBottomDockHeightForTest(defaultDockHeight());
+    }
+
+    // 4. With every control bar item on, the More menu lists exactly the hidden items at 1024 wide.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setControlBarConfig(ControlBarModel::Config::allEnabled());
+        view.setSize(1024, 680);
+        const auto hidden = view.getHiddenControlBarItemsForTest();
+        bool hiddenHaveNoBounds = !hidden.isEmpty();
+        for (const auto& id : hidden)
+            hiddenHaveNoBounds = hiddenHaveNoBounds && view.getControlBarItemBounds(id).isEmpty();
+        check("control bar hides items with every item on at 1024 wide",
+              !hidden.isEmpty() && hiddenHaveNoBounds);
+        check("More menu lists exactly the hidden items at 1024 wide",
+              view.buildOverflowMenuForTest().getNumItems() == hidden.size());
+        check("More button shows when items are hidden",
+              !view.getControlBarItemBounds("more").isEmpty());
+        view.setSize(1920, 1080);
+        check("More menu is empty at 1920 wide",
+              view.getHiddenControlBarItemsForTest().isEmpty()
+                  && view.buildOverflowMenuForTest().getNumItems() == 0
+                  && view.getControlBarItemBounds("more").isEmpty());
+        view.setControlBarConfig(ControlBarModel::Config::defaults());
+    }
+
+    // 5. The LCD menu hit zone is at least 24 px in both directions.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1024, 680);
+        const auto hit = view.getLcdMenuHitBoundsForTest();
+        check("LCD menu hit zone is at least 24 px",
+              hit.getWidth() >= targetSize() && hit.getHeight() >= targetSize());
+    }
+
+    // 6. Walking focus from the first control reaches the Library search and the bottom tabs.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1024, 680);
+        view.toggleLibraryPane();
+        view.toggleMixerPane();
+        juce::KeyboardFocusTraverser traverser;
+        auto* start = view.getFocusTargetForTest("library");
+        std::set<juce::Component*> reached;
+        auto* current = start;
+        for (int step = 0; step < 300 && current != nullptr; ++step) {
+            current = traverser.getNextComponent(current);
+            if (current == start || current == nullptr)
+                break;
+            reached.insert(current);
+        }
+        check("keyboard focus reaches the Library search",
+              reached.count(view.getFocusTargetForTest("librarySearch")) == 1);
+        check("keyboard focus reaches the bottom Mixer tab",
+              reached.count(view.getFocusTargetForTest("bottomMixerTab")) == 1);
+        check("keyboard focus reaches the bottom Piano Roll tab",
+              reached.count(view.getFocusTargetForTest("bottomPianoRollTab")) == 1);
+        check("keyboard focus reaches the tuner and More controls",
+              reached.count(view.getFocusTargetForTest("tuner")) == 1
+                  && reached.count(view.getFocusTargetForTest("more")) == 1);
+    }
+
+    // 7. A finished bounce goes to the notice strip, and a failed one names its reason there.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1024, 680);
+
+        ExportOutcome success;
+        success.success = true;
+        success.files = { juce::File("/tmp/Kantus-Bounce.wav"), juce::File("/tmp/Kantus-Bounce-2.wav") };
+        view.announceBounceOutcome(success);
+        check("Bounce complete goes to the notice strip",
+              view.getLastNoticeForTest() == "Bounce complete. Bounced 2 files.");
+
+        ExportOutcome failure;
+        failure.success = false;
+        failure.error = "The disk is full.";
+        view.announceBounceOutcome(failure);
+        check("Bounce failed goes to the notice strip with the reason",
+              view.getLastNoticeForTest() == "Bounce failed. The disk is full.");
+    }
+
+    return failures;
+}
+
+} // namespace kantus::tests

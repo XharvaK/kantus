@@ -1,0 +1,150 @@
+#include "tests/UxAuditCraftArrangeSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/AutomationController.h"
+#include "engine/ProjectController.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/TextFit.h"
+#include "ui/tokens/norma_core.hpp"
+#include "ui/views/ArrangeTimelineComponent.h"
+
+#include <cmath>
+#include <memory>
+
+namespace kantus::tests {
+namespace {
+
+namespace te = tracktion;
+
+class ArrangeCraftFixture {
+public:
+    explicit ArrangeCraftFixture(te::Engine& engine)
+        : edit(te::Edit::createSingleTrackEdit(engine)),
+          controller(engine, *edit)
+    {
+        edit->getUndoManager().clearUndoHistory();
+    }
+
+    te::Edit& get() { return *edit; }
+    ProjectController& getController() { return controller; }
+
+private:
+    std::unique_ptr<te::Edit> edit;
+    ProjectController controller;
+};
+
+bool atLeast(juce::Rectangle<int> rect, int minimum) noexcept
+{
+    return rect.getWidth() >= minimum && rect.getHeight() >= minimum;
+}
+
+} // namespace
+
+int runUxAuditCraftArrangeSelfTests(AudioSession& session,
+                                    const std::function<void(const juce::String&, bool)>& report)
+{
+    int failures = 0;
+    auto record = [&](const juce::String& name, bool ok) {
+        report(name, ok);
+        if (!ok)
+            ++failures;
+    };
+
+    const int minHit = norma::core::space::s24;
+
+    // 1. Hit zones for the take header, the chooser pill and the automation badge reach 24 px.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+
+        const juce::Rectangle<int> folderRect(0, 0, 300, 40);
+        const auto takeHeader = view.getTakeFolderHeaderHitBoundsForTest(folderRect);
+        const auto chooser = view.getTakeFolderChooserHitBoundsForTest(folderRect);
+        const auto badge = view.getAutomationBadgeHitBoundsForTest(juce::Rectangle<int>(0, 0, 400, 60));
+
+        record("UX audit craft arrange: take header hit zone is at least 24 px", atLeast(takeHeader, minHit));
+        record("UX audit craft arrange: chooser pill hit zone is at least 24 px", atLeast(chooser, minHit));
+        record("UX audit craft arrange: automation badge hit zone is at least 24 px", atLeast(badge, minHit));
+        record("UX audit craft arrange: take header hit zone stays inside its folder",
+               takeHeader.getY() == folderRect.getY() && takeHeader.getBottom() <= folderRect.getBottom());
+    }
+
+    // 2. Ruler strips are at least 20 px tall, the smallest Norma token that clears the hit rule.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+
+        const bool stripsTall = view.getCycleStripBounds().getHeight() >= norma::core::space::s20
+                                && view.getPunchStripBounds().getHeight() >= norma::core::space::s20;
+        record("UX audit craft arrange: ruler strips are at least 20 px tall", stripsTall);
+    }
+
+    // 3. A long track name is cut in the middle, so both its start and its end stay readable.
+    {
+        NormaLookAndFeel laf;
+        const auto font = laf.makeFont(norma::core::text::strong);
+        const juce::String name = "Lead Vocal Take Three Final Mix";
+        const float maxWidth = 90.0f;
+
+        const auto cut = text_fit::middleEllipsis(name, font, maxWidth);
+        const bool middleCut = text_fit::isCut(name, font, maxWidth)
+                               && cut.contains(text_fit::ellipsis())
+                               && cut.startsWith("Lead")
+                               && cut.endsWith("Mix")
+                               && text_fit::widthOf(font, cut) <= maxWidth;
+        record("UX audit craft arrange: long track name is cut in the middle", middleCut);
+
+        const bool endCutDiffers = ! text_fit::endEllipsis(name, font, maxWidth).endsWith("Mix");
+        record("UX audit craft arrange: end cut would lose the name ending", endCutDiffers);
+    }
+
+    // 4. The automation mode pill shows "Touch" in full at the default header width.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(edit, fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+
+        auto* track = fixture.getController().addAudioTrack("UX audit craft arrange pill");
+        const bool set = track != nullptr;
+        if (set) {
+            AutomationController automation(edit);
+            automation.setTrackMode(*track, AutomationController::Mode::touch);
+        }
+
+        const bool fullLabel = set && view.getAutomationModePillTextForTest(*track) == "Touch";
+        record("UX audit craft arrange: mode pill shows Touch in full at the default header width", fullLabel);
+    }
+
+    // 5. Zoom in, then zoom out with the same keys, returns to the original zoom within 1e-6.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+
+        const double original = view.getPixelsPerBeat();
+        view.keyPressed(juce::KeyPress(juce::KeyPress::rightKey, juce::ModifierKeys::commandModifier, 0));
+        const double zoomedIn = view.getPixelsPerBeat();
+        view.keyPressed(juce::KeyPress(juce::KeyPress::leftKey, juce::ModifierKeys::commandModifier, 0));
+        const double restored = view.getPixelsPerBeat();
+
+        const bool changed = std::abs(zoomedIn - original) > 1.0e-6;
+        record("UX audit craft arrange: zoom in changes the zoom", changed);
+        record("UX audit craft arrange: zoom out after zoom in restores the original zoom",
+               changed && std::abs(restored - original) < 1.0e-6);
+    }
+
+    return failures;
+}
+
+} // namespace kantus::tests

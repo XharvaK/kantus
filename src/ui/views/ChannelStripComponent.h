@@ -83,6 +83,17 @@ public:
     void insertQuickAddFxForTest(const juce::String& query) { insertQuickAddFx(query); }
     juce::Rectangle<int> getMeterWellBoundsForTest() const noexcept { return layout.stereoMeterRect; }
     juce::Rectangle<int> getAutomationPillBoundsForTest() const noexcept { return layout.automationPillRect; }
+    juce::Rectangle<int> getNameBoundsForTest() const { return getNameEditorBounds(); }
+    juce::Rectangle<int> getSendRingHitBoundsForTest() const noexcept { return layout.sendRingHitRect; }
+    juce::Rectangle<int> getFxPowerHitBoundsForTest(int slotIdx) const;
+    juce::Rectangle<int> getFxChevronHitBoundsForTest(int slotIdx) const;
+    /** The strip name as it is drawn, middle-cut to fit the name area. */
+    juce::String getStripTitleDrawnForTest() const;
+    /** True when the strip name (or an FX slot) can take keyboard focus and is shown. */
+    bool isNameKeyboardStopForTest() const;
+    bool isFxSlotKeyboardStopForTest(int slotIdx) const;
+    /** Meter band for a level in dB: 0 safe green, 1 warn amber, 2 clip red. */
+    static int meterBandForTest(float db) noexcept;
     juce::String getAutomationModeLabelForTests() const { return automationModeLabel(); }
     juce::PopupMenu buildFxListMenuForTests();
     juce::PopupMenu buildFxContextMenuForTests(te::Plugin& plugin);
@@ -160,6 +171,7 @@ private:
         juce::Rectangle<int> addFxRect;
         juce::Rectangle<int> sendRect;
         juce::Rectangle<int> sendRingRect;
+        juce::Rectangle<int> sendRingHitRect;
         juce::Rectangle<int> sendPrePostRect;
         juce::Rectangle<int> outputRect;
         juce::Rectangle<int> rimsRect;
@@ -181,6 +193,7 @@ private:
     };
 
     class SemanticToggleButton;
+    class FocusStop;
 
     StripLayout computeLayout(juce::Rectangle<int> area) const;
     HoverZone hitTestZone(juce::Point<int> pos) const noexcept;
@@ -207,6 +220,9 @@ private:
     bool isAuxSendPreFader(const te::AuxSendPlugin& send) const noexcept;
     bool hasSafetyLimiter() const;
     juce::String getFxSlotTooltip(int slotIdx) const;
+    juce::String getStripTitle() const;
+    bool isStripTitleCut() const;
+    void activateFxSlotFromKeyboard(int slotIdx);
     juce::String getAuxBusLabel(int busIndex) const;
     juce::String automationModeLabel() const;
     juce::PopupMenu buildAddFxMenu(const juce::Array<juce::PluginDescription>& vstFx);
@@ -282,6 +298,8 @@ private:
 
     std::unique_ptr<juce::FileChooser> sfzFileChooser;
     std::unique_ptr<juce::TextEditor> renameEditor;
+    std::unique_ptr<FocusStop> nameFocusStop;
+    std::array<std::unique_ptr<FocusStop>, kMaxVisibleFxSlots> fxFocusStops;
     bool dialogsSuppressed = false;
     int suppressedSearchFxCount = 0;
 

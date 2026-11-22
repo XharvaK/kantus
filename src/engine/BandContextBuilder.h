@@ -1,0 +1,63 @@
+#pragma once
+
+#include "engine/BandContext.h"
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/**
+    Resolves a BandContext for one Session Player region from the Edit, on the
+    message thread. This is the only place where the band brain reads Tracktion:
+    tempo and meter, the Chord track or region chords, the key, arrangement
+    markers, the followed track's hits, and the song level band settings stored
+    in a KANTUS_BAND_BRAIN child of the Edit state.
+*/
+class BandContextBuilder final
+{
+public:
+    struct Options
+    {
+        juce::String playerType;            // drummer, bass, keys
+        bool followChords = true;
+        juce::String chordSource = "global"; // global or region
+        juce::ValueTree regionChords;       // REGION_CHORDS node, chord starts relative to the region
+        te::EditItemID followTrackId;       // invalid id means no follow track
+        double swing = 0.0;
+        bool swingSixteenths = false;
+        bool swingLock = false;             // true keeps this region's own swing even when following
+        double feel = 0.0;
+        double humanize = 0.5;
+        const te::MidiClip* self = nullptr; // excluded from follow and band scans
+    };
+
+    BandContextBuilder() = delete;
+
+    static BandContext build (const te::Edit& edit, double regionStartBeat, double regionLengthBeats,
+                              const Options& options);
+
+    /** Hits of every MIDI clip on a track inside [startBeat, endBeat), region relative,
+        classified by drum piece when the clip is a Drummer region or the notes look
+        like drums, else by register. Offsets are measured from the swung grid. */
+    static std::vector<RhythmOnset> rhythmFromTrack (const te::Edit& edit, te::EditItemID trackId,
+                                                     double startBeat, double endBeat,
+                                                     const BandContext& frame, const te::MidiClip* exclude);
+
+    /** The KANTUS_BAND_BRAIN node, created (with a fresh band seed) when asked. */
+    static juce::ValueTree bandBrain (te::Edit& edit, bool createIfMissing, juce::UndoManager* um);
+    static juce::uint32 bandSeed (const te::Edit& edit);
+
+    /** First track holding a Drummer region, or an invalid id. */
+    static te::EditItemID firstDrummerTrack (const te::Edit& edit, const te::Track* excluding = nullptr);
+
+    /** Readback for state.get and player receipts. */
+    static juce::var bandBrainToVar (const te::Edit& edit);
+
+    static const juce::Identifier& bandBrainNode();
+    static const juce::Identifier& regionChordsNode();
+};
+
+} // namespace kantus

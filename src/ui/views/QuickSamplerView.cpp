@@ -356,7 +356,15 @@ void QuickSamplerView::setParamCellBounds(int index, juce::Rectangle<int> cell)
     auto textArea = cell.removeFromTop(px(norma::core::text::meta.lineHeight));
     control.textBounds = textArea;
 
-    control.slider.setBounds(cell.reduced(0, px(norma::core::space::s2)));
+    // The track is drawn at the slider's centre, so a 24 px hit zone centred on it looks the same.
+    const auto sliderArea = cell.reduced(0, px(norma::core::space::s2));
+    control.slider.setBounds(sliderArea.withSizeKeepingCentre(sliderArea.getWidth(),
+                                                              px(norma::core::size::controlSm)));
+}
+
+juce::Rectangle<int> QuickSamplerView::getParamSliderHitBoundsForTest(int index) const
+{
+    return paramControls[static_cast<std::size_t>(index)].slider.getBounds();
 }
 
 //==============================================================================

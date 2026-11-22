@@ -33,6 +33,7 @@ class CommandPaletteOverlay;
 class LoopbackServer;
 class RegionInspectorComponent;
 class NoticeBanner;
+class DockSplitter;
 struct ExportSettings;
 struct ExportOutcome;
 struct Screenset;
@@ -127,6 +128,24 @@ public:
     /** Shows a non-blocking notice above the arrange area. The text is also kept for tests. */
     void showNotice(const juce::String& message);
     juce::String getLastNoticeForTest() const { return lastNoticeText; }
+    /** Reports a finished bounce, or the reason it did not finish, in the notice strip. */
+    void announceBounceOutcome(const ExportOutcome& outcome);
+    /** Bottom dock bounds, its splitter and the stored dock height, for layout tests. */
+    juce::Rectangle<int> getBottomDockBoundsForTest() const noexcept { return bottomPaneBounds; }
+    juce::Rectangle<int> getDockSplitterBoundsForTest() const noexcept { return dockSplitterBounds; }
+    juce::Rectangle<int> getArrangeBoundsForTest() const noexcept { return arrangeBounds; }
+    /** Moves the splitter as a drag or the Up and Down keys do; positive moves the divider down. */
+    void moveDockSplitterForTest(int dividerDeltaY) { moveDockSplitter(dividerDeltaY); }
+    /** Stores a dock height as the Edit state keeps it, clamped to the current layout. */
+    void setBottomDockHeightForTest(int height);
+    /** The LCD menu hit zone, at least a 24 px target. */
+    juce::Rectangle<int> getLcdMenuHitBoundsForTest() const { return lcdMenuHitBounds(); }
+    /** Keyboard focus targets by name ("library", "librarySearch", "bottomMixerTab", ...), or nullptr. */
+    juce::Component* getFocusTargetForTest(const juce::String& name);
+    /** Controls hidden from the bar at the current width, in the order the More menu lists them. */
+    juce::StringArray getHiddenControlBarItemsForTest() const { return hiddenControlBarItems; }
+    /** Builds the More menu without showing it. Returns the menu, whose item count is the hidden count. */
+    juce::PopupMenu buildOverflowMenuForTest() const { return buildControlBarOverflowMenu(); }
     /** Builds a fresh shortcut sheet and returns how many command rows it lists. */
     int getShortcutSheetRowCountForTest();
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
@@ -251,6 +270,13 @@ private:
 
     void setupControls();
     void setupSubViews();
+    void moveDockSplitter(int dividerDeltaY);
+    void storeBottomDockHeight(int height);
+    void showControlBarOverflowMenu();
+    juce::PopupMenu buildControlBarOverflowMenu() const;
+    void runControlBarItem(const juce::String& id);
+    juce::Button* controlBarButtonFor(const juce::String& id);
+    juce::Rectangle<int> lcdMenuHitBounds() const;
     void setupCommands();
     void requestAllowAgentWrite();
     void handleAllowWriteAnswer(int result);
@@ -364,6 +390,10 @@ private:
     juce::File contentRoot;
     juce::Rectangle<int> inspectorBounds;
     juce::Rectangle<int> bottomPaneBounds;
+    juce::Rectangle<int> dockSplitterBounds;
+    std::unique_ptr<DockSplitter> dockSplitter;
+    int dockMaxHeight = 0;
+    int dockHeightAtDragStart = 0;
     juce::Rectangle<int> arrangeBounds;
     juce::Rectangle<int> inlineEqOverlayFrameBounds;
     int menuPreviewIndex = -1;
@@ -393,6 +423,8 @@ private:
     VectorIconButton listEditorsBtn { "List Editors", KantusIcon::listEditors, laf };
     juce::TextButton agentPillBtn { "Agent: Off" };
     juce::TextButton snapshotBtn { "A/B" };
+    VectorIconButton moreControlsBtn { "More Controls", KantusIcon::chevronDown, laf };
+    juce::StringArray hiddenControlBarItems;
     std::vector<ControlBarModel::Slot> controlBarSlots;
     ControlBarModel::Config controlBarConfig = ControlBarModel::Config::defaults();
 

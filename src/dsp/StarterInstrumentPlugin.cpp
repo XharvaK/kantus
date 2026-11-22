@@ -76,6 +76,22 @@ float expDecayCoeff(double timeSeconds, double sampleRate) noexcept
     return static_cast<float>(std::exp(-6.907755278982137 / (safeTime * safeSr)));
 }
 
+/** Per-sample factor that takes a envelope from 1 down to 1e-5 (the voice-end floor) in `seconds`. */
+float decayCoeffToFloor(double seconds, double sampleRate) noexcept
+{
+    const double safeSr = std::max(8000.0, sampleRate);
+    const double safeTime = std::max(0.001, seconds);
+    return static_cast<float>(std::exp(-11.512925464970229 / (safeTime * safeSr)));
+}
+
+/** Per-sample factor that drops an envelope by `db` decibels over `seconds`. */
+float decayCoeffForDb(double seconds, double sampleRate, double db) noexcept
+{
+    const double safeSr = std::max(8000.0, sampleRate);
+    const double safeTime = std::max(0.001, seconds);
+    return static_cast<float>(std::exp(-(db / 20.0 * 2.302585092994046) / (safeTime * safeSr)));
+}
+
 float polyBlep(double t, double dt) noexcept
 {
     if (dt <= 0.0)
@@ -176,17 +192,67 @@ struct SfzOpcodeScope {
     int loopStartFrame = 0;
     int loopEndFrame = -1;
     juce::String sampleRelPath;
+    int group = 0;
+    int offBy = 0;
+    bool offNormal = false;
+    float loRand = 0.0f;
+    float hiRand = 1.0f;
+    int seqLength = 1;
+    int seqPosition = 1;
+    int swLow = -1;
+    int swHigh = -1;
+    int swLast = -1;
+    int swDefault = -1;
+    bool oneShot = false;
+    std::map<int, std::pair<int, int>> ccRanges;
+    std::map<int, float> volumeOnCc;
+    std::map<int, float> panOnCc;
 };
 
+/** Control section values that belong to the whole bank rather than to one region. */
+struct SfzControlState {
+    juce::String defaultPath;
+    std::array<std::uint8_t, 128> ccInit {};
+    int swDefault = -1;
+};
+
+/** Matches `prefix` followed by a controller or index number, such as "locc" + "64". */
+bool parseNumberedOpcode(const juce::String& key, const char* prefix, int& number)
+{
+    const juce::String head(prefix);
+    if (!key.startsWith(head))
+        return false;
+
+    const auto digits = key.substring(head.length());
+    if (digits.isEmpty())
+        return false;
+
+    for (int i = 0; i < digits.length(); ++i) {
+        if (!juce::CharacterFunctions::isDigit(digits[i]))
+            return false;
+    }
+
+    number = std::clamp(digits.getIntValue(), 0, 127);
+    return true;
+}
+
 void applyOpcodeToScope(SfzOpcodeScope& scope,
-                        juce::String& defaultPath,
+                        SfzControlState& control,
                         bool inControlSection,
                         const juce::String& keyLower,
                         const juce::String& valueTrimmed)
 {
+    int number = 0;
+
     if (inControlSection) {
-        if (keyLower == "default_path")
-            defaultPath = valueTrimmed;
+        if (keyLower == "default_path") {
+            control.defaultPath = valueTrimmed;
+        } else if (keyLower == "sw_default") {
+            control.swDefault = parseSfzNoteToken(valueTrimmed, -1);
+        } else if (parseNumberedOpcode(keyLower, "set_cc", number)) {
+            control.ccInit[static_cast<std::size_t>(number)]
+                = static_cast<std::uint8_t>(std::clamp(valueTrimmed.getIntValue(), 0, 127));
+        }
         return;
     }
 
@@ -218,18 +284,51 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     } else if (keyLower == "loop_mode") {
         const auto lm = valueTrimmed.toLowerCase();
         scope.loopContinuous = (lm == "loop_continuous" || lm == "loop_sustain");
+        scope.oneShot = (lm == "one_shot");
     } else if (keyLower == "loop_start") {
         scope.loopStartFrame = std::max(0, valueTrimmed.getIntValue());
     } else if (keyLower == "loop_end") {
         scope.loopEndFrame = std::max(-1, valueTrimmed.getIntValue());
     } else if (keyLower == "trigger") {
         scope.releaseTrigger = valueTrimmed.toLowerCase() == "release";
+    } else if (keyLower == "group") {
+        scope.group = std::max(0, valueTrimmed.getIntValue());
+    } else if (keyLower == "off_by" || keyLower == "offby") {
+        scope.offBy = std::max(0, valueTrimmed.getIntValue());
+    } else if (keyLower == "off_mode") {
+        scope.offNormal = valueTrimmed.toLowerCase() == "normal";
+    } else if (keyLower == "lorand") {
+        scope.loRand = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 1.0f);
+    } else if (keyLower == "hirand") {
+        scope.hiRand = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 1.0f);
+    } else if (keyLower == "seq_length") {
+        scope.seqLength = std::max(1, valueTrimmed.getIntValue());
+    } else if (keyLower == "seq_position") {
+        scope.seqPosition = std::max(1, valueTrimmed.getIntValue());
+    } else if (keyLower == "sw_lokey") {
+        scope.swLow = parseSfzNoteToken(valueTrimmed, -1);
+    } else if (keyLower == "sw_hikey") {
+        scope.swHigh = parseSfzNoteToken(valueTrimmed, -1);
+    } else if (keyLower == "sw_last") {
+        scope.swLast = parseSfzNoteToken(valueTrimmed, -1);
+    } else if (keyLower == "sw_default") {
+        scope.swDefault = parseSfzNoteToken(valueTrimmed, -1);
+    } else if (parseNumberedOpcode(keyLower, "locc", number)) {
+        scope.ccRanges.try_emplace(number, std::pair<int, int>(0, 127)).first->second.first
+            = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (parseNumberedOpcode(keyLower, "hicc", number)) {
+        scope.ccRanges.try_emplace(number, std::pair<int, int>(0, 127)).first->second.second
+            = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (parseNumberedOpcode(keyLower, "volume_oncc", number)) {
+        scope.volumeOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -144.0f, 144.0f);
+    } else if (parseNumberedOpcode(keyLower, "pan_oncc", number)) {
+        scope.panOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -100.0f, 100.0f);
     }
 }
 
 void parseOpcodesFromText(const juce::String& text,
                           SfzOpcodeScope& scope,
-                          juce::String& defaultPath,
+                          SfzControlState& control,
                           bool inControlSection)
 {
     struct TokenPos {
@@ -259,7 +358,7 @@ void parseOpcodesFromText(const juce::String& text,
         const int valStart = opcodes[idx].eqPos + 1;
         const int valEnd = (idx + 1 < opcodes.size()) ? opcodes[idx + 1].keyStart : len;
         const auto val = text.substring(valStart, valEnd).trim();
-        applyOpcodeToScope(scope, defaultPath, inControlSection, opcodes[idx].keyLower, val);
+        applyOpcodeToScope(scope, control, inControlSection, opcodes[idx].keyLower, val);
     }
 }
 
@@ -429,7 +528,8 @@ juce::StringArray StarterInstrumentPlugin::getPresetNames()
         "Warm Electric Piano",
         "Acoustic Keys",
         "Analog Synth Pad",
-        "Studio Drum Kit"
+        "Studio Drum Kit",
+        "Studio Electric Bass"
     };
 }
 
@@ -751,25 +851,32 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         pos = bodyEnd;
     }
 
-    juce::String defaultPath;
+    SfzControlState control;
     SfzOpcodeScope globalScope;
+    SfzOpcodeScope masterScope;
     SfzOpcodeScope groupScope;
     std::vector<SfzOpcodeScope> parsedRegions;
 
+    // Scope chain: global, then master, then group, then region. Each level inherits the one above.
     for (const auto& sec : sections) {
         if (sec.header == "control") {
             SfzOpcodeScope unused;
-            parseOpcodesFromText(sec.body, unused, defaultPath, true);
+            parseOpcodesFromText(sec.body, unused, control, true);
         } else if (sec.header == "global") {
             globalScope = SfzOpcodeScope {};
-            parseOpcodesFromText(sec.body, globalScope, defaultPath, false);
+            parseOpcodesFromText(sec.body, globalScope, control, false);
+            masterScope = globalScope;
             groupScope = globalScope;
+        } else if (sec.header == "master") {
+            masterScope = globalScope;
+            parseOpcodesFromText(sec.body, masterScope, control, false);
+            groupScope = masterScope;
         } else if (sec.header == "group") {
-            groupScope = globalScope;
-            parseOpcodesFromText(sec.body, groupScope, defaultPath, false);
+            groupScope = masterScope;
+            parseOpcodesFromText(sec.body, groupScope, control, false);
         } else if (sec.header == "region") {
             SfzOpcodeScope regionScope = groupScope;
-            parseOpcodesFromText(sec.body, regionScope, defaultPath, false);
+            parseOpcodesFromText(sec.body, regionScope, control, false);
             if (regionScope.sampleRelPath.isNotEmpty())
                 parsedRegions.push_back(std::move(regionScope));
         }
@@ -799,10 +906,21 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
 
     int decodedRegions = 0;
     const int totalRegions = static_cast<int>(parsedRegions.size());
+    newBank->ccDefaults = control.ccInit;
+    newBank->swDefault = control.swDefault;
+    for (const auto& rs : parsedRegions) {
+        if (newBank->swLow < 0 && rs.swLow >= 0) {
+            newBank->swLow = std::min(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
+            newBank->swHigh = std::max(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
+        }
+        if (newBank->swDefault < 0 && rs.swDefault >= 0)
+            newBank->swDefault = rs.swDefault;
+    }
+
     for (const auto& rs : parsedRegions) {
         juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
-        if (defaultPath.isNotEmpty()) {
-            juce::String normDefault = defaultPath.replaceCharacter('\\', '/');
+        if (control.defaultPath.isNotEmpty()) {
+            juce::String normDefault = control.defaultPath.replaceCharacter('\\', '/');
             if (!normDefault.endsWithChar('/'))
                 normDefault += "/";
             relPath = normDefault + relPath;
@@ -846,6 +964,23 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                 region.releaseTrigger = rs.releaseTrigger;
                 region.loopStartFrame = rs.loopStartFrame;
                 region.loopEndFrame = rs.loopEndFrame;
+                region.group = rs.group;
+                region.offBy = rs.offBy;
+                region.offFadeSec = rs.offNormal ? 0.040f : 0.005f;
+                region.loRand = rs.loRand;
+                region.hiRand = rs.hiRand;
+                region.seqLength = rs.seqLength;
+                region.seqPosition = std::clamp(rs.seqPosition, 1, rs.seqLength);
+                region.swLast = rs.swLast;
+                region.oneShot = rs.oneShot;
+                for (const auto& [cc, range] : rs.ccRanges) {
+                    if (range.first > 0 || range.second < 127)
+                        region.ccGates.push_back({ cc, range.first, range.second });
+                }
+                for (const auto& [cc, db] : rs.volumeOnCc)
+                    region.ccVolume.push_back({ cc, db });
+                for (const auto& [cc, percent] : rs.panOnCc)
+                    region.ccPan.push_back({ cc, percent });
                 region.sampleRate = cacheIt->second.sampleRate;
                 region.audioData.makeCopyOf(cacheIt->second.buffer);
                 newBank->regions.push_back(std::move(region));
@@ -948,6 +1083,16 @@ juce::StringArray StarterInstrumentPlugin::readSf2PresetNames(const juce::File& 
                                                              juce::String* error)
 {
     return soundfont::readPresetNames(sf2File, error);
+}
+
+int StarterInstrumentPlugin::findSf2Preset(const juce::File& sf2File, int bank, int program)
+{
+    for (const auto& preset : soundfont::readPresetInfo(sf2File)) {
+        if (preset.bank == bank && preset.program == program)
+            return preset.index;
+    }
+
+    return -1;
 }
 
 bool StarterInstrumentPlugin::loadSfzFile(const juce::File& sfzFile)
@@ -1358,44 +1503,38 @@ void StarterInstrumentPlugin::releaseAllVoicesAudioThread(bool fastRelease) noex
     }
 }
 
-int StarterInstrumentPlugin::allocateVoiceIndex(int midiNote, VoiceMode mode) noexcept
+int StarterInstrumentPlugin::allocateVoiceIndex() noexcept
 {
-    // 1. Prefer an inactive voice
+    // 1. An inactive voice.
     for (int i = 0; i < kMaxVoices; ++i) {
         if (!voices[static_cast<std::size_t>(i)].active)
             return i;
     }
 
-    // 2. Retrigger an already-releasing voice playing the same note
+    // 2. The oldest released voice.
+    int oldestReleased = -1;
+    std::uint64_t oldestReleasedAge = 0;
     for (int i = 0; i < kMaxVoices; ++i) {
         const auto& v = voices[static_cast<std::size_t>(i)];
-        if (v.midiNote == midiNote && v.mode == mode && v.envStage == EnvStage::release)
-            return i;
-    }
-
-    // 3. Steal quietest releasing voice
-    int bestReleaseIdx = -1;
-    float lowestReleaseEnv = 2.0f;
-    for (int i = 0; i < kMaxVoices; ++i) {
-        const auto& v = voices[static_cast<std::size_t>(i)];
-        if (v.envStage == EnvStage::release && v.envLevel < lowestReleaseEnv) {
-            lowestReleaseEnv = v.envLevel;
-            bestReleaseIdx = i;
+        if (v.envStage == EnvStage::release && (oldestReleased < 0 || v.age < oldestReleasedAge)) {
+            oldestReleased = i;
+            oldestReleasedAge = v.age;
         }
     }
-    if (bestReleaseIdx >= 0)
-        return bestReleaseIdx;
+    if (oldestReleased >= 0)
+        return oldestReleased;
 
-    // 4. Steal oldest active voice
-    int oldestIdx = 0;
-    std::uint64_t oldestAge = voices[0].age;
+    // 3. The quietest held voice; among equally quiet voices, the oldest.
+    int quietest = 0;
     for (int i = 1; i < kMaxVoices; ++i) {
-        if (voices[static_cast<std::size_t>(i)].age < oldestAge) {
-            oldestAge = voices[static_cast<std::size_t>(i)].age;
-            oldestIdx = i;
+        const auto& v = voices[static_cast<std::size_t>(i)];
+        const auto& best = voices[static_cast<std::size_t>(quietest)];
+        if (v.envLevel < best.envLevel - 1.0e-4f
+            || (std::abs(v.envLevel - best.envLevel) <= 1.0e-4f && v.age < best.age)) {
+            quietest = i;
         }
     }
-    return oldestIdx;
+    return quietest;
 }
 
 void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
@@ -1405,32 +1544,18 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
 {
     const int clampedNote = std::clamp(midiNote, 0, 127);
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
-    const int vel7 = std::clamp(static_cast<int>(std::lround(clampedVel * 127.0f)), 1, 127);
-
     // Check SFZ bank first when active
     if (bank != nullptr && !bank->regions.empty()) {
-        const auto& candidates = bank->keyRegions[static_cast<std::size_t>(clampedNote)];
-        lastNoteOnCandidates.store(static_cast<int>(candidates.size()), std::memory_order_relaxed);
-
-        for (const int regionIndex : candidates) {
-            if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
-                continue;
-
-            const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
-            if (reg.releaseTrigger)
-                continue;
-
-            const bool hasAudio = reg.sharedAudioData != nullptr
-                                      ? reg.sharedAudioData->getNumSamples() > 0
-                                      : reg.audioData.getNumSamples() > 0;
-            if (vel7 >= reg.loVel && vel7 <= reg.hiVel && hasAudio)
-                startSfzRegionVoiceAudioThread(clampedNote, clampedVel, regionIndex, bank);
-        }
-
+        startSfzNoteAudioThread(clampedNote, clampedVel, bank);
         return;
     }
 
     const auto mode = static_cast<VoiceMode>(std::clamp(preset, 0, kNumBuiltInPresets - 1));
+
+    if (mode == VoiceMode::electricBass) {
+        startElectricBassVoiceAudioThread(clampedNote, clampedVel);
+        return;
+    }
 
     // In Studio Drum Kit, Closed Hat chokes any ringing Open Hat cleanly
     if (mode == VoiceMode::drumKit) {
@@ -1446,7 +1571,7 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
         }
     }
 
-    const int idx = allocateVoiceIndex(clampedNote, mode);
+    const int idx = allocateVoiceIndex();
     auto& v = voices[static_cast<std::size_t>(idx)];
     const float prevEnv = v.active ? v.envLevel : 0.0f;
     const bool wasActive = v.active;
@@ -1562,7 +1687,106 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
             break;
         }
         case VoiceMode::sfzSample:
+        case VoiceMode::electricBass:
             break;
+    }
+}
+
+float StarterInstrumentPlugin::nextRandomUnitAudioThread() noexcept
+{
+    // xorshift32: one step per call, never allocates, seeded per bank switch.
+    std::uint32_t x = randomState;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    randomState = (x != 0u) ? x : 0x2545F491u;
+    return static_cast<float>(randomState >> 8) * (1.0f / 16777216.0f);
+}
+
+void StarterInstrumentPlugin::startSfzNoteAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept
+{
+    // Keyswitch notes select an articulation and never sound.
+    if (bank->swLow >= 0 && midiNote >= bank->swLow && midiNote <= bank->swHigh) {
+        activeKeyswitch = midiNote;
+        return;
+    }
+
+    const int vel7 = std::clamp(static_cast<int>(std::lround(velocity * 127.0f)), 1, 127);
+    const auto& candidates = bank->keyRegions[static_cast<std::size_t>(midiNote)];
+    lastNoteOnCandidates.store(static_cast<int>(candidates.size()), std::memory_order_relaxed);
+
+    // Decided once per note on, so every region of this note sees the same draw and round robin slot.
+    const float randomDraw = nextRandomUnitAudioThread();
+    const std::uint32_t sequenceSlot = roundRobinCounter[static_cast<std::size_t>(midiNote)];
+    // Voices started by this note get a larger age, so the choke below never touches them.
+    const std::uint64_t ageBeforeNote = voiceAgeCounter;
+    bool sequenced = false;
+
+    for (const int regionIndex : candidates) {
+        if (regionIndex < 0 || regionIndex >= static_cast<int>(bank->regions.size()))
+            continue;
+
+        const auto& reg = bank->regions[static_cast<std::size_t>(regionIndex)];
+        const bool hasAudio = reg.sharedAudioData != nullptr
+                                  ? reg.sharedAudioData->getNumSamples() > 0
+                                  : reg.audioData.getNumSamples() > 0;
+        if (reg.releaseTrigger || !hasAudio)
+            continue;
+        if (vel7 < reg.loVel || vel7 > reg.hiVel)
+            continue;
+        if (randomDraw < reg.loRand || randomDraw >= reg.hiRand)
+            continue;
+
+        if (reg.seqLength > 1) {
+            sequenced = true;
+            const int position = static_cast<int>(sequenceSlot % static_cast<std::uint32_t>(reg.seqLength)) + 1;
+            if (position != reg.seqPosition)
+                continue;
+        }
+
+        if (reg.swLast >= 0 && activeKeyswitch != reg.swLast)
+            continue;
+
+        bool gatesOpen = true;
+        for (const auto& gate : reg.ccGates) {
+            const int value = ccState[static_cast<std::size_t>(gate.cc)];
+            if (value < gate.lo || value > gate.hi) {
+                gatesOpen = false;
+                break;
+            }
+        }
+        if (!gatesOpen)
+            continue;
+
+        if (reg.group > 0)
+            chokeSfzGroupAudioThread(reg.group, ageBeforeNote, bank);
+
+        startSfzRegionVoiceAudioThread(midiNote, velocity, regionIndex, bank);
+    }
+
+    if (sequenced)
+        roundRobinCounter[static_cast<std::size_t>(midiNote)] = sequenceSlot + 1u;
+}
+
+void StarterInstrumentPlugin::chokeSfzGroupAudioThread(int group, std::uint64_t maxAge, const SfzBank* bank) noexcept
+{
+    // A voice whose region has off_by equal to this group fades out. The fade time comes from
+    // the voice's own off_mode (fast 5 ms, normal 40 ms). Nothing is hard stopped.
+    for (auto& v : voices) {
+        if (!v.active || v.mode != VoiceMode::sfzSample || v.age > maxAge
+            || v.sfzBankGen != bank->generation)
+            continue;
+
+        if (v.sfzRegionIndex < 0 || v.sfzRegionIndex >= static_cast<int>(bank->regions.size()))
+            continue;
+
+        const auto& victim = bank->regions[static_cast<std::size_t>(v.sfzRegionIndex)];
+        if (victim.offBy != group)
+            continue;
+
+        v.sustainedByPedal = false;
+        v.envStage = EnvStage::release;
+        v.releaseCoeff = decayCoeffToFloor(static_cast<double>(victim.offFadeSec), currentSampleRate);
     }
 }
 
@@ -1580,8 +1804,19 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     if (audio.getNumSamples() <= 0)
         return;
 
+    // volume_oncc (dB) and pan_oncc (percent) are scaled by cc/127 and fixed for the note.
+    float volumeOffsetDb = 0.0f;
+    for (const auto& mod : reg.ccVolume) {
+        volumeOffsetDb += mod.amount * static_cast<float>(ccState[static_cast<std::size_t>(mod.cc)]) * (1.0f / 127.0f);
+    }
+
+    float panOffset = 0.0f;
+    for (const auto& mod : reg.ccPan) {
+        panOffset += mod.amount * static_cast<float>(ccState[static_cast<std::size_t>(mod.cc)]) * (1.0f / 127.0f) * 0.01f;
+    }
+
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
-    const int idx = allocateVoiceIndex(midiNote, VoiceMode::sfzSample);
+    const int idx = allocateVoiceIndex();
     auto& v = voices[static_cast<std::size_t>(idx)];
     const bool wasActive = v.active;
 
@@ -1593,18 +1828,59 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.age = ++voiceAgeCounter;
     v.sfzBankGen = bank->generation;
     v.sfzRegionIndex = regionIndex;
-    v.oneShot = reg.releaseTrigger;
+    v.oneShot = reg.oneShot || reg.releaseTrigger;
+    v.sfzGain = (volumeOffsetDb != 0.0f)
+                    ? reg.gainLinear * juce::Decibels::decibelsToGain(volumeOffsetDb)
+                    : reg.gainLinear;
     v.envStage = EnvStage::attack;
     v.envLevel = 0.0f;
     v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
     v.decayCoeff = 1.0f;
     v.sustainLevel = 1.0f;
     v.releaseCoeff = expDecayCoeff(static_cast<double>(reg.releaseSec), currentSampleRate);
-    v.panLeft = computePanLeft(reg.pan);
-    v.panRight = computePanRight(reg.pan);
+    const float pan = std::clamp(reg.pan + panOffset, -1.0f, 1.0f);
+    v.panLeft = computePanLeft(pan);
+    v.panRight = computePanRight(pan);
 
     if (!wasActive)
         liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+}
+
+void StarterInstrumentPlugin::startElectricBassVoiceAudioThread(int midiNote, float velocity) noexcept
+{
+    // Monophonic: every ringing bass voice fades out over about 12 ms when a new note starts.
+    const float glideCoeff = decayCoeffToFloor(0.012, currentSampleRate);
+    for (auto& existing : voices) {
+        if (existing.active && existing.mode == VoiceMode::electricBass) {
+            existing.sustainedByPedal = false;
+            existing.envStage = EnvStage::release;
+            existing.releaseCoeff = glideCoeff;
+        }
+    }
+
+    const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
+    const int idx = allocateVoiceIndex();
+    auto& v = voices[static_cast<std::size_t>(idx)];
+    const bool wasActive = v.active;
+
+    v.clear();
+    v.active = true;
+    if (!wasActive)
+        liveVoiceCount.fetch_add(1, std::memory_order_relaxed);
+    v.mode = VoiceMode::electricBass;
+    v.midiNote = midiNote;
+    v.velocity = clampedVel;
+    v.age = ++voiceAgeCounter;
+    v.envStage = EnvStage::attack;
+    v.envLevel = 0.0f;
+    v.filterEnv = 1.0f;
+    // 2 ms attack, then a finger-bass decay of 30 dB over 1.8 s while held, and an 80 ms release.
+    v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.002 * currentSampleRate));
+    v.decayCoeff = decayCoeffForDb(1.8, currentSampleRate, 30.0);
+    v.sustainLevel = 0.0f;
+    v.releaseCoeff = decayCoeffToFloor(0.080, currentSampleRate);
+    v.panLeft = computePanLeft(0.0f);
+    v.panRight = computePanRight(0.0f);
 }
 
 void StarterInstrumentPlugin::startReleaseVoicesAudioThread(int midiNote, const SfzBank* bank) noexcept
@@ -1671,8 +1947,9 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
         const float norm = (static_cast<float>(msg.getPitchWheelValue()) - 8192.0f) * (1.0f / 8192.0f);
         pitchBendTarget = std::clamp(norm, -1.0f, 1.0f) * 2.0f;
     } else if (msg.isController()) {
-        const int cc = msg.getControllerNumber();
-        const int val = msg.getControllerValue();
+        const int cc = std::clamp(msg.getControllerNumber(), 0, 127);
+        const int val = std::clamp(msg.getControllerValue(), 0, 127);
+        ccState[static_cast<std::size_t>(cc)] = static_cast<std::uint8_t>(val);
         if (cc == 64) {
             const bool down = (val >= 64);
             if (sustainPedalDown && !down) {
@@ -2015,6 +2292,43 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             break;
         }
 
+        case VoiceMode::electricBass: {
+            // Sine fundamental with velocity scaled 2nd and 3rd harmonics and a short pluck,
+            // through a low-pass whose cutoff opens with velocity and closes over about 250 ms.
+            const double inc = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * invSr;
+            v.phase1 += inc;
+            if (v.phase1 >= 1.0)
+                v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc * 2.0;
+            if (v.phase2 >= 1.0)
+                v.phase2 -= std::floor(v.phase2);
+            v.phase3 += inc * 3.0;
+            if (v.phase3 >= 1.0)
+                v.phase3 -= std::floor(v.phase3);
+
+            const float fundamental = static_cast<float>(std::sin(v.phase1 * kTwoPi));
+            const float second = static_cast<float>(std::sin(v.phase2 * kTwoPi));
+            const float third = static_cast<float>(std::sin(v.phase3 * kTwoPi));
+            const float pluckEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 160.0));
+            const float pluck = v.nextNoise() * pluckEnv * (0.10f + 0.30f * v.velocity);
+            const float raw = fundamental * 0.80f
+                              + second * (0.30f * v.velocity)
+                              + third * (0.12f * v.velocity)
+                              + pluck;
+
+            const float closingEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 4.0)); // 250 ms
+            const float cutoffHz = 240.0f
+                                   + (360.0f + 2400.0f * v.velocity * v.velocity) * closingEnv
+                                   + 1800.0f * modWheelAmount;
+            float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+            v.filterL.process(raw, cutoffHz, 0.75f, srF, lp, bp, hp);
+
+            const float amp = v.envLevel * (0.45f + 0.55f * v.velocity) * 0.60f;
+            sampleL = lp * amp * v.panLeft * 1.41421356f;
+            sampleR = lp * amp * v.panRight * 1.41421356f;
+            break;
+        }
+
         case VoiceMode::sfzSample: {
             if (bank == nullptr
                 || v.sfzBankGen != bank->generation
@@ -2064,7 +2378,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                 s1 = ch1[i0] + frac * (ch1[i1] - ch1[i0]);
             }
 
-            const float gain = v.envLevel * v.velocity * reg.gainLinear * 0.72f;
+            const float gain = v.envLevel * v.velocity * v.sfzGain * 0.72f;
             sampleL = s0 * gain * v.panLeft * 1.41421356f;
             sampleR = s1 * gain * v.panRight * 1.41421356f;
 
@@ -2122,8 +2436,18 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
     if (bank != lastAudioSfzBank) {
         for (auto& v : voices) {
-            if (v.active && v.mode == VoiceMode::sfzSample)
+            if (v.active && v.mode == VoiceMode::sfzSample) {
+                deactivateVoice(v);
                 v.clear();
+            }
+        }
+
+        // A newly loaded bank starts from its own set_cc values, random seed and keyswitch.
+        if (bank != nullptr) {
+            ccState = bank->ccDefaults;
+            randomState = bank->randomSeed;
+            activeKeyswitch = bank->swDefault;
+            roundRobinCounter.fill(0u);
         }
         lastAudioSfzBank = bank;
     }

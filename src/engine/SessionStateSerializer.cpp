@@ -8,7 +8,9 @@
 #include "engine/AudioSession.h"
 #include "engine/ComposeEngine.h"
 #include "engine/FreezeController.h"
+#include "engine/BandContextBuilder.h"
 #include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
@@ -99,6 +101,8 @@ juce::var serializeClipSummary(const te::Edit& edit, te::Clip& clip)
         obj->setProperty("type", "midi");
         obj->setProperty("midiChannel", midiClip->getMidiChannel().getChannelNumber());
         obj->setProperty("noteCount", midiClip->getSequence().getNumNotes());
+        if (PlayerController::isPlayerRegion(*midiClip))
+            obj->setProperty("player", PlayerController::getRecipe(*midiClip));
         const auto recipe = ComposeEngine::getRecipe(*midiClip);
         obj->setProperty("hasRecipe", recipe.hasRecipe);
 
@@ -216,6 +220,7 @@ juce::var SessionStateSerializer::serializeSessionState(const AudioSession& sess
     root->setProperty("tempoMap", serializeTempoMap(edit));
     root->setProperty("record", juce::var(recordObj.release()));
     root->setProperty("markers", MarkerController::toJson(edit));
+    root->setProperty("band", BandContextBuilder::bandBrainToVar(edit));
     root->setProperty("rightPane", RightPaneHost::StateStore::toJson(edit));
     root->setProperty("audio", juce::var(audioObj.release()));
     root->setProperty("undo", juce::var(undoObj.release()));

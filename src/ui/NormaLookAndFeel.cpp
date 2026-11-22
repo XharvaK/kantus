@@ -10,6 +10,12 @@ namespace {
 constexpr const char* kUiFontName = "Segoe UI";
 constexpr const char* kMonoFontName = "Cascadia Mono";
 
+/** Tooltips wrap their text at this width, and never run past three lines. */
+constexpr float kTooltipMaxTextWidth = norma::core::space::s48 * 5.0f;
+constexpr int kTooltipMaxLines = 3;
+/** Tall enough that the measured text is never cut by height before the line limit applies. */
+constexpr float kTooltipMeasureHeight = norma::core::space::s48 * static_cast<float>(kTooltipMaxLines);
+
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
@@ -70,6 +76,8 @@ NormaLookAndFeel::NormaLookAndFeel(const norma::kantus::ThemeColors& t,
                                    const norma::kantus::DawColors& d)
     : themeColors(t), dawColors(d)
 {
+    // Norma rule: text that does not fit is cut with an ellipsis, never squeezed (JUCE squeezes to 70 percent by default).
+    juce::Font::setDefaultMinimumHorizontalScaleFactor(1.0f);
     applyPaletteToColourIds();
 }
 
@@ -126,6 +134,9 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::TooltipWindow::backgroundColourId, colour(themeColors.surface_overlay));
     setColour(juce::TooltipWindow::textColourId, colour(themeColors.text_primary));
     setColour(juce::TooltipWindow::outlineColourId, colour(themeColors.line_edge));
+    setColour(juce::AlertWindow::backgroundColourId, colour(themeColors.surface_overlay));
+    setColour(juce::AlertWindow::textColourId, colour(themeColors.text_primary));
+    setColour(juce::AlertWindow::outlineColourId, colour(themeColors.line_edge));
 }
 
 juce::Font NormaLookAndFeel::makeFont(norma::core::TextRole role, bool monospace) const
@@ -876,9 +887,17 @@ juce::Rectangle<int> NormaLookAndFeel::getTooltipBounds(const juce::String& tipT
                                                        juce::Rectangle<int> parentArea)
 {
     const auto font = makeFont(norma::core::text::meta);
-    const int w = juce::GlyphArrangement::getStringWidthInt(font, tipText)
-                  + px(norma::core::space::s16);
-    const int h = px(norma::core::font::lineHeight::xs + norma::core::space::s8);
+    const int textW = std::min(juce::GlyphArrangement::getStringWidthInt(font, tipText),
+                               px(kTooltipMaxTextWidth));
+
+    // Measure the same wrapped text that drawTooltip draws, with the same font, width and line limit.
+    juce::GlyphArrangement arrangement;
+    arrangement.addFittedText(font, tipText, 0.0f, 0.0f, static_cast<float>(textW), kTooltipMeasureHeight,
+                              juce::Justification::centredLeft, kTooltipMaxLines);
+    const int textH = px(arrangement.getBoundingBox(0, arrangement.getNumGlyphs(), true).getHeight());
+
+    const int w = textW + px(norma::core::space::s16);
+    const int h = std::max(px(norma::core::font::lineHeight::xs), textH) + px(norma::core::space::s8);
 
     return juce::Rectangle<int>(screenPos.x > parentArea.getCentreX() ? screenPos.x + px(norma::core::space::s16)
                                                                      : screenPos.x - w - px(norma::core::space::s16),
@@ -903,7 +922,45 @@ void NormaLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text, 
     g.drawFittedText(text,
                      bounds.reduced(norma::core::space::s8, norma::core::space::s4).toNearestInt(),
                      juce::Justification::centredLeft,
-                     3);
+                     kTooltipMaxLines);
+}
+
+void NormaLookAndFeel::drawAlertBox(juce::Graphics& g,
+                                    juce::AlertWindow& alert,
+                                    const juce::Rectangle<int>& textArea,
+                                    juce::TextLayout& textLayout)
+{
+    const auto bounds = alert.getLocalBounds().toFloat();
+    g.setColour(colour(themeColors.surface_overlay));
+    g.fillRoundedRectangle(bounds, norma::core::radius::md);
+
+    g.setColour(colour(themeColors.line_edge));
+    g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                           norma::core::radius::md,
+                           norma::core::border::width);
+
+    // The title and message keep the fonts returned below, and the text colour comes from AlertWindow::textColourId.
+    textLayout.draw(g, textArea.toFloat());
+}
+
+int NormaLookAndFeel::getAlertWindowButtonHeight()
+{
+    return px(norma::core::size::controlLg);
+}
+
+juce::Font NormaLookAndFeel::getAlertWindowTitleFont()
+{
+    return makeFont(norma::core::text::title);
+}
+
+juce::Font NormaLookAndFeel::getAlertWindowMessageFont()
+{
+    return makeFont(norma::core::text::body);
+}
+
+juce::Font NormaLookAndFeel::getAlertWindowFont()
+{
+    return makeFont(norma::core::text::label);
 }
 
 juce::Font NormaLookAndFeel::getTextButtonFont(juce::TextButton&, int /*buttonHeight*/)

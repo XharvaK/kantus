@@ -24,6 +24,12 @@ int panePx(float value)
     return static_cast<int>(std::lround(value));
 }
 
+// The list splitter is the pane's left edge: a 24 px hit zone (Norma minimum target). Content starts after it.
+constexpr float kSplitterZone = norma::core::space::s24;
+constexpr int kSplitterKeyStep = 8; // One space token per Up or Down press, in pixels.
+// Smallest width a list column can be dragged to, in pixels.
+constexpr int kListColumnMinWidth = 30;
+
 juce::String paneToString(RightPaneHost::Pane pane)
 {
     switch (pane) {
@@ -329,6 +335,8 @@ public:
         deleteButton.setTooltip("Delete the selected row");
         addButton.onClick = [this] { addRow(); };
         deleteButton.onClick = [this] { deleteRow(table.getSelectedRow()); };
+        addButton.setWantsKeyboardFocus(true);
+        deleteButton.setWantsKeyboardFocus(true);
         addAndMakeVisible(addButton);
         addAndMakeVisible(deleteButton);
 
@@ -642,6 +650,10 @@ public:
     bool commitCellEditForTest() { return commitCellEdit(); }
     void cancelCellEditForTest() { cancelCellEdit(); }
     bool isCellEditorShowingForTest() const { return cellEditing; }
+    bool buttonsWantKeyboardFocusForTest() const
+    {
+        return addButton.getWantsKeyboardFocus() && deleteButton.getWantsKeyboardFocus();
+    }
     juce::String getCellEditorTooltipForTest() { return cellEditor.getTooltip(); }
 
     void clickHeaderForTest(int columnId)
@@ -758,7 +770,7 @@ private:
         const auto widths = ListEditorModel::columnWidths(activeTab, eventLevel);
 
         for (int i = 0; i < titles.size(); ++i)
-            header.addColumn(titles[i], i + 1, widths[i], 30, -1);
+            header.addColumn(titles[i], i + 1, widths[i], kListColumnMinWidth, -1);
 
         // Removing the columns clears their sort marks, so put the view's sort back.
         header.setSortColumnId(sortColumnId, sortForwards);
@@ -1603,6 +1615,43 @@ private:
     CellEditor cellEditor;
 };
 //==============================================================================
+// SplitterStop: the list splitter's keyboard stop on the pane's left edge
+//==============================================================================
+
+class RightPaneHost::SplitterStop final : public juce::Component {
+public:
+    explicit SplitterStop(std::function<void(int)> onStepPressed)
+        : onStep(std::move(onStepPressed))
+    {
+        // Mouse drags start from the pane itself, so clicks pass through to it.
+        setInterceptsMouseClicks(false, false);
+        setWantsKeyboardFocus(true);
+    }
+
+    /** Up widens the pane and Down narrows it, one space token per press. */
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key.isKeyCode(juce::KeyPress::upKey)) {
+            onStep(1);
+            return true;
+        }
+
+        if (key.isKeyCode(juce::KeyPress::downKey)) {
+            onStep(-1);
+            return true;
+        }
+
+        return false;
+    }
+
+private:
+    std::function<void(int)> onStep;
+};
+
+//==============================================================================
+// RightPaneHost
+//==============================================================================
+
 RightPaneHost::RightPaneHost(te::Edit& initialEdit,
                              ProjectController& controller,
                              NormaLookAndFeel& lookAndFeel)
@@ -1613,6 +1662,11 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
     state = StateStore::read(initialEdit);
     listEditors = std::make_unique<ListEditors>(*this, initialEdit, controller, lookAndFeel);
     addAndMakeVisible(*listEditors);
+
+    splitter = std::make_unique<SplitterStop>([this](int steps) {
+        setPaneWidth(state.width + steps * kSplitterKeyStep);
+    });
+    addAndMakeVisible(*splitter);
 
     notesPane = std::make_unique<NotesPaneComponent>(initialEdit, lookAndFeel);
     addChildComponent(*notesPane);
@@ -1758,8 +1812,11 @@ void RightPaneHost::paint(juce::Graphics& g)
 void RightPaneHost::resized()
 {
     auto area = getLocalBounds().reduced(panePx(norma::core::space::s8));
+    // The splitter zone takes the left edge, so the content starts where the zone ends.
+    area.removeFromLeft(panePx(kSplitterZone) - panePx(norma::core::space::s8));
     auto header = area.removeFromTop(panePx(norma::core::size::controlMd));
     closeButton.setBounds(header.removeFromRight(panePx(norma::core::space::s48)));
+    splitter->setBounds(getLocalBounds().withWidth(panePx(kSplitterZone)));
 
     if (listEditors != nullptr)
         listEditors->setBounds(area);
@@ -1777,7 +1834,7 @@ void RightPaneHost::updatePaneVisibility()
 
 void RightPaneHost::mouseDown(const juce::MouseEvent& event)
 {
-    resizingWidth = event.x <= panePx(norma::core::space::s6);
+    resizingWidth = event.x < panePx(kSplitterZone);
 }
 
 void RightPaneHost::mouseDrag(const juce::MouseEvent& event)
@@ -1787,10 +1844,35 @@ void RightPaneHost::mouseDrag(const juce::MouseEvent& event)
 
     const int parentRight = getParentComponent()->getScreenX() + getParentComponent()->getWidth();
     const int proposed = parentRight - event.getScreenX();
-    state.width = juce::jlimit(State::kMinWidth, State::kMaxWidth, proposed);
+    setPaneWidth(proposed);
+}
+
+void RightPaneHost::setPaneWidth(int width)
+{
+    state.width = juce::jlimit(State::kMinWidth, State::kMaxWidth, width);
     persist();
     if (onStateChanged)
         onStateChanged(state.active, state.width);
+}
+
+juce::Rectangle<int> RightPaneHost::getSplitterHitBoundsForTest() const
+{
+    return splitter->getBounds();
+}
+
+bool RightPaneHost::isSplitterKeyboardStopForTest() const
+{
+    return splitter->getWantsKeyboardFocus();
+}
+
+bool RightPaneHost::pressSplitterKeyForTest(bool upKey)
+{
+    return splitter->keyPressed(juce::KeyPress(upKey ? juce::KeyPress::upKey : juce::KeyPress::downKey));
+}
+
+bool RightPaneHost::buttonsWantKeyboardFocusForTest() const
+{
+    return listEditors != nullptr && listEditors->buttonsWantKeyboardFocusForTest();
 }
 
 void RightPaneHost::mouseUp(const juce::MouseEvent&)
