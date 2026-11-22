@@ -40,16 +40,18 @@ const std::vector<PresetTable>& getTable()
                   { "dry level", 0.5f }, { "width", 1.0f }, { "mode", 0.0f } } },
           } },
 
+        // Tracktion stores the compressor ratio as 1/R: 0.5 is 2:1, 0.333 is 3:1 and 0.25 is 4:1,
+        // so a smaller value compresses harder.
         { te::CompressorPlugin::xmlTypeName,
           {
               { "Glue", "Mix Bus",
                 { { "threshold", gainFromDb(-12.0f) }, { "ratio", 0.5f }, { "attack", 30.0f },
                   { "release", 150.0f }, { "output gain", 0.0f }, { "input gain", 0.0f } } },
               { "Drum Punch", "Drums",
-                { { "threshold", gainFromDb(-18.0f) }, { "ratio", 0.75f }, { "attack", 8.0f },
+                { { "threshold", gainFromDb(-18.0f) }, { "ratio", 0.25f }, { "attack", 8.0f },
                   { "release", 90.0f }, { "output gain", 3.0f }, { "input gain", 0.0f } } },
               { "Vocal Level", "Vocals",
-                { { "threshold", gainFromDb(-20.0f) }, { "ratio", 0.67f }, { "attack", 15.0f },
+                { { "threshold", gainFromDb(-20.0f) }, { "ratio", 0.333f }, { "attack", 15.0f },
                   { "release", 120.0f }, { "output gain", 2.0f }, { "input gain", 0.0f } } },
           } },
 
@@ -63,15 +65,20 @@ const std::vector<PresetTable>& getTable()
                 { { "feedback", -3.0f }, { "mix proportion", 0.45f } } },
           } },
 
+        // Every preset sets all four band gains, so switching presets clears the bands the previous
+        // preset raised instead of leaving them active.
         { te::EqualiserPlugin::xmlTypeName,
           {
               { "Air Lift", "Bright",
-                { { "High-pass freq", 10000.0f }, { "High-pass gain", 3.0f }, { "High-pass Q", 0.7f } } },
+                { { "Low-pass gain", 0.0f }, { "Mid gain 1", 0.0f }, { "Mid gain 2", 0.0f },
+                  { "High-pass freq", 10000.0f }, { "High-pass gain", 3.0f }, { "High-pass Q", 0.7f } } },
               { "Warm Low", "Warm",
-                { { "Low-pass freq", 120.0f }, { "Low-pass gain", 3.0f }, { "Low-pass Q", 0.7f } } },
+                { { "Low-pass freq", 120.0f }, { "Low-pass gain", 3.0f }, { "Low-pass Q", 0.7f },
+                  { "Mid gain 1", 0.0f }, { "Mid gain 2", 0.0f }, { "High-pass gain", 0.0f } } },
               { "Mid Scoop", "Scoop",
                 { { "Low-pass freq", 80.0f }, { "Low-pass gain", 2.0f },
-                  { "Mid freq 1", 800.0f }, { "Mid gain 1", -4.0f }, { "Mid Q 1", 1.0f } } },
+                  { "Mid freq 1", 800.0f }, { "Mid gain 1", -4.0f }, { "Mid Q 1", 1.0f },
+                  { "Mid gain 2", 0.0f }, { "High-pass gain", 0.0f } } },
           } },
     };
 

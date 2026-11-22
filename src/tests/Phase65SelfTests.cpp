@@ -1,6 +1,7 @@
 #include "tests/Phase65SelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/BuiltInPluginPresets.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/CommandService.h"
 #include "engine/LoopbackServer.h"
@@ -250,6 +251,84 @@ void testLoadPresetRestoresStateAndUndoes(AudioSession& session, CommandService&
     check("Phase65_PluginLoadPresetRestoresStateAndUndoes: an unknown presetId changes nothing",
           std::abs(roomAfterUnknown - 0.9) < 0.001
               && edit.getUndoManager().getUndoDescriptions().size() == depthAfterLoad);
+
+    deleteTrack(service, trackId);
+}
+
+//==============================================================================
+// Audit 32 card 6.2: compressor ratios are 1/R and every EQ preset sets all four band gains.
+
+void testAudit32BuiltInPresetValues(CommandService& service, const CheckFn& check)
+{
+    const auto loadPreset = [&service](const juce::String& pluginId, const juce::String& name)
+    {
+        auto args = makeObject();
+        setProp(args, "pluginId", pluginId);
+        setProp(args, "presetId", "builtin:" + name);
+        return service.execute("plugin.loadPreset", args);
+    };
+
+    const auto trackId = createTrack(service, uniqueName("Audit32 Presets"));
+    const auto compressorId = insertBuiltIn(service, trackId, te::CompressorPlugin::xmlTypeName);
+    const auto eqId = insertBuiltIn(service, trackId, te::EqualiserPlugin::xmlTypeName);
+
+    const auto drumPunch = loadPreset(compressorId, "Drum Punch");
+    const double drumRatio = parameterValue(service, compressorId, "ratio");
+    const auto vocalLevel = loadPreset(compressorId, "Vocal Level");
+    const double vocalRatio = parameterValue(service, compressorId, "ratio");
+    const auto glue = loadPreset(compressorId, "Glue");
+    const double glueRatio = parameterValue(service, compressorId, "ratio");
+
+    // Tracktion stores the ratio as 1/R, so 0.25 is 4:1 and 0.333 is 3:1.
+    check("Audit32 6.2 Drum Punch is 4:1 (ratio 0.25) and Vocal Level is 3:1 (ratio 0.333)",
+          drumPunch.status == "applied_verified" && vocalLevel.status == "applied_verified"
+              && std::abs(drumRatio - 0.25) < 0.001
+              && std::abs(vocalRatio - 0.333) < 0.001);
+
+    check("Audit32 6.2 Glue stays at 2:1 (ratio 0.5) and both punchier presets sit below it",
+          glue.status == "applied_verified" && std::abs(glueRatio - 0.5) < 0.001
+              && drumRatio < glueRatio && vocalRatio < glueRatio);
+
+    const auto airLift = loadPreset(eqId, "Air Lift");
+    const double airHighGain = parameterValue(service, eqId, "High-pass gain");
+    const double airLowGain = parameterValue(service, eqId, "Low-pass gain");
+
+    const auto warmLow = loadPreset(eqId, "Warm Low");
+    const double warmHighGain = parameterValue(service, eqId, "High-pass gain");
+    const double warmLowGain = parameterValue(service, eqId, "Low-pass gain");
+    const double warmMidGain1 = parameterValue(service, eqId, "Mid gain 1");
+    const double warmMidGain2 = parameterValue(service, eqId, "Mid gain 2");
+
+    check("Audit32 6.2 Air Lift raises the high band to 3 dB and leaves the other bands flat",
+          airLift.status == "applied_verified" && std::abs(airHighGain - 3.0) < 0.01
+              && std::abs(airLowGain) < 0.01);
+
+    check("Audit32 6.2 Warm Low after Air Lift clears the high band back to 0 dB",
+          warmLow.status == "applied_verified" && std::abs(warmHighGain) < 0.01);
+
+    check("Audit32 6.2 Warm Low keeps its own low band at 3 dB and the mids at 0 dB",
+          std::abs(warmLowGain - 3.0) < 0.01
+              && std::abs(warmMidGain1) < 0.01
+              && std::abs(warmMidGain2) < 0.01);
+
+    // The table itself: no EQ preset may leave a band unset, or switching presets keeps the old gain.
+    const auto& eqPresets = BuiltInPluginPresets::getPresets(te::EqualiserPlugin::xmlTypeName);
+    bool everyEqPresetSetsFourGains = ! eqPresets.empty();
+
+    for (const auto& preset : eqPresets)
+    {
+        std::set<juce::String> ids;
+        for (const auto& value : preset.values)
+            ids.insert(value.paramID);
+
+        everyEqPresetSetsFourGains = everyEqPresetSetsFourGains
+                                     && ids.count("Low-pass gain") == 1
+                                     && ids.count("Mid gain 1") == 1
+                                     && ids.count("Mid gain 2") == 1
+                                     && ids.count("High-pass gain") == 1;
+    }
+
+    check("Audit32 6.2 every EQ preset sets all four band gains", everyEqPresetSetsFourGains);
 
     deleteTrack(service, trackId);
 }
@@ -550,6 +629,45 @@ void testCapabilityExporterWritesCompactVsSplitAndPreservesOverview(const CheckF
     root.deleteRecursively();
 }
 
+//==============================================================================
+// Audit 32 card 6.4: preset folder names stay legal and below their VST3 root.
+
+void testAudit32PresetFolderNames(const CheckFn& check)
+{
+    const auto root = phase65TempFolder("Audit32Folders");
+
+    // Trailing dots and spaces stay in the key but Windows drops them from the folder it creates.
+    auto dotted = makeExportCapability("Acme.", "Synth.", 2, {});
+    auto spaced = makeExportCapability("Bold", "Lead . ", 2, {});
+    // Dot-only and empty names would resolve to the VST3 root itself or to its parent.
+    auto dottedEscape = makeExportCapability(".", "..", 2, {});
+    auto emptyEscape = makeExportCapability("\"#@", "***", 2, {});
+
+    const std::vector<PluginCapability> capabilities { dotted, spaced, dottedEscape, emptyEscape };
+
+    CapabilityExporter::exportVst3(root, capabilities, {});
+    CapabilityExporter::rebuildIndex(root, capabilities);
+
+    const auto vst3 = root.getChildFile("VST3");
+    const auto index = root.getChildFile("INDEX.md").loadFileAsString();
+
+    check("Audit32 6.4 trailing dots leave the folder VST3/Acme/Synth and INDEX.md names that folder",
+          vst3.getChildFile("Acme").getChildFile("Synth").getChildFile("PARAMETERS.md").existsAsFile()
+              && index.contains("folder VST3/Acme/Synth/")
+              && ! index.contains("Acme./Synth."));
+
+    check("Audit32 6.4 a trailing dot and space on a plugin name become VST3/Bold/Lead",
+          vst3.getChildFile("Bold").getChildFile("Lead").getChildFile("PARAMETERS.md").existsAsFile()
+              && index.contains("folder VST3/Bold/Lead/"));
+
+    check("Audit32 6.4 dot-only and empty names land in VST3/Unnamed/Unnamed inside the root",
+          vst3.getChildFile("Unnamed").getChildFile("Unnamed").getChildFile("PARAMETERS.md").existsAsFile()
+              && vst3.getChildFile("Unnamed").getChildFile("Unnamed").isAChildOf(vst3)
+              && index.contains("folder VST3/Unnamed/Unnamed/"));
+
+    root.deleteRecursively();
+}
+
 void testCapabilityUpdateQueuesSseEvent(const CheckFn& check)
 {
     LoopbackServer::takeQueuedEventsForTests();
@@ -589,6 +707,7 @@ void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
     // and loading a built-in preset as one undoable step.
     testListPresetsPaginatesAndFilters(service, check);
     testLoadPresetRestoresStateAndUndoes(session, service, check);
+    testAudit32BuiltInPresetValues(service, check);
 
     // 6.5A-3: two-stage harvest, unchanged-bundle fingerprints, capability export and the update event.
     testHarvestAnchorsAndFingerprints(check);
