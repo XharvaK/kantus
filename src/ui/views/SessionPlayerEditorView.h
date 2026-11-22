@@ -25,6 +25,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void lookAndFeelChanged() override;
 
     /** Every control shows the recipe's current value. */
     void refreshFromClip();
@@ -44,6 +45,9 @@ public:
     bool setControlForTest(const juce::String& key, const juce::var& v);
     void newSeedForTest();
     void convertForTest();
+    bool xyAxisLabelsClearForTest() const;
+    int xyAxisLabelCountForTest() const;
+    void setPadSideForTest(int side);
 
 private:
     enum class Kind { slider, integer, toggle, combo };
@@ -68,6 +72,7 @@ private:
     void pushSeed();
     void convertNow();
     void setControlsEnabled(bool enabled);
+    void applyThemeColours();
 
     /** The region in the session's current Edit, or nullptr once it is deleted or the Edit is replaced. */
     te::MidiClip* resolveClip() const;

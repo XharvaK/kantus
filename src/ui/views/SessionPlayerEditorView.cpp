@@ -1,5 +1,7 @@
 #include "ui/views/SessionPlayerEditorView.h"
 
+#include "ui/TextFit.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <cmath>
@@ -105,6 +107,22 @@ public:
         repaint();
     }
 
+    /** Test hooks: the visible axis labels must never overlap at any pad size. */
+    bool axisLabelsClear() const
+    {
+        const auto labels = axisLabels();
+        for (size_t i = 0; i < labels.size(); ++i)
+            for (size_t j = i + 1; j < labels.size(); ++j)
+                if (labels[i].bounds.intersects(labels[j].bounds))
+                    return false;
+        return true;
+    }
+
+    int axisLabelCount() const
+    {
+        return static_cast<int>(axisLabels().size());
+    }
+
     void paint(juce::Graphics& g) override
     {
         const auto& t = laf.theme();
@@ -129,20 +147,8 @@ public:
 
         g.setFont(laf.makeFont(norma::core::text::meta));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.drawText("Loud", juce::Rectangle<float>(plot.getX() + 2.0f, plot.getY() + 2.0f, 60.0f, 14.0f),
-                   juce::Justification::left, false);
-        g.drawText("Soft", juce::Rectangle<float>(plot.getX() + 2.0f, plot.getY() + plot.getHeight() * 0.75f - 7.0f, 60.0f, 14.0f),
-                   juce::Justification::left, false);
-        g.drawText("Simple", juce::Rectangle<float>(plot.getX() + 2.0f, plot.getBottom() - 16.0f, 60.0f, 14.0f),
-                   juce::Justification::left, false);
-        g.drawText("Complex", juce::Rectangle<float>(plot.getRight() - 62.0f, plot.getBottom() - 16.0f, 60.0f, 14.0f),
-                   juce::Justification::right, false);
-        g.drawText("Complexity " + juce::String(complexity, 2),
-                   juce::Rectangle<float>(plot.getRight() - 118.0f, plot.getY() + 2.0f, 116.0f, 14.0f),
-                   juce::Justification::right, false);
-        g.drawText("Intensity " + juce::String(intensity, 2),
-                   juce::Rectangle<float>(plot.getRight() - 118.0f, plot.getY() + 16.0f, 116.0f, 14.0f),
-                   juce::Justification::right, false);
+        for (const auto& label : axisLabels())
+            g.drawText(label.text, label.bounds, juce::Justification::centredLeft, false);
 
         const float puckX = plot.getX() + static_cast<float>(complexity) * plot.getWidth();
         const float puckY = plot.getBottom() - static_cast<float>(intensity) * plot.getHeight();
@@ -200,9 +206,73 @@ public:
     }
 
 private:
+    struct AxisLabel {
+        juce::String text;
+        juce::Rectangle<float> bounds;
+    };
+
+    /** Axis labels with measured widths, so nothing overlaps on a narrow pad. A narrow pad keeps
+        only "Loud" and "Complex" (the labels that name the two axes) and stacks the readouts. */
+    std::vector<AxisLabel> axisLabels() const
+    {
+        std::vector<AxisLabel> labels;
+
+        const auto plot = plotArea();
+        if (plot.getWidth() <= 0.0f || plot.getHeight() <= 0.0f)
+            return labels;
+
+        const auto font = laf.makeFont(norma::core::text::meta);
+        const float edge = norma::core::space::s2;
+        const float gap = norma::core::space::s4;
+        const float lineHeight = norma::core::text::meta.lineHeight;
+
+        const juce::String loud("Loud");
+        const juce::String soft("Soft");
+        const juce::String simple("Simple");
+        const juce::String complex("Complex");
+        const juce::String complexityText("Complexity " + juce::String(complexity, 2));
+        const juce::String intensityText("Intensity " + juce::String(intensity, 2));
+
+        const float loudWidth = text_fit::widthOf(font, loud) + 1.0f;
+        const float softWidth = text_fit::widthOf(font, soft) + 1.0f;
+        const float simpleWidth = text_fit::widthOf(font, simple) + 1.0f;
+        const float complexWidth = text_fit::widthOf(font, complex) + 1.0f;
+        const float readoutsWidth = juce::jmax(text_fit::widthOf(font, complexityText),
+                                               text_fit::widthOf(font, intensityText)) + 1.0f;
+
+        const bool compact = plot.getWidth() < loudWidth + gap + readoutsWidth + edge * 2.0f;
+
+        const auto addLabel = [&labels, lineHeight](const juce::String& text, float x, float y, float width) {
+            labels.push_back({ text, { x, y, width, lineHeight } });
+        };
+
+        if (plot.getWidth() >= loudWidth + edge * 2.0f)
+            addLabel(loud, plot.getX() + edge, plot.getY() + edge, loudWidth);
+
+        if (plot.getWidth() >= readoutsWidth + edge * 2.0f) {
+            const float x = plot.getRight() - edge - readoutsWidth;
+            const float y = compact ? plot.getY() + edge + lineHeight + edge : plot.getY() + edge;
+            addLabel(complexityText, x, y, readoutsWidth);
+            addLabel(intensityText, x, y + lineHeight, readoutsWidth);
+        }
+
+        if (! compact)
+            addLabel(soft, plot.getX() + edge, plot.getY() + plot.getHeight() * 0.75f - lineHeight * 0.5f,
+                     softWidth);
+
+        if (plot.getHeight() >= lineHeight * 2.0f + edge * 2.0f) {
+            if (! compact)
+                addLabel(simple, plot.getX() + edge, plot.getBottom() - edge - lineHeight, simpleWidth);
+            addLabel(complex, plot.getRight() - edge - complexWidth, plot.getBottom() - edge - lineHeight,
+                     complexWidth);
+        }
+
+        return labels;
+    }
+
     juce::Rectangle<float> plotArea() const
     {
-        return getLocalBounds().toFloat().reduced(12.0f);
+        return getLocalBounds().toFloat().reduced(norma::core::space::s12);
     }
 
     void setFromPosition(juce::Point<float> position)
@@ -320,12 +390,10 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     playerDisplayName = propertyOf(PlayerController::describeParams(playerType), "displayName").toString();
     title.setText(playerDisplayName + ": " + clipToUse.getName(), juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::title));
-    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_primary));
     addAndMakeVisible(title);
 
     styleLabel.setText("Style", juce::dontSendNotification);
     styleLabel.setFont(laf.makeFont(norma::core::text::label));
-    styleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
     addAndMakeVisible(styleLabel);
 
     const auto styleInfo = PlayerController::describeStyles(playerType);
@@ -355,14 +423,11 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     addAndMakeVisible(styleBox);
 
     description.setFont(laf.makeFont(norma::core::text::meta));
-    description.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_tertiary));
-    description.setMinimumHorizontalScale(0.6f);
     addAndMakeVisible(description);
 
     if (playerType == "drummer") {
         drummerLabel.setText("Drummer", juce::dontSendNotification);
         drummerLabel.setFont(laf.makeFont(norma::core::text::label));
-        drummerLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
         addAndMakeVisible(drummerLabel);
 
         drummerBox.setWantsKeyboardFocus(true);
@@ -474,7 +539,6 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
     hint.setText("Changes regenerate this region and the players that follow it.", juce::dontSendNotification);
     hint.setFont(laf.makeFont(norma::core::text::meta));
-    hint.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_tertiary));
     addAndMakeVisible(hint);
 
     pad = std::make_unique<PadComponent>(laf, [this](double x, double y) { pushXY(x, y); });
@@ -483,8 +547,9 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     preview = std::make_unique<PreviewComponent>([this] { return resolveClip(); }, laf);
     addAndMakeVisible(*preview);
 
+    applyThemeColours();
     refreshFromClip();
-    setSize(px(norma::core::space::s48 * 18.0f), px(norma::core::space::s48 * 10.0f)); // about 140 px of slider travel per row
+    setSize(px(norma::core::space::s48 * 20.0f), px(norma::core::space::s48 * 10.0f)); // about 130 px of slider travel per row
 }
 
 SessionPlayerEditorView::~SessionPlayerEditorView() = default;
@@ -505,8 +570,6 @@ SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind,
     if (control->hasNameLabel()) {
         control->nameLabel.setText(label, juce::dontSendNotification);
         control->nameLabel.setFont(laf.makeFont(norma::core::text::label));
-        control->nameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
-        control->nameLabel.setMinimumHorizontalScale(0.8f);
         addAndMakeVisible(control->nameLabel);
     }
 
@@ -515,8 +578,6 @@ SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind,
         case Kind::integer:
             control->slider = std::make_unique<juce::Slider>(juce::Slider::LinearHorizontal, juce::Slider::NoTextBox);
             control->slider->setRange(minimum, maximum, kind == Kind::integer ? 1.0 : 0.01);
-            control->slider->setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(laf.theme().accent_fill));
-            control->slider->setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(laf.theme().surface_sunken));
             control->slider->setWantsKeyboardFocus(true);
             control->slider->setTitle(label);
             control->slider->onValueChange = [this, raw] {
@@ -530,7 +591,6 @@ SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind,
             addAndMakeVisible(*control->slider);
 
             control->valueLabel.setFont(laf.makeFont(norma::core::text::meta));
-            control->valueLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_tertiary));
             control->valueLabel.setJustificationType(juce::Justification::centredRight);
             addAndMakeVisible(control->valueLabel);
             break;
@@ -539,7 +599,6 @@ SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind,
             control->toggle = std::make_unique<juce::ToggleButton>(label);
             control->toggle->setWantsKeyboardFocus(true);
             control->toggle->setTitle(label);
-            control->toggle->setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
             control->toggle->onClick = [this, raw] { pushControl(*raw, juce::var(raw->toggle->getToggleState())); };
             addAndMakeVisible(*control->toggle);
             break;
@@ -804,6 +863,43 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
     g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
 }
 
+void SessionPlayerEditorView::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+
+    if (pad != nullptr)
+        pad->repaint();
+    if (preview != nullptr)
+        preview->repaint();
+}
+
+/** Colours set on these labels and sliders override the LookAndFeel, so a theme switch has to set
+    them again from the Norma tokens. */
+void SessionPlayerEditorView::applyThemeColours()
+{
+    const auto& t = laf.theme();
+
+    title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
+    styleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    description.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+    drummerLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    hint.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+
+    for (auto& control : controls) {
+        if (control->hasNameLabel())
+            control->nameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+        if (control->hasValueLabel())
+            control->valueLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+        if (control->slider != nullptr) {
+            control->slider->setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(t.accent_fill));
+            control->slider->setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(t.surface_sunken));
+        }
+        if (control->toggle != nullptr)
+            control->toggle->setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    }
+}
+
 void SessionPlayerEditorView::resized()
 {
     const bool drummer = playerType == "drummer";
@@ -893,7 +989,7 @@ void SessionPlayerEditorView::resized()
             continue;
         }
 
-        control->nameLabel.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 2.1f)));
+        control->nameLabel.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 3.2f)));
         if (control->hasValueLabel())
             control->valueLabel.setBounds(line.removeFromRight(px(norma::core::space::s48 * 0.8f)));
         line.removeFromLeft(px(norma::core::space::s4));
@@ -995,6 +1091,22 @@ void SessionPlayerEditorView::newSeedForTest()
 void SessionPlayerEditorView::convertForTest()
 {
     convertNow();
+}
+
+bool SessionPlayerEditorView::xyAxisLabelsClearForTest() const
+{
+    return pad != nullptr && pad->axisLabelsClear();
+}
+
+int SessionPlayerEditorView::xyAxisLabelCountForTest() const
+{
+    return pad != nullptr ? pad->axisLabelCount() : 0;
+}
+
+void SessionPlayerEditorView::setPadSideForTest(int side)
+{
+    if (pad != nullptr)
+        pad->setBounds(pad->getX(), pad->getY(), side, side);
 }
 
 } // namespace kantus

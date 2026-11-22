@@ -7,6 +7,7 @@
 #include "engine/ProjectController.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/TextFit.h"
 #include "ui/views/SessionPlayerEditorView.h"
 
 #include <juce_core/juce_core.h>
@@ -73,6 +74,34 @@ int drummerPersonaCount()
     if (auto* personas = propertyOfVar(styles, "personas").getArray())
         return personas->size();
     return 0;
+}
+
+/** The first label under parent whose text matches exactly, at any depth. */
+juce::Label* findLabel(juce::Component& parent, const juce::String& text)
+{
+    for (auto* child : parent.getChildren()) {
+        if (auto* label = dynamic_cast<juce::Label*>(child))
+            if (label->getText() == text)
+                return label;
+
+        if (auto* nested = findLabel(*child, text))
+            return nested;
+    }
+    return nullptr;
+}
+
+/** True when the label draws all of its text on one line at full size, in the font the
+    LookAndFeel actually paints with. */
+bool labelTextFits(juce::Label* label)
+{
+    if (label == nullptr)
+        return false;
+
+    const auto border = label->getBorderSize();
+    const auto textWidth = static_cast<float>(label->getWidth() - border.getLeftAndRight());
+    const auto font = label->getLookAndFeel().getLabelFont(*label);
+
+    return text_fit::widthOf(font, label->getText()) <= textWidth;
 }
 
 } // namespace
@@ -254,6 +283,72 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         view.cancelAndWaitForEditWorkForTest();
         check("Audit32 1.5 cancelAndWaitForEditWork drops the player editor window",
               opened && ! view.hasPlayerEditorWindowForTest());
+    }
+
+    // Audit32 7.13: a theme switch re-applies the colours the editor sets on its labels.
+    {
+        auto* track = projects.addMidiTrack("Editor Theme Colours");
+        auto* clip = track != nullptr ? insertPlayer(*track, "bass", 33) : nullptr;
+        bool ok = false;
+
+        if (clip != nullptr) {
+            NormaLookAndFeel themeLaf;
+            SessionPlayerEditorView view(session, *clip, themeLaf);
+            auto* styleLabelFound = findLabel(view, "Style");
+            const bool darkOk = styleLabelFound != nullptr
+                                && styleLabelFound->findColour(juce::Label::textColourId)
+                                       == NormaLookAndFeel::colour(norma::kantus::dark::theme.text_secondary);
+
+            themeLaf.setAppearance(Appearance::light);
+            view.sendLookAndFeelChange();
+
+            const bool lightOk = styleLabelFound != nullptr
+                                 && styleLabelFound->findColour(juce::Label::textColourId)
+                                        == NormaLookAndFeel::colour(norma::kantus::light::theme.text_secondary);
+            ok = darkOk && lightOk;
+        }
+
+        check("Audit32 7.13 lookAndFeelChanged re-applies label colours", ok);
+    }
+
+    // Audit32 7.13: the longest control names fit the label column at full width.
+    {
+        auto* keysTrack = projects.addMidiTrack("Editor Label Fit Keys");
+        auto* keysClip = keysTrack != nullptr ? insertPlayer(*keysTrack, "keys", 34) : nullptr;
+        auto* bassTrack = projects.addMidiTrack("Editor Label Fit Bass");
+        auto* bassClip = bassTrack != nullptr ? insertPlayer(*bassTrack, "bass", 35) : nullptr;
+        bool ok = false;
+
+        if (keysClip != nullptr && bassClip != nullptr) {
+            SessionPlayerEditorView keysView(session, *keysClip, laf);
+            keysView.setLookAndFeel(&laf);
+            SessionPlayerEditorView bassView(session, *bassClip, laf);
+            bassView.setLookAndFeel(&laf);
+            ok = labelTextFits(findLabel(keysView, "Left Hand Position"))
+                 && labelTextFits(findLabel(bassView, "Turnaround Complexity"));
+        }
+
+        check("Audit32 7.13 long control labels fit the label column without squeezing", ok);
+    }
+
+    // Audit32 7.13: the XY pad labels keep clear of one another at every practical pad size.
+    {
+        auto* track = projects.addMidiTrack("Editor XY Labels");
+        auto* clip = track != nullptr ? insertPlayer(*track, "keys", 36) : nullptr;
+        bool ok = false;
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            view.setPadSideForTest(202);
+            ok = view.xyAxisLabelsClearForTest() && view.xyAxisLabelCountForTest() >= 6;
+
+            for (const int side : { 170, 146, 120, 100, 80, 40 }) {
+                view.setPadSideForTest(side);
+                ok = ok && view.xyAxisLabelsClearForTest();
+            }
+        }
+
+        check("Audit32 7.13 XY axis labels never overlap on a narrow pad", ok);
     }
 
     // Leave the shared session as this suite found it.
