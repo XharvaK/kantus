@@ -294,8 +294,26 @@ int runUxSelfTests(AudioSession& session,
             button.paintEntireComponent(g, false);
         }
         const float buttonEdge = bestStripContrast(buttonImage, 10, 85, 0, 1, chrome);
-        report("Contrast: button border reaches 3:1 against the control bar",
-               buttonEdge >= 3.0f);
+        // B.1: the rest button is deliberately quiet. Its divider edge stays visible,
+        // while the old 3:1 frame now belongs to keyboard focus alone.
+        report("Contrast: the quiet rest button edge stays visible below the old 3:1 frame",
+               buttonEdge >= 1.2f && buttonEdge < 3.0f);
+
+        juce::Image hoverImage(juce::Image::ARGB, 96, 28, true);
+        {
+            juce::Graphics g(hoverImage);
+            g.fillAll(chrome);
+            juce::TextButton button("Library");
+            button.setLookAndFeel(&laf);
+            button.setBounds(0, 0, 96, 28);
+            laf.drawButtonBackground(g, button, NormaLookAndFeel::colour(t.surface_raised), true, false);
+        }
+        const auto restFill = buttonImage.getPixelAt(48, 14);
+        const auto hoverFill = hoverImage.getPixelAt(48, 14);
+        const float fillDelta = std::abs(hoverFill.getFloatRed() - restFill.getFloatRed())
+                                + std::abs(hoverFill.getFloatGreen() - restFill.getFloatGreen())
+                                + std::abs(hoverFill.getFloatBlue() - restFill.getFloatBlue());
+        report("Contrast: hover adds the state layer to the rest fill", fillDelta > 0.02f);
 
         juce::Image popupImage(juce::Image::ARGB, 220, 120, true);
         {

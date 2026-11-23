@@ -163,8 +163,6 @@ void NormaLookAndFeel::drawButtonBackground(juce::Graphics& g,
     const bool isOn = button.getToggleState();
     const bool enabled = button.isEnabled();
 
-    const auto edges = button.getConnectedEdgeFlags();
-    juce::ignoreUnused(edges);
     const bool roundLeft = !button.isConnectedOnLeft();
     const bool roundRight = !button.isConnectedOnRight();
 
@@ -173,46 +171,31 @@ void NormaLookAndFeel::drawButtonBackground(juce::Graphics& g,
                               r, r,
                               roundLeft, roundRight, roundLeft, roundRight);
 
-    // Vertical bevel between two surface tokens; state never relies on a single flat fill.
-    const juce::Colour base = isOn ? backgroundColour : colour(themeColors.surface_raised);
-    juce::Colour top = base.brighter(0.06f);
-    juce::Colour bottom = base.darker(0.10f);
-    if (!enabled) {
-        top = colour(themeColors.surface_chrome);
-        bottom = colour(themeColors.surface_chrome);
-    }
-
-    if (shouldDrawButtonAsDown) {
-        top = (isOn ? base.darker(0.16f) : colour(themeColors.surface_sunken));
-        bottom = (isOn ? base.darker(0.08f) : colour(themeColors.surface_sunken));
-    }
-
-    juce::ColourGradient gradient(top, bounds.getX(), bounds.getY(),
-                                  bottom, bounds.getX(), bounds.getBottom(), false);
-    g.setGradientFill(gradient);
+    // Quiet at rest: one flat fill, no gradient. The button's own colour is the fill
+    // (surface_raised for an ordinary button, its state colour when toggled on).
+    g.setColour(enabled ? backgroundColour : colour(themeColors.surface_chrome));
     g.fillPath(shape);
 
-    // Top inner highlight, then a hover wash. Both are token layers, never raw alpha colours.
-    g.setColour(colour(themeColors.state_hover));
-    g.fillPath(shape);
-
-    if (shouldDrawButtonAsHighlighted && !shouldDrawButtonAsDown) {
-        g.setColour(colour(themeColors.state_selected));
-        g.fillPath(shape);
+    // State is one translucent layer, and only when the pointer is on the button.
+    if (enabled) {
+        if (shouldDrawButtonAsDown) {
+            g.setColour(colour(themeColors.state_selected));
+            g.fillPath(shape);
+        } else if (shouldDrawButtonAsHighlighted) {
+            g.setColour(colour(themeColors.state_hover));
+            g.fillPath(shape);
+        }
     }
 
-    // Crisp inset line for pressed buttons.
-    if (shouldDrawButtonAsDown) {
-        g.setColour(colour(themeColors.surface_base));
-        g.drawLine(bounds.getX() + r, bounds.getY() + norma::core::border::width * 0.5f,
-                   bounds.getRight() - r, bounds.getY() + norma::core::border::width * 0.5f,
-                   norma::core::border::width);
+    // A lit toggle carries its state in the fill, so it needs no frame. Everything
+    // else gets the quiet divider; keyboard focus alone raises the ring.
+    if (button.hasKeyboardFocus(true)) {
+        g.setColour(colour(themeColors.line_ring));
+        g.strokePath(shape, juce::PathStrokeType(norma::core::focus::width));
+    } else if (!isOn || !enabled) {
+        g.setColour(colour(themeColors.line_divider));
+        g.strokePath(shape, juce::PathStrokeType(norma::core::border::width));
     }
-
-    const bool hasFocus = button.hasKeyboardFocus(true);
-    g.setColour(colour(hasFocus ? themeColors.line_ring : themeColors.line_edge));
-    g.strokePath(shape, juce::PathStrokeType(hasFocus ? norma::core::focus::width
-                                                      : norma::core::border::width));
 }
 
 void NormaLookAndFeel::drawButtonText(juce::Graphics& g,
