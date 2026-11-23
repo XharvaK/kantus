@@ -326,6 +326,12 @@ int runUxSelfTests(AudioSession& session,
         knob.setModulationAmount(-1.0f);
         const bool clampLow = std::abs(knob.getModulationAmount()) < 0.001f;
         report("Rotary: modulation ring amount clamps to 0..1", clampHigh && clampLow);
+
+        bool hasValueLabel = false;
+        for (auto* child : knob.getChildren())
+            if (dynamic_cast<juce::Label*>(child) != nullptr)
+                hasValueLabel = true;
+        report("UI34 A.1 KantusKnob leaves no hidden value label behind", ! hasValueLabel);
     }
 
     // 5. Six appearances resolve to their own palettes and round-trip by name.

@@ -178,6 +178,10 @@ void KantusKnob::applyValuePopupColours(juce::Label& label) const
 
 void KantusKnob::lookAndFeelChanged()
 {
+    // Slider drops its value label here when the style is NoTextBox, and refreshes
+    // the colours the base class reads. Skipping this left a zero size "0.00" label.
+    juce::Slider::lookAndFeelChanged();
+
     if (auto* label = valuePopup.getComponent())
         applyValuePopupColours(*label);
 
