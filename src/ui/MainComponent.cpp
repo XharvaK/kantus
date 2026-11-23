@@ -660,6 +660,34 @@ public:
                            + px(norma::core::space::s6));
         midiRows.setBounds(area.removeFromBottom(midiRows.getPreferredHeight()));
         selector.setBounds(area);
+
+        // JUCE sizes each selector label from the font it measured at attach time, so
+        // some labels end up narrower than the font they draw with. Widen each label to
+        // its measured text, keeping its right edge against the drop-down.
+        auto widen = [](auto&& self, juce::Component& parent) -> void {
+            for (auto* child : parent.getChildren()) {
+                if (child == nullptr)
+                    continue;
+
+                if (auto* label = dynamic_cast<juce::Label*>(child)) {
+                    const auto text = label->getText();
+                    if (text.isNotEmpty()) {
+                        const auto needed = juce::GlyphArrangement::getStringWidthInt(label->getFont(), text)
+                                            + label->getBorderSize().getLeftAndRight();
+                        auto bounds = label->getBounds();
+                        if (bounds.getWidth() < needed) {
+                            const auto right = bounds.getRight();
+                            bounds.setX(std::max(0, right - needed));
+                            bounds.setWidth(right - bounds.getX());
+                            label->setBounds(bounds);
+                        }
+                    }
+                }
+
+                self(self, *child);
+            }
+        };
+        widen(widen, *this);
     }
 
 private:
