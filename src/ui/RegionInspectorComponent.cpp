@@ -291,9 +291,15 @@ void RegionInspectorComponent::applyThemeColours()
     for (auto* label : { &gainLabel, &transposeLabel, &fadeInLabel, &fadeOutLabel })
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
-    for (auto* slider : { &gainSlider, &transposeSlider, &fadeInSlider, &fadeOutSlider })
+    // Audio and MIDI rows share one path, so every value box follows the appearance.
+    for (auto* slider : { &gainSlider, &transposeSlider, &fadeInSlider, &fadeOutSlider,
+                          &strengthSlider, &velocitySlider, &delaySlider }) {
         slider->setColour(juce::Slider::textBoxTextColourId,
                           NormaLookAndFeel::colour(theme.text_primary));
+        // Editable boxes; the selection tint comes from the accent token, not a literal.
+        slider->setColour(juce::Slider::textBoxHighlightColourId,
+                          NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.35f));
+    }
 
     timingLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
     emptyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
