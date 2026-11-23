@@ -4,6 +4,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/RegionController.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/RegionInspectorComponent.h"
@@ -131,6 +132,56 @@ int runUxAuditCraftStripsSelfTests(AudioSession& session,
         const float textWidth = kantus::text_fit::widthOf(laf.makeFont(norma::core::text::body), transposeText);
         report("UX audit craft strips: the Transpose value fits its box at the default inspector width",
                textWidth + 2.0f * kLabelBorderPx <= static_cast<float>(transposeBox.getWidth()));
+    }
+
+    // 9.2. MIDI Region Inspector: rows in Logic's order, mixed values, edits through the model.
+    {
+        auto& edit = session.getEdit();
+        auto* track = session.getProjectController().addMidiTrack("Audit 9.2 MIDI");
+
+        te::MidiClip* first = nullptr;
+        te::MidiClip* second = nullptr;
+
+        if (track != nullptr) {
+            const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            first = track->insertMIDIClip("First", { start, end }, nullptr).get();
+            second = track->insertMIDIClip("Second", { start, end }, nullptr).get();
+
+            if (first != nullptr)
+                RegionController::setTranspose(*first, 2);
+            if (second != nullptr)
+                RegionController::setTranspose(*second, 5);
+        }
+
+        if (first != nullptr && second != nullptr) {
+            RegionInspectorComponent inspector(session, laf, [] {});
+            inspector.setBounds(0, 0, 320, 330);
+            juce::Array<te::Clip*> clips;
+            clips.add(first);
+            clips.add(second);
+            inspector.setClips(clips);
+
+            const bool captionsOk =
+                inspector.isMidiCardForTest()
+                && inspector.getRowCaptionsForTest().joinIntoString(",")
+                       == "Quantize,Q-Strength,Transpose,Velocity,Delay,Loop";
+            const bool mixedOk = inspector.isMidiRowMixedForTest(2)
+                                 && inspector.getMidiRowTextForTest(2) == "*";
+
+            inspector.setTransposeSemitonesForTest(7);
+            const bool modelOk = RegionController::read(*first).transposeSemitones == 7
+                                 && RegionController::read(*second).transposeSemitones == 7;
+
+            edit.undo();
+            const bool undoOk = RegionController::read(*first).transposeSemitones == 2
+                                && RegionController::read(*second).transposeSemitones == 5;
+
+            report("Audit32 9.2 the MIDI Region Inspector edits Transpose through the model in one step",
+                   captionsOk && mixedOk && modelOk && undoOk);
+        } else {
+            report("Audit32 9.2 the MIDI Region Inspector needs two MIDI clips", false);
+        }
     }
 
     // 5. Notes action buttons: each zone is at least 24 px each way

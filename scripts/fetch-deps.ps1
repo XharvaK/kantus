@@ -117,6 +117,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-track-midi-in-render.patch"
         Why = "build saved track MIDI routing in offline renders"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-midi-region-params.patch"
+        Why = "play MIDI region transpose, velocity, delay and quantize in renders"
     }
 )
 

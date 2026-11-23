@@ -1263,6 +1263,41 @@ CommandResult handleRegionSetTranspose(CommandService& service, const juce::var&
     return regionApplied("region.setTranspose", clips);
 }
 
+CommandResult handleRegionSetMidiParams(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    std::optional<juce::String> quantize;
+    std::optional<int> quantizeStrength;
+    std::optional<int> velocity;
+    std::optional<int> delayTicks;
+
+    if (hasArg(args, "quantize"))
+        quantize = argValue(args, "quantize").toString();
+    if (hasArg(args, "quantizeStrength"))
+        quantizeStrength = static_cast<int>(argValue(args, "quantizeStrength"));
+    if (hasArg(args, "velocity"))
+        velocity = static_cast<int>(argValue(args, "velocity"));
+    if (hasArg(args, "delayTicks"))
+        delayTicks = static_cast<int>(argValue(args, "delayTicks"));
+
+    if (! quantize.has_value() && ! quantizeStrength.has_value() && ! velocity.has_value()
+        && ! delayTicks.has_value())
+        return badArgsResult("one MIDI region parameter is required", "quantize");
+
+    const auto result = RegionController::setMidiParams(clips, std::move(quantize),
+                                                        quantizeStrength, velocity, delayTicks);
+
+    if (! result.ok)
+        return badArgsResult(result.message, "quantize");
+
+    return regionApplied("region.setMidiParams", clips);
+}
+
 CommandResult handleRegionSetLoop(CommandService& service, const juce::var& args)
 {
     juce::String error;
@@ -6949,12 +6984,26 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      objectSchema({
                                       { "clipId", stringSchema(1) },
                                       { "clipIds", arraySchema(stringSchema(1)) },
-                                      { "semitones", integerSchema(-24, 24) }
+                                      { "semitones", integerSchema(-96, 96) }
                                   },
                                   { "semitones" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleRegionSetTranspose(service, args);
+                     } });
+
+    list.push_back({ "region.setMidiParams", "Set MIDI Region Parameters", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "clipIds", arraySchema(stringSchema(1)) },
+                                      { "quantize", stringSchema(1) },
+                                      { "quantizeStrength", integerSchema(0, 100) },
+                                      { "velocity", integerSchema(-99, 99) },
+                                      { "delayTicks", integerSchema(-1920, 1920) }
+                                  }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionSetMidiParams(service, args);
                      } });
 
     list.push_back({ "region.setLoop", "Set Region Looping", "reversible", "document",

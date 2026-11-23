@@ -15,6 +15,30 @@ te::AudioClipBase* asAudio(te::Clip& clip)
     return dynamic_cast<te::AudioClipBase*>(&clip);
 }
 
+te::MidiClip* asMidi(te::Clip& clip)
+{
+    return dynamic_cast<te::MidiClip*>(&clip);
+}
+
+const juce::Identifier kMidiTransposeProp { "kantusMidiTranspose" };
+const juce::Identifier kMidiVelocityProp { "kantusMidiVelocity" };
+const juce::Identifier kMidiDelayProp { "kantusMidiDelayTicks" };
+
+struct QuantizeChoice {
+    const char* logicName;
+    const char* engineType;
+};
+
+// Logic's note-value names against the engine's beat fractions (a 1/4 note is one beat in 4/4).
+const QuantizeChoice kQuantizeChoices[] = {
+    { "1/4",   "1 beat" },
+    { "1/8",   "1/2 beat" },
+    { "1/16",  "1/4 beat" },
+    { "1/32",  "1/8 beat" },
+    { "1/8T",  "1/3 beat" },
+    { "1/16T", "1/6 beat" }
+};
+
 const te::AudioClipBase* asAudio(const te::Clip& clip)
 {
     return dynamic_cast<const te::AudioClipBase*>(&clip);
@@ -121,7 +145,59 @@ RegionController::Info RegionController::read(const te::Clip& clip)
         info.transposeSemitones = audio->getTransposeSemiTones(false);
     }
 
+    if (const auto* midi = dynamic_cast<const te::MidiClip*>(&clip)) {
+        info.canMidiParams = true;
+        info.canTranspose = true;
+        info.transposeSemitones = static_cast<int>(clip.state.getProperty(kMidiTransposeProp, 0));
+        info.velocityOffset = static_cast<int>(clip.state.getProperty(kMidiVelocityProp, 0));
+        info.delayTicks = static_cast<int>(clip.state.getProperty(kMidiDelayProp, 0));
+
+        const auto& quantisation = midi->getQuantisation();
+        const auto typeName = quantisation.getType(false);
+        info.quantize = typeName == "(none)" ? juce::String("Off")
+                                             : quantizeNameForEngineType(typeName);
+        info.quantizeStrength = info.quantize == "Off"
+                                    ? 0
+                                    : juce::roundToInt(quantisation.getProportion() * 100.0f);
+    }
+
     return info;
+}
+
+juce::StringArray RegionController::midiQuantizeChoices()
+{
+    juce::StringArray choices { "Off" };
+
+    for (const auto& choice : kQuantizeChoices)
+        choices.add(choice.logicName);
+
+    return choices;
+}
+
+juce::String RegionController::engineQuantizeTypeForName(const juce::String& name)
+{
+    const auto trimmed = name.trim();
+    if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("Off"))
+        return "(none)";
+
+    for (const auto& choice : kQuantizeChoices)
+        if (trimmed.equalsIgnoreCase(choice.logicName))
+            return choice.engineType;
+
+    return "(none)";
+}
+
+juce::String RegionController::quantizeNameForEngineType(const juce::String& engineType)
+{
+    const auto trimmed = engineType.trim();
+    if (trimmed.isEmpty() || trimmed == "(none)")
+        return "Off";
+
+    for (const auto& choice : kQuantizeChoices)
+        if (trimmed.equalsIgnoreCase(choice.engineType))
+            return choice.logicName;
+
+    return "Off";
 }
 
 RegionController::Result RegionController::setGainDb(te::Clip& clip, float db)
@@ -214,20 +290,122 @@ RegionController::Result RegionController::setTranspose(const std::vector<te::Cl
 {
     auto* first = firstClip(clips);
     int audioCount = 0;
+    int midiCount = 0;
 
-    for (auto* clip : clips)
-        if (clip != nullptr && asAudio(*clip) != nullptr)
+    for (auto* clip : clips) {
+        if (clip == nullptr)
+            continue;
+        if (asAudio(*clip) != nullptr)
             ++audioCount;
+        else if (asMidi(*clip) != nullptr)
+            ++midiCount;
+    }
 
-    if (first == nullptr || audioCount == 0)
-        return Result::failure("not_audio", "Transpose applies to audio regions only.");
+    if (first == nullptr || (audioCount == 0 && midiCount == 0))
+        return Result::failure("not_transposable", "Transpose applies to audio and MIDI regions.");
 
-    const int clamped = std::clamp(semitones, -maxTransposeSemitones, maxTransposeSemitones);
     undo::beginTransaction(first->edit, "Transpose Region");
 
+    for (auto* clip : clips) {
+        if (clip == nullptr)
+            continue;
+
+        if (auto* audio = asAudio(*clip)) {
+            audio->setTranspose(std::clamp(semitones, -maxTransposeSemitones, maxTransposeSemitones));
+        } else if (asMidi(*clip) != nullptr) {
+            clip->state.setProperty(kMidiTransposeProp,
+                                    std::clamp(semitones, -maxMidiTransposeSemitones,
+                                               maxMidiTransposeSemitones),
+                                    &first->edit.getUndoManager());
+        }
+    }
+
+    return Result::success();
+}
+
+RegionController::Result RegionController::setMidiParams(te::Clip& clip,
+                                                         std::optional<juce::String> quantize,
+                                                         std::optional<int> quantizeStrength,
+                                                         std::optional<int> velocity,
+                                                         std::optional<int> delayTicks,
+                                                         bool startTransaction)
+{
+    return setMidiParams({ &clip }, std::move(quantize), quantizeStrength, velocity, delayTicks,
+                         startTransaction);
+}
+
+RegionController::Result RegionController::setMidiParams(const std::vector<te::Clip*>& clips,
+                                                         std::optional<juce::String> quantize,
+                                                         std::optional<int> quantizeStrength,
+                                                         std::optional<int> velocity,
+                                                         std::optional<int> delayTicks,
+                                                         bool startTransaction)
+{
+    auto* first = firstClip(clips);
+
+    if (first == nullptr)
+        return Result::failure("no_region", "Select a MIDI region first.");
+
+    if (! quantize.has_value() && ! quantizeStrength.has_value() && ! velocity.has_value()
+        && ! delayTicks.has_value())
+        return Result::failure("no_values", "Pass at least one MIDI region parameter.");
+
+    if (quantize.has_value() && quantize->trim().isNotEmpty()
+        && ! quantize->equalsIgnoreCase("Off")
+        && engineQuantizeTypeForName(*quantize) == "(none)")
+        return Result::failure("unsupported_quantize",
+                               "Quantize must be Off, 1/4, 1/8, 1/16, 1/32, 1/8T or 1/16T.");
+
+    if (quantizeStrength.has_value() && (*quantizeStrength < 0 || *quantizeStrength > 100))
+        return Result::failure("invalid_strength", "Q-Strength runs from 0 to 100 percent.");
+
+    if (velocity.has_value()
+        && (*velocity < -maxMidiVelocityOffset || *velocity > maxMidiVelocityOffset))
+        return Result::failure("invalid_velocity",
+                               "Velocity runs from -99 to +99.");
+
+    if (delayTicks.has_value()
+        && (*delayTicks < -maxMidiDelayTicks || *delayTicks > maxMidiDelayTicks))
+        return Result::failure("invalid_delay", "Delay runs from -1920 to +1920 ticks.");
+
+    bool anyMidi = false;
     for (auto* clip : clips)
-        if (auto* audio = clip != nullptr ? asAudio(*clip) : nullptr)
-            audio->setTranspose(clamped);
+        if (clip != nullptr && asMidi(*clip) != nullptr)
+            anyMidi = true;
+
+    if (! anyMidi)
+        return Result::failure("not_midi", "MIDI region parameters apply to MIDI regions only.");
+
+    if (startTransaction)
+        undo::beginTransaction(first->edit, "Set MIDI Region Parameters");
+    auto& undoManager = first->edit.getUndoManager();
+
+    for (auto* clip : clips) {
+        auto* midi = clip != nullptr ? asMidi(*clip) : nullptr;
+        if (midi == nullptr)
+            continue;
+
+        auto& quantisation = midi->getQuantisation();
+
+        if (quantize.has_value()) {
+            const auto engineType = engineQuantizeTypeForName(*quantize);
+            quantisation.setType(engineType);
+
+            if (engineType == "(none)")
+                quantisation.setProportion(0.0f);
+            else if (! quantizeStrength.has_value())
+                quantisation.setProportion(1.0f);
+        }
+
+        if (quantizeStrength.has_value())
+            quantisation.setProportion(static_cast<float>(*quantizeStrength) / 100.0f);
+
+        if (velocity.has_value())
+            clip->state.setProperty(kMidiVelocityProp, *velocity, &undoManager);
+
+        if (delayTicks.has_value())
+            clip->state.setProperty(kMidiDelayProp, *delayTicks, &undoManager);
+    }
 
     return Result::success();
 }
@@ -292,6 +470,12 @@ juce::var RegionController::toJson(const te::Clip& clip)
     object->setProperty("canLoop", info.canLoop);
 
     if (auto* midiClip = dynamic_cast<const te::MidiClip*>(&clip)) {
+        object->setProperty("canMidiParams", true);
+        object->setProperty("quantize", info.quantize);
+        object->setProperty("quantizeStrength", info.quantizeStrength);
+        object->setProperty("velocityOffset", info.velocityOffset);
+        object->setProperty("delayTicks", info.delayTicks);
+
         const auto recipe = ComposeEngine::getRecipe(*midiClip);
         object->setProperty("hasRecipe", recipe.hasRecipe);
 

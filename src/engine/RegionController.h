@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -36,6 +37,12 @@ public:
         double fadeInSeconds = 0.0;
         double fadeOutSeconds = 0.0;
         int transposeSemitones = 0;
+        // MIDI region parameters. Playback-only; the stored notes never change.
+        bool canMidiParams = false;
+        juce::String quantize = "Off";
+        int quantizeStrength = 0;
+        int velocityOffset = 0;
+        int delayTicks = 0;
     };
 
     struct Result {
@@ -50,6 +57,16 @@ public:
     static constexpr float minGainDb = -24.0f;
     static constexpr float maxGainDb = 24.0f;
     static constexpr int maxTransposeSemitones = 24;
+    static constexpr int maxMidiTransposeSemitones = 96;
+    static constexpr int maxMidiVelocityOffset = 99;
+    static constexpr int maxMidiDelayTicks = 1920;
+
+    /** The Logic-style quantize choices the MIDI Region Inspector offers. */
+    static juce::StringArray midiQuantizeChoices();
+
+    /** Pure mappings between the inspector's note names and the engine's beat fractions. */
+    static juce::String engineQuantizeTypeForName(const juce::String& name);
+    static juce::String quantizeNameForEngineType(const juce::String& engineType);
 
     RegionController() = delete;
 
@@ -67,9 +84,25 @@ public:
                            double fadeOutSeconds,
                            bool startTransaction = true);
 
-    /** Sets the region transpose in semitones. Audio regions only. */
+    /** Sets the region transpose in semitones. Audio regions keep the audio transpose; MIDI
+        regions store the playback-only transpose property (both undo in one step). */
     static Result setTranspose(te::Clip& clip, int semitones);
     static Result setTranspose(const std::vector<te::Clip*>& clips, int semitones);
+
+    /** Sets non-destructive MIDI region parameters. Each optional argument that is present is
+        applied to every selected MIDI region in one undo step. */
+    static Result setMidiParams(const std::vector<te::Clip*>& clips,
+                                std::optional<juce::String> quantize,
+                                std::optional<int> quantizeStrength,
+                                std::optional<int> velocity,
+                                std::optional<int> delayTicks,
+                                bool startTransaction = true);
+    static Result setMidiParams(te::Clip& clip,
+                                std::optional<juce::String> quantize,
+                                std::optional<int> quantizeStrength,
+                                std::optional<int> velocity,
+                                std::optional<int> delayTicks,
+                                bool startTransaction = true);
 
     /** Turns region looping on or off, keeping the current content as one loop. */
     static Result setLoop(te::Clip& clip, bool enabled);

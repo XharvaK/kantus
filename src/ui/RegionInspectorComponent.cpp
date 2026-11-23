@@ -139,7 +139,9 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
     setupSlider(transposeSlider, "Region transpose in semitones",
                 -RegionController::maxTransposeSemitones,
                 RegionController::maxTransposeSemitones, 1.0, norma::core::space::s48 * 1.25f);
-    transposeSlider.textFromValueFunction = [](double value) { return formatSemitones(value); };
+    transposeSlider.textFromValueFunction = [this](double value) {
+        return midiMixed[2] ? juce::String("*") : formatSemitones(value);
+    };
     transposeSlider.valueFromTextFunction = [](const juce::String& text) {
         return text.getDoubleValue();
     };
@@ -175,6 +177,75 @@ RegionInspectorComponent::RegionInspectorComponent(AudioSession& sessionToUse,
         if (!updating)
             applyFades(!gestureActive);
     };
+
+    // MIDI region rows, in Logic's order: Quantize, Q-Strength, Transpose, Velocity, Delay.
+    setupRowLabel(quantizeLabel, "Quantize");
+    setupRowLabel(strengthLabel, "Q-Strength");
+    setupRowLabel(velocityLabel, "Velocity");
+    setupRowLabel(delayLabel, "Delay");
+
+    quantizeBox.addItemList(RegionController::midiQuantizeChoices(), 1);
+    quantizeBox.addItem("*", quantizeMixedId);
+    quantizeBox.setTooltip("Quantize the region at playback; the stored notes stay untouched");
+    quantizeBox.onChange = [this] {
+        if (!updating && quantizeBox.getSelectedId() != quantizeMixedId)
+            applyMidiParams(0, true);
+    };
+    addAndMakeVisible(quantizeBox);
+
+    setupSlider(strengthSlider, "Q-Strength percent", 0.0, 100.0, 1.0,
+                norma::core::space::s48 * 1.1f);
+    strengthSlider.textFromValueFunction = [this](double value) {
+        return midiMixed[1] ? juce::String("*") : juce::String(juce::roundToInt(value)) + "%";
+    };
+    strengthSlider.valueFromTextFunction = [](const juce::String& text) {
+        return text.getDoubleValue();
+    };
+    strengthSlider.onDragStart = [this] { beginGesture("Set MIDI Region Parameters"); };
+    strengthSlider.onDragEnd = [this] { finishEdit(); };
+    strengthSlider.onValueChange = [this] {
+        if (!updating)
+            applyMidiParams(1, !gestureActive);
+    };
+
+    setupSlider(velocitySlider, "Velocity offset", -RegionController::maxMidiVelocityOffset,
+                RegionController::maxMidiVelocityOffset, 1.0, norma::core::space::s48 * 1.1f);
+    velocitySlider.textFromValueFunction = [this](double value) {
+        return midiMixed[3] ? juce::String("*")
+                            : (value >= 0.0 ? "+" : "") + juce::String(juce::roundToInt(value));
+    };
+    velocitySlider.valueFromTextFunction = [](const juce::String& text) {
+        return text.getDoubleValue();
+    };
+    velocitySlider.onDragStart = [this] { beginGesture("Set MIDI Region Parameters"); };
+    velocitySlider.onDragEnd = [this] { finishEdit(); };
+    velocitySlider.onValueChange = [this] {
+        if (!updating)
+            applyMidiParams(3, !gestureActive);
+    };
+
+    setupSlider(delaySlider, "Delay in ticks at 960 per quarter note",
+                -RegionController::maxMidiDelayTicks, RegionController::maxMidiDelayTicks, 1.0,
+                norma::core::space::s48 * 1.35f);
+    delaySlider.textFromValueFunction = [this](double value) {
+        return midiMixed[4] ? juce::String("*")
+                            : (value >= 0.0 ? "+" : "") + juce::String(juce::roundToInt(value));
+    };
+    delaySlider.valueFromTextFunction = [](const juce::String& text) {
+        return text.getDoubleValue();
+    };
+    delaySlider.onDragStart = [this] { beginGesture("Set MIDI Region Parameters"); };
+    delaySlider.onDragEnd = [this] { finishEdit(); };
+    delaySlider.onValueChange = [this] {
+        if (!updating)
+            applyMidiParams(4, !gestureActive);
+    };
+
+    loopRowLabel.setText("Loop", juce::dontSendNotification);
+    loopRowLabel.setFont(laf.makeFont(norma::core::text::meta));
+    loopRowLabel.setMinimumHorizontalScale(1.0f);
+    addChildComponent(loopRowLabel);
+    addChildComponent(loopButton);
 
     timingLabel.setFont(laf.makeFont(norma::core::text::meta));
     timingLabel.setMinimumHorizontalScale(1.0f); // Cut with an ellipsis, never squeezed
@@ -230,6 +301,10 @@ void RegionInspectorComponent::applyThemeColours()
 
 juce::StringArray RegionInspectorComponent::getRowCaptionsForTest() const
 {
+    if (midiCard)
+        return { quantizeLabel.getText(), strengthLabel.getText(), transposeLabel.getText(),
+                 velocityLabel.getText(), delayLabel.getText(), loopRowLabel.getText() };
+
     return { gainLabel.getText(), transposeLabel.getText(), fadeInLabel.getText(), fadeOutLabel.getText() };
 }
 
@@ -261,6 +336,13 @@ int RegionInspectorComponent::preferredHeight() const
                           + norma::core::font::lineHeight::md + norma::core::space::s6
                           + norma::core::border::width + norma::core::space::s8);
     const int footer = px(norma::core::space::s6 + norma::core::font::lineHeight::xs);
+
+    if (info.canMidiParams) {
+        // Quantize combo (28) + four 24 px sliders + the Loop row, with four gaps.
+        return padding + header
+               + px(norma::core::size::controlMd + kRowHeight * 5.0f + kGap * 5.0f)
+               + footer;
+    }
 
     if (!info.canGain) {
         // MIDI: the note hint replaces the three parameter rows.
@@ -328,7 +410,39 @@ bool RegionInspectorComponent::isEditing() const noexcept
 {
     return gestureActive || nameLabel.isBeingEdited()
            || gainSlider.isMouseButtonDown() || transposeSlider.isMouseButtonDown()
-           || fadeInSlider.isMouseButtonDown() || fadeOutSlider.isMouseButtonDown();
+           || fadeInSlider.isMouseButtonDown() || fadeOutSlider.isMouseButtonDown()
+           || strengthSlider.isMouseButtonDown() || velocitySlider.isMouseButtonDown()
+           || delaySlider.isMouseButtonDown();
+}
+
+bool RegionInspectorComponent::isMidiCardForTest() const noexcept
+{
+    return midiCard;
+}
+
+juce::String RegionInspectorComponent::getMidiRowTextForTest(int row)
+{
+    switch (row) {
+        case 0:
+            if (quantizeBox.getSelectedId() == quantizeMixedId)
+                return "*";
+            return quantizeBox.getText();
+        case 1: return strengthSlider.getTextFromValue(strengthSlider.getValue());
+        case 2: return transposeSlider.getTextFromValue(transposeSlider.getValue());
+        case 3: return velocitySlider.getTextFromValue(velocitySlider.getValue());
+        case 4: return delaySlider.getTextFromValue(delaySlider.getValue());
+        default: return {};
+    }
+}
+
+bool RegionInspectorComponent::isMidiRowMixedForTest(int row) const
+{
+    return row >= 0 && row < 5 && midiMixed[row];
+}
+
+void RegionInspectorComponent::setTransposeSemitonesForTest(int value)
+{
+    transposeSlider.setValue(value, juce::sendNotificationSync);
 }
 
 void RegionInspectorComponent::refreshValues()
@@ -363,14 +477,101 @@ void RegionInspectorComponent::refreshValues()
     loopButton.setToggleState(info.loopEnabled, juce::dontSendNotification);
     loopButton.setEnabled(info.canLoop);
 
-    const double maxFade = std::max(0.01, primary->getPosition().getLength().inSeconds());
-    fadeInSlider.setRange(0.0, maxFade, 0.01);
-    fadeOutSlider.setRange(0.0, maxFade, 0.01);
+    midiCard = info.canMidiParams;
 
-    gainSlider.setValue(info.gainDb, juce::dontSendNotification);
-    transposeSlider.setValue(info.transposeSemitones, juce::dontSendNotification);
-    fadeInSlider.setValue(info.fadeInSeconds, juce::dontSendNotification);
-    fadeOutSlider.setValue(info.fadeOutSeconds, juce::dontSendNotification);
+    for (bool& mixed : midiMixed)
+        mixed = false;
+
+    if (midiCard) {
+        auto quantize = info.quantize;
+        int strength = info.quantizeStrength;
+        int transpose = info.transposeSemitones;
+        int velocity = info.velocityOffset;
+        int delay = info.delayTicks;
+
+        for (auto* clip : clips) {
+            const auto other = RegionController::read(*clip);
+
+            if (! other.quantize.equalsIgnoreCase(quantize))
+                midiMixed[0] = true;
+            if (other.quantizeStrength != strength)
+                midiMixed[1] = true;
+            if (other.transposeSemitones != transpose)
+                midiMixed[2] = true;
+            if (other.velocityOffset != velocity)
+                midiMixed[3] = true;
+            if (other.delayTicks != delay)
+                midiMixed[4] = true;
+        }
+
+        const auto choices = RegionController::midiQuantizeChoices();
+        const int index = choices.indexOf(quantize, true);
+        quantizeBox.setSelectedId(midiMixed[0] ? quantizeMixedId : index + 1,
+                                  juce::dontSendNotification);
+
+        strengthSlider.setRange(0.0, 100.0, 1.0);
+        strengthSlider.setValue(strength, juce::dontSendNotification);
+
+        transposeSlider.setRange(-RegionController::maxMidiTransposeSemitones,
+                                 RegionController::maxMidiTransposeSemitones, 1.0);
+        transposeSlider.setValue(transpose, juce::dontSendNotification);
+
+        velocitySlider.setValue(velocity, juce::dontSendNotification);
+        delaySlider.setValue(delay, juce::dontSendNotification);
+
+        quantizeLabel.setVisible(true);
+        quantizeBox.setVisible(true);
+        strengthLabel.setVisible(true);
+        strengthSlider.setVisible(true);
+        velocityLabel.setVisible(true);
+        velocitySlider.setVisible(true);
+        delayLabel.setVisible(true);
+        delaySlider.setVisible(true);
+        loopRowLabel.setVisible(true);
+        transposeLabel.setVisible(true);
+        transposeSlider.setVisible(true);
+
+        gainLabel.setVisible(false);
+        gainSlider.setVisible(false);
+        fadeInLabel.setVisible(false);
+        fadeInSlider.setVisible(false);
+        fadeOutLabel.setVisible(false);
+        fadeOutSlider.setVisible(false);
+        emptyLabel.setVisible(false);
+    } else {
+        const double maxFade = std::max(0.01, primary->getPosition().getLength().inSeconds());
+        fadeInSlider.setRange(0.0, maxFade, 0.01);
+        fadeOutSlider.setRange(0.0, maxFade, 0.01);
+
+        gainSlider.setValue(info.gainDb, juce::dontSendNotification);
+        transposeSlider.setRange(-RegionController::maxTransposeSemitones,
+                                 RegionController::maxTransposeSemitones, 1.0);
+        transposeSlider.setValue(info.transposeSemitones, juce::dontSendNotification);
+        fadeInSlider.setValue(info.fadeInSeconds, juce::dontSendNotification);
+        fadeOutSlider.setValue(info.fadeOutSeconds, juce::dontSendNotification);
+
+        gainLabel.setVisible(true);
+        transposeLabel.setVisible(true);
+        fadeInLabel.setVisible(true);
+        fadeOutLabel.setVisible(true);
+        gainSlider.setVisible(true);
+        transposeSlider.setVisible(true);
+        fadeInSlider.setVisible(true);
+        fadeOutSlider.setVisible(true);
+        emptyLabel.setVisible(false);
+
+        quantizeLabel.setVisible(false);
+        quantizeBox.setVisible(false);
+        strengthLabel.setVisible(false);
+        strengthSlider.setVisible(false);
+        velocityLabel.setVisible(false);
+        velocitySlider.setVisible(false);
+        delayLabel.setVisible(false);
+        delaySlider.setVisible(false);
+        loopRowLabel.setVisible(false);
+    }
+
+    loopButton.setVisible(true);
 
     // The text functions are assigned after the text boxes are built, and a
     // setValue with an unchanged value does not rebuild the text.
@@ -378,17 +579,9 @@ void RegionInspectorComponent::refreshValues()
     transposeSlider.updateText();
     fadeInSlider.updateText();
     fadeOutSlider.updateText();
-
-    const bool audio = info.canGain;
-    gainLabel.setVisible(audio);
-    transposeLabel.setVisible(audio);
-    fadeInLabel.setVisible(audio);
-    fadeOutLabel.setVisible(audio);
-    gainSlider.setVisible(audio);
-    transposeSlider.setVisible(audio);
-    fadeInSlider.setVisible(audio);
-    fadeOutSlider.setVisible(audio);
-    emptyLabel.setVisible(!audio);
+    strengthSlider.updateText();
+    velocitySlider.updateText();
+    delaySlider.updateText();
 
     auto lengthText = juce::String(info.lengthBeats, 2);
     lengthText = lengthText.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
@@ -398,6 +591,7 @@ void RegionInspectorComponent::refreshValues()
                         juce::dontSendNotification);
 
     updating = false;
+    resized();
     repaint();
 }
 
@@ -455,6 +649,45 @@ void RegionInspectorComponent::applyTranspose()
         onChanged();
 
     if (!result.ok)
+        refreshValues();
+}
+
+void RegionInspectorComponent::applyMidiParams(int row, bool startTransaction)
+{
+    if (updating)
+        return;
+
+    if (row == 2) {
+        applyTranspose();
+        return;
+    }
+
+    std::optional<juce::String> quantize;
+    std::optional<int> strength;
+    std::optional<int> velocity;
+    std::optional<int> delay;
+
+    if (row == 0) {
+        if (quantizeBox.getSelectedId() == quantizeMixedId)
+            return;
+
+        quantize = quantizeBox.getText();
+    } else if (row == 1) {
+        strength = juce::roundToInt(strengthSlider.getValue());
+    } else if (row == 3) {
+        velocity = juce::roundToInt(velocitySlider.getValue());
+    } else if (row == 4) {
+        delay = juce::roundToInt(delaySlider.getValue());
+    } else {
+        return;
+    }
+
+    const auto result = RegionController::setMidiParams(resolveClips(), quantize, strength,
+                                                        velocity, delay, startTransaction);
+
+    if (result.ok && onChanged)
+        onChanged();
+    else if (!result.ok)
         refreshValues();
 }
 
@@ -521,10 +754,13 @@ void RegionInspectorComponent::resized()
     area.removeFromTop(px(norma::core::space::s6));
 
     auto nameRow = area.removeFromTop(px(norma::core::font::lineHeight::md));
-    const auto loopBounds = nameRow.removeFromRight(px(kLoopWidth)).reduced(0, 1);
-    loopButton.setBounds(loopBounds);
-    loopHitPad->setBounds(loopBounds.withSizeKeepingCentre(loopBounds.getWidth(), px(norma::core::size::controlSm)));
-    nameRow.removeFromRight(px(norma::core::space::s4));
+    juce::Rectangle<int> loopBounds;
+
+    if (! midiCard) {
+        loopBounds = nameRow.removeFromRight(px(kLoopWidth)).reduced(0, 1);
+        nameRow.removeFromRight(px(norma::core::space::s4));
+    }
+
     nameLabel.setBounds(nameRow);
 
     area.removeFromTop(px(norma::core::space::s6 + norma::core::border::width
@@ -535,7 +771,32 @@ void RegionInspectorComponent::resized()
         slider.setBounds(row);
     };
 
-    if (gainSlider.isVisible()) {
+    if (midiCard) {
+        auto row = area.removeFromTop(px(norma::core::size::controlMd));
+        quantizeLabel.setBounds(row.removeFromLeft(px(kRowLabelWidth)));
+        quantizeBox.setBounds(row);
+        area.removeFromTop(px(kGap));
+
+        layoutRow(area.removeFromTop(px(kRowHeight)), strengthLabel, strengthSlider);
+        area.removeFromTop(px(kGap));
+        layoutRow(area.removeFromTop(px(kRowHeight)), transposeLabel, transposeSlider);
+        area.removeFromTop(px(kGap));
+        layoutRow(area.removeFromTop(px(kRowHeight)), velocityLabel, velocitySlider);
+        area.removeFromTop(px(kGap));
+        layoutRow(area.removeFromTop(px(kRowHeight)), delayLabel, delaySlider);
+        area.removeFromTop(px(kGap));
+
+        auto loopRow = area.removeFromTop(px(kRowHeight));
+        loopRowLabel.setBounds(loopRow.removeFromLeft(px(kRowLabelWidth)));
+        loopBounds = loopRow.removeFromLeft(px(kLoopWidth)).reduced(0, 1);
+
+        gainLabel.setBounds({});
+        gainSlider.setBounds({});
+        fadeInLabel.setBounds({});
+        fadeInSlider.setBounds({});
+        fadeOutLabel.setBounds({});
+        fadeOutSlider.setBounds({});
+    } else if (gainSlider.isVisible()) {
         layoutRow(area.removeFromTop(px(kRowHeight)), gainLabel, gainSlider);
         area.removeFromTop(px(kGap));
         layoutRow(area.removeFromTop(px(kRowHeight)), transposeLabel, transposeSlider);
@@ -545,7 +806,16 @@ void RegionInspectorComponent::resized()
         layoutRow(area.removeFromTop(px(kRowHeight)), fadeOutLabel, fadeOutSlider);
         emptyLabel.setBounds({});
     } else {
-        emptyLabel.setBounds(area.removeFromTop(px(norma::core::font::lineHeight::xs) * 3));
+        emptyLabel.setBounds({});
+    }
+
+    if (! loopBounds.isEmpty()) {
+        loopButton.setBounds(loopBounds);
+        loopHitPad->setBounds(loopBounds.withSizeKeepingCentre(loopBounds.getWidth(),
+                                                               px(norma::core::size::controlSm)));
+    } else {
+        loopButton.setBounds({});
+        loopHitPad->setBounds({});
     }
 
     area.removeFromTop(px(norma::core::space::s6));

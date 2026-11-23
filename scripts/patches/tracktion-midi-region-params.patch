@@ -1,0 +1,192 @@
+diff --git a/modules/tracktion_engine/midi/tracktion_MidiList.cpp b/modules/tracktion_engine/midi/tracktion_MidiList.cpp
+index bee04fb..b58f016 100644
+--- a/modules/tracktion_engine/midi/tracktion_MidiList.cpp
++++ b/modules/tracktion_engine/midi/tracktion_MidiList.cpp
+@@ -1890,6 +1890,15 @@ juce::MidiMessageSequence MidiList::createDefaultPlaybackMidiSequence (const Mid
+     auto midiStartBeat = clip.getContentStartBeat();
+     auto channelNumber = list.getMidiChannel().getChannelNumber();
+ 
++    // Kantus MIDI region parameters: playback-only values stored on the clip. The stored notes
++    // are never changed; the Piano Roll keeps reading them.
++    static const juce::Identifier kantusTranspose ("kantusMidiTranspose");
++    static const juce::Identifier kantusVelocity  ("kantusMidiVelocity");
++    static const juce::Identifier kantusDelay     ("kantusMidiDelayTicks");
++    const int kantusTransposeValue = (int) clip.state.getProperty (kantusTranspose, 0);
++    const int kantusVelocityValue  = (int) clip.state.getProperty (kantusVelocity, 0);
++    const int kantusDelayTicks     = (int) clip.state.getProperty (kantusDelay, 0);
++
+     // NB: allow extra space here in case the notes get quantised or nudged around later on..
+     const auto overlapAllowance = 0.5_bd;
+     auto firstNoteBeat = timeBase == TimeBase::beatsRaw ? list.getFirstBeatNumber() - overlapAllowance
+@@ -1989,6 +1998,43 @@ juce::MidiMessageSequence MidiList::createDefaultPlaybackMidiSequence (const Mid
+             addToSequence (destSequence, clip, timeBase, *e);
+     }
+ 
++    // Transpose and velocity: playback-only offsets, clamped, applied after every event exists.
++    // Delay waits for the quantise: the seconds/beats sequence is already quantised above, so it
++    // can shift now; the beatsRaw sequence is quantised in LoopingMidiNode, which shifts there.
++    if (kantusTransposeValue != 0 || kantusVelocityValue != 0)
++    {
++        for (auto* event : destSequence)
++        {
++            auto message = event->message;
++
++            if (message.isNoteOn())
++            {
++                const int newNote = juce::jlimit (0, 127, message.getNoteNumber() + kantusTransposeValue);
++                const int newVelocity = juce::jlimit (1, 127, (int) message.getVelocity() + kantusVelocityValue);
++                event->message = juce::MidiMessage::noteOn (message.getChannel(), newNote,
++                                                            (juce::uint8) newVelocity)
++                                     .withTimeStamp (message.getTimeStamp());
++            }
++            else if (message.isNoteOff())
++            {
++                const int newNote = juce::jlimit (0, 127, message.getNoteNumber() + kantusTransposeValue);
++                event->message = juce::MidiMessage::noteOff (message.getChannel(), newNote,
++                                                             (juce::uint8) message.getVelocity())
++                                     .withTimeStamp (message.getTimeStamp());
++            }
++        }
++    }
++
++    if (kantusDelayTicks != 0 && timeBase != TimeBase::beatsRaw)
++    {
++        const auto clipStartBeat = clip.getStartBeat();
++        const double delaySeconds = (ts.toTime (clipStartBeat + BeatDuration::fromBeats (kantusDelayTicks / 960.0))
++                                     - ts.toTime (clipStartBeat)).inSeconds();
++
++        for (auto* event : destSequence)
++            event->message.setTimeStamp (std::max (0.0, event->message.getTimeStamp() + delaySeconds));
++    }
++
+     return destSequence;
+ }
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.cpp
+index af60ce2..747e3d2 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.cpp
+@@ -811,11 +811,13 @@ class CachingMidiEventGenerator : public MidiGenerator
+ public:
+     CachingMidiEventGenerator (std::vector<juce::MidiMessageSequence> seq,
+                                QuantisationType qt,
+-                               const GrooveTemplate& grooveTemplate, float grooveStrength_)
++                               const GrooveTemplate& grooveTemplate, float grooveStrength_,
++                               double delayBeats_)
+         : sequences (std::move (seq)),
+           quantisation (std::move (qt)),
+           groove (grooveTemplate),
+-          grooveStrength (grooveStrength_)
++          grooveStrength (grooveStrength_),
++          delayBeats (delayBeats_)
+     {
+         // Cache the sequence at 0.0 time to reserve the required storage
+         cacheSequence (0.0, {});
+@@ -903,6 +905,12 @@ public:
+         if (! groove.isEmpty())
+             MidiHelpers::applyGrooveToSequence (groove, grooveStrength, currentSequence);
+ 
++        // Kantus MIDI region delay: applied after the quantise (which is above), so it survives
++        // the grid snap. Loop copies are shifted with the cached sequence at every wrap.
++        if (! juce::approximatelyEqual (delayBeats, 0.0))
++            for (auto& event : currentSequence.events)
++                event.timeStamp += delayBeats;
++
+         currentSequence.sortEvents();
+ 
+         if (clipRange)
+@@ -943,6 +951,7 @@ private:
+     const QuantisationType quantisation;
+     const GrooveTemplate groove;
+     float grooveStrength = 0.0;
++    double delayBeats = 0.0;
+ 
+     size_t currentSequenceIndex = 0;
+     double cachedSequenceOffset = 0.0;
+@@ -1158,14 +1167,16 @@ public:
+                           BeatDuration offsetToUse,
+                           const QuantisationType& quantisation_,
+                           const GrooveTemplate* groove_,
+-                          float grooveStrength_)
++                          float grooveStrength_,
++                          double delayBeats_)
+         : sequences (std::move (sequencesToUse)),
+           editRange (editRangeToUse),
+           loopRange (loopRangeToUse),
+           offset (offsetToUse),
+           quantisation (quantisation_),
+           groove (groove_ != nullptr ? *groove_ : GrooveTemplate()),
+-          grooveStrength (grooveStrength_)
++          grooveStrength (grooveStrength_),
++          delayBeats (delayBeats_)
+     {
+         assert (sequences.size() > 0);
+     }
+@@ -1195,7 +1206,8 @@ public:
+             shouldSendNoteOffsForNotesNoLongerPlaying = true;
+ 
+         auto cachingGenerator = std::make_unique<CachingMidiEventGenerator> (std::move (sequences),
+-                                                                             std::move (quantisation), std::move (groove), grooveStrength);
++                                                                             std::move (quantisation), std::move (groove), grooveStrength,
++                                                                             delayBeats);
+         auto loopedGenerator = std::make_unique<LoopedMidiEventGenerator> (std::move (cachingGenerator),
+                                                                            activeNoteList, clipRangeRaw, loopRangeRaw);
+         generator = std::make_unique<OffsetMidiEventGenerator> (std::move (loopedGenerator),
+@@ -1419,6 +1431,7 @@ private:
+     QuantisationType quantisation;
+     GrooveTemplate groove;
+     float grooveStrength = 0.0f;
++    double delayBeats = 0.0;
+     bool initialised = false;
+ 
+     bool shouldCreateMessagesForTime = false, shouldSendNoteOffsForNotesNoLongerPlaying = false;
+@@ -1440,6 +1453,7 @@ LoopingMidiNode::LoopingMidiNode (std::vector<juce::MidiMessageSequence> sequenc
+                                   const QuantisationType& quantisation,
+                                   const GrooveTemplate* groove,
+                                   float grooveStrength,
++                                  double delayBeats,
+                                   std::function<bool()> shouldBeMuted)
+     : TracktionEngineNode (processStateToUse),
+       channelNumbers (midiChannelNumbers),
+@@ -1462,7 +1476,8 @@ LoopingMidiNode::LoopingMidiNode (std::vector<juce::MidiMessageSequence> sequenc
+                                                                    sequenceOffset,
+                                                                    quantisation,
+                                                                    groove,
+-                                                                   grooveStrength);
++                                                                   grooveStrength,
++                                                                   delayBeats);
+ }
+ 
+ const std::shared_ptr<ActiveNoteList>& LoopingMidiNode::getActiveNoteList() const
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.h b/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.h
+index 930a0b8..b2caa14 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_LoopingMidiNode.h
+@@ -38,6 +38,7 @@ public:
+                      const QuantisationType&,
+                      const GrooveTemplate*,
+                      float grooveStrength,
++                     double delayBeats,
+                      std::function<bool()> shouldBeMutedDelegate = nullptr);
+ 
+     /** Returns the EditItemID to identify this Node. */
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+index e46f6c7..3b0ee5a 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+@@ -703,6 +790,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForMidiClip (MidiClip& clip, c
+                                                  clip.getQuantisation(),
+                                                  clip.edit.engine.getGrooveTemplateManager().getTemplateByName (clip.getGrooveTemplate()),
+                                                  clip.getGrooveStrength(),
++                                                 (double) clip.state.getProperty (juce::Identifier ("kantusMidiDelayTicks"), 0) / 960.0,
+                                                  [&trackMuteState]
+                                                  {
+                                                       if (! trackMuteState.shouldTrackBeAudible())
+@@ -764,6 +852,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForStepClip (StepClip& clip, c
+                                                  QuantisationType(),
+                                                  nullptr,
+                                                  0.0f,
++                                                 0.0,
+                                                  [&trackMuteState]
+                                                  {
+                                                      if (! trackMuteState.shouldTrackBeAudible())

@@ -5,6 +5,7 @@
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
 #include "engine/ProjectController.h"
+#include "engine/RegionController.h"
 #include "engine/RenderThreading.h"
 #include "ui/MainComponent.h"
 
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace kantus::tests {
 namespace {
@@ -675,6 +677,199 @@ void runAuditRenderSelfTests(AudioSession& session, const CheckFn& check)
                               + " gone=" + juce::String(static_cast<int>(copyGone))
                               + " switched=" + juce::String(static_cast<int>(switched))),
               ok);
+    }
+
+    // Audit32 9.1: MIDI region parameters reach the playback sequence and the offline render,
+    // while the stored notes stay untouched.
+    {
+        int renderCounter = 0;
+
+        auto makeRegion = [&](te::Engine& engine, std::unique_ptr<te::Edit>& editOut,
+                              ProjectController*& controllerOut) -> te::MidiClip* {
+            editOut = te::Edit::createSingleTrackEdit(engine);
+            auto* controller = new ProjectController(engine, *editOut);
+            controllerOut = controller;
+            auto* track = controller->addMidiTrack("Audit32 MIDI Render");
+
+            if (track == nullptr)
+                return nullptr;
+
+            auto plugin = editOut->getPluginCache().createNewPlugin(te::FourOscPlugin::xmlTypeName, {});
+            if (plugin != nullptr)
+                track->pluginList.insertPlugin(plugin, 0, nullptr);
+
+            const auto start = editOut->tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+            const auto end = editOut->tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+            return track->insertMIDIClip("Region", { start, end }, nullptr).get();
+        };
+
+        auto readSequence = [](te::MidiClip& clip) {
+            return clip.getSequence().exportToPlaybackMidiSequence(clip, te::MidiList::TimeBase::beatsRaw, false);
+        };
+
+        // Transpose and velocity: the exported sequence changes, the stored note does not.
+        {
+            std::unique_ptr<te::Edit> edit;
+            ProjectController* controller = nullptr;
+            auto* clip = makeRegion(session.getEngine(), edit, controller);
+            bool sequenceOk = false;
+            bool storedOk = false;
+
+            if (clip != nullptr) {
+                clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.07),
+                                            te::BeatDuration::fromBeats(0.5), 50, 0, nullptr);
+                RegionController::setTranspose(*clip, 2);
+                RegionController::setMidiParams({ clip }, std::nullopt, std::nullopt, -99, std::nullopt);
+
+                const auto sequence = readSequence(*clip);
+                int noteNumber = -1;
+                int velocity = -1;
+
+                for (int i = 0; i < sequence.getNumEvents(); ++i)
+                    if (auto* event = sequence.getEventPointer(i))
+                        if (event->message.isNoteOn()) {
+                            noteNumber = event->message.getNoteNumber();
+                            velocity = event->message.getVelocity();
+                            break;
+                        }
+
+                const auto* stored = clip->getSequence().getNotes().getFirst();
+                sequenceOk = noteNumber == 62 && velocity == 1;
+                storedOk = stored != nullptr && stored->getNoteNumber() == 60
+                           && stored->getVelocity() == 50;
+            }
+
+            delete controller;
+            check("Audit32 9.1 transpose and velocity apply to playback, not to the stored note",
+                  sequenceOk && storedOk);
+        }
+
+        // Render: pitch from transpose, onset from delay after quantize, in both time bases.
+        {
+            auto render = [&](bool proxy,
+                              std::optional<int> transpose,
+                              std::optional<juce::String> quantize,
+                              std::optional<int> strength,
+                              std::optional<int> delay,
+                              double& onset,
+                              double& hz) -> bool {
+                std::unique_ptr<te::Edit> edit;
+                ProjectController* controller = nullptr;
+                auto* clip = makeRegion(session.getEngine(), edit, controller);
+                bool ok = false;
+
+                if (clip != nullptr) {
+                    clip->setUsesProxy(proxy);
+                    clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.07),
+                                                te::BeatDuration::fromBeats(0.5), 100, 0, nullptr);
+
+                    if (transpose.has_value())
+                        RegionController::setTranspose(*clip, *transpose);
+                    if (quantize.has_value() || strength.has_value() || delay.has_value())
+                        RegionController::setMidiParams({ clip }, quantize, strength, std::nullopt, delay);
+
+                    const auto out = tempDir.getChildFile(
+                        "audit32-midi-region-" + juce::String(proxy ? "s" : "b")
+                        + juce::String(++renderCounter) + ".wav");
+                    ProjectController::ExportOptions options;
+                    options.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                                  te::TimePosition::fromSeconds(1.0));
+
+                    if (controller->exportWav(out, options).success) {
+                        juce::AudioFormatManager formats;
+                        formats.registerBasicFormats();
+                        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(out));
+
+                        if (reader != nullptr && reader->lengthInSamples > 0) {
+                            juce::AudioBuffer<float> buffer(1, static_cast<int>(reader->lengthInSamples));
+                            reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, false);
+
+                            const auto* samples = buffer.getReadPointer(0);
+                            int first = -1;
+                            for (int i = 0; i < buffer.getNumSamples(); ++i)
+                                if (std::abs(samples[i]) > 0.002f) {
+                                    first = i;
+                                    break;
+                                }
+
+                            if (first >= 0) {
+                                onset = static_cast<double>(first) / reader->sampleRate;
+
+                                const int window = juce::jmin(4096, buffer.getNumSamples() - first);
+                                const int minLag = static_cast<int>(reader->sampleRate / 1200.0);
+                                const int maxLag = static_cast<int>(reader->sampleRate / 80.0);
+                                double best = 0.0;
+                                int bestLag = 0;
+
+                                for (int lag = minLag; lag <= maxLag && lag < window; ++lag) {
+                                    double sum = 0.0;
+                                    for (int i = 0; i + lag < window; ++i)
+                                        sum += static_cast<double>(samples[first + i])
+                                               * static_cast<double>(samples[first + i + lag]);
+
+                                    if (sum > best) {
+                                        best = sum;
+                                        bestLag = lag;
+                                    }
+                                }
+
+                                hz = bestLag > 0 ? reader->sampleRate / bestLag : 0.0;
+                                ok = true;
+                            }
+                        }
+                    }
+                }
+
+                delete controller;
+                return ok;
+            };
+
+            for (int base = 0; base < 2; ++base) {
+                const bool proxy = base == 0;
+                double onset = 0.0;
+                double hz = 0.0;
+
+                const bool plain = render(proxy, std::nullopt, std::nullopt, std::nullopt, std::nullopt, onset, hz);
+                const double plainOnset = onset;
+                double transposedOnset = 0.0;
+                double transposedHz = 0.0;
+                const bool transposed = render(proxy, 2, std::nullopt, std::nullopt, std::nullopt,
+                                               transposedOnset, transposedHz);
+                double delayedOnset = 0.0;
+                double delayedHz = 0.0;
+                const bool delayed = render(proxy, std::nullopt, std::nullopt, std::nullopt, 480,
+                                            delayedOnset, delayedHz);
+
+                const bool pitchOk = plain && transposed
+                                     && std::abs(hz - 261.6) < 15.0
+                                     && std::abs(transposedHz - 293.7) < 18.0;
+                const bool delayOk = delayed
+                                     && std::abs((delayedOnset - plainOnset) - 0.25) < 0.02;
+
+                check(juce::String("Audit32 9.1 transpose and delay render in the ")
+                          + (proxy ? "seconds" : "beatsRaw") + " time base",
+                      pitchOk && delayOk);
+            }
+
+            // Quantize strength 0.07 beats: 1/16 at 100 goes to 0.0, at 50 to 0.035.
+            for (int base = 0; base < 2; ++base) {
+                const bool proxy = base == 0;
+                double fullOnset = 0.0;
+                double fullHz = 0.0;
+                double halfOnset = 0.0;
+                double halfHz = 0.0;
+                const bool full = render(proxy, std::nullopt, juce::String("1/16"), 100, std::nullopt,
+                                         fullOnset, fullHz);
+                const bool half = render(proxy, std::nullopt, juce::String("1/16"), 50, std::nullopt,
+                                         halfOnset, halfHz);
+
+                check(juce::String("Audit32 9.1 quantize strength 100 and 50 render in the ")
+                          + (proxy ? "seconds" : "beatsRaw") + " time base",
+                      full && half
+                          && std::abs(fullOnset - 0.0) < 0.01
+                          && std::abs(halfOnset - 0.0175) < 0.01);
+            }
+        }
     }
 
     tempDir.deleteRecursively();

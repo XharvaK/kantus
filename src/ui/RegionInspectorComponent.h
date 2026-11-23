@@ -58,6 +58,16 @@ public:
     /** The widest transpose value text, which must fit the transpose value box. */
     juce::String getTransposeValueTextForTest() const;
 
+    // MIDI card hooks
+    bool isMidiCardForTest() const noexcept;
+    /** The displayed value text of a MIDI row: 0 Quantize, 1 Q-Strength, 2 Transpose,
+        3 Velocity, 4 Delay. */
+    juce::String getMidiRowTextForTest(int row);
+    /** Which MIDI rows show the mixed-value star: 0 Quantize, 1 Q-Strength, 2 Transpose,
+        3 Velocity, 4 Delay. */
+    bool isMidiRowMixedForTest(int row) const;
+    void setTransposeSemitonesForTest(int value);
+
 private:
     class HitPad;
 
@@ -66,6 +76,7 @@ private:
     void applyGain(bool startTransaction);
     void applyFades(bool startTransaction);
     void applyTranspose();
+    void applyMidiParams(int row, bool startTransaction);
     void applyLoop();
     void applyRename();
     void beginGesture(const juce::String& label);
@@ -95,6 +106,20 @@ private:
     std::unique_ptr<HitPad> loopHitPad;
     juce::Label timingLabel;
     juce::Label emptyLabel;
+
+    // MIDI region rows
+    juce::Label quantizeLabel;
+    juce::Label strengthLabel;
+    juce::Label velocityLabel;
+    juce::Label delayLabel;
+    juce::Label loopRowLabel;
+    juce::ComboBox quantizeBox;
+    juce::Slider strengthSlider;
+    juce::Slider velocitySlider;
+    juce::Slider delaySlider;
+    bool midiCard = false;
+    bool midiMixed[5] = { false, false, false, false, false };
+    int quantizeMixedId = 100;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RegionInspectorComponent)
 };

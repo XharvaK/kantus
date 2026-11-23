@@ -277,7 +277,7 @@ void runRegionSelfTests(AudioSession& session,
         check("Region_LoopToggleKeepsOneCopy", enableOk && labelOk && loopOn && disableOk && loopOff);
     }
 
-    // 6. Region_MidiRejectsAudioOnlyParameters
+    // 6. Region_MidiParameters
     {
         EditFixture fixture(session.getEngine());
         auto& edit = fixture.get();
@@ -289,28 +289,93 @@ void runRegionSelfTests(AudioSession& session,
             const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
             const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
             midiClip = midiTrack->insertMIDIClip("Chords", { start, end }, nullptr).get();
+
+            if (midiClip != nullptr)
+                midiClip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.07),
+                                                te::BeatDuration::fromBeats(0.5), 100, 0, nullptr);
+
             edit.getUndoManager().clearUndoHistory();
         }
 
         bool readOk = false;
         bool gainRejected = false;
-        bool transposeRejected = false;
+        bool transposeOk = false;
+        bool notesUntouched = false;
+        bool paramsOk = false;
+        bool undoOneStep = false;
+        bool jsonOk = false;
         bool loopOk = false;
+        bool reloadOk = false;
 
         if (midiClip != nullptr) {
             const auto info = RegionController::read(*midiClip);
-            readOk = info.isMidi && !info.canGain && !info.canFade && !info.canTranspose
+            readOk = info.isMidi && !info.canGain && !info.canFade && info.canTranspose
+                     && info.canMidiParams && info.quantize == "Off" && info.quantizeStrength == 0
+                     && info.velocityOffset == 0 && info.delayTicks == 0
                      && info.canLoop && near(info.lengthBeats, 4.0, 1.0e-2);
 
             gainRejected = RegionController::setGainDb(*midiClip, -3.0f).errorCode == "not_audio";
-            transposeRejected = RegionController::setTranspose(*midiClip, 2).errorCode == "not_audio";
+
+            const int undoBefore = edit.getUndoManager().getUndoDescriptions().size();
+            transposeOk = RegionController::setTranspose(*midiClip, 2).ok
+                          && RegionController::read(*midiClip).transposeSemitones == 2
+                          && edit.getUndoManager().getUndoDescriptions().size() == undoBefore + 1;
+
+            notesUntouched = midiClip->getSequence().getNumNotes() == 1
+                             && midiClip->getSequence().getNotes().getFirst()->getNoteNumber() == 60;
+
+            const auto midiResult = RegionController::setMidiParams(
+                { midiClip }, juce::String("1/16"), 100, -99, 480);
+            const auto after = RegionController::read(*midiClip);
+
+            paramsOk = midiResult.ok && after.quantize == "1/16" && after.quantizeStrength == 100
+                       && after.velocityOffset == -99 && after.delayTicks == 480
+                       && after.transposeSemitones == 2;
+
+            const auto json = RegionController::toJson(*midiClip);
+            jsonOk = static_cast<int>(json.getProperty("quantizeStrength", 0)) == 100
+                     && static_cast<int>(json.getProperty("velocityOffset", 0)) == -99
+                     && static_cast<int>(json.getProperty("delayTicks", 0)) == 480
+                     && json.getProperty("quantize", {}).toString() == "1/16";
+
+            // One undo reverts every MIDI parameter set in that call (the transpose was its own).
+            edit.undo();
+            undoOneStep = RegionController::read(*midiClip).quantize == "Off"
+                          && RegionController::read(*midiClip).quantizeStrength == 0
+                          && RegionController::read(*midiClip).velocityOffset == 0
+                          && RegionController::read(*midiClip).delayTicks == 0
+                          && RegionController::read(*midiClip).transposeSemitones == 2;
 
             const auto looped = RegionController::setLoop(*midiClip, true);
             loopOk = looped.ok && RegionController::read(*midiClip).loopEnabled;
+
+            // Every change re-applies for the save/reload check below.
+            RegionController::setMidiParams({ midiClip }, juce::String("1/16"), 50, -99, 480);
+
+            const auto bundle = tempDir.getChildFile("RegionMidiParams.kantus");
+            const bool saved = fixture.getController().saveProjectBundle(bundle);
+            auto loaded = saved ? fixture.getController().loadProjectBundle(bundle) : nullptr;
+            reloadOk = false;
+
+            if (loaded != nullptr) {
+                for (auto* track : te::getAudioTracks(*loaded)) {
+                    for (auto* clip : track->getClips()) {
+                        auto* midi = dynamic_cast<te::MidiClip*>(clip);
+                        if (midi == nullptr || midi->getName() != "Chords")
+                            continue;
+
+                        const auto restored = RegionController::read(*midi);
+                        reloadOk = restored.quantize == "1/16" && restored.quantizeStrength == 50
+                                   && restored.velocityOffset == -99 && restored.delayTicks == 480
+                                   && restored.transposeSemitones == 2;
+                    }
+                }
+            }
         }
 
-        check("Region_MidiRejectsAudioOnlyParameters",
-              readOk && gainRejected && transposeRejected && loopOk);
+        check("Region_MidiParameters",
+              readOk && gainRejected && transposeOk && notesUntouched && paramsOk && undoOneStep
+                  && jsonOk && loopOk && reloadOk);
     }
 
     // 7. Region_RenameAndJson
