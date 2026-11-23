@@ -1035,26 +1035,33 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     // Full (>=480px): 4 FX + "+ FX" + Output
     // Medium (312..479px): 3 FX (if >=368px) or 2 FX + "+ FX" (real individual pills in docked Mixer!)
     // Compact (<312px): 1 combined FX slot
+    const int fxCount = static_cast<int>(collectInsertEffects().size());
+    int maxFxSlots = 1;
+
     if (isFullMode) {
-        out.visibleFxSlots = kMaxVisibleFxSlots;
+        maxFxSlots = kMaxVisibleFxSlots;
         out.showSeparateAddFx = true;
         out.showOutputSlot = true;
     } else if (isMedMode) {
-        out.visibleFxSlots = (totalH >= px(norma::core::space::s48 * 8.0f)) ? 3 : 2;
+        maxFxSlots = (totalH >= px(norma::core::space::s48 * 8.0f)) ? 3 : 2;
         out.showSeparateAddFx = true;
         out.showOutputSlot = (totalH >= px(norma::core::space::s48 * 7.5f));
     } else {
-        out.visibleFxSlots = 1;
+        maxFxSlots = 1;
         out.showSeparateAddFx = false;
         out.showOutputSlot = false;
     }
+
+    // Every insert shows its own slot, followed by exactly one empty slot. Slots beyond
+    // what fits collapse into one faint "N more" slot.
+    out.visibleFxSlots = std::clamp(fxCount + 1, 1, maxFxSlots);
 
     for (int i = 0; i < out.visibleFxSlots; ++i) {
         out.fxRects[static_cast<std::size_t>(i)] = body.removeFromTop(ctrlSm);
         body.removeFromTop(gap2);
     }
 
-    if (out.showSeparateAddFx) {
+    if (out.showSeparateAddFx && fxCount > out.visibleFxSlots) {
         out.addFxRect = body.removeFromTop(ctrlSm);
         body.removeFromTop(gap2);
     }
@@ -1461,18 +1468,20 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         }
     }
 
-    // Generic slot drawing helper (for Input, empty FX, +FX, Output)
+    // One slot style for Input, insert, send and output: a flat raised capsule with the
+    // name centred. The ring belongs to keyboard focus alone.
     auto paintSlot = [&](juce::Rectangle<int> rect,
                          const juce::String& text,
                          bool active,
                          bool hovered,
                          bool hasStatusDot,
                          std::uint32_t dotColor,
-                         bool bypassed) {
+                         bool bypassed,
+                         bool focused) {
         if (rect.isEmpty())
             return;
         const auto rf = rect.toFloat();
-        g.setColour(NormaLookAndFeel::colour(active ? t.surface_raised : t.surface_sunken));
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
         g.fillRoundedRectangle(rf, norma::core::radius::xs);
 
         if (hovered) {
@@ -1480,9 +1489,11 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillRoundedRectangle(rf, norma::core::radius::xs);
         }
 
-        g.setColour(NormaLookAndFeel::colour(hovered ? t.line_edge : t.line_divider));
+        g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring
+                                                     : (hovered ? t.line_edge : t.line_divider)));
         g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
-                               norma::core::radius::xs, norma::core::border::width);
+                               norma::core::radius::xs,
+                               focused ? norma::core::focus::width : norma::core::border::width);
 
         auto textRect = rect.reduced(px(norma::core::space::s4), 0);
         if (hasStatusDot) {
@@ -1504,31 +1515,26 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         const std::uint32_t fgToken = bypassed
                                           ? t.text_tertiary
-                                          : (hovered ? t.text_primary
-                                                     : (active ? t.text_primary : t.text_tertiary));
+                                          : (active ? t.text_primary : t.text_tertiary);
         g.setColour(NormaLookAndFeel::colour(fgToken));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(text, textRect, juce::Justification::centredLeft, 1);
+        g.drawFittedText(text, textRect, juce::Justification::centred, 1);
     };
 
-    // Master slots that do nothing are plain text, so they do not look like buttons
+    // Master slots share the same capsule but are not interactive.
     auto paintPlainSlot = [&](juce::Rectangle<int> rect, const juce::String& text) {
-        if (rect.isEmpty())
-            return;
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(text, rect.reduced(px(norma::core::space::s4), 0), juce::Justification::centredLeft, 1);
+        paintSlot(rect, text, true, false, false, 0, false, false);
     };
 
     // Logic-style populated FX pill with 3-zone hover (Power | Name | Chevron)
-    auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin, bool isHovered) {
+    auto paintFxPill = [&](juce::Rectangle<int> rect, te::Plugin& plugin, bool isHovered, bool focused) {
         if (rect.isEmpty())
             return;
         const bool bypassed = !plugin.isEnabled();
         const auto rf = rect.toFloat();
 
-        // Active FX uses daw.fxPill subtle studio-blue fill; bypassed uses recessed surface_sunken
-        g.setColour(NormaLookAndFeel::colour(bypassed ? t.surface_sunken : d.fxPill));
+        // Flat raised capsule, like every other slot; a bypassed insert keeps its name quiet.
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
         g.fillRoundedRectangle(rf, norma::core::radius::xs);
 
         if (isHovered) {
@@ -1536,13 +1542,11 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillRoundedRectangle(rf, norma::core::radius::xs);
         }
 
-        const auto borderCol = isHovered
-                                   ? NormaLookAndFeel::colour(t.line_edge)
-                                   : (bypassed ? NormaLookAndFeel::colour(t.line_edge)
-                                               : NormaLookAndFeel::colour(t.accent_text));
-        g.setColour(borderCol);
+        g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring
+                                                     : (isHovered ? t.line_edge : t.line_divider)));
         g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
-                               norma::core::radius::xs, norma::core::border::width);
+                               norma::core::radius::xs,
+                               focused ? norma::core::focus::width : norma::core::border::width);
 
         auto textRect = rect.reduced(px(norma::core::space::s4), 0);
 
@@ -1619,60 +1623,71 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                   hoverZone == HoverZone::inputSlot,
                   kind == TrackKind::midi,
                   hasInst ? d.track_midi : t.text_disabled,
-                  kind == TrackKind::midi && !hasInst);
+                  kind == TrackKind::midi && !hasInst,
+                  false);
     }
 
     // Interactive FX Insert slots
     const auto fxPlugins = collectInsertEffects();
+    auto slotHasFocus = [this](int slotIdx) {
+        return slotIdx >= 0 && slotIdx < static_cast<int>(fxFocusStops.size())
+               && fxFocusStops[static_cast<std::size_t>(slotIdx)] != nullptr
+               && fxFocusStops[static_cast<std::size_t>(slotIdx)]->hasKeyboardFocus(true);
+    };
+
     for (int i = 0; i < layout.visibleFxSlots; ++i) {
         const auto zone = static_cast<HoverZone>(static_cast<int>(HoverZone::fxSlot0) + i);
         const bool isHovered = (hoverZone == zone);
+        const bool focused = slotHasFocus(i);
         const auto& rect = layout.fxRects[static_cast<std::size_t>(i)];
 
         if (!layout.showSeparateAddFx && i == 0) {
-            // Compact mode: single FX summary / + FX slot
+            // Compact mode: single FX summary / empty slot
             if (fxPlugins.empty()) {
-                paintSlot(rect, "+ FX", false, isHovered, false, 0, false);
+                paintSlot(rect, "+", false, isHovered, false, 0, false, focused);
             } else if (fxPlugins.size() == 1) {
-                paintFxPill(rect, *fxPlugins[0], isHovered);
+                paintFxPill(rect, *fxPlugins[0], isHovered, focused);
             } else {
                 const auto rf = rect.toFloat();
-                g.setColour(NormaLookAndFeel::colour(d.fxPill));
+                g.setColour(NormaLookAndFeel::colour(t.surface_raised));
                 g.fillRoundedRectangle(rf, norma::core::radius::xs);
                 if (isHovered) {
                     g.setColour(NormaLookAndFeel::colour(t.state_hover));
                     g.fillRoundedRectangle(rf, norma::core::radius::xs);
                 }
-                g.setColour(NormaLookAndFeel::colour(isHovered ? t.line_edge : t.line_divider));
+                g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring
+                                                             : (isHovered ? t.line_edge : t.line_divider)));
                 g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
-                                       norma::core::radius::xs, norma::core::border::width);
+                                       norma::core::radius::xs,
+                                       focused ? norma::core::focus::width : norma::core::border::width);
                 const juce::String summary = "FX (" + juce::String(static_cast<int>(fxPlugins.size())) + ") +";
                 g.setColour(NormaLookAndFeel::colour(t.text_primary));
                 g.setFont(laf.makeFont(norma::core::text::meta));
-                g.drawFittedText(summary, rect.reduced(px(norma::core::space::s4), 0), juce::Justification::centredLeft, 1);
+                g.drawFittedText(summary, rect.reduced(px(norma::core::space::s4), 0),
+                                 juce::Justification::centred, 1);
             }
             continue;
         }
 
         if (i < static_cast<int>(fxPlugins.size())) {
-            paintFxPill(rect, *fxPlugins[static_cast<std::size_t>(i)], isHovered);
+            paintFxPill(rect, *fxPlugins[static_cast<std::size_t>(i)], isHovered, focused);
         } else {
-            paintSlot(rect,
-                      "+ FX",
-                      false,
-                      isHovered,
-                      false,
-                      0,
-                      false);
+            // Exactly one empty slot follows the last insert.
+            paintSlot(rect, "+", false, isHovered, false, 0, false, focused);
         }
     }
 
-    if (layout.showSeparateAddFx) {
+    if (layout.showSeparateAddFx && ! layout.addFxRect.isEmpty()) {
+        // Inserts that do not fit collapse into one faint "N more" slot.
         const int extraCount = std::max(0, static_cast<int>(fxPlugins.size()) - layout.visibleFxSlots);
-        const juce::String addLabel = (extraCount > 0)
-                                          ? ("+ FX (+" + juce::String(extraCount) + ")")
-                                          : "+ FX";
-        paintSlot(layout.addFxRect, addLabel, false, hoverZone == HoverZone::addFx, false, 0, false);
+        paintSlot(layout.addFxRect,
+                  juce::String(extraCount) + " more",
+                  false,
+                  hoverZone == HoverZone::addFx,
+                  false,
+                  0,
+                  false,
+                  false);
     }
 
     // Aux Sends row
@@ -1685,7 +1700,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         const bool ringHovered = (hoverZone == HoverZone::sendRing || draggingSendLevel);
 
         const auto sendF = layout.sendRect.toFloat();
-        g.setColour(NormaLookAndFeel::colour(hasSend ? t.surface_raised : t.surface_sunken));
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
         g.fillRoundedRectangle(sendF, norma::core::radius::xs);
         if (sendHovered) {
             g.setColour(NormaLookAndFeel::colour(t.state_hover));
@@ -1745,7 +1760,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() ? t.text_disabled : t.text_primary) : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(getAuxSendLabel(), sendTextRect, juce::Justification::centredLeft, 1);
+        g.drawFittedText(getAuxSendLabel(), sendTextRect, juce::Justification::centred, 1);
 
         // Pre / Post toggle button
         if (!layout.sendPrePostRect.isEmpty()) {
@@ -1776,10 +1791,11 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         } else {
             paintSlot(layout.outputRect,
                       getOutputLabel(),
-                      false,
+                      true,
                       hoverZone == HoverZone::outputSlot,
                       false,
                       0,
+                      false,
                       false);
         }
     }
