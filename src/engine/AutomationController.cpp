@@ -1461,7 +1461,7 @@ void AutomationController::TempoGuard::snapshot()
         entries.push_back(std::move(entry));
     };
 
-    for (auto* track : te::getAudioTracks(edit)) {
+    for (auto* track : te::getAllTracks(edit)) {
         if (track == nullptr)
             continue;
         for (const auto& ref : AutomationController::collectParameters(*track)) {

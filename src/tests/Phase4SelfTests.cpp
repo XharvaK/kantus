@@ -1051,6 +1051,45 @@ void runPhase4SelfTests(AudioSession& session, const CheckFn& check)
 
         check("Phase4_4E_UiHighlightOverlayNonMutating", shown && noUndo && clearedOk);
     }
+
+    // Audit32 4.5: the tempo guard snapshots automation on every track type, not only audio.
+    {
+        auto* audio = ensureTrack(session, 0);
+        auto folder = edit.insertNewFolderTrack(te::TrackInsertPoint::getEndOfTracks(edit),
+                                                nullptr, true);
+        auto* folderVolume = folder != nullptr ? folder->getVolumePlugin() : nullptr;
+        bool ok = audio != nullptr && folderVolume != nullptr;
+        int beforeCount = 0;
+        int afterCount = 0;
+
+        if (ok) {
+            AutomationController automation(edit);
+            automation.clear(*folderVolume->volParam);
+            automation.addPoint(*folderVolume->volParam, 16.0, 0.2f);
+
+            const auto before = automation.getPoints(*folderVolume->volParam);
+            beforeCount = static_cast<int>(before.size());
+            {
+                AutomationController::TempoGuard guard(edit);
+                TempoMapController map(edit);
+                map.setTempoAtBeat(12.0, 144.0);
+            }
+            const auto after = automation.getPoints(*folderVolume->volParam);
+            afterCount = static_cast<int>(after.size());
+
+            ok = before.size() == 1 && after.size() == 1
+                 && nearly(static_cast<float>(before[0].beat),
+                           static_cast<float>(after[0].beat), 1.0e-2f);
+
+            edit.deleteTrack(folder.get());
+        }
+
+        check("Audit32 4.5 TempoGuard keeps folder-track automation on its beats"
+                  + (ok ? juce::String()
+                        : juce::String(" points=") + juce::String(beforeCount)
+                              + "/" + juce::String(afterCount)),
+              ok);
+    }
 }
 
 } // namespace kantus::tests

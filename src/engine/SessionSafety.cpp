@@ -212,7 +212,14 @@ juce::String SessionSafety::makeChangeSignature() const
     // creation time of the transaction Undo would revert), so undoing back to the save
     // point restores it and any new transaction changes it, even when the new
     // transaction carries the same label as an earlier one and at the history cap.
-    return undo::makeHistoryPositionSignature(edit->getUndoManager());
+    auto signature = undo::makeHistoryPositionSignature(edit->getUndoManager());
+
+    // markEdited() declares a durable change that may leave the undo history untouched.
+    // Folding the flag into the signature lets autosaveDue see that state too.
+    if (forceDirty)
+        signature << "|forced";
+
+    return signature;
 }
 
 bool SessionSafety::isDirty() const

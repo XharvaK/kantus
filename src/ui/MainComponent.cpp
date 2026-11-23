@@ -3941,6 +3941,13 @@ void MainComponent::performSaveToFile(const juce::File& target, bool markSaved, 
         return;
     }
 
+    // Save As: remove the previous project's recovery copy before switching. Otherwise opening
+    // the old project would offer to recover a state that has already been saved elsewhere.
+    const auto previousProject = safety.getProjectFile();
+
+    if (markSaved && previousProject != target)
+        SessionSafety::deleteAutosaveForProject(previousProject);
+
     safety.setProjectFile(target);
     recent_projects::add(ui_settings::file(), target);
 
@@ -4208,13 +4215,20 @@ void MainComponent::requestApplicationQuit()
 
 void MainComponent::performApplicationQuit()
 {
-    if (applicationQuitAction != nullptr) {
-        applicationQuitAction();
-        return;
+    // Cancel and join any active freeze before unlinking files: a running render still owns
+    // its output file, and deleting it under the worker leaves a half-written freeze behind.
+    if (freezeController != nullptr) {
+        freezeController->cancelFreeze();
+        freezeController.reset();
     }
 
     if (!headlessDialogMode)
         FreezeController::cleanOrphanedFiles(session.getEdit());
+
+    if (applicationQuitAction != nullptr) {
+        applicationQuitAction();
+        return;
+    }
 
     if (auto* app = juce::JUCEApplication::getInstance())
         app->quit();

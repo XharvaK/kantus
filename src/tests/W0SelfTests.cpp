@@ -453,7 +453,8 @@ void runW0SelfTests(AudioSession& session,
                                          && latencyPlugin != nullptr
                                          && !latencyPlugin->isEnabled();
 
-        // A pending delivery callback must not resume the bypass a second time.
+        // A pending delivery callback is dropped after the cancel rotates the liveness token,
+        // so it can never resume the bypass a second time.
         const auto settleDeadline = juce::Time::getMillisecondCounter() + 500;
         while ((!cancelCompleted || controller.isExportRunning())
                && juce::Time::getMillisecondCounter() < settleDeadline) {
@@ -470,7 +471,7 @@ void runW0SelfTests(AudioSession& session,
 
         check("Audit32 4.2 a cancelled async export restores the bypass on the message thread",
               toneOk && cancelStarted && suspendedBeforeCancel && restoredAfterCancel && stillRestored
-                  && cancelCompleted);
+                  && ! cancelCompleted);
     }
 
     {

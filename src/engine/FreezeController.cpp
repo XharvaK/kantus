@@ -434,8 +434,9 @@ void FreezeController::Work::run()
     if (audioTrack == nullptr) {
         error = "Track not found";
         if (callback)
-            juce::MessageManager::callAsync([callback = callback] {
-                callback(false, "Track not found");
+            juce::MessageManager::callAsync([callback = callback, alive = alive] {
+                if (alive->load(std::memory_order_acquire))
+                    callback(false, "Track not found");
             });
         return;
     }
@@ -500,8 +501,9 @@ void FreezeController::Work::run()
             error = taskError.isNotEmpty() ? taskError : "Freeze render produced no audio";
             file.deleteFile();
             if (callback)
-                juce::MessageManager::callAsync([callback = callback, error = error] {
-                    callback(false, error);
+                juce::MessageManager::callAsync([callback = callback, error = error, alive = alive] {
+                    if (alive->load(std::memory_order_acquire))
+                        callback(false, error);
                 });
             return;
         }

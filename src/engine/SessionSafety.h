@@ -118,6 +118,12 @@ public:
     /** The autosave copy for any project path. An empty path means "untitled". */
     static juce::File getAutosaveFileForProject(const juce::File& projectFile);
 
+    /** Deletes the autosave copy for any project path. An empty path means "untitled". */
+    static void deleteAutosaveForProject(const juce::File& projectFile)
+    {
+        deleteAutosaveCopy(getAutosaveFileForProject(projectFile));
+    }
+
     /** The edit file inside an autosave copy (project.tracktionedit for bundles). */
     static juce::File getAutosaveStateFile(const juce::File& autosaveFile);
 

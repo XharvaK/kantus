@@ -149,6 +149,11 @@ public:
     /** Builds a fresh shortcut sheet and returns how many command rows it lists. */
     int getShortcutSheetRowCountForTest();
     void selectTrackForTest(int trackIndex) { selectTrack(trackIndex); }
+    /** Test hook: runs the Save As path to a known file. */
+    void saveToFileForTest(const juce::File& target, bool markSaved)
+    {
+        performSaveToFile(target, markSaved, nullptr);
+    }
     juce::Slider& getMasterVolumeSliderForTest() noexcept { return masterVolumeSlider; }
     /** Replaces the text of an open LCD editor, as if the user had typed it. */
     void setLcdEditTextForTest(const juce::String& text);

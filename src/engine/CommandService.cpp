@@ -3750,8 +3750,10 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
     // so the agent cannot revert the user's work by accident. force keeps the old position-only undo.
     const bool force = hasArg(args, "force") && static_cast<bool>(argValue(args, "force"));
 
-    auto& edit = service.getSession().getEdit();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
     auto& undoManager = edit.getUndoManager();
+    auto& controller = session.getProjectController();
     int undone = 0;
     juce::String stopReason;
     juce::String blockingLabel;
@@ -3767,7 +3769,8 @@ CommandResult handleHistoryUndo(CommandService& service, const juce::var& args)
         }
 
         // The undone step stays in the agent's ledger, so redoing it makes it the agent's again.
-        if (! undoManager.undo())
+        // The controller also re-projects volume/pan parameters from the reverted state.
+        if (! controller.undo())
             break;
 
         ++undone;
@@ -3814,13 +3817,15 @@ CommandResult handleHistoryRedo(CommandService& service, const juce::var& args)
     if (steps < 1)
         return badArgsResult("steps must be at least 1", "steps");
 
-    auto& edit = service.getSession().getEdit();
-    auto& undoManager = edit.getUndoManager();
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
     int redone = 0;
 
     // A redone step keeps its name, so a redone agent step is the agent's again and a redone
-    // human step stays the human's. The ledger needs no update here.
-    while (redone < steps && undoManager.redo())
+    // human step stays the human's. The ledger needs no update here. The controller also
+    // re-projects volume/pan parameters from the replayed state.
+    while (redone < steps && controller.redo())
         ++redone;
 
     if (redone == 0)
@@ -6544,7 +6549,7 @@ CommandResult handleBatchApply(CommandService& service, const juce::var& args)
 
         if (stepResult.status == "rejected" || stepResult.status == "needs_confirmation")
         {
-            undoManager.undoCurrentTransactionOnly();
+            service.getSession().getProjectController().undoCurrentTransactionOnly();
 
             auto readback = makeObject();
             setProp(readback, "failingStep", i);

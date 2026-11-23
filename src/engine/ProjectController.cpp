@@ -1959,6 +1959,13 @@ void ProjectController::migrateProject(te::Edit& editToMigrate, int fromVersion)
 
 bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::TimeRange> range)
 {
+    return renderWavFile(outWav, range, nullptr);
+}
+
+bool ProjectController::renderWavFile(const juce::File& outWav,
+                                      std::optional<te::TimeRange> range,
+                                      std::atomic<bool>* cancelFlag)
+{
     if (engine == nullptr || edit == nullptr || outWav == juce::File{})
         return false;
 
@@ -2034,10 +2041,25 @@ bool ProjectController::exportWav(const juce::File& outWav, std::optional<te::Ti
         std::unique_ptr<te::Renderer::RenderTask> task;
         try {
             task = std::make_unique<te::Renderer::RenderTask>("Export WAV", params, nullptr, nullptr);
+
+            // An async export can be cancelled from the message thread; the render job polls this
+            // once per block and stops itself, leaving its graph for the message thread to release.
+            if (cancelFlag != nullptr)
+                task->setCancellationCheck([cancelFlag] {
+                    return cancelFlag->load(std::memory_order_acquire);
+                });
+
             while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
             }
 
-            rendered = outWav.existsAsFile() && outWav.getSize() > 0 && task->errorMessage.isEmpty();
+            const bool cancelled = cancelFlag != nullptr
+                                   && cancelFlag->load(std::memory_order_acquire);
+
+            if (cancelled)
+                outWav.deleteFile();
+
+            rendered = ! cancelled && outWav.existsAsFile() && outWav.getSize() > 0
+                       && task->errorMessage.isEmpty();
         } catch (const std::exception&) {
             // The message thread refused the render because this thread is being asked to exit.
             rendered = false;
@@ -2113,7 +2135,7 @@ ProjectController::ExportResult ProjectController::performExport(const juce::Fil
     intermediate.deleteFile();
 
     setProgress(0.05f);
-    if (!exportWav(intermediate, exportRange)) {
+    if (!renderWavFile(intermediate, exportRange, cancelFlag)) {
         intermediate.deleteFile();
         result.error = cancelled() ? "Cancelled" : "Render failed";
         return result;
@@ -2304,6 +2326,12 @@ void ProjectController::stopExportThread()
 
 void ProjectController::cancelAndWaitForExport()
 {
+    // Rotate the liveness token before joining. The cancelled worker keeps the old token, so a
+    // delivery it posts after the join can no longer touch this controller or the next export.
+    const auto cancelledToken = exportAliveToken;
+    cancelledToken->store(false, std::memory_order_release);
+    exportAliveToken = std::make_shared<std::atomic<bool>>(true);
+
     // Only an export that actually started took the Low Latency suspension, and a worker that
     // already delivered cleared this flag and resumed itself.
     const bool wasRunning = exportRunning.exchange(false, std::memory_order_acq_rel);
@@ -2339,6 +2367,15 @@ bool ProjectController::redo()
     edit->redo();
     syncVolumePanParametersFromState();
     return true;
+}
+
+void ProjectController::undoCurrentTransactionOnly()
+{
+    if (edit == nullptr)
+        return;
+
+    edit->getUndoManager().undoCurrentTransactionOnly();
+    syncVolumePanParametersFromState();
 }
 
 bool ProjectController::canUndo() const

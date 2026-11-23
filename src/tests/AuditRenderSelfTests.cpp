@@ -426,18 +426,56 @@ void runAuditRenderSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         const bool deliveredFlag = delivered->load(std::memory_order_acquire);
+
+        // Cancelling rotates the liveness token, so the cancelled worker's late delivery is
+        // dropped instead of touching the controller.
+        const bool cancelledDeliveryDropped = ! deliveredFlag;
+        const bool partialGone = ! destination.existsAsFile();
+
+        // A fresh export after the cancel must still deliver: the rotated token is live. Use a
+        // fresh session so the render covers its small starter project, not every track the
+        // shared suite session has accumulated.
+        AudioSession quickSession(false);
+        auto& quickController = quickSession.getProjectController();
+        auto secondDelivered = std::make_shared<std::atomic<bool>>(false);
+        ProjectController::ExportOptions shortOptions;
+        shortOptions.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                           te::TimePosition::fromSeconds(0.5));
+        const juce::File secondDestination = tempDir.getChildFile("Audit45AfterCancel.wav");
+        const bool secondStarted = quickController.exportWavAsync(
+            secondDestination, shortOptions,
+            [secondDelivered](const ProjectController::ExportResult&) {
+                secondDelivered->store(true, std::memory_order_release);
+            });
+
+        const double secondDeadline = juce::Time::getMillisecondCounterHiRes() + 15000.0;
+        while (secondStarted && !secondDelivered->load(std::memory_order_acquire)
+               && juce::Time::getMillisecondCounterHiRes() < secondDeadline) {
+            pumpFor(20.0);
+        }
+
+        const bool secondDeliveredFlag = secondDelivered->load(std::memory_order_acquire);
         const bool orphansClear = MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest() == 0;
         const bool ok = started && sawReport && wasRunning && destroyed == 1
-                        && onMessageThread && orphansClear && deliveredFlag;
+                        && onMessageThread && orphansClear && cancelledDeliveryDropped
+                        && partialGone && secondStarted && secondDeliveredFlag;
 
-        check("Audit32 4.3 a cancelled async WAV export destroys its render task on the message thread"
+        check("Audit32 4.5 a cancelled async export stops its render and drops its late callback"
                   + (ok ? juce::String()
                         : juce::String(" started=") + juce::String(static_cast<int>(started))
                               + " progress=" + juce::String(static_cast<int>(sawReport))
                               + " running=" + juce::String(static_cast<int>(wasRunning))
                               + " destroyed=" + juce::String(destroyed)
                               + " onMessageThread=" + juce::String(static_cast<int>(onMessageThread))
-                              + " delivered=" + juce::String(static_cast<int>(deliveredFlag))),
+                              + " delivered=" + juce::String(static_cast<int>(deliveredFlag))
+                              + " partialGone=" + juce::String(static_cast<int>(partialGone))
+                              + " secondStarted=" + juce::String(static_cast<int>(secondStarted))
+                              + " exportRunning=" + juce::String(static_cast<int>(quickController.isExportRunning()))
+                              + " orphans=" + juce::String(MessageThreadRenderStatus::getOrphanedRenderTaskCountForTest())
+                              + " secondProgress=" + juce::String(quickController.getExportProgress(), 3)
+                              + " secondFile=" + juce::String(static_cast<int>(secondDestination.existsAsFile()))
+                              + " secondError=" + quickController.getLastExportResult().error
+                              + " second=" + juce::String(static_cast<int>(secondDeliveredFlag))),
               ok);
     }
 
@@ -524,6 +562,118 @@ void runAuditRenderSelfTests(AudioSession& session, const CheckFn& check)
                   + (ok ? juce::String()
                         : juce::String(" calls=") + juce::String(recorder.cancelCalls)
                               + " oldTrackGone=" + juce::String(static_cast<int>(oldTrackGone))),
+              ok);
+    }
+
+    // Audit32 4.5: a freeze callback queued before the controller is destroyed must not run.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController pc(session.getEngine(), *edit);
+        auto* track = pc.addAudioTrack("Audit45 Freeze Callback");
+
+        auto controller = std::make_unique<FreezeController>(*edit);
+        auto called = std::make_shared<std::atomic<bool>>(false);
+        const bool started = track != nullptr
+                             && controller->freezeAsync(*track, true, false,
+                                                        [called](bool, juce::String) {
+                                                            called->store(true, std::memory_order_release);
+                                                        });
+
+        // Wait without pumping: the worker's callback stays queued while the controller dies.
+        for (int i = 0; i < 500 && controller->isRunning(); ++i)
+            juce::Thread::sleep(10);
+
+        controller.reset();
+        pumpFor(200.0);
+
+        check("Audit32 4.5 a destroyed freeze controller drops its queued callback",
+              started && ! called->load(std::memory_order_acquire));
+    }
+
+    // Audit32 4.5: a freeze or export running at quit is cancelled and joined before cleanup.
+    {
+        AudioSession quitSession(false);
+        MainComponent view(quitSession);
+        view.setSize(1200, 800);
+        view.setHeadlessDialogMode(true);
+
+        auto& project = quitSession.getProjectController();
+        auto* track = project.addMidiTrack("Audit45 Quit Freeze");
+        bool clipOk = false;
+
+        if (track != nullptr) {
+            CommandService service(quitSession);
+            auto args = makeAuditObject();
+            setAuditProp(args, "trackId", track->itemID.toString());
+            setAuditProp(args, "name", "Audit45 Long Region");
+            setAuditProp(args, "startBeat", 0.0);
+            setAuditProp(args, "lengthBeats", 600.0);
+            clipOk = service.execute("clip.createMidi", args).status != "rejected";
+        }
+
+        view.selectTrackForTest(0);
+
+        const auto& registry = view.getCommandRegistry();
+        int quitRequests = 0;
+        view.setApplicationQuitAction([&quitRequests] { ++quitRequests; });
+
+        const bool freezeStarted = clipOk && registry.invoke("kantus.track.freeze");
+        const bool wasRunning = view.getFreezeProgressForDisplay() >= 0.0f;
+
+        quitSession.getSessionSafety().markClean();
+        const bool quitRan = registry.invoke("kantus.file.quit");
+        const bool stoppedBeforeQuit = view.getFreezeProgressForDisplay() < 0.0f;
+
+        check("Audit32 4.5 quit cancels and joins a running freeze before cleanup"
+                  + (freezeStarted && wasRunning && quitRan && stoppedBeforeQuit && quitRequests == 1
+                         ? juce::String()
+                         : juce::String(" clip=") + juce::String(static_cast<int>(clipOk))
+                               + " started=" + juce::String(static_cast<int>(freezeStarted))
+                               + " running=" + juce::String(static_cast<int>(wasRunning))
+                               + " quit=" + juce::String(static_cast<int>(quitRan))
+                               + " stopped=" + juce::String(static_cast<int>(stoppedBeforeQuit))
+                               + " requests=" + juce::String(quitRequests)),
+              freezeStarted && wasRunning && quitRan && stoppedBeforeQuit && quitRequests == 1);
+    }
+
+    // Audit32 4.5: markEdited alone makes autosave due, and Save As removes the old copy.
+    {
+        AudioSession saveSession(false);
+        MainComponent view(saveSession);
+        view.setSize(1200, 800);
+        view.setHeadlessDialogMode(true);
+
+        auto& safety = saveSession.getSessionSafety();
+        const auto first = tempDir.getChildFile("Audit45First.kantus");
+        const auto second = tempDir.getChildFile("Audit45Second.kantus");
+
+        view.saveToFileForTest(first, true);
+        safety.setAutosaveIntervalSeconds(0.0);
+        safety.markEdited();
+
+        const auto now = juce::Time::currentTimeMillis();
+        // The interval setter clamps to one second, so ask at a moment past that window.
+        const auto afterInterval = now + 2000;
+        const bool dueFromMarkEdited = safety.isDirty() && safety.autosaveDue(afterInterval);
+        const bool wroteFromMarkEdited = safety.runAutosave(afterInterval);
+
+        const auto firstAutosave = SessionSafety::getAutosaveFileForProject(first);
+        const bool copyBeforeSaveAs = SessionSafety::getAutosaveStateFile(firstAutosave).existsAsFile();
+
+        view.saveToFileForTest(second, true);
+
+        const bool copyGone = ! SessionSafety::getAutosaveStateFile(firstAutosave).existsAsFile();
+        const bool switched = safety.getProjectFile() == second;
+        const bool ok = dueFromMarkEdited && wroteFromMarkEdited && copyBeforeSaveAs
+                        && copyGone && switched;
+
+        check("Audit32 4.5 markEdited alone autosaves, and Save As removes the old autosave"
+                  + (ok ? juce::String()
+                        : juce::String(" due=") + juce::String(static_cast<int>(dueFromMarkEdited))
+                              + " wrote=" + juce::String(static_cast<int>(wroteFromMarkEdited))
+                              + " before=" + juce::String(static_cast<int>(copyBeforeSaveAs))
+                              + " gone=" + juce::String(static_cast<int>(copyGone))
+                              + " switched=" + juce::String(static_cast<int>(switched))),
               ok);
     }
 

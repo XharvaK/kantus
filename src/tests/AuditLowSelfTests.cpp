@@ -299,6 +299,88 @@ void testAgentUndoAtHistoryLimit(AudioSession& session, const CheckFn& check)
     deleteTrack(service, trackId);
 }
 
+// history.undo and batch rollback go through the ProjectController so the automatable volume and
+// pan parameters are re-projected from the restored track state.
+void testHistoryUndoParameterSync(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    CommandService service(session);
+
+    const auto trackId = createTrack(service, "Audit32 4.5 Sync");
+    auto* track = dynamic_cast<te::AudioTrack*>(findTrack(edit, trackId));
+    auto* vol = track != nullptr ? track->getVolumePlugin() : nullptr;
+
+    check("Audit32 4.5 the sync track has a volume plugin", track != nullptr && vol != nullptr);
+    if (track == nullptr || vol == nullptr)
+        return;
+
+    auto setArgs = makeObject();
+    setProp(setArgs, "trackId", trackId);
+    setProp(setArgs, "volumeDb", -12.0);
+    const float defaultValue = vol->volParam->getCurrentValue();
+    const auto setResult = service.execute("mixer.set", setArgs);
+    const float setValue = vol->volParam->getCurrentValue();
+
+    const auto undone = service.execute("history.undo", makeObject());
+    const float stateAfterUndo = vol->volume.get();
+    const float paramAfterUndo = vol->volParam->getCurrentValue();
+
+    check("Audit32 4.5 history.undo re-projects the volume parameter from the restored state"
+              + (undone.errorCode.isEmpty() && std::abs(stateAfterUndo - defaultValue) < 0.001f
+                         && std::abs(paramAfterUndo - stateAfterUndo) < 0.001f
+                         && std::abs(setValue - stateAfterUndo) > 0.001f
+                     ? juce::String()
+                     : juce::String(" status=") + setResult.status
+                           + " undoCode=" + undone.errorCode
+                           + " default=" + juce::String(defaultValue, 4)
+                           + " set=" + juce::String(setValue, 4)
+                           + " state=" + juce::String(stateAfterUndo, 4)
+                           + " param=" + juce::String(paramAfterUndo, 4)),
+          setResult.status != "rejected" && undone.errorCode.isEmpty()
+              && std::abs(stateAfterUndo - defaultValue) < 0.001f
+              && std::abs(paramAfterUndo - stateAfterUndo) < 0.001f
+              && std::abs(setValue - stateAfterUndo) > 0.001f);
+
+    // A failed batch rollback must leave the same projection behind.
+    auto batch = makeObject();
+    juce::Array<juce::var> ops;
+
+    auto setStep = makeObject();
+    setProp(setStep, "op", "mixer.set");
+    auto setStepArgs = makeObject();
+    setProp(setStepArgs, "trackId", trackId);
+    setProp(setStepArgs, "volumeDb", -30.0);
+    setProp(setStep, "args", setStepArgs);
+    ops.add(setStep);
+
+    auto badStep = makeObject();
+    setProp(badStep, "op", "track.rename");
+    auto badStepArgs = makeObject();
+    setProp(badStepArgs, "trackId", trackId);
+    setProp(badStep, "args", badStepArgs);
+    ops.add(badStep);
+
+    setProp(batch, "ops", ops);
+    const auto batchResult = service.execute("batch.apply", batch);
+    const float stateAfterBatch = vol->volume.get();
+    const float paramAfterBatch = vol->volParam->getCurrentValue();
+
+    check("Audit32 4.5 batch rollback re-projects the volume parameter"
+              + (batchResult.status == "rejected"
+                         && std::abs(stateAfterBatch - defaultValue) < 0.001f
+                         && std::abs(paramAfterBatch - stateAfterBatch) < 0.001f
+                     ? juce::String()
+                     : juce::String(" status=") + batchResult.status
+                           + " default=" + juce::String(defaultValue, 4)
+                           + " state=" + juce::String(stateAfterBatch, 4)
+                           + " param=" + juce::String(paramAfterBatch, 4)),
+          batchResult.status == "rejected"
+              && std::abs(stateAfterBatch - defaultValue) < 0.001f
+              && std::abs(paramAfterBatch - stateAfterBatch) < 0.001f);
+
+    deleteTrack(service, trackId);
+}
+
 // Save As to a second folder: assets an earlier save stored relative to the first bundle are
 // copied into the new bundle, even after the original files are gone.
 void testSaveAsKeepsAssets(AudioSession& session, const juce::File& tempDir, const CheckFn& check)
@@ -361,6 +443,7 @@ void runAuditLowSelfTests(AudioSession& session, const CheckFn& check)
     testStopPolicy(session, check);
     testAgentUndo(session, check);
     testAgentUndoAtHistoryLimit(session, check);
+    testHistoryUndoParameterSync(session, check);
     testSaveAsKeepsAssets(session, tempDir, check);
 
     tempDir.deleteRecursively();

@@ -257,6 +257,8 @@ public:
     // Undo / Redo
     bool undo();
     bool redo();
+    /** Reverts the open transaction; used by batch rollback, with the parameter re-projection. */
+    void undoCurrentTransactionOnly();
     bool canUndo() const;
     bool canRedo() const;
     juce::String getUndoDescription() const;
@@ -435,6 +437,11 @@ private:
     ExportResult lastExportResult;
     /** Signals and joins the export worker, if any. Message thread only. */
     void stopExportThread();
+
+    /** The explicit RenderTask path, optionally polled for cancellation by a worker export. */
+    bool renderWavFile(const juce::File& outWav,
+                       std::optional<te::TimeRange> range,
+                       std::atomic<bool>* cancelFlag);
 
     ExportResult performExport(const juce::File& outWav,
                                const ExportOptions& options,
