@@ -812,6 +812,10 @@ void ChannelStripComponent::refreshFromTrack()
     }
 
     updatingControls = false;
+
+    // The insert rows follow the current plugin list, so a track change or a plugin edit
+    // must re-run the layout before the next paint.
+    resized();
     repaint();
 }
 

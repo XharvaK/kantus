@@ -3017,10 +3017,15 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
         auto topLine = inner.removeFromTop(ctrlSm);
 
-        // The automation pills own the outer right end of the name line while they are shown.
-        if (automationVisible && row.kind != RowKind::folderStack)
-            topLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
+        // The automation pills sit on the fader row when there is one; on a one-row header
+        // they share the name line.
+        const int automationBandW = automationVisible && row.kind != RowKind::folderStack
+                                        ? getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4
+                                        : 0;
+        if (!twoRows && automationBandW > 0)
+            topLine.removeFromRight(automationBandW);
 
+        bool hasTakes = false;
         if (row.kind == RowKind::folderStack) {
             w->discloseBtn->setBounds(topLine.removeFromLeft(ctrlSm));
             topLine.removeFromLeft(gap4);
@@ -3029,7 +3034,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             w->muteBtn.setBounds(topLine.removeFromRight(ctrlSm));
         } else {
             auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
-            const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
+            hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
 
             w->soloBtn.setBounds(topLine.removeFromRight(ctrlSm));
             topLine.removeFromRight(gap4);
@@ -3041,7 +3046,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
 
             w->discloseBtn->setVisible(hasTakes);
             w->flattenBtn.setVisible(hasTakes);
-            if (hasTakes) {
+            if (hasTakes && !twoRows) {
                 topLine.removeFromRight(gap4);
                 w->discloseBtn->setBounds(topLine.removeFromRight(ctrlSm));
                 topLine.removeFromRight(gap4);
@@ -3051,7 +3056,16 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
 
         if (twoRows) {
             inner.removeFromTop(gap2);
-            w->volumeSlider.setBounds(inner.removeFromTop(ctrlSm));
+            auto faderLine = inner.removeFromTop(ctrlSm);
+            if (automationBandW > 0)
+                faderLine.removeFromRight(automationBandW);
+            if (hasTakes) {
+                faderLine.removeFromRight(gap4);
+                w->discloseBtn->setBounds(faderLine.removeFromRight(ctrlSm));
+                faderLine.removeFromRight(gap4);
+                w->flattenBtn.setBounds(faderLine.removeFromRight(px(kFlattenBtnW)));
+            }
+            w->volumeSlider.setBounds(faderLine);
         } else {
             w->volumeSlider.setBounds({});
         }
@@ -3075,9 +3089,6 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         if (folder) {
             fitToHost(*w->discloseBtn, true);
         } else {
-            auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
-            const bool hasTakes = (audioTrack != nullptr && controller != nullptr
-                                   && ! controller->getTakeFolders(*audioTrack).empty());
             fitToHost(w->recordBtn, true);
             fitToHost(w->monitorBtn, true);
             fitToHost(*w->discloseBtn, hasTakes);
@@ -4670,8 +4681,10 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
         auto topLine = inner.removeFromTop(ctrlSm);
 
-        // The automation pills own the outer right end of the name line while they are shown.
-        if (automationVisible && row.kind != RowKind::folderStack)
+        // The automation pills sit on the fader row when there is one; on a one-row header
+        // they share the name line.
+        const bool twoRows = row.height >= px(kTrackHeaderRowsH);
+        if (!twoRows && automationVisible && row.kind != RowKind::folderStack)
             topLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
 
         // The R I M S buttons and take buttons are components; reserve their bands so the
@@ -4683,7 +4696,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             topLine.removeFromRight(ctrlSm * 4 + gap4 * 3);
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
             const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
-            if (hasTakes)
+            if (hasTakes && !twoRows)
                 topLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
         }
 
@@ -6636,8 +6649,11 @@ juce::Rectangle<int> ArrangeTimelineComponent::getAutomationModePillBounds(juce:
 {
     const int h = px(kControlSm);
     const int w = getAutomationModePillWidth();
-    return { rowRect.getRight() - px(kSpace8) - w,
-             rowRect.getY() + px(kSpace4), w, h };
+    // Two-row headers keep the name line clear: the pills ride the fader row instead.
+    const bool twoRows = rowRect.getHeight() >= px(kTrackHeaderRowsH);
+    const int y = rowRect.getY() + px(kSpace4)
+                  + (twoRows ? px(kControlSm + kSpace2) : 0);
+    return { rowRect.getRight() - px(kSpace8) - w, y, w, h };
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getAutomationBadgeBounds(juce::Rectangle<int> laneRect) const
