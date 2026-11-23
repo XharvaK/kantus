@@ -197,7 +197,9 @@ $summary = [ordered]@{
     runsNotFinished = $failedRuns
     byCheck = $byCheck
     byView = $byView
-    runs = @($runs)
+    # Windows PowerShell 5.1 throws "Argument types do not match" for @() over a
+    # List[object] of PSCustomObjects, so hand over a plain array.
+    runs = $runs.ToArray()
     diffDir = $diffDir
     changedFiles = @($diffRows | Where-Object { $_.status -ne "same" })
 }
