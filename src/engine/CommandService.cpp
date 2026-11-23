@@ -4438,8 +4438,8 @@ CommandResult handleTempoAdd(CommandService& service, const juce::var& args)
     TempoMapController tempoMap(edit);
     const auto result = tempoMap.setTempoAtBeat(beat, bpm,
                                                 hasArg(args, "curve")
-                                                    ? static_cast<float>(argValue(args, "curve"))
-                                                    : TempoMapController::kStepCurve);
+                                                    ? std::optional<float>(static_cast<float>(argValue(args, "curve")))
+                                                    : std::nullopt);
 
     if (! result.ok)
         return controllerRejection("rejected.bad_args", result.message);
@@ -4487,8 +4487,8 @@ CommandResult handleTempoSet(CommandService& service, const juce::var& args)
 
     const auto result = tempoMap.setTempoAtIndex(index, bpm,
                                                   hasArg(args, "curve")
-                                                      ? static_cast<float>(argValue(args, "curve"))
-                                                      : TempoMapController::kStepCurve);
+                                                      ? std::optional<float>(static_cast<float>(argValue(args, "curve")))
+                                                      : std::nullopt);
 
     if (! result.ok)
         return controllerRejection("rejected.bad_args", result.message);

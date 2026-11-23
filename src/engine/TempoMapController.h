@@ -6,6 +6,7 @@
 #include "engine/AutomationController.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -128,8 +129,11 @@ public:
 
     //==============================================================================
     // Commands. Each one opens a single named undo transaction on success.
-    Result setTempoAtBeat(double beat, double bpm, float curve = kStepCurve);
-    Result setTempoAtIndex(int index, double bpm, float curve = kStepCurve);
+    /** Adds a tempo point at a beat, or updates the point already there.
+        Without a curve the existing point keeps its curve; a new point starts stepped. */
+    Result setTempoAtBeat(double beat, double bpm, std::optional<float> curve = std::nullopt);
+    /** Updates one tempo point. Without a curve the point keeps its curve. */
+    Result setTempoAtIndex(int index, double bpm, std::optional<float> curve = std::nullopt);
     Result moveTempoPoint(int index, double newStartBeat);
     Result removeTempoPoint(int index);
 

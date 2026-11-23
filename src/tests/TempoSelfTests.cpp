@@ -803,6 +803,17 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
                   && near(map.getBpmAtBeat(7.9), 100.0, 0.001)
                   && near(map.getBpmAtBeat(8.0), 200.0, 0.001));
 
+        // A BPM-only edit keeps the ramp: the curve argument is optional.
+        const auto rampAgain = map.setTempoAtIndex(0, 100.0, 0.0f);
+        const auto bpmOnly = map.setTempoAtIndex(0, 120.0);
+        const double midAfterBpmOnly = map.getBpmAtBeat(4.0);
+
+        check("TempoCurve: setting only the BPM keeps the point's ramp",
+              rampAgain.ok && bpmOnly.ok
+                  && near(map.getBpmAtBeat(0.0), 120.0, 0.5)
+                  && near(map.getBpmAtBeat(8.0), 200.0, 0.5)
+                  && midAfterBpmOnly > 130.0 && midAfterBpmOnly < 200.0);
+
         juce::ignoreUnused(edit);
     }
 

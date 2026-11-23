@@ -5,6 +5,7 @@
 #include "engine/CommandService.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
+#include "engine/TempoMapController.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
@@ -381,6 +382,55 @@ void testHistoryUndoParameterSync(AudioSession& session, const CheckFn& check)
     deleteTrack(service, trackId);
 }
 
+// tempo.set with only bpm used to pass the default step curve, flattening a ramp.
+void testTempoSetKeepsCurve(AudioSession& session, const CheckFn& check)
+{
+    juce::ignoreUnused(session);
+    AudioSession tempoSession(false);
+    auto& edit = tempoSession.getEdit();
+    TempoMapController map(edit);
+
+    const auto rampStart = map.setTempoAtIndex(0, 100.0, 0.0f);
+    const auto rampEnd = map.setTempoAtBeat(8.0, 200.0);
+    const double midBefore = map.getBpmAtBeat(4.0);
+
+    CommandService service(tempoSession);
+    auto args = makeObject();
+    setProp(args, "index", 0);
+    setProp(args, "bpm", 120.0);
+    const auto result = service.execute("tempo.set", args);
+
+    const double bpmAtZero = map.getBpmAtBeat(0.0);
+    const double midAfter = map.getBpmAtBeat(4.0);
+
+    // An explicit curve still wins and flattens the ramp.
+    auto explicitArgs = makeObject();
+    setProp(explicitArgs, "index", 0);
+    setProp(explicitArgs, "bpm", 120.0);
+    setProp(explicitArgs, "curve", static_cast<double>(TempoMapController::kStepCurve));
+    const auto explicitResult = service.execute("tempo.set", explicitArgs);
+    const double midExplicit = map.getBpmAtBeat(4.0);
+
+    check("Audit32 4.7 tempo.set with only bpm keeps the ramp, and an explicit curve still wins"
+              + (result.status == "applied_verified" && explicitResult.status == "applied_verified"
+                         && rampStart.ok && rampEnd.ok
+                         && std::abs(bpmAtZero - 120.0) < 0.5
+                         && midBefore > 110.0 && midBefore < 190.0
+                         && midAfter > 130.0 && midAfter < 200.0
+                         && std::abs(midExplicit - 120.0) < 0.5
+                     ? juce::String()
+                     : juce::String(" bpm0=") + juce::String(bpmAtZero, 2)
+                           + " midBefore=" + juce::String(midBefore, 2)
+                           + " midAfter=" + juce::String(midAfter, 2)
+                           + " midExplicit=" + juce::String(midExplicit, 2)),
+          result.status == "applied_verified" && explicitResult.status == "applied_verified"
+              && rampStart.ok && rampEnd.ok
+              && std::abs(bpmAtZero - 120.0) < 0.5
+              && midBefore > 110.0 && midBefore < 190.0
+              && midAfter > 130.0 && midAfter < 200.0
+              && std::abs(midExplicit - 120.0) < 0.5);
+}
+
 // Save As to a second folder: assets an earlier save stored relative to the first bundle are
 // copied into the new bundle, even after the original files are gone.
 void testSaveAsKeepsAssets(AudioSession& session, const juce::File& tempDir, const CheckFn& check)
@@ -444,6 +494,7 @@ void runAuditLowSelfTests(AudioSession& session, const CheckFn& check)
     testAgentUndo(session, check);
     testAgentUndoAtHistoryLimit(session, check);
     testHistoryUndoParameterSync(session, check);
+    testTempoSetKeepsCurve(session, check);
     testSaveAsKeepsAssets(session, tempDir, check);
 
     tempDir.deleteRecursively();

@@ -435,7 +435,7 @@ void TempoMapController::normaliseOrder()
 }
 
 //==============================================================================
-TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, double bpm, float curve)
+TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, double bpm, std::optional<float> curve)
 {
     const juce::String id("kantus.tempo.add");
 
@@ -446,7 +446,6 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
         return Result::failure(id, "bpmNotFinite", "Tempo must be a finite number.");
 
     const double clampedBpm = clampBpm(bpm);
-    const float clampedCurve = std::clamp(curve, -1.0f, 1.0f);
     const bool wasClamped = std::abs(clampedBpm - bpm) > 0.0001;
 
     const int existingIndex = findTempoIndexAtBeatInternal(beat);
@@ -458,12 +457,20 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
         if (tempo == nullptr)
             return Result::failure(id, "pointMissing", "Tempo point no longer exists.");
 
+        // Without an explicit curve the point keeps its own: setting the BPM alone must not
+        // flatten a ramp.
+        const float appliedCurve = curve.has_value() ? std::clamp(*curve, -1.0f, 1.0f)
+                                                     : tempo->getCurve();
+
         undo::beginTransaction(edit, tempoLabel(true));
         // A value edit keeps the existing position exactly.
-        tempo->set(tempo->getStartBeat(), clampedBpm, clampedCurve, false);
+        tempo->set(tempo->getStartBeat(), clampedBpm, appliedCurve, false);
     } else {
+        const float appliedCurve = curve.has_value() ? std::clamp(*curve, -1.0f, 1.0f)
+                                                     : kStepCurve;
+
         undo::beginTransaction(edit, tempoLabel(false));
-        edit.tempoSequence.insertTempo(toBeat(beat), clampedBpm, clampedCurve);
+        edit.tempoSequence.insertTempo(toBeat(beat), clampedBpm, appliedCurve);
     }
 
     normaliseOrder();
@@ -479,7 +486,7 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
     return Result::success(id, message, merged, index);
 }
 
-TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double bpm, float curve)
+TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double bpm, std::optional<float> curve)
 {
     const juce::String id("kantus.tempo.setBpm");
 
@@ -494,12 +501,14 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
         return Result::failure(id, "bpmNotFinite", "Tempo must be a finite number.");
 
     const double clampedBpm = clampBpm(bpm);
-    const float clampedCurve = std::clamp(curve, -1.0f, 1.0f);
+    // A BPM-only set keeps the point's curve; only an explicit curve replaces it.
+    const float appliedCurve = curve.has_value() ? std::clamp(*curve, -1.0f, 1.0f)
+                                                 : tempo->getCurve();
     const bool wasClamped = std::abs(clampedBpm - bpm) > 0.0001;
 
     const auto snapshot = captureMusicalPositions();
     undo::beginTransaction(edit, "Edit Tempo");
-    tempo->set(tempo->getStartBeat(), clampedBpm, clampedCurve, false);
+    tempo->set(tempo->getStartBeat(), clampedBpm, appliedCurve, false);
     restoreMusicalPositions(snapshot);
 
     juce::String message = "Tempo point " + juce::String(index) + " set to "
@@ -869,7 +878,8 @@ TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
             return *failure;
 
         const bool hasCurve = isNumeric("curve");
-        const float curve = hasCurve ? static_cast<float>(numberArg("curve")) : kStepCurve;
+        const std::optional<float> curve = hasCurve ? std::optional<float>(static_cast<float>(numberArg("curve")))
+                                                    : std::nullopt;
         return controller.setTempoAtBeat(numberArg("beat"), numberArg("bpm"), curve);
     }
 
@@ -880,7 +890,8 @@ TempoMapController::Result TempoMapController::applyCommand(te::Edit& edit,
             return *failure;
 
         const bool hasCurve = isNumeric("curve");
-        const float curve = hasCurve ? static_cast<float>(numberArg("curve")) : kStepCurve;
+        const std::optional<float> curve = hasCurve ? std::optional<float>(static_cast<float>(numberArg("curve")))
+                                                    : std::nullopt;
         return controller.setTempoAtIndex(getInt("index"), numberArg("bpm"), curve);
     }
 
