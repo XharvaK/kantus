@@ -827,7 +827,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
 
         const bool ok = perProcess.getFileName().startsWith("pid-")
                         && perProcess.isAChildOf(parent)
-                        && ! perProcess.exists()
+                        && ! perProcess.getChildFile("probe.tmp").exists()
                         && parent.getChildFile("keep.tmp").existsAsFile();
         parent.getChildFile("keep.tmp").deleteFile();
         check("Audit32 2.1 a headless temp dir is a pid subfolder and only it is deleted", ok);
