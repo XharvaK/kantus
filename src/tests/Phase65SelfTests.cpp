@@ -15,6 +15,8 @@
 #include <limits>
 #include <optional>
 #include <set>
+#include <utility>
+#include <vector>
 
 namespace kantus::tests {
 
@@ -699,6 +701,124 @@ void testCapabilityUpdateQueuesSseEvent(const CheckFn& check)
 
 } // namespace
 
+// Audit 32 card 6.1: a built-in preset is written inside the transaction, so undo and redo
+// restore every parameter without re-entering the UndoManager from a custom action.
+void testAudit32BuiltInPresetUndoRedo(AudioSession& session, CommandService& service, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    const auto trackId = createTrack(service, uniqueName("Audit32 Preset Undo"));
+    const auto pluginId = insertBuiltIn(service, trackId, te::ReverbPlugin::xmlTypeName);
+    auto plugin = te::findPluginForID(edit, te::EditItemID::fromString(pluginId));
+
+    using Snapshot = std::vector<std::pair<juce::String, float>>;
+
+    const auto snapshot = [](te::Plugin& target) {
+        Snapshot values;
+        for (auto* parameter : target.getAutomatableParameters())
+            if (parameter != nullptr)
+                values.emplace_back(parameter->paramID, parameter->getCurrentNormalisedValue());
+        return values;
+    };
+
+    const auto same = [](const Snapshot& a, const Snapshot& b) {
+        if (a.size() != b.size())
+            return false;
+
+        for (std::size_t i = 0; i < a.size(); ++i)
+            if (a[i].first != b[i].first || std::abs(a[i].second - b[i].second) > 1.0e-4f)
+                return false;
+
+        return true;
+    };
+
+    Snapshot before, loaded, afterUndo, afterRedo;
+    CommandResult loadResult, undoResult, redoResult;
+    bool changed = false;
+
+    if (plugin != nullptr) {
+        before = snapshot(*plugin);
+
+        auto loadArgs = makeObject();
+        setProp(loadArgs, "pluginId", pluginId);
+        setProp(loadArgs, "presetId", "builtin:Large Hall");
+        loadResult = service.execute("plugin.loadPreset", loadArgs);
+        loaded = snapshot(*plugin);
+        changed = ! same(before, loaded);
+
+        undoResult = service.execute("history.undo", juce::var());
+        afterUndo = snapshot(*plugin);
+
+        redoResult = service.execute("history.redo", juce::var());
+        afterRedo = snapshot(*plugin);
+    }
+
+    const bool ok = plugin != nullptr && changed
+                    && loadResult.status == "applied_verified"
+                    && undoResult.status == "applied" && same(before, afterUndo)
+                    && redoResult.status == "applied" && same(loaded, afterRedo);
+
+    check("Audit32 6.1 a built-in preset loads, undoes and redoes every parameter"
+              + (ok ? juce::String()
+                    : juce::String(" plugin=") + juce::String(static_cast<int>(plugin != nullptr))
+                          + " changed=" + juce::String(static_cast<int>(changed))
+                          + " undo=" + undoResult.status + " redo=" + redoResult.status
+                          + " params=" + juce::String(static_cast<int>(before.size()))
+                          + "/" + juce::String(static_cast<int>(loaded.size()))),
+          ok);
+
+    // The same split applies to plugin.setParams on a built-in plugin.
+    if (plugin != nullptr) {
+        const auto base = snapshot(*plugin);
+        juce::String firstId;
+        float firstNormalised = 0.0f;
+        juce::String secondId;
+        float secondNormalised = 0.0f;
+
+        if (auto first = plugin->getAutomatableParameter(0)) {
+            firstId = first->paramID;
+            firstNormalised = first->getCurrentNormalisedValue() > 0.5f ? 0.2f : 0.8f;
+        }
+        if (auto second = plugin->getAutomatableParameter(1)) {
+            secondId = second->paramID;
+            secondNormalised = second->getCurrentNormalisedValue() > 0.5f ? 0.3f : 0.7f;
+        }
+
+        auto entries = juce::Array<juce::var>();
+        auto firstEntry = makeObject();
+        setProp(firstEntry, "id", firstId);
+        setProp(firstEntry, "normalised", static_cast<double>(firstNormalised));
+        entries.add(firstEntry);
+        auto secondEntry = makeObject();
+        setProp(secondEntry, "id", secondId);
+        setProp(secondEntry, "normalised", static_cast<double>(secondNormalised));
+        entries.add(secondEntry);
+
+        auto setArgs = makeObject();
+        setProp(setArgs, "pluginId", pluginId);
+        setProp(setArgs, "params", entries);
+
+        const auto setResult = service.execute("plugin.setParams", setArgs);
+        const auto setValues = snapshot(*plugin);
+        const auto undone = service.execute("history.undo", juce::var());
+        const auto undoneValues = snapshot(*plugin);
+        const auto redone = service.execute("history.redo", juce::var());
+        const auto redoneValues = snapshot(*plugin);
+
+        check("Audit32 6.1 plugin.setParams on a built-in plugin undoes and redoes cleanly"
+                  + (setResult.status == "applied_verified" && ! same(base, setValues)
+                             && undone.status == "applied" && same(base, undoneValues)
+                             && redone.status == "applied" && same(setValues, redoneValues)
+                         ? juce::String()
+                         : juce::String(" set=") + setResult.status
+                               + " undo=" + undone.status + " redo=" + redone.status),
+              setResult.status == "applied_verified" && ! same(base, setValues)
+                  && undone.status == "applied" && same(base, undoneValues)
+                  && redone.status == "applied" && same(setValues, redoneValues));
+    }
+
+    deleteTrack(service, trackId);
+}
+
 void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
 {
     CommandService service(session);
@@ -708,6 +828,7 @@ void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
     testListPresetsPaginatesAndFilters(service, check);
     testLoadPresetRestoresStateAndUndoes(session, service, check);
     testAudit32BuiltInPresetValues(service, check);
+    testAudit32BuiltInPresetUndoRedo(session, service, check);
 
     // 6.5A-3: two-stage harvest, unchanged-bundle fingerprints, capability export and the update event.
     testHarvestAnchorsAndFingerprints(check);

@@ -891,8 +891,11 @@ te::AutomatableParameter* findParameterInPlugin(te::Plugin& plugin, const juce::
     return nullptr;
 }
 
-/** One undoable parameter sweep across built-in and VST3 parameters. The action stores IDs,
-    not parameter pointers: a delete and undo creates a new parameter object for the same ID. */
+/** One undoable parameter sweep across built-in and VST3 parameters. Built-in values are applied
+    with notifications, which also flush the plugin's cached state; the engine's cached-value write
+    passes a null UndoManager, so writing from inside perform/undo cannot re-enter the manager.
+    The action stores IDs, not parameter pointers: a delete and undo creates a new parameter object
+    for the same ID. */
 class SetPluginParametersAction final : public juce::UndoableAction {
 public:
     struct Change {
@@ -936,7 +939,7 @@ private:
             if (auto* parameter = findParameterInPlugin(*plugin, change.parameterId))
                 parameter->setNormalisedParameter(useNewValue ? change.newNormalised
                                                               : change.oldNormalised,
-                                                  juce::dontSendNotification);
+                                                  juce::sendNotificationSync);
         }
     }
 

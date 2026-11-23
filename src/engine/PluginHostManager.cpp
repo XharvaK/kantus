@@ -15,6 +15,7 @@
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
+#include <utility>
 
 // The engine umbrella header only forward-declares this type; the synchronous parameter refresh
 // below needs the concrete class to call its public valueChangedByPlugin().
@@ -1256,7 +1257,10 @@ te::AutomatableParameter* findBuiltInParameter(te::Plugin& plugin, const juce::S
     return nullptr;
 }
 
-/** One undoable sweep of built-in parameters, following SetPluginParametersAction in CommandService.cpp.
+/** One undoable sweep of built-in parameters. The engine writes a built-in parameter's state
+    with a null UndoManager, so the ValueTree cannot record it; the action stores both values and
+    writes with notifications, which also flushes the plugin's cached state. Writing from inside
+    perform/undo cannot re-enter the manager, because that cached-value write passes null.
     It looks the plugin up by id each time, so a deleted plugin can never be touched. */
 class BuiltInPresetAction final : public juce::UndoableAction {
 public:
@@ -1290,7 +1294,7 @@ private:
         for (const auto& change : changes)
             if (auto* parameter = findBuiltInParameter(*plugin, change.paramID))
                 parameter->setNormalisedParameter(useNewValues ? change.newNormalised : change.oldNormalised,
-                                                  juce::dontSendNotification);
+                                                  juce::sendNotificationSync);
 
         return true;
     }
