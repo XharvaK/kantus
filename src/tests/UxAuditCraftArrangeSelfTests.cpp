@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
 #include "ui/NormaLookAndFeel.h"
@@ -293,6 +294,27 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         view.resized();
         record("UI34 C.1 a one-row track hides the volume fader",
                !view.isTrackHeaderFaderVisibleForTest(0));
+    }
+
+    // UI34 C.5: with Global Tracks visible, the tempo and signature lanes start below the
+    // Tracks toolbar instead of being painted behind it.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        MarkerController::setGlobalTracksVisible(fixture.get(), true);
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1440, 800);
+        view.refreshFromEdit();
+        view.resized();
+
+        const auto toolbar = view.getHeaderToolbarBoundsForTest();
+        const auto tempo = view.getTempoLaneBoundsForTest();
+        const auto signature = view.getSignatureLaneBoundsForTest();
+
+        record("UI34 C.5 global lanes start below the Tracks toolbar",
+               !toolbar.isEmpty() && !tempo.isEmpty() && !signature.isEmpty()
+                   && tempo.getY() >= toolbar.getBottom()
+                   && signature.getY() >= tempo.getBottom());
     }
 
     return failures;

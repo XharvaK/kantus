@@ -142,6 +142,7 @@ public:
     juce::Rectangle<int> getPunchStripBounds() const noexcept;
     /** Test hook: the ruler band height (bar + Cycle + optional Autopunch + optional Global lanes). */
     int getRulerHeightForTest() const noexcept;
+    juce::Rectangle<int> getHeaderToolbarBoundsForTest() const noexcept { return headerToolbarBounds; }
     juce::Rectangle<int> getTempoLaneBoundsForTest() const { return getTempoLaneBounds(); }
     juce::Rectangle<int> getSignatureLaneBoundsForTest() const { return getSignatureLaneBounds(); }
     juce::Rectangle<int> getPunchRangeRect() const;
