@@ -922,6 +922,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     laf.setAppearance(appearance);
     appearanceChoice = appearance == Appearance::light ? AppearanceChoice::light : AppearanceChoice::dark;
     setLookAndFeel(&laf);
+    // Alerts, progress windows and callouts without a parent take the default look.
+    juce::LookAndFeel::setDefaultLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
     setupCommands();
     setupControls();
@@ -987,6 +989,8 @@ MainComponent::MainComponent(AudioSession& audioSession, AppearanceChoice choice
 
 MainComponent::~MainComponent()
 {
+    // Stop new alerts and callouts from resolving to this window's look while it is torn down.
+    juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     juce::Desktop::getInstance().removeDarkModeSettingListener(this);
     juce::Desktop::getInstance().removeFocusChangeListener(this);
     session.setScreenshotProvider({});

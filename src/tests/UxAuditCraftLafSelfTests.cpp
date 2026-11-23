@@ -5,6 +5,7 @@
 #include "engine/PluginHostManager.h"
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/CommandRegistry.h"
+#include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/BuiltInPluginViews.h"
 
@@ -117,40 +118,35 @@ int runUxAuditCraftLafSelfTests(AudioSession& session,
                && longTip.getHeight() > oneLine.getHeight());
     }
 
-    // 3. Alert boxes follow the Norma surface and text tokens: Light and Dark render differently.
+    // 3. Audit32 7.1: an alert with no look of its own resolves to the live MainComponent look,
+    // so alerts, progress windows and callouts are drawn by Norma instead of LookAndFeel_V4.
     {
-        NormaLookAndFeel darkLook;
-        darkLook.setAppearance(Appearance::dark);
-        NormaLookAndFeel lightLook;
-        lightLook.setAppearance(Appearance::light);
+        MainComponent view(session, Appearance::dark);
 
-        juce::Component parent;
-        parent.setSize(800, 600);
-
-        // The look and feel objects are declared first, so each alert is destroyed before its look.
         juce::AlertWindow darkAlert("Save Changes", "Your project has changes that are not saved.",
                                     juce::MessageBoxIconType::NoIcon);
+        report("Audit32 7.1 an alert without its own look resolves to Norma while a MainComponent is alive",
+               dynamic_cast<NormaLookAndFeel*>(&darkAlert.getLookAndFeel()) != nullptr);
+
+        darkAlert.addButton("Save", 1);
+        const auto darkImage = darkAlert.createComponentSnapshot(darkAlert.getLocalBounds());
+        report("Audit32 7.1 an alert box renders at a non-empty size", ! darkImage.isNull());
+
+        view.applyAppearance(Appearance::light);
+
         juce::AlertWindow lightAlert("Save Changes", "Your project has changes that are not saved.",
                                      juce::MessageBoxIconType::NoIcon);
+        report("Audit32 7.1 a second alert also resolves to Norma after the live switch",
+               dynamic_cast<NormaLookAndFeel*>(&lightAlert.getLookAndFeel()) != nullptr);
 
-        darkAlert.setLookAndFeel(&darkLook);
-        lightAlert.setLookAndFeel(&lightLook);
-        parent.addChildComponent(darkAlert);
-        parent.addChildComponent(lightAlert);
-        darkAlert.addButton("Save", 1);
         lightAlert.addButton("Save", 1);
-
-        const auto darkImage = darkAlert.createComponentSnapshot(darkAlert.getLocalBounds());
         const auto lightImage = lightAlert.createComponentSnapshot(lightAlert.getLocalBounds());
-
-        report("UX audit craft laf: an alert box renders at a non-empty size",
-               ! darkImage.isNull() && ! lightImage.isNull());
-        report("UX audit craft laf: an alert box in Light differs from Dark",
-               ! darkImage.isNull() && ! lightImage.isNull() && ! snapshotsMatch(darkImage, lightImage));
-
-        darkAlert.setLookAndFeel(nullptr);
-        lightAlert.setLookAndFeel(nullptr);
+        report("Audit32 7.1 an alert box follows the live look, so Light differs from Dark",
+               ! lightImage.isNull() && ! snapshotsMatch(darkImage, lightImage));
     }
+
+    report("Audit32 7.1 the default look is cleared after the MainComponent is gone",
+           dynamic_cast<NormaLookAndFeel*>(&juce::LookAndFeel::getDefaultLookAndFeel()) == nullptr);
 
     // 4. The palette follows a live switch to Light, and matches a palette built in Light.
     {
