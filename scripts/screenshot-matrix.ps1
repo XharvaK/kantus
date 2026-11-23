@@ -35,13 +35,24 @@ $AllViews = @(
     "library", "library-v2", "library-empty", "lists", "lists-regions", "lists-marker",
     "lists-tempo", "lists-signature", "palette", "customize", "controlbar-all",
     "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
-    "focus", "tooltip"
+    "focus", "tooltip", "player-editor", "alert"
 )
 $Menus = @("File", "Edit", "Track", "Navigate", "Record", "Mix", "View", "Window", "Help")
 
 if ($Views.Count -eq 0) { $Views = $AllViews }
-# Allow -Views a,b,c as one comma-joined argument.
+# Allow -Views a,b,c as one comma-joined argument, and the same for -Sizes and -Appearances.
 $Views = $Views | ForEach-Object { $_ -split ',' } | Where-Object { $_ -ne "" }
+$Sizes = $Sizes | ForEach-Object { $_ -split ',' } | Where-Object { $_ -ne "" }
+$Appearances = $Appearances | ForEach-Object { $_ -split ',' } | Where-Object { $_ -ne "" }
+
+if ($Sizes.Count -eq 0) { throw "-Sizes needs at least one WIDTHxHEIGHT value, e.g. 1440x900." }
+if ($Appearances.Count -eq 0) { throw "-Appearances needs at least one value, e.g. dark." }
+
+foreach ($size in $Sizes) {
+    if ($size -notmatch '^\d+x\d+$') {
+        throw "Invalid -Sizes value '$size'. Use WIDTHxHEIGHT, e.g. 1440x900."
+    }
+}
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path

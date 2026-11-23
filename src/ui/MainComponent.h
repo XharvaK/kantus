@@ -475,6 +475,9 @@ private:
 
     std::unique_ptr<juce::DialogWindow> settingsWindow;
     std::unique_ptr<juce::Component> settingsPreview;
+    /** Screenshot-only overlay (Session Player editor, alert): a child so the capture sees it. */
+    std::unique_ptr<juce::Component> screenshotOverlay;
+    juce::Point<int> screenshotOverlaySize { 0, 0 };
     std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
     std::unique_ptr<juce::DialogWindow> shortcutsWindow;
     std::unique_ptr<juce::DialogWindow> aboutWindow;

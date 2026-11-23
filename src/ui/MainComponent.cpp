@@ -1009,6 +1009,7 @@ MainComponent::~MainComponent()
     aboutWindow.reset();
     settingsWindow.reset();
     settingsPreview.reset();
+    screenshotOverlay.reset();
     inlineEqOverlayView.reset();
     commandPalette.reset();
     arrangeView.reset();
@@ -5456,6 +5457,15 @@ void MainComponent::resized()
         settingsPreview->toFront(false);
     }
 
+    if (screenshotOverlay != nullptr) {
+        const int overlayW = screenshotOverlaySize.x > 0 ? screenshotOverlaySize.x : arrangeBounds.getWidth();
+        const int overlayH = screenshotOverlaySize.y > 0 ? screenshotOverlaySize.y : arrangeBounds.getHeight();
+        screenshotOverlay->setBounds(arrangeBounds.withSizeKeepingCentre(
+            std::min(overlayW, arrangeBounds.getWidth() - gap12 * 2),
+            std::min(overlayH, arrangeBounds.getHeight() - gap12 * 2)));
+        screenshotOverlay->toFront(false);
+    }
+
     // Predictable Tab order, in reading order: control bar, Library, Inspector, arrange canvas, dock.
     int focusOrder = 1;
     for (auto* btn : std::initializer_list<juce::Component*> {
@@ -6774,6 +6784,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     const juce::String mode = viewMode.trim().toLowerCase();
     inlineEqOverlayView.reset();
     settingsPreview.reset();
+    screenshotOverlay.reset();
+    screenshotOverlaySize = { 0, 0 };
     debugFocusRing = false;
     debugTooltip = false;
     menuPreviewIndex = -1;
@@ -7419,6 +7431,64 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         settingsPreview = std::make_unique<BounceDialog>(
             laf, true, [](const ExportSettings&, bool) {});
         addAndMakeVisible(*settingsPreview);
+    } else if (mode == "player-editor") {
+        // Screenshot demo: a Drummer region on its own track, with the Session Player editor
+        // shown as a child overlay so the capture includes it (the real editor is a window).
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+
+        auto& edit = session.getEdit();
+        edit.getUndoManager().beginNewTransaction("Screenshot Drummer");
+        auto* drummerTrack = session.getProjectController().addMidiTrack("Drummer");
+        te::MidiClip* playerClip = nullptr;
+
+        if (drummerTrack != nullptr) {
+            auto patch = SessionPlayerPatch::apply(session, *drummerTrack, "drummer", "rock", false);
+
+            PlayerController::Settings settings;
+            settings.request.style = "rock";
+            settings.request.seed = 7;
+            settings.bars = 4;
+
+            if (patch.drumMap.isNotEmpty())
+                settings.drumMap = patch.drumMap;
+
+            playerClip = PlayerController::insertDrummerRegion(*drummerTrack, 0.0, 4, settings);
+        }
+
+        const auto tracks = te::getAudioTracks(edit);
+        selectTrack(tracks.indexOf(drummerTrack));
+        if (arrangeView != nullptr)
+            arrangeView->refreshFromEdit();
+
+        if (playerClip != nullptr) {
+            auto editor = std::make_unique<SessionPlayerEditorView>(session, *playerClip, laf, [] {});
+            editor->setLookAndFeel(&laf);
+            screenshotOverlaySize = { editor->getWidth(), editor->getHeight() };
+            screenshotOverlay = std::move(editor);
+            addAndMakeVisible(*screenshotOverlay);
+        }
+    } else if (mode == "alert") {
+        // Screenshot demo: a real AlertWindow with the default look and feel, added as a child so
+        // the component capture sees the same alert box the app shows in a desktop window.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        auto alert = std::make_unique<juce::AlertWindow>(
+            "Save failed",
+            "Kantus could not write the project file:\n\n"
+                + juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                      .getChildFile("Kantus").getChildFile("Song.kantus").getFullPathName()
+                + "\n\nThe project on disk was not changed.",
+            juce::MessageBoxIconType::WarningIcon);
+        alert->setAlwaysOnTop(false);
+        alert->addButton("OK", 1);
+        screenshotOverlaySize = { alert->getWidth(), alert->getHeight() };
+        screenshotOverlay = std::move(alert);
+        addAndMakeVisible(*screenshotOverlay);
     } else {
         // Default "arrange" view
         showLibrary = false;

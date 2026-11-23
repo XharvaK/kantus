@@ -1350,14 +1350,57 @@ public:
             if (scaleIdx >= 0 && scaleIdx + 1 < args.size())
                 scale = juce::jlimit(1.0f, 4.0f, args[scaleIdx + 1].getFloatValue());
 
-            int shotWidth = 1440;
-            int shotHeight = 900;
-            const int widthIdx = args.indexOf("--width");
-            if (widthIdx >= 0 && widthIdx + 1 < args.size())
-                shotWidth = juce::jmax(1024, args[widthIdx + 1].getIntValue());
-            const int heightIdx = args.indexOf("--height");
-            if (heightIdx >= 0 && heightIdx + 1 < args.size())
-                shotHeight = juce::jmax(680, args[heightIdx + 1].getIntValue());
+            // Reject malformed sizes before any component or image is allocated, and cap both the
+            // per-axis size and the scaled pixel count so a typo cannot exhaust memory.
+            auto parseSize = [&args](const juce::String& flag, int fallback, int minimum,
+                                     juce::String& error) {
+                const int idx = args.indexOf(flag);
+                if (idx < 0)
+                    return fallback;
+
+                if (idx + 1 >= args.size()) {
+                    error = "Missing value after " + flag;
+                    return 0;
+                }
+
+                const auto text = args[idx + 1].trim();
+                if (text.isEmpty() || ! text.containsOnly("0123456789")) {
+                    error = flag + " must be a positive integer, got '" + text + "'";
+                    return 0;
+                }
+
+                const auto value = text.getLargeIntValue();
+                if (value < minimum) {
+                    error = flag + " must be at least " + juce::String(minimum);
+                    return 0;
+                }
+                if (value > 8192) {
+                    error = flag + " must be at most 8192";
+                    return 0;
+                }
+
+                return static_cast<int>(value);
+            };
+
+            juce::String sizeError;
+            int shotWidth = parseSize("--width", 1440, 1024, sizeError);
+            int shotHeight = parseSize("--height", 900, 680, sizeError);
+
+            if (sizeError.isEmpty()) {
+                const auto scaledPixels = static_cast<juce::int64>(shotWidth)
+                                          * static_cast<juce::int64>(shotHeight)
+                                          * static_cast<juce::int64>(scale * scale);
+                if (scaledPixels > 64000000)
+                    sizeError = "--width/--height/--scale request " + juce::String(scaledPixels)
+                                + " pixels; the limit is 64000000";
+            }
+
+            if (sizeError.isNotEmpty()) {
+                writeConsoleLine(sizeError);
+                setApplicationReturnValue(2);
+                quit();
+                return;
+            }
 
             const juce::File outFile = juce::File::getCurrentWorkingDirectory().getChildFile(args[shotIndex + 1]);
             session = std::make_unique<kantus::AudioSession>(false);
