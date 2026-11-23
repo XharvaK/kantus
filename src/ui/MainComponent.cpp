@@ -29,6 +29,7 @@
 #include "engine/MelodyneSupport.h"
 #include "engine/ProjectController.h"
 #include "engine/RenderThreading.h"
+#include "engine/UndoScope.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
 #include "ui/ChordEditorWindow.h"
@@ -2813,16 +2814,37 @@ void MainComponent::setupControls()
     };
     addChildComponent(clearSearchBtn);
 
-    libraryCategoryBox.addItemList({ "All", "Pianos", "Drums", "Synths", "Mallets", "Bass", "Loops",
-                                     "Custom" },
-                                   1);
-    libraryCategoryBox.setSelectedId(1, juce::dontSendNotification);
+    libraryViewBox.addItemList({ "Instruments", "Effects", "Loops", "All" }, 1);
+    libraryViewBox.setSelectedId(4, juce::dontSendNotification);
+    libraryViewBox.setTooltip("Library view");
+    libraryViewBox.onChange = [this] {
+        const int id = libraryViewBox.getSelectedId();
+        libraryView = id == 1 ? LibraryManifest::LibraryView::instruments
+                      : id == 2 ? LibraryManifest::LibraryView::effects
+                      : id == 3 ? LibraryManifest::LibraryView::loops
+                                : LibraryManifest::LibraryView::all;
+        libraryCategory = "All";
+        refreshLibraryCategories();
+        updateLibraryFilter();
+    };
+    addChildComponent(libraryViewBox);
+
+    libraryLinkToggle.setTooltip("Follow the selected track's type in the Library");
+    libraryLinkToggle.setToggleState(libraryLinkToSelection, juce::dontSendNotification);
+    libraryLinkToggle.onClick = [this] {
+        libraryLinkToSelection = libraryLinkToggle.getToggleState();
+        if (libraryLinkToSelection)
+            updateLibraryViewForSelection();
+    };
+    addChildComponent(libraryLinkToggle);
+
     libraryCategoryBox.setTooltip("Library category");
     libraryCategoryBox.onChange = [this] {
         libraryCategory = libraryCategoryBox.getText();
         updateLibraryFilter();
     };
     addChildComponent(libraryCategoryBox);
+    refreshLibraryCategories();
 
     libraryPreviewBtn.setWantsKeyboardFocus(true);
     libraryPreviewBtn.setTooltip("Load the selected patch on the selected track and play a note.");
@@ -3133,6 +3155,9 @@ void MainComponent::selectTrack(int trackIndex)
             pianoRollView->setTargetTrack(track);
     }
 
+    if (libraryLinkToSelection)
+        updateLibraryViewForSelection();
+
     repaint(inspectorBounds);
 }
 
@@ -3146,6 +3171,106 @@ void MainComponent::applyLibraryPatch(int patchIndex)
     applyLibraryRow(libraryRows[static_cast<std::size_t>(rowIndex)]);
 }
 
+bool MainComponent::loadLibraryRowOnNewTrack(int rowIndex)
+{
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
+        return false;
+
+    const auto& row = libraryRows[static_cast<std::size_t>(rowIndex)];
+    const bool instrumentLike = row.isInstrument
+                                || row.kind == LibraryItemKind::instrument
+                                || row.kind == LibraryItemKind::drumKit;
+    auto& edit = session.getEdit();
+    auto& project = session.getProjectController();
+
+    undo::beginBatchTransaction(edit, "New Track with Patch");
+    undo::BatchScope scope;
+
+    auto* track = instrumentLike
+                      ? project.addMidiTrack(row.name.isNotEmpty() ? row.name : juce::String("Instrument"))
+                      : project.addAudioTrack(row.name.isNotEmpty() ? row.name : juce::String("Audio"));
+
+    if (track == nullptr)
+        return false;
+
+    const auto tracks = te::getAudioTracks(edit);
+    selectTrack(tracks.indexOf(track));
+    selectedPatchIndex = rowIndex;
+
+    if (! applyLibraryRow(row))
+        return false;
+
+    return true;
+}
+
+void MainComponent::showLibraryRowMenu(int rowIndex)
+{
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
+        return;
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::PopupMenu menu;
+    menu.addSectionHeader(libraryRows[static_cast<std::size_t>(rowIndex)].name);
+    menu.addItem(1, "New Track with Patch");
+    menu.addItem(2, "Replace Patch");
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
+                       [safeThis, rowIndex](int result) {
+                           if (safeThis == nullptr)
+                               return;
+
+                           if (result == 1)
+                               safeThis->loadLibraryRowOnNewTrack(rowIndex);
+                           else if (result == 2)
+                               safeThis->applyLibraryPatch(rowIndex);
+                       });
+}
+
+void MainComponent::setLibraryViewForTest(const juce::String& view)
+{
+    const auto lower = view.trim().toLowerCase();
+    libraryView = lower == "instruments" ? LibraryManifest::LibraryView::instruments
+                  : lower == "effects"   ? LibraryManifest::LibraryView::effects
+                  : lower == "loops"     ? LibraryManifest::LibraryView::loops
+                                         : LibraryManifest::LibraryView::all;
+    const int viewId = libraryView == LibraryManifest::LibraryView::instruments ? 1
+                       : libraryView == LibraryManifest::LibraryView::effects ? 2
+                       : libraryView == LibraryManifest::LibraryView::loops  ? 3
+                                                                            : 4;
+    libraryViewBox.setSelectedId(viewId, juce::dontSendNotification);
+    libraryCategory = "All";
+    refreshLibraryCategories();
+    updateLibraryFilter();
+}
+
+juce::String MainComponent::getLibraryViewForTest() const
+{
+    switch (libraryView) {
+        case LibraryManifest::LibraryView::instruments: return "Instruments";
+        case LibraryManifest::LibraryView::effects:     return "Effects";
+        case LibraryManifest::LibraryView::loops:       return "Loops";
+        case LibraryManifest::LibraryView::all:         return "All";
+    }
+
+    return "All";
+}
+
+void MainComponent::selectLibraryRowForTest(int rowIndex)
+{
+    if (rowIndex < 0 || rowIndex >= static_cast<int>(libraryRows.size()))
+        return;
+
+    selectedPatchIndex = rowIndex;
+    updateLibraryPreviewState();
+    repaint(libraryBounds);
+}
+
+bool MainComponent::applyLibrarySelectionForTest()
+{
+    if (selectedPatchIndex < 0 || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
+        return false;
+
+    return applyLibraryRow(libraryRows[static_cast<std::size_t>(selectedPatchIndex)]);
+}
 juce::File MainComponent::getContentRoot() const
 {
     const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
@@ -3176,8 +3301,8 @@ void MainComponent::rebuildLibraryRows()
     for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
         LibraryRow row;
         row.name = catalog[static_cast<std::size_t>(i)].name;
-        // Keyboard instruments are Pianos; vocal chains have no category of their own.
-        row.category = catalog[static_cast<std::size_t>(i)].isInstrument ? "Pianos" : "Custom";
+        // Keyboard instruments are Pianos; vocal chains get their own category.
+        row.category = catalog[static_cast<std::size_t>(i)].isInstrument ? "Pianos" : "Vocal Chains";
         row.isInstrument = catalog[static_cast<std::size_t>(i)].isInstrument;
         row.kind = row.isInstrument ? LibraryItemKind::instrument : LibraryItemKind::patch;
         if (i <= 2) {
@@ -3212,7 +3337,7 @@ void MainComponent::rebuildLibraryRows()
             libraryManifest.saveToFile(manifestFile);
     }
 
-    for (const auto& item : libraryManifest.items()) {
+    for (const auto& item : LibraryManifest::visibleLibraryItems(libraryManifest.items())) {
         LibraryRow row;
         row.name = LibraryManifest::cleanDisplayName(item.name);
         row.subtitle = item.category;
@@ -3229,13 +3354,53 @@ void MainComponent::rebuildLibraryRows()
 
     if (selectedPatchIndex >= static_cast<int>(libraryRows.size()))
         selectedPatchIndex = 0;
+
+    refreshLibraryCategories();
+
+    if (libraryLinkToSelection)
+        updateLibraryViewForSelection();
 }
 
-void MainComponent::applyLibraryRow(const LibraryRow& row)
+bool MainComponent::applyLibraryRow(const LibraryRow& row)
 {
     auto* track = getTrackAt(selectedTrackIndex);
-    if (track == nullptr)
-        return;
+    if (track == nullptr) {
+        showNotice("Select a track to load a patch.");
+        return false;
+    }
+
+    const bool instrumentLike = row.isInstrument
+                                || row.kind == LibraryItemKind::instrument
+                                || row.kind == LibraryItemKind::drumKit;
+    const bool effectLike = ! instrumentLike
+                            && (row.kind == LibraryItemKind::patch
+                                || row.kind == LibraryItemKind::samplePack);
+    const bool targetIsMidi = ProjectController::isMidiTrack(*track);
+
+    // Replace Mode's type rule: an instrument only lands on a Software Instrument track and an
+    // effects patch only on an audio track. A loop imports to either.
+    if (instrumentLike && ! targetIsMidi) {
+        showNotice("Select a Software Instrument track to load an instrument patch.");
+        return false;
+    }
+    if (effectLike && targetIsMidi) {
+        showNotice("Select an audio track to load an effects patch.");
+        return false;
+    }
+
+    if (row.missing) {
+        noteDialogRequest("library.missing." + row.manifestId,
+                          "\"" + row.name + "\" is missing from disk.");
+        return false;
+    }
+
+    // One load is one undo step, including the insert and every setting the patch writes.
+    std::optional<undo::BatchScope> batchScope;
+
+    if (! undo::isBatchActive()) {
+        undo::beginBatchTransaction(session.getEdit(), "Load Patch");
+        batchScope.emplace();
+    }
 
     auto& host = session.getPluginHostManager();
 
@@ -3289,9 +3454,6 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
             starter->clearSfz();
             starter->setPreset(row.starterPreset);
         }
-    } else if (row.missing) {
-        noteDialogRequest("library.missing." + row.manifestId,
-                          "\"" + row.name + "\" is missing from disk.");
     } else {
         const juce::File file(row.filePath);
         const auto ext = file.getFileExtension().toLowerCase();
@@ -3338,6 +3500,7 @@ void MainComponent::applyLibraryRow(const LibraryRow& row)
 
     syncFromSession();
     repaint(libraryBounds);
+    return true;
 }
 
 void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr starter)
@@ -3390,27 +3553,88 @@ void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr s
                        });
 }
 
+LibraryManifest::LibraryRowView MainComponent::makeLibraryRowView(const LibraryRow& row) const
+{
+    LibraryManifest::LibraryRowView view;
+    view.name = row.name;
+    view.category = row.category;
+    view.subtitle = row.subtitle;
+    view.kind = row.kind;
+    view.isInstrument = row.isInstrument;
+    view.missing = row.missing;
+    return view;
+}
+
+void MainComponent::refreshLibraryCategories()
+{
+    std::vector<LibraryManifest::LibraryRowView> views;
+    views.reserve(libraryRows.size());
+    for (const auto& row : libraryRows)
+        views.push_back(makeLibraryRowView(row));
+
+    juce::StringArray items { "All" };
+    items.addArray(LibraryManifest::libraryCategories(views, libraryView));
+
+    libraryCategoryBox.clear(juce::dontSendNotification);
+    for (int i = 0; i < items.size(); ++i)
+        libraryCategoryBox.addItem(items[i], i + 1);
+
+    int selected = items.indexOf(libraryCategory, true);
+    if (selected < 0) {
+        libraryCategory = "All";
+        selected = 0;
+    }
+
+    libraryCategoryBox.setSelectedId(selected + 1, juce::dontSendNotification);
+}
+
+void MainComponent::updateLibraryViewForSelection()
+{
+    if (! libraryLinkToSelection)
+        return;
+
+    auto* track = getSelectedTrack();
+    if (track == nullptr)
+        return;
+
+    const bool isMidi = ProjectController::isMidiTrack(*track);
+    bool isDrummerOrKit = DrumMachineKitController::findKitForTrack(*track) != nullptr;
+
+    if (! isDrummerOrKit && isMidi) {
+        for (auto* clip : track->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                if (PlayerController::isPlayerRegion(*midi)
+                    && PlayerController::playerType(*midi) == "drummer") {
+                    isDrummerOrKit = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    const auto target = LibraryManifest::libraryViewForTrack(isMidi, isDrummerOrKit);
+    libraryView = target.view;
+    libraryCategory = target.category;
+
+    const int viewId = libraryView == LibraryManifest::LibraryView::instruments ? 1
+                       : libraryView == LibraryManifest::LibraryView::effects ? 2
+                       : libraryView == LibraryManifest::LibraryView::loops  ? 3
+                                                                            : 4;
+    libraryViewBox.setSelectedId(viewId, juce::dontSendNotification);
+    refreshLibraryCategories();
+    updateLibraryFilter();
+}
+
 void MainComponent::updateLibraryFilter()
 {
     const auto query = librarySearch.getText().trim().toLowerCase();
-    visibleLibraryPatches.clear();
+    std::vector<LibraryManifest::LibraryRowView> views;
+    views.reserve(libraryRows.size());
 
-    for (int i = 0; i < static_cast<int>(libraryRows.size()); ++i) {
-        const auto& row = libraryRows[static_cast<std::size_t>(i)];
+    for (const auto& row : libraryRows)
+        views.push_back(makeLibraryRowView(row));
 
-        if (libraryCategory != "All") {
-            const bool categoryMatch = row.category.equalsIgnoreCase(libraryCategory)
-                                       || row.subtitle.equalsIgnoreCase(libraryCategory)
-                                       || (libraryCategory == "Custom" && row.manifestId.isEmpty());
-
-            if (! categoryMatch)
-                continue;
-        }
-
-        const juce::String haystack = (row.name + " " + row.subtitle).toLowerCase();
-        if (query.isEmpty() || haystack.contains(query))
-            visibleLibraryPatches.push_back(i);
-    }
+    visibleLibraryPatches = LibraryManifest::filterLibraryRows(views, libraryView, libraryCategory, query);
 
     if (visibleLibraryPatches.empty() && !query.isEmpty())
         selectedPatchIndex = -1;
@@ -3485,8 +3709,7 @@ void MainComponent::previewSelectedLibraryRow()
 
 bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
 {
-    if (!showLibrary || visibleLibraryPatches.empty() || selectedPatchIndex < 0
-        || key.getModifiers().isAnyModifierKeyDown())
+    if (!showLibrary || visibleLibraryPatches.empty() || selectedPatchIndex < 0)
         return false;
 
     const auto found = std::find(visibleLibraryPatches.begin(), visibleLibraryPatches.end(), selectedPatchIndex);
@@ -3494,17 +3717,27 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
                              ? -1
                              : static_cast<int>(found - visibleLibraryPatches.begin());
 
+    if (key.getKeyCode() == juce::KeyPress::returnKey) {
+        const bool replace = key.getModifiers().isCtrlDown()
+                             || key.getModifiers().isCommandDown();
+
+        if (replace)
+            applyLibraryPatch(selectedPatchIndex);
+        else
+            loadLibraryRowOnNewTrack(selectedPatchIndex);
+
+        return true;
+    }
+
+    if (key.getModifiers().isAnyModifierKeyDown())
+        return false;
+
     if (key.getKeyCode() == juce::KeyPress::upKey || key.getKeyCode() == juce::KeyPress::downKey) {
         const int step = key.getKeyCode() == juce::KeyPress::downKey ? 1 : -1;
         const int last = static_cast<int>(visibleLibraryPatches.size()) - 1;
         const int next = position < 0 ? 0 : juce::jlimit(0, last, position + step);
         selectedPatchIndex = visibleLibraryPatches[static_cast<std::size_t>(next)];
         repaint(libraryBounds);
-        return true;
-    }
-
-    if (key.getKeyCode() == juce::KeyPress::returnKey) {
-        applyLibraryPatch(selectedPatchIndex);
         return true;
     }
 
@@ -3555,6 +3788,7 @@ bool MainComponent::previewLibraryRowForTest(int rowIndex)
         return false;
 
     selectedPatchIndex = rowIndex;
+    updateLibraryPreviewState();
     previewSelectedLibraryRow();
     return true;
 }
@@ -4504,7 +4738,9 @@ void MainComponent::updatePaneButtonStates()
 
     scanVst3Btn.setVisible(showLibrary);
     librarySearch.setVisible(showLibrary);
+    libraryViewBox.setVisible(showLibrary);
     libraryCategoryBox.setVisible(showLibrary);
+    libraryLinkToggle.setVisible(showLibrary);
     libraryPreviewBtn.setVisible(showLibrary);
     clearSearchBtn.setVisible(showLibrary && librarySearch.getText().trim().isNotEmpty());
     libraryKeyTarget.setVisible(showLibrary);
@@ -5137,7 +5373,14 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
         for (int i = 0; i < static_cast<int>(libraryRowBounds.size()); ++i) {
             if (libraryRowBounds[static_cast<std::size_t>(i)].contains(pos)) {
                 libraryKeyTarget.grabKeyboardFocus();
-                applyLibraryPatch(i);
+
+                if (event.mods.isPopupMenu()) {
+                    selectedPatchIndex = i;
+                    showLibraryRowMenu(i);
+                } else {
+                    applyLibraryPatch(i);
+                }
+
                 return;
             }
         }
@@ -5298,7 +5541,11 @@ void MainComponent::resized()
         librarySearch.setBounds(searchEditorBounds);
         librarySearch.setIndents(px(norma::core::space::s24), 0);
         libInner.removeFromTop(px(norma::core::space::s8));
+        libraryViewBox.setBounds(libInner.removeFromTop(ctrlMd));
+        libInner.removeFromTop(px(norma::core::space::s8));
         libraryCategoryBox.setBounds(libInner.removeFromTop(ctrlMd));
+        libInner.removeFromTop(px(norma::core::space::s8));
+        libraryLinkToggle.setBounds(libInner.removeFromTop(ctrlMd));
         libInner.removeFromTop(px(norma::core::space::s8));
         libInner.removeFromTop(px(norma::core::font::lineHeight::xs)
                                + px(norma::core::space::s4));
@@ -6383,9 +6630,13 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                                       juce::PathStrokeType::rounded));
 
     // Advance past the controls the real components occupy: the search well when its bounds came
-    // from the layout, then the category combo, so the section label and empty state start below it.
+    // from the layout, then the view selector, category selector and Link to Selection toggle.
     if (searchLaidOut)
         inner.removeFromTop(px(norma::core::space::s32));
+    inner.removeFromTop(px(norma::core::space::s8));
+    inner.removeFromTop(px(norma::core::size::controlMd));
+    inner.removeFromTop(px(norma::core::space::s8));
+    inner.removeFromTop(px(norma::core::size::controlMd));
     inner.removeFromTop(px(norma::core::space::s8));
     inner.removeFromTop(px(norma::core::size::controlMd));
     inner.removeFromTop(px(norma::core::space::s8));
@@ -7079,6 +7330,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+        setLibraryViewForTest("All");
     } else if (mode == "lists" || mode.startsWith("lists-")) {
         showLibrary = false;
         showInspector = true;
@@ -7180,6 +7432,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+        setLibraryViewForTest("All");
         librarySearch.setText("no such patch");
         updateLibraryFilter();
     } else if (mode == "focus") {
@@ -7448,7 +7701,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showBottomPane = false;
         selectTrack(0);
         librarySearch.clear();
-        setLibraryCategoryFilterForTest("All");
+        setLibraryViewForTest("All");
         arrangeView->refreshFromEdit();
     } else if (mode == "history") {
         // Screenshot demo: three named tempo edits give the Undo History steps to list. The

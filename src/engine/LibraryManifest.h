@@ -95,6 +95,53 @@ public:
     /** Cleans messy raw file or manifest names for display without touching the id. */
     static juce::String cleanDisplayName(const juce::String& rawName);
 
+    //==============================================================================
+    // Library browser rules. Pure and testable; the UI only paints what these return.
+
+    /** True when an item must never appear in the Library: the Drummer's Groove corpus and the
+        drum piece files inside a kit folder that has an ALL.sfz. */
+    static bool isLibraryItemHidden(const LibraryItem& item,
+                                    const std::vector<LibraryItem>& allItems);
+
+    /** Builds the visible rows: Groove hidden, one drumKit row per ALL.sfz kit folder named
+        after the folder, other Drums/ kits as drumKit rows, remaining .mid files as loops. */
+    static std::vector<LibraryItem> visibleLibraryItems(const std::vector<LibraryItem>& items);
+
+    /** The Library browser views, Logic style. */
+    enum class LibraryView { instruments, effects, loops, all };
+
+    /** The fields the browser filters and draws; the UI maps its own row to this. */
+    struct LibraryRowView {
+        juce::String name;
+        juce::String category;
+        juce::String subtitle;
+        LibraryItemKind kind = LibraryItemKind::patch;
+        bool isInstrument = false;
+        bool missing = false;
+    };
+
+    static bool libraryRowIsInView(const LibraryRowView& row, LibraryView view);
+
+    /** Indices of the rows in the view whose category matches (empty or "All" = every
+        category) and whose text contains the case-insensitive query. */
+    static std::vector<int> filterLibraryRows(const std::vector<LibraryRowView>& rows,
+                                              LibraryView view,
+                                              const juce::String& category,
+                                              const juce::String& query);
+
+    /** Unique row categories in the view, first seen order. "All" is the UI's own entry. */
+    static juce::StringArray libraryCategories(const std::vector<LibraryRowView>& rows,
+                                               LibraryView view);
+
+    struct LibraryLinkTarget {
+        LibraryView view = LibraryView::all;
+        juce::String category;
+    };
+
+    /** Link to Selection: a MIDI track shows Instruments, an audio track Effects, and a
+        Drummer or DMD kit opens Instruments at the Drums category. */
+    static LibraryLinkTarget libraryViewForTrack(bool isMidiTrack, bool isDrummerOrKit);
+
 private:
     std::vector<LibraryItem> entries;
     juce::StringArray retiredIds;

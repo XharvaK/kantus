@@ -403,4 +403,187 @@ juce::String LibraryManifest::cleanDisplayName(const juce::String& rawName)
     return cleaned.isNotEmpty() ? cleaned : text;
 }
 
+//==============================================================================
+namespace {
+
+juce::String normalisedRelativePath(const juce::String& path)
+{
+    return path.replaceCharacter('\\', '/');
+}
+
+juce::String parentFolderOf(const juce::String& path)
+{
+    const int slash = path.lastIndexOfChar('/');
+    return slash > 0 ? path.substring(0, slash) : juce::String();
+}
+
+juce::String fileNameOf(const juce::String& path)
+{
+    const int slash = path.lastIndexOfChar('/');
+    return slash >= 0 ? path.substring(slash + 1) : path;
+}
+
+bool isUnderFolder(const juce::String& path, const juce::String& folder)
+{
+    return path.startsWithIgnoreCase(folder + "/");
+}
+
+bool isDrumPieceStem(const juce::String& stem)
+{
+    static const juce::StringArray pieces {
+        "kick", "snare", "hihat", "hat", "ride", "crash", "crashes", "crashesfx",
+        "tom", "hitom", "midtom", "lotom", "perc", "clap", "cowbell"
+    };
+
+    return pieces.contains(stem.trim().toLowerCase(), true);
+}
+
+bool isKitFolderItem(const juce::String& relativePath, const std::vector<LibraryItem>& allItems)
+{
+    const auto folder = parentFolderOf(relativePath);
+    if (folder.isEmpty())
+        return false;
+
+    for (const auto& other : allItems) {
+        const auto otherPath = normalisedRelativePath(other.relativePath);
+        if (fileNameOf(otherPath).equalsIgnoreCase("ALL.sfz")
+            && parentFolderOf(otherPath).equalsIgnoreCase(folder))
+            return true;
+    }
+
+    return false;
+}
+
+} // namespace
+
+bool LibraryManifest::isLibraryItemHidden(const LibraryItem& item,
+                                          const std::vector<LibraryItem>& allItems)
+{
+    const auto path = normalisedRelativePath(item.relativePath);
+    if (path.isEmpty())
+        return false;
+
+    if (isUnderFolder(path, "Groove"))
+        return true;
+
+    const auto extension = juce::File(path).getFileExtension().toLowerCase();
+    if (extension == ".sfz") {
+        const auto fileName = fileNameOf(path);
+        const auto stem = fileName.upToLastOccurrenceOf(".", false, true);
+
+        if (! fileName.equalsIgnoreCase("ALL.sfz")
+            && isDrumPieceStem(stem)
+            && isKitFolderItem(path, allItems))
+            return true;
+    }
+
+    return false;
+}
+
+std::vector<LibraryItem> LibraryManifest::visibleLibraryItems(const std::vector<LibraryItem>& items)
+{
+    std::vector<LibraryItem> visible;
+    visible.reserve(items.size());
+
+    for (const auto& item : items) {
+        const auto path = normalisedRelativePath(item.relativePath);
+        if (isLibraryItemHidden(item, items))
+            continue;
+
+        LibraryItem row = item;
+        row.name = cleanDisplayName(item.name);
+        const auto extension = juce::File(path).getFileExtension().toLowerCase();
+        const auto fileName = fileNameOf(path);
+        const bool underDrums = isUnderFolder(path, "Drums");
+
+        if (extension == ".sfz" && fileName.equalsIgnoreCase("ALL.sfz")) {
+            const auto folderName = parentFolderOf(path).fromLastOccurrenceOf("/", false, false);
+            row.kind = LibraryItemKind::drumKit;
+            row.name = cleanDisplayName(folderName.isNotEmpty() ? folderName : item.name);
+        } else if (extension == ".sfz" || extension == ".sf2") {
+            row.kind = underDrums ? LibraryItemKind::drumKit : LibraryItemKind::instrument;
+        } else if (extension == ".mid" || extension == ".midi") {
+            row.kind = LibraryItemKind::loop;
+        }
+
+        visible.push_back(std::move(row));
+    }
+
+    return visible;
+}
+
+bool LibraryManifest::libraryRowIsInView(const LibraryRowView& row, LibraryView view)
+{
+    switch (view) {
+        case LibraryView::instruments:
+            return row.kind == LibraryItemKind::instrument
+                   || row.kind == LibraryItemKind::drumKit;
+        case LibraryView::effects:
+            return row.kind == LibraryItemKind::patch && ! row.isInstrument;
+        case LibraryView::loops:
+            return row.kind == LibraryItemKind::loop;
+        case LibraryView::all:
+            return true;
+    }
+
+    return false;
+}
+
+std::vector<int> LibraryManifest::filterLibraryRows(const std::vector<LibraryRowView>& rows,
+                                                    LibraryView view,
+                                                    const juce::String& category,
+                                                    const juce::String& query)
+{
+    const auto wantedCategory = category.trim();
+    const bool anyCategory = wantedCategory.isEmpty() || wantedCategory.equalsIgnoreCase("All");
+    const auto wantedQuery = query.trim().toLowerCase();
+    std::vector<int> visible;
+
+    for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+        const auto& row = rows[static_cast<std::size_t>(i)];
+
+        if (! libraryRowIsInView(row, view))
+            continue;
+
+        if (! anyCategory && ! row.category.equalsIgnoreCase(wantedCategory))
+            continue;
+
+        if (wantedQuery.isNotEmpty()) {
+            const auto haystack = (row.name + " " + row.subtitle + " " + row.category).toLowerCase();
+            if (! haystack.contains(wantedQuery))
+                continue;
+        }
+
+        visible.push_back(i);
+    }
+
+    return visible;
+}
+
+juce::StringArray LibraryManifest::libraryCategories(const std::vector<LibraryRowView>& rows,
+                                                     LibraryView view)
+{
+    juce::StringArray categories;
+
+    for (const auto& row : rows) {
+        if (! libraryRowIsInView(row, view) || row.category.isEmpty())
+            continue;
+
+        if (! categories.contains(row.category, true))
+            categories.add(row.category);
+    }
+
+    return categories;
+}
+
+LibraryManifest::LibraryLinkTarget LibraryManifest::libraryViewForTrack(bool isMidiTrack,
+                                                                        bool isDrummerOrKit)
+{
+    if (isMidiTrack)
+        return { LibraryView::instruments, isDrummerOrKit ? juce::String("Drums")
+                                                          : juce::String("All") };
+
+    return { LibraryView::effects, "All" };
+}
+
 } // namespace kantus

@@ -219,6 +219,12 @@ public:
     NormaLookAndFeel& getLookAndFeelForTest() noexcept { return laf; }
     int getVisibleLibraryRowCountForTest() const noexcept;
     void setLibraryCategoryFilterForTest(const juce::String& category);
+    void setLibraryViewForTest(const juce::String& view);
+    juce::String getLibraryViewForTest() const;
+    bool isLibraryLinkToSelectionForTest() const noexcept { return libraryLinkToSelection; }
+    bool loadLibraryRowOnNewTrackForTest(int rowIndex) { return loadLibraryRowOnNewTrack(rowIndex); }
+    void selectLibraryRowForTest(int rowIndex);
+    bool applyLibrarySelectionForTest();
     // TextEditor delivers its change message asynchronously, so the hook filters straight away.
     void setLibrarySearchTextForTest(const juce::String& text) { librarySearch.setText(text, false); updateLibraryFilter(); }
     bool isClearLibrarySearchShowingForTest() const noexcept { return clearSearchBtn.isVisible(); }
@@ -320,7 +326,12 @@ private:
     void selectTrack(int trackIndex);
     void applyLibraryPatch(int patchIndex);
     void rebuildLibraryRows();
-    void applyLibraryRow(const LibraryRow& row);
+    bool applyLibraryRow(const LibraryRow& row);
+    bool loadLibraryRowOnNewTrack(int rowIndex);
+    void showLibraryRowMenu(int rowIndex);
+    void updateLibraryViewForSelection();
+    void refreshLibraryCategories();
+    LibraryManifest::LibraryRowView makeLibraryRowView(const LibraryRow& row) const;
     void chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr starter);
     juce::File getContentRoot() const;
     void updateLibraryFilter();
@@ -449,9 +460,13 @@ private:
     // Library pane action button
     juce::TextButton scanVst3Btn { "Scan VST3 Plugins" };
     juce::TextEditor librarySearch;
+    juce::ComboBox libraryViewBox;
     juce::ComboBox libraryCategoryBox;
+    juce::ToggleButton libraryLinkToggle { "Link to Selection" };
     juce::TextButton libraryPreviewBtn { "Preview" };
     juce::String libraryCategory = "All";
+    LibraryManifest::LibraryView libraryView = LibraryManifest::LibraryView::all;
+    bool libraryLinkToSelection = true;
     juce::TextButton clearSearchBtn { "Clear search" };
     LibraryListKeyTarget libraryKeyTarget;
 

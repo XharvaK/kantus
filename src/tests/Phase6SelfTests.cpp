@@ -1,5 +1,6 @@
 #include "tests/Phase6SelfTests.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/ExportController.h"
@@ -128,11 +129,133 @@ bool addNoteToClip(CommandService& service,
 
 } // namespace
 
+void testAudit32LibraryBrowserRules(const CheckFn& check)
+{
+    const auto root = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusLibraryRules_"
+                                        + juce::String(juce::Time::currentTimeMillis()));
+    auto touch = [](const juce::File& file) {
+        file.getParentDirectory().createDirectory();
+        file.replaceWithText("x");
+    };
+
+    touch(root.getChildFile("Drums/Salamander Drumkit/ALL.sfz"));
+    touch(root.getChildFile("Drums/Salamander Drumkit/kick.sfz"));
+    touch(root.getChildFile("Drums/Salamander Drumkit/snare.sfz"));
+    touch(root.getChildFile("Drums/Salamander Drumkit/hihat.sfz"));
+    touch(root.getChildFile("Drums/Salamander Drumkit/ride.sfz"));
+    touch(root.getChildFile("Drums/AVL Kit One/ALL.sfz"));
+    touch(root.getChildFile("Drums/AVL Kit One/kick.sfz"));
+    touch(root.getChildFile("Drums/AVL Kit Two/ALL.sfz"));
+    touch(root.getChildFile("Drums/AVL Kit Two/kick.sfz"));
+    touch(root.getChildFile("Drums/TR808/TR808.sfz"));
+    touch(root.getChildFile("Drums/TR808/TR808_xfades.sfz"));
+    touch(root.getChildFile("Groove/rock/beat 1.mid"));
+    touch(root.getChildFile("Pianos/Salamander Grand/Black Pearl 2023 repack.sfz"));
+    touch(root.getChildFile("GM/GeneralUser GS.sf2"));
+
+    LibraryManifest manifest;
+    manifest.scanContentRoot(root);
+    const auto rows = LibraryManifest::visibleLibraryItems(manifest.items());
+
+    int salamanderKits = 0;
+    int avlKits = 0;
+    int tr808Rows = 0;
+    int grooveRows = 0;
+    int pianoRows = 0;
+    int gmRows = 0;
+    bool tr808KindsOk = true;
+
+    for (const auto& row : rows) {
+        if (row.kind == LibraryItemKind::drumKit && row.name == "Salamander Drumkit")
+            ++salamanderKits;
+        if (row.kind == LibraryItemKind::drumKit
+            && (row.relativePath.startsWithIgnoreCase("Drums/AVL Kit One")
+                || row.relativePath.startsWithIgnoreCase("Drums/AVL Kit Two")))
+            ++avlKits;
+        if (row.relativePath.startsWithIgnoreCase("Drums/TR808/")) {
+            ++tr808Rows;
+            tr808KindsOk = tr808KindsOk && row.kind == LibraryItemKind::drumKit;
+        }
+        if (row.relativePath.startsWithIgnoreCase("Groove/"))
+            ++grooveRows;
+        if (row.relativePath.startsWithIgnoreCase("Pianos/")) {
+            ++pianoRows;
+            if (row.kind != LibraryItemKind::instrument)
+                pianoRows = -100;
+        }
+        if (row.relativePath.startsWithIgnoreCase("GM/")) {
+            ++gmRows;
+            if (row.kind != LibraryItemKind::instrument)
+                gmRows = -100;
+        }
+    }
+
+    const bool scanOk = salamanderKits == 1 && avlKits == 2 && tr808Rows == 2 && tr808KindsOk
+                        && grooveRows == 0 && pianoRows == 1 && gmRows == 1;
+
+    check("Audit32 8.1 the Library shows kits whole, hides Groove and keeps instruments"
+              + (scanOk ? juce::String()
+                        : juce::String(" salamander=") + juce::String(salamanderKits)
+                              + " avl=" + juce::String(avlKits)
+                              + " tr808=" + juce::String(tr808Rows)
+                              + " groove=" + juce::String(grooveRows)
+                              + " piano=" + juce::String(pianoRows)
+                              + " gm=" + juce::String(gmRows)),
+          scanOk);
+
+    root.deleteRecursively();
+
+    using View = LibraryManifest::LibraryView;
+    using Row = LibraryManifest::LibraryRowView;
+
+    const std::vector<Row> browserRows {
+        { "Bright Vocal", "Vocal Chains", "Vocal chain", LibraryItemKind::patch, false, false },
+        { "Warm Electric Piano", "Pianos", "Starter", LibraryItemKind::instrument, true, false },
+        { "Salamander Drumkit", "Drums", "Drums", LibraryItemKind::drumKit, true, false },
+        { "Loop A", "Groove", "MIDI", LibraryItemKind::loop, false, false }
+    };
+
+    const auto effects = LibraryManifest::filterLibraryRows(browserRows, View::effects, "All", {});
+    const auto instruments = LibraryManifest::filterLibraryRows(browserRows, View::instruments, "All", {});
+    const auto loops = LibraryManifest::filterLibraryRows(browserRows, View::loops, "All", {});
+    const auto searched = LibraryManifest::filterLibraryRows(browserRows, View::effects, "All", "warm");
+    const auto searchedInView = LibraryManifest::filterLibraryRows(browserRows, View::instruments, "All", "warm");
+    const auto categories = LibraryManifest::libraryCategories(browserRows, View::instruments);
+
+    const bool effectsOk = effects.size() == 1 && effects[0] == 0;
+    const bool instrumentsOk = instruments.size() == 2 && instruments[0] == 1 && instruments[1] == 2;
+    const bool loopsOk = loops.size() == 1 && loops[0] == 3;
+    const bool searchOk = searched.empty() && searchedInView.size() == 1 && searchedInView[0] == 1;
+    const bool categoriesOk = categories.size() == 2
+                              && categories[0] == "Pianos" && categories[1] == "Drums";
+
+    const auto audioLink = LibraryManifest::libraryViewForTrack(false, false);
+    const auto midiLink = LibraryManifest::libraryViewForTrack(true, false);
+    const auto kitLink = LibraryManifest::libraryViewForTrack(true, true);
+    const bool linkOk = audioLink.view == View::effects
+                        && midiLink.view == View::instruments && midiLink.category == "All"
+                        && kitLink.view == View::instruments && kitLink.category == "Drums";
+
+    check("Audit32 8.2 the Library view filter, search and Link to Selection are typed"
+              + (effectsOk && instrumentsOk && loopsOk && searchOk && categoriesOk && linkOk
+                     ? juce::String()
+                     : juce::String(" effects=") + juce::String(static_cast<int>(effects.size()))
+                           + " instruments=" + juce::String(static_cast<int>(instruments.size()))
+                           + " loops=" + juce::String(static_cast<int>(loops.size()))
+                           + " search=" + juce::String(static_cast<int>(searched.size()))
+                           + "/" + juce::String(static_cast<int>(searchedInView.size()))
+                           + " cats=" + categories.joinIntoString("+")),
+          effectsOk && instrumentsOk && loopsOk && searchOk && categoriesOk && linkOk);
+}
+
 void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
 {
     auto& edit = session.getEdit();
     auto& controller = session.getProjectController();
     CommandService service(session);
+
+    testAudit32LibraryBrowserRules(check);
 
     // 6A. Primary and secondary tools act on clicks, persist in the Edit state
     // and are reachable through the command service.
@@ -571,6 +694,7 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
 
         MainComponent view(session);
         view.setSize(1280, 800);
+        view.setLibraryViewForTest("All");
         const int allRows = view.getVisibleLibraryRowCountForTest();
         view.setLibraryCategoryFilterForTest("Pianos");
         const int instrumentRows = view.getVisibleLibraryRowCountForTest();
@@ -792,6 +916,102 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
         check("Phase6_6F_Mp3BitratesAndVbr", lossyOk);
         check("Phase6_6F_AacM4aExport", m4aOk);
         juce::ignoreUnused(rangeOk);
+    }
+
+    // Audit32 8.3: typed loading, Return and Ctrl+Return, and one-step undo.
+    {
+        AudioSession libSession(false);
+        MainComponent view(libSession);
+        view.setSize(1280, 800);
+        view.setHeadlessDialogMode(true);
+
+        auto& libEdit = libSession.getEdit();
+        auto& libProject = libSession.getProjectController();
+        const auto tracks = te::getAudioTracks(libEdit);
+        auto* audioTrack = tracks.isEmpty() ? nullptr : tracks[0];
+        auto* midiTrack = tracks.size() > 1 ? tracks[1] : nullptr;
+
+        if (audioTrack != nullptr && midiTrack != nullptr
+            && ProjectController::isMidiTrack(*midiTrack)) {
+            view.setLibraryViewForTest("All");
+
+            // A vocal chain on a MIDI track changes nothing and says why.
+            view.selectTrackForTest(1);
+            const int midiPluginsBefore = midiTrack->pluginList.size();
+            view.selectLibraryRowForTest(0);
+            const bool chainRefused = ! view.applyLibrarySelectionForTest();
+            const bool midiUnchanged = midiTrack->pluginList.size() == midiPluginsBefore;
+            const bool audioReason = view.getLastNoticeForTest().containsIgnoreCase("audio track");
+
+            check("Audit32 8.3 a vocal chain on a MIDI track changes nothing and reports why",
+                  chainRefused && midiUnchanged && audioReason);
+
+            // An instrument on an audio track changes nothing.
+            view.selectTrackForTest(0);
+            view.selectLibraryRowForTest(3);
+            const bool instrumentRefused = ! view.applyLibrarySelectionForTest();
+            const bool audioUnchanged =
+                audioTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() == nullptr;
+            const bool instrumentReason = view.getLastNoticeForTest()
+                                              .containsIgnoreCase("Software Instrument");
+
+            check("Audit32 8.3 an instrument patch on an audio track changes nothing",
+                  instrumentRefused && audioUnchanged && instrumentReason);
+
+            // The chain on a fresh audio track loads as one undo step.
+            auto* chainTrack = libProject.addAudioTrack("Audit32 Chain");
+            const auto tracksWithChain = te::getAudioTracks(libEdit);
+            view.selectTrackForTest(tracksWithChain.indexOf(chainTrack));
+            view.selectLibraryRowForTest(0);
+
+            const int pluginsBeforeLoad = chainTrack != nullptr ? chainTrack->pluginList.size() : -1;
+            const int undoBefore = libEdit.getUndoManager().getUndoDescriptions().size();
+            const bool chainLoaded = chainTrack != nullptr && view.applyLibrarySelectionForTest();
+            const int pluginsAfterLoad = chainTrack != nullptr ? chainTrack->pluginList.size() : -1;
+            const int undoAfter = libEdit.getUndoManager().getUndoDescriptions().size();
+            const bool undone = libProject.undo();
+            const bool undoSingle = undone
+                                    && chainTrack != nullptr
+                                    && chainTrack->pluginList.size() == pluginsBeforeLoad
+                                    && libEdit.getUndoManager().getUndoDescriptions().size()
+                                           == undoBefore;
+
+            check("Audit32 8.3 one Undo removes a loaded patch completely"
+                      + (chainLoaded && pluginsAfterLoad > pluginsBeforeLoad && undoAfter == undoBefore + 1
+                             && undoSingle
+                         ? juce::String()
+                         : juce::String(" loaded=") + juce::String(static_cast<int>(chainLoaded))
+                               + " plugins=" + juce::String(pluginsBeforeLoad) + "/"
+                               + juce::String(pluginsAfterLoad)
+                               + " undo=" + juce::String(undoBefore) + "/" + juce::String(undoAfter)),
+                  chainLoaded && pluginsAfterLoad > pluginsBeforeLoad && undoAfter == undoBefore + 1
+                      && undoSingle);
+
+            // Return makes a new MIDI track carrying the selected instrument, in one step.
+            if (! view.isLibraryVisible())
+                view.getCommandRegistry().invoke("kantus.view.toggleLibrary");
+
+            view.selectTrackForTest(1);
+            view.setLibraryViewForTest("All");
+            view.selectLibraryRowForTest(3);
+            const int trackCountBefore = te::getAudioTracks(libEdit).size();
+            const bool returnHandled =
+                view.handleLibraryListKeyForTest(juce::KeyPress(juce::KeyPress::returnKey));
+            const auto afterReturn = te::getAudioTracks(libEdit);
+            auto* newTrack = afterReturn.size() == trackCountBefore + 1 ? afterReturn.getLast() : nullptr;
+            const bool newTrackOk = returnHandled && newTrack != nullptr
+                                    && ProjectController::isMidiTrack(*newTrack)
+                                    && newTrack->pluginList
+                                           .findFirstPluginOfType<StarterInstrumentPlugin>()
+                                           != nullptr;
+            const bool returnUndone = libProject.undo()
+                                      && te::getAudioTracks(libEdit).size() == trackCountBefore;
+
+            check("Audit32 8.3 Return creates an instrument track with the patch and one Undo reverts",
+                  newTrackOk && returnUndone);
+        } else {
+            check("Audit32 8.3 typed Library loads need one audio and one MIDI track", false);
+        }
     }
 }
 
