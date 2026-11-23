@@ -109,6 +109,10 @@ public:
     bool dragPunchLocatorsForTest(PunchHit hit, double fromBeat, double toBeat);
     /** Centre of a track's name in header host coordinates, for headless probing. */
     juce::Point<int> getTrackNameCentreInHeaderForTest(int audioTrackIndex) const;
+    /** Runs the header-row selection a click performs, for headless probing. */
+    bool selectHeaderRowForTest(te::Track& track);
+    /** The track the last header selection aimed live MIDI at, or an invalid id. */
+    te::EditItemID getLiveMidiTargetForTest() const noexcept { return lastLiveMidiTargetId; }
     /** Canvas bounds of one take lane row of a track, for headless probing. */
     juce::Rectangle<int> getTakeLaneBoundsForTest(int audioTrackIndex, int takeIndex) const;
     /** Hit zone of a take folder header inside a folder rectangle, for the 24 px hit target check. */
@@ -601,6 +605,7 @@ private:
     void updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods);
 
     // Header host mouse forwarding
+    void selectHeaderRow(const DisplayRow& row);
     void handleHeaderMouseDown(const juce::MouseEvent& event);
     void handleHeaderMouseDoubleClick(const juce::MouseEvent& event);
 
@@ -727,6 +732,7 @@ private:
     std::vector<te::EditItemID> selectedClipIds;
     std::vector<float> trackPeaks;
     int selectedTrackIndex = 0;
+    te::EditItemID lastLiveMidiTargetId;
     bool automationVisible = false;
     AutomationScope automationScope = AutomationScope::track;
     bool uiHighlightActive = false;

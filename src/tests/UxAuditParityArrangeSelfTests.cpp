@@ -1,6 +1,7 @@
 #include "tests/UxAuditParityArrangeSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
@@ -407,6 +408,33 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
 
         report("UX audit parity arrange: A missing file drop is listed in failedFiles",
                accepted == 0 && failed.size() == 1 && failed[0] == missing);
+    }
+
+    // 11. Selecting a kit folder row aims live MIDI at the conductor.
+    {
+        ParityArrangeFixture fixture(session.getEngine());
+        auto& edit = fixture.get();
+        auto& controller = fixture.getController();
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(edit, controller, laf);
+        view.setSize(1024, 680);
+
+        const std::vector<KitPad> pads {
+            KitPad{ 36, "Kick", 0, DrumPiece::kick },
+            KitPad{ 38, "Snare", 0, DrumPiece::snare }
+        };
+        auto* kit = DrumMachineKitController::createKit(edit, "UI34 Folder Kit", pads);
+        auto* conductor = kit != nullptr ? DrumMachineKitController::findConductor(*kit) : nullptr;
+        view.refreshFromEdit();
+
+        bool routed = false;
+        if (kit != nullptr && conductor != nullptr) {
+            routed = view.selectHeaderRowForTest(*kit)
+                     && view.getLiveMidiTargetForTest() == conductor->itemID
+                     && conductor->getMidiInputDevice().isEnabled();
+        }
+
+        report("UI34 A.8 selecting a kit folder row aims live MIDI at its conductor", routed);
     }
 
     return failures;

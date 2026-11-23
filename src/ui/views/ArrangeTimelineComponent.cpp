@@ -6,6 +6,7 @@
 #include "engine/AutomationController.h"
 #include "engine/CommentStore.h"
 #include "engine/CycleController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
 #include "engine/MarkerController.h"
@@ -6906,6 +6907,42 @@ void ArrangeTimelineComponent::showAutomationParameterMenu(te::Track& track, juc
 }
 
 //==============================================================================
+void ArrangeTimelineComponent::selectHeaderRow(const DisplayRow& row)
+{
+    if (row.kind == RowKind::audioTrack && row.audioTrackIndex >= 0) {
+        selectedTrackIndex = row.audioTrackIndex;
+        if (onTrackSelected)
+            onTrackSelected(selectedTrackIndex);
+    } else if (row.kind == RowKind::folderStack && edit != nullptr) {
+        // A kit folder behaves like Logic's Drum Machine Designer stack: selecting the
+        // folder aims the live keyboard at its conductor. The folder itself stays
+        // unselectable as an audio track.
+        if (auto* folder = dynamic_cast<te::FolderTrack*>(te::findTrackForID(*edit, row.trackId))) {
+            if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(*folder)) {
+                if (controller != nullptr) {
+                    controller->prepareLiveMidiForTrack(*conductor);
+                    lastLiveMidiTargetId = conductor->itemID;
+                }
+            }
+        }
+    }
+
+    headerHost.repaint();
+    repaint();
+}
+
+bool ArrangeTimelineComponent::selectHeaderRowForTest(te::Track& track)
+{
+    for (const auto& row : displayRows) {
+        if (row.trackId == track.itemID) {
+            selectHeaderRow(row);
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& event)
 {
     grabKeyboardFocus();
@@ -6989,13 +7026,8 @@ void ArrangeTimelineComponent::handleHeaderMouseDown(const juce::MouseEvent& eve
         return;
     }
 
-    if (row->kind == RowKind::audioTrack && row->audioTrackIndex >= 0) {
-        selectedTrackIndex = row->audioTrackIndex;
-        if (onTrackSelected)
-            onTrackSelected(selectedTrackIndex);
-        headerHost.repaint();
-        repaint();
-    }
+    if (row->kind == RowKind::audioTrack || row->kind == RowKind::folderStack)
+        selectHeaderRow(*row);
 
     if (event.mods.isPopupMenu()) {
         if (auto* tr = te::findTrackForID(*edit, row->trackId))
