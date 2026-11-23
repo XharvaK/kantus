@@ -617,9 +617,9 @@ void NotesPaneComponent::resized()
         actionHitZones[1]->setBounds(resolveCell);
         actionHitZones[2]->setBounds(deleteCell);
 
-        replyButton.setBounds(replyCell.reduced(0, px(norma::core::space::s2)));
-        resolveButton.setBounds(resolveCell.reduced(0, px(norma::core::space::s2)));
-        deleteButton.setBounds(deleteCell.reduced(0, px(norma::core::space::s2)));
+        replyButton.setBounds(replyCell);
+        resolveButton.setBounds(resolveCell);
+        deleteButton.setBounds(deleteCell);
     }
 
     auto addSlot = composerArea.removeFromRight(px(norma::core::space::s48));

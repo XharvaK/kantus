@@ -18,6 +18,9 @@ int px(float value) noexcept
 
 constexpr float kRowHeight = norma::core::size::controlSm;
 constexpr float kGap = norma::core::space::s4;
+// The name row is editable (double-click renames), so it is at least a 24 px hit target.
+constexpr float kNameRowHeight = std::max(norma::core::font::lineHeight::md,
+                                          norma::core::size::controlSm);
 // Wide enough for "Transpose", "Fade In" and "Fade Out" at the meta font (at least 72 px).
 constexpr float kRowLabelWidth = norma::core::space::s48 * 1.5f;
 constexpr float kLoopWidth = norma::core::space::s48 * 0.95f;
@@ -339,7 +342,7 @@ int RegionInspectorComponent::preferredHeight() const
 
     const int padding = px(norma::core::space::s8) * 2;
     const int header = px(norma::core::font::lineHeight::sm + norma::core::space::s6
-                          + norma::core::font::lineHeight::md + norma::core::space::s6
+                          + kNameRowHeight + norma::core::space::s6
                           + norma::core::border::width + norma::core::space::s8);
     const int footer = px(norma::core::space::s6 + norma::core::font::lineHeight::xs);
 
@@ -740,7 +743,7 @@ void RegionInspectorComponent::paint(juce::Graphics& g)
     const auto dividerY = static_cast<float>(px(norma::core::space::s8
                                                 + norma::core::font::lineHeight::sm
                                                 + norma::core::space::s6
-                                                + norma::core::font::lineHeight::md
+                                                + kNameRowHeight
                                                 + norma::core::space::s6))
                           + 0.5f;
     g.setColour(NormaLookAndFeel::colour(theme.line_divider));
@@ -759,11 +762,11 @@ void RegionInspectorComponent::resized()
 
     area.removeFromTop(px(norma::core::space::s6));
 
-    auto nameRow = area.removeFromTop(px(norma::core::font::lineHeight::md));
+    auto nameRow = area.removeFromTop(px(kNameRowHeight));
     juce::Rectangle<int> loopBounds;
 
     if (! midiCard) {
-        loopBounds = nameRow.removeFromRight(px(kLoopWidth)).reduced(0, 1);
+        loopBounds = nameRow.removeFromRight(px(kLoopWidth));
         nameRow.removeFromRight(px(norma::core::space::s4));
     }
 
@@ -794,7 +797,7 @@ void RegionInspectorComponent::resized()
 
         auto loopRow = area.removeFromTop(px(kRowHeight));
         loopRowLabel.setBounds(loopRow.removeFromLeft(px(kRowLabelWidth)));
-        loopBounds = loopRow.removeFromLeft(px(kLoopWidth)).reduced(0, 1);
+        loopBounds = loopRow.removeFromLeft(px(kLoopWidth));
 
         gainLabel.setBounds({});
         gainSlider.setBounds({});
