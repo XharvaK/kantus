@@ -47,6 +47,7 @@
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
+#include "ui/TextFit.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -3679,6 +3680,7 @@ void MainComponent::focusLibrarySearch()
 {
     if (!showLibrary) {
         showLibrary = true;
+        updateLibraryViewForSelection();
         updatePaneButtonStates();
         resized();
     }
@@ -4896,6 +4898,8 @@ void MainComponent::onEditReplaced(te::Edit&)
         regionInspector->clearClips();
 
     syncFromSession();
+    // A loaded project may sit on a MIDI or audio track, so the open Library follows it.
+    updateLibraryViewForSelection();
     showLegacyLowLatencyNotice();
 }
 
@@ -4933,6 +4937,11 @@ void MainComponent::showLegacyLowLatencyNotice()
 void MainComponent::toggleLibraryPane()
 {
     showLibrary = !showLibrary;
+
+    // Link to Selection applies as the browser opens, not only on the next track click.
+    if (showLibrary)
+        updateLibraryViewForSelection();
+
     updatePaneButtonStates();
     resized();
     repaint();
@@ -6733,11 +6742,11 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
 
         g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText(libraryRow.name,
-                         row.reduced(px(norma::core::space::s20), 0)
-                             .withTrimmedRight(px(norma::core::space::s48 + norma::core::space::s16)),
-                         juce::Justification::centredLeft,
-                         1);
+        // Names are cut in the middle, so the end ("... (PodMic)") stays readable.
+        text_fit::drawSingleLine(g, libraryRow.name,
+                                 row.reduced(px(norma::core::space::s20), 0)
+                                     .withTrimmedRight(px(norma::core::space::s48 + norma::core::space::s16)),
+                                 juce::Justification::centredLeft, true);
 
         juce::String tag = "Audio";
         std::uint32_t tagColour = d.track_audio;
@@ -7729,7 +7738,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showBottomPane = false;
         selectTrack(0);
         librarySearch.clear();
-        setLibraryViewForTest("All");
+        // With Link to Selection on, opening the browser lands on the selected track's view.
+        updateLibraryViewForSelection();
         arrangeView->refreshFromEdit();
     } else if (mode == "history") {
         // Screenshot demo: three named tempo edits give the Undo History steps to list. The

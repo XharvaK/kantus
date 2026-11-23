@@ -708,6 +708,54 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
                   && previewOk);
     }
 
+    // A.7. Link to Selection applies as the browser opens, and kit names read as words.
+    {
+        AudioSession linkSession(false);
+        MainComponent view(linkSession);
+        view.setSize(1280, 800);
+
+        auto& linkEdit = linkSession.getEdit();
+        auto& linkProject = linkSession.getProjectController();
+        auto* audioTrack = te::getAudioTracks(linkEdit).isEmpty() ? nullptr
+                                                                 : te::getAudioTracks(linkEdit)[0];
+        auto* midiTrack = linkProject.addMidiTrack("UI34 Link MIDI");
+
+        bool audioOpensEffects = false;
+        bool midiOpensInstruments = false;
+
+        if (audioTrack != nullptr && midiTrack != nullptr) {
+            view.selectTrackForTest(te::getAudioTracks(linkEdit).indexOf(midiTrack));
+            view.toggleLibraryPane();
+            midiOpensInstruments = view.getLibraryViewForTest() == "Instruments";
+
+            view.toggleLibraryPane();
+            view.selectTrackForTest(te::getAudioTracks(linkEdit).indexOf(audioTrack));
+            view.toggleLibraryPane();
+            audioOpensEffects = view.getLibraryViewForTest() == "Effects";
+        }
+
+        check("UI34 A.7 Link to Selection opens the Library on the selected track's view",
+              view.isLibraryLinkToSelectionForTest() && audioOpensEffects && midiOpensInstruments);
+
+        LibraryItem namedKit;
+        namedKit.id = "ui34.named.kit";
+        namedKit.name = "Salamander Drumkit";
+        namedKit.category = "Drums";
+        namedKit.kind = LibraryItemKind::drumKit;
+        namedKit.relativePath = "Drums/SalamanderDrumkit/ALL.sfz";
+
+        LibraryManifest kitManifest;
+        kitManifest.addItem(namedKit);
+        const auto kitRows = LibraryManifest::visibleLibraryItems(kitManifest.items());
+        const bool ownNameWins = kitRows.size() == 1 && kitRows[0].name == "Salamander Drumkit";
+        const bool camelCaseReads = LibraryManifest::cleanDisplayName("SalamanderDrumkit")
+                                        == "Salamander Drumkit"
+                                    && LibraryManifest::cleanDisplayName("TR808") == "TR808";
+
+        check("UI34 A.7 kit names come from the manifest, and CamelCase folders read as words",
+              ownNameWins && camelCaseReads);
+    }
+
     // 6F. Bounce completeness: numeric selection, the full delivery matrix,
     // deterministic noise shaping and MP3 plus M4A delivery.
     {

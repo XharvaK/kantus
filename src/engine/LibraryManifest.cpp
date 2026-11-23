@@ -399,7 +399,37 @@ juce::String LibraryManifest::cleanDisplayName(const juce::String& rawName)
         kept.add(token.trim());
     }
 
-    const auto cleaned = kept.joinIntoString(" ").trim();
+    // Folder names arrive as "SalamanderDrumkit"; read them as words. All caps runs
+    // such as "TR808" stay whole, so acronyms and model numbers survive.
+    juce::StringArray words;
+
+    for (const auto& token : kept) {
+        juce::String word;
+
+        for (int i = 0; i < token.length(); ++i) {
+            const auto ch = token[i];
+
+            if (i > 0) {
+                const auto previous = token[i - 1];
+                const auto next = i + 1 < token.length() ? token[i + 1] : juce::juce_wchar(0);
+                const bool lowerToUpper = juce::CharacterFunctions::isLowerCase(previous)
+                                          && juce::CharacterFunctions::isUpperCase(ch);
+                const bool endOfCapsRun = juce::CharacterFunctions::isUpperCase(previous)
+                                          && juce::CharacterFunctions::isUpperCase(ch)
+                                          && next != 0
+                                          && juce::CharacterFunctions::isLowerCase(next);
+
+                if (lowerToUpper || endOfCapsRun)
+                    word << ' ';
+            }
+
+            word << ch;
+        }
+
+        words.add(word.trim());
+    }
+
+    const auto cleaned = words.joinIntoString(" ").trim();
     return cleaned.isNotEmpty() ? cleaned : text;
 }
 
@@ -499,7 +529,14 @@ std::vector<LibraryItem> LibraryManifest::visibleLibraryItems(const std::vector<
         if (extension == ".sfz" && fileName.equalsIgnoreCase("ALL.sfz")) {
             const auto folderName = parentFolderOf(path).fromLastOccurrenceOf("/", false, false);
             row.kind = LibraryItemKind::drumKit;
-            row.name = cleanDisplayName(folderName.isNotEmpty() ? folderName : item.name);
+            // A manifest entry may carry the kit's own display name ("Salamander Drumkit").
+            // The scan names an ALL.sfz "ALL", so only a different name wins over the folder.
+            const auto ownName = cleanDisplayName(item.name);
+            const bool ownNameIsUseful = ownName.isNotEmpty() && ! ownName.equalsIgnoreCase("ALL");
+            const auto folderDisplay = cleanDisplayName(folderName);
+            row.name = ownNameIsUseful ? ownName
+                                       : (folderDisplay.isNotEmpty() ? folderDisplay
+                                                                     : cleanDisplayName(item.name));
         } else if (extension == ".sfz" || extension == ".sf2") {
             row.kind = underDrums ? LibraryItemKind::drumKit : LibraryItemKind::instrument;
         } else if (extension == ".mid" || extension == ".midi") {
