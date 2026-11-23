@@ -5293,6 +5293,10 @@ void MainComponent::resized()
         libInner.removeFromTop(px(norma::core::font::lineHeight::xs)
                                + px(norma::core::space::s4));
 
+        // The footer is cut from the list area first, so no row can sit under its buttons.
+        auto bottomRow = libInner.removeFromBottom(ctrlMd);
+        libInner.removeFromBottom(gap8);
+
         libraryRowBounds.assign(libraryRows.size(), {});
 
         for (int visibleIndex = 0; visibleIndex < static_cast<int>(visibleLibraryPatches.size()); ++visibleIndex) {
@@ -5302,7 +5306,6 @@ void MainComponent::resized()
             libraryRowBounds[static_cast<std::size_t>(patchIndex)] = libInner.removeFromTop(rowH);
         }
 
-        auto bottomRow = libraryBounds.reduced(gap12, gap8).removeFromBottom(ctrlMd);
         libraryPreviewBtn.setBounds(bottomRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
         bottomRow.removeFromLeft(px(norma::core::space::s4));
         scanVst3Btn.setBounds(bottomRow);
@@ -6337,8 +6340,9 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     inner.removeFromTop(px(norma::core::space::s6));
 
     // Search well. The real TextEditor sits on top with a transparent background.
-    auto searchBox = (librarySearchBounds.isEmpty() ? inner.removeFromTop(px(norma::core::space::s32))
-                                                    : librarySearchBounds).toFloat();
+    const bool searchLaidOut = ! librarySearchBounds.isEmpty();
+    auto searchBox = (searchLaidOut ? librarySearchBounds
+                                    : inner.removeFromTop(px(norma::core::space::s32))).toFloat();
     g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
     g.fillRoundedRectangle(searchBox, norma::core::radius::sm);
     g.setColour(NormaLookAndFeel::colour(librarySearch.hasKeyboardFocus(true) ? t.line_ring : t.line_edge));
@@ -6357,7 +6361,12 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                                       juce::PathStrokeType::curved,
                                       juce::PathStrokeType::rounded));
 
-    inner.removeFromTop(px(norma::core::space::s32));
+    // Advance past the controls the real components occupy: the search well when its bounds came
+    // from the layout, then the category combo, so the section label and empty state start below it.
+    if (searchLaidOut)
+        inner.removeFromTop(px(norma::core::space::s32));
+    inner.removeFromTop(px(norma::core::space::s8));
+    inner.removeFromTop(px(norma::core::size::controlMd));
     inner.removeFromTop(px(norma::core::space::s8));
 
     // Section label above the patch rows.
