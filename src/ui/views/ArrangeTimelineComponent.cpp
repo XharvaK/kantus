@@ -4837,16 +4837,21 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         }
 
         const auto ticks = tempoGrid::buildTicks(sequence, firstVisibleBeat, lastVisibleBeat + 1.0, 1.0);
+
+        // Bars carry the structure in line_divider; beats are a half-step toward the lane
+        // surface and appear only when they are at least s12 apart.
+        const auto barGridColour = NormaLookAndFeel::colour(t.line_divider);
+        const auto beatGridColour = barGridColour.interpolatedWith(
+            NormaLookAndFeel::colour(t.surface_base), 0.5f);
+
         for (const auto& tick : ticks) {
             const float x = beatToX(tick.beat);
             if (x < static_cast<float>(timelineBounds.getX())
                 || x > static_cast<float>(timelineBounds.getRight()))
                 continue;
-            if (!tick.isBarStart && pixelsPerBeat < static_cast<double>(kSpace16))
+            if (!tick.isBarStart && pixelsPerBeat < static_cast<double>(kSpace12))
                 continue;
-            g.setColour(tick.isBarStart
-                            ? NormaLookAndFeel::colour(t.line_edge)
-                            : NormaLookAndFeel::colour(t.line_divider));
+            g.setColour(tick.isBarStart ? barGridColour : beatGridColour);
             g.fillRect(x, static_cast<float>(timelineBounds.getY()), kBorderW,
                        static_cast<float>(timelineBounds.getHeight()));
         }
