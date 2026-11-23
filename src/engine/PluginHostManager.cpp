@@ -930,8 +930,13 @@ int PluginHostManager::resolveInsertIndex(te::AudioTrack& track, int requestedIn
     if (requestedIndex >= 0)
         return std::clamp(requestedIndex, 0, count);
 
-    if (isInstrument)
+    if (isInstrument) {
+        // A pad track already starts with its note filter; the instrument sits right after it.
+        if (count > 0 && dynamic_cast<KitPadFilterPlugin*>(track.pluginList[0]) != nullptr)
+            return 1;
+
         return 0;
+    }
 
     // Default FX insertion slot: immediately before VolumeAndPanPlugin or LevelMeterPlugin.
     for (int i = 0; i < count; ++i) {

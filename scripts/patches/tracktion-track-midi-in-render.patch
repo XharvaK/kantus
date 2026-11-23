@@ -1,13 +1,25 @@
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e46f6c7..7060034 100644
+index e46f6c7..efae0fd 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-@@ -117,6 +117,58 @@ namespace
+@@ -117,6 +117,70 @@ namespace
          return nullptr;
      }
  
 +    /** The saved track-MIDI sources assigned to a destination track. Offline renders have no
-+        live playback context, so the routing is read from the Edit's input-device state. */
++        live playback context, so the routing is read from the Edit's input-device state.
++
++        Kantus track-MIDI render routing (local patch, see
++        scripts/patches/tracktion-track-midi-in-render.patch). Its rules are the tests:
++        - Saved track-MIDI routing is part of the Edit, so an offline render follows it even
++          though live input devices are otherwise left out of a render.
++        - A render of selected tracks also builds the source tracks that feed them.
++        - Exactly one destination per source device feeds the device's own consumers; the other
++          destination tracks only copy the bus. Several graph threads must not write the device's
++          shared state at once.
++        - A kit conductor is solo-isolated by Kantus, so a soloed pad's notes still arrive.
++          Muting the conductor or the kit folder still silences the kit.
++    */
 +    std::vector<AudioTrack*> getSavedMidiSourceTracksForTarget (const AudioTrack& destination)
 +    {
 +        std::vector<AudioTrack*> sources;
@@ -61,7 +73,35 @@ index e46f6c7..7060034 100644
      int getNumChannelsFromDevice (OutputDevice& device)
      {
          if (auto waveDevice = dynamic_cast<WaveOutputDevice*> (&device))
-@@ -1229,12 +1281,27 @@ std::unique_ptr<tracktion::graph::Node> createLiveInputsNode (AudioTrack& track,
+@@ -366,7 +430,8 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList&, co
+ std::unique_ptr<tracktion::graph::Node> createPluginNodeForTrack (Track&, TrackMuteState&, std::unique_ptr<Node>,
+                                                                  tracktion::graph::PlayHeadState&, const CreateNodeParams&);
+ 
+-std::unique_ptr<tracktion::graph::Node> createLiveInputNodeForDevice (InputDeviceInstance&, tracktion::graph::PlayHeadState&, const CreateNodeParams&, EditItemID);
++std::unique_ptr<tracktion::graph::Node> createLiveInputNodeForDevice (InputDeviceInstance&, tracktion::graph::PlayHeadState&, const CreateNodeParams&, EditItemID,
++                                                                      bool sendMidiToDevice = true);
+ 
+ std::unique_ptr<tracktion::graph::Node> createNodeForClips (EditItemID, const juce::Array<Clip*>&, const TrackMuteState&, const CreateNodeParams&);
+ 
+@@ -1192,14 +1257,15 @@ std::unique_ptr<tracktion::graph::Node> createClipsNode (AudioTrack& at, const T
+ }
+ 
+ std::unique_ptr<tracktion::graph::Node> createLiveInputNodeForDevice (InputDeviceInstance& inputDeviceInstance, tracktion::graph::PlayHeadState& playHeadState,
+-                                                                      const CreateNodeParams& params, EditItemID trackID)
++                                                                      const CreateNodeParams& params, EditItemID trackID,
++                                                                      bool sendMidiToDevice)
+ {
+     if (auto midiDevice = dynamic_cast<MidiInputDevice*> (&inputDeviceInstance.getInputDevice()))
+     {
+         if (midiDevice->isTrackDevice())
+             if (auto sourceTrack = getTrackContainingTrackDevice (inputDeviceInstance.edit, *midiDevice))
+                 return makeNode<TrackMidiInputDeviceNode> (*midiDevice, makeNode<ReturnNode> (getMidiInputDeviceBusID (sourceTrack->itemID)), params.processState,
+-                                                           shouldMonitorTrackDevice (inputDeviceInstance));
++                                                           shouldMonitorTrackDevice (inputDeviceInstance), sendMidiToDevice);
+ 
+         if (HostedAudioDeviceInterface::isHostedMidiInputDevice (*midiDevice))
+             return makeNode<HostedMidiInputDeviceNode> (inputDeviceInstance, *midiDevice, playHeadState, params.processState);
+@@ -1229,12 +1295,32 @@ std::unique_ptr<tracktion::graph::Node> createLiveInputsNode (AudioTrack& track,
  {
      std::vector<std::unique_ptr<tracktion::graph::Node>> nodes;
  
@@ -74,28 +114,33 @@ index e46f6c7..7060034 100644
 +    if (params.forRendering)
 +    {
 +        // Offline renders read the saved input-device routing. Hardware inputs stay out; only
-+        // another track's MIDI device is a render input, and monitoring is always on offline.
++        // another track's MIDI device is a render input. The device is not re-fed here: several
++        // pad tracks share one conductor device and the injection has no consumer in a render.
 +        for (auto* source : getSavedMidiSourceTracksForTarget (track))
-+        {
-+            auto& midiDevice = source->getMidiInputDevice();
-+
 +            nodes.push_back (makeNode<TrackMidiInputDeviceNode> (
-+                midiDevice,
++                source->getMidiInputDevice(),
 +                makeNode<ReturnNode> (getMidiInputDeviceBusID (source->itemID)),
-+                params.processState, true));
-+        }
++                params.processState, true, false));
 +    }
 +    else if (auto context = track.edit.getCurrentPlaybackContext())
 +    {
 +        for (auto in : context->getAllInputs())
 +            if ((in->isLivePlayEnabled (track) || in->getInputDevice().isTrackDevice()) && in->getTargets().contains (track.itemID))
-+                if (auto node = createLiveInputNodeForDevice (*in, playHeadState, params, track.itemID))
++            {
++                // One destination per source device feeds the device's own consumers. Several
++                // pads can take the same conductor, and every node re-feeding it would write
++                // the device's shared state from several graph threads at once.
++                const auto targets = in->getTargets();
++                const bool sendMidiToDevice = targets.isEmpty() || targets.getFirst() == track.itemID;
++
++                if (auto node = createLiveInputNodeForDevice (*in, playHeadState, params, track.itemID, sendMidiToDevice))
 +                    nodes.push_back (std::move (node));
++            }
 +    }
  
      if (nodes.empty())
          return {};
-@@ -1690,6 +1757,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1690,6 +1776,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          if (at.getMidiInputDevice().isEnabled())
              node = makeNode<SendNode> (std::move (node), getMidiInputDeviceBusID (at.itemID));
      }
@@ -107,7 +152,7 @@ index e46f6c7..7060034 100644
  
      return node;
  }
-@@ -2195,8 +2267,26 @@ std::unique_ptr<tracktion::graph::Node> createNodeForEdit (EditPlaybackContext&
+@@ -2195,8 +2286,26 @@ std::unique_ptr<tracktion::graph::Node> createNodeForEdit (EditPlaybackContext&
  
  std::unique_ptr<tracktion::graph::Node> createNodeForEdit (Edit& edit, const CreateNodeParams& originalParams)
  {
@@ -134,3 +179,53 @@ index e46f6c7..7060034 100644
      auto& playHeadState = params.processState.playHeadState;
  
      if (params.implicitlyIncludeSubmixChildTracks && params.allowedTracks != nullptr)
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
+index 4be0198..eb84300 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.cpp
+@@ -12,11 +12,12 @@
+ namespace tracktion::inline engine {
+ 
+ TrackMidiInputDeviceNode::TrackMidiInputDeviceNode (MidiInputDevice& owner, std::unique_ptr<Node> inputNode, ProcessState& ps,
+-                                                    bool copyInputsToOutputs_)
++                                                    bool copyInputsToOutputs_, bool sendMidiToDevice_)
+     : TracktionEngineNode (ps),
+       midiInputDevice (owner),
+       input (std::move (inputNode)),
+-      copyInputsToOutputs (copyInputsToOutputs_)
++      copyInputsToOutputs (copyInputsToOutputs_),
++      sendMidiToDevice (sendMidiToDevice_)
+ {
+     jassert (midiInputDevice.isTrackDevice());
+ 
+@@ -58,6 +59,9 @@ void TrackMidiInputDeviceNode::process (ProcessContext& pc)
+         pc.buffers.midi.copyFrom (sourceBuffers.midi);
+     }
+ 
++    if (! sendMidiToDevice)
++        return;
++
+     const double midiStreamTime = tracktion::graph::sampleToTime (getReferenceSampleRange().getStart(), getSampleRate())
+                                    - midiInputDevice.getAdjustSecs();
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.h b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.h
+index 586bb00..0ae5383 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_TrackMidiInputDeviceNode.h
+@@ -18,7 +18,7 @@ class TrackMidiInputDeviceNode final    : public tracktion::graph::Node,
+ {
+ public:
+     TrackMidiInputDeviceNode (MidiInputDevice&, std::unique_ptr<Node>, ProcessState&,
+-                              bool copyInputsToOutputs);
++                              bool copyInputsToOutputs, bool sendMidiToDevice = true);
+ 
+     std::vector<Node*> getDirectInputNodes() override;
+     tracktion::graph::NodeProperties getNodeProperties() override;
+@@ -32,6 +32,7 @@ private:
+     std::unique_ptr<Node> input;
+     double offsetSeconds = 0.0;
+     const bool copyInputsToOutputs = false;
++    const bool sendMidiToDevice = true;
+ };
+ 
+ } // namespace tracktion::inline engine

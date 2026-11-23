@@ -10,6 +10,7 @@
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
@@ -579,6 +580,12 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
         }
     }
 
+    // A duplicated kit pad listens to its own kit's conductor, not the original's.
+    if (DrumMachineKitController::isPadTrack(track))
+        if (auto* kit = DrumMachineKitController::findKitForTrack(track))
+            if (auto* conductor = DrumMachineKitController::findConductor(*kit))
+                DrumMachineKitController::assignPadInput(*newTrack, *conductor);
+
     newTrack->state.setProperty(te::IDs::mute, track.isMuted(false), &um);
     newTrack->state.setProperty(te::IDs::solo, track.isSolo(false), &um);
 
@@ -608,6 +615,26 @@ bool ProjectController::deleteTrack(te::Track& track)
                 instance->setRecordingEnabled(audioTrack->itemID, false);
                 instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
             }
+        }
+    }
+
+    // Drop saved track-MIDI routing that names this track, so a deleted conductor or pad
+    // leaves no stale destination behind (headless Edits have no playback context to clean it).
+    if (auto devices = edit->state.getChildWithName(te::IDs::INPUTDEVICES); devices.isValid()) {
+        for (int i = devices.getNumChildren(); --i >= 0;) {
+            auto deviceState = devices.getChild(i);
+
+            if (deviceState.hasProperty(te::IDs::sourceTrack)
+                && te::EditItemID::fromVar(deviceState[te::IDs::sourceTrack]) == track.itemID) {
+                devices.removeChild(i, nullptr);
+                continue;
+            }
+
+            for (int j = deviceState.getNumChildren(); --j >= 0;)
+                if (deviceState.getChild(j).hasType(te::IDs::INPUTDEVICEDESTINATION)
+                    && te::EditItemID::fromVar(deviceState.getChild(j)[te::IDs::targetID])
+                           == track.itemID)
+                    deviceState.removeChild(j, nullptr);
         }
     }
 

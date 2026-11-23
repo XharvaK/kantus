@@ -6,6 +6,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
 #include "engine/CycleController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -858,6 +859,9 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 {
     if (newEdit == nullptr)
         return;
+
+    // Old drum machine kits keep their sampler and become filter plus input routing.
+    DrumMachineKitController::migrateLegacyKits(*newEdit);
 
     // Background work reads the outgoing Edit, so it must stop before the swap.
     cancelAllBackgroundWork();

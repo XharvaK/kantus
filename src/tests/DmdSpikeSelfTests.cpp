@@ -201,6 +201,10 @@ struct TestNote {
     double lengthSeconds = 0.2;
 };
 
+// Track MIDI is delivered through a bus that is ready from the second block, so a note at
+// exactly 0 s would be missed. The render tests start their notes just after the first block.
+constexpr double kRenderLeadSeconds = 0.1;
+
 // Lets the asynchronous pad snapshots and the Edit's own updates run before a render.
 void pumpMessageThread()
 {
@@ -262,7 +266,15 @@ te::FolderTrack* buildRenderKit(te::Edit& edit, const std::vector<KitPad>& pads,
         return nullptr;
 
     auto* conductor = DrumMachineKitController::findConductor(*kit);
-    if (conductor == nullptr || !addConductorNotes(edit, *conductor, notes, clipEndSeconds))
+    std::vector<TestNote> shifted;
+
+    for (auto note : notes) {
+        note.startSeconds += kRenderLeadSeconds;
+        shifted.push_back(note);
+    }
+
+    if (conductor == nullptr
+        || !addConductorNotes(edit, *conductor, shifted, clipEndSeconds + kRenderLeadSeconds))
         return nullptr;
 
     for (auto* pad : DrumMachineKitController::findPadTracks(*kit)) {
@@ -313,7 +325,10 @@ std::optional<double> windowPeakDb(const juce::File& file, double startSeconds, 
 
 std::optional<double> peakOf(const std::optional<juce::File>& file, double startSeconds, double endSeconds)
 {
-    return file.has_value() ? windowPeakDb(*file, startSeconds, endSeconds) : std::nullopt;
+    return file.has_value() ? windowPeakDb(*file,
+                                           startSeconds + kRenderLeadSeconds,
+                                           endSeconds + kRenderLeadSeconds)
+                            : std::nullopt;
 }
 
 bool audibleAt(const std::optional<double>& db)
@@ -482,6 +497,71 @@ void testFaderMuteSolo(AudioSession& session, const CheckFn& check, const juce::
           peakOf(solo, 1.0, 1.1));
 }
 
+// Soloing one pad keeps the conductor feeding it. Soloing an unrelated track, or muting the
+// conductor or the kit folder, still silences the whole kit.
+void testConductorAudibility(AudioSession& session, const CheckFn& check, const juce::File& dir)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
+    const std::vector<TestNote> notes { TestNote{36, 0.0, 0.2}, TestNote{38, 1.0, 0.2} };
+    auto* kit = buildRenderKit(*edit, pads, notes, 1.5, 0.5);
+    check("DmdSpike_ConductorSoloIsolate: the audibility kit is built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    auto* conductor = DrumMachineKitController::findConductor(*kit);
+    auto* kick = findPadWithNote(*kit, 36);
+    auto* snare = findPadWithNote(*kit, 38);
+    te::AudioTrack* other = nullptr;
+
+    for (auto* track : te::getAudioTracks(*edit))
+        if (track != conductor && DrumMachineKitController::findKitForTrack(*track) == nullptr)
+            other = track;
+
+    check("DmdSpike_ConductorSoloIsolate: the kit has a conductor, two pads and an unrelated track",
+          conductor != nullptr && kick != nullptr && snare != nullptr && other != nullptr);
+    if (conductor == nullptr || kick == nullptr || snare == nullptr || other == nullptr)
+        return;
+
+    kick->setSolo(true);
+    const auto padSolo = renderFirstSeconds(*edit, 1.5, dir, "Audibility_PadSolo.wav");
+    kick->setSolo(false);
+
+    checkAudible(check, "DmdSpike_ConductorSoloIsolate: a soloed pad still gets its conductor notes",
+          peakOf(padSolo, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: the other pad stays silent under that solo",
+          peakOf(padSolo, 1.0, 1.1));
+
+    other->setSolo(true);
+    const auto otherSolo = renderFirstSeconds(*edit, 1.5, dir, "Audibility_OtherSolo.wav");
+    other->setSolo(false);
+
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: soloing an unrelated track silences the kick",
+          peakOf(otherSolo, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: soloing an unrelated track silences the snare",
+          peakOf(otherSolo, 1.0, 1.1));
+
+    conductor->setMute(true);
+    const auto conductorMuted = renderFirstSeconds(*edit, 1.5, dir, "Audibility_ConductorMuted.wav");
+    conductor->setMute(false);
+
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the conductor silences the kick",
+          peakOf(conductorMuted, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the conductor silences the snare",
+          peakOf(conductorMuted, 1.0, 1.1));
+
+    kit->setMute(true);
+    const auto folderMuted = renderFirstSeconds(*edit, 1.5, dir, "Audibility_FolderMuted.wav");
+    kit->setMute(false);
+
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the kit folder silences the kick",
+          peakOf(folderMuted, 0.0, 0.1));
+    checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the kit folder silences the snare",
+          peakOf(folderMuted, 1.0, 1.1));
+}
+
 // The full kit renders, and each pad renders alone (soloed) only where its own note plays.
 void testFullKitAndPadStems(AudioSession& session, const CheckFn& check, const juce::File& dir)
 {
@@ -535,6 +615,7 @@ void runPadRenderTests(AudioSession& session, const CheckFn& check)
     testConductorMidiSplitsToPadTracks(session, check, dir);
     testChokeGroupFades(session, check, dir);
     testFaderMuteSolo(session, check, dir);
+    testConductorAudibility(session, check, dir);
     testFullKitAndPadStems(session, check, dir);
 
     dir.deleteRecursively();

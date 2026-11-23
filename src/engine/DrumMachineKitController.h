@@ -84,6 +84,19 @@ public:
     static te::FolderTrack* findKitForTrack(te::Track& track);
     static std::vector<te::FolderTrack*> findKitFolders(te::Edit& edit);
 
+    /** True when this track is tagged as a kit pad. */
+    static bool isPadTrack(const te::Track& track);
+
+    /** Recomputes every pad filter's choke notes from the sibling pads' choke groups. */
+    static void refreshChokeNotes(te::FolderTrack& kit);
+
+    /** Writes the saved conductor-to-pad MIDI routing (no playback context needed). */
+    static void assignPadInput(te::AudioTrack& pad, te::AudioTrack& conductor);
+
+    /** Replaces every legacy KitPadSourcePlugin with the pad filter and saved input routing.
+        Called when an Edit is loaded; keeps the pad's sampler and settings. */
+    static void migrateLegacyKits(te::Edit& edit);
+
     static int getPadNote(const te::Track& track);
     static int getChokeGroup(const te::Track& track);
 

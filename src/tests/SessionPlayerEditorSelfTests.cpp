@@ -365,9 +365,9 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         }
 
         for (auto* track : audioTracks)
-            edit.deleteTrack(track);
+            session.getProjectController().deleteTrack(*track);
         for (auto it = folders.rbegin(); it != folders.rend(); ++it)
-            edit.deleteTrack(*it);
+            session.getProjectController().deleteTrack(**it);
     }
 
     edit.getUndoManager().clearUndoHistory();

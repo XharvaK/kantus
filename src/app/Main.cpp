@@ -773,6 +773,14 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         return (failed == 0) ? 0 : 1;
     }
 
+    if (args.contains("--self-test-dmd")) {
+        kantus::tests::runDmdSpikeSelfTests(session, check);
+        writeConsoleLine("---------------------------------------------------------------");
+        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
+                          + juce::String(failed) + " failed.");
+        return (failed == 0) ? 0 : 1;
+    }
+
     if (args.contains("--self-test-players")) {
         kantus::tests::runGrooveLibrarySelfTests(check);
         kantus::tests::runDrummerSelfTests(check);
@@ -1152,6 +1160,7 @@ public:
                || args.contains("--self-test-phase5")
                || args.contains("--self-test-phase6")
                || args.contains("--self-test-instruments")
+               || args.contains("--self-test-dmd")
                || args.contains("--self-test-players")
                || args.contains("--screenshot")
                || args.contains("--measure")
@@ -1218,6 +1227,7 @@ public:
 
         if (args.contains("--self-test") || args.contains("--self-test-phase5")
             || args.contains("--self-test-phase6") || args.contains("--self-test-instruments")
+            || args.contains("--self-test-dmd")
             || args.contains("--self-test-players")) {
             const int code = runHeadlessSelfTest(args);
             setApplicationReturnValue(code);

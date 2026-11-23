@@ -4,6 +4,7 @@
 #include "engine/CommandService.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
+#include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
 
 #include <juce_core/juce_core.h>
@@ -646,9 +647,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         for (auto* track : audioTracks)
-            edit.deleteTrack(track);
+            session.getProjectController().deleteTrack(*track);
         for (auto it = folders.rbegin(); it != folders.rend(); ++it)
-            edit.deleteTrack(*it);
+            session.getProjectController().deleteTrack(**it);
     }
 
     edit.getUndoManager().clearUndoHistory();
