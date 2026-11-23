@@ -641,7 +641,7 @@ public:
                       dotSize, dotSize);
         g.setColour(NormaLookAndFeel::colour(t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(hasOutput ? "Audio output ready" : "No audio output. Choose an output above.",
+        g.drawText(hasOutput ? "Audio output ready" : "No audio output. Choose an output below.",
                    statusRow.withTrimmedLeft(px(norma::core::space::s12)),
                    juce::Justification::centredLeft);
 

@@ -29,6 +29,21 @@ public:
     bool isRangeErrorShown() const noexcept { return rangeErrorLabel.isVisible(); }
 
 private:
+    /** The dialog's primary action: accent fill and on-fill text. The theme draws a plain
+        TextButton in a neutral fill, so this button paints itself from the theme tokens. */
+    class PrimaryButton final : public juce::TextButton
+    {
+    public:
+        PrimaryButton(NormaLookAndFeel& lookAndFeel, const juce::String& text);
+        void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted,
+                         bool shouldDrawButtonAsDown) override;
+
+    private:
+        NormaLookAndFeel& laf;
+
+        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PrimaryButton)
+    };
+
     void applyThemeColours();
     bool customRangeIsValid() const;
 
@@ -56,7 +71,7 @@ private:
     juce::TextEditor rangeStart;
     juce::TextEditor rangeEnd;
     juce::ToggleButton stems { "Stems (one file per track)" };
-    juce::TextButton bounce { "Bounce..." };
+    PrimaryButton bounce;
     juce::TextButton cancel { "Cancel" };
 
     void updateControlStates();

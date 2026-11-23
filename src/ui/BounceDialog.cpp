@@ -27,12 +27,52 @@ bool parseBeat(const juce::String& text, double& beat)
 
 } // namespace
 
+BounceDialog::PrimaryButton::PrimaryButton(NormaLookAndFeel& lookAndFeel, const juce::String& text)
+    : juce::TextButton(text),
+      laf(lookAndFeel)
+{
+}
+
+void BounceDialog::PrimaryButton::paintButton(juce::Graphics& g,
+                                              bool shouldDrawButtonAsHighlighted,
+                                              bool shouldDrawButtonAsDown)
+{
+    const auto& t = laf.theme();
+    const auto bounds = getLocalBounds().toFloat().reduced(norma::core::border::width * 0.5f);
+    const float radius = norma::core::radius::sm;
+
+    g.setColour(isEnabled() ? findColour(juce::TextButton::buttonColourId)
+                            : NormaLookAndFeel::colour(t.surface_chrome));
+    g.fillRoundedRectangle(bounds, radius);
+
+    if (shouldDrawButtonAsDown) {
+        g.setColour(NormaLookAndFeel::colour(t.state_selected));
+        g.fillRoundedRectangle(bounds, radius);
+    } else if (shouldDrawButtonAsHighlighted) {
+        g.setColour(NormaLookAndFeel::colour(t.state_hover));
+        g.fillRoundedRectangle(bounds, radius);
+    }
+
+    const bool focused = hasKeyboardFocus(true);
+    g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring : t.line_edge));
+    g.drawRoundedRectangle(bounds, radius,
+                           focused ? norma::core::focus::width : norma::core::border::width);
+
+    g.setColour(isEnabled() ? findColour(juce::TextButton::textColourOffId)
+                            : NormaLookAndFeel::colour(t.text_disabled));
+    g.setFont(laf.makeFont(norma::core::text::label));
+    g.drawFittedText(getButtonText(),
+                     getLocalBounds().reduced(static_cast<int>(norma::core::space::s6), 0),
+                     juce::Justification::centred, 1);
+}
+
 BounceDialog::BounceDialog(NormaLookAndFeel& lookAndFeel,
                            bool cycleIsAvailable,
                            BounceCallback callback)
     : laf(lookAndFeel),
       onBounce(std::move(callback)),
-      cycleAvailable(cycleIsAvailable)
+      cycleAvailable(cycleIsAvailable),
+      bounce(lookAndFeel, "Bounce...")
 {
     setSize(px(norma::core::space::s48 * 9.0f), px(norma::core::space::s48 * 8.0f));
 
@@ -227,6 +267,12 @@ void BounceDialog::applyThemeColours()
         label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_secondary));
 
     rangeErrorLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.status_failed));
+
+    // The primary action carries the accent fill; Cancel keeps the theme's neutral button.
+    bounce.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(theme.accent_fill));
+    bounce.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(theme.accent_fill));
+    bounce.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(theme.accent_onFill));
+    bounce.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(theme.accent_onFill));
 }
 
 ExportSettings BounceDialog::getSettings() const

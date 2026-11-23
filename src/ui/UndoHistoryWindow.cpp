@@ -8,6 +8,12 @@ namespace {
 
 constexpr float kRowsPerWheelUnit = 8.0f;
 
+/** Height of the title strip above the rows. */
+int titleStripHeight() noexcept
+{
+    return static_cast<int>(norma::core::space::s32);
+}
+
 } // namespace
 
 UndoHistoryWindow::UndoHistoryWindow(te::Edit& editToUse, NormaLookAndFeel& lookAndFeel)
@@ -86,18 +92,21 @@ juce::String UndoHistoryWindow::getRowText(int row) const
 
 juce::Rectangle<int> UndoHistoryWindow::getRowBounds(int row) const
 {
-    return { 0, (row - firstVisibleRow) * rowHeight, getWidth(), rowHeight };
+    return { 0, titleStripHeight() + (row - firstVisibleRow) * rowHeight, getWidth(), rowHeight };
 }
 
 int UndoHistoryWindow::getRowAt(int y) const
 {
-    const int row = firstVisibleRow + y / juce::jmax(1, rowHeight);
+    if (y < titleStripHeight())
+        return -1;
+
+    const int row = firstVisibleRow + (y - titleStripHeight()) / juce::jmax(1, rowHeight);
     return (row >= 0 && row < static_cast<int>(entries.size())) ? row : -1;
 }
 
 int UndoHistoryWindow::getVisibleRowCount() const
 {
-    return juce::jmax(1, getHeight() / juce::jmax(1, rowHeight));
+    return juce::jmax(1, (getHeight() - titleStripHeight()) / juce::jmax(1, rowHeight));
 }
 
 void UndoHistoryWindow::clampFirstVisibleRow()
@@ -153,45 +162,59 @@ void UndoHistoryWindow::paint(juce::Graphics& g)
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
+    auto content = getLocalBounds();
+    const auto titleStrip = content.removeFromTop(titleStripHeight());
+
+    // The content component carries the window's own chrome: a title strip and a frame.
+    g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+    g.fillRect(titleStrip);
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.drawText("Undo History",
+               titleStrip.reduced(static_cast<int>(norma::core::space::s8), 0),
+               juce::Justification::centredLeft, true);
+
     if (entries.empty()) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("No changes yet.", getLocalBounds(), juce::Justification::centred, true);
-        return;
+        g.drawText("No changes yet.", content, juce::Justification::centred, true);
+    } else {
+        g.setFont(laf.makeFont(norma::core::text::label));
+        const int visibleRows = getVisibleRowCount();
+
+        for (int row = firstVisibleRow;
+             row < static_cast<int>(entries.size()) && row < firstVisibleRow + visibleRows; ++row) {
+            const auto bounds = getRowBounds(row);
+
+            if (row == currentRow) {
+                g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+                g.fillRect(bounds);
+            }
+
+            if (row == hoverRow) {
+                g.setColour(NormaLookAndFeel::colour(t.state_hover));
+                g.fillRect(bounds);
+            }
+
+            if (row == selectedRow) {
+                g.setColour(NormaLookAndFeel::colour(t.state_selected));
+                g.fillRect(bounds);
+            }
+
+            if (entries[static_cast<std::size_t>(row)].redo)
+                g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            else
+                g.setColour(NormaLookAndFeel::colour(row == currentRow || row == selectedRow
+                                                         ? t.text_primary
+                                                         : t.text_secondary));
+
+            g.drawText(getRowText(row), bounds.reduced(static_cast<int>(norma::core::space::s8), 0),
+                       juce::Justification::centredLeft, true);
+        }
     }
 
-    g.setFont(laf.makeFont(norma::core::text::label));
-    const int visibleRows = getVisibleRowCount();
-
-    for (int row = firstVisibleRow;
-         row < static_cast<int>(entries.size()) && row < firstVisibleRow + visibleRows; ++row) {
-        const auto bounds = getRowBounds(row);
-
-        if (row == currentRow) {
-            g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
-            g.fillRect(bounds);
-        }
-
-        if (row == hoverRow) {
-            g.setColour(NormaLookAndFeel::colour(t.state_hover));
-            g.fillRect(bounds);
-        }
-
-        if (row == selectedRow) {
-            g.setColour(NormaLookAndFeel::colour(t.state_selected));
-            g.fillRect(bounds);
-        }
-
-        if (entries[static_cast<std::size_t>(row)].redo)
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        else
-            g.setColour(NormaLookAndFeel::colour(row == currentRow || row == selectedRow
-                                                     ? t.text_primary
-                                                     : t.text_secondary));
-
-        g.drawText(getRowText(row), bounds.reduced(static_cast<int>(norma::core::space::s8), 0),
-                   juce::Justification::centredLeft, true);
-    }
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.drawRect(getLocalBounds(), static_cast<int>(norma::core::border::width));
 }
 
 void UndoHistoryWindow::resized()

@@ -23,6 +23,16 @@ bool nearBeat(double a, double b) noexcept
     return std::abs(a - b) <= 1.0e-3;
 }
 
+juce::TextButton* findTextButton(juce::Component& parent, const juce::String& text)
+{
+    for (auto* child : parent.getChildren())
+        if (auto* button = dynamic_cast<juce::TextButton*>(child))
+            if (button->getButtonText() == text)
+                return button;
+
+    return nullptr;
+}
+
 } // namespace
 
 int runUxAuditDialogsSelfTests(AudioSession& session,
@@ -120,6 +130,20 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
                             && history.getRowText(before).containsIgnoreCase("UX Audit Probe Edit");
 
         report("UX audit dialogs: Undo History refreshes after a new transaction", listed);
+
+        // Audit32 7.7: the content component carries the window chrome itself: a title strip
+        // above the rows and a one-pixel frame in the theme's edge token.
+        history.setVisible(true);
+        const auto snapshot = history.createComponentSnapshot(history.getLocalBounds());
+        const auto& theme = laf.theme();
+        const auto edge = NormaLookAndFeel::colour(theme.line_edge);
+        const auto strip = NormaLookAndFeel::colour(theme.surface_raised);
+        const bool framed = ! snapshot.isNull()
+                            && snapshot.getPixelAt(0, 0) == edge
+                            && snapshot.getPixelAt(snapshot.getWidth() - 1,
+                                                   snapshot.getHeight() - 1) == edge;
+        const bool titled = ! snapshot.isNull() && snapshot.getPixelAt(2, 2) == strip;
+        report("Audit32 7.7 Undo History draws a title strip and a one-pixel border", framed && titled);
     }
 
     // 4. Notes: Reply posts the composer text once and clears the composer.
@@ -156,6 +180,35 @@ int runUxAuditDialogsSelfTests(AudioSession& session,
 
         report("UX audit dialogs: Bounce disables an invalid custom range",
                reversedDisabled && emptyDisabled && validEnabled && wholeSongEnabled);
+
+        // Audit32 7.7: Bounce is the primary action in the accent fill with on-fill text,
+        // and Cancel keeps the theme's neutral button.
+        dialog.setLookAndFeel(&laf);
+        dialog.setVisible(true);
+
+        const auto& theme = laf.theme();
+        const auto accent = NormaLookAndFeel::colour(theme.accent_fill);
+        const auto onFill = NormaLookAndFeel::colour(theme.accent_onFill);
+        auto* bounceButton = findTextButton(dialog, "Bounce...");
+        auto* cancelButton = findTextButton(dialog, "Cancel");
+
+        const bool colourIds = bounceButton != nullptr && cancelButton != nullptr
+                               && bounceButton->findColour(juce::TextButton::buttonColourId) == accent
+                               && bounceButton->findColour(juce::TextButton::textColourOffId) == onFill
+                               && ! cancelButton->isColourSpecified(juce::TextButton::buttonColourId)
+                               && ! cancelButton->isColourSpecified(juce::TextButton::textColourOffId);
+
+        const auto snapshot = dialog.createComponentSnapshot(dialog.getLocalBounds());
+        bool paintedAccent = false;
+
+        if (bounceButton != nullptr && ! snapshot.isNull()) {
+            const auto bounds = bounceButton->getBounds();
+            paintedAccent = ! bounds.isEmpty()
+                            && snapshot.getPixelAt(bounds.getX() + 6, bounds.getCentreY()) == accent;
+        }
+
+        report("Audit32 7.7 the Bounce button is the accent primary and Cancel stays neutral",
+               colourIds && paintedAccent);
     }
 
     // 6. Chord Editor: Update with a new Start moves the chord and keeps its length.
