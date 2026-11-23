@@ -7,7 +7,11 @@
 #include "engine/AudioSession.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/ExportController.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/RecordController.h"
+
+#include <tracktion_engine/testing/tracktion_EnginePlayer.h>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -503,6 +507,7 @@ void testConductorAudibility(AudioSession& session, const CheckFn& check, const 
 {
     auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
     edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
 
     const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
     const std::vector<TestNote> notes { TestNote{36, 0.0, 0.2}, TestNote{38, 1.0, 0.2} };
@@ -543,23 +548,76 @@ void testConductorAudibility(AudioSession& session, const CheckFn& check, const 
     checkSilent(check, "DmdSpike_ConductorSoloIsolate: soloing an unrelated track silences the snare",
           peakOf(otherSolo, 1.0, 1.1));
 
-    conductor->setMute(true);
+    // Soloing the conductor is soloing the kit folder: the whole kit plays.
+    projects.setTrackSoloed(*conductor, true);
+    const auto conductorSolo = renderFirstSeconds(*edit, 1.5, dir, "Audibility_ConductorSolo.wav");
+    check("DmdSpike_ConductorSoloIsolate: the conductor's solo lands on the kit folder",
+          kit->isSolo(false) && !conductor->isSolo(false) && projects.isTrackSoloed(*conductor));
+    projects.setTrackSoloed(*conductor, false);
+    // The app treats a soloed conductor as the folder's solo, so this render is the folder solo.
+    checkAudible(check, "DmdSpike_ConductorSoloIsolate: soloing the conductor plays the kick",
+          peakOf(conductorSolo, 0.0, 0.1));
+    checkAudible(check, "DmdSpike_ConductorSoloIsolate: soloing the conductor plays the snare",
+          peakOf(conductorSolo, 1.0, 1.1));
+
+    projects.setTrackMuted(*conductor, true);
     const auto conductorMuted = renderFirstSeconds(*edit, 1.5, dir, "Audibility_ConductorMuted.wav");
-    conductor->setMute(false);
+    check("DmdSpike_ConductorSoloIsolate: the conductor's mute lands on the kit folder",
+          projects.isTrackMuted(*conductor) && kit->isMuted(false) && !conductor->isMuted(false));
+    projects.setTrackMuted(*conductor, false);
 
     checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the conductor silences the kick",
           peakOf(conductorMuted, 0.0, 0.1));
     checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the conductor silences the snare",
           peakOf(conductorMuted, 1.0, 1.1));
 
-    kit->setMute(true);
+    projects.setTrackMuted(*kit, true);
     const auto folderMuted = renderFirstSeconds(*edit, 1.5, dir, "Audibility_FolderMuted.wav");
-    kit->setMute(false);
+    projects.setTrackMuted(*kit, false);
 
     checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the kit folder silences the kick",
           peakOf(folderMuted, 0.0, 0.1));
     checkSilent(check, "DmdSpike_ConductorSoloIsolate: muting the kit folder silences the snare",
           peakOf(folderMuted, 1.0, 1.1));
+}
+
+// Audit32 5.5: stem export writes a file per pad even though pads have no clips, and leaves out
+// the conductor, which carries only MIDI.
+void testStemExport(AudioSession& session, const CheckFn& check, const juce::File& dir)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
+    const std::vector<TestNote> notes { TestNote{36, 0.0, 0.2}, TestNote{38, 1.0, 0.2} };
+    auto* kit = buildRenderKit(*edit, pads, notes, 1.5, 0.5);
+    check("Audit32 5.5 the stem kit is built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    ExportController exporter(*edit);
+    ExportSettings settings;
+    settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(1.5));
+
+    const auto folder = dir.getChildFile("Stems");
+    const auto outcome = exporter.exportStems(folder, settings);
+    check("Audit32 5.5 stem export succeeds: " + outcome.error, outcome.success);
+
+    std::optional<juce::File> kickStem;
+    std::optional<juce::File> snareStem;
+
+    for (const auto& file : outcome.files) {
+        const auto name = file.getFileName();
+        if (name.containsIgnoreCase("Kick"))
+            kickStem = file;
+        else if (name.containsIgnoreCase("Snare"))
+            snareStem = file;
+    }
+
+    check("Audit32 5.5 stem export writes one file per pad and skips the silent conductor",
+          outcome.files.size() == 2 && kickStem.has_value() && snareStem.has_value());
+    checkAudible(check, "Audit32 5.5 the kick stem carries the kick note", peakOf(kickStem, 0.0, 0.1));
+    checkAudible(check, "Audit32 5.5 the snare stem carries the snare note", peakOf(snareStem, 1.0, 1.1));
 }
 
 // The full kit renders, and each pad renders alone (soloed) only where its own note plays.
@@ -617,6 +675,7 @@ void runPadRenderTests(AudioSession& session, const CheckFn& check)
     testFaderMuteSolo(session, check, dir);
     testConductorAudibility(session, check, dir);
     testFullKitAndPadStems(session, check, dir);
+    testStemExport(session, check, dir);
 
     dir.deleteRecursively();
 }
@@ -786,6 +845,167 @@ void testKitPadFilter(AudioSession& session, const CheckFn& check)
         plugin->deleteFromParent();
 }
 
+// Audit32 5.4: a kit plays from its conductor. Selecting, arming or monitoring a pad aims the
+// live MIDI keyboard and the recording at the conductor, and the conductor's MIDI input stays on.
+void testLiveMidiRouting(AudioSession& session, const CheckFn& check)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
+
+    // Create the kit while a playback context exists, so the saved routing is picked up live.
+    edit->getTransport().ensureContextAllocated();
+    auto* playbackContext = edit->getCurrentPlaybackContext();
+    check("Audit32 5.4 a playback context exists before the kit is made", playbackContext != nullptr);
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick}, KitPad{38, "Snare", 0, DrumPiece::snare} };
+    auto* kit = DrumMachineKitController::createKit(*edit, "Live Kit", pads);
+    check("Audit32 5.4 the live kit is built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    auto* conductor = DrumMachineKitController::findConductor(*kit);
+    auto* kick = findPadWithNote(*kit, 36);
+    auto* snare = findPadWithNote(*kit, 38);
+    check("Audit32 5.4 the kit has a conductor and two pads",
+          conductor != nullptr && kick != nullptr && snare != nullptr);
+    if (conductor == nullptr || kick == nullptr || snare == nullptr)
+        return;
+
+    check("Audit32 5.4 the conductor's track MIDI device is enabled",
+          conductor->getMidiInputDevice().isEnabled());
+
+    // The saved destinations are read by the live playback context without setTarget.
+    if (playbackContext != nullptr) {
+        auto* instance = playbackContext->getInputFor(&conductor->getMidiInputDevice());
+        const auto targets = instance != nullptr ? instance->getTargets() : juce::Array<te::EditItemID>{};
+        check("Audit32 5.4 the live context routes the conductor to both pads",
+              instance != nullptr && targets.contains(kick->itemID) && targets.contains(snare->itemID));
+    }
+
+    projects.prepareLiveMidiForTrack(*snare);
+    check("Audit32 5.4 selecting a pad keeps the conductor's MIDI device enabled",
+          conductor->getMidiInputDevice().isEnabled());
+
+    projects.setTrackArmed(*snare, true);
+    check("Audit32 5.4 arming a pad arms the conductor",
+          projects.isTrackArmed(*conductor) && projects.isTrackArmed(*snare));
+    projects.setTrackArmed(*snare, false);
+    check("Audit32 5.4 disarming a pad disarms the conductor", !projects.isTrackArmed(*conductor));
+
+    projects.setTrackMonitoring(*kick, true);
+    check("Audit32 5.4 monitoring a pad monitors the conductor",
+          projects.isTrackMonitoring(*conductor) && projects.isTrackMonitoring(*kick));
+    projects.setTrackMonitoring(*kick, false);
+    check("Audit32 5.4 ending pad monitoring clears the conductor", !projects.isTrackMonitoring(*conductor));
+
+    projects.setTrackArmed(*snare, true);
+    check("Audit32 5.4 arming a pad arms the conductor",
+          projects.isTrackArmed(*conductor) && projects.isTrackArmed(*snare));
+    projects.setTrackArmed(*snare, false);
+    check("Audit32 5.4 disarming a pad disarms the conductor", !projects.isTrackArmed(*conductor));
+
+    projects.setTrackMonitoring(*kick, true);
+    check("Audit32 5.4 monitoring a pad monitors the conductor",
+          projects.isTrackMonitoring(*conductor) && projects.isTrackMonitoring(*kick));
+    projects.setTrackMonitoring(*kick, false);
+    check("Audit32 5.4 ending pad monitoring clears the conductor", !projects.isTrackMonitoring(*conductor));
+
+    const auto tracks = te::getAudioTracks(*edit);
+    const int conductorIndex = tracks.indexOf(conductor);
+    const int snareIndex = tracks.indexOf(snare);
+
+    const auto padTarget = RecordController::resolveRecordTarget(*edit, projects, snareIndex);
+    check("Audit32 5.4 recording on a selected pad records into the conductor",
+          padTarget.ok() && padTarget.trackIndex == conductorIndex && padTarget.fromSelection);
+
+    const auto otherTarget = RecordController::resolveRecordTarget(*edit, projects, 0);
+    check("Audit32 5.4 recording on an ordinary track stays on that track",
+          otherTarget.ok() && otherTarget.trackIndex == 0);
+}
+
+// Audit32 5.4: the real live graph plays the kit from the hosted keyboard input. Two pads on one
+// conductor also exercise the single injector per device.
+void testLivePlaybackInjection(const CheckFn& check)
+{
+    te::Engine liveEngine("Kantus DMD Live Test");
+    PluginHostManager::registerBuiltInPluginTypes(liveEngine);
+
+    te::test_utilities::EnginePlayer player(
+        liveEngine,
+        { .sampleRate = kRenderSampleRate, .blockSize = 512, .inputChannels = 1,
+          .outputChannels = 2, .inputNames = {}, .outputNames = {} });
+
+    auto edit = te::Edit::createSingleTrackEdit(liveEngine);
+    edit->getUndoManager().clearUndoHistory();
+
+    const std::vector<KitPad> pads { KitPad{36, "Kick", 0, DrumPiece::kick},
+                                     KitPad{38, "Snare", 0, DrumPiece::snare} };
+    auto* kit = DrumMachineKitController::createKit(*edit, "Live Play Kit", pads);
+    check("Audit32 5.4 live: the kit is built", kit != nullptr);
+    if (kit == nullptr)
+        return;
+
+    auto* conductor = DrumMachineKitController::findConductor(*kit);
+    auto* snare = findPadWithNote(*kit, 38);
+    check("Audit32 5.4 live: the kit has a conductor and the snare pad",
+          conductor != nullptr && snare != nullptr);
+    if (conductor == nullptr || snare == nullptr)
+        return;
+
+    for (auto* pad : DrumMachineKitController::findPadTracks(*kit)) {
+        const int note = DrumMachineKitController::getPadNote(*pad);
+        if (auto* sampler = findSampler(*pad))
+            sampler->setSampleForTest(makeToneBuffer(0.5, note), kRenderSampleRate, note);
+    }
+
+    pumpMessageThread();
+
+    edit->getTransport().ensureContextAllocated();
+    edit->getTransport().play(false);
+
+    te::InputDeviceInstance* hosted = nullptr;
+
+    for (auto* instance : edit->getAllInputDevices())
+        if (instance != nullptr)
+            if (auto* midi = dynamic_cast<te::MidiInputDevice*>(&instance->getInputDevice()))
+                if (te::HostedAudioDeviceInterface::isHostedMidiInputDevice(*midi))
+                    hosted = instance;
+
+    check("Audit32 5.4 live: the hosted MIDI input exists", hosted != nullptr);
+    if (hosted == nullptr)
+        return;
+
+    const auto routed = hosted->setTarget(conductor->itemID, true, nullptr, 0);
+    hosted->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::on);
+    check("Audit32 5.4 live: the hosted keyboard targets the conductor", routed.has_value());
+
+    edit->getTransport().play(false);
+    pumpMessageThread();
+
+    juce::AudioBuffer<float> input(1, 512);
+    input.clear();
+    juce::MidiBuffer note;
+    note.addEvent(juce::MidiMessage::noteOn(1, 38, static_cast<juce::uint8>(100)), 0);
+
+    float peak = 0.0f;
+
+    for (int block = 0; block < 24; ++block) {
+        juce::MidiBuffer midi;
+
+        if (block == 0)
+            midi = note;
+
+        const auto output = player.process(input, midi);
+
+        for (int channel = 0; channel < output.getNumChannels(); ++channel)
+            peak = juce::jmax(peak, output.getMagnitude(channel, 0, output.getNumSamples()));
+    }
+
+    check("Audit32 5.4 live: a keyboard note reaches the snare pad through the conductor",
+          peak > 0.01f);
+}
+
 void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check)
 {
     testStructureAndRetarget(session, check);
@@ -793,6 +1013,8 @@ void runDmdSpikeSelfTests(AudioSession& session, const CheckFn& check)
     runPadRenderTests(session, check);
     testTrackMidiInOfflineRender(session, check);
     testKitPadFilter(session, check);
+    testLiveMidiRouting(session, check);
+    testLivePlaybackInjection(check);
 }
 
 } // namespace kantus::tests

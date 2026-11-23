@@ -90,12 +90,23 @@ public:
     /** Recomputes every pad filter's choke notes from the sibling pads' choke groups. */
     static void refreshChokeNotes(te::FolderTrack& kit);
 
-    /** Writes the saved conductor-to-pad MIDI routing (no playback context needed). */
-    static void assignPadInput(te::AudioTrack& pad, te::AudioTrack& conductor);
+    /** Writes the saved conductor-to-pad MIDI routing (no playback context needed). Pass the
+        Edit's undo manager while creating or duplicating a kit, so undo restores the routing. */
+    static void assignPadInput(te::AudioTrack& pad, te::AudioTrack& conductor,
+                               juce::UndoManager* um = nullptr);
 
     /** Replaces every legacy KitPadSourcePlugin with the pad filter and saved input routing.
         Called when an Edit is loaded; keeps the pad's sampler and settings. */
     static void migrateLegacyKits(te::Edit& edit);
+
+    /** True when this track takes another track's MIDI as its input, as kit pads do. */
+    static bool hasSavedMidiInput(const te::AudioTrack& track);
+
+    /** True when a track has clips, or pad-style MIDI input, and so deserves a stem. */
+    static bool hasRenderableContent(const te::AudioTrack& track);
+
+    /** True for a kit's conductor track. */
+    static bool isConductor(const te::Track& track);
 
     static int getPadNote(const te::Track& track);
     static int getChokeGroup(const te::Track& track);

@@ -106,6 +106,11 @@ public:
     void setTrackArmed(te::AudioTrack& track, bool armed);
     bool isTrackMonitoring(const te::AudioTrack& track) const;
     void setTrackMonitoring(te::AudioTrack& track, bool monitoring);
+
+    /** Puts the live MIDI keyboard on a kit's conductor when a kit track is selected, so
+        playing the keyboard triggers the pads while stopped and during playback. */
+    void prepareLiveMidiForTrack(te::AudioTrack& track);
+
     void recalculatePlayInStopEnabled();
 
     /** One assigned wave input channel on a track. */
@@ -126,6 +131,9 @@ public:
     // state property is written through the edit's manager instead).
     void setTrackMuted(te::Track& track, bool muted);
     void setTrackSoloed(te::Track& track, bool soloed);
+
+    /** The track a mute or solo acts on: the kit folder for a conductor, the track itself else. */
+    static te::Track& getMuteSoloTarget(te::Track& track);
 
     // Arrange header state (power, protect, hide, colour, pan)
     void setTrackPowered(te::Track& track, bool powered);
@@ -164,6 +172,8 @@ public:
     bool isDimSoloEnabled() const;
     float getDimSoloDb() const;
     bool isTrackSoloed(const te::Track& track) const;
+    /** Resolves the conductor's mute to the kit folder, like isTrackSoloed. */
+    bool isTrackMuted(const te::Track& track) const;
     /** Recomputes every Trim dim gain from the current solo state. */
     void refreshDimSoloGains(juce::UndoManager* um);
     /** Enables or disables Dim Solo and persists the attenuation in the Edit state. */

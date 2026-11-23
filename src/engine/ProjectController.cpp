@@ -67,6 +67,26 @@ constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
 
+/** A kit pad or the kit folder takes its live MIDI and its recordings on the conductor. */
+te::AudioTrack& resolveLiveMidiTarget(te::AudioTrack& track)
+{
+    if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(track))
+        return *conductor;
+
+    return track;
+}
+
+/** The conductor's mute and solo act on the kit folder, which the engine applies to every
+    child track. Soloing or muting a pad still acts on that pad alone. */
+te::Track& resolveKitMainTrack(te::Track& track)
+{
+    if (auto* kit = DrumMachineKitController::findKitForTrack(track))
+        if (DrumMachineKitController::findConductor(*kit) == &track)
+            return *kit;
+
+    return track;
+}
+
 class ScopedRuntimeBypassGuard {
 public:
     explicit ScopedRuntimeBypassGuard(const std::function<void()>& resumeFn)
@@ -584,7 +604,7 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
     if (DrumMachineKitController::isPadTrack(track))
         if (auto* kit = DrumMachineKitController::findKitForTrack(track))
             if (auto* conductor = DrumMachineKitController::findConductor(*kit))
-                DrumMachineKitController::assignPadInput(*newTrack, *conductor);
+                DrumMachineKitController::assignPadInput(*newTrack, *conductor, &um);
 
     newTrack->state.setProperty(te::IDs::mute, track.isMuted(false), &um);
     newTrack->state.setProperty(te::IDs::solo, track.isSolo(false), &um);
@@ -888,13 +908,21 @@ bool ProjectController::isTrackArmed(const te::AudioTrack& track) const
     if (edit == nullptr || isAuxBusTrack(track))
         return false;
 
+    // A kit records into its conductor, whichever kit track the UI asks about.
+    const te::AudioTrack& target = resolveLiveMidiTarget(const_cast<te::AudioTrack&>(track));
+    const bool resolvesToConductor = &target != &track;
+
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
-            return instance->isRecordingEnabled(track.itemID);
+        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
+            return instance->isRecordingEnabled(target.itemID);
     }
 
     // Headless sessions have no input device instance, so the requested arm
     // state is kept on the track for agents and self-tests to read back.
+    if (resolvesToConductor)
+        return static_cast<bool>(target.state.getProperty(kTrackArmedProp))
+               || static_cast<bool>(track.state.getProperty(kTrackArmedProp));
+
     return static_cast<bool>(track.state.getProperty(kTrackArmedProp));
 }
 
@@ -903,22 +931,26 @@ void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
     if (edit == nullptr || isAuxBusTrack(track))
         return;
 
-    track.state.setProperty(kTrackArmedProp, armed, &edit->getUndoManager());
+    // Arming a pad, the conductor or the kit folder arms the conductor; the notes are recorded
+    // there, because the conductor is the track the pads take their MIDI from.
+    te::AudioTrack& target = resolveLiveMidiTarget(track);
+
+    target.state.setProperty(kTrackArmedProp, armed, &edit->getUndoManager());
 
     te::InputDeviceInstance* assigned = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0)) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0)) {
             assigned = instance;
             break;
         }
     }
 
     if (armed && assigned == nullptr)
-        assigned = ensureInputDeviceAssigned(track);
+        assigned = ensureInputDeviceAssigned(target);
 
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
-            instance->setRecordingEnabled(track.itemID, armed);
+        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
+            instance->setRecordingEnabled(target.itemID, armed);
     }
 
     // Auto Input Monitoring: arming a track opens its input monitor, mapped to
@@ -927,7 +959,7 @@ void ProjectController::setTrackArmed(te::AudioTrack& track, bool armed)
     for (auto* instance : edit->getAllInputDevices()) {
         if (instance != nullptr
             && instance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice
-            && te::isOnTargetTrack(*instance, track, 0)) {
+            && te::isOnTargetTrack(*instance, target, 0)) {
             instance->getInputDevice().setMonitorMode(
                 RecordController::monitorModeForArm(armed,
                                                     RecordController::isAutoInputMonitoringEnabled(*edit)));
@@ -1016,12 +1048,14 @@ bool ProjectController::isTrackMonitoring(const te::AudioTrack& track) const
     if (edit == nullptr || isAuxBusTrack(track))
         return false;
 
+    const te::AudioTrack& target = resolveLiveMidiTarget(const_cast<te::AudioTrack&>(track));
+
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0))
-            return instance->isLivePlayEnabled(track);
+        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0))
+            return instance->isLivePlayEnabled(target);
     }
 
-    return static_cast<bool>(track.state.getProperty(kTrackMonitoringProp));
+    return static_cast<bool>(target.state.getProperty(kTrackMonitoringProp));
 }
 
 void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitoring)
@@ -1029,25 +1063,28 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
     if (edit == nullptr || isAuxBusTrack(track))
         return;
 
-    track.state.setProperty(kTrackMonitoringProp, monitoring, &edit->getUndoManager());
+    // Monitoring a kit track monitors the conductor, which is where the pads take MIDI from.
+    te::AudioTrack& target = resolveLiveMidiTarget(track);
+
+    target.state.setProperty(kTrackMonitoringProp, monitoring, &edit->getUndoManager());
 
     te::InputDeviceInstance* targetInstance = nullptr;
     for (auto* instance : edit->getAllInputDevices()) {
-        if (instance != nullptr && te::isOnTargetTrack(*instance, track, 0)) {
+        if (instance != nullptr && te::isOnTargetTrack(*instance, target, 0)) {
             targetInstance = instance;
             break;
         }
     }
 
     if (monitoring && targetInstance == nullptr)
-        targetInstance = ensureInputDeviceAssigned(track);
+        targetInstance = ensureInputDeviceAssigned(target);
 
     if (targetInstance != nullptr) {
         if (monitoring && targetInstance->getInputDevice().getDeviceType() == te::InputDevice::waveDevice) {
             // Prevent WaveIn 0 from double-monitoring another track simultaneously.
             const auto targets = targetInstance->getTargets();
             for (const auto& otherId : targets) {
-                if (otherId != track.itemID)
+                if (otherId != target.itemID)
                     [[maybe_unused]] auto removed = targetInstance->removeTarget(otherId, &edit->getUndoManager());
             }
         }
@@ -1059,13 +1096,44 @@ void ProjectController::setTrackMonitoring(te::AudioTrack& track, bool monitorin
     recalculatePlayInStopEnabled();
 }
 
+void ProjectController::prepareLiveMidiForTrack(te::AudioTrack& track)
+{
+    if (edit == nullptr || isAuxBusTrack(track))
+        return;
+
+    // Only kit tracks: selecting a pad or the conductor puts the keyboard on the conductor.
+    if (&resolveLiveMidiTarget(track) == &track
+        && DrumMachineKitController::findKitForTrack(track) == nullptr)
+        return;
+
+    te::AudioTrack& target = resolveLiveMidiTarget(track);
+
+    // The pads copy the conductor's track MIDI device, which must be enabled for its live send.
+    if (!target.getMidiInputDevice().isEnabled())
+        target.getMidiInputDevice().setEnabled(true);
+
+    // Add the conductor as one more destination of the preferred keyboard; other tracks keep
+    // their input. Monitor mode stays with the monitor button, never with selecting a track.
+    if (auto* keyboard = findPreferredInputDeviceForTrack(target))
+        if (!keyboard->getTargets().contains(target.itemID))
+            [[maybe_unused]] auto added = keyboard->setTarget(target.itemID, false, nullptr, 0);
+}
+
+te::Track& ProjectController::getMuteSoloTarget(te::Track& track)
+{
+    return resolveKitMainTrack(track);
+}
+
 void ProjectController::setTrackMuted(te::Track& track, bool muted)
 {
     if (edit == nullptr)
         return;
 
+    // The conductor's Mute button mutes the kit folder, and with it the whole kit.
+    te::Track& target = resolveKitMainTrack(track);
+
     undo::beginTransaction(*edit, muted ? "Mute Track" : "Unmute Track");
-    track.state.setProperty(te::IDs::mute, muted, &edit->getUndoManager());
+    target.state.setProperty(te::IDs::mute, muted, &edit->getUndoManager());
 }
 
 void ProjectController::setTrackSoloed(te::Track& track, bool soloed)
@@ -1073,15 +1141,19 @@ void ProjectController::setTrackSoloed(te::Track& track, bool soloed)
     if (edit == nullptr)
         return;
 
+    // The conductor's Solo button solos the kit folder, and with it the whole kit. Fanning solo
+    // out to each pad would destroy the user's own pad solo states.
+    te::Track& target = resolveKitMainTrack(track);
+
     undo::beginTransaction(*edit, soloed ? "Solo Track" : "Unsolo Track");
 
     if (isDimSoloEnabled()) {
-        track.state.setProperty(kDimSoloTrackSoloProp, soloed, &edit->getUndoManager());
+        target.state.setProperty(kDimSoloTrackSoloProp, soloed, &edit->getUndoManager());
         refreshDimSoloGains(&edit->getUndoManager());
         return;
     }
 
-    track.state.setProperty(te::IDs::solo, soloed, &edit->getUndoManager());
+    target.state.setProperty(te::IDs::solo, soloed, &edit->getUndoManager());
 }
 
 void ProjectController::setTrackPowered(te::Track& track, bool powered)
@@ -1314,10 +1386,17 @@ float ProjectController::getDimSoloDb() const
 
 bool ProjectController::isTrackSoloed(const te::Track& track) const
 {
-    if (isDimSoloEnabled())
-        return static_cast<bool>(track.state.getProperty(kDimSoloTrackSoloProp, false));
+    const te::Track& target = resolveKitMainTrack(const_cast<te::Track&>(track));
 
-    return static_cast<bool>(track.state.getProperty(te::IDs::solo, false));
+    if (isDimSoloEnabled())
+        return static_cast<bool>(target.state.getProperty(kDimSoloTrackSoloProp, false));
+
+    return static_cast<bool>(target.state.getProperty(te::IDs::solo, false));
+}
+
+bool ProjectController::isTrackMuted(const te::Track& track) const
+{
+    return resolveKitMainTrack(const_cast<te::Track&>(track)).isMuted(false);
 }
 
 void ProjectController::refreshDimSoloGains(juce::UndoManager* um)

@@ -3103,6 +3103,10 @@ void MainComponent::selectTrack(int trackIndex)
     selectedTrackIndex = std::clamp(trackIndex, 0, tracks.size() - 1);
     auto* track = tracks.getUnchecked(selectedTrackIndex);
 
+    // A kit pad is played from the conductor, so the keyboard follows the kit.
+    if (track != nullptr)
+        session.getProjectController().prepareLiveMidiForTrack(*track);
+
     if (inspectorTrackStrip != nullptr) {
         inspectorTrackStrip->setTrack(track);
         inspectorTrackStrip->setSelected(true);

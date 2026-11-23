@@ -1,6 +1,7 @@
 #include "engine/ExportController.h"
 
 #include "engine/AutomationController.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/Mp3Encoder.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
@@ -23,6 +24,15 @@ namespace {
 
 constexpr double kFallbackSampleRate = 48000.0;
 constexpr double kFallbackBeats = 16.0;
+
+bool trackHasInstrument(const te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && plugin->isSynth())
+            return true;
+
+    return false;
+}
 
 bool writeAacM4a(const juce::File& destination,
                  const juce::AudioBuffer<float>& buffer,
@@ -776,7 +786,15 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
             return outcome;
         }
 
-        if (track == nullptr || track->getClips().isEmpty()) {
+        if (track == nullptr || ! DrumMachineKitController::hasRenderableContent(*track)) {
+            ++index;
+            if (progress)
+                progress(static_cast<float>(index) / static_cast<float>(totalTracks));
+            continue;
+        }
+
+        // A conductor is the kit's MIDI source, not an instrument; its stem is silence.
+        if (DrumMachineKitController::isConductor(*track) && ! trackHasInstrument(*track)) {
             ++index;
             if (progress)
                 progress(static_cast<float>(index) / static_cast<float>(totalTracks));

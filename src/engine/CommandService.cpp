@@ -1624,6 +1624,17 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     if (hasArg(args, "solo"))
         controller.setTrackSoloed(*track, static_cast<bool>(argValue(args, "solo")));
 
+    if (hasArg(args, "mute") || hasArg(args, "solo")) {
+        // A conductor's mute and solo act on the kit folder; report the track that really
+        // changed, so an agent does not assume the conductor track's own flags moved.
+        auto& affected = ProjectController::getMuteSoloTarget(*track);
+
+        if (&affected != track) {
+            setProp(entry, "affectedTrackId", affected.itemID.toString());
+            setProp(entry, "affectedTrackName", affected.getName());
+        }
+    }
+
     if (hasArg(args, "arm"))
         controller.setTrackArmed(*track, static_cast<bool>(argValue(args, "arm")));
 

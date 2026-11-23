@@ -1,6 +1,7 @@
 #include "engine/RecordController.h"
 
 #include "engine/AudioSession.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/UndoScope.h"
@@ -168,8 +169,14 @@ RecordController::TargetResolution RecordController::resolveRecordTarget(const t
 
     if (preferredTrackIndex >= 0 && preferredTrackIndex < tracks.size()) {
         if (auto* preferred = tracks.getUnchecked(preferredTrackIndex)) {
-            if (isRecordableTrack(*preferred)) {
-                resolution.trackIndex = preferredTrackIndex;
+            // A selected pad or conductor records into the conductor, like it plays from it.
+            auto* recordTarget = preferred;
+
+            if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(*preferred))
+                recordTarget = conductor;
+
+            if (isRecordableTrack(*recordTarget)) {
+                resolution.trackIndex = tracks.indexOf(recordTarget);
                 resolution.fromSelection = true;
                 return resolution;
             }

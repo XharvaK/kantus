@@ -16,6 +16,9 @@ const juce::Identifier kKitRoleProp("kantusKitRole");
 const juce::Identifier kPadNoteProp("kantusPadNote");
 const juce::Identifier kChokeGroupProp("kantusChokeGroup");
 const juce::Identifier kPadPieceProp("kantusPadPiece");
+/** Marks a saved track-MIDI destination as always monitored, so pads copy live MIDI without
+    the machine-wide monitor mode. The engine patch reads the same property. */
+const juce::Identifier kAlwaysMonitorProp("kantusAlwaysMonitor");
 
 const juce::String kRoleConductor("conductor");
 const juce::String kRolePad("pad");
@@ -40,27 +43,33 @@ std::vector<int> chokePartnersOf(const std::vector<KitPad>& pads, const KitPad& 
 }
 
 /** Writes the saved conductor-to-pad MIDI routing. Offline renders read this state directly,
-    and it survives save and load, so a fresh Edit does not need a playback context here. */
-void assignMidiInput(te::AudioTrack& destination, te::AudioTrack& source)
+    and it survives save and load, so a fresh Edit does not need a playback context here.
+    The destination carries alwaysMonitor, so a pad copies the conductor's MIDI live without
+    changing the machine-wide monitor mode on the conductor's track MIDI device. */
+void assignMidiInput(te::AudioTrack& destination, te::AudioTrack& source, juce::UndoManager* um)
 {
     auto& edit = destination.edit;
+
+    // Enable the source before writing the state: a disabled track device is pruned from the
+    // Edit's input devices, and its live MIDI send node would never be built.
+    source.getMidiInputDevice().setEnabled(true);
+
     auto deviceState = edit.getEditInputDevices().getInstanceStateForInputDevice(
         source.getMidiInputDevice());
-    bool hasTarget = false;
+    juce::ValueTree existing;
 
     for (auto target : deviceState)
         if (target.hasType(te::IDs::INPUTDEVICEDESTINATION)
             && te::EditItemID::fromVar(target[te::IDs::targetID]) == destination.itemID)
-            hasTarget = true;
+            existing = target;
 
-    if (!hasTarget) {
-        juce::ValueTree target(te::IDs::INPUTDEVICEDESTINATION);
-        target.setProperty(te::IDs::targetID, destination.itemID.toVar(), nullptr);
-        deviceState.appendChild(target, nullptr);
+    if (!existing.isValid()) {
+        existing = juce::ValueTree(te::IDs::INPUTDEVICEDESTINATION);
+        existing.setProperty(te::IDs::targetID, destination.itemID.toVar(), nullptr);
+        deviceState.appendChild(existing, um);
     }
 
-    source.getMidiInputDevice().setEnabled(true);
-    source.getMidiInputDevice().setMonitorMode(te::InputDevice::MonitorMode::on);
+    existing.setProperty(kAlwaysMonitorProp, true, um);
 }
 
 DrumPiece pieceFromStored(int stored)
@@ -73,9 +82,10 @@ DrumPiece pieceFromStored(int stored)
 
 } // namespace
 
-void DrumMachineKitController::assignPadInput(te::AudioTrack& pad, te::AudioTrack& conductor)
+void DrumMachineKitController::assignPadInput(te::AudioTrack& pad, te::AudioTrack& conductor,
+                                             juce::UndoManager* um)
 {
-    assignMidiInput(pad, conductor);
+    assignMidiInput(pad, conductor, um);
 }
 
 te::FolderTrack* DrumMachineKitController::createKit(te::Edit& edit, const juce::String& name, const std::vector<KitPad>& pads)
@@ -108,8 +118,6 @@ te::FolderTrack* DrumMachineKitController::createKit(te::Edit& edit, const juce:
     conductor->setName("Conductor");
     conductor->state.setProperty(kKitRoleProp, kRoleConductor, &um);
     conductor->state.setProperty("kantusTrackKind", "midi", &um);
-    // The conductor's MIDI device feeds every pad, and live monitoring is on for the kit.
-    conductor->getMidiInputDevice().setMonitorMode(te::InputDevice::MonitorMode::on);
     // Soloing one pad mutes the other pads by solo logic, and the conductor is what feeds the
     // soloed pad's MIDI. Solo isolate keeps the conductor running without adding any audio of
     // its own; an explicit mute on it or on the kit folder still silences the kit.
@@ -151,7 +159,7 @@ te::FolderTrack* DrumMachineKitController::createKit(te::Edit& edit, const juce:
                 root->setParameter(static_cast<float>(pad.note), juce::sendNotificationSync);
         }
 
-        assignMidiInput(*track, *conductor);
+        assignMidiInput(*track, *conductor, &um);
 
         preceding = track.get();
     }
@@ -287,9 +295,39 @@ void DrumMachineKitController::migrateLegacyKits(te::Edit& edit)
             if (auto* conductor = findConductor(*kit)) {
                 // Kits made before solo isolate keep playing a soloed pad's notes.
                 conductor->setSoloIsolate(true);
-                assignMidiInput(*audio, *conductor);
+                assignMidiInput(*audio, *conductor, nullptr);
             }
     }
+}
+
+bool DrumMachineKitController::hasSavedMidiInput(const te::AudioTrack& track)
+{
+    const auto devices = track.edit.state.getChildWithName(te::IDs::INPUTDEVICES);
+
+    for (auto device : devices) {
+        if (! device.hasProperty(te::IDs::sourceTrack))
+            continue;
+        if (te::EditItemID::fromVar(device[te::IDs::sourceTrack]) == track.itemID)
+            continue;
+
+        for (auto destination : device)
+            if (destination.hasType(te::IDs::INPUTDEVICEDESTINATION)
+                && te::EditItemID::fromVar(destination[te::IDs::targetID]) == track.itemID)
+                return true;
+    }
+
+    return false;
+}
+
+bool DrumMachineKitController::hasRenderableContent(const te::AudioTrack& track)
+{
+    return ! track.getClips().isEmpty() || hasSavedMidiInput(track);
+}
+
+bool DrumMachineKitController::isConductor(const te::Track& track)
+{
+    auto* kit = findKitForTrack(const_cast<te::Track&>(track));
+    return kit != nullptr && findConductor(*kit) == &track;
 }
 
 te::AudioTrack* DrumMachineKitController::resolveDrummerTarget(te::Track& selected)

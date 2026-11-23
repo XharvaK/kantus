@@ -1,6 +1,7 @@
 #include "engine/EvidenceRenderer.h"
 
 #include "engine/AudioAnalysis.h"
+#include "engine/DrumMachineKitController.h"
 #include "ui/tokens/kantus.hpp"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -28,6 +29,15 @@ constexpr int kPlotLeft = 72;
 constexpr int kPlotTop = 28;
 constexpr int kPlotRight = 28;
 constexpr int kPlotBottom = 64;
+
+bool trackHasInstrument(const te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && plugin->isSynth())
+            return true;
+
+    return false;
+}
 
 juce::Colour token(std::uint32_t argb)
 {
@@ -497,7 +507,12 @@ EvidenceResult renderEvidence(te::Edit& edit, const EvidenceOptions& options)
     int trackIndex = 0;
 
     for (auto* track : te::getAudioTracks(edit)) {
-        if (track == nullptr || track->getClips().isEmpty() || trackIndex >= 6)
+        if (track == nullptr || ! DrumMachineKitController::hasRenderableContent(*track)
+            || trackIndex >= 6)
+            continue;
+
+        // The conductor carries the kit's MIDI, not audio.
+        if (DrumMachineKitController::isConductor(*track) && ! trackHasInstrument(*track))
             continue;
 
         const auto trackWav = tempRoot.getChildFile("track_" + juce::String(trackIndex) + ".wav");

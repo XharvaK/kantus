@@ -1857,7 +1857,8 @@ void AudioSession::setTrackMonitoring(int trackIndex, bool monitoring)
 bool AudioSession::isTrackMuted(int trackIndex) const
 {
     if (auto* t = audioTrackAt(*edit, trackIndex))
-        return t->isMuted(false);
+        return projectController != nullptr ? projectController->isTrackMuted(*t)
+                                            : t->isMuted(false);
     return false;
 }
 

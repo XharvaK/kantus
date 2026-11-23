@@ -1,8 +1,8 @@
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e46f6c7..efae0fd 100644
+index e46f6c7..745e31e 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-@@ -117,6 +117,70 @@ namespace
+@@ -117,6 +117,92 @@ namespace
          return nullptr;
      }
  
@@ -14,11 +14,17 @@ index e46f6c7..efae0fd 100644
 +        - Saved track-MIDI routing is part of the Edit, so an offline render follows it even
 +          though live input devices are otherwise left out of a render.
 +        - A render of selected tracks also builds the source tracks that feed them.
++        - Several destinations per track MIDI device is a Kantus extension; upstream assumes one.
++          Kantus writes the destinations directly instead of setTarget/assignTrackAsInput, which
++          would drop the other pads.
 +        - Exactly one destination per source device feeds the device's own consumers; the other
 +          destination tracks only copy the bus. Several graph threads must not write the device's
 +          shared state at once.
++        - A destination can carry kantusAlwaysMonitor, so its track copies live MIDI without the
++          machine-wide monitor mode of the source's track device.
 +        - A kit conductor is solo-isolated by Kantus, so a soloed pad's notes still arrive.
-+          Muting the conductor or the kit folder still silences the kit.
++          Kantus routes the conductor's mute and solo to the kit folder, whose mute and solo the
++          engine already applies to every child track.
 +    */
 +    std::vector<AudioTrack*> getSavedMidiSourceTracksForTarget (const AudioTrack& destination)
 +    {
@@ -48,6 +54,22 @@ index e46f6c7..efae0fd 100644
 +        return sources;
 +    }
 +
++    /** True when a destination of this track device is marked as always monitored. Kantus
++        writes the flag on its drum-kit pad destinations, so a kit monitors its own pads without
++        the machine-wide monitor mode of the conductor's track device. */
++    bool destinationAlwaysMonitors (InputDeviceInstance& instance, EditItemID targetID)
++    {
++        if (! targetID.isValid())
++            return false;
++
++        for (auto dest : instance.state)
++            if (dest.hasType (IDs::INPUTDEVICEDESTINATION)
++                && EditItemID::fromVar (dest[IDs::targetID]) == targetID)
++                return static_cast<bool> (dest["kantusAlwaysMonitor"]);
++
++        return false;
++    }
++
 +    /** True when another track takes this track's MIDI as its input. */
 +    bool hasSavedMidiTargets (const AudioTrack& source)
 +    {
@@ -73,7 +95,7 @@ index e46f6c7..efae0fd 100644
      int getNumChannelsFromDevice (OutputDevice& device)
      {
          if (auto waveDevice = dynamic_cast<WaveOutputDevice*> (&device))
-@@ -366,7 +430,8 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList&, co
+@@ -366,7 +452,8 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList&, co
  std::unique_ptr<tracktion::graph::Node> createPluginNodeForTrack (Track&, TrackMuteState&, std::unique_ptr<Node>,
                                                                   tracktion::graph::PlayHeadState&, const CreateNodeParams&);
  
@@ -83,7 +105,7 @@ index e46f6c7..efae0fd 100644
  
  std::unique_ptr<tracktion::graph::Node> createNodeForClips (EditItemID, const juce::Array<Clip*>&, const TrackMuteState&, const CreateNodeParams&);
  
-@@ -1192,14 +1257,15 @@ std::unique_ptr<tracktion::graph::Node> createClipsNode (AudioTrack& at, const T
+@@ -1192,14 +1279,17 @@ std::unique_ptr<tracktion::graph::Node> createClipsNode (AudioTrack& at, const T
  }
  
  std::unique_ptr<tracktion::graph::Node> createLiveInputNodeForDevice (InputDeviceInstance& inputDeviceInstance, tracktion::graph::PlayHeadState& playHeadState,
@@ -97,11 +119,13 @@ index e46f6c7..efae0fd 100644
              if (auto sourceTrack = getTrackContainingTrackDevice (inputDeviceInstance.edit, *midiDevice))
                  return makeNode<TrackMidiInputDeviceNode> (*midiDevice, makeNode<ReturnNode> (getMidiInputDeviceBusID (sourceTrack->itemID)), params.processState,
 -                                                           shouldMonitorTrackDevice (inputDeviceInstance));
-+                                                           shouldMonitorTrackDevice (inputDeviceInstance), sendMidiToDevice);
++                                                           shouldMonitorTrackDevice (inputDeviceInstance)
++                                                               || destinationAlwaysMonitors (inputDeviceInstance, trackID),
++                                                           sendMidiToDevice);
  
          if (HostedAudioDeviceInterface::isHostedMidiInputDevice (*midiDevice))
              return makeNode<HostedMidiInputDeviceNode> (inputDeviceInstance, *midiDevice, playHeadState, params.processState);
-@@ -1229,12 +1295,32 @@ std::unique_ptr<tracktion::graph::Node> createLiveInputsNode (AudioTrack& track,
+@@ -1229,12 +1319,32 @@ std::unique_ptr<tracktion::graph::Node> createLiveInputsNode (AudioTrack& track,
  {
      std::vector<std::unique_ptr<tracktion::graph::Node>> nodes;
  
@@ -140,7 +164,7 @@ index e46f6c7..efae0fd 100644
  
      if (nodes.empty())
          return {};
-@@ -1690,6 +1776,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1690,6 +1800,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          if (at.getMidiInputDevice().isEnabled())
              node = makeNode<SendNode> (std::move (node), getMidiInputDeviceBusID (at.itemID));
      }
@@ -152,7 +176,7 @@ index e46f6c7..efae0fd 100644
  
      return node;
  }
-@@ -2195,8 +2286,26 @@ std::unique_ptr<tracktion::graph::Node> createNodeForEdit (EditPlaybackContext&
+@@ -2195,8 +2310,26 @@ std::unique_ptr<tracktion::graph::Node> createNodeForEdit (EditPlaybackContext&
  
  std::unique_ptr<tracktion::graph::Node> createNodeForEdit (Edit& edit, const CreateNodeParams& originalParams)
  {

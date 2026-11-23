@@ -2065,7 +2065,7 @@ void ArrangeTimelineComponent::toggleSelectedTrackMute()
         return;
 
     if (auto* tr = audioTracks.getUnchecked(selectedTrackIndex)) {
-        controller->setTrackMuted(*tr, !tr->isMuted(false));
+        controller->setTrackMuted(*tr, !controller->isTrackMuted(*tr));
         syncHeaderControlStates(true);
         notifyTrackValueChanged();
         headerHost.repaint();
@@ -2083,7 +2083,7 @@ void ArrangeTimelineComponent::toggleSelectedTrackSolo()
         return;
 
     if (auto* tr = audioTracks.getUnchecked(selectedTrackIndex)) {
-        controller->setTrackSoloed(*tr, !tr->isSolo(false));
+        controller->setTrackSoloed(*tr, !controller->isTrackSoloed(*tr));
         syncHeaderControlStates(true);
         notifyTrackValueChanged();
         headerHost.repaint();
@@ -2984,13 +2984,15 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
 
         const bool firstSync = force || !w->syncedOnce;
 
-        const bool muted = track->isMuted(false);
+        const bool muted = controller != nullptr ? controller->isTrackMuted(*track)
+                                                 : track->isMuted(false);
         if (firstSync || muted != w->cachedMuted) {
             w->muteBtn.setToggleState(muted, juce::dontSendNotification);
             w->cachedMuted = muted;
         }
 
-        const bool solo = track->isSolo(false);
+        const bool solo = controller != nullptr ? controller->isTrackSoloed(*track)
+                                                : track->isSolo(false);
         if (firstSync || solo != w->cachedSolo) {
             w->soloBtn.setToggleState(solo, juce::dontSendNotification);
             w->cachedSolo = solo;
@@ -3376,7 +3378,8 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     menu.addSeparator();
     menu.addItem(7, "Rename Track");
     menu.addSeparator();
-    menu.addItem(8, withShortcutHint("Mute", "kantus.track.toggleMute"), true, track.isMuted(false));
+    menu.addItem(8, withShortcutHint("Mute", "kantus.track.toggleMute"), true,
+                 controller != nullptr ? controller->isTrackMuted(track) : track.isMuted(false));
     menu.addItem(9, withShortcutHint("Solo", "kantus.track.toggleSolo"), true, track.isSolo(false));
     if (isAudioTrack && !isBus)
         menu.addItem(10, "Record Arm", true, isTrackArmed(*audioTrack));
@@ -3437,13 +3440,13 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
                 }
             }
         } else if (result == 8) {
-            self.controller->setTrackMuted(*tr, !tr->isMuted(false));
+            self.controller->setTrackMuted(*tr, !self.controller->isTrackMuted(*tr));
             self.syncHeaderControlStates(true);
             self.notifyTrackValueChanged();
             self.headerHost.repaint();
             self.repaint();
         } else if (result == 9) {
-            self.controller->setTrackSoloed(*tr, !tr->isSolo(false));
+            self.controller->setTrackSoloed(*tr, !self.controller->isTrackSoloed(*tr));
             self.syncHeaderControlStates(true);
             self.notifyTrackValueChanged();
             self.headerHost.repaint();
