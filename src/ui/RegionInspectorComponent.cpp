@@ -18,7 +18,8 @@ int px(float value) noexcept
 
 constexpr float kRowHeight = norma::core::size::controlSm;
 constexpr float kGap = norma::core::space::s4;
-constexpr float kRowLabelWidth = norma::core::space::s48 * 0.95f;
+// Wide enough for "Transpose", "Fade In" and "Fade Out" at the meta font (at least 72 px).
+constexpr float kRowLabelWidth = norma::core::space::s48 * 1.5f;
 constexpr float kLoopWidth = norma::core::space::s48 * 0.95f;
 
 juce::String formatSeconds(double value)

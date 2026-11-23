@@ -5328,10 +5328,25 @@ void MainComponent::resized()
 
         const int minStripH = px(norma::core::space::s48 * 5.0f);
         const bool hasRegion = regionInspector != nullptr && regionInspector->hasClips();
+        const int preferredRegionH = regionInspector != nullptr ? regionInspector->preferredHeight() : 0;
 
-        // The Region card gives up height first, so both channel strips keep their minimum height.
-        const int regionH = juce::jmin(regionInspector != nullptr ? regionInspector->preferredHeight() : 0,
-                                       insp.getHeight() - gap8 * 2 - minStripH * 2);
+        // Both strips keep their minimum height. When the card cannot keep its full height above
+        // them, the master strip steps aside so the card and the selected track's strip stay whole
+        // (the inspector column scrolls nowhere, so the card must not be clipped).
+        bool showMaster = insp.getHeight() - gap8 >= minStripH * 2;
+        int regionH = preferredRegionH;
+
+        if (hasRegion && preferredRegionH > 0) {
+            const int bothStripsH = insp.getHeight() - gap8 * 2 - minStripH * 2;
+
+            if (bothStripsH < preferredRegionH) {
+                if (insp.getHeight() - gap8 - minStripH >= preferredRegionH)
+                    showMaster = false;
+                else
+                    regionH = juce::jmax(0, insp.getHeight() - gap8 - minStripH);
+            }
+        }
+
         if (hasRegion && regionH >= px(norma::core::space::s32)) {
             regionInspector->setBounds(insp.removeFromTop(regionH));
             insp.removeFromTop(gap8);
@@ -5340,10 +5355,6 @@ void MainComponent::resized()
             regionInspector->setBounds({});
             regionInspector->setVisible(false);
         }
-
-        // Keep both strips usable; when the pane is still short the master strip steps
-        // aside so the track strip never gets clipped.
-        const bool showMaster = insp.getHeight() - gap8 >= minStripH * 2;
 
         if (showMaster) {
             const int stripH = (insp.getHeight() - gap8) / 2;
@@ -7369,10 +7380,16 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 }
             }
         } else if (arrangeView != nullptr) {
-            if (auto* track = getTrackAt(1)) {
-                const auto& clips = track->getClips();
-                if (!clips.isEmpty())
-                    arrangeView->selectSingleClip(clips.getFirst()->itemID);
+            // Select the MIDI track the same way a click on its header does, then the region.
+            const auto tracks = te::getAudioTracks(session.getEdit());
+            if (tracks.size() > 1) {
+                selectTrack(1);
+
+                if (auto* track = getTrackAt(1)) {
+                    const auto& clips = track->getClips();
+                    if (!clips.isEmpty())
+                        arrangeView->selectSingleClip(clips.getFirst()->itemID);
+                }
             }
         }
     } else if (mode == "tools") {
