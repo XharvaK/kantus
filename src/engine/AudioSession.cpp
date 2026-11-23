@@ -872,7 +872,12 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     if (edit != nullptr) {
         edit->getTransport().removeListener(this);
         edit->getTransport().stop(false, false);
+        // The stop above is not synced, because the listener is gone. Drop the outgoing Edit's
+        // pass state and forget that playback was running, so the new Edit starts stopped.
+        AutomationController::forgetTransportPass(*edit);
     }
+
+    automationTransportPlaying = false;
 
     newEdit->playInStopEnabled = false;
     newEdit->clickTrackEnabled = false;

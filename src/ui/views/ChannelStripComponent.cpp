@@ -340,6 +340,20 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         } else if (auto* track = audioTrack.get()) {
             projectController.setTrackPan(*track, panVal);
         }
+
+        // Touch, Latch and Write record every step of a drag, not only its end points.
+        if (automationGestureActive && edit != nullptr && ! masterStrip) {
+            if (auto* track = audioTrack.get()) {
+                if (auto* volume = track->getVolumePlugin()) {
+                    if (volume->panParam != nullptr) {
+                        const double beat = te::toBeats(edit->getTransport().getPosition(),
+                                                         edit->tempoSequence).inBeats();
+                        AutomationController(*edit).noteGestureValue(*volume->panParam, beat);
+                    }
+                }
+            }
+        }
+
         notifyValueChanged();
         repaint(layout.panRowRect);
     };
@@ -402,6 +416,20 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         } else if (auto* track = audioTrack.get()) {
             projectController.setTrackVolumeNormalized(*track, pos);
         }
+
+        // Touch, Latch and Write record every step of a drag, not only its end points.
+        if (automationGestureActive && edit != nullptr && ! masterStrip) {
+            if (auto* track = audioTrack.get()) {
+                if (auto* volume = track->getVolumePlugin()) {
+                    if (volume->volParam != nullptr) {
+                        const double beat = te::toBeats(edit->getTransport().getPosition(),
+                                                         edit->tempoSequence).inBeats();
+                        AutomationController(*edit).noteGestureValue(*volume->volParam, beat);
+                    }
+                }
+            }
+        }
+
         notifyValueChanged();
         repaint(layout.dbRect);
     };

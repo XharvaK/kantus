@@ -101,11 +101,21 @@ public:
      * Transport hooks for Latch and Write, called on the message thread when playback starts and stops,
      * with the playhead beat at that moment. Stop writes the Latch holds from their release to the stop
      * beat. Write tracks overwrite every automated parameter from the start beat to the stop beat with
-     * its current value, except spans that a gesture wrote during the pass. A pass that never started
-     * is a no-op. Pass state lives beside the Edit, so controllers made for one UI call can share it.
+     * the last value a gesture or hold wrote in the pass, or its current value when nothing did, except
+     * spans that a gesture wrote during the pass. A pass that never started is a no-op. Pass state lives
+     * beside the Edit, so controllers made for one UI call can share it.
      */
     void transportStarted(double beat);
     void transportStopped(double beat);
+
+    /**
+     * Drops the pass state of an Edit that is being replaced, and any entry whose state tree has no
+     * other owner. AudioSession::replaceEdit calls this for the outgoing Edit.
+     */
+    static void forgetTransportPass(te::Edit&);
+
+    /** Test seam: number of transport passes kept for one Edit state. */
+    static int getTransportPassCountForTests(const juce::ValueTree& editState);
 
     static std::vector<ParameterRef> collectParameters(te::AudioTrack& track);
     static std::vector<ParameterRef> collectParameters(te::Track& track);

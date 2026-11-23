@@ -1912,6 +1912,8 @@ struct GenericPluginEditorView::ParameterRow
     juce::Label name;
     juce::Label value;
     juce::Slider slider { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    /** True while a drag opened an automation gesture on this parameter. */
+    bool automationGestureActive = false;
 };
 
 juce::String GenericPluginEditorView::getParameterRowTooltipForTests(int rowIndex) const
@@ -1979,7 +1981,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         row->slider.setTooltip(rowTooltip.trimEnd());
         if (defaultValue)
             row->slider.setDoubleClickReturnValue(true, parameter->valueRange.convertTo0to1(*defaultValue));
-        row->slider.onDragStart = [this, parameter] {
+        row->slider.onDragStart = [this, rowPtr = row.get(), parameter] {
             if (auto* track = plugin.getOwnerTrack()) {
                 AutomationController automation(plugin.edit);
                 const auto mode = automation.getTrackMode(*track);
@@ -1988,6 +1990,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
                     const double beat = te::toBeats(plugin.edit.getTransport().getPosition(),
                                                      plugin.edit.tempoSequence).inBeats();
                     automation.beginGesture(*parameter, beat);
+                    rowPtr->automationGestureActive = true;
                     return;
                 }
             }
@@ -1996,28 +1999,32 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
                 undoManager->beginNewTransaction("Adjust " + parameter->getParameterName());
             parameter->parameterChangeGestureBegin();
         };
-        row->slider.onDragEnd = [this, parameter] {
-            if (auto* track = plugin.getOwnerTrack()) {
-                AutomationController automation(plugin.edit);
-                const auto mode = automation.getTrackMode(*track);
-
-                if (mode != AutomationController::Mode::off && mode != AutomationController::Mode::read) {
-                    const double beat = te::toBeats(plugin.edit.getTransport().getPosition(),
-                                                     plugin.edit.tempoSequence).inBeats();
-                    automation.endGesture(*parameter, beat);
-                    return;
-                }
+        row->slider.onDragEnd = [this, rowPtr = row.get(), parameter] {
+            // End the gesture the drag actually opened, even when the track mode changed mid-drag.
+            if (rowPtr->automationGestureActive) {
+                rowPtr->automationGestureActive = false;
+                const double beat = te::toBeats(plugin.edit.getTransport().getPosition(),
+                                                 plugin.edit.tempoSequence).inBeats();
+                AutomationController(plugin.edit).endGesture(*parameter, beat);
+                return;
             }
 
             parameter->parameterChangeGestureEnd();
         };
-        row->slider.onValueChange = [rowPtr = row.get()] {
+        row->slider.onValueChange = [this, rowPtr = row.get()] {
             if (rowPtr->parameter == nullptr)
                 return;
             rowPtr->parameter->setNormalisedParameter(static_cast<float>(rowPtr->slider.getValue()),
                                                       juce::sendNotificationSync);
             rowPtr->value.setText(rowPtr->parameter->getCurrentValueAsString(),
                                   juce::dontSendNotification);
+
+            // Touch, Latch and Write record every step of a drag, not only its end points.
+            if (rowPtr->automationGestureActive) {
+                const double beat = te::toBeats(plugin.edit.getTransport().getPosition(),
+                                                 plugin.edit.tempoSequence).inBeats();
+                AutomationController(plugin.edit).noteGestureValue(*rowPtr->parameter, beat);
+            }
         };
         content.addAndMakeVisible(row->slider);
 

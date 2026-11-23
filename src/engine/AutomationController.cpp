@@ -138,6 +138,12 @@ struct LatchHold {
     float value = 0.0f;
 };
 
+/** The last value a gesture or a Latch hold wrote during a pass, in normalized UI units. */
+struct PassValue {
+    te::AutomatableParameter* parameter = nullptr;
+    float value = 0.0f;
+};
+
 struct TransportPass {
     bool playing = false;
     double startBeat = 0.0;
@@ -146,6 +152,8 @@ struct TransportPass {
     juce::String latchUndoSignature;
     std::vector<LatchHold> holds;
     std::vector<PassSpan> spans;
+    // Write uses these at Stop instead of the parameter's curve-driven value.
+    std::vector<PassValue> lastValues;
 };
 
 struct TransportPassEntry {
@@ -296,6 +304,28 @@ bool isLiveParameter(te::Edit& edit, const te::AutomatableParameter* parameter)
     return false;
 }
 
+/** Remembers what a gesture or hold last wrote, so a Write pass does not fall back to the curve. */
+void notePassValue(TransportPass& pass, te::AutomatableParameter& parameter, float value)
+{
+    for (auto& entry : pass.lastValues) {
+        if (entry.parameter == &parameter) {
+            entry.value = value;
+            return;
+        }
+    }
+
+    pass.lastValues.push_back({ &parameter, value });
+}
+
+std::optional<float> lastPassValue(const TransportPass& pass, const te::AutomatableParameter& parameter)
+{
+    for (const auto& entry : pass.lastValues)
+        if (entry.parameter == &parameter)
+            return entry.value;
+
+    return std::nullopt;
+}
+
 void finishLatchHolds(te::Edit& edit, TransportPass& pass, double stopBeat,
                       const std::function<bool(const LatchHold&)>& matches)
 {
@@ -325,6 +355,7 @@ void finishLatchHolds(te::Edit& edit, TransportPass& pass, double stopBeat,
         const double endBeat = std::max(stopBeat, hold.releaseBeat + 1.0e-4);
         writeFlatSpan(edit, *hold.parameter, hold.releaseBeat, endBeat, hold.value);
         pass.spans.push_back({ hold.parameter, hold.releaseBeat, endBeat });
+        notePassValue(pass, *hold.parameter, hold.value);
     }
 
     pass.holds = std::move(remaining);
@@ -388,6 +419,18 @@ AutomationController::Mode AutomationController::getMode() const
 void AutomationController::setMode(Mode mode)
 {
     edit.state.setProperty(kAutomationModeProperty, modeToString(mode), nullptr);
+
+    // Tracks without a stored mode move with this change. A track that was holding a Latch value
+    // but no longer resolves to Latch ends its hold here, and every curve re-reads its bypass.
+    if (auto* pass = findTransportPass(edit); pass != nullptr && pass->playing && ! pass->holds.empty()) {
+        finishLatchHolds(edit, *pass, beatForPosition(edit, edit.getTransport().getPosition()),
+                         [this](const LatchHold& hold) {
+                             auto* track = hold.parameter != nullptr ? hold.parameter->getTrack() : nullptr;
+                             return track == nullptr || getTrackMode(*track) != Mode::latch;
+                         });
+    }
+
+    refreshAllBypass();
     refreshRecordManager();
 }
 
@@ -491,7 +534,8 @@ void AutomationController::refreshRecordManager()
 {
     bool anyWriting = false;
 
-    for (auto* track : te::getAudioTracks(edit)) {
+    // Folder tracks carry automation too, so every track type counts here.
+    for (auto* track : te::getAllTracks(edit)) {
         if (track == nullptr)
             continue;
 
@@ -667,6 +711,7 @@ void AutomationController::endGesture(te::AutomatableParameter& parameter, doubl
         // Latch also holds the released value from here to Stop.
         if (auto* pass = findTransportPass(edit); pass != nullptr && pass->playing) {
             pass->spans.push_back({ &parameter, startBeat, endBeat });
+            notePassValue(*pass, parameter, endValue);
 
             if (mode == Mode::latch) {
                 pass->holds.erase(std::remove_if(pass->holds.begin(), pass->holds.end(),
@@ -705,6 +750,7 @@ void AutomationController::transportStarted(double beat)
     pass.latchUndoSignature.clear();
     pass.holds.clear();
     pass.spans.clear();
+    pass.lastValues.clear();
 }
 
 void AutomationController::transportStopped(double beat)
@@ -735,7 +781,11 @@ void AutomationController::transportStopped(double beat)
             if (ref.parameter == nullptr || ! hasAutomation(*ref.parameter))
                 continue;
 
-            const float current = ref.parameter->getCurrentNormalisedValue();
+            // The engine has been driving the parameter from the old curve during the pass, so
+            // its current value is not what the user wrote. Fall back to it only when no gesture
+            // or hold wrote anything for this parameter.
+            const auto lastWritten = lastPassValue(pass, *ref.parameter);
+            const float current = lastWritten.value_or(ref.parameter->getCurrentNormalisedValue());
 
             for (const auto& range : uncoveredBeats(pass.startBeat, stopBeat, ref.parameter.get(), pass.spans)) {
                 if (! opened) {
@@ -747,6 +797,28 @@ void AutomationController::transportStopped(double beat)
             }
         }
     }
+}
+
+void AutomationController::forgetTransportPass(te::Edit& editToForget)
+{
+    auto& entries = transportPasses();
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                 [&editToForget](const TransportPassEntry& entry) {
+                                     return entry.editState == editToForget.state
+                                            || entry.editState.getReferenceCount() <= 1;
+                                 }),
+                  entries.end());
+}
+
+int AutomationController::getTransportPassCountForTests(const juce::ValueTree& editState)
+{
+    int count = 0;
+
+    for (const auto& entry : transportPasses())
+        if (entry.editState == editState)
+            ++count;
+
+    return count;
 }
 
 std::vector<AutomationController::ParameterRef> AutomationController::collectFromPlugins(
