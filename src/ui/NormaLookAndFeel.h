@@ -29,6 +29,16 @@ bool isDarkAppearance(Appearance appearance) noexcept;
 juce::String appearanceName(Appearance appearance);
 Appearance appearanceFromName(const juce::String& name) noexcept;
 
+/** A slider that can show a level meter along its own track, as a track header fader does. */
+class MeteredSlider
+{
+public:
+    virtual ~MeteredSlider() = default;
+
+    /** Peak level, 0 at the meter floor and 1 at its ceiling. */
+    virtual float getMeterLevel() const = 0;
+};
+
 /** JUCE LookAndFeel driven strictly by Norma scale and Kantus theme tokens. */
 class NormaLookAndFeel final : public juce::LookAndFeel_V4 {
 public:

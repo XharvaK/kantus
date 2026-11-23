@@ -409,7 +409,19 @@ void NormaLookAndFeel::drawLinearSlider(juce::Graphics& g,
         const bool isBipolar = (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0);
         const juce::Colour fillCol = colour(enabled ? themeColors.accent_fill : themeColors.text_disabled);
 
-        if (isBipolar) {
+        if (const auto* metered = dynamic_cast<const MeteredSlider*>(&slider)) {
+            // The track carries the level; the thumb alone shows the fader position, so a
+            // silent track shows only the slider track.
+            const float level = enabled ? juce::jlimit(0.0f, 1.0f, metered->getMeterLevel()) : 0.0f;
+            if (level > 0.0f) {
+                const juce::Colour meterCol = level > 0.88f ? colour(dawColors.meterClip)
+                                               : (level > 0.65f ? colour(dawColors.meterWarn)
+                                                                : colour(dawColors.meterSafe));
+                g.setColour(meterCol);
+                g.fillRoundedRectangle(track.withWidth(track.getWidth() * level),
+                                       norma::core::radius::xs);
+            }
+        } else if (isBipolar) {
             const float zeroProp = static_cast<float>(std::clamp(slider.valueToProportionOfLength(0.0), 0.0, 1.0));
             const float zeroX = track.getX() + zeroProp * track.getWidth();
             const float fillLeft = std::min(zeroX, thumbX);

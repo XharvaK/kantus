@@ -267,6 +267,34 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("UI34 B.3 Drag and Snap menus fit their full label and chevron", sizesOk);
     }
 
+    // UI34 C.1: the header is two token rows, the volume fader is the second row, and a
+    // track shorter than two rows hides it.
+    {
+        ArrangeCraftFixture fixture(session.getEngine());
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+        view.setSize(1024, 680);
+        view.resized();
+
+        const int ctrlSm = static_cast<int>(std::lround(norma::core::size::controlSm));
+        const int twoRows = static_cast<int>(std::lround(norma::core::size::controlSm * 2.0
+                                                         + norma::core::space::s2
+                                                         + norma::core::space::s8));
+        record("UI34 C.1 default track height fits two header rows",
+               view.getTrackRowHeightForTest() == twoRows);
+
+        const auto fader = view.getTrackHeaderFaderBoundsForTest(0);
+        record("UI34 C.1 the volume fader is the second header row",
+               !fader.isEmpty()
+                   && fader.getHeight() == ctrlSm
+                   && fader.getY() >= ctrlSm);
+
+        view.setTrackRowHeightForTest(ctrlSm + static_cast<int>(std::lround(norma::core::space::s8)));
+        view.resized();
+        record("UI34 C.1 a one-row track hides the volume fader",
+               !view.isTrackHeaderFaderVisibleForTest(0));
+    }
+
     return failures;
 }
 

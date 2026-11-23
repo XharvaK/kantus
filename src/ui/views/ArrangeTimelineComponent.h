@@ -11,6 +11,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -41,6 +42,29 @@ private:
     const NormaLookAndFeel& laf;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MenuComboButton)
+};
+
+/** Track header volume fader that carries the track's level along its own track. */
+class TrackVolumeSlider final : public juce::Slider, public MeteredSlider {
+public:
+    TrackVolumeSlider() = default;
+
+    float getMeterLevel() const override { return meterLevel; }
+
+    void setMeterLevel(float newLevel)
+    {
+        newLevel = juce::jlimit(0.0f, 1.0f, newLevel);
+        if (std::abs(newLevel - meterLevel) < 0.001f)
+            return;
+
+        meterLevel = newLevel;
+        repaint();
+    }
+
+private:
+    float meterLevel = 0.0f;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackVolumeSlider)
 };
 
 /** Logic-modeled multi-track arrange canvas with waveforms, MIDI previews, dual-tool editing,
@@ -207,6 +231,10 @@ public:
     juce::String getCatchButtonLabelForTest() const { return catchBtn.getButtonText(); }
     juce::String getDragModeButtonLabelForTest() const { return dragModeBtn.getButtonText(); }
     juce::String getSnapButtonLabelForTest() const { return snapBtn.getButtonText(); }
+    int getTrackRowHeightForTest() const noexcept { return trackRowHeight; }
+    void setTrackRowHeightForTest(int height);
+    juce::Rectangle<int> getTrackHeaderFaderBoundsForTest(int widgetIndex) const;
+    bool isTrackHeaderFaderVisibleForTest(int widgetIndex) const;
     juce::String getAutomationButtonNameForTest() const { return automationBtn.getName(); }
     juce::String getAutomationButtonTooltipForTest() { return automationBtn.getTooltip(); }
     juce::String getPrimaryToolTooltipForTest() { return primaryToolBtn != nullptr ? primaryToolBtn->getTooltip() : juce::String(); }
@@ -383,7 +411,7 @@ private:
         juce::TextButton soloBtn { "S" };
         std::unique_ptr<DisclosureButton> discloseBtn;
         juce::TextButton flattenBtn { "Flatten" };
-        juce::Slider volumeSlider;
+        TrackVolumeSlider volumeSlider;
 
         // Cached control state to avoid redundant JUCE widget updates in timerCallback
         bool syncedOnce = false;
@@ -608,7 +636,6 @@ private:
     void paintAutomationOverlay(juce::Graphics& g,
                                 te::Track& track,
                                 juce::Rectangle<int> laneRect);
-    void paintMeterWell(juce::Graphics& g, juce::Rectangle<int> area, float peakL, float peakR) const;
     void paintDisclosureGlyph(juce::Graphics& g, juce::Rectangle<float> area, bool expanded, juce::Colour col) const;
 
     // Hit testing & hover

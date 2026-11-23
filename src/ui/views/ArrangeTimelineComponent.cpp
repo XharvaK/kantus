@@ -83,10 +83,12 @@ constexpr float kLaneChipPad = kSpace6;
 constexpr float kLaneChipMinW = kSpace32;
 constexpr float kLaneChipMaxW = kSpace48 + kSpace20;
 constexpr float kLaneLabelGap = kSpace48;
-constexpr float kDefaultTrackH = kSpace48 + kSpace32 + kSpace4;
-constexpr float kMinTrackH = kSpace48 + kSpace20;
+// Two header rows: the name line and the volume fader, with token padding above and between.
+constexpr float kTrackHeaderRowsH = kControlSm * 2.0f + kSpace2 + kSpace8;
+constexpr float kDefaultTrackH = kTrackHeaderRowsH;
+constexpr float kMinTrackH = kControlSm + kSpace8;   // one row: the name line only
 constexpr float kMaxTrackH = kSpace48 * 4.0f;
-constexpr float kFolderTrackH = kSpace48 + kSpace8;
+constexpr float kFolderTrackH = kTrackHeaderRowsH;
 constexpr float kTakeLaneH = kSpace32 + kSpace8;
 constexpr float kMarkerLaneH = kSpace32;
 constexpr float kChordLaneH = kSpace32;
@@ -147,8 +149,6 @@ constexpr float kAlphaHeaderScale = 1.2f;        // take folder header fill, res
 constexpr float kAlphaHeaderHoverScale = 1.45f;  // take folder header fill, hovered
 constexpr float kAlphaTakeHighlightScale = 1.6f; // comp swipe preview, relative to the marquee fill
 constexpr float kPeakDecayFactor = 0.82f;
-constexpr float kMeterWarnThreshold = 0.65f;
-constexpr float kMeterClipThreshold = 0.88f;
 constexpr float kMinVisiblePeak = 0.005f;
 constexpr float kDefaultThumbVerticalZoom = 0.92f;
 constexpr double kZoomKeyStep = 1.25;           // Cmd+Right zooms in by this factor, Cmd+Left by its inverse
@@ -3011,43 +3011,49 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         const int indent = row.depth * gap8;
         auto rowRect = juce::Rectangle<int>(indent, yLocal, std::max(0, hostW - indent), row.height);
 
-        if (row.kind == RowKind::folderStack) {
-            auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
-            auto topLine = inner.removeFromTop(ctrlSm);
-            w->discloseBtn->setBounds(topLine.removeFromLeft(ctrlSm));
+        // Row 1: name line, with R I M S right-aligned. Row 2: the volume fader with its
+        // built-in meter. A row shorter than the two-row height keeps only row 1.
+        const bool twoRows = row.height >= px(kTrackHeaderRowsH);
+        auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
+        auto topLine = inner.removeFromTop(ctrlSm);
 
-            inner.removeFromTop(gap2);
-            auto ctrlLine = inner.removeFromTop(ctrlSm);
-            w->muteBtn.setBounds(ctrlLine.removeFromLeft(ctrlSm));
-            ctrlLine.removeFromLeft(gap4);
-            w->soloBtn.setBounds(ctrlLine.removeFromLeft(ctrlSm));
-            ctrlLine.removeFromLeft(gap8);
-            w->volumeSlider.setBounds(ctrlLine);
+        // The automation pills own the outer right end of the name line while they are shown.
+        if (automationVisible && row.kind != RowKind::folderStack)
+            topLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
+
+        if (row.kind == RowKind::folderStack) {
+            w->discloseBtn->setBounds(topLine.removeFromLeft(ctrlSm));
+            topLine.removeFromLeft(gap4);
+            w->soloBtn.setBounds(topLine.removeFromRight(ctrlSm));
+            topLine.removeFromRight(gap4);
+            w->muteBtn.setBounds(topLine.removeFromRight(ctrlSm));
         } else {
             auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
             const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
 
-            auto inner = rowRect.withTrimmedLeft(gap4).reduced(gap8, gap4);
-            auto topLine = inner.removeFromTop(ctrlSm);
+            w->soloBtn.setBounds(topLine.removeFromRight(ctrlSm));
+            topLine.removeFromRight(gap4);
+            w->muteBtn.setBounds(topLine.removeFromRight(ctrlSm));
+            topLine.removeFromRight(gap4);
+            w->monitorBtn.setBounds(topLine.removeFromRight(ctrlSm));
+            topLine.removeFromRight(gap4);
+            w->recordBtn.setBounds(topLine.removeFromRight(ctrlSm));
+
             w->discloseBtn->setVisible(hasTakes);
             w->flattenBtn.setVisible(hasTakes);
             if (hasTakes) {
-                w->flattenBtn.setBounds(topLine.removeFromRight(px(kFlattenBtnW)));
                 topLine.removeFromRight(gap4);
                 w->discloseBtn->setBounds(topLine.removeFromRight(ctrlSm));
+                topLine.removeFromRight(gap4);
+                w->flattenBtn.setBounds(topLine.removeFromRight(px(kFlattenBtnW)));
             }
+        }
 
+        if (twoRows) {
             inner.removeFromTop(gap2);
-            auto ctrlLine = inner.removeFromTop(ctrlSm);
-            w->recordBtn.setBounds(ctrlLine.removeFromLeft(ctrlSm));
-            ctrlLine.removeFromLeft(gap4);
-            w->monitorBtn.setBounds(ctrlLine.removeFromLeft(ctrlSm));
-            ctrlLine.removeFromLeft(gap4);
-            w->muteBtn.setBounds(ctrlLine.removeFromLeft(ctrlSm));
-            ctrlLine.removeFromLeft(gap4);
-            w->soloBtn.setBounds(ctrlLine.removeFromLeft(ctrlSm));
-            ctrlLine.removeFromLeft(gap8);
-            w->volumeSlider.setBounds(ctrlLine);
+            w->volumeSlider.setBounds(inner.removeFromTop(ctrlSm));
+        } else {
+            w->volumeSlider.setBounds({});
         }
 
         // A row that scrolls past the host edge keeps only the controls the host can show.
@@ -3065,7 +3071,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
         const bool folder = (row.kind == RowKind::folderStack);
         fitToHost(w->muteBtn, true);
         fitToHost(w->soloBtn, true);
-        fitToHost(w->volumeSlider, true);
+        fitToHost(w->volumeSlider, twoRows);
         if (folder) {
             fitToHost(*w->discloseBtn, true);
         } else {
@@ -4664,62 +4670,56 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
         }
         auto topLine = inner.removeFromTop(ctrlSm);
 
+        // The automation pills own the outer right end of the name line while they are shown.
+        if (automationVisible && row.kind != RowKind::folderStack)
+            topLine.removeFromRight(getAutomationModePillWidth() + gap4 + px(kSpace32 + kSpace4) + gap4);
+
+        // The R I M S buttons and take buttons are components; reserve their bands so the
+        // name and the quiet type text end where they begin.
         if (row.kind == RowKind::folderStack) {
             topLine.removeFromLeft(ctrlSm + gap4);
-            auto badgeBox = topLine.removeFromRight(px(kBadgeW)).withSizeKeepingCentre(px(kBadgeW), px(kIconLg));
-            g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-            g.fillRoundedRectangle(badgeBox.toFloat(), kRadiusXs);
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
-            g.drawFittedText(trackTypeBadge(*track), badgeBox, juce::Justification::centred, 1);
-
-            g.setColour(NormaLookAndFeel::colour(t.text_primary));
-            g.setFont(laf.makeFont(norma::core::text::strong));
-            text_fit::drawSingleLine(g, track->getName(), topLine.withTrimmedRight(gap4), juce::Justification::centredLeft, true);
+            topLine.removeFromRight(ctrlSm * 2 + gap4);
         } else {
+            topLine.removeFromRight(ctrlSm * 4 + gap4 * 3);
             auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
             const bool hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
-            if (hasTakes) {
-                topLine.removeFromRight(px(kFlattenBtnW) + gap4 + ctrlSm + gap4);
-            } else if (! automationVisible) {
-                auto badgeBox = topLine.removeFromRight(px(kBadgeW)).withSizeKeepingCentre(px(kBadgeW), px(kIconLg));
-                g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-                g.fillRoundedRectangle(badgeBox.toFloat(), kRadiusXs);
-                g.setColour(NormaLookAndFeel::colour(t.line_divider));
-                g.drawRoundedRectangle(badgeBox.toFloat().reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
-                g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-                g.setFont(laf.makeFont(norma::core::text::meta));
-                g.drawFittedText(trackTypeBadge(*track), badgeBox, juce::Justification::centred, 1);
+            if (hasTakes)
+                topLine.removeFromRight(gap4 + ctrlSm + gap4 + px(kFlattenBtnW));
+        }
 
-                if (controller != nullptr && controller->isTrackProtected(*track)) {
-                    auto lockArea = badgeBox.toFloat().translated(-static_cast<float>(ctrlSm), 0.0f)
-                                        .reduced(3.0f);
-                    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-                    g.strokePath(makeKantusIconPath(KantusIcon::lock, lockArea),
-                                 juce::PathStrokeType(norma::core::border::width));
-                }
+        // Quiet type text: no box and no fill, just a small tertiary label before the buttons.
+        {
+            const juce::String badge = trackTypeBadge(*track);
+            const auto metaFont = laf.makeFont(norma::core::text::meta);
+            const int badgeW = static_cast<int>(std::ceil(text_fit::widthOf(metaFont, badge)));
+            auto badgeArea = topLine.removeFromRight(badgeW + gap4);
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(metaFont);
+
+            if (controller != nullptr && controller->isTrackProtected(*track)) {
+                auto lockArea = badgeArea.removeFromLeft(px(kSpace16))
+                                    .withSizeKeepingCentre(px(kIconSm), px(kIconSm));
+                g.strokePath(makeKantusIconPath(KantusIcon::lock, lockArea.toFloat()),
+                             juce::PathStrokeType(norma::core::border::width));
+                badgeArea.removeFromLeft(gap2);
             }
 
-            // Clean track naming without redundant "1 · Audio 1" double-numbers
-            g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
-            g.setFont(laf.makeFont(norma::core::text::strong));
-            auto nameLine = topLine;
+            text_fit::drawSingleLine(g, badge, badgeArea, juce::Justification::centredRight, false);
+        }
 
-            if (automationVisible)
-                nameLine.removeFromRight(px(kSpace32 + kSpace4) + px(kSpace4) + getAutomationModePillWidth()
-                                         + gap4);
+        // Clean track naming without redundant "1 · Audio 1" double-numbers.
+        g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::strong));
 
-            if (row.kind == RowKind::chordLane)
-                paintGlobalLaneLabel(g, laf, "Chord", nameLine.withTrimmedRight(gap4));
-            else
-                text_fit::drawSingleLine(g, track->getName(), nameLine.withTrimmedRight(gap4), juce::Justification::centredLeft, true);
+        if (row.kind == RowKind::chordLane)
+            paintGlobalLaneLabel(g, laf, "Chord", topLine.withTrimmedRight(gap4));
+        else
+            text_fit::drawSingleLine(g, track->getName(), topLine.withTrimmedRight(gap4),
+                                     juce::Justification::centredLeft, true);
 
-            // Stereo meter well below controls line
-            // At minimum track height the padding gives way first, so the meter keeps its own 8 px.
-            const int meterMinH = px(kSpace8);
-            inner.removeFromTop(std::clamp(gap2 + ctrlSm + gap4, 0, std::max(0, inner.getHeight() - meterMinH)));
-            const int meterH = std::min(px(kSpace12), std::max(meterMinH, inner.getHeight()));
-            auto meterRect = inner.removeFromTop(meterH);
+        if (row.kind == RowKind::audioTrack) {
+            // The level now rides inside the volume fader, so a stopped transport shows
+            // only the fader track and there is no separate meter row.
             float peakL = 0.0f;
             float peakR = 0.0f;
             bool foundBinding = false;
@@ -4734,7 +4734,13 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             if (!foundBinding && row.audioTrackIndex >= 0 && row.audioTrackIndex < static_cast<int>(trackPeaks.size())) {
                 peakL = peakR = trackPeaks[static_cast<std::size_t>(row.audioTrackIndex)];
             }
-            paintMeterWell(g, meterRect, peakL, peakR);
+
+            for (auto* hw : headerWidgets) {
+                if (hw != nullptr && hw->trackId == row.trackId) {
+                    hw->volumeSlider.setMeterLevel(std::max(peakL, peakR));
+                    break;
+                }
+            }
 
             if (automationVisible) {
                 AutomationController automation(*edit);
@@ -6276,61 +6282,6 @@ void ArrangeTimelineComponent::paintAutomationOverlay(juce::Graphics& g,
     }
 }
 
-void ArrangeTimelineComponent::paintMeterWell(juce::Graphics& g,
-                                              juce::Rectangle<int> area,
-                                              float peakL,
-                                              float peakR) const
-{
-    if (area.isEmpty())
-        return;
-
-    const auto& t = laf.theme();
-    const auto& d = laf.daw();
-    const auto rf = area.toFloat();
-
-    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-    g.fillRoundedRectangle(rf, kRadiusXs);
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.drawRoundedRectangle(rf.reduced(kBorderW * 0.5f), kRadiusXs, kBorderW);
-
-    const auto inner = rf.reduced(kBorderW);
-    if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
-        return;
-
-    // Unlit scale ticks make a silent meter read as a meter, not a black bar.
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    for (float tickX = inner.getX() + kSpace16; tickX < inner.getRight(); tickX += kSpace16)
-        g.fillRect(tickX, inner.getY(), kBorderW, inner.getHeight());
-
-    auto drawBar = [&](juce::Rectangle<float> barRect, float level) {
-        const float clamped = std::clamp(level, 0.0f, 1.0f);
-        if (clamped <= kMinVisiblePeak || barRect.getHeight() <= 0.0f)
-            return;
-        const auto fillCol = clamped > kMeterClipThreshold
-                                 ? NormaLookAndFeel::colour(d.meterClip)
-                                 : (clamped > kMeterWarnThreshold
-                                        ? NormaLookAndFeel::colour(d.meterWarn)
-                                        : NormaLookAndFeel::colour(d.meterSafe));
-        g.setColour(fillCol);
-        g.fillRect(barRect.withWidth(barRect.getWidth() * clamped));
-
-        // Peak edge marker.
-        g.setColour(NormaLookAndFeel::colour(d.meterPeak));
-        g.fillRect(barRect.getX() + barRect.getWidth() * clamped - kBorderW,
-                   barRect.getY(),
-                   kBorderW,
-                   barRect.getHeight());
-    };
-
-    if (inner.getHeight() >= kSpace4) {
-        const float halfH = (inner.getHeight() - kBorderW) * 0.5f;
-        drawBar({ inner.getX(), inner.getY(), inner.getWidth(), halfH }, peakL);
-        drawBar({ inner.getX(), inner.getY() + halfH + kBorderW, inner.getWidth(), halfH }, peakR);
-    } else {
-        drawBar(inner, std::max(peakL, peakR));
-    }
-}
-
 void ArrangeTimelineComponent::paintDisclosureGlyph(juce::Graphics& g,
                                                     juce::Rectangle<float> area,
                                                     bool expanded,
@@ -6827,6 +6778,29 @@ juce::String ArrangeTimelineComponent::getTrackMuteTooltipForTest(te::EditItemID
 juce::String ArrangeTimelineComponent::getTrackTypeBadgeForTest(const te::Track& track) const
 {
     return trackTypeBadge(track);
+}
+
+void ArrangeTimelineComponent::setTrackRowHeightForTest(int height)
+{
+    trackRowHeight = std::clamp(height, px(kMinTrackH), px(kMaxTrackH));
+    refreshFromEdit();
+    resized();
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::getTrackHeaderFaderBoundsForTest(int widgetIndex) const
+{
+    if (widgetIndex < 0 || widgetIndex >= headerWidgets.size())
+        return {};
+
+    return headerWidgets.getUnchecked(widgetIndex)->volumeSlider.getBounds();
+}
+
+bool ArrangeTimelineComponent::isTrackHeaderFaderVisibleForTest(int widgetIndex) const
+{
+    if (widgetIndex < 0 || widgetIndex >= headerWidgets.size())
+        return false;
+
+    return headerWidgets.getUnchecked(widgetIndex)->volumeSlider.isVisible();
 }
 
 juce::String ArrangeTimelineComponent::getAutomationModePillTextForTest(te::Track& track) const
