@@ -322,10 +322,12 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
     const auto& d = laf.daw();
 
     const bool eqEnabled = p->isEnabled();
+    // White on meterSafe is 4.37:1 in light mode; the darker status green passes 6.7:1.
+    const auto onFill = laf.isDark() ? d.meterSafe : t.status_done;
     bypassButton.setButtonText(eqEnabled ? "Active" : "Bypassed");
     bypassButton.setTooltip(eqEnabled ? "Channel EQ is active. Click to bypass it."
                                       : "Channel EQ is bypassed. Click to make it active.");
-    styleTogglePill(bypassButton, laf, eqEnabled, d.meterSafe, t.solid_onFill);
+    styleTogglePill(bypassButton, laf, eqEnabled, onFill, t.solid_onFill);
 
     for (int i = 0; i < kNumBands; ++i) {
         auto& btn = bandButtons[static_cast<std::size_t>(i)];
@@ -342,7 +344,7 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
     bandEnableButton.setButtonText(band.enabled ? "Band On" : "Band Off");
     bandEnableButton.setTooltip(band.enabled ? "Selected band is on. Click to turn it off."
                                              : "Selected band is off. Click to turn it on.");
-    styleTogglePill(bandEnableButton, laf, band.enabled, d.meterSafe, t.solid_onFill);
+    styleTogglePill(bandEnableButton, laf, band.enabled, onFill, t.solid_onFill);
 
     bandTypeBox.setSelectedId(std::clamp(band.type, 0, 4) + 1, juce::dontSendNotification);
     freqSlider.setValue(std::clamp(band.freqHz, kMinFreqHz, kMaxFreqHz), juce::dontSendNotification);
