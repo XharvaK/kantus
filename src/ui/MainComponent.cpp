@@ -2111,6 +2111,16 @@ void MainComponent::setupCommands()
             refreshAfterCommand();
     });
 
+    bind("kantus.view.toggleGlobalTracks", [this] {
+        auto& edit = session.getEdit();
+        MarkerController::setGlobalTracksVisible(edit, ! MarkerController::areGlobalTracksVisible(edit));
+        if (arrangeView != nullptr) {
+            arrangeView->refreshFromEdit();
+            arrangeView->resized();
+            arrangeView->repaint();
+        }
+    });
+
     bind("kantus.view.screensets", [this] { showScreensetsMenu(); });
     bind("kantus.edit.undoHistory", [this] { showUndoHistoryWindow(); });
 
@@ -6813,6 +6823,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     if (mode == "tempo") {
         // Screenshot demo: a short version of the example map from the tempo brief
         // (meter first, then tempo, so bar numbers stay in reading order).
+        MarkerController::setGlobalTracksVisible(session.getEdit(), true);
         TempoMapController map(session.getEdit());
         const int bar5 = static_cast<int>(map.getBeatForBarNumber(5));
         map.setSignatureAtBeat(static_cast<double>(bar5), 3, 4);
@@ -6832,6 +6843,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
     } else if (mode == "arrange34") {
         // The default arrange demo in 3/4 from bar 1, so the bar zebra can be
         // checked against real three beat bars.
+        MarkerController::setGlobalTracksVisible(session.getEdit(), true);
         TempoMapController map(session.getEdit());
         map.setSignatureAtBeat(0.0, 3, 4);
         session.notifySessionMutated();
@@ -6881,6 +6893,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showInspector = true;
         showBottomPane = false;
         selectTrack(0);
+        MarkerController::setGlobalTracksVisible(session.getEdit(), true);
 
         auto markers = MarkerController::getMarkers(session.getEdit());
 
@@ -7074,6 +7087,9 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         auto& edit = session.getEdit();
         TempoMapController map(edit);
 
+        if (mode == "lists-tempo" || mode == "lists-signature")
+            MarkerController::setGlobalTracksVisible(edit, true);
+
         if (map.getNumTempoPoints() == 1) {
             map.setTempoAtBeat(16.0, 126.0);
             map.setTempoAtBeat(32.0, 118.0);
@@ -7148,6 +7164,7 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         selectTrack(0);
 
         auto& edit = session.getEdit();
+        MarkerController::setGlobalTracksVisible(edit, true);
         if (ChordController::getChords(edit).empty()) {
             ChordController::addChord(edit, "Am", 0.0, 4.0);
             ChordController::addChord(edit, "F", 4.0, 4.0);
@@ -7518,6 +7535,19 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         screenshotOverlaySize = { alert->getWidth(), alert->getHeight() };
         screenshotOverlay = std::move(alert);
         addAndMakeVisible(*screenshotOverlay);
+    } else if (mode == "arrange") {
+        // The classic arrange demo keeps the global Tempo/Signature/Marker/Chord lanes in view.
+        MarkerController::setGlobalTracksVisible(session.getEdit(), true);
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+    } else if (mode == "arrange-default") {
+        // The new default: Global Tracks hidden until G is pressed.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
     } else {
         // Default "arrange" view
         showLibrary = false;
@@ -7532,6 +7562,10 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 
     updatePaneButtonStates();
     resized();
+    // The Global Tracks fixtures change the ruler height before the first layout; setBounds alone
+    // does not call resized() when the outer rect is unchanged.
+    if (arrangeView != nullptr)
+        arrangeView->resized();
     syncFromSession();
 }
 

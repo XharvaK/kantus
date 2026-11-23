@@ -4,6 +4,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
+#include "engine/MarkerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/PluginScanWorker.h"
 #include "engine/ProjectController.h"
@@ -225,6 +226,7 @@ void runPass1DefectSelfTests(AudioSession& session,
     {
         EditFixture fixture(session.getEngine());
         auto& edit = fixture.get();
+        MarkerController::setGlobalTracksVisible(edit, true);
         NormaLookAndFeel laf;
         ArrangeTimelineComponent arrange(edit, fixture.getController(), laf);
         arrange.setSize(1024, 680);

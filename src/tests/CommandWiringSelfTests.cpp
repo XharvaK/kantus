@@ -1,6 +1,7 @@
 #include "tests/CommandWiringSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/TempoMapController.h"
@@ -87,6 +88,7 @@ void runCommandWiringSelfTests(AudioSession& session,
         { "kantus.view.toggleMixer", "View", 'X', 0 },
         { "kantus.view.togglePianoRoll", "View", 'E', 0 },
         { "kantus.view.automation", "View", 'A', 0 },
+        { "kantus.view.toggleGlobalTracks", "View", 'G', 0 },
         { "kantus.transport.typePosition", "Record", '/', 0 },
         { "kantus.view.fullScreen", "View", juce::KeyPress::F11Key, 0 },
         { "kantus.view.screenset1", "View", '1', 0 },
@@ -180,6 +182,12 @@ void runCommandWiringSelfTests(AudioSession& session,
 
     check("Wiring: Library, Inspector, Mixer and Piano Roll toggle through the registry",
           libraryRan && inspectorRan && mixerRan && pianoRollRan);
+
+    MarkerController::setGlobalTracksVisible(session.getEdit(), false);
+    const bool globalTracksRan = registry.invoke("kantus.view.toggleGlobalTracks");
+    const bool globalTracksShown = MarkerController::areGlobalTracksVisible(session.getEdit());
+    check("Wiring: Global Tracks toggles through the registry",
+          globalTracksRan && globalTracksShown);
 
     // 5. Automation, zoom and quantize through the registry.
     view.configureForScreenshotView("arrange");

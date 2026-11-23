@@ -320,6 +320,7 @@ int runUxAuditParityArrangeSelfTests(AudioSession& session,
         auto& controller = fixture.getController();
         NormaLookAndFeel laf;
         ArrangeTimelineComponent view(edit, controller, laf);
+        MarkerController::setGlobalTracksVisible(edit, true);
         view.setSize(1024, 680);
         view.resized();
 

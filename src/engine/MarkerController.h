@@ -58,6 +58,10 @@ public:
     static Result gotoByNumber(te::Edit& edit, int oneBasedIndex);
     static Result setLaneVisible(te::Edit& edit, bool visible);
     static bool isLaneVisible(const te::Edit& edit);
+    /** Global Tracks (Tempo, Signature, Marker, Chord) are hidden by default. View state only:
+        no undo step and no data change. */
+    static void setGlobalTracksVisible(te::Edit& edit, bool visible);
+    static bool areGlobalTracksVisible(const te::Edit& edit);
     static Result move(te::Edit& edit, int markerId, double startBeat);
     /** Sets the marker span. Zero gives the one-bar default the marker track uses. */
     static Result resize(te::Edit& edit, int markerId, double lengthBeats);

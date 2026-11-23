@@ -15,6 +15,7 @@ namespace {
 const juce::Identifier kMarkerColorProp { "kantusMarkerColor" };
 const juce::Identifier kMarkerTextProp { "kantusMarkerText" };
 const juce::Identifier kMarkerLaneVisibleProp { "kantusShowMarkerLane" };
+const juce::Identifier kGlobalTracksVisibleProp { "kantusShowGlobalTracks" };
 
 std::vector<te::MarkerClip*> collectMarkerClips(const te::Edit& edit)
 {
@@ -269,6 +270,18 @@ MarkerController::Result MarkerController::setLaneVisible(te::Edit& edit, bool v
 bool MarkerController::isLaneVisible(const te::Edit& edit)
 {
     return static_cast<bool>(edit.state.getProperty(kMarkerLaneVisibleProp, true));
+}
+
+void MarkerController::setGlobalTracksVisible(te::Edit& edit, bool visible)
+{
+    // View state: written without the UndoManager, so showing or hiding the lanes never
+    // creates a history step and never touches markers, tempo or signatures.
+    edit.state.setProperty(kGlobalTracksVisibleProp, visible, nullptr);
+}
+
+bool MarkerController::areGlobalTracksVisible(const te::Edit& edit)
+{
+    return static_cast<bool>(edit.state.getProperty(kGlobalTracksVisibleProp, false));
 }
 
 MarkerController::Result MarkerController::move(te::Edit& edit, int markerId, double startBeat)

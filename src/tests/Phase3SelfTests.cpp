@@ -7,6 +7,7 @@
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
+#include "engine/TempoMapController.h"
 #include "app/McpServerMain.h"
 #include "ui/NotesPaneComponent.h"
 #include "ui/RightPaneHost.h"
@@ -271,6 +272,7 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
     // 3B. Marker lane header, chip selection, inline rename, delete and hide.
     {
         removeAllMarkers(edit);
+        MarkerController::setGlobalTracksVisible(edit, true);
         MarkerController::setLaneVisible(edit, true);
         const auto added = MarkerController::add(edit, "Lane Marker", 3.0, 2.0);
         const int markerId = added.markerId;
@@ -324,6 +326,54 @@ void runPhase3SelfTests(AudioSession& session, const CheckFn& check)
               headerOk && chipOk && hiddenOk && shownOk);
         check("Phase3_3B_MarkerClickSelectDragMoveResizeRename",
               chipOk && renameOk && deleteOk);
+    }
+
+    // 7.14. Global Tracks are hidden by default; G shows Tempo, Signature and Marker lanes.
+    // The Autopunch strip takes height only while Autopunch is on.
+    {
+        auto localEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController localController(session.getEngine(), *localEdit);
+        MarkerController::setLaneVisible(*localEdit, true);
+        MarkerController::add(*localEdit, "Intro", 0.0);
+        TempoMapController localMap(*localEdit);
+        localMap.setSignatureAtBeat(localMap.getBeatForBarNumber(2), 3, 4);
+        localMap.setTempoAtBeat(localMap.getBeatForBarNumber(2), 100.0);
+
+        NormaLookAndFeel look;
+        ArrangeTimelineComponent arrange(*localEdit, localController, look);
+        arrange.setSize(1440, 800);
+        arrange.resized();
+
+        const int baseRulerH = static_cast<int>(norma::core::space::s20 + norma::core::space::s2
+                                                + norma::core::space::s20);
+        const bool hiddenByDefault = ! MarkerController::areGlobalTracksVisible(*localEdit)
+                                     && arrange.getTempoLaneBoundsForTest().isEmpty()
+                                     && arrange.getSignatureLaneBoundsForTest().isEmpty()
+                                     && arrange.getMarkerLaneBounds().isEmpty()
+                                     && arrange.getRulerHeightForTest() == baseRulerH;
+
+        MarkerController::setGlobalTracksVisible(*localEdit, true);
+        arrange.refreshFromEdit();
+        const bool shown = ! arrange.getTempoLaneBoundsForTest().isEmpty()
+                           && ! arrange.getSignatureLaneBoundsForTest().isEmpty()
+                           && ! arrange.getMarkerLaneBounds().isEmpty()
+                           && arrange.getRulerHeightForTest()
+                                  == baseRulerH + static_cast<int>(norma::core::space::s20 * 2.0f);
+
+        const bool punchOff = arrange.getPunchStripBounds().isEmpty();
+        PunchController::setRange(*localEdit, nullptr, 2.0, 6.0);
+        PunchController::setEnabled(*localEdit, nullptr, true);
+        arrange.refreshFromEdit();
+        const bool punchOn = arrange.getPunchStripBounds().getHeight()
+                             == static_cast<int>(norma::core::space::s20);
+        PunchController::setEnabled(*localEdit, nullptr, false);
+        arrange.refreshFromEdit();
+        const bool punchOffAgain = arrange.getPunchStripBounds().isEmpty();
+
+        check("Audit32 7.14 Global Tracks are hidden by default and show Tempo, Signature and Marker",
+              hiddenByDefault && shown);
+        check("Audit32 7.14 the Autopunch strip takes height only while Autopunch is on",
+              punchOff && punchOn && punchOffAgain);
     }
 
     // 3C. A note anchor reports exact, then moved after the note moves, then

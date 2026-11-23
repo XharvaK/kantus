@@ -75,7 +75,7 @@ constexpr float kPunchStripH = kSpace20;                   // 20 px lower Autopu
 constexpr float kTempoLaneH = kSpace20;                    // 20 px Tempo change lane
 constexpr float kSignatureLaneH = kSpace20;                // 20 px Signature change lane
 constexpr float kRulerBarH = kSpace20 + kSpace2;           // 22 px bar numbers band between the strips
-constexpr float kRulerH = kRulerBarH + kCycleStripH + kPunchStripH + kTempoLaneH + kSignatureLaneH; // 102 px five-band ruler
+constexpr float kRulerBaseH = kRulerBarH + kCycleStripH;    // Cycle is always shown; the rest is optional
 constexpr float kCycleBarH = kIconSm - kSpace4;            // 10 px Cycle pill inside upper strip
 constexpr float kLaneChipH = kIconSm - kSpace4;            // 10 px change chip inside a lane
 constexpr float kLaneChipPad = kSpace6;
@@ -2371,11 +2371,28 @@ juce::Rectangle<int> ArrangeTimelineComponent::getCycleStripBounds() const noexc
 
 juce::Rectangle<int> ArrangeTimelineComponent::getPunchStripBounds() const noexcept
 {
-    if (rulerBounds.isEmpty())
+    if (rulerBounds.isEmpty() || ! isAutopunchStripVisible())
         return {};
 
     return { rulerBounds.getX(), rulerBounds.getY() + px(kCycleStripH),
              rulerBounds.getWidth(), px(kPunchStripH) };
+}
+
+bool ArrangeTimelineComponent::areGlobalTracksVisible() const noexcept
+{
+    return edit != nullptr && MarkerController::areGlobalTracksVisible(*edit);
+}
+
+bool ArrangeTimelineComponent::isAutopunchStripVisible() const noexcept
+{
+    return edit != nullptr && PunchController::getSettings(*edit).enabled;
+}
+
+int ArrangeTimelineComponent::getRulerHeightForTest() const noexcept
+{
+    return px(kRulerBaseH
+              + (isAutopunchStripVisible() ? kPunchStripH : 0.0f)
+              + (areGlobalTracksVisible() ? kTempoLaneH + kSignatureLaneH : 0.0f));
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::getPunchRangeRect() const
@@ -2612,31 +2629,34 @@ void ArrangeTimelineComponent::rebuildRows()
     }
 
     int cursorY = 0;
+    const bool globalTracks = MarkerController::areGlobalTracksVisible(*edit);
 
-    // Logic-style global marker lane above the audio tracks.
-    if (auto* markerTrack = edit->getMarkerTrack()) {
-        if (MarkerController::isLaneVisible(*edit)) {
+    // Logic-style global lanes above the audio tracks; all of them hidden until G shows them.
+    if (globalTracks) {
+        if (auto* markerTrack = edit->getMarkerTrack()) {
+            if (MarkerController::isLaneVisible(*edit)) {
+                DisplayRow row;
+                row.kind = RowKind::markerLane;
+                row.trackId = markerTrack->itemID;
+                row.yTop = cursorY;
+                row.height = px(kMarkerLaneH);
+                displayRows.push_back(row);
+                cursorY += row.height;
+            }
+        }
+
+        // Chord lane. Tracktion always creates a chord track, so only show the lane
+        // when it actually carries chords; an empty fixed track is just clutter.
+        if (auto* chordTrack = edit->getChordTrack();
+            chordTrack != nullptr && !ChordController::getChords(*edit).empty()) {
             DisplayRow row;
-            row.kind = RowKind::markerLane;
-            row.trackId = markerTrack->itemID;
+            row.kind = RowKind::chordLane;
+            row.trackId = chordTrack->itemID;
             row.yTop = cursorY;
-            row.height = px(kMarkerLaneH);
+            row.height = px(kChordLaneH);
             displayRows.push_back(row);
             cursorY += row.height;
         }
-    }
-
-    // Chord lane. Tracktion always creates a chord track, so only show the lane
-    // when it actually carries chords; an empty fixed track is just clutter.
-    if (auto* chordTrack = edit->getChordTrack();
-        chordTrack != nullptr && !ChordController::getChords(*edit).empty()) {
-        DisplayRow row;
-        row.kind = RowKind::chordLane;
-        row.trackId = chordTrack->itemID;
-        row.yTop = cursorY;
-        row.height = px(kChordLaneH);
-        displayRows.push_back(row);
-        cursorY += row.height;
     }
 
     std::function<void(te::Track&, int)> appendTrack = [&](te::Track& track, int depth) {
@@ -3889,7 +3909,7 @@ void ArrangeTimelineComponent::resized()
 {
     auto area = getLocalBounds();
     const int headerW = px(kHeaderColW);
-    const int rulerH = px(kRulerH);
+    const int rulerH = getRulerHeightForTest();
     const int scrollW = px(kScrollbarW);
     const int gap4 = px(kSpace4);
     const int gap8 = px(kSpace8);
@@ -4009,7 +4029,8 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
     const float leftEdge = static_cast<float>(timelineBounds.getX());
     const float rightEdge = static_cast<float>(timelineBounds.getRight());
     const float lowerBandTop = static_cast<float>(rulerBounds.getY())
-                               + kCycleStripH + kPunchStripH;
+                               + kCycleStripH
+                               + (isAutopunchStripVisible() ? kPunchStripH : 0.0f);
 
     if (playheadX >= leftEdge && playheadX <= rightEdge) {
         g.setColour(NormaLookAndFeel::colour(d.playhead));
@@ -4137,32 +4158,42 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
         return;
 
     const int cycleStripH = px(kCycleStripH);
-    const int signatureLaneH = px(kSignatureLaneH);
-    const int tempoLaneH = px(kTempoLaneH);
+    const bool globalTracks = areGlobalTracksVisible();
+    const bool autopunch = isAutopunchStripVisible();
+    const int signatureLaneH = globalTracks ? px(kSignatureLaneH) : 0;
+    const int tempoLaneH = globalTracks ? px(kTempoLaneH) : 0;
     auto laneArea = rulerBounds;
-    const auto sigLaneRect = laneArea.removeFromBottom(signatureLaneH);
-    const auto tempoLaneRect = laneArea.removeFromBottom(tempoLaneH);
+    juce::Rectangle<int> sigLaneRect;
+    juce::Rectangle<int> tempoLaneRect;
+
+    if (signatureLaneH > 0)
+        sigLaneRect = laneArea.removeFromBottom(signatureLaneH);
+    if (tempoLaneH > 0)
+        tempoLaneRect = laneArea.removeFromBottom(tempoLaneH);
 
     // Lane labels sit in the track header column, outside the ruler clip region.
-    auto tempoLabel = juce::Rectangle<int>(px(kSpace8),
-                                           tempoLaneRect.getY(),
-                                           std::max(0, tempoLaneRect.getX() - px(kSpace16)),
-                                           tempoLaneRect.getHeight());
-    auto sigLabel = juce::Rectangle<int>(px(kSpace8),
-                                         sigLaneRect.getY(),
-                                         std::max(0, sigLaneRect.getX() - px(kSpace16)),
-                                         sigLaneRect.getHeight());
-    paintGlobalLaneLabel(g, laf, "Tempo", tempoLabel);
-    paintGlobalLaneLabel(g, laf, "Signature", sigLabel);
+    if (globalTracks) {
+        auto tempoLabel = juce::Rectangle<int>(px(kSpace8),
+                                               tempoLaneRect.getY(),
+                                               std::max(0, tempoLaneRect.getX() - px(kSpace16)),
+                                               tempoLaneRect.getHeight());
+        auto sigLabel = juce::Rectangle<int>(px(kSpace8),
+                                             sigLaneRect.getY(),
+                                             std::max(0, sigLaneRect.getX() - px(kSpace16)),
+                                             sigLaneRect.getHeight());
+        paintGlobalLaneLabel(g, laf, "Tempo", tempoLabel);
+        paintGlobalLaneLabel(g, laf, "Signature", sigLabel);
 
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(0, sigLaneRect.getY(), rulerBounds.getX(), px(kBorderW));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(0, sigLaneRect.getY(), rulerBounds.getX(), px(kBorderW));
+    }
 
     juce::Graphics::ScopedSaveState rulerClip(g);
     g.reduceClipRegion(rulerBounds);
 
     const auto cycleStripRect = laneArea.removeFromTop(cycleStripH);
-    const auto punchStripRect = laneArea.removeFromTop(px(kPunchStripH));
+    const auto punchStripRect = autopunch ? laneArea.removeFromTop(px(kPunchStripH))
+                                          : juce::Rectangle<int>{};
     const auto barStripRect = laneArea;
 
     // Upper band: dedicated Cycle Strip background + separator
@@ -4206,45 +4237,48 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
         }
     }
 
-    // Lower Autopunch strip: independent range in the Record colour.
-    g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
-    g.fillRect(punchStripRect);
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
-    g.fillRect(punchStripRect.getX(), punchStripRect.getBottom() - px(kBorderW),
-               punchStripRect.getWidth(), px(kBorderW));
+    // Lower Autopunch strip: independent range in the Record colour. Only takes height while
+    // Autopunch is on.
+    if (! punchStripRect.isEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+        g.fillRect(punchStripRect);
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(punchStripRect.getX(), punchStripRect.getBottom() - px(kBorderW),
+                   punchStripRect.getWidth(), px(kBorderW));
 
-    if (edit != nullptr) {
-        const auto punchSettings = PunchController::getSettings(*edit);
+        if (edit != nullptr) {
+            const auto punchSettings = PunchController::getSettings(*edit);
 
-        if (punchSettings.isValid()) {
-            const float x1 = beatToX(punchSettings.startBeat);
-            const float x2 = beatToX(punchSettings.endBeat);
+            if (punchSettings.isValid()) {
+                const float x1 = beatToX(punchSettings.startBeat);
+                const float x2 = beatToX(punchSettings.endBeat);
 
-            if (x2 > static_cast<float>(punchStripRect.getX())
-                && x1 < static_cast<float>(punchStripRect.getRight())) {
-                const auto punchRect = juce::Rectangle<float>(
-                    x1,
-                    static_cast<float>(punchStripRect.getY()) + kSpace2,
-                    std::max(kMinClipPx, x2 - x1),
-                    kCycleBarH);
-                const bool hoveredPunch = (hoverTarget == HoverTarget::rulerPunchBody
-                                           || hoverTarget == HoverTarget::rulerPunchLeft
-                                           || hoverTarget == HoverTarget::rulerPunchRight);
-                g.setColour(NormaLookAndFeel::colour(d.record)
-                                .withAlpha(punchSettings.enabled
-                                               ? 1.0f
-                                               : (hoveredPunch ? kAlphaHoverBar : kAlphaCycleInactive)));
-                g.fillRoundedRectangle(punchRect, kRadiusXs);
-                g.setColour(NormaLookAndFeel::colour(hoveredPunch ? t.solid_fill : d.record));
-                g.drawRoundedRectangle(punchRect, kRadiusXs, kBorderW);
+                if (x2 > static_cast<float>(punchStripRect.getX())
+                    && x1 < static_cast<float>(punchStripRect.getRight())) {
+                    const auto punchRect = juce::Rectangle<float>(
+                        x1,
+                        static_cast<float>(punchStripRect.getY()) + kSpace2,
+                        std::max(kMinClipPx, x2 - x1),
+                        kCycleBarH);
+                    const bool hoveredPunch = (hoverTarget == HoverTarget::rulerPunchBody
+                                               || hoverTarget == HoverTarget::rulerPunchLeft
+                                               || hoverTarget == HoverTarget::rulerPunchRight);
+                    g.setColour(NormaLookAndFeel::colour(d.record)
+                                    .withAlpha(punchSettings.enabled
+                                                   ? 1.0f
+                                                   : (hoveredPunch ? kAlphaHoverBar : kAlphaCycleInactive)));
+                    g.fillRoundedRectangle(punchRect, kRadiusXs);
+                    g.setColour(NormaLookAndFeel::colour(hoveredPunch ? t.solid_fill : d.record));
+                    g.drawRoundedRectangle(punchRect, kRadiusXs, kBorderW);
 
-                if (hoverTarget == HoverTarget::rulerPunchLeft) {
-                    g.setColour(NormaLookAndFeel::colour(t.solid_fill));
-                    g.fillRect(punchRect.getX(), punchRect.getY(), kFocusW, punchRect.getHeight());
-                } else if (hoverTarget == HoverTarget::rulerPunchRight) {
-                    g.setColour(NormaLookAndFeel::colour(t.solid_fill));
-                    g.fillRect(punchRect.getRight() - kFocusW, punchRect.getY(),
-                               kFocusW, punchRect.getHeight());
+                    if (hoverTarget == HoverTarget::rulerPunchLeft) {
+                        g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+                        g.fillRect(punchRect.getX(), punchRect.getY(), kFocusW, punchRect.getHeight());
+                    } else if (hoverTarget == HoverTarget::rulerPunchRight) {
+                        g.setColour(NormaLookAndFeel::colour(t.solid_fill));
+                        g.fillRect(punchRect.getRight() - kFocusW, punchRect.getY(),
+                                   kFocusW, punchRect.getHeight());
+                    }
                 }
             }
         }
@@ -8833,7 +8867,8 @@ CycleStripModel::Geometry ArrangeTimelineComponent::makeCycleStripGeometry() con
     CycleStripModel::Geometry geom;
     geom.rulerY = static_cast<float>(rulerBounds.getY());
     geom.cycleStripHeight = static_cast<float>(px(kCycleStripH));
-    geom.rulerBottomY = static_cast<float>(rulerBounds.getBottom() - px(kTempoLaneH) - px(kSignatureLaneH));
+    geom.rulerBottomY = static_cast<float>(rulerBounds.getBottom()
+                                           - (areGlobalTracksVisible() ? px(kTempoLaneH) + px(kSignatureLaneH) : 0));
     geom.timelineOriginX = static_cast<float>(timelineBounds.getX());
     geom.scrollBeats = scrollBeats;
     geom.pixelsPerBeat = std::max(1.0, pixelsPerBeat);
@@ -8889,7 +8924,7 @@ void ArrangeTimelineComponent::requestCycleToggle()
 //==================================================================================================
 juce::Rectangle<int> ArrangeTimelineComponent::getTempoLaneBounds() const
 {
-    if (rulerBounds.isEmpty())
+    if (rulerBounds.isEmpty() || ! areGlobalTracksVisible())
         return {};
 
     auto area = rulerBounds;
@@ -8899,7 +8934,7 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTempoLaneBounds() const
 
 juce::Rectangle<int> ArrangeTimelineComponent::getSignatureLaneBounds() const
 {
-    if (rulerBounds.isEmpty())
+    if (rulerBounds.isEmpty() || ! areGlobalTracksVisible())
         return {};
 
     auto area = rulerBounds;

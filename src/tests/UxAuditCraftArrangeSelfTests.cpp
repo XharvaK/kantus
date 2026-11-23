@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
+#include "engine/PunchController.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/TextFit.h"
 #include "ui/tokens/norma_core.hpp"
@@ -102,7 +103,8 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
                takeHeader.getY() == folderRect.getY() && takeHeader.getBottom() <= folderRect.getBottom());
     }
 
-    // 2. Ruler strips are at least 20 px tall, the smallest Norma token that clears the hit rule.
+    // 2. Ruler strips are at least 20 px tall, the smallest Norma token that clears the hit
+    // rule. The Autopunch strip exists only while Autopunch is on; the Cycle strip always does.
     {
         ArrangeCraftFixture fixture(session.getEngine());
         NormaLookAndFeel laf;
@@ -110,9 +112,16 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         view.setSize(1024, 680);
         view.resized();
 
-        const bool stripsTall = view.getCycleStripBounds().getHeight() >= norma::core::space::s20
-                                && view.getPunchStripBounds().getHeight() >= norma::core::space::s20;
-        record("UX audit craft arrange: ruler strips are at least 20 px tall", stripsTall);
+        const bool cycleTall = view.getCycleStripBounds().getHeight() >= norma::core::space::s20;
+        const bool punchHidden = view.getPunchStripBounds().isEmpty();
+
+        PunchController::setRange(fixture.get(), nullptr, 2.0, 6.0);
+        PunchController::setEnabled(fixture.get(), nullptr, true);
+        view.refreshFromEdit();
+        const bool punchTall = view.getPunchStripBounds().getHeight() >= norma::core::space::s20;
+
+        record("UX audit craft arrange: ruler strips are at least 20 px tall",
+               cycleTall && punchHidden && punchTall);
     }
 
     // 3. A long track name is cut in the middle, so both its start and its end stay readable.

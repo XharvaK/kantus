@@ -376,6 +376,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.toggleMarkerLane", "Marker Lane", "View",
                     "Show or hide the global Marker lane above the tracks."));
 
+    add(makeCommand("kantus.view.toggleGlobalTracks", "Global Tracks", "View",
+                    "Show or hide the global Tempo, Signature, Marker and Chord lanes.", { key('G') }));
+
     add(makeCommand("kantus.comment.addAtSelection", "Add Note at Selection", "View",
                     "Open Notes and write a comment anchored to the selected region or playhead.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));

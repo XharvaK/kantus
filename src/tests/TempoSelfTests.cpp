@@ -1,5 +1,6 @@
 #include "tests/TempoSelfTests.h"
 
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/TempoGrid.h"
@@ -1069,6 +1070,8 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
         NormaLookAndFeel laf;
         ProjectController demoController(engine, edit);
         ArrangeTimelineComponent timeline(edit, demoController, laf);
+        MarkerController::setGlobalTracksVisible(edit, true);
+        timeline.refreshFromEdit();
         timeline.setSelectedTrackIndex(0);
         timeline.setSize(1200, 700);
 

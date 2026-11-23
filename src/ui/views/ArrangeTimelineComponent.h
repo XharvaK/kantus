@@ -97,6 +97,10 @@ public:
     /** Ruler strip geometry and Autopunch hit testing, exposed for checks. */
     juce::Rectangle<int> getCycleStripBounds() const noexcept;
     juce::Rectangle<int> getPunchStripBounds() const noexcept;
+    /** Test hook: the ruler band height (bar + Cycle + optional Autopunch + optional Global lanes). */
+    int getRulerHeightForTest() const noexcept;
+    juce::Rectangle<int> getTempoLaneBoundsForTest() const { return getTempoLaneBounds(); }
+    juce::Rectangle<int> getSignatureLaneBoundsForTest() const { return getSignatureLaneBounds(); }
     juce::Rectangle<int> getPunchRangeRect() const;
     enum class PunchHit { none, body, leftEdge, rightEdge, empty };
     PunchHit hitTestPunchStrip(juce::Point<int> pos) const;
@@ -601,6 +605,8 @@ private:
     void handleHeaderMouseDoubleClick(const juce::MouseEvent& event);
 
     // Tempo / signature lanes
+    bool areGlobalTracksVisible() const noexcept;
+    bool isAutopunchStripVisible() const noexcept;
     juce::Rectangle<int> getTempoLaneBounds() const;
     juce::Rectangle<int> getSignatureLaneBounds() const;
     int hitTestTempoPoint(juce::Point<int> pos) const;
