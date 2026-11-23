@@ -1087,8 +1087,11 @@ void MainComponent::applyThemeColours()
     librarySearch.setColour(juce::TextEditor::highlightedTextColourId, NormaLookAndFeel::colour(t.accent_onFill));
 
     for (auto* btn : { &bottomMixerTabBtn, &bottomEditorTabBtn }) {
-        btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
-        btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+        // One segmented control: the selected segment sits raised, the other recedes.
+        btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_sunken));
+        btn->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.surface_raised));
+        btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
+        btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
     }
 }
 
@@ -2891,6 +2894,9 @@ void MainComponent::setupControls()
         btn->setWantsKeyboardFocus(true);
         addChildComponent(btn);
     }
+    // The two pane tabs read as one segmented control.
+    bottomMixerTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
+    bottomEditorTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     bottomMixerTabBtn.onClick = [this] {
         activeBottomTab = BottomTab::mixer;
         updatePaneButtonStates();
@@ -5698,7 +5704,6 @@ void MainComponent::resized()
         bottomMixerTabBtn.setVisible(true);
         bottomEditorTabBtn.setVisible(true);
         bottomMixerTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f - norma::core::space::s8)));
-        bottomBar.removeFromLeft(gap4);
         bottomEditorTabBtn.setBounds(bottomBar.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s16)));
 
         auto dockContent = bottomPaneBounds.withTrimmedTop(rowH);

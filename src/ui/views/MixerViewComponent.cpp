@@ -123,6 +123,12 @@ MixerViewComponent::MixerViewComponent(te::Edit& editRef,
     setupFilterBtn(filterMidiBtn, "Show MIDI and instrument channels only", TrackFilter::midi);
     setupFilterBtn(filterBusesBtn, "Show Aux and Bus channels only", TrackFilter::buses);
 
+    // The four filters are one segmented control: only the outer ends stay round.
+    filterAllBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
+    filterAudioBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    filterMidiBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    filterBusesBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
+
     addAuxBusBtn.setWantsKeyboardFocus(true);
     addAuxBusBtn.setTooltip("Add an aux channel strip that receives a new bus.");
     addAuxBusBtn.onClick = [this] { addAuxBusTrack(); };
@@ -278,9 +284,12 @@ void MixerViewComponent::updateFilterButtonStates()
     const auto& t = laf.theme();
 
     auto styleFilter = [&](juce::TextButton& btn, bool active) {
+        // One segmented control: no accent fill, the selected segment steps up to the
+        // raised surface and the others sit on the sunken one.
         btn.setToggleState(active, juce::dontSendNotification);
-        btn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
-        btn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+        btn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_sunken));
+        btn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.surface_raised));
+        btn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
         btn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
     };
 
@@ -579,18 +588,15 @@ void MixerViewComponent::resized()
     const int audioW = px(norma::core::space::s48 + norma::core::space::s8);
     const int midiW = px(norma::core::space::s48 + norma::core::space::s4);
     const int busesW = px(norma::core::space::s48 + norma::core::space::s16);
-    const int filterGroupW = allW + audioW + midiW + busesW + gap4 * 3;
+    const int filterGroupW = allW + audioW + midiW + busesW;
 
     auto filterArea = (dockedTabBarVisible && bar.getWidth() > filterGroupW)
                           ? bar.withSizeKeepingCentre(filterGroupW, ctrlSm)
                           : bar;
 
     filterAllBtn.setBounds(filterArea.removeFromLeft(allW).withSizeKeepingCentre(allW, ctrlSm));
-    filterArea.removeFromLeft(gap4);
     filterAudioBtn.setBounds(filterArea.removeFromLeft(audioW).withSizeKeepingCentre(audioW, ctrlSm));
-    filterArea.removeFromLeft(gap4);
     filterMidiBtn.setBounds(filterArea.removeFromLeft(midiW).withSizeKeepingCentre(midiW, ctrlSm));
-    filterArea.removeFromLeft(gap4);
     filterBusesBtn.setBounds(filterArea.removeFromLeft(busesW).withSizeKeepingCentre(busesW, ctrlSm));
 
     // Main mixer body
