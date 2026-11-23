@@ -5630,22 +5630,14 @@ void MainComponent::resized()
         const bool hasRegion = regionInspector != nullptr && regionInspector->hasClips();
         const int preferredRegionH = regionInspector != nullptr ? regionInspector->preferredHeight() : 0;
 
-        // Both strips keep their minimum height. When the card cannot keep its full height above
-        // them, the master strip steps aside so the card and the selected track's strip stay whole
-        // (the inspector column scrolls nowhere, so the card must not be clipped).
-        bool showMaster = insp.getHeight() - gap8 >= minStripH * 2;
+        // The strips get at least half of the Inspector's height; the Region card keeps its
+        // preferred height when it fits above them and gives way when it cannot.
+        const int stripFloorH = juce::jmax(minStripH, insp.getHeight() / 2);
         int regionH = preferredRegionH;
 
-        if (hasRegion && preferredRegionH > 0) {
-            const int bothStripsH = insp.getHeight() - gap8 * 2 - minStripH * 2;
-
-            if (bothStripsH < preferredRegionH) {
-                if (insp.getHeight() - gap8 - minStripH >= preferredRegionH)
-                    showMaster = false;
-                else
-                    regionH = juce::jmax(0, insp.getHeight() - gap8 - minStripH);
-            }
-        }
+        if (hasRegion && preferredRegionH > 0)
+            regionH = juce::jmin(preferredRegionH,
+                                juce::jmax(0, insp.getHeight() - gap8 - stripFloorH));
 
         if (hasRegion && regionH >= px(norma::core::space::s32)) {
             regionInspector->setBounds(insp.removeFromTop(regionH));
@@ -5656,28 +5648,22 @@ void MainComponent::resized()
             regionInspector->setVisible(false);
         }
 
-        if (showMaster) {
-            const int stripH = (insp.getHeight() - gap8) / 2;
-            const auto topStrip = insp.removeFromTop(stripH);
-            const auto bottomStrip = insp.withTrimmedTop(gap8);
+        // Logic's Inspector: the selected track's strip beside its Stereo Out strip, each
+        // taking the full remaining height. The output strip no longer costs height.
+        const int stripGap = px(norma::core::space::s8);
+        const int columnW = juce::jmax(0, (insp.getWidth() - stripGap) / 2);
+        auto trackColumn = insp.removeFromLeft(columnW);
+        insp.removeFromLeft(juce::jmin(stripGap, insp.getWidth()));
+        auto masterColumn = insp;
 
-            if (inspectorTrackStrip != nullptr)
-                inspectorTrackStrip->setBounds(topStrip);
-            if (inspectorMasterStrip != nullptr) {
-                inspectorMasterStrip->setBounds(bottomStrip);
-                inspectorMasterStrip->setVisible(true);
-            }
-        } else {
-            if (inspectorTrackStrip != nullptr)
-                inspectorTrackStrip->setBounds(insp);
-            if (inspectorMasterStrip != nullptr) {
-                inspectorMasterStrip->setBounds({});
-                inspectorMasterStrip->setVisible(false);
-            }
-        }
-
-        if (inspectorTrackStrip != nullptr)
+        if (inspectorTrackStrip != nullptr) {
+            inspectorTrackStrip->setBounds(trackColumn);
             inspectorTrackStrip->setVisible(true);
+        }
+        if (inspectorMasterStrip != nullptr) {
+            inspectorMasterStrip->setBounds(masterColumn);
+            inspectorMasterStrip->setVisible(true);
+        }
     } else {
         inspectorBounds = {};
 

@@ -2,10 +2,14 @@
 
 #include "engine/AudioSession.h"
 #include "engine/ExportController.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
 #include "ui/ControlBarModel.h"
 #include "ui/MainComponent.h"
+#include "ui/views/ChannelStripComponent.h"
 #include "ui/tokens/norma_core.hpp"
 
+#include <cmath>
 #include <set>
 
 namespace kantus::tests {
@@ -151,6 +155,44 @@ int runUxAuditCraftMainSelfTests(AudioSession& session,
         check("keyboard focus reaches the tuner and More controls",
               reachedIfAvailable(view.getFocusTargetForTest("tuner"))
                   && reachedIfAvailable(view.getFocusTargetForTest("more")));
+    }
+
+    // UI34 C.4: the Inspector shows its two strips side by side, and the fader keeps at
+    // least 40 percent of the strip at the Inspector and full Mixer sizes.
+    {
+        MainComponent view(session);
+        view.setHeadlessDialogMode(true);
+        view.setSize(1440, 900);
+        view.resized();
+
+        const auto trackStrip = view.getInspectorTrackStripBoundsForTest();
+        const auto masterStrip = view.getInspectorMasterStripBoundsForTest();
+        const int stripGap = static_cast<int>(std::lround(norma::core::space::s8));
+
+        check("the Inspector strips sit side by side and share one top",
+              !trackStrip.isEmpty() && !masterStrip.isEmpty()
+                  && trackStrip.getY() == masterStrip.getY()
+                  && masterStrip.getX() - trackStrip.getRight() == stripGap);
+        check("the Inspector strips share one height and width",
+              trackStrip.getHeight() == masterStrip.getHeight()
+                  && trackStrip.getWidth() == masterStrip.getWidth());
+
+        auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController project(session.getEngine(), *editPtr);
+        PluginHostManager host(session.getEngine());
+        ChannelStripComponent strip(*editPtr, host, project, view.getLookAndFeelForTest(), false);
+        strip.setTrack(project.addAudioTrack("C4 fader room"));
+
+        const auto inspectorLayout = strip.computeLayoutForTest(
+            { 0, 0, trackStrip.getWidth(), trackStrip.getHeight() });
+        check("the fader keeps at least 40 percent of the Inspector strip",
+              trackStrip.getHeight() > 0
+                  && inspectorLayout.faderRect.getHeight() * 5 >= trackStrip.getHeight() * 2);
+
+        const int mixerH = static_cast<int>(std::lround(norma::core::space::s48 * 10.0f));
+        const auto mixerLayout = strip.computeLayoutForTest({ 0, 0, 160, mixerH });
+        check("the fader keeps at least 40 percent of a full-height Mixer strip",
+              mixerLayout.faderRect.getHeight() * 5 >= mixerH * 2);
     }
 
     // 7. A finished bounce goes to the notice strip, and a failed one names its reason there.

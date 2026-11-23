@@ -82,6 +82,9 @@ public:
     juce::String getAuxSendLabelForTest() const { return getAuxSendLabel(); }
     void insertQuickAddFxForTest(const juce::String& query) { insertQuickAddFx(query); }
     juce::Rectangle<int> getMeterWellBoundsForTest() const noexcept { return layout.stereoMeterRect; }
+    juce::Rectangle<int> getFaderBoundsForTest() const noexcept { return layout.faderRect; }
+    /** Runs the strip layout for a hypothetical size without resizing the component. */
+    auto computeLayoutForTest(juce::Rectangle<int> area) const { return computeLayout(area); }
     juce::Rectangle<int> getAutomationPillBoundsForTest() const noexcept { return layout.automationPillRect; }
     juce::Rectangle<int> getNameBoundsForTest() const { return getNameEditorBounds(); }
     juce::Rectangle<int> getSendRingHitBoundsForTest() const noexcept { return layout.sendRingHitRect; }

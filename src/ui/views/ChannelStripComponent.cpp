@@ -1007,151 +1007,185 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     auto body = area.reduced(horizPad, vertGap);
     body.removeFromTop(gap4); // Top classification stripe clearance
 
-    out.titleRect = body.removeFromTop(titleH);
-    if (!masterStrip) {
-        const int pillW = px(norma::core::space::s32 + norma::core::space::s8);
-        out.automationPillRect = out.titleRect.withLeft(out.titleRect.getRight() - pillW).reduced(0, gap2);
-    }
-    body.removeFromTop(vertGap);
+    // The fader zone owns at least 40 percent of the strip; rows above it compact until they fit.
+    const int minFaderH = (totalH * 2 + 4) / 5;
+    const auto dbRect = body.removeFromBottom(titleH);
+    body.removeFromBottom(gap2);
 
-    // Inline EQ Thumbnail (>= 24px tall in every mode)
-    const int eqH = isFullMode
-                        ? px(norma::core::size::bar)
-                        : (isMedMode ? px(norma::core::size::controlMd) : ctrlSm);
-    out.eqRect = body.removeFromTop(eqH);
-
-    // Subtle rhythm separator between EQ and Input/Instrument
-    body.removeFromTop(gap2);
-    out.eqToInputDividerY = body.getY();
-    body.removeFromTop(vertGap);
-
-    // Input / Instrument slot
-    out.inputRect = body.removeFromTop(ctrlSm);
-    body.removeFromTop(gap2);
-    out.inputToFxDividerY = body.getY();
-    body.removeFromTop(gap2);
-
-    // FX Insert slots:
-    // Full (>=480px): 4 FX + "+ FX" + Output
-    // Medium (312..479px): 3 FX (if >=368px) or 2 FX + "+ FX" (real individual pills in docked Mixer!)
-    // Compact (<312px): 1 combined FX slot
+    // FX rows follow the inserts: every insert plus exactly one empty slot, up to the mode's
+    // slot limit. Inserts beyond what fits collapse into one faint "N more" slot.
     const int fxCount = static_cast<int>(collectInsertEffects().size());
     int maxFxSlots = 1;
+    bool separateSlots = false;
+    bool showOutput = false;
 
     if (isFullMode) {
         maxFxSlots = kMaxVisibleFxSlots;
-        out.showSeparateAddFx = true;
-        out.showOutputSlot = true;
+        separateSlots = true;
+        showOutput = true;
     } else if (isMedMode) {
         maxFxSlots = (totalH >= px(norma::core::space::s48 * 8.0f)) ? 3 : 2;
-        out.showSeparateAddFx = true;
-        out.showOutputSlot = (totalH >= px(norma::core::space::s48 * 7.5f));
-    } else {
-        maxFxSlots = 1;
-        out.showSeparateAddFx = false;
-        out.showOutputSlot = false;
+        separateSlots = true;
+        showOutput = (totalH >= px(norma::core::space::s48 * 7.5f));
     }
 
-    // Every insert shows its own slot, followed by exactly one empty slot. Slots beyond
-    // what fits collapse into one faint "N more" slot.
-    out.visibleFxSlots = std::clamp(fxCount + 1, 1, maxFxSlots);
+    const int fullEqH = isFullMode
+                            ? px(norma::core::size::bar)
+                            : (isMedMode ? px(norma::core::size::controlMd) : ctrlSm);
+    int eqH = fullEqH;
+    int slots = std::clamp(fxCount + 1, 1, maxFxSlots);
+    bool showMore = separateSlots && fxCount > slots;
 
-    for (int i = 0; i < out.visibleFxSlots; ++i) {
-        out.fxRects[static_cast<std::size_t>(i)] = body.removeFromTop(ctrlSm);
-        body.removeFromTop(gap2);
-    }
+    auto layoutRows = [&](StripLayout& o,
+                          juce::Rectangle<int> b,
+                          int eqHeight,
+                          int slotCount,
+                          bool more,
+                          bool outputSlot) {
+        o = StripLayout{};
+        o.visibleFxSlots = slotCount;
+        o.showSeparateAddFx = separateSlots;
+        o.showOutputSlot = outputSlot;
+        o.dbRect = dbRect;
 
-    if (out.showSeparateAddFx && fxCount > out.visibleFxSlots) {
-        out.addFxRect = body.removeFromTop(ctrlSm);
-        body.removeFromTop(gap2);
-    }
-
-    out.fxToSendDividerY = body.getY();
-    body.removeFromTop(gap2);
-
-    // Aux Sends row (Send slot + Circular Send Ring + Pre/Post toggle button)
-    auto sendRow = body.removeFromTop(ctrlSm);
-    if (!masterStrip) {
-        const int prePostW = px(norma::core::size::controlLg);
-        if (sendRow.getWidth() >= prePostW + ctrlSm + gap2) {
-            out.sendPrePostRect = sendRow.removeFromRight(prePostW);
-            sendRow.removeFromRight(gap2);
+        o.titleRect = b.removeFromTop(titleH);
+        if (!masterStrip) {
+            const int pillW = px(norma::core::space::s32 + norma::core::space::s8);
+            o.automationPillRect = o.titleRect.withLeft(o.titleRect.getRight() - pillW).reduced(0, gap2);
         }
-        out.sendRect = sendRow;
-        const int ringSize = px(norma::core::space::s20);
-        if (out.sendRect.getWidth() >= ringSize + px(norma::core::space::s24)) {
-            out.sendRingRect = out.sendRect.withLeft(out.sendRect.getRight() - ringSize - gap2)
-                                           .withWidth(ringSize)
-                                           .withSizeKeepingCentre(ringSize, ringSize);
-            // The drawn ring stays at 20 px; its hit zone is the 24 px minimum target around it.
-            out.sendRingHitRect = out.sendRingRect.withSizeKeepingCentre(px(norma::core::space::s24),
-                                                                          px(norma::core::space::s24));
+        b.removeFromTop(vertGap);
+
+        // Inline EQ Thumbnail (>= 24px tall in every mode)
+        o.eqRect = b.removeFromTop(eqHeight);
+
+        // Subtle rhythm separator between EQ and Input/Instrument
+        b.removeFromTop(gap2);
+        o.eqToInputDividerY = b.getY();
+        b.removeFromTop(vertGap);
+
+        // Input / Instrument slot
+        o.inputRect = b.removeFromTop(ctrlSm);
+        b.removeFromTop(gap2);
+        o.inputToFxDividerY = b.getY();
+        b.removeFromTop(gap2);
+
+        for (int i = 0; i < slotCount; ++i) {
+            o.fxRects[static_cast<std::size_t>(i)] = b.removeFromTop(ctrlSm);
+            b.removeFromTop(gap2);
         }
-    } else {
-        out.sendRect = sendRow;
-    }
-    body.removeFromTop(gap2);
 
-    // Output routing slot
-    if (out.showOutputSlot) {
-        out.outputRect = body.removeFromTop(ctrlSm);
-        body.removeFromTop(gap2);
-    }
+        if (more && separateSlots) {
+            o.addFxRect = b.removeFromTop(ctrlSm);
+            b.removeFromTop(gap2);
+        }
 
-    out.routingToControlsDividerY = body.getY();
-    body.removeFromTop(isFullMode ? gap6 : gap4);
+        o.fxToSendDividerY = b.getY();
+        b.removeFromTop(gap2);
 
-    // R / I / M / S row (guarantees >= 24x24px buttons at any strip width)
-    const int minSingleRowW = ctrlSm * 4;
-    out.twoRowRims = (!masterStrip && body.getWidth() < minSingleRowW);
-    out.rimsRect = body.removeFromTop(out.twoRowRims ? (ctrlSm * 2 + gap2) : ctrlSm);
-    body.removeFromTop(vertGap);
-
-    // Circular Rotary Pan Knob + Tabular Readout (-64..C..+64)
-    const int panRowH = isFullMode ? px(norma::core::size::controlLg) : px(norma::core::size::controlMd);
-    out.panRowRect = body.removeFromTop(panRowH);
-    {
-        const int knobSz = panRowH;
-        const int panTextW = px(norma::core::size::controlMd);
-        const int groupW = knobSz + gap4 + panTextW;
-        if (out.panRowRect.getWidth() >= groupW) {
-            auto centered = out.panRowRect.withSizeKeepingCentre(groupW, panRowH);
-            out.panSliderRect = centered.removeFromLeft(knobSz);
-            centered.removeFromLeft(gap4);
-            out.panReadoutRect = centered;
+        // Aux Sends row (Send slot + Circular Send Ring + Pre/Post toggle button)
+        auto sendRow = b.removeFromTop(ctrlSm);
+        if (!masterStrip) {
+            const int prePostW = px(norma::core::size::controlLg);
+            if (sendRow.getWidth() >= prePostW + ctrlSm + gap2) {
+                o.sendPrePostRect = sendRow.removeFromRight(prePostW);
+                sendRow.removeFromRight(gap2);
+            }
+            o.sendRect = sendRow;
+            const int ringSize = px(norma::core::space::s20);
+            if (o.sendRect.getWidth() >= ringSize + px(norma::core::space::s24)) {
+                o.sendRingRect = o.sendRect.withLeft(o.sendRect.getRight() - ringSize - gap2)
+                                        .withWidth(ringSize)
+                                        .withSizeKeepingCentre(ringSize, ringSize);
+                // The drawn ring stays at 20 px; its hit zone is the 24 px minimum target around it.
+                o.sendRingHitRect = o.sendRingRect.withSizeKeepingCentre(px(norma::core::space::s24),
+                                                                         px(norma::core::space::s24));
+            }
         } else {
-            auto panLine = out.panRowRect;
-            out.panReadoutRect = panLine.removeFromRight(panTextW);
-            panLine.removeFromRight(gap2);
-            const int fitKnob = std::min(panLine.getWidth(), panRowH);
-            out.panSliderRect = panLine.withSizeKeepingCentre(fitKnob, fitKnob);
+            o.sendRect = sendRow;
         }
+        b.removeFromTop(gap2);
+
+        // Output routing slot
+        if (outputSlot) {
+            o.outputRect = b.removeFromTop(ctrlSm);
+            b.removeFromTop(gap2);
+        }
+
+        o.routingToControlsDividerY = b.getY();
+        b.removeFromTop(isFullMode ? gap6 : gap4);
+
+        // R / I / M / S row (guarantees >= 24x24px buttons at any strip width)
+        const int minSingleRowW = ctrlSm * 4 + gap2 * 3;
+        o.twoRowRims = (!masterStrip && b.getWidth() < minSingleRowW);
+        o.rimsRect = b.removeFromTop(o.twoRowRims ? (ctrlSm * 2 + gap2) : ctrlSm);
+        b.removeFromTop(vertGap);
+
+        // Circular Rotary Pan Knob + Tabular Readout (-64..C..+64)
+        const int panRowH = isFullMode ? px(norma::core::size::controlLg) : px(norma::core::size::controlMd);
+        o.panRowRect = b.removeFromTop(panRowH);
+        {
+            const int knobSz = panRowH;
+            const int panTextW = px(norma::core::size::controlMd);
+            const int groupW = knobSz + gap4 + panTextW;
+            if (o.panRowRect.getWidth() >= groupW) {
+                auto centered = o.panRowRect.withSizeKeepingCentre(groupW, panRowH);
+                o.panSliderRect = centered.removeFromLeft(knobSz);
+                centered.removeFromLeft(gap4);
+                o.panReadoutRect = centered;
+            } else {
+                auto panLine = o.panRowRect;
+                o.panReadoutRect = panLine.removeFromRight(panTextW);
+                panLine.removeFromRight(gap2);
+                const int fitKnob = std::min(panLine.getWidth(), panRowH);
+                o.panSliderRect = panLine.withSizeKeepingCentre(fitKnob, fitKnob);
+            }
+        }
+        b.removeFromTop(vertGap);
+
+        // Remaining space: Vertical Fader + dB Scale Ticks + Stereo Meter Well + Slim Gain Reduction bar
+        auto faderZone = b.reduced(gap2, 0);
+        const int grW = px(norma::core::space::s6);
+        const int meterW = px(norma::core::space::s12 + norma::core::space::s4);
+        const int scaleW = px(norma::core::space::s20);
+
+        o.grBarRect = faderZone.removeFromRight(grW);
+        faderZone.removeFromRight(gap2);
+        o.stereoMeterRect = faderZone.removeFromRight(meterW);
+        if (!o.stereoMeterRect.isEmpty()) {
+            o.clipCapRect = o.stereoMeterRect.withHeight(
+                std::min(px(norma::core::space::s6), std::max(0, o.stereoMeterRect.getHeight() / 4)));
+        }
+        faderZone.removeFromRight(gap2);
+        o.dbScaleRect = faderZone.removeFromRight(scaleW);
+        faderZone.removeFromRight(gap2);
+        o.faderRect = faderZone;
+    };
+
+    StripLayout best;
+    for (int attempt = 0; attempt < 12; ++attempt) {
+        layoutRows(best, body, eqH, slots, showMore, showOutput);
+        if (best.faderRect.getHeight() >= minFaderH)
+            break;
+
+        // Compact in the card's order until the fader keeps its share.
+        if (slots > fxCount && slots > 1) {
+            slots = std::max(1, fxCount);
+            showMore = separateSlots && fxCount > slots;
+            continue;
+        }
+        if (eqH > ctrlSm) {
+            eqH = ctrlSm;
+            continue;
+        }
+        if (slots > 1) {
+            --slots;
+            showMore = separateSlots && fxCount > slots;
+            continue;
+        }
+        break;
     }
-    body.removeFromTop(vertGap);
 
-    // Bottom tabular dB readout
-    out.dbRect = body.removeFromBottom(titleH);
-    body.removeFromBottom(gap2);
-
-    // Remaining space: Vertical Fader + dB Scale Ticks + Stereo Meter Well + Slim Gain Reduction bar
-    auto faderZone = body.reduced(gap2, 0);
-    const int grW = px(norma::core::space::s6);
-    const int meterW = px(norma::core::space::s12 + norma::core::space::s4);
-    const int scaleW = px(norma::core::space::s20);
-
-    out.grBarRect = faderZone.removeFromRight(grW);
-    faderZone.removeFromRight(gap2);
-    out.stereoMeterRect = faderZone.removeFromRight(meterW);
-    if (!out.stereoMeterRect.isEmpty()) {
-        out.clipCapRect = out.stereoMeterRect.withHeight(
-            std::min(px(norma::core::space::s6), std::max(0, out.stereoMeterRect.getHeight() / 4)));
-    }
-    faderZone.removeFromRight(gap2);
-    out.dbScaleRect = faderZone.removeFromRight(scaleW);
-    faderZone.removeFromRight(gap2);
-    out.faderRect = faderZone;
-
-    return out;
+    return best;
 }
 
 void ChannelStripComponent::resized()
@@ -1518,7 +1552,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                                           : (active ? t.text_primary : t.text_tertiary);
         g.setColour(NormaLookAndFeel::colour(fgToken));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(text, textRect, juce::Justification::centred, 1);
+        text_fit::drawSingleLine(g, text, textRect, juce::Justification::centred, true);
     };
 
     // Master slots share the same capsule but are not interactive.
@@ -1663,8 +1697,8 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                 const juce::String summary = "FX (" + juce::String(static_cast<int>(fxPlugins.size())) + ") +";
                 g.setColour(NormaLookAndFeel::colour(t.text_primary));
                 g.setFont(laf.makeFont(norma::core::text::meta));
-                g.drawFittedText(summary, rect.reduced(px(norma::core::space::s4), 0),
-                                 juce::Justification::centred, 1);
+                text_fit::drawSingleLine(g, summary, rect.reduced(px(norma::core::space::s4), 0),
+                                         juce::Justification::centred, true);
             }
             continue;
         }
@@ -1760,7 +1794,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         g.setColour(NormaLookAndFeel::colour(hasSend ? (send->isMute() ? t.text_disabled : t.text_primary) : t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(getAuxSendLabel(), sendTextRect, juce::Justification::centred, 1);
+        text_fit::drawSingleLine(g, getAuxSendLabel(), sendTextRect, juce::Justification::centred, true);
 
         // Pre / Post toggle button
         if (!layout.sendPrePostRect.isEmpty()) {

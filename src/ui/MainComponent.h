@@ -237,6 +237,14 @@ public:
 
     bool isLibraryVisible() const noexcept { return showLibrary; }
     bool isInspectorVisible() const noexcept { return showInspector; }
+    juce::Rectangle<int> getInspectorTrackStripBoundsForTest() const noexcept
+    {
+        return inspectorTrackStrip != nullptr ? inspectorTrackStrip->getBounds() : juce::Rectangle<int>();
+    }
+    juce::Rectangle<int> getInspectorMasterStripBoundsForTest() const noexcept
+    {
+        return inspectorMasterStrip != nullptr ? inspectorMasterStrip->getBounds() : juce::Rectangle<int>();
+    }
     bool isMixerVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::mixer; }
     bool isPianoRollVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::editor; }
     bool isAutomationVisible() const noexcept {
