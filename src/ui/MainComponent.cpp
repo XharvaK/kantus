@@ -7080,8 +7080,10 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         }
 
         if (map.getNumSignaturePoints() == 1) {
-            map.setSignatureAtBeat(32.0, 3, 4);
-            map.setSignatureAtBeat(48.0, 4, 4);
+            const double bar9 = map.getBeatForBarNumber(9);
+            map.setSignatureAtBeat(bar9, 3, 4);
+            // Five 3/4 bars later the 4/4 returns on a bar line.
+            map.setSignatureAtBeat(map.getBeatForBarNumber(14), 4, 4);
         }
 
         if (MarkerController::getMarkers(edit).empty()) {
@@ -7115,9 +7117,10 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 rightPane->showListTab(2);
             else if (mode == "lists-signature")
                 rightPane->showListTab(3);
-            else if (mode == "lists-regions")
+            else if (mode == "lists-regions") {
                 rightPane->showListTab(0);
-            else if (demoMidiClip.isValid())
+                rightPane->showListRegions();
+            } else if (demoMidiClip.isValid())
                 rightPane->showListEventsForClip(demoMidiClip);
         }
     } else if (mode == "markers") {

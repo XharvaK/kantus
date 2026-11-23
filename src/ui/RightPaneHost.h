@@ -50,6 +50,8 @@ public:
     void showListTab(int tabIndex);
     /** Shows the selected clip's events in the Event tab (screenshot demos). */
     void showListEventsForClip(te::EditItemID clipId);
+    /** Shows the Event tab at the regions level (screenshot demos). */
+    void showListRegions();
     /** Opens the Notes pane and selects one comment by id. */
     void showComment(const juce::String& commentId);
     Pane getActivePane() const noexcept { return state.active; }

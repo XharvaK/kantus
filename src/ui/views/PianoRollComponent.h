@@ -44,6 +44,9 @@ public:
     /** Test hook: the caption and tooltip of each toolbar control, in order. */
     juce::StringArray getVisibleStringsForTests();
 
+    /** Logic's note spelling (MIDI 60 is C3), shared with the List Editor. */
+    static juce::String noteNameForPitch(int midiNote);
+
     // Public MIDI editing commands (also bound to Logic-style shortcuts)
     void copySelection();
     void cutSelection();

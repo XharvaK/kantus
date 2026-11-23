@@ -1,5 +1,6 @@
 #include "ui/views/SessionPlayerEditorView.h"
 
+#include "ui/NoteNames.h"
 #include "ui/TextFit.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -76,7 +77,7 @@ struct SessionPlayerEditorView::Control {
     {
         if (kind == Kind::integer) {
             const int note = juce::roundToInt(value);
-            return noteNames ? juce::MidiMessage::getMidiNoteName(note, true, true, 3)
+            return noteNames ? note_names::forMidiNote(note)
                              : juce::String(note);
         }
         return juce::String(value, 2);

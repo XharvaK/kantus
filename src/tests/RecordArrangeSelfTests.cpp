@@ -624,6 +624,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
         const bool eventsOk = events.size() == 3
                               && events[0].kind == ListEditorRow::Kind::note
                               && events[0].cells[1] == "Note"
+                              && events[0].cells[2] == "1"
                               && events[0].cells[3] == "C3 (60)"
                               && events[0].cells[4] == "100"
                               && events[0].cells[5] == "1"
@@ -631,6 +632,10 @@ void runRecordArrangeSelfTests(AudioSession& session,
                               && events[2].kind == ListEditorRow::Kind::controller
                               && events[2].cells[1].containsIgnoreCase("Mod")
                               && events[2].cells[4] == "64";
+
+        const bool noteNamesOk = ListEditorModel::noteName(60) == "C3"
+                                 && ListEditorModel::noteName(48) == "C2"
+                                 && ListEditorModel::noteName(72) == "C4";
 
         options.filter = ListEditorModel::EventFilter::notes;
         const auto notesOnly = ListEditorModel::build(edit, options);
@@ -687,7 +692,7 @@ void runRecordArrangeSelfTests(AudioSession& session,
             && !ListEditorModel::parseBarBeat(edit, "2.5", parsedBeat)
             && !ListEditorModel::parseBarBeat(edit, "abc", parsedBeat);
 
-        const bool modelOk = midi != nullptr && regionOk && eventsOk && filterOk
+        const bool modelOk = midi != nullptr && regionOk && eventsOk && noteNamesOk && filterOk
                              && markerOk && tempoOk && signatureOk && titlesOk
                              && positionOk && meterPositionOk && parseOk;
 
@@ -717,6 +722,12 @@ void runRecordArrangeSelfTests(AudioSession& session,
         }
 
         check("ListEditor_ModelRows" + detail, modelOk);
+
+        check("Audit32 7.5 the Event List shows channel 1 as \"1\" and note 60 as C3",
+              events.size() == 3
+                  && events[0].cells[2] == "1"
+                  && events[0].cells[3] == "C3 (60)"
+                  && ListEditorModel::noteName(60) == "C3");
     }
 
     // 16. Lists_TempoEditRoundTrips

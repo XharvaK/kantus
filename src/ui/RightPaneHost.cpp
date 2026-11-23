@@ -490,6 +490,11 @@ public:
         setEventLevel(ListEditorModel::EventLevel::events);
     }
 
+    void showRegionsLevel()
+    {
+        setEventLevel(ListEditorModel::EventLevel::regions);
+    }
+
     void refresh()
     {
         rebuildColumns();
@@ -1834,6 +1839,12 @@ void RightPaneHost::showListEventsForClip(te::EditItemID clipId)
 {
     if (listEditors != nullptr)
         listEditors->showClipEvents(clipId);
+}
+
+void RightPaneHost::showListRegions()
+{
+    if (listEditors != nullptr)
+        listEditors->showRegionsLevel();
 }
 
 void RightPaneHost::showComment(const juce::String& commentId)

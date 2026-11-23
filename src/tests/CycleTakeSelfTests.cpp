@@ -765,7 +765,7 @@ void runCycleTakeSelfTests(AudioSession& session,
         }
         ok = ok && map.getNumSignaturePoints() == 4
              && map.findSignatureIndexAtBeat(18.0) >= 0
-             && map.findSignatureIndexAtBeat(28.0) >= 0;
+             && map.findSignatureIndexAtBeat(30.0) >= 0;
 
         const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
                                        .getChildFile("KantusCycleSigDeep_" + juce::String(juce::Time::currentTimeMillis()));
@@ -785,7 +785,7 @@ void runCycleTakeSelfTests(AudioSession& session,
         }
         tempDir.deleteRecursively();
 
-        check("Cycle_SignatureChangesAtArbitraryAndBoundaryBeats", ok);
+        check("Cycle_SignatureChangesAtBarStartsKeepCycleAndGrid", ok);
     }
 
     // 17. Takes_LoopPassesBecomeOneFolderOneUndoStep

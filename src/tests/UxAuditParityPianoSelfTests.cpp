@@ -421,6 +421,12 @@ int runUxAuditParityPianoSelfTests(AudioSession& session,
         }
     }
 
+    // Audit32 7.5: Logic's spelling, shared with the List Editor and Session Player editor.
+    check("Audit32 7.5 note 60 is C3 in the Piano Roll helper",
+          PianoRollComponent::noteNameForPitch(60) == "C3"
+              && PianoRollComponent::noteNameForPitch(48) == "C2"
+              && PianoRollComponent::noteNameForPitch(72) == "C4");
+
     return failures;
 }
 

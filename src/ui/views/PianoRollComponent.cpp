@@ -1,6 +1,7 @@
 #include "ui/views/PianoRollComponent.h"
 
 #include "engine/ProjectController.h"
+#include "ui/NoteNames.h"
 
 #include <algorithm>
 #include <array>
@@ -25,13 +26,12 @@ int px(float value) noexcept
 constexpr int kMinMidiNote = 24;        // C1
 constexpr int kMaxMidiNote = 84;        // C6
 constexpr int kNumPitchRows = kMaxMidiNote - kMinMidiNote + 1;
-constexpr int kMiddleC = 60;            // C4
+constexpr int kMiddleC = 60;            // C3 in Logic's spelling
 constexpr int kSemitonesPerOctave = 12;
 constexpr int kMaxMidiVelocity = 127;
 constexpr int kMidMidiVelocity = 64;
 constexpr int kDefaultNoteVelocity = 100;
-constexpr double kDefaultClipBars = 4.0;
-constexpr double kMinNoteLengthBeats = 0.125; // 1/32
+constexpr double kDefaultClipBars = 4.0;constexpr double kMinNoteLengthBeats = 0.125; // 1/32
 constexpr double kMinTimelineBeats = 16.0;
 constexpr double kTimelineTailPaddingBeats = 8.0;
 constexpr int kDoubleClickPreviewMs = 250;
@@ -318,6 +318,11 @@ juce::StringArray PianoRollComponent::getVisibleStringsForTests()
         out.add(button->getTooltip());
     }
     return out;
+}
+
+juce::String PianoRollComponent::noteNameForPitch(int midiNote)
+{
+    return note_names::forMidiNote(midiNote);
 }
 
 void PianoRollComponent::updateVelocityToggleLabel()
@@ -1559,7 +1564,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
             const auto drumName = getDrumNameForNote(hoveredKeyNote);
             cornerLabel = drumName.isNotEmpty()
                               ? abbreviateDrumName(drumName)
-                              : juce::MidiMessage::getMidiNoteName(hoveredKeyNote, true, true, 4);
+                              : note_names::forMidiNote(hoveredKeyNote);
         }
         g.drawFittedText(cornerLabel, rulerCornerBounds.reduced(px(norma::core::space::s2), 0),
                          juce::Justification::centred, 1);
@@ -2031,7 +2036,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     if (drumMode)
                         name = abbreviateDrumName(getDrumNameForNote(pitch));
                     if (name.isEmpty())
-                        name = juce::MidiMessage::getMidiNoteName(pitch, true, true, 4);
+                        name = note_names::forMidiNote(pitch);
                     if (muted)
                         name = "[M] " + name;
 

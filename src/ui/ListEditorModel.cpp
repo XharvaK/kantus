@@ -3,6 +3,7 @@
 #include "engine/MarkerController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "ui/NoteNames.h"
 
 #include <algorithm>
 #include <cmath>
@@ -122,8 +123,8 @@ juce::Array<int> ListEditorModel::columnWidths(Tab tab, EventLevel level)
     switch (tab) {
         case Tab::events:
             if (level == EventLevel::regions)
-                return { 50, 92, 54, 44 };
-            return { 54, 48, 44, 58, 30, 40 };
+                return { 56, 96, 54, 44 };
+            return { 60, 34, 28, 46, 30, 50 };
         case Tab::markers:
             return { 96, 66, 44, 48 };
         case Tab::tempo:
@@ -235,7 +236,7 @@ bool ListEditorModel::applyNoteLengthEdit(te::MidiNote& note,
 
 juce::String ListEditorModel::noteName(int midiNote)
 {
-    return juce::MidiMessage::getMidiNoteName(juce::jlimit(0, 127, midiNote), true, true, 3);
+    return note_names::forMidiNote(midiNote);
 }
 
 te::MidiClip* ListEditorModel::findMidiClip(const juce::Array<te::Clip*>& clips)
@@ -292,7 +293,7 @@ std::vector<ListEditorRow> ListEditorModel::build(const te::Edit& edit, const Op
                 }
             } else if (options.midiClip != nullptr) {
                 auto& clip = *options.midiClip;
-                const int channel = clip.getSequence().getMidiChannel().getChannelNumber() + 1;
+                const int channel = clip.getSequence().getMidiChannel().getChannelNumber();
 
                 if (options.filter != EventFilter::controllers) {
                     for (auto* note : clip.getSequence().getNotes()) {

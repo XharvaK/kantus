@@ -328,26 +328,27 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
     }
 
     //==========================================================================
-    // A meter change inside a bar keeps the running bar on the old grid
+    // A meter change requested inside a bar starts on the next bar line
     {
         Fixture fixture(engine);
         auto& edit = fixture.get();
         TempoMapController map(edit);
 
         const auto result = map.setSignatureAtBeat(66.0, 3, 4);
+        const double startedAt = signatureStartBeat(map, 1);
 
         const auto bars = tempoGrid::buildBars(edit.tempoSequence, 64.0, 71.0);
-        const bool splitBar = bars.size() >= 2
-                              && nearBeat(bars[0].startBeat, 64.0)
-                              && nearBeat(bars[0].endBeat, 68.0)
-                              && bars[0].numerator == 4
-                              && bars[0].truncated
-                              && nearBeat(bars[1].startBeat, 68.0)
-                              && bars[1].numerator == 3
-                              && !bars[1].truncated;
+        const bool nextBar = bars.size() >= 2
+                             && nearBeat(startedAt, 68.0)
+                             && nearBeat(bars[0].startBeat, 64.0)
+                             && nearBeat(bars[0].endBeat, 68.0)
+                             && bars[0].numerator == 4
+                             && !bars[0].truncated
+                             && nearBeat(bars[1].startBeat, 68.0)
+                             && bars[1].numerator == 3;
 
-        check("MidBar: a 3/4 change inside bar 17 lets bar 17 finish at 68",
-              result.ok && splitBar);
+        check("MidBar: a 3/4 change inside bar 17 lands on bar 18 at beat 68",
+              result.ok && nextBar);
 
         const auto engineBars = edit.tempoSequence.toBarsAndBeats(
             edit.tempoSequence.toTime(te::BeatPosition::fromBeats(68.0)));
@@ -775,9 +776,11 @@ void runTempoSelfTests(te::Engine& engine, const std::function<void(const juce::
 
         check("Extremes: numerator clamps into 1 to 32", lowOk2 && highOk2);
 
+        // Back to 4/4 so the mid-bar request lands on the next 4-beat bar line.
+        map.setSignatureAtIndex(0, 4, 4);
         const auto snap = map.setSignatureAtBeat(64.7, 7, 8);
-        check("Extremes: a signature position snaps to the nearest whole beat",
-              snap.ok && nearBeat(signatureStartBeat(map, 1), 65.0));
+        check("Extremes: a signature at a mid-bar beat lands on the next bar line",
+              snap.ok && nearBeat(signatureStartBeat(map, 1), 68.0));
     }
 
     //==========================================================================

@@ -607,11 +607,24 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
 
     const int clampedNumerator = clampNumerator(numerator);
     const bool wasClamped = clampedNumerator != numerator;
-    const double snappedBeat = std::round(beat);
+
+    // Editing a point that already sits at this beat keeps its position. A new point at a
+    // mid-bar beat lands on the next bar line, like Logic: signatures only start bars.
+    const int existingIndex = findSignatureIndexAtBeatInternal(beat);
+    const bool merged = existingIndex >= 0;
+    double snappedBeat = beat;
+
+    if (!merged) {
+        const double barStart = tempoGrid::barStartBeatForBeat(edit.tempoSequence, beat);
+        snappedBeat = beat > barStart + kBeatEpsilon
+                          ? tempoGrid::beatForBarNumber(
+                                edit.tempoSequence,
+                                tempoGrid::barNumberForBeat(edit.tempoSequence, beat) + 1)
+                          : barStart;
+    }
+
     const bool wasSnapped = std::abs(snappedBeat - beat) > kBeatEpsilon;
 
-    const int existingIndex = findSignatureIndexAtBeatInternal(snappedBeat);
-    const bool merged = existingIndex >= 0;
     const auto snapshot = captureMusicalPositions();
 
     if (merged) {
@@ -647,7 +660,7 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
                           + juce::String(clampedNumerator) + "/" + juce::String(denominator)
                           + " at beat " + juce::String(snappedBeat, 3) + ".";
     if (wasSnapped)
-        message += " The position was snapped to the nearest whole beat.";
+        message += " The position was snapped to the next bar line.";
     if (wasClamped)
         message += " Numerator was clamped into the supported 1 to 32 range.";
 
