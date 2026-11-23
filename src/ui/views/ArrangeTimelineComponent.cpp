@@ -101,7 +101,6 @@ constexpr float kMaxPxPerBeat = kSpace48 * 4.0f;
 constexpr float kTickBarH = kSpace8;
 constexpr float kTickBeatH = kSpace4;
 constexpr float kFlattenBtnW = kSpace48 + kSpace8;
-constexpr float kSnapBtnW = kSpace48;
 constexpr float kBadgeW = kSpace32 + kSpace4;
 constexpr float kMinClipPx = kSpace4;
 constexpr float kPlayheadCapHalfW = kSpace4;
@@ -354,6 +353,69 @@ int clipEdgeZonePx(int clipWidth) noexcept
 const juce::Identifier kStackCollapsedProp("kantusStackCollapsed");
 
 } // namespace
+
+//==============================================================================
+int MenuComboButton::widthFor(const NormaLookAndFeel& lookAndFeel, const juce::String& text)
+{
+    const float textW = text_fit::widthOf(lookAndFeel.makeFont(norma::core::text::label), text);
+    return px(std::ceil(textW) + kSpace6 * 2.0f + kSpace16);
+}
+
+void MenuComboButton::paintButton(juce::Graphics& g,
+                                  bool shouldDrawButtonAsHighlighted,
+                                  bool shouldDrawButtonAsDown)
+{
+    const auto& t = laf.theme();
+    const auto bounds = getLocalBounds().toFloat().reduced(kBorderW * 0.5f);
+    const bool enabled = isEnabled();
+
+    g.setColour(NormaLookAndFeel::colour(enabled ? t.surface_raised : t.surface_chrome));
+    g.fillRoundedRectangle(bounds, kRadiusSm);
+
+    if (enabled) {
+        if (shouldDrawButtonAsDown) {
+            g.setColour(NormaLookAndFeel::colour(t.state_selected));
+            g.fillRoundedRectangle(bounds, kRadiusSm);
+        } else if (shouldDrawButtonAsHighlighted) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillRoundedRectangle(bounds, kRadiusSm);
+        }
+    }
+
+    if (hasKeyboardFocus(true)) {
+        g.setColour(NormaLookAndFeel::colour(t.line_ring));
+        g.drawRoundedRectangle(bounds, kRadiusSm, kFocusW);
+    } else {
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.drawRoundedRectangle(bounds, kRadiusSm, kBorderW);
+    }
+
+    // Label on the left, chevron in its own zone on the right, as a combo box does.
+    auto textArea = getLocalBounds().reduced(px(kSpace6), 0)
+                        .withTrimmedRight(px(kSpace16));
+    g.setColour(NormaLookAndFeel::colour(enabled ? t.text_primary : t.text_disabled));
+    g.setFont(laf.makeFont(norma::core::text::label));
+    g.drawText(getButtonText(), textArea, juce::Justification::centredLeft, false);
+
+    const auto arrowZone = juce::Rectangle<int>(getWidth() - px(kSpace16), 0,
+                                               px(kSpace16), getHeight())
+                               .toFloat()
+                               .reduced(kSpace6);
+    const float halfW = std::min(kSpace4, arrowZone.getWidth() * 0.35f);
+    const float halfH = std::min(kSpace2, arrowZone.getHeight() * 0.25f);
+    const float cx = arrowZone.getCentreX();
+    const float cy = arrowZone.getCentreY();
+
+    juce::Path chevron;
+    chevron.startNewSubPath(cx - halfW, cy - halfH);
+    chevron.lineTo(cx, cy + halfH);
+    chevron.lineTo(cx + halfW, cy - halfH);
+    g.setColour(NormaLookAndFeel::colour(enabled ? t.text_secondary : t.text_disabled));
+    g.strokePath(chevron,
+                 juce::PathStrokeType(kBorderW + norma::core::focus::offset * 0.5f,
+                                      juce::PathStrokeType::curved,
+                                      juce::PathStrokeType::rounded));
+}
 
 //==============================================================================
 class ArrangeTimelineComponent::DisclosureButton final : public juce::Button {
@@ -1369,11 +1431,11 @@ void ArrangeTimelineComponent::updateDragModeButtonLabel()
     juce::String stateName;
 
     switch (getDragModePolicy()) {
-        case DragModePolicy::overlap: dragModeBtn.setButtonText("Overlap"); stateName = "Overlap"; break;
-        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("Trim"); stateName = "No Overlap"; break;
-        case DragModePolicy::xFade: dragModeBtn.setButtonText("Crossfade"); stateName = "Crossfade"; break;
-        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("Shuffle"); stateName = "Shuffle Left"; break;
-        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("Shuffle"); stateName = "Shuffle Right"; break;
+        case DragModePolicy::overlap: dragModeBtn.setButtonText("Drag: Overlap"); stateName = "Overlap"; break;
+        case DragModePolicy::noOverlap: dragModeBtn.setButtonText("Drag: No Overlap"); stateName = "No Overlap"; break;
+        case DragModePolicy::xFade: dragModeBtn.setButtonText("Drag: Crossfade"); stateName = "Crossfade"; break;
+        case DragModePolicy::shuffleLeft: dragModeBtn.setButtonText("Drag: Shuffle Left"); stateName = "Shuffle Left"; break;
+        case DragModePolicy::shuffleRight: dragModeBtn.setButtonText("Drag: Shuffle Right"); stateName = "Shuffle Right"; break;
     }
 
     dragModeBtn.setTooltip("Drag mode: " + stateName + ". Click to change.");
@@ -2987,6 +3049,34 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             ctrlLine.removeFromLeft(gap8);
             w->volumeSlider.setBounds(ctrlLine);
         }
+
+        // A row that scrolls past the host edge keeps only the controls the host can show.
+        // Leaving them laid out would push them outside their parent, where they are clipped
+        // anyway; hiding them keeps every visible control fully inside.
+        auto fitToHost = [this](juce::Component& control, bool intended) {
+            const auto b = control.getBounds();
+            const bool inside = ! b.isEmpty()
+                                && b.getX() >= 0 && b.getY() >= 0
+                                && b.getRight() <= headerHost.getWidth()
+                                && b.getBottom() <= headerHost.getHeight();
+            control.setVisible(intended && inside);
+        };
+
+        const bool folder = (row.kind == RowKind::folderStack);
+        fitToHost(w->muteBtn, true);
+        fitToHost(w->soloBtn, true);
+        fitToHost(w->volumeSlider, true);
+        if (folder) {
+            fitToHost(*w->discloseBtn, true);
+        } else {
+            auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
+            const bool hasTakes = (audioTrack != nullptr && controller != nullptr
+                                   && ! controller->getTakeFolders(*audioTrack).empty());
+            fitToHost(w->recordBtn, true);
+            fitToHost(w->monitorBtn, true);
+            fitToHost(*w->discloseBtn, hasTakes);
+            fitToHost(w->flattenBtn, hasTakes);
+        }
     }
 }
 
@@ -3193,16 +3283,16 @@ void ArrangeTimelineComponent::updateCatchButtonTooltip()
 void ArrangeTimelineComponent::updateSnapButtonLabel()
 {
     switch (snapDivision) {
-        case SnapDivision::smart: snapBtn.setButtonText("Smart"); break;
-        case SnapDivision::bar: snapBtn.setButtonText("Bar"); break;
-        case SnapDivision::beat: snapBtn.setButtonText("Beat"); break;
-        case SnapDivision::eighth: snapBtn.setButtonText("1/8"); break;
-        case SnapDivision::sixteenth: snapBtn.setButtonText("1/16"); break;
-        case SnapDivision::thirtySecond: snapBtn.setButtonText("1/32"); break;
-        case SnapDivision::eighthTriplet: snapBtn.setButtonText("1/8T"); break;
-        case SnapDivision::sixteenthTriplet: snapBtn.setButtonText("1/16T"); break;
-        case SnapDivision::ticks: snapBtn.setButtonText("Ticks"); break;
-        case SnapDivision::off: snapBtn.setButtonText("Off"); break;
+        case SnapDivision::smart: snapBtn.setButtonText("Snap: Smart"); break;
+        case SnapDivision::bar: snapBtn.setButtonText("Snap: Bar"); break;
+        case SnapDivision::beat: snapBtn.setButtonText("Snap: Beat"); break;
+        case SnapDivision::eighth: snapBtn.setButtonText("Snap: 1/8"); break;
+        case SnapDivision::sixteenth: snapBtn.setButtonText("Snap: 1/16"); break;
+        case SnapDivision::thirtySecond: snapBtn.setButtonText("Snap: 1/32"); break;
+        case SnapDivision::eighthTriplet: snapBtn.setButtonText("Snap: 1/8T"); break;
+        case SnapDivision::sixteenthTriplet: snapBtn.setButtonText("Snap: 1/16T"); break;
+        case SnapDivision::ticks: snapBtn.setButtonText("Snap: Ticks"); break;
+        case SnapDivision::off: snapBtn.setButtonText("Snap: Off"); break;
     }
 }
 
@@ -3916,40 +4006,35 @@ void ArrangeTimelineComponent::resized()
     const int gap8 = px(kSpace8);
     const int ctrlSm = px(kControlSm);
 
+    // A full-width Tracks toolbar row sits above the ruler, as in Logic, so the Drag and
+    // Snap menus have room for their whole labels.
+    const int toolbarH = px(kSpace32 + kSpace4);
+    auto toolbarRow = area.removeFromTop(toolbarH);
+    headerToolbarBounds = toolbarRow.withWidth(headerW);
+
     auto topStrip = area.removeFromTop(rulerH);
-    headerToolbarBounds = topStrip.removeFromLeft(headerW).withHeight(px(kSpace32 + kSpace4));
     rulerBounds = topStrip.withTrimmedRight(scrollW);
 
-    // Top-left toolbar buttons (>= 24x24 px each, centered vertically in 36 px bar)
-    auto toolbarInner = headerToolbarBounds.reduced(gap8, px(kSpace4));
-    addTrackBtn.setBounds(toolbarInner.removeFromRight(ctrlSm).withSizeKeepingCentre(ctrlSm, ctrlSm));
-    toolbarInner.removeFromRight(gap4);
-    automationBtn.setBounds(toolbarInner.removeFromRight(ctrlSm).withSizeKeepingCentre(ctrlSm, ctrlSm));
-    toolbarInner.removeFromRight(gap4);
-    snapBtn.setBounds(toolbarInner.removeFromRight(px(kSnapBtnW)).withSizeKeepingCentre(px(kSnapBtnW), ctrlSm));
-    toolbarInner.removeFromRight(gap4);
-
-    // The drag mode button fits its longest label ("Crossfade") and never drops below 72 px.
-    const int dragModeTextW = static_cast<int>(std::ceil(
-                                  text_fit::widthOf(laf.makeFont(norma::core::text::label), "Crossfade")))
-                              + px(kSpace6) * 2;
-    const int dragModeW = std::max(px(kSpace48 + kSpace24), dragModeTextW);
-    dragModeBtn.setBounds(toolbarInner.removeFromRight(dragModeW)
-                              .withSizeKeepingCentre(dragModeW, ctrlSm));
-    toolbarInner.removeFromRight(gap4);
-    catchBtn.setBounds(toolbarInner.removeFromRight(px(kSpace24))
-                           .withSizeKeepingCentre(px(kSpace24), ctrlSm));
-    toolbarInner.removeFromRight(gap4);
-
-    if (secondaryToolBtn != nullptr) {
-        secondaryToolBtn->setBounds(toolbarInner.removeFromRight(ctrlSm)
-                                        .withSizeKeepingCentre(ctrlSm, ctrlSm));
-        toolbarInner.removeFromRight(gap4);
-    }
+    // Toolbar controls (>= 24x24 px each, centered vertically in the 36 px row).
+    auto toolbarInner = toolbarRow.reduced(gap8, px(kSpace4));
+    auto placeControl = [&](juce::Component& control, int width) {
+        control.setBounds(toolbarInner.removeFromLeft(width).withSizeKeepingCentre(width, ctrlSm));
+        toolbarInner.removeFromLeft(gap4);
+    };
 
     if (primaryToolBtn != nullptr)
-        primaryToolBtn->setBounds(toolbarInner.removeFromRight(ctrlSm)
-                                      .withSizeKeepingCentre(ctrlSm, ctrlSm));
+        placeControl(*primaryToolBtn, ctrlSm);
+    if (secondaryToolBtn != nullptr)
+        placeControl(*secondaryToolBtn, ctrlSm);
+    placeControl(catchBtn, px(kSpace24));
+
+    // Each menu is sized from its longest label so a mode change never truncates it.
+    const int dragModeW = MenuComboButton::widthFor(laf, "Drag: Shuffle Right");
+    const int snapW = MenuComboButton::widthFor(laf, "Snap: 1/16T");
+    placeControl(dragModeBtn, dragModeW);
+    placeControl(snapBtn, snapW);
+    placeControl(automationBtn, ctrlSm);
+    placeControl(addTrackBtn, ctrlSm);
 
     auto bottomStrip = area.removeFromBottom(scrollW);
     trackHeaderColumnBounds = area.removeFromLeft(headerW);
@@ -4003,7 +4088,10 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
 
     // Subtle structural dividers
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.fillRect(headerToolbarBounds.getRight() - divW, 0, divW, getHeight());
+    g.fillRect(headerToolbarBounds.getRight() - divW,
+               headerToolbarBounds.getBottom(),
+               divW,
+               getHeight() - headerToolbarBounds.getBottom());
     g.fillRect(0, headerToolbarBounds.getBottom() - divW, getWidth(), divW);
     if (!trackHeaderColumnBounds.isEmpty()) {
         g.setColour(NormaLookAndFeel::colour(t.line_edge));
@@ -4149,8 +4237,8 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    // Full top bar chrome
-    auto fullTop = juce::Rectangle<int>(0, 0, getWidth(), rulerBounds.getHeight());
+    // Full top bar chrome: the Tracks toolbar row and the ruler below it.
+    auto fullTop = juce::Rectangle<int>(0, 0, getWidth(), rulerBounds.getBottom());
     g.setColour(NormaLookAndFeel::colour(t.surface_chrome));
     g.fillRect(fullTop);
 

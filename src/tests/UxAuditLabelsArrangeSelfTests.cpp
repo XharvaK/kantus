@@ -88,11 +88,11 @@ int runUxAuditLabelsArrangeSelfTests(AudioSession& session,
                   && view->getCatchButtonTooltipForTest().startsWith("Catch Playhead"));
 
         const std::vector<std::pair<DragModePolicy, juce::String>> policies {
-            { DragModePolicy::overlap, "Overlap" },
-            { DragModePolicy::noOverlap, "Trim" },
-            { DragModePolicy::xFade, "Crossfade" },
-            { DragModePolicy::shuffleLeft, "Shuffle" },
-            { DragModePolicy::shuffleRight, "Shuffle" }
+            { DragModePolicy::overlap, "Drag: Overlap" },
+            { DragModePolicy::noOverlap, "Drag: No Overlap" },
+            { DragModePolicy::xFade, "Drag: Crossfade" },
+            { DragModePolicy::shuffleLeft, "Drag: Shuffle Left" },
+            { DragModePolicy::shuffleRight, "Drag: Shuffle Right" }
         };
 
         bool dragWords = true;

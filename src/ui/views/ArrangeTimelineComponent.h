@@ -24,6 +24,25 @@ namespace kantus {
 
 namespace te = tracktion;
 
+/** Toolbar control that reads as a pull-down menu: its label, a quiet frame and a chevron. */
+class MenuComboButton final : public juce::TextButton {
+public:
+    MenuComboButton(const juce::String& text, const NormaLookAndFeel& lookAndFeel)
+        : juce::TextButton(text), laf(lookAndFeel) {}
+
+    /** Width that fits text at the current theme, with room for the chevron. */
+    static int widthFor(const NormaLookAndFeel& lookAndFeel, const juce::String& text);
+
+    void paintButton(juce::Graphics& g,
+                     bool shouldDrawButtonAsHighlighted,
+                     bool shouldDrawButtonAsDown) override;
+
+private:
+    const NormaLookAndFeel& laf;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MenuComboButton)
+};
+
 /** Logic-modeled multi-track arrange canvas with waveforms, MIDI previews, dual-tool editing,
     Vocal Take Folders with Quick Swipe Comping, and Timeline Automation overlay. */
 class ArrangeTimelineComponent final : public juce::Component,
@@ -187,6 +206,7 @@ public:
     juce::String getCatchButtonTooltipForTest() { return catchBtn.getTooltip(); }
     juce::String getCatchButtonLabelForTest() const { return catchBtn.getButtonText(); }
     juce::String getDragModeButtonLabelForTest() const { return dragModeBtn.getButtonText(); }
+    juce::String getSnapButtonLabelForTest() const { return snapBtn.getButtonText(); }
     juce::String getAutomationButtonNameForTest() const { return automationBtn.getName(); }
     juce::String getAutomationButtonTooltipForTest() { return automationBtn.getTooltip(); }
     juce::String getPrimaryToolTooltipForTest() { return primaryToolBtn != nullptr ? primaryToolBtn->getTooltip() : juce::String(); }
@@ -695,8 +715,8 @@ private:
     // Top-left toolbar controls
     juce::TextButton addTrackBtn { "+" };
     VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
-    juce::TextButton snapBtn { "Beat" };
-    juce::TextButton dragModeBtn { "Overlap" };
+    MenuComboButton snapBtn { "Snap: Beat", laf };
+    MenuComboButton dragModeBtn { "Drag: Overlap", laf };
     VectorIconButton catchBtn { "Catch Playhead", KantusIcon::play, laf };
     ShortcutTextProvider shortcutTextProvider;
     std::unique_ptr<VectorIconButton> primaryToolBtn;

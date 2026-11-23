@@ -193,15 +193,15 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         view.resized();
 
         const auto labelFont = laf.makeFont(norma::core::text::label);
-        const int minDragW = static_cast<int>(std::lround(norma::core::space::s48
-                                                          + norma::core::space::s24));
-        auto* dragButton = findTextButton(view, "Crossfade");
+        const int minDragW = MenuComboButton::widthFor(laf, "Drag: Shuffle Right");
+        auto* dragButton = findTextButton(view, "Drag: Crossfade");
         const bool dragFits = dragButton != nullptr
                               && dragButton->getWidth() >= minDragW
-                              && text_fit::widthOf(labelFont, "Crossfade")
+                              && text_fit::widthOf(labelFont, "Drag: Crossfade")
                                      <= static_cast<float>(dragButton->getWidth())
-                                            - 2.0f * std::round(norma::core::space::s6);
-        record("Audit32 7.3 drag mode button fits Crossfade at 72 px or more", dragFits);
+                                            - 2.0f * std::round(norma::core::space::s6)
+                                            - std::round(norma::core::space::s16);
+        record("Audit32 7.3 drag mode button fits its longest label and its chevron", dragFits);
 
         auto* catchButton = findButtonWithTooltipPrefix(view, "Catch Playhead");
         auto* catchIcon = catchButton != nullptr ? dynamic_cast<VectorIconButton*>(catchButton) : nullptr;
@@ -212,6 +212,59 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
                              && catchIcon->getWidth() >= static_cast<int>(norma::core::space::s24)
                              && catchIcon->getTooltip().startsWith("Catch Playhead");
         record("Audit32 7.3 catch is an icon-only toggle named Catch Playhead", catchOk);
+    }
+
+    // UI34 B.3: the Drag and Snap menus name their setting and fit the whole label
+    // plus their chevron at both window sizes.
+    {
+        const int widths[] { 1440, 1024 };
+        const DragModePolicy dragModes[] {
+            DragModePolicy::overlap, DragModePolicy::noOverlap, DragModePolicy::xFade,
+            DragModePolicy::shuffleLeft, DragModePolicy::shuffleRight
+        };
+        const SnapDivision snapDivisions[] {
+            SnapDivision::smart, SnapDivision::bar, SnapDivision::beat, SnapDivision::eighth,
+            SnapDivision::sixteenth, SnapDivision::thirtySecond, SnapDivision::eighthTriplet,
+            SnapDivision::sixteenthTriplet, SnapDivision::ticks, SnapDivision::off
+        };
+
+        bool labelsOk = true;
+        bool sizesOk = true;
+
+        for (const int width : widths) {
+            ArrangeCraftFixture fixture(session.getEngine());
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent view(fixture.get(), fixture.getController(), laf);
+            view.setSize(width, 680);
+            view.resized();
+
+            const auto labelFont = laf.makeFont(norma::core::text::label);
+            auto checkMenu = [&](const juce::String& label, const juce::String& prefix) {
+                auto* button = findTextButton(view, label);
+                auto* menu = dynamic_cast<MenuComboButton*>(button);
+                labelsOk = labelsOk && label.startsWith(prefix);
+                sizesOk = sizesOk && menu != nullptr
+                          && menu->getWidth() >= MenuComboButton::widthFor(laf, label)
+                          && menu->getHeight() >= static_cast<int>(norma::core::space::s24)
+                          && text_fit::widthOf(labelFont, label)
+                                 <= static_cast<float>(menu->getWidth())
+                                        - 2.0f * std::round(norma::core::space::s6)
+                                        - std::round(norma::core::space::s16);
+            };
+
+            for (const auto mode : dragModes) {
+                view.setDragModePolicy(mode);
+                checkMenu(view.getDragModeButtonLabelForTest(), "Drag: ");
+            }
+
+            for (const auto division : snapDivisions) {
+                view.setSnapDivision(division);
+                checkMenu(view.getSnapButtonLabelForTest(), "Snap: ");
+            }
+        }
+
+        record("UI34 B.3 Drag and Snap menus name their setting", labelsOk);
+        record("UI34 B.3 Drag and Snap menus fit their full label and chevron", sizesOk);
     }
 
     return failures;
