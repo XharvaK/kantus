@@ -13,6 +13,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/CycleController.h"
 #include "engine/CommandService.h"
+#include "engine/CapabilityExporter.h"
 #include "engine/CommentStore.h"
 #include "engine/ScreensetStore.h"
 #include "engine/LibraryCatalog.h"
@@ -3025,6 +3026,20 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onChordLaneDoubleClicked = [this] { openChordEditor(); };
     addAndMakeVisible(*arrangeView);
+
+    // First launch: fill %LOCALAPPDATA%/Kantus/Capabilities with the authored Craft,
+    // Playbook and World sheets and the built-in plugin reference, so an agent can read
+    // them before any plugin scan has run.
+    {
+        const auto capabilitiesRoot = CapabilityExporter::defaultRoot();
+        CapabilityExporter::seedAuthoredSheets(capabilitiesRoot);
+
+        const auto builtInFolder = capabilitiesRoot.getChildFile("BuiltIn");
+        if (builtInFolder.getNumberOfChildFiles(juce::File::findFiles, "*.md") == 0)
+            CapabilityExporter::exportBuiltIns(session.getEngine(), capabilitiesRoot);
+
+        CapabilityExporter::exportContent(capabilitiesRoot);
+    }
 
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
 
