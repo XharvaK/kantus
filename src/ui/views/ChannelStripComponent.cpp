@@ -6,7 +6,13 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MidiFxPlugins.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "dsp/TrimProcessor.h"
@@ -2562,16 +2568,44 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
 namespace {
 
-// A stock effect, an Airwindows effect or a VST3 effect whose name contains the query.
+// A native Kantus effect, Modulation mode entry, or VST3 effect whose name contains the query.
 struct QuickFxMatch {
     juce::String name;
     juce::String xmlType;
     int vstIndex = -1;
+    juce::String initialParamId;
+    float initialParamValue = 0.0f;
 };
 
 constexpr int kMaxSearchFxRows = 8;
 
-// Matches in menu order: stock effects, then Airwindows, then VST3 effects. Stops at maxMatches.
+const std::vector<QuickFxMatch>& nativeQuickFxEntries()
+{
+    static const std::vector<QuickFxMatch> entries = [] {
+        std::vector<QuickFxMatch> out;
+        for (const auto& effect : allNativeEffects())
+            out.push_back({ effect.displayName, effect.xmlTypeName, -1, effect.initialParamId, effect.initialParamValue });
+
+        // Logic-style Modulation aliases pointing to StudioModulation mode 0..3.
+        out.push_back({ "Chorus (Studio Modulation)",   StudioModulationPlugin::xmlTypeName, -1, "mode", 0.0f });
+        out.push_back({ "Ensemble (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 1.0f });
+        out.push_back({ "Phaser (Studio Modulation)",   StudioModulationPlugin::xmlTypeName, -1, "mode", 2.0f });
+        out.push_back({ "Tremolo (Studio Modulation)",  StudioModulationPlugin::xmlTypeName, -1, "mode", 3.0f });
+        return out;
+    }();
+    return entries;
+}
+
+void applyQuickMatchInitialParam(te::Plugin* plugin, const QuickFxMatch& match)
+{
+    if (plugin == nullptr || match.initialParamId.isEmpty())
+        return;
+
+    if (auto param = plugin->getAutomatableParameterByID(match.initialParamId))
+        param->setParameter(match.initialParamValue, juce::sendNotificationSync);
+}
+
+// Matches in menu order: native Kantus effects + modulation modes, then VST3 effects. Stops at maxMatches.
 std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
                                              const juce::Array<juce::PluginDescription>& vst,
                                              int maxMatches)
@@ -2583,29 +2617,15 @@ std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
 
     const auto full = [&matches, maxMatches] { return static_cast<int>(matches.size()) >= maxMatches; };
 
-    for (const auto& effect : stockEffects()) {
-        if (!full() && effect.displayName.toLowerCase().contains(needle))
-            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
-    }
-
-    for (const auto& effect : airwindowsEffects()) {
-        if (!full() && effect.displayName.toLowerCase().contains(needle))
-            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
-    }
-    for (const auto& effect : kantusEffects()) {
-        if (!full() && effect.displayName.toLowerCase().contains(needle))
-            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
-    }
-
-    for (const auto& effect : kantusMidiEffects()) {
-        if (!full() && effect.displayName.toLowerCase().contains(needle))
-            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
+    for (const auto& entry : nativeQuickFxEntries()) {
+        if (!full() && entry.name.toLowerCase().contains(needle))
+            matches.push_back(entry);
     }
 
     for (int i = 0; i < vst.size() && !full(); ++i) {
         const auto& description = vst.getReference(i);
         if (description.name.toLowerCase().contains(needle))
-            matches.push_back({ description.name, {}, i });
+            matches.push_back({ description.name, {}, i, {}, 0.0f });
     }
 
     return matches;
@@ -2615,29 +2635,36 @@ QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce:
 {
     const auto trimmed = query.trim();
 
-    // A clicked row passes its exact name, which wins over a longer name that contains it.
-    for (const auto& effect : stockEffects()) {
-        if (effect.displayName == trimmed)
-            return { effect.displayName, effect.xmlTypeName, -1 };
+    for (const auto& entry : nativeQuickFxEntries()) {
+        if (entry.name.equalsIgnoreCase(trimmed))
+            return entry;
     }
 
-    for (const auto& effect : airwindowsEffects()) {
-        if (effect.displayName == trimmed)
-            return { effect.displayName, effect.xmlTypeName, -1 };
-    }
-    for (const auto& effect : kantusEffects()) {
-        if (effect.displayName == trimmed)
-            return { effect.displayName, effect.xmlTypeName, -1 };
-    }
-
-    for (const auto& effect : kantusMidiEffects()) {
-        if (effect.displayName == trimmed)
-            return { effect.displayName, effect.xmlTypeName, -1 };
-    }
+    // Friendly direct keywords for Logic muscle memory ("Reverb", "Phaser", "Chorus", "Compressor", "EQ", "Delay", "Filter", "Tone Generator").
+    if (trimmed.equalsIgnoreCase("reverb"))
+        return { "Studio Reverb", StudioReverbPlugin::xmlTypeName, -1, {}, 0.0f };
+    if (trimmed.equalsIgnoreCase("delay"))
+        return { "Tape Delay", TapeDelayPlugin::xmlTypeName, -1, {}, 0.0f };
+    if (trimmed.equalsIgnoreCase("chorus"))
+        return { "Chorus (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 0.0f };
+    if (trimmed.equalsIgnoreCase("ensemble"))
+        return { "Ensemble (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 1.0f };
+    if (trimmed.equalsIgnoreCase("phaser"))
+        return { "Phaser (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 2.0f };
+    if (trimmed.equalsIgnoreCase("tremolo"))
+        return { "Tremolo (Studio Modulation)", StudioModulationPlugin::xmlTypeName, -1, "mode", 3.0f };
+    if (trimmed.equalsIgnoreCase("compressor"))
+        return { "Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName, -1, {}, 0.0f };
+    if (trimmed.equalsIgnoreCase("eq"))
+        return { "Channel EQ", ChannelEqPlugin::xmlTypeName, -1, {}, 0.0f };
+    if (trimmed.equalsIgnoreCase("filter") || trimmed.equalsIgnoreCase("low pass"))
+        return { "Studio Filter", StudioFilterPlugin::xmlTypeName, -1, {}, 0.0f };
+    if (trimmed.equalsIgnoreCase("tone generator") || trimmed.equalsIgnoreCase("oscillator"))
+        return { "Test Oscillator", StudioOscillatorPlugin::xmlTypeName, -1, {}, 0.0f };
 
     for (int i = 0; i < vst.size(); ++i) {
         if (vst.getReference(i).name == trimmed)
-            return { vst.getReference(i).name, {}, i };
+            return { vst.getReference(i).name, {}, i, {}, 0.0f };
     }
 
     const auto matches = findQuickFxMatches(query, vst, 1);
@@ -2914,6 +2941,7 @@ void ChannelStripComponent::insertQuickAddFx(const juce::String& query)
         else if (auto* track = audioTrack.get())
             inserted = pluginHost.insertBuiltInOnTrack(*track, xmlType,
                                                        getPreFaderInsertIndex()).get();
+        applyQuickMatchInitialParam(inserted, match);
     } else {
         const auto& description = vst.getReference(vstIndex);
         if (masterStrip)
@@ -2971,53 +2999,63 @@ juce::PopupMenu ChannelStripComponent::buildFxListMenu(const juce::Array<juce::P
     return menu;
 }
 
-juce::PopupMenu ChannelStripComponent::buildAddFxMenu(const juce::Array<juce::PluginDescription>& vstFx)
-{
-    juce::PopupMenu menu;
+namespace {
 
-    // Searchable quick add: type part of an effect name and insert the first match.
+void populateCategorizedFxMenu(juce::PopupMenu& menu,
+                               bool includeSmartSingletonChecks,
+                               ChannelEqPlugin* existingEq,
+                               ChannelDynamicsPlugin* existingDyn,
+                               UtilityTunerPlugin* existingUtil,
+                               bool isMasterStrip,
+                               bool isMidiTrack,
+                               const juce::Array<juce::PluginDescription>& vstFx,
+                               bool includeVstScanItem,
+                               bool isScanning)
+{
     menu.addItem(98, "Search FX...");
     menu.addSeparator();
 
-    auto* existingEq = findChannelEq();
-    auto* existingDyn = findChannelDynamics();
-    auto* existingUtil = findUtilityTuner();
+    // Clean Logic Pro categories: one best native plugin per purpose, zero duplicates.
+    menu.addSectionHeader("EQ & Filter");
+    menu.addItem(10, "Channel EQ", true, includeSmartSingletonChecks && existingEq != nullptr);
+    menu.addItem(304, "Studio Filter");
 
-    menu.addSectionHeader("Built-in DSP");
-    menu.addItem(10, "Channel EQ", true, existingEq != nullptr);
-    menu.addItem(11, "Compressor / Gate", true, existingDyn != nullptr);
-    menu.addItem(12, "Utility & Tuner", true, existingUtil != nullptr);
-    if (masterStrip)
-        menu.addItem(13, "Master Limiter", true, false);
+    menu.addSectionHeader("Dynamics");
+    menu.addItem(11, "Channel Dynamics (Gate / Comp / Limiter)", true, includeSmartSingletonChecks && existingDyn != nullptr);
+    menu.addItem(302, "Master Limiter");
+    menu.addItem(303, "De-Esser");
 
-    if (existingEq != nullptr || existingDyn != nullptr || existingUtil != nullptr) {
+    menu.addSectionHeader("Time & Space");
+    menu.addItem(305, "Studio Reverb");
+    menu.addItem(306, "Tape Delay");
+
+    juce::PopupMenu modMenu;
+    modMenu.addItem(350, "Chorus (BBD Stereo)");
+    modMenu.addItem(351, "Ensemble (Warm Strings)");
+    modMenu.addItem(352, "Phaser (6-Stage)");
+    modMenu.addItem(353, "Tremolo (Harmonic Stereo)");
+    menu.addSubMenu("Modulation", modMenu);
+
+    menu.addSectionHeader("Color & Pitch");
+    menu.addItem(308, "Studio Drive (Tube / Tape / Console / Bitcrush)");
+    menu.addItem(309, "Pitch Shift");
+
+    menu.addSectionHeader("Imaging, Metering & Utility");
+    menu.addItem(12, "Utility & Vocal Tuner", true, includeSmartSingletonChecks && existingUtil != nullptr);
+    menu.addItem(311, "Studio Meter (Peak / RMS / LUFS)");
+    menu.addItem(312, "Test Oscillator");
+
+    if (includeSmartSingletonChecks && (existingEq != nullptr || existingDyn != nullptr || existingUtil != nullptr)) {
         juce::PopupMenu anotherMenu;
         anotherMenu.addItem(20, "Channel EQ");
-        anotherMenu.addItem(21, "Compressor / Gate");
-        anotherMenu.addItem(22, "Utility & Tuner");
-        if (masterStrip)
+        anotherMenu.addItem(21, "Channel Dynamics");
+        anotherMenu.addItem(22, "Utility & Vocal Tuner");
+        if (isMasterStrip)
             anotherMenu.addItem(23, "Master Limiter");
         menu.addSubMenu("Add Another...", anotherMenu);
     }
 
-    menu.addSeparator();
-    menu.addSectionHeader("Stock Effects");
-    const auto& stock = stockEffects();
-    for (int i = 0; i < static_cast<int>(stock.size()); ++i)
-        menu.addItem(300 + i, stock[static_cast<size_t>(i)].displayName);
-
-    juce::PopupMenu airMenu;
-    const auto& air = airwindowsEffects();
-    for (int i = 0; i < static_cast<int>(air.size()); ++i)
-        airMenu.addItem(400 + i, air[static_cast<size_t>(i)].displayName);
-    menu.addSubMenu("Airwindows", airMenu);
-    juce::PopupMenu kantusMenu;
-    const auto& kantusFx = kantusEffects();
-    for (int i = 0; i < static_cast<int>(kantusFx.size()); ++i)
-        kantusMenu.addItem(460 + i, kantusFx[static_cast<size_t>(i)].displayName);
-    menu.addSubMenu("Kantus Studio", kantusMenu);
-
-    if (! masterStrip && audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::midi) {
+    if (isMidiTrack) {
         juce::PopupMenu midiFxMenu;
         const auto& midiFx = kantusMidiEffects();
         for (int i = 0; i < static_cast<int>(midiFx.size()); ++i)
@@ -3025,25 +3063,74 @@ juce::PopupMenu ChannelStripComponent::buildAddFxMenu(const juce::Array<juce::Pl
         menu.addSubMenu("MIDI FX", midiFxMenu);
     }
 
-    if (!masterStrip) {
+    if (includeSmartSingletonChecks && !isMasterStrip) {
         juce::PopupMenu chainMenu;
         const auto& chains = stockChainPresets();
         for (int i = 0; i < static_cast<int>(chains.size()); ++i)
             chainMenu.addItem(450 + i, chains[static_cast<size_t>(i)].name);
-        menu.addSubMenu("Stock Chains", chainMenu);
+        menu.addSubMenu("FX Chains", chainMenu);
     }
 
     menu.addSeparator();
     menu.addSectionHeader("VST3 Effects");
     if (vstFx.isEmpty()) {
-        menu.addItem(99, pluginHost.isScanning() ? "Scanning VST3..." : "Scan VST3 Plugins...", !pluginHost.isScanning());
+        if (includeVstScanItem)
+            menu.addItem(99, isScanning ? "Scanning VST3..." : "Scan VST3 Plugins...", !isScanning);
     } else {
         for (int idx = 0; idx < vstFx.size(); ++idx)
             menu.addItem(200 + idx, vstFx.getReference(idx).name);
-        menu.addSeparator();
-        menu.addItem(99, pluginHost.isScanning() ? "Scanning VST3..." : "Rescan VST3 Plugins...", !pluginHost.isScanning());
+        if (includeVstScanItem) {
+            menu.addSeparator();
+            menu.addItem(99, isScanning ? "Scanning VST3..." : "Rescan VST3 Plugins...", !isScanning);
+        }
     }
+}
 
+bool resolveMenuEffectChoice(int result, juce::String& outXmlType, int& outModMode)
+{
+    outModMode = -1;
+    switch (result) {
+        case 10:  case 20: case 100: outXmlType = ChannelEqPlugin::xmlTypeName; return true;
+        case 11:  case 21: case 101: outXmlType = ChannelDynamicsPlugin::xmlTypeName; return true;
+        case 12:  case 22: case 102: outXmlType = UtilityTunerPlugin::xmlTypeName; return true;
+        case 13:  case 23: case 302: outXmlType = MasterLimiterPlugin::xmlTypeName; return true;
+        case 303: outXmlType = "airwindows_debess"; return true;
+        case 304: outXmlType = StudioFilterPlugin::xmlTypeName; return true;
+        case 305: outXmlType = StudioReverbPlugin::xmlTypeName; return true;
+        case 306: outXmlType = TapeDelayPlugin::xmlTypeName; return true;
+        case 308: outXmlType = StudioDrivePlugin::xmlTypeName; return true;
+        case 309: outXmlType = te::PitchShiftPlugin::xmlTypeName; return true;
+        case 311: outXmlType = StudioMeterPlugin::xmlTypeName; return true;
+        case 312: outXmlType = StudioOscillatorPlugin::xmlTypeName; return true;
+        case 350: outXmlType = StudioModulationPlugin::xmlTypeName; outModMode = 0; return true;
+        case 351: outXmlType = StudioModulationPlugin::xmlTypeName; outModMode = 1; return true;
+        case 352: outXmlType = StudioModulationPlugin::xmlTypeName; outModMode = 2; return true;
+        case 353: outXmlType = StudioModulationPlugin::xmlTypeName; outModMode = 3; return true;
+        default: break;
+    }
+    if (result >= 470 && result < 470 + static_cast<int>(kantusMidiEffects().size())) {
+        outXmlType = kantusMidiEffects()[static_cast<size_t>(result - 470)].xmlTypeName;
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+juce::PopupMenu ChannelStripComponent::buildAddFxMenu(const juce::Array<juce::PluginDescription>& vstFx)
+{
+    juce::PopupMenu menu;
+    const bool isMidi = (!masterStrip && audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::midi);
+    populateCategorizedFxMenu(menu,
+                              true,
+                              findChannelEq(),
+                              findChannelDynamics(),
+                              findUtilityTuner(),
+                              masterStrip,
+                              isMidi,
+                              vstFx,
+                              true,
+                              pluginHost.isScanning());
     return menu;
 }
 
@@ -3116,7 +3203,6 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
 
                            auto insertBuiltIn = [&](const juce::String& xmlType) {
                                if (safeThis->masterStrip) {
-                                   // Always inserts before master brickwall safety limiter with UndoManager
                                    inserted = safeThis->pluginHost.insertBuiltInOnMaster(*safeThis->edit, xmlType).get();
                                } else if (auto* safeTrack = safeThis->audioTrack.get()) {
                                    inserted = safeThis->pluginHost.insertBuiltInOnTrack(
@@ -3124,23 +3210,15 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                }
                            };
 
-                           if (result == 10 || result == 20)
-                               insertBuiltIn(ChannelEqPlugin::xmlTypeName);
-                           else if (result == 11 || result == 21)
-                               insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
-                           else if (result == 12 || result == 22)
-                               insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
-                           else if (result == 13 || result == 23)
-                               insertBuiltIn(MasterLimiterPlugin::xmlTypeName);
-                           else if (result >= 300 && result < 300 + static_cast<int>(stockEffects().size()))
-                               insertBuiltIn(stockEffects()[static_cast<size_t>(result - 300)].xmlTypeName);
-                           else if (result >= 400 && result < 400 + static_cast<int>(airwindowsEffects().size()))
-                               insertBuiltIn(airwindowsEffects()[static_cast<size_t>(result - 400)].xmlTypeName);
-                               else if (result >= 460 && result < 460 + static_cast<int>(kantusEffects().size()))
-                                   insertBuiltIn(kantusEffects()[static_cast<size_t>(result - 460)].xmlTypeName);
-                               else if (result >= 470 && result < 470 + static_cast<int>(kantusMidiEffects().size()))
-                                   insertBuiltIn(kantusMidiEffects()[static_cast<size_t>(result - 470)].xmlTypeName);
-                           else if (result >= 450 && result < 450 + static_cast<int>(stockChainPresets().size())) {
+                           juce::String resolvedXml;
+                           int modMode = -1;
+                           if (resolveMenuEffectChoice(result, resolvedXml, modMode)) {
+                               insertBuiltIn(resolvedXml);
+                               if (inserted != nullptr && modMode >= 0) {
+                                   if (auto p = inserted->getAutomatableParameterByID("mode"))
+                                       p->setParameter(static_cast<float>(modMode), juce::sendNotificationSync);
+                               }
+                           } else if (result >= 450 && result < 450 + static_cast<int>(stockChainPresets().size())) {
                                if (auto* safeTrack = safeThis->audioTrack.get()) {
                                    const auto& preset = stockChainPresets()[static_cast<size_t>(result - 450)];
                                    safeThis->pluginHost.insertEffectsOnTrack(*safeTrack,
@@ -3148,8 +3226,7 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                                                              "Insert " + preset.name + " Chain",
                                                                              safeThis->getPreFaderInsertIndex());
                                }
-                           }
-                           else if (result >= 200 && result < 200 + vstFx.size()) {
+                           } else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                if (safeThis->masterStrip) {
                                    inserted = safeThis->pluginHost.insertVst3OnMaster(*safeThis->edit, desc).get();
@@ -3177,8 +3254,17 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenu(te::Plugin& plugin,
     juce::PopupMenu menu;
     menu.addSectionHeader(plugin.getDisplayName() + (plugin.isEnabled() ? "" : " (Bypassed)"));
     menu.addItem(1, "Open Editor");
-    // Ticked means enabled, as in the inserted FX list; a bypassed plugin says "(Bypassed)" in its header.
     menu.addItem(2, "Enabled", true, plugin.isEnabled());
+
+    const auto xmlType = plugin.state.getProperty(te::IDs::type).toString();
+    const auto presets = BuiltInPluginPresets::listPresetMeta(xmlType);
+    if (!presets.empty()) {
+        juce::PopupMenu presetMenu;
+        for (int i = 0; i < static_cast<int>(presets.size()) && i < 60; ++i)
+            presetMenu.addItem(1000 + i, presets[static_cast<std::size_t>(i)].name);
+        menu.addSubMenu("Presets", presetMenu);
+    }
+
     menu.addSubMenu("Replace", buildReplaceFxMenu(vstFx));
     menu.addSeparator();
     menu.addItem(3, "Remove");
@@ -3187,48 +3273,18 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenu(te::Plugin& plugin,
 
 juce::PopupMenu ChannelStripComponent::buildReplaceFxMenu(const juce::Array<juce::PluginDescription>& vstFx)
 {
-    // The same plugin list as Add, with Search FX swapping the plugin for the first match
     juce::PopupMenu replaceMenu;
-    replaceMenu.addItem(98, "Search FX...");
-    replaceMenu.addSeparator();
-
-    replaceMenu.addSectionHeader("Built-in DSP");
-    replaceMenu.addItem(100, "Channel EQ");
-    replaceMenu.addItem(101, "Compressor / Gate");
-    replaceMenu.addItem(102, "Utility & Tuner");
-
-    replaceMenu.addSeparator();
-    replaceMenu.addSectionHeader("Stock Effects");
-    const auto& stock = stockEffects();
-    for (int i = 0; i < static_cast<int>(stock.size()); ++i)
-        replaceMenu.addItem(300 + i, stock[static_cast<size_t>(i)].displayName);
-
-    juce::PopupMenu airMenu;
-    const auto& air = airwindowsEffects();
-    for (int i = 0; i < static_cast<int>(air.size()); ++i)
-        airMenu.addItem(400 + i, air[static_cast<size_t>(i)].displayName);
-    replaceMenu.addSubMenu("Airwindows", airMenu);
-
-    juce::PopupMenu kantusReplaceMenu;
-    const auto& kantusFx = kantusEffects();
-    for (int i = 0; i < static_cast<int>(kantusFx.size()); ++i)
-        kantusReplaceMenu.addItem(460 + i, kantusFx[static_cast<size_t>(i)].displayName);
-    replaceMenu.addSubMenu("Kantus Studio", kantusReplaceMenu);
-
-    if (audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::midi) {
-        juce::PopupMenu midiReplaceMenu;
-        const auto& midiFx = kantusMidiEffects();
-        for (int i = 0; i < static_cast<int>(midiFx.size()); ++i)
-            midiReplaceMenu.addItem(470 + i, midiFx[static_cast<size_t>(i)].displayName);
-        replaceMenu.addSubMenu("MIDI FX", midiReplaceMenu);
-    }
-
-    if (!vstFx.isEmpty()) {
-        replaceMenu.addSeparator();
-        replaceMenu.addSectionHeader("VST3 Effects");
-        for (int idx = 0; idx < vstFx.size(); ++idx)
-            replaceMenu.addItem(200 + idx, vstFx.getReference(idx).name);
-    }
+    const bool isMidi = (!masterStrip && audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::midi);
+    populateCategorizedFxMenu(replaceMenu,
+                              false,
+                              nullptr,
+                              nullptr,
+                              nullptr,
+                              masterStrip,
+                              isMidi,
+                              vstFx,
+                              false,
+                              false);
     return replaceMenu;
 }
 
@@ -3268,6 +3324,18 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                return;
                            }
 
+                           if (result >= 1000) {
+                               const auto xmlType = pluginRef->state.getProperty(te::IDs::type).toString();
+                               const auto presets = BuiltInPluginPresets::listPresetMeta(xmlType);
+                               const int pIdx = result - 1000;
+                               if (juce::isPositiveAndBelow(pIdx, static_cast<int>(presets.size()))) {
+                                   BuiltInPluginPresets::applyPreset(*pluginRef, presets[static_cast<std::size_t>(pIdx)].name, true);
+                                   safeThis->refreshFromTrack();
+                                   safeThis->notifyListChanged();
+                               }
+                               return;
+                           }
+
                            if (result == 98) {
                                safeThis->showQuickFxSearch(pluginRef);
                                return;
@@ -3290,21 +3358,15 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                replacement = safeThis->insertPluginWithoutTransaction(state, targetIdx);
                            };
 
-                           if (result == 100)
-                               insertBuiltIn(ChannelEqPlugin::xmlTypeName);
-                           else if (result == 101)
-                               insertBuiltIn(ChannelDynamicsPlugin::xmlTypeName);
-                           else if (result == 102)
-                               insertBuiltIn(UtilityTunerPlugin::xmlTypeName);
-                           else if (result >= 300 && result < 300 + static_cast<int>(stockEffects().size()))
-                               insertBuiltIn(stockEffects()[static_cast<size_t>(result - 300)].xmlTypeName);
-                           else if (result >= 400 && result < 400 + static_cast<int>(airwindowsEffects().size()))
-                               insertBuiltIn(airwindowsEffects()[static_cast<size_t>(result - 400)].xmlTypeName);
-                               else if (result >= 460 && result < 460 + static_cast<int>(kantusEffects().size()))
-                                   insertBuiltIn(kantusEffects()[static_cast<size_t>(result - 460)].xmlTypeName);
-                               else if (result >= 470 && result < 470 + static_cast<int>(kantusMidiEffects().size()))
-                                   insertBuiltIn(kantusMidiEffects()[static_cast<size_t>(result - 470)].xmlTypeName);
-                           else if (result >= 200 && result < 200 + vstFx.size()) {
+                           juce::String resolvedXml;
+                           int modMode = -1;
+                           if (resolveMenuEffectChoice(result, resolvedXml, modMode)) {
+                               insertBuiltIn(resolvedXml);
+                               if (replacement != nullptr && modMode >= 0) {
+                                   if (auto p = replacement->getAutomatableParameterByID("mode"))
+                                       p->setParameter(static_cast<float>(modMode), juce::sendNotificationSync);
+                               }
+                           } else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                const bool blocked = (desc.isInstrument && safeThis->masterStrip)
                                                     || (desc.fileOrIdentifier.isNotEmpty()
@@ -3356,6 +3418,7 @@ void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, cons
     if (match.xmlType.isNotEmpty()) {
         const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, match.xmlType);
         replacement = insertPluginWithoutTransaction(state, targetIdx);
+        applyQuickMatchInitialParam(replacement.get(), match);
     } else {
         const auto& desc = vst.getReference(match.vstIndex);
         const bool blocked = (desc.isInstrument && masterStrip)

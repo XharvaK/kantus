@@ -1,58 +1,61 @@
 {
-  "id": "ap.upright_tack_piano",
-  "name": "Upright Tack Piano",
-  "category": "Acoustic Pianos",
-  "subcategory": "Vintage",
-  "trackType": "instrument",
-  "tags": [
-    "piano",
-    "upright",
-    "tack",
-    "vintage",
-    "honky"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/AcousticPianos/UprightTack/UprightTack.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "acoustic_keys"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 150,
-        "Low-pass gain": -2,
-        "Mid freq 1": 1800,
-        "Mid gain 1": 3,
-        "Mid freq 2": 4200,
-        "Mid gain 2": 1,
-        "High-pass freq": 9000,
-        "High-pass gain": 1.5
-      }
-    },
-    {
-      "xmlType": "airwindows_purestdrive"
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Tiled Bathroom",
-      "params": {
-        "wetPct": 10,
-        "dryPct": 100,
-        "decaySec": 0.8
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -20
-    }
-  ]
+    "id":  "ap.upright_tack_piano",
+    "name":  "Upright Tack Piano",
+    "category":  "Acoustic Pianos",
+    "subcategory":  "Vintage",
+    "trackType":  "instrument",
+    "tags":  [
+                 "piano",
+                 "upright",
+                 "tack",
+                 "vintage",
+                 "honky"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/AcousticPianos/UprightTack/UprightTack.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "acoustic_keys"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  150,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  1800,
+                                       "mid1Gain":  3,
+                                       "mid2Freq":  4200,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  9000,
+                                       "highShelfGain":  1.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Warm Tube Grit"
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Tiled Bathroom",
+                        "params":  {
+                                       "wetPct":  10,
+                                       "dryPct":  100,
+                                       "decaySec":  0.8
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -20
+                  }
+              ]
 }

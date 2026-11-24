@@ -1,62 +1,64 @@
 {
-  "id": "ap.warm_ballad_grand",
-  "name": "Warm Ballad Grand",
-  "category": "Acoustic Pianos",
-  "subcategory": "Ballad",
-  "trackType": "instrument",
-  "tags": [
-    "piano",
-    "ballad",
-    "warm",
-    "wide"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "acoustic_keys"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 100,
-        "Low-pass gain": 1,
-        "Mid freq 1": 350,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2600,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 8000,
-        "High-pass gain": -1
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -22,
-        "ratio": 0.5
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Vintage Plate",
-      "params": {
-        "wetPct": 14,
-        "dryPct": 100,
-        "decaySec": 2.6
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -16
-    }
-  ]
+    "id":  "ap.warm_ballad_grand",
+    "name":  "Warm Ballad Grand",
+    "category":  "Acoustic Pianos",
+    "subcategory":  "Ballad",
+    "trackType":  "instrument",
+    "tags":  [
+                 "piano",
+                 "ballad",
+                 "warm",
+                 "wide"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "acoustic_keys"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  100,
+                                       "lowShelfGain":  1,
+                                       "mid1Freq":  350,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  2600,
+                                       "mid2Gain":  0.5,
+                                       "highShelfFreq":  8000,
+                                       "highShelfGain":  -1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -22,
+                                       "ratio":  2
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Vintage Plate",
+                        "params":  {
+                                       "wetPct":  14,
+                                       "dryPct":  100,
+                                       "decaySec":  2.6
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -16
+                  }
+              ]
 }

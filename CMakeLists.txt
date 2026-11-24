@@ -167,6 +167,14 @@ target_sources(Kantus
         src/dsp/TapeDelayPlugin.cpp
         src/dsp/StudioModulationPlugin.h
         src/dsp/StudioModulationPlugin.cpp
+        src/dsp/StudioFilterPlugin.h
+        src/dsp/StudioFilterPlugin.cpp
+        src/dsp/StudioDrivePlugin.h
+        src/dsp/StudioDrivePlugin.cpp
+        src/dsp/StudioMeterPlugin.h
+        src/dsp/StudioMeterPlugin.cpp
+        src/dsp/StudioOscillatorPlugin.h
+        src/dsp/StudioOscillatorPlugin.cpp
         src/dsp/MidiFxPlugins.h
         src/dsp/MidiFxPlugins.cpp
         src/tests/StudioDspSelfTests.h
@@ -331,6 +339,9 @@ target_sources(Kantus
         src/ui/views/PianoRollComponent.cpp
         src/ui/views/BuiltInPluginViews.h
         src/ui/views/BuiltInPluginViews.cpp
+        src/ui/views/StudioPluginViews.cpp
+        src/ui/views/KantusSynthEditorView.h
+        src/ui/views/KantusSynthEditorView.cpp
         src/ui/views/QuickSamplerView.h
         src/ui/views/QuickSamplerView.cpp
         src/ui/views/DrummerEditorView.h

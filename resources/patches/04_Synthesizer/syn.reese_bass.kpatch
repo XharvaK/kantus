@@ -25,7 +25,8 @@
                    },
     "audioFx":  [
                     {
-                        "xmlType":  "airwindows_bassdrive"
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Bass Harmonic Growl"
                     },
                     {
                         "xmlType":  "kantusModulation",
@@ -38,24 +39,24 @@
                                    }
                     },
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  80,
-                                       "Low-pass gain":  1.5,
-                                       "Mid freq 1":  400,
-                                       "Mid gain 1":  -3,
-                                       "Mid freq 2":  2000,
-                                       "Mid gain 2":  -1,
-                                       "High-pass freq":  7000,
-                                       "High-pass gain":  -2
+                                       "lowShelfFreq":  80,
+                                       "lowShelfGain":  1.5,
+                                       "mid1Freq":  400,
+                                       "mid1Gain":  -3,
+                                       "mid2Freq":  2000,
+                                       "mid2Gain":  -1,
+                                       "highShelfFreq":  7000,
+                                       "highShelfGain":  -2
                                    }
                     },
                     {
-                        "xmlType":  "compressor",
-                        "preset":  "Glue",
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
                         "params":  {
                                        "thresholdDb":  -18,
-                                       "ratio":  0.4
+                                       "ratio":  2.5
                                    }
                     }
                 ],

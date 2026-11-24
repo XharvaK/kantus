@@ -1,5 +1,10 @@
 #include "tests/Phase65SelfTests.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/CapabilityExporter.h"
@@ -122,7 +127,7 @@ bool makeEmptyFile(const juce::File& file)
 void testListPresetsPaginatesAndFilters(CommandService& service, const CheckFn& check)
 {
     const auto trackId = createTrack(service, uniqueName("Phase65 List"));
-    const auto pluginId = insertBuiltIn(service, trackId, te::ReverbPlugin::xmlTypeName);
+    const auto pluginId = insertBuiltIn(service, trackId, StudioReverbPlugin::xmlTypeName);
 
     const auto firstPage = service.execute("plugin.listPresets", listPresetsArgs(pluginId, 2, 0));
     const auto secondPage = service.execute("plugin.listPresets", listPresetsArgs(pluginId, 2, 2));
@@ -156,9 +161,13 @@ void testListPresetsPaginatesAndFilters(CommandService& service, const CheckFn& 
     }());
     const auto* queriedArray = property(queried.readback, "presets").getArray();
 
+    bool allPlate = queriedArray != nullptr && queriedArray->size() >= 1;
+    if (queriedArray != nullptr) {
+        for (const auto& item : *queriedArray)
+            allPlate = allPlate && property(item, "name").toString().containsIgnoreCase("plate");
+    }
     check("Phase65_PluginListPresetsPaginatesAndFilters: query 'plate' narrows the list to the Plate preset",
-          queried.status == "applied" && queriedArray != nullptr && queriedArray->size() == 1
-              && property((*queriedArray)[0], "name").toString() == "Plate");
+          queried.status == "applied" && allPlate);
 
     const auto categorised = service.execute("plugin.listPresets", [&]
     {
@@ -170,7 +179,7 @@ void testListPresetsPaginatesAndFilters(CommandService& service, const CheckFn& 
 
     check("Phase65_PluginListPresetsPaginatesAndFilters: category 'hall' matches case-insensitively",
           categorised.status == "applied" && categoryArray != nullptr && categoryArray->size() == 1
-              && property((*categoryArray)[0], "name").toString() == "Large Hall");
+              && property((*categoryArray)[0], "name").toString() == "Long Cathedral");
 
     const auto badLimit = service.execute("plugin.listPresets", listPresetsArgs(pluginId, 0, 0));
 
@@ -209,35 +218,35 @@ void testLoadPresetRestoresStateAndUndoes(AudioSession& session, CommandService&
 {
     auto& edit = session.getEdit();
     const auto trackId = createTrack(service, uniqueName("Phase65 Load"));
-    const auto pluginId = insertBuiltIn(service, trackId, te::ReverbPlugin::xmlTypeName);
+    const auto pluginId = insertBuiltIn(service, trackId, StudioReverbPlugin::xmlTypeName);
 
-    const double roomBefore = parameterValue(service, pluginId, "room size");
+    const double decayBefore = parameterValue(service, pluginId, "decaySec");
     const auto depthBefore = edit.getUndoManager().getUndoDescriptions().size();
 
     auto loadArgs = makeObject();
     setProp(loadArgs, "pluginId", pluginId);
-    setProp(loadArgs, "presetId", "builtin:Large Hall");
+    setProp(loadArgs, "presetId", "builtin:Long Cathedral");
     const auto loaded = service.execute("plugin.loadPreset", loadArgs);
-    const double roomLoaded = parameterValue(service, pluginId, "room size");
+    const double decayLoaded = parameterValue(service, pluginId, "decaySec");
 
-    check("Phase65_PluginLoadPresetRestoresStateAndUndoes: loading Large Hall sets room size to 0.9",
-          loaded.status == "applied_verified" && std::abs(roomLoaded - 0.9) < 0.001);
+    check("Phase65_PluginLoadPresetRestoresStateAndUndoes: loading Long Cathedral sets decaySec to 12.5",
+          loaded.status == "applied_verified" && std::abs(decayLoaded - 12.5) < 0.05);
 
-    check("Phase65_PluginLoadPresetRestoresStateAndUndoes: the load is one undo step named Load Preset Large Hall",
+    check("Phase65_PluginLoadPresetRestoresStateAndUndoes: the load is one undo step named Load Preset Long Cathedral",
           edit.getUndoManager().getUndoDescriptions().size() == depthBefore + 1
-              && edit.getUndoManager().getUndoDescription() == "Load Preset Large Hall");
+              && edit.getUndoManager().getUndoDescription() == "Load Preset Long Cathedral");
 
     const auto undone = service.execute("history.undo", juce::var());
-    const double roomUndone = parameterValue(service, pluginId, "room size");
+    const double decayUndone = parameterValue(service, pluginId, "decaySec");
 
-    check("Phase65_PluginLoadPresetRestoresStateAndUndoes: one undo restores the previous room size",
-          undone.status == "applied" && std::abs(roomUndone - roomBefore) < 0.001);
+    check("Phase65_PluginLoadPresetRestoresStateAndUndoes: one undo restores the previous decaySec",
+          undone.status == "applied" && std::abs(decayUndone - decayBefore) < 0.05);
 
     const auto redone = service.execute("history.redo", juce::var());
-    const double roomRedone = parameterValue(service, pluginId, "room size");
+    const double decayRedone = parameterValue(service, pluginId, "decaySec");
 
     check("Phase65_PluginLoadPresetRestoresStateAndUndoes: redo applies the preset again",
-          redone.status == "applied" && std::abs(roomRedone - 0.9) < 0.001);
+          redone.status == "applied" && std::abs(decayRedone - 12.5) < 0.05);
 
     const auto depthAfterLoad = edit.getUndoManager().getUndoDescriptions().size();
 
@@ -245,20 +254,20 @@ void testLoadPresetRestoresStateAndUndoes(AudioSession& session, CommandService&
     setProp(unknownArgs, "pluginId", pluginId);
     setProp(unknownArgs, "presetId", "builtin:No Such Preset");
     const auto unknown = service.execute("plugin.loadPreset", unknownArgs);
-    const double roomAfterUnknown = parameterValue(service, pluginId, "room size");
+    const double decayAfterUnknown = parameterValue(service, pluginId, "decaySec");
 
     check("Phase65_PluginLoadPresetRestoresStateAndUndoes: an unknown presetId is rejected as not_found",
           unknown.status == "rejected" && unknown.errorCode == "rejected.not_found");
 
     check("Phase65_PluginLoadPresetRestoresStateAndUndoes: an unknown presetId changes nothing",
-          std::abs(roomAfterUnknown - 0.9) < 0.001
+          std::abs(decayAfterUnknown - 12.5) < 0.05
               && edit.getUndoManager().getUndoDescriptions().size() == depthAfterLoad);
 
     deleteTrack(service, trackId);
 }
 
 //==============================================================================
-// Audit 32 card 6.2: compressor ratios are 1/R and every EQ preset sets all four band gains.
+// Audit 32 card 6.2: native Studio presets update every declared parameter cleanly.
 
 void testAudit32BuiltInPresetValues(CommandService& service, const CheckFn& check)
 {
@@ -271,66 +280,77 @@ void testAudit32BuiltInPresetValues(CommandService& service, const CheckFn& chec
     };
 
     const auto trackId = createTrack(service, uniqueName("Audit32 Presets"));
-    const auto compressorId = insertBuiltIn(service, trackId, te::CompressorPlugin::xmlTypeName);
-    const auto eqId = insertBuiltIn(service, trackId, te::EqualiserPlugin::xmlTypeName);
+    const auto driveId = insertBuiltIn(service, trackId, StudioDrivePlugin::xmlTypeName);
+    const auto filterId = insertBuiltIn(service, trackId, StudioFilterPlugin::xmlTypeName);
 
-    const auto drumPunch = loadPreset(compressorId, "Drum Punch");
-    const double drumRatio = parameterValue(service, compressorId, "ratio");
-    const auto vocalLevel = loadPreset(compressorId, "Vocal Level");
-    const double vocalRatio = parameterValue(service, compressorId, "ratio");
-    const auto glue = loadPreset(compressorId, "Glue");
-    const double glueRatio = parameterValue(service, compressorId, "ratio");
+    const auto bassGrowl = loadPreset(driveId, "Bass Harmonic Growl");
+    const double growlDrive = parameterValue(service, driveId, "drive");
+    const auto warmTube = loadPreset(driveId, "Warm Tube Grit");
+    const double warmDrive = parameterValue(service, driveId, "drive");
+    const auto mixHarm = loadPreset(driveId, "Subtle Mix Harmonic");
+    const double mixDrive = parameterValue(service, driveId, "drive");
 
-    // Tracktion stores the ratio as 1/R, so 0.25 is 4:1 and 0.333 is 3:1.
-    check("Audit32 6.2 Drum Punch is 4:1 (ratio 0.25) and Vocal Level is 3:1 (ratio 0.333)",
-          drumPunch.status == "applied_verified" && vocalLevel.status == "applied_verified"
-              && std::abs(drumRatio - 0.25) < 0.001
-              && std::abs(vocalRatio - 0.333) < 0.001);
+    check("Audit32 6.2 Bass Harmonic Growl drives 52% and Warm Tube Grit drives 34%",
+          bassGrowl.status == "applied_verified" && warmTube.status == "applied_verified"
+              && std::abs(growlDrive - 52.0) < 0.5
+              && std::abs(warmDrive - 34.0) < 0.5);
 
-    check("Audit32 6.2 Glue stays at 2:1 (ratio 0.5) and both punchier presets sit below it",
-          glue.status == "applied_verified" && std::abs(glueRatio - 0.5) < 0.001
-              && drumRatio < glueRatio && vocalRatio < glueRatio);
+    check("Audit32 6.2 Subtle Mix Harmonic stays below both heavier drive presets",
+          mixHarm.status == "applied_verified" && std::abs(mixDrive - 16.0) < 0.5
+              && mixDrive < warmDrive && warmDrive < growlDrive);
 
-    const auto airLift = loadPreset(eqId, "Air Lift");
-    const double airHighGain = parameterValue(service, eqId, "High-pass gain");
-    const double airLowGain = parameterValue(service, eqId, "Low-pass gain");
+    const auto hpf = loadPreset(filterId, "Vocal HPF 100 Hz");
+    const double hpfCut = parameterValue(service, filterId, "cutoffHz");
+    const double hpfMode = parameterValue(service, filterId, "mode");
 
-    const auto warmLow = loadPreset(eqId, "Warm Low");
-    const double warmHighGain = parameterValue(service, eqId, "High-pass gain");
-    const double warmLowGain = parameterValue(service, eqId, "Low-pass gain");
-    const double warmMidGain1 = parameterValue(service, eqId, "Mid gain 1");
-    const double warmMidGain2 = parameterValue(service, eqId, "Mid gain 2");
+    const auto lpf = loadPreset(filterId, "Club Low-Pass 650 Hz");
+    const double lpfCut = parameterValue(service, filterId, "cutoffHz");
+    const double lpfMode = parameterValue(service, filterId, "mode");
+    const double lpfRes = parameterValue(service, filterId, "resonance");
 
-    check("Audit32 6.2 Air Lift raises the high band to 3 dB and leaves the other bands flat",
-          airLift.status == "applied_verified" && std::abs(airHighGain - 3.0) < 0.01
-              && std::abs(airLowGain) < 0.01);
+    check("Audit32 6.2 Vocal HPF 100 Hz sets high-pass mode at 100 Hz",
+          hpf.status == "applied_verified" && std::abs(hpfCut - 100.0) < 1.0
+              && std::abs(hpfMode - 1.0) < 0.1);
 
-    check("Audit32 6.2 Warm Low after Air Lift clears the high band back to 0 dB",
-          warmLow.status == "applied_verified" && std::abs(warmHighGain) < 0.01);
+    check("Audit32 6.2 Club Low-Pass 650 Hz switches back to low-pass at 650 Hz",
+          lpf.status == "applied_verified" && std::abs(lpfMode - 0.0) < 0.1
+              && std::abs(lpfCut - 650.0) < 1.0 && std::abs(lpfRes - 32.0) < 1.0);
 
-    check("Audit32 6.2 Warm Low keeps its own low band at 3 dB and the mids at 0 dB",
-          std::abs(warmLowGain - 3.0) < 0.01
-              && std::abs(warmMidGain1) < 0.01
-              && std::abs(warmMidGain2) < 0.01);
+    // Every StudioFilter preset must set all 6 filter controls so switching presets leaves no stale field.
+    const auto& filterPresets = BuiltInPluginPresets::getPresets(StudioFilterPlugin::xmlTypeName);
+    bool everyFilterPresetComplete = ! filterPresets.empty();
 
-    // The table itself: no EQ preset may leave a band unset, or switching presets keeps the old gain.
-    const auto& eqPresets = BuiltInPluginPresets::getPresets(te::EqualiserPlugin::xmlTypeName);
-    bool everyEqPresetSetsFourGains = ! eqPresets.empty();
-
-    for (const auto& preset : eqPresets)
+    for (const auto& preset : filterPresets)
     {
         std::set<juce::String> ids;
         for (const auto& value : preset.values)
             ids.insert(value.paramID);
 
-        everyEqPresetSetsFourGains = everyEqPresetSetsFourGains
-                                     && ids.count("Low-pass gain") == 1
-                                     && ids.count("Mid gain 1") == 1
-                                     && ids.count("Mid gain 2") == 1
-                                     && ids.count("High-pass gain") == 1;
+        everyFilterPresetComplete = everyFilterPresetComplete
+                                    && ids.count("mode") == 1
+                                    && ids.count("slope") == 1
+                                    && ids.count("cutoffHz") == 1
+                                    && ids.count("resonance") == 1
+                                    && ids.count("drive") == 1
+                                    && ids.count("mix") == 1;
     }
 
-    check("Audit32 6.2 every EQ preset sets all four band gains", everyEqPresetSetsFourGains);
+    check("Audit32 6.2 every StudioFilter preset sets all six parameters", everyFilterPresetComplete);
+
+    // Direct-API Channel EQ + Channel Dynamics presets apply cleanly without parameter omissions.
+    auto& edit = service.getSession().getEdit();
+    auto eqPtr = edit.getPluginCache().createNewPlugin(ChannelEqPlugin::xmlTypeName, {});
+    auto dynPtr = edit.getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+    auto* eq = dynamic_cast<ChannelEqPlugin*>(eqPtr.get());
+    auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(dynPtr.get());
+    const bool directPresetsOk = eq != nullptr && dyn != nullptr
+                                 && BuiltInPluginPresets::applyPreset(*eq, "Vocal Presence", false)
+                                 && std::abs(eq->getBand(4).gainDb - 2.8f) < 0.05f
+                                 && BuiltInPluginPresets::applyPreset(*eq, "Flat Reset", false)
+                                 && std::abs(eq->getBand(4).gainDb) < 0.05f
+                                 && BuiltInPluginPresets::applyPreset(*dyn, "Snare Snap", false)
+                                 && std::abs(dyn->getRatio() - 4.5f) < 0.05f;
+    check("Audit32 6.2 direct-API Channel EQ and Dynamics presets apply and reset cleanly", directPresetsOk);
 
     deleteTrack(service, trackId);
 }
@@ -707,7 +727,7 @@ void testAudit32BuiltInPresetUndoRedo(AudioSession& session, CommandService& ser
 {
     auto& edit = session.getEdit();
     const auto trackId = createTrack(service, uniqueName("Audit32 Preset Undo"));
-    const auto pluginId = insertBuiltIn(service, trackId, te::ReverbPlugin::xmlTypeName);
+    const auto pluginId = insertBuiltIn(service, trackId, StudioReverbPlugin::xmlTypeName);
     auto plugin = te::findPluginForID(edit, te::EditItemID::fromString(pluginId));
 
     using Snapshot = std::vector<std::pair<juce::String, float>>;
@@ -740,7 +760,7 @@ void testAudit32BuiltInPresetUndoRedo(AudioSession& session, CommandService& ser
 
         auto loadArgs = makeObject();
         setProp(loadArgs, "pluginId", pluginId);
-        setProp(loadArgs, "presetId", "builtin:Large Hall");
+        setProp(loadArgs, "presetId", "builtin:Long Cathedral");
         loadResult = service.execute("plugin.loadPreset", loadArgs);
         loaded = snapshot(*plugin);
         changed = ! same(before, loaded);

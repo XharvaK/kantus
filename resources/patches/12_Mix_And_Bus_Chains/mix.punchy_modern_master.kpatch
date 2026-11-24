@@ -1,44 +1,49 @@
 {
-  "id": "mix.punchy_modern_master",
-  "name": "Punchy Modern Master (-9 LUFS)",
-  "category": "Mix and Bus Chains",
-  "subcategory": "Master",
-  "trackType": "master",
-  "tags": [
-    "master",
-    "loud",
-    "modern",
-    "punchy",
-    "lufs9"
-  ],
-  "midiFx": [],
-  "audioFx": [
-    {
-      "xmlType": "compressor",
-      "preset": "Drum Punch",
-      "params": {
-        "thresholdDb": -14,
-        "ratio": 0.3,
-        "attack": 8,
-        "release": 80
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 60,
-        "Low-pass gain": 1,
-        "Mid freq 1": 300,
-        "Mid gain 1": -1.5,
-        "Mid freq 2": 4000,
-        "Mid gain 2": 1.5,
-        "High-pass freq": 12000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "airwindows_purestconsolebuss"
-    }
-  ],
-  "sends": []
+    "id":  "mix.punchy_modern_master",
+    "name":  "Punchy Modern Master (-9 LUFS)",
+    "category":  "Mix and Bus Chains",
+    "subcategory":  "Master",
+    "trackType":  "master",
+    "tags":  [
+                 "master",
+                 "loud",
+                 "modern",
+                 "punchy",
+                 "lufs9"
+             ],
+    "midiFx":  [
+
+               ],
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Snare Snap",
+                        "params":  {
+                                       "thresholdDb":  -14,
+                                       "ratio":  3.33,
+                                       "attackMs":  8,
+                                       "releaseMs":  80
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  60,
+                                       "lowShelfGain":  1,
+                                       "mid1Freq":  300,
+                                       "mid1Gain":  -1.5,
+                                       "mid2Freq":  4000,
+                                       "mid2Gain":  1.5,
+                                       "highShelfFreq":  12000,
+                                       "highShelfGain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Console Channel"
+                    }
+                ],
+    "sends":  [
+
+              ]
 }

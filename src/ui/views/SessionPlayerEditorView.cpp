@@ -1,10 +1,14 @@
 #include "ui/views/SessionPlayerEditorView.h"
 
+#include "engine/DrumGrooveEngine.h"
+#include "engine/DrummerGenerator.h"
+#include "engine/SessionPlayerPatch.h"
 #include "ui/NoteNames.h"
 #include "ui/TextFit.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace kantus {
@@ -20,7 +24,6 @@ juce::var makeObject()
     return juce::var(new juce::DynamicObject());
 }
 
-/** One key object for setParams. Knob pushes carry the keep flag; a style change does not. */
 juce::var makeParams(const juce::String& key, const juce::var& value, bool keepSettings)
 {
     auto object = makeObject();
@@ -38,13 +41,37 @@ juce::var propertyOf(const juce::var& object, const juce::String& name)
     return {};
 }
 
-/** Text values compare as text; numbers compare by value, so 3 and 3.0 match. */
 bool sameValue(const juce::var& a, const juce::var& b)
 {
     if (a.isString() || b.isString())
         return a.toString() == b.toString();
     return std::abs(static_cast<double>(a) - static_cast<double>(b)) < 1e-9;
 }
+
+void stylePillButton(juce::TextButton& btn, const NormaLookAndFeel& laf, bool active)
+{
+    const auto& t = laf.theme();
+    btn.setToggleState(active, juce::dontSendNotification);
+    btn.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+    btn.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+    btn.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+    btn.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+}
+
+struct KitPadGroup {
+    const char* label = "";
+    juce::uint32 mask = 0u;
+};
+
+constexpr std::array<KitPadGroup, 7> kKitPads {{
+    { "Kick",    (1u << 0) },
+    { "Snare",   (1u << 1) | (1u << 2) | (1u << 3) | (1u << 18) },
+    { "Hi-Hat",  (1u << 4) | (1u << 5) | (1u << 6) },
+    { "Ride",    (1u << 10) | (1u << 11) },
+    { "Toms",    (1u << 7) | (1u << 8) | (1u << 9) },
+    { "Cymbals", (1u << 12) | (1u << 13) },
+    { "Perc",    (1u << 14) | (1u << 15) | (1u << 16) | (1u << 17) | (1u << 19) }
+}};
 
 } // namespace
 
@@ -56,19 +83,24 @@ struct SessionPlayerEditorView::StyleInfo {
     juce::StringArray families;
 };
 
+struct SessionPlayerEditorView::PresetInfo {
+    juce::String id;
+    juce::String name;
+};
+
 struct SessionPlayerEditorView::Control {
     juce::String key;
     Kind kind = Kind::slider;
     juce::String label;
-    bool noteNames = false;   // integer values shown as note names
-    bool bottom = false;      // lives in the band under the two columns
+    bool noteNames = false;
+    bool bottom = false;
 
     juce::Label nameLabel;
     juce::Label valueLabel;
     std::unique_ptr<juce::Slider> slider;
     std::unique_ptr<juce::ToggleButton> toggle;
     std::unique_ptr<juce::ComboBox> combo;
-    std::vector<juce::var> comboValues;   // combo item n holds comboValues[n - 1]
+    std::vector<juce::var> comboValues;
 
     bool hasNameLabel() const noexcept { return kind != Kind::toggle; }
     bool hasValueLabel() const noexcept { return kind == Kind::slider || kind == Kind::integer; }
@@ -77,8 +109,7 @@ struct SessionPlayerEditorView::Control {
     {
         if (kind == Kind::integer) {
             const int note = juce::roundToInt(value);
-            return noteNames ? note_names::forMidiNote(note)
-                             : juce::String(note);
+            return noteNames ? note_names::forMidiNote(note) : juce::String(note);
         }
         return juce::String(value, 2);
     }
@@ -91,7 +122,7 @@ struct SessionPlayerEditorView::Control {
 };
 
 //==============================================================================
-/** The complexity and intensity pad: x is complexity (left to right), y is intensity (bottom to top). */
+/** Interactive Complexity x Intensity XY pad with clean corner labels that never hit gridlines. */
 class SessionPlayerEditorView::PadComponent final : public juce::Component {
 public:
     PadComponent(NormaLookAndFeel& lookAndFeel, std::function<void(double, double)> onCommitCallback)
@@ -108,7 +139,6 @@ public:
         repaint();
     }
 
-    /** Test hooks: the visible axis labels must never overlap at any pad size. */
     bool axisLabelsClear() const
     {
         const auto labels = axisLabels();
@@ -127,6 +157,7 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto& t = laf.theme();
+        const auto& d = laf.daw();
         const bool live = isEnabled();
         const auto bounds = getLocalBounds().toFloat();
 
@@ -137,7 +168,7 @@ public:
                                norma::core::radius::sm, norma::core::border::width);
 
         const auto plot = plotArea();
-        g.setColour(NormaLookAndFeel::colour(t.line_divider).withAlpha(0.5f));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider).withAlpha(0.45f));
         for (int i = 1; i < 4; ++i) {
             const float fraction = static_cast<float>(i) * 0.25f;
             const float x = plot.getX() + fraction * plot.getWidth();
@@ -153,9 +184,13 @@ public:
 
         const float puckX = plot.getX() + static_cast<float>(complexity) * plot.getWidth();
         const float puckY = plot.getBottom() - static_cast<float>(intensity) * plot.getHeight();
-        const float radius = 7.0f;
+        const float radius = 6.5f;
+        g.setColour(NormaLookAndFeel::colour(d.fxPill).withAlpha(0.32f));
+        g.fillEllipse(puckX - radius * 1.7f, puckY - radius * 1.7f, radius * 3.4f, radius * 3.4f);
         g.setColour(NormaLookAndFeel::colour(live ? t.accent_fill : t.text_disabled));
         g.fillEllipse(puckX - radius, puckY - radius, radius * 2.0f, radius * 2.0f);
+        g.setColour(NormaLookAndFeel::colour(t.solid_onFill));
+        g.drawEllipse(puckX - radius, puckY - radius, radius * 2.0f, radius * 2.0f, norma::core::border::width);
 
         if (hasKeyboardFocus(false)) {
             g.setColour(NormaLookAndFeel::colour(t.line_ring));
@@ -212,8 +247,6 @@ private:
         juce::Rectangle<float> bounds;
     };
 
-    /** Axis labels with measured widths, so nothing overlaps on a narrow pad. A narrow pad keeps
-        only "Loud" and "Complex" (the labels that name the two axes) and stacks the readouts. */
     std::vector<AxisLabel> axisLabels() const
     {
         std::vector<AxisLabel> labels;
@@ -223,16 +256,16 @@ private:
             return labels;
 
         const auto font = laf.makeFont(norma::core::text::meta);
-        const float edge = norma::core::space::s2;
-        const float gap = norma::core::space::s4;
+        const float edge = norma::core::space::s4;
+        const float gap = norma::core::space::s2;
         const float lineHeight = norma::core::text::meta.lineHeight;
 
         const juce::String loud("Loud");
         const juce::String soft("Soft");
         const juce::String simple("Simple");
         const juce::String complex("Complex");
-        const juce::String complexityText("Complexity " + juce::String(complexity, 2));
-        const juce::String intensityText("Intensity " + juce::String(intensity, 2));
+        const juce::String complexityText("Cx " + juce::String(complexity, 2));
+        const juce::String intensityText("In " + juce::String(intensity, 2));
 
         const float loudWidth = text_fit::widthOf(font, loud) + 1.0f;
         const float softWidth = text_fit::widthOf(font, soft) + 1.0f;
@@ -252,18 +285,23 @@ private:
 
         if (plot.getWidth() >= readoutsWidth + edge * 2.0f) {
             const float x = plot.getRight() - edge - readoutsWidth;
-            const float y = compact ? plot.getY() + edge + lineHeight + edge : plot.getY() + edge;
+            const float y = compact ? plot.getY() + edge + lineHeight + gap : plot.getY() + edge;
             addLabel(complexityText, x, y, readoutsWidth);
-            addLabel(intensityText, x, y + lineHeight, readoutsWidth);
+            if (!compact || plot.getHeight() >= lineHeight * 4.0f)
+                addLabel(intensityText, x, y + lineHeight, readoutsWidth);
         }
 
-        if (! compact)
-            addLabel(soft, plot.getX() + edge, plot.getY() + plot.getHeight() * 0.75f - lineHeight * 0.5f,
-                     softWidth);
-
-        if (plot.getHeight() >= lineHeight * 2.0f + edge * 2.0f) {
-            if (! compact)
-                addLabel(simple, plot.getX() + edge, plot.getBottom() - edge - lineHeight, simpleWidth);
+        // Keep "Soft" tucked safely in bottom-left just above "Simple", never crossing the 75% gridline.
+        if (!compact && plot.getHeight() >= lineHeight * 4.0f + edge * 2.0f) {
+            const float simpleY = plot.getBottom() - edge - lineHeight;
+            const float softY = simpleY - lineHeight - gap;
+            const float cxRight = plot.getX() + edge + juce::jmax(simpleWidth, softWidth);
+            if (cxRight + gap <= plot.getRight() - edge - complexWidth) {
+                addLabel(soft, plot.getX() + edge, softY, softWidth);
+                addLabel(simple, plot.getX() + edge, simpleY, simpleWidth);
+                addLabel(complex, plot.getRight() - edge - complexWidth, simpleY, complexWidth);
+            }
+        } else if (plot.getHeight() >= lineHeight * 2.0f + edge * 2.0f) {
             addLabel(complex, plot.getRight() - edge - complexWidth, plot.getBottom() - edge - lineHeight,
                      complexWidth);
         }
@@ -273,14 +311,14 @@ private:
 
     juce::Rectangle<float> plotArea() const
     {
-        return getLocalBounds().toFloat().reduced(norma::core::space::s12);
+        return getLocalBounds().toFloat().reduced(norma::core::space::s8);
     }
 
     void setFromPosition(juce::Point<float> position)
     {
         const auto plot = plotArea();
-        complexity = juce::jlimit(0.0, 1.0, static_cast<double>((position.x - plot.getX()) / plot.getWidth()));
-        intensity = juce::jlimit(0.0, 1.0, static_cast<double>((plot.getBottom() - position.y) / plot.getHeight()));
+        complexity = juce::jlimit(0.0, 1.0, static_cast<double>((position.x - plot.getX()) / std::max(1.0f, plot.getWidth())));
+        intensity = juce::jlimit(0.0, 1.0, static_cast<double>((plot.getBottom() - position.y) / std::max(1.0f, plot.getHeight())));
         repaint();
     }
 
@@ -291,7 +329,7 @@ private:
 };
 
 //==============================================================================
-/** The first two bars of the region as a small piano roll. */
+/** Compact piano-roll preview of generated events inside the region. */
 class SessionPlayerEditorView::PreviewComponent final : public juce::Component {
 public:
     PreviewComponent(std::function<te::MidiClip*()> resolver, NormaLookAndFeel& lookAndFeel)
@@ -312,13 +350,8 @@ public:
                                norma::core::radius::sm, norma::core::border::width);
 
         auto* clip = resolveClipToShow != nullptr ? resolveClipToShow() : nullptr;
-
-        if (clip == nullptr) {
-            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-            g.setFont(laf.makeFont(norma::core::text::meta));
-            g.drawText("No region", getLocalBounds(), juce::Justification::centred, true);
+        if (clip == nullptr)
             return;
-        }
 
         const double startBeat = clip->edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
         const auto& signature = clip->edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)));
@@ -340,33 +373,29 @@ public:
             auto* note = sequence.getNote(i);
             if (note == nullptr)
                 continue;
-
             const double beat = note->getStartBeat().inBeats();
             if (beat < 0.0 || beat >= spanBeats)
                 continue;
-
-            shown.push_back({ beat, note->getLengthBeats().inBeats(), note->getNoteNumber(), note->getVelocity() });
-            low = juce::jmin(low, note->getNoteNumber());
-            high = juce::jmax(high, note->getNoteNumber());
+            const int pitch = note->getNoteNumber();
+            low = std::min(low, pitch);
+            high = std::max(high, pitch);
+            shown.push_back({ beat, std::max(0.08, note->getLengthBeats().inBeats()), pitch, note->getVelocity() });
         }
 
         if (shown.empty())
             return;
 
-        const auto inner = getLocalBounds().reduced(px(norma::core::space::s8)).toFloat();
-        const int rows = juce::jmax(1, high - low + 3);   // one semitone of margin above and below
-        const float rowHeight = inner.getHeight() / static_cast<float>(rows);
-        const int top = high + 1;
+        const auto plot = bounds.reduced(norma::core::space::s6);
+        const int pitchSpan = std::max(1, high - low);
+        const auto noteCol = NormaLookAndFeel::colour(t.accent_fill);
 
-        for (const auto& note : shown) {
-            const float x = inner.getX() + static_cast<float>(note.beat / spanBeats) * inner.getWidth();
-            const float width = juce::jmax(2.0f, static_cast<float>(note.length / spanBeats) * inner.getWidth() - 1.0f);
-            const float y = inner.getY() + static_cast<float>(top - note.pitch) * rowHeight;
-            const float height = juce::jmax(2.0f, rowHeight * 0.8f);
-            const float alpha = 0.4f + 0.6f * static_cast<float>(juce::jlimit(0, 127, note.velocity)) / 127.0f;
-
-            g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(alpha));
-            g.fillRoundedRectangle(x, y, width, height, 1.5f);
+        for (const auto& s : shown) {
+            const float nx = plot.getX() + static_cast<float>(s.beat / spanBeats) * plot.getWidth();
+            const float nw = std::max(3.0f, static_cast<float>(s.length / spanBeats) * plot.getWidth());
+            const float nyFrac = 1.0f - static_cast<float>(s.pitch - low) / static_cast<float>(pitchSpan);
+            const float ny = plot.getY() + nyFrac * std::max(4.0f, plot.getHeight() - 4.0f);
+            g.setColour(noteCol.withAlpha(0.35f + 0.65f * (static_cast<float>(s.velocity) / 127.0f)));
+            g.fillRoundedRectangle(nx, ny, nw, 3.5f, 1.5f);
         }
     }
 
@@ -387,14 +416,16 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
       playerType(PlayerController::playerType(clipToUse)),
       editable(PlayerController::isPlayerRegion(clipToUse))
 {
-    // setSize runs resized() at once, so it comes after the child components exist.
+    setLookAndFeel(&laf);
+    setWantsKeyboardFocus(true);
+
     playerDisplayName = propertyOf(PlayerController::describeParams(playerType), "displayName").toString();
     title.setText(playerDisplayName + ": " + clipToUse.getName(), juce::dontSendNotification);
-    title.setFont(laf.makeFont(norma::core::text::title));
+    title.setFont(laf.makeFont(norma::core::text::heading));
     addAndMakeVisible(title);
 
     styleLabel.setText("Style", juce::dontSendNotification);
-    styleLabel.setFont(laf.makeFont(norma::core::text::label));
+    styleLabel.setFont(laf.makeFont(norma::core::text::meta));
     addAndMakeVisible(styleLabel);
 
     const auto styleInfo = PlayerController::describeStyles(playerType);
@@ -409,7 +440,6 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
             if (auto* familyList = families.getArray())
                 for (const auto& family : *familyList)
                     style.families.add(family.toString());
-
             styles.push_back(std::move(style));
             styleBox.addItem(styles.back().name, static_cast<int>(styles.size()));
         }
@@ -417,18 +447,76 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     styleBox.setWantsKeyboardFocus(true);
     styleBox.setTitle("Style");
     styleBox.onChange = [this] {
+        if (updatingTopControls)
+            return;
         const int index = styleBox.getSelectedId() - 1;
         if (juce::isPositiveAndBelow(index, static_cast<int>(styles.size())))
             pushStyle(styles[static_cast<size_t>(index)].id);
     };
     addAndMakeVisible(styleBox);
 
+    presetLabel.setText("Preset", juce::dontSendNotification);
+    presetLabel.setFont(laf.makeFont(norma::core::text::meta));
+    addAndMakeVisible(presetLabel);
+
+    const auto presetVar = PlayerController::describePresets(playerType);
+    if (auto* pList = presetVar.getArray()) {
+        for (const auto& entry : *pList) {
+            PresetInfo pi;
+            pi.id = propertyOf(entry, "id").toString();
+            pi.name = propertyOf(entry, "name").toString();
+            presets.push_back(pi);
+            presetBox.addItem(pi.name, static_cast<int>(presets.size()));
+        }
+    }
+    presetBox.setTextWhenNothingSelected("Presets...");
+    presetBox.setWantsKeyboardFocus(true);
+    presetBox.onChange = [this] {
+        if (updatingTopControls)
+            return;
+        const int index = presetBox.getSelectedId() - 1;
+        auto* clip = resolveClip();
+        if (clip != nullptr && juce::isPositiveAndBelow(index, static_cast<int>(presets.size()))) {
+            PlayerController::applyPreset(*clip, presets[static_cast<size_t>(index)].id, nullptr);
+            refreshFromClip();
+            if (onChanged)
+                onChanged();
+        }
+    };
+    addAndMakeVisible(presetBox);
+
+    static constexpr const char* kTabNames[2] { "Main", "Details" };
+    for (std::size_t i = 0; i < tabButtons.size(); ++i) {
+        auto& btn = tabButtons[i];
+        btn.setButtonText(kTabNames[i]);
+        btn.setWantsKeyboardFocus(true);
+        btn.setConnectedEdges((i > 0 ? juce::Button::ConnectedOnLeft : 0)
+                              | (i + 1 < tabButtons.size() ? juce::Button::ConnectedOnRight : 0));
+        btn.onClick = [this, i] { setActiveTab(static_cast<int>(i)); };
+        addAndMakeVisible(btn);
+    }
+
+    topFollowLabel.setText("Follow", juce::dontSendNotification);
+    topFollowLabel.setFont(laf.makeFont(norma::core::text::meta));
+    addAndMakeVisible(topFollowLabel);
+
+    topFollowBox.setWantsKeyboardFocus(true);
+    topFollowBox.setTooltip("Lock rhythm and kick accents to any track in your Edit");
+    topFollowBox.onChange = [this] {
+        if (updatingTopControls)
+            return;
+        const int idx = topFollowBox.getSelectedId() - 1;
+        if (juce::isPositiveAndBelow(idx, static_cast<int>(topFollowValues.size())))
+            applyParams(makeParams("followTrackId", juce::var(topFollowValues[static_cast<std::size_t>(idx)]), true));
+    };
+    addAndMakeVisible(topFollowBox);
+
     description.setFont(laf.makeFont(norma::core::text::meta));
     addAndMakeVisible(description);
 
     if (playerType == "drummer") {
         drummerLabel.setText("Drummer", juce::dontSendNotification);
-        drummerLabel.setFont(laf.makeFont(norma::core::text::label));
+        drummerLabel.setFont(laf.makeFont(norma::core::text::meta));
         addAndMakeVisible(drummerLabel);
 
         drummerBox.setWantsKeyboardFocus(true);
@@ -453,6 +541,8 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         }
 
         drummerBox.onChange = [this] {
+            if (updatingTopControls)
+                return;
             const int index = drummerBox.getSelectedId() - 1;
             if (juce::isPositiveAndBelow(index, static_cast<int>(drummerValues.size())))
                 applyParams(makeParams("drummer", juce::var(drummerValues[static_cast<size_t>(index)]), true));
@@ -461,7 +551,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     }
 
     //==========================================================================
-    // Per type controls, in the order they show in the two columns.
+    // Full per-type controls (rendered cleanly on Details tab, also backs tests)
     if (playerType == "drummer") {
         addControl(Kind::slider, "ghostAmount", "Ghost Notes", 0.0, 1.0, false);
         addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
@@ -470,6 +560,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
         addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
         addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
     } else if (playerType == "bass") {
         addControl(Kind::slider, "melody", "Melody", 0.0, 1.0, false);
         addControl(Kind::slider, "octaves", "Octaves", 0.0, 1.0, false);
@@ -485,6 +576,9 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
         addControl(Kind::integer, "lowestNote", "Lowest Note", 23.0, 36.0, false).noteNames = true;
         addControl(Kind::integer, "highestNote", "Highest Note", 43.0, 64.0, false).noteNames = true;
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+        addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
+        addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
     } else {
         addControl(Kind::slider, "extensions", "Extensions", 0.0, 1.0, false);
         addControl(Kind::slider, "strum", "Strum", -1.0, 1.0, false);
@@ -519,28 +613,11 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addChoice(sustainPedal, "Auto", juce::var(-1));
         addChoice(sustainPedal, "Off", juce::var(0));
         addChoice(sustainPedal, "On", juce::var(1));
-    }
 
-    // Bottom band for bass and keys: the follow track, Follow Chords and Swing Lock.
-    if (playerType != "drummer") {
         addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
         addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
         addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
     }
-
-    newSeed.setWantsKeyboardFocus(true);
-    newSeed.setTitle("New Seed");
-    newSeed.onClick = [this] { pushSeed(); };
-    addAndMakeVisible(newSeed);
-
-    convert.setWantsKeyboardFocus(true);
-    convert.setTitle("Convert to MIDI");
-    convert.onClick = [this] { convertNow(); };
-    addAndMakeVisible(convert);
-
-    hint.setText("Changes regenerate this region and the players that follow it.", juce::dontSendNotification);
-    hint.setFont(laf.makeFont(norma::core::text::meta));
-    addAndMakeVisible(hint);
 
     pad = std::make_unique<PadComponent>(laf, [this](double x, double y) { pushXY(x, y); });
     addAndMakeVisible(*pad);
@@ -548,12 +625,210 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     preview = std::make_unique<PreviewComponent>([this] { return resolveClip(); }, laf);
     addAndMakeVisible(*preview);
 
+    newSeed.setWantsKeyboardFocus(true);
+    newSeed.onClick = [this] { pushSeed(); };
+    addAndMakeVisible(newSeed);
+
+    convert.setWantsKeyboardFocus(true);
+    convert.onClick = [this] { convertNow(); };
+    addAndMakeVisible(convert);
+
+    buildMainControls();
+
+    setSize(px(norma::core::space::s48 * 20.0f), px(norma::core::space::s48 * 6.5f));
+    setActiveTab(0);
     applyThemeColours();
     refreshFromClip();
-    setSize(px(norma::core::space::s48 * 20.0f), px(norma::core::space::s48 * 10.0f)); // about 130 px of slider travel per row
 }
 
-SessionPlayerEditorView::~SessionPlayerEditorView() = default;
+SessionPlayerEditorView::~SessionPlayerEditorView()
+{
+    setLookAndFeel(nullptr);
+}
+
+void SessionPlayerEditorView::setOnEditChords(std::function<void()> callback)
+{
+    onEditChords = std::move(callback);
+    editChordsBtn.setEnabled(onEditChords != nullptr && playerType != "drummer");
+}
+
+void SessionPlayerEditorView::buildMainControls()
+{
+    if (playerType == "drummer") {
+        for (std::size_t i = 0; i < kitPadButtons.size(); ++i) {
+            auto& btn = kitPadButtons[i];
+            btn.setButtonText(kKitPads[i].label);
+            btn.setWantsKeyboardFocus(true);
+            btn.setTooltip("Toggle " + juce::String(kKitPads[i].label) + " hits in this kit");
+            btn.onClick = [this, i] {
+                const juce::uint32 grp = kKitPads[i].mask;
+                const bool wasOn = (currentPieceMask & grp) != 0u;
+                const juce::uint32 nextMask = wasOn ? (currentPieceMask & ~grp) : (currentPieceMask | grp);
+                currentPieceMask = nextMask;
+                applyParams(makeParams("pieceMask", juce::var(static_cast<juce::int64>(nextMask)), true));
+            };
+            addAndMakeVisible(btn);
+        }
+
+        static constexpr const char* kFeelNames[3] { "Half Time", "1x Normal", "Double Time" };
+        for (std::size_t i = 0; i < feelTimeButtons.size(); ++i) {
+            auto& btn = feelTimeButtons[i];
+            btn.setButtonText(kFeelNames[i]);
+            btn.setWantsKeyboardFocus(true);
+            btn.setConnectedEdges((i > 0 ? juce::Button::ConnectedOnLeft : 0)
+                                  | (i + 1 < feelTimeButtons.size() ? juce::Button::ConnectedOnRight : 0));
+            btn.onClick = [this, i] {
+                auto params = makeParams("halfTime", juce::var(i == 0), true);
+                params.getDynamicObject()->setProperty(juce::Identifier("doubleTime"), i == 2);
+                applyParams(params);
+            };
+            addAndMakeVisible(btn);
+        }
+
+        setupMainKnob(mainKnobs[0], "fills", "Fills", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[1], "ghostAmount", "Ghosts", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[3], "feel", "Feel", -1.0, 1.0, 0.01, false, true);
+    } else if (playerType == "bass") {
+        setupMainKnob(mainKnobs[0], "followStrength", "Lock", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[1], "melody", "Melody", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "octaves", "Octaves", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[3], "phrasing", "Phrasing", 0.0, 1.0, 0.01);
+
+        static constexpr const char* kStrNames[2] { "4-String (E1)", "5-String (B0)" };
+        for (int i = 0; i < 2; ++i) {
+            auto& btn = bassStringButtons[static_cast<std::size_t>(i)];
+            btn.setButtonText(kStrNames[i]);
+            btn.setWantsKeyboardFocus(true);
+            btn.onClick = [this, lo = (i == 0 ? 28 : 23), hi = 55] {
+                auto params = makeParams("lowestNote", juce::var(lo), true);
+                params.getDynamicObject()->setProperty(juce::Identifier("highestNote"), hi);
+                applyParams(params);
+            };
+            addAndMakeVisible(btn);
+        }
+
+        mainToggleA.setButtonText("Slides On");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("slides", juce::var(mainToggleA.getToggleState() ? 0.45 : 0.0), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Follow Chords");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("followChords", juce::var(mainToggleB.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleB);
+
+        editChordsBtn.onClick = [this] {
+            if (onEditChords)
+                onEditChords();
+        };
+        addAndMakeVisible(editChordsBtn);
+    } else {
+        setupMainKnob(mainKnobs[0], "rightVoices", "Voices", 2.0, 5.0, 1.0, true);
+        setupMainKnob(mainKnobs[1], "extensions", "Extensions", 0.0, 1.0, 0.01);
+        setupMainKnob(mainKnobs[2], "strum", "Strum", -1.0, 1.0, 0.01, false, true);
+        setupMainKnob(mainKnobs[3], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
+
+        const std::pair<const char*, const char*> vChoices[] {
+            { "Auto", "auto" }, { "Root", "root" }, { "Root+8va", "rootOctave" },
+            { "Root+5th", "rootFifth" }, { "Shell", "shell" }, { "8ths", "steady8ths" }, { "Off", "off" }
+        };
+        for (int i = 0; i < 7; ++i)
+            keysVoicingBox.addItem(vChoices[i].first, i + 1);
+        keysVoicingBox.onChange = [this] {
+            if (updatingTopControls)
+                return;
+            static constexpr const char* kIds[7] { "auto", "root", "rootOctave", "rootFifth", "shell", "steady8ths", "off" };
+            const int idx = keysVoicingBox.getSelectedId() - 1;
+            if (idx >= 0 && idx < 7)
+                applyParams(makeParams("leftVoicing", juce::var(kIds[idx]), true));
+        };
+        addAndMakeVisible(keysVoicingBox);
+
+        mainToggleA.setButtonText("Follow Chords");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("followChords", juce::var(mainToggleA.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Sustain Pedal");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("sustainPedal", juce::var(mainToggleB.getToggleState() ? 1 : 0), true));
+        };
+        addAndMakeVisible(mainToggleB);
+
+        editChordsBtn.onClick = [this] {
+            if (onEditChords)
+                onEditChords();
+        };
+        addAndMakeVisible(editChordsBtn);
+    }
+}
+
+void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
+                                            const juce::String& key,
+                                            const juce::String& titleText,
+                                            double minV,
+                                            double maxV,
+                                            double stepV,
+                                            bool integer,
+                                            bool signedVal,
+                                            bool ms)
+{
+    slot.key = key;
+    slot.minVal = minV;
+    slot.maxVal = maxV;
+    slot.step = stepV;
+    slot.isInteger = integer;
+    slot.isSigned = signedVal;
+    slot.isMs = ms;
+
+    slot.titleLabel.setText(titleText, juce::dontSendNotification);
+    slot.titleLabel.setFont(laf.makeFont(norma::core::text::meta));
+    slot.titleLabel.setJustificationType(juce::Justification::centred);
+    addAndMakeVisible(slot.titleLabel);
+
+    slot.valueLabel.setFont(laf.makeFont(norma::core::text::meta, true));
+    slot.valueLabel.setJustificationType(juce::Justification::centred);
+    addAndMakeVisible(slot.valueLabel);
+
+    auto fmt = [integer, signedVal](double v) {
+        if (integer)
+            return juce::String(juce::roundToInt(v));
+        if (signedVal)
+            return (v > 0.005 ? "+" : "") + juce::String(juce::roundToInt(v * 100.0)) + "%";
+        return juce::String(juce::roundToInt(v * 100.0)) + "%";
+    };
+
+    slot.knob = std::make_unique<KantusKnob>(laf);
+    slot.knob->setRange(minV, maxV, stepV);
+    slot.knob->setWantsKeyboardFocus(true);
+    slot.knob->setValueFormatter(fmt);
+    slot.knob->onDragStart = [this] {
+        if (auto* clip = resolveClip())
+            clip->edit.getUndoManager().beginNewTransaction("Adjust Session Player " + playerDisplayName);
+    };
+    slot.knob->onValueChange = [this, &slot, fmt, integer] {
+        if (updatingTopControls || slot.knob == nullptr)
+            return;
+        slot.valueLabel.setText(fmt(slot.knob->getValue()), juce::dontSendNotification);
+        if (!slot.knob->isMouseButtonDown())
+            applyParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
+                                                     : juce::var(slot.knob->getValue()), true));
+    };
+    slot.knob->onDragEnd = [this, &slot, integer] {
+        if (slot.knob != nullptr)
+            applyParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
+                                                     : juce::var(slot.knob->getValue()), true));
+    };
+    addAndMakeVisible(*slot.knob);
+}
 
 //==============================================================================
 SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind, const juce::String& key,
@@ -583,8 +858,6 @@ SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind,
             control->slider->setTitle(label);
             control->slider->onValueChange = [this, raw] {
                 raw->valueLabel.setText(raw->format(raw->slider->getValue()), juce::dontSendNotification);
-
-                // A drag is one push, on release. Keyboard and click changes push here.
                 if (!raw->slider->isMouseButtonDown())
                     pushControl(*raw, raw->sliderValue());
             };
@@ -642,11 +915,11 @@ void SessionPlayerEditorView::rebuildFollowItems(Control& control, const juce::v
 {
     control.combo->clear(juce::dontSendNotification);
     control.comboValues.clear();
-    addChoice(control, "Drummer (Auto)", juce::var("auto"));
+    if (playerType != "drummer")
+        addChoice(control, "Drummer (Auto)", juce::var("auto"));
     addChoice(control, "None", juce::var(""));
 
     auto* clip = resolveClip();
-
     if (clip == nullptr) {
         selectChoice(control, juce::var(""));
         return;
@@ -655,20 +928,9 @@ void SessionPlayerEditorView::rebuildFollowItems(Control& control, const juce::v
     for (auto* track : te::getAudioTracks(clip->edit)) {
         if (track == clip->getTrack())
             continue;
-
-        bool holdsDrummer = false;
-        for (auto* clipOnTrack : track->getClips())
-            if (auto* midi = dynamic_cast<te::MidiClip*>(clipOnTrack))
-                if (PlayerController::isDrummerRegion(*midi)) {
-                    holdsDrummer = true;
-                    break;
-                }
-
-        if (holdsDrummer)
-            addChoice(control, track->getName(), juce::var(track->itemID.toString()));
+        addChoice(control, track->getName(), juce::var(track->itemID.toString()));
     }
 
-    // A track the recipe names that is not in the list is added by its name.
     const auto currentText = current.toString();
     bool listed = currentText.isEmpty();
     for (const auto& value : control.comboValues)
@@ -682,6 +944,47 @@ void SessionPlayerEditorView::rebuildFollowItems(Control& control, const juce::v
     }
 
     selectChoice(control, current);
+}
+
+void SessionPlayerEditorView::rebuildTopFollowItems(const juce::var& current)
+{
+    topFollowBox.clear(juce::dontSendNotification);
+    topFollowValues.clear();
+
+    auto addItem = [&](const juce::String& lbl, const juce::String& id) {
+        topFollowValues.push_back(id);
+        topFollowBox.addItem(lbl, static_cast<int>(topFollowValues.size()));
+    };
+
+    if (playerType != "drummer")
+        addItem("Drummer (Auto)", "auto");
+    addItem("None", "");
+
+    auto* clip = resolveClip();
+    if (clip != nullptr) {
+        for (auto* track : te::getAudioTracks(clip->edit)) {
+            if (track == clip->getTrack())
+                continue;
+            addItem(track->getName(), track->itemID.toString());
+        }
+    }
+
+    const juce::String curStr = current.toString();
+    int selectedIdx = -1;
+    for (int i = 0; i < static_cast<int>(topFollowValues.size()); ++i) {
+        if (topFollowValues[static_cast<std::size_t>(i)] == curStr) {
+            selectedIdx = i;
+            break;
+        }
+    }
+    if (selectedIdx < 0 && curStr.isNotEmpty() && clip != nullptr) {
+        juce::String name = curStr;
+        if (auto* namedTrack = te::findTrackForID(clip->edit, te::EditItemID::fromString(curStr)))
+            name = namedTrack->getName();
+        addItem(name, curStr);
+        selectedIdx = static_cast<int>(topFollowValues.size()) - 1;
+    }
+    topFollowBox.setSelectedId(selectedIdx >= 0 ? selectedIdx + 1 : 1, juce::dontSendNotification);
 }
 
 SessionPlayerEditorView::Control* SessionPlayerEditorView::findControl(const juce::String& key) const
@@ -706,17 +1009,19 @@ bool SessionPlayerEditorView::hasClip() const
 void SessionPlayerEditorView::applyParams(const juce::var& params)
 {
     auto* clip = resolveClip();
-
-    if (!editable || clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+    if (!editable || clip == nullptr || !PlayerController::isPlayerRegion(*clip))
         return;
 
     juce::String error;
     PlayerController::setParams(*clip, params, &error);
+    refreshFromClip();
 
     if (onChanged)
         onChanged();
-    pad->repaint();
-    preview->repaint();
+    if (pad != nullptr)
+        pad->repaint();
+    if (preview != nullptr)
+        preview->repaint();
     repaint();
 }
 
@@ -727,9 +1032,7 @@ void SessionPlayerEditorView::pushControl(const Control& control, const juce::va
 
 void SessionPlayerEditorView::pushStyle(const juce::String& styleId)
 {
-    // A style change omits keepSettingsOnStyleChange, so setParams resets the style keys.
     applyParams(makeParams("style", juce::var(styleId), false));
-    refreshFromClip();
 }
 
 void SessionPlayerEditorView::pushXY(double complexity, double intensity)
@@ -748,238 +1051,561 @@ void SessionPlayerEditorView::pushSeed()
 void SessionPlayerEditorView::convertNow()
 {
     auto* clip = resolveClip();
-
-    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+    if (!editable || clip == nullptr || !PlayerController::isPlayerRegion(*clip))
         return;
 
     PlayerController::convertToMidi(*clip);
     editable = false;
     setControlsEnabled(false);
-    hint.setText("This region is plain MIDI now.", juce::dontSendNotification);
-
     if (onChanged)
         onChanged();
-    repaint();
 }
 
 void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 {
+    styleBox.setEnabled(enabled);
+    presetBox.setEnabled(enabled);
+    topFollowBox.setEnabled(enabled);
+    if (pad != nullptr)
+        pad->setEnabled(enabled);
+    drummerBox.setEnabled(enabled);
+    newSeed.setEnabled(enabled);
+    convert.setEnabled(enabled);
     for (auto& control : controls) {
         if (control->slider != nullptr) control->slider->setEnabled(enabled);
         if (control->toggle != nullptr) control->toggle->setEnabled(enabled);
         if (control->combo != nullptr) control->combo->setEnabled(enabled);
     }
+    for (auto& b : kitPadButtons) b.setEnabled(enabled);
+    for (auto& b : feelTimeButtons) b.setEnabled(enabled);
+    for (auto& b : bassStringButtons) b.setEnabled(enabled);
+    mainToggleA.setEnabled(enabled);
+    mainToggleB.setEnabled(enabled);
+    keysVoicingBox.setEnabled(enabled);
+    editChordsBtn.setEnabled(enabled && onEditChords != nullptr && playerType != "drummer");
+    for (auto& k : mainKnobs)
+        if (k.knob != nullptr)
+            k.knob->setEnabled(enabled);
+}
 
-    styleBox.setEnabled(enabled);
-    drummerBox.setEnabled(enabled);
-    pad->setEnabled(enabled);
-    newSeed.setEnabled(enabled);
-    convert.setEnabled(enabled);
+void SessionPlayerEditorView::setActiveTab(int tabIndex)
+{
+    activeTab = (tabIndex == 1) ? 1 : 0;
+    for (std::size_t i = 0; i < tabButtons.size(); ++i)
+        stylePillButton(tabButtons[i], laf, static_cast<int>(i) == activeTab);
+    updateComponentVisibility();
+    resized();
     repaint();
+}
+
+void SessionPlayerEditorView::setViewTabForTest(int tabIndex)
+{
+    setActiveTab(tabIndex);
+}
+
+void SessionPlayerEditorView::updateComponentVisibility()
+{
+    const bool isMain = (activeTab == 0);
+    const bool isDetails = (activeTab == 1);
+
+    if (pad != nullptr)
+        pad->setVisible(isMain);
+    if (preview != nullptr)
+        preview->setVisible(false);
+    drummerLabel.setVisible(isMain && playerType == "drummer");
+    drummerBox.setVisible(isMain && playerType == "drummer");
+    description.setVisible(false);
+    hint.setVisible(false);
+
+    for (auto& b : kitPadButtons) b.setVisible(isMain && playerType == "drummer");
+    for (auto& b : feelTimeButtons) b.setVisible(isMain && playerType == "drummer");
+    for (auto& b : bassStringButtons) b.setVisible(isMain && playerType == "bass");
+    mainToggleA.setVisible(isMain && playerType != "drummer");
+    mainToggleB.setVisible(isMain && playerType != "drummer");
+    keysVoicingBox.setVisible(isMain && playerType == "keys");
+    editChordsBtn.setVisible(isMain && playerType != "drummer");
+
+    for (auto& k : mainKnobs) {
+        k.titleLabel.setVisible(isMain && k.knob != nullptr);
+        k.valueLabel.setVisible(isMain && k.knob != nullptr);
+        if (k.knob != nullptr)
+            k.knob->setVisible(isMain);
+    }
+
+    for (auto& control : controls) {
+        control->nameLabel.setVisible(isDetails && control->hasNameLabel());
+        control->valueLabel.setVisible(isDetails && control->hasValueLabel());
+        if (control->slider != nullptr) control->slider->setVisible(isDetails);
+        if (control->toggle != nullptr) control->toggle->setVisible(isDetails);
+        if (control->combo != nullptr) control->combo->setVisible(isDetails);
+    }
 }
 
 void SessionPlayerEditorView::refreshFromClip()
 {
     auto* clip = resolveClip();
+    editable = clip != nullptr && PlayerController::isPlayerRegion(*clip);
+    setControlsEnabled(editable);
 
-    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-    {
-        if (clip == nullptr) {
-            title.setText(playerDisplayName + ": no region", juce::dontSendNotification);
-            setControlsEnabled(false);
-            hint.setText("This region is no longer in the project.", juce::dontSendNotification);
-            preview->repaint();
-            repaint();
-        }
-
+    if (clip == nullptr || !PlayerController::isPlayerRegion(*clip)) {
+        title.setText(playerDisplayName + " (region missing)", juce::dontSendNotification);
+        repaint();
         return;
     }
 
+    updatingTopControls = true;
     const auto recipe = PlayerController::getRecipe(*clip);
-    const auto style = propertyOf(recipe, "style").toString();
+    title.setText(playerDisplayName + ": " + clip->getName(), juce::dontSendNotification);
 
+    const auto styleId = propertyOf(recipe, "style").toString();
     int styleIndex = -1;
-    for (size_t i = 0; i < styles.size(); ++i)
-        if (styles[i].id == style)
-            styleIndex = static_cast<int>(i);
-
+    for (int i = 0; i < static_cast<int>(styles.size()); ++i)
+        if (styles[static_cast<size_t>(i)].id == styleId) {
+            styleIndex = i;
+            break;
+        }
     styleBox.setSelectedId(styleIndex >= 0 ? styleIndex + 1 : 0, juce::dontSendNotification);
 
-    if (styleIndex >= 0) {
-        const auto& info = styles[static_cast<size_t>(styleIndex)];
-        if (playerType == "drummer")
-            description.setText(info.families.isEmpty()
-                                    ? juce::String("Rules engine")
-                                    : "Plays real drummers: " + info.families.joinIntoString(", "),
-                                juce::dontSendNotification);
-        else
-            description.setText(info.description, juce::dontSendNotification);
-    } else {
-        description.setText({}, juce::dontSendNotification);
-    }
+    const auto presetId = propertyOf(recipe, "presetId").toString();
+    int pIdx = -1;
+    for (int i = 0; i < static_cast<int>(presets.size()); ++i)
+        if (presets[static_cast<std::size_t>(i)].id == presetId) {
+            pIdx = i;
+            break;
+        }
+    presetBox.setSelectedId(pIdx >= 0 ? pIdx + 1 : 0, juce::dontSendNotification);
+
+    rebuildTopFollowItems(propertyOf(recipe, "followTrackId"));
 
     if (playerType == "drummer") {
-        const int number = static_cast<int>(propertyOf(recipe, "drummer"));
-        int item = 1;
-        for (size_t i = 0; i < drummerValues.size(); ++i)
-            if (drummerValues[i] == number) {
-                item = static_cast<int>(i) + 1;
+        const int persona = static_cast<int>(propertyOf(recipe, "drummer"));
+        int chosen = 1;
+        for (int i = 0; i < static_cast<int>(drummerValues.size()); ++i)
+            if (drummerValues[static_cast<size_t>(i)] == persona) {
+                chosen = i + 1;
                 break;
             }
-        drummerBox.setSelectedId(item, juce::dontSendNotification);
+        drummerBox.setSelectedId(chosen, juce::dontSendNotification);
     }
+
+    const double complexity = static_cast<double>(propertyOf(recipe, "complexity"));
+    const double intensity = static_cast<double>(propertyOf(recipe, "intensity"));
+    if (pad != nullptr)
+        pad->setValues(complexity, intensity);
 
     for (auto& control : controls) {
         const auto value = propertyOf(recipe, control->key);
-
+        if (control->key == "followTrackId") {
+            rebuildFollowItems(*control, value);
+            continue;
+        }
         switch (control->kind) {
             case Kind::slider:
             case Kind::integer:
                 control->slider->setValue(static_cast<double>(value), juce::dontSendNotification);
                 control->valueLabel.setText(control->format(control->slider->getValue()), juce::dontSendNotification);
                 break;
-
             case Kind::toggle:
                 control->toggle->setToggleState(static_cast<bool>(value), juce::dontSendNotification);
                 break;
-
             case Kind::combo:
-                if (control->key == "followTrackId")
-                    rebuildFollowItems(*control, value);
-                else
-                    selectChoice(*control, value);
+                selectChoice(*control, value);
                 break;
         }
     }
 
-    pad->setValues(static_cast<double>(propertyOf(recipe, "complexity")),
-                   static_cast<double>(propertyOf(recipe, "intensity")));
-    preview->repaint();
+    syncMainControls(recipe);
+
+    // Chord progression strip summary for Bass and Keys
+    if (playerType != "drummer") {
+        const auto context = PlayerController::contextFor(*clip);
+        juce::StringArray symbols;
+        for (const auto& c : context.chords)
+            if (c.symbol.isNotEmpty() && symbols.size() < 8)
+                symbols.add(c.symbol);
+        currentChordSummary = symbols.isEmpty() ? "Chords: C (Global)" : ("Chords: " + symbols.joinIntoString("  |  "));
+    }
+
+    updatingTopControls = false;
     repaint();
 }
 
-//==============================================================================
-void SessionPlayerEditorView::paint(juce::Graphics& g)
+void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
 {
-    g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+    for (auto& slot : mainKnobs) {
+        if (slot.knob == nullptr)
+            continue;
+        const auto val = propertyOf(recipe, slot.key);
+        if (!val.isVoid()) {
+            const double num = static_cast<double>(val);
+            if (!slot.knob->isMouseButtonDown())
+                slot.knob->setValue(num, juce::dontSendNotification);
+            if (slot.isInteger)
+                slot.valueLabel.setText(juce::String(juce::roundToInt(num)), juce::dontSendNotification);
+            else if (slot.isSigned)
+                slot.valueLabel.setText((num > 0.005 ? "+" : "") + juce::String(juce::roundToInt(num * 100.0)) + "%", juce::dontSendNotification);
+            else
+                slot.valueLabel.setText(juce::String(juce::roundToInt(num * 100.0)) + "%", juce::dontSendNotification);
+        }
+    }
+
+    if (playerType == "drummer") {
+        const auto pm = propertyOf(recipe, "pieceMask");
+        currentPieceMask = pm.isVoid() ? 0xffffffffu : static_cast<juce::uint32>(static_cast<juce::int64>(pm));
+        for (std::size_t i = 0; i < kitPadButtons.size(); ++i)
+            stylePillButton(kitPadButtons[i], laf, (currentPieceMask & kKitPads[i].mask) != 0u);
+
+        const bool half = static_cast<bool>(propertyOf(recipe, "halfTime"));
+        const bool dbl = static_cast<bool>(propertyOf(recipe, "doubleTime"));
+        stylePillButton(feelTimeButtons[0], laf, half && !dbl);
+        stylePillButton(feelTimeButtons[1], laf, !half && !dbl);
+        stylePillButton(feelTimeButtons[2], laf, dbl);
+    } else if (playerType == "bass") {
+        currentBassLo = static_cast<int>(propertyOf(recipe, "lowestNote"));
+        currentBassHi = static_cast<int>(propertyOf(recipe, "highestNote"));
+        stylePillButton(bassStringButtons[0], laf, currentBassLo >= 28);
+        stylePillButton(bassStringButtons[1], laf, currentBassLo <= 25);
+
+        const bool slidesOn = static_cast<double>(propertyOf(recipe, "slides")) > 0.05;
+        const bool folChords = static_cast<bool>(propertyOf(recipe, "followChords"));
+        stylePillButton(mainToggleA, laf, slidesOn);
+        stylePillButton(mainToggleB, laf, folChords);
+    } else {
+        currentLeftPos = static_cast<int>(propertyOf(recipe, "leftPosition"));
+        currentRightPos = static_cast<int>(propertyOf(recipe, "rightPosition"));
+        static constexpr const char* kIds[7] { "auto", "root", "rootOctave", "rootFifth", "shell", "steady8ths", "off" };
+        const auto lv = propertyOf(recipe, "leftVoicing").toString();
+        int lvIdx = 0;
+        for (int i = 0; i < 7; ++i)
+            if (lv == kIds[i]) { lvIdx = i; break; }
+        keysVoicingBox.setSelectedId(lvIdx + 1, juce::dontSendNotification);
+
+        const bool folChords = static_cast<bool>(propertyOf(recipe, "followChords"));
+        const int pedal = static_cast<int>(propertyOf(recipe, "sustainPedal"));
+        stylePillButton(mainToggleA, laf, folChords);
+        stylePillButton(mainToggleB, laf, pedal != 0);
+    }
 }
 
-void SessionPlayerEditorView::lookAndFeelChanged()
-{
-    applyThemeColours();
-    repaint();
-
-    if (pad != nullptr)
-        pad->repaint();
-    if (preview != nullptr)
-        preview->repaint();
-}
-
-/** Colours set on these labels and sliders override the LookAndFeel, so a theme switch has to set
-    them again from the Norma tokens. */
 void SessionPlayerEditorView::applyThemeColours()
 {
     const auto& t = laf.theme();
 
     title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     styleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
-    description.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+    presetLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    topFollowLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     drummerLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
-    hint.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+
+    for (auto* box : { &styleBox, &presetBox, &topFollowBox, &drummerBox, &keysVoicingBox }) {
+        box->setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        box->setColour(juce::ComboBox::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+        box->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+    }
+
+    for (auto* btn : { &newSeed, &convert, &editChordsBtn }) {
+        btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+        btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
+    }
+
+    for (std::size_t i = 0; i < tabButtons.size(); ++i)
+        stylePillButton(tabButtons[i], laf, static_cast<int>(i) == activeTab);
+
+    for (auto& k : mainKnobs) {
+        k.titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+        k.valueLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        if (k.knob != nullptr) {
+            k.knob->setColour(juce::Slider::rotarySliderFillColourId, NormaLookAndFeel::colour(t.accent_fill));
+            k.knob->setColour(juce::Slider::rotarySliderOutlineColourId, NormaLookAndFeel::colour(t.surface_sunken));
+            k.knob->setColour(juce::Slider::thumbColourId, NormaLookAndFeel::colour(t.accent_text));
+        }
+    }
 
     for (auto& control : controls) {
-        if (control->hasNameLabel())
-            control->nameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
-        if (control->hasValueLabel())
-            control->valueLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+        control->nameLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+        control->valueLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
         if (control->slider != nullptr) {
             control->slider->setColour(juce::Slider::trackColourId, NormaLookAndFeel::colour(t.accent_fill));
             control->slider->setColour(juce::Slider::backgroundColourId, NormaLookAndFeel::colour(t.surface_sunken));
         }
         if (control->toggle != nullptr)
-            control->toggle->setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+            control->toggle->setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        if (control->combo != nullptr) {
+            control->combo->setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(t.text_primary));
+            control->combo->setColour(juce::ComboBox::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+            control->combo->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+        }
+    }
+
+    refreshFromClip();
+}
+
+void SessionPlayerEditorView::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void SessionPlayerEditorView::mouseDown(const juce::MouseEvent& event)
+{
+    if (activeTab != 0 || !editable || playerType != "keys" || !keysVisualBounds.contains(event.getPosition()))
+        return;
+
+    // Interactive 2-Hand Keyboard Visualizer: clicking left half shifts Left Hand position (36..54);
+    // clicking right half shifts Right Hand voicing center (55..76).
+    const float frac = static_cast<float>(event.x - keysVisualBounds.getX())
+                       / static_cast<float>(std::max(1, keysVisualBounds.getWidth()));
+    const int midi = std::clamp(36 + juce::roundToInt(frac * 48.0f), 36, 76);
+    if (midi < 55)
+        applyParams(makeParams("leftPosition", juce::var(std::clamp(midi, 36, 54)), true));
+    else
+        applyParams(makeParams("rightPosition", juce::var(std::clamp(midi, 55, 76)), true));
+}
+
+void SessionPlayerEditorView::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    g.fillAll(NormaLookAndFeel::colour(t.surface_base));
+
+    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    if (!headerBounds.isEmpty())
+        g.fillRect(headerBounds.getX(), headerBounds.getBottom() + 2,
+                   headerBounds.getWidth(), px(norma::core::border::width));
+
+    if (activeTab != 0)
+        return;
+
+    auto paintSunken = [&](juce::Rectangle<int> b) {
+        if (b.isEmpty())
+            return;
+        const auto rf = b.toFloat();
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+        g.fillRoundedRectangle(rf, norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::sm, norma::core::border::width);
+    };
+
+    if (playerType == "drummer" && !drumStepsBounds.isEmpty()) {
+        paintSunken(drumStepsBounds);
+        auto inner = drumStepsBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s6));
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawText("16-STEP GROOVE PREVIEW", inner.removeFromTop(px(norma::core::font::lineHeight::xs)),
+                   juce::Justification::centredLeft);
+
+        std::array<bool, 16> kickSteps {};
+        std::array<bool, 16> snareSteps {};
+        std::array<bool, 16> hatSteps {};
+        if (auto* clip = resolveClip()) {
+            const auto& seq = clip->getSequence();
+            for (int i = 0; i < seq.getNumNotes(); ++i) {
+                if (auto* n = seq.getNote(i)) {
+                    const double b = n->getStartBeat().inBeats();
+                    if (b < 0.0 || b >= 4.0)
+                        continue;
+                    const int step = std::clamp(juce::roundToInt(b * 4.0), 0, 15);
+                    const int p = n->getNoteNumber();
+                    if (p == 35 || p == 36) kickSteps[static_cast<std::size_t>(step)] = true;
+                    else if (p == 38 || p == 40) snareSteps[static_cast<std::size_t>(step)] = true;
+                    else hatSteps[static_cast<std::size_t>(step)] = true;
+                }
+            }
+        }
+
+        const int rowH = std::max(4, inner.getHeight() / 3);
+        const int colW = std::max(4, inner.getWidth() / 16);
+        for (int s = 0; s < 16; ++s) {
+            const int x = inner.getX() + s * colW + 2;
+            const int w = std::max(4, colW - 4);
+            const std::uint32_t hatCol = hatSteps[static_cast<std::size_t>(s)] ? d.track_midi : t.line_divider;
+            const std::uint32_t snCol = snareSteps[static_cast<std::size_t>(s)] ? d.monitor : t.line_divider;
+            const std::uint32_t kkCol = kickSteps[static_cast<std::size_t>(s)] ? t.accent_fill : t.line_divider;
+            g.setColour(NormaLookAndFeel::colour(hatCol));
+            g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(inner.getY() + 2), static_cast<float>(w), static_cast<float>(rowH - 4), 2.0f);
+            g.setColour(NormaLookAndFeel::colour(snCol));
+            g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(inner.getY() + rowH + 2), static_cast<float>(w), static_cast<float>(rowH - 4), 2.0f);
+            g.setColour(NormaLookAndFeel::colour(kkCol));
+            g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(inner.getY() + rowH * 2 + 2), static_cast<float>(w), static_cast<float>(rowH - 4), 2.0f);
+        }
+    } else if (playerType == "keys" && !keysVisualBounds.isEmpty()) {
+        paintSunken(keysVisualBounds);
+        const auto kb = keysVisualBounds.toFloat().reduced(norma::core::space::s4);
+        const int totalNotes = 48; // C2..B5 (36..83)
+        const float noteW = kb.getWidth() / static_cast<float>(totalNotes);
+        for (int n = 36; n < 84; ++n) {
+            const float kx = kb.getX() + static_cast<float>(n - 36) * noteW;
+            const bool inLeft = (n >= currentLeftPos - 5 && n <= currentLeftPos + 6);
+            const bool inRight = (n >= currentRightPos - 5 && n <= currentRightPos + 7);
+            std::uint32_t col = t.surface_raised;
+            if (inLeft) col = d.track_midi;
+            else if (inRight) col = t.accent_fill;
+            g.setColour(NormaLookAndFeel::colour(col));
+            g.fillRoundedRectangle(kx, kb.getY(), std::max(2.0f, noteW - 1.0f), kb.getHeight(), 1.5f);
+        }
+    } else if (playerType == "bass" && !keysVisualBounds.isEmpty()) {
+        paintSunken(keysVisualBounds);
+        auto r = keysVisualBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s4));
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.drawText("Bass Range: " + note_names::forMidiNote(currentBassLo) + " - " + note_names::forMidiNote(currentBassHi),
+                   r, juce::Justification::centredLeft);
+    }
+
+    if (!chordStripBounds.isEmpty() && playerType != "drummer") {
+        paintSunken(chordStripBounds);
+        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::label));
+        g.drawFittedText(currentChordSummary, chordStripBounds.reduced(px(norma::core::space::s8), 0),
+                         juce::Justification::centredLeft, 1);
     }
 }
 
 void SessionPlayerEditorView::resized()
 {
-    const bool drummer = playerType == "drummer";
+    const int margin = px(norma::core::space::s12);
+    const int gap6 = px(norma::core::space::s6);
+    const int gap8 = px(norma::core::space::s8);
+    const int ctrlSm = px(norma::core::size::controlSm);
+    const int rowH = px(norma::core::size::row);
 
-    auto area = getLocalBounds().reduced(px(norma::core::space::s16));
-    title.setBounds(area.removeFromTop(px(norma::core::space::s32)));
-    area.removeFromTop(px(norma::core::space::s8));
+    auto area = getLocalBounds().reduced(margin, gap8);
 
-    // Bottom band, from the bottom up: hint, buttons, then the follow row for bass and keys.
-    hint.setBounds(area.removeFromBottom(px(norma::core::space::s24)));
-    area.removeFromBottom(px(norma::core::space::s6));
+    // Top bar
+    headerBounds = area.removeFromTop(rowH);
+    auto hdr = headerBounds;
 
-    auto buttons = area.removeFromBottom(px(norma::core::size::controlMd));
-    newSeed.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
-    buttons.removeFromLeft(px(norma::core::space::s8));
-    convert.setBounds(buttons.removeFromLeft(px(norma::core::space::s48 * 2.6f)));
-    area.removeFromBottom(px(norma::core::space::s8));
+    convert.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 2.2f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.2f), ctrlSm));
+    hdr.removeFromRight(gap6);
+    newSeed.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 1.7f)).withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
+    hdr.removeFromRight(gap6);
 
-    if (!drummer) {
-        auto follow = area.removeFromBottom(px(norma::core::space::s24));
-        area.removeFromBottom(px(norma::core::space::s8));
+    auto tabArea = hdr.removeFromRight(px(norma::core::space::s48 * 2.6f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.6f), ctrlSm);
+    tabButtons[0].setBounds(tabArea.removeFromLeft(tabArea.getWidth() / 2));
+    tabButtons[1].setBounds(tabArea);
+    hdr.removeFromRight(gap8);
 
-        for (auto& control : controls) {
-            if (!control->bottom)
-                continue;
+    topFollowBox.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 2.7f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.7f), ctrlSm));
+    hdr.removeFromRight(gap6 / 2);
+    topFollowLabel.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 0.9f)));
+    hdr.removeFromRight(gap8);
 
-            if (control->kind == Kind::combo) {
-                control->nameLabel.setBounds(follow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-                control->combo->setBounds(follow.removeFromLeft(px(norma::core::space::s48 * 4.0f)));
-            } else if (control->toggle != nullptr) {
-                control->toggle->setBounds(follow.removeFromLeft(px(norma::core::space::s48 * 2.6f)));
-            }
-            follow.removeFromLeft(px(norma::core::space::s12));
+    presetBox.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 2.6f)).withSizeKeepingCentre(px(norma::core::space::s48 * 2.6f), ctrlSm));
+    hdr.removeFromRight(gap6 / 2);
+    presetLabel.setBounds(hdr.removeFromRight(px(norma::core::space::s48 * 0.9f)));
+    hdr.removeFromRight(gap8);
+
+    const int titleW = std::min(px(norma::core::space::s48 * 3.6f), std::max(80, hdr.getWidth() / 2));
+    title.setBounds(hdr.removeFromLeft(titleW));
+    hdr.removeFromLeft(gap6);
+    styleLabel.setBounds(hdr.removeFromLeft(px(norma::core::space::s48)));
+    styleBox.setBounds(hdr.withSizeKeepingCentre(std::max(60, hdr.getWidth()), ctrlSm));
+
+    area.removeFromTop(gap8);
+    mainBodyBounds = area;
+    detailsBodyBounds = area;
+
+    //==========================================================================
+    // Main tab layout
+    auto leftPane = mainBodyBounds.removeFromLeft(px(norma::core::space::s48 * 4.2f));
+    mainBodyBounds.removeFromLeft(gap8);
+    auto rightPane = mainBodyBounds;
+
+    if (playerType == "drummer") {
+        auto dRow = leftPane.removeFromBottom(ctrlSm);
+        drummerLabel.setBounds(dRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
+        drummerBox.setBounds(dRow);
+        leftPane.removeFromBottom(gap6);
+    }
+    const int padSide = std::max(0, std::min(leftPane.getWidth(), leftPane.getHeight()));
+    pad->setBounds(leftPane.getX(), leftPane.getY(), padSide, padSide);
+
+    const int labelH = px(norma::core::font::lineHeight::xs);
+    auto layoutFourKnobs = [&](juce::Rectangle<int> strip) {
+        const int cellW = std::max(1, (strip.getWidth() - gap6 * 3) / 4);
+        for (int i = 0; i < 4; ++i) {
+            auto cell = (i == 3) ? strip : strip.removeFromLeft(cellW);
+            if (i < 3)
+                strip.removeFromLeft(gap6);
+            auto& slot = mainKnobs[static_cast<std::size_t>(i)];
+            slot.titleLabel.setBounds(cell.removeFromTop(labelH));
+            slot.valueLabel.setBounds(cell.removeFromBottom(labelH));
+            if (slot.knob != nullptr)
+                slot.knob->setBounds(cell.reduced(2, 0));
         }
+    };
+
+    if (playerType == "drummer") {
+        auto padsRow = rightPane.removeFromTop(ctrlSm);
+        const int padW = std::max(1, (padsRow.getWidth() - gap6 * 6) / 7);
+        for (std::size_t i = 0; i < kitPadButtons.size(); ++i) {
+            auto c = (i + 1 == kitPadButtons.size()) ? padsRow : padsRow.removeFromLeft(padW);
+            kitPadButtons[i].setBounds(c);
+            if (i + 1 < kitPadButtons.size())
+                padsRow.removeFromLeft(gap6);
+        }
+
+        rightPane.removeFromTop(gap6);
+        auto feelRow = rightPane.removeFromTop(ctrlSm);
+        const int feelW = px(norma::core::space::s48 * 6.0f);
+        auto fArea = feelRow.removeFromLeft(feelW);
+        for (int i = 0; i < 3; ++i)
+            feelTimeButtons[static_cast<std::size_t>(i)].setBounds(i == 2 ? fArea : fArea.removeFromLeft(feelW / 3));
+
+        rightPane.removeFromTop(gap6);
+        auto knobsCol = rightPane.removeFromRight(px(norma::core::space::s48 * 7.2f));
+        rightPane.removeFromRight(gap8);
+        drumStepsBounds = rightPane;
+        layoutFourKnobs(knobsCol);
+    } else {
+        auto bottomChordRow = rightPane.removeFromBottom(ctrlSm);
+        editChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+        bottomChordRow.removeFromRight(gap6);
+        chordStripBounds = bottomChordRow;
+        rightPane.removeFromBottom(gap6);
+
+        auto topCtrlRow = rightPane.removeFromTop(ctrlSm);
+        if (playerType == "bass") {
+            const int sw = px(norma::core::space::s48 * 2.3f);
+            bassStringButtons[0].setBounds(topCtrlRow.removeFromLeft(sw));
+            topCtrlRow.removeFromLeft(gap6);
+            bassStringButtons[1].setBounds(topCtrlRow.removeFromLeft(sw));
+            topCtrlRow.removeFromLeft(gap8);
+            mainToggleA.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
+            topCtrlRow.removeFromLeft(gap6);
+            mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
+        } else {
+            keysVoicingBox.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 3.0f)));
+            topCtrlRow.removeFromLeft(gap8);
+            mainToggleA.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
+            topCtrlRow.removeFromLeft(gap6);
+            mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
+        }
+
+        rightPane.removeFromTop(gap6);
+        keysVisualBounds = rightPane.removeFromTop(px(norma::core::space::s32 + norma::core::space::s8));
+        rightPane.removeFromTop(gap6);
+        layoutFourKnobs(rightPane);
     }
 
-    auto body = area;
-    auto left = body.removeFromLeft(px(norma::core::space::s48 * 5.0f));
-    body.removeFromLeft(px(norma::core::space::s16));
-    auto rightArea = body;
-
-    // Left column: style, description, drummer, then the XY pad and the preview.
-    auto styleRow = left.removeFromTop(px(norma::core::space::s24));
-    styleLabel.setBounds(styleRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-    styleBox.setBounds(styleRow);
-    left.removeFromTop(px(norma::core::space::s4));
-
-    description.setBounds(left.removeFromTop(px(norma::core::space::s24)));
-    left.removeFromTop(px(norma::core::space::s8));
-
-    if (drummer) {
-        auto drummerRow = left.removeFromTop(px(norma::core::space::s24));
-        drummerLabel.setBounds(drummerRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
-        drummerBox.setBounds(drummerRow);
-        left.removeFromTop(px(norma::core::space::s8));
-    }
-
-    preview->setBounds(left.removeFromBottom(px(norma::core::space::s48 * 1.5f)));
-    left.removeFromBottom(px(norma::core::space::s8));
-
-    const int side = juce::jmax(0, juce::jmin(left.getWidth(), left.getHeight(),
-                                              px(norma::core::space::s48 * 4.2f)));
-    pad->setBounds(left.getX(), left.getY(), side, side);
-
-    // Right area: per type controls in two columns.
+    //==========================================================================
+    // Details tab layout (always computed so test hooks & label checks hold)
+    auto det = detailsBodyBounds;
     std::vector<Control*> rightControls;
     for (auto& control : controls)
         if (!control->bottom)
             rightControls.push_back(control.get());
 
-    const int columnGap = px(norma::core::space::s16);
-    const int columnWidth = (rightArea.getWidth() - columnGap) / 2;
-    auto column0 = rightArea.removeFromLeft(columnWidth);
-    rightArea.removeFromLeft(columnGap);
-    auto column1 = rightArea;
+    const int colGap = px(norma::core::space::s16);
+    const int colW = std::max(260, (det.getWidth() - colGap) / 2);
+    auto col0 = det.removeFromLeft(colW);
+    det.removeFromLeft(colGap);
+    auto col1 = det;
 
     const int half = (static_cast<int>(rightControls.size()) + 1) / 2;
     for (int i = 0; i < static_cast<int>(rightControls.size()); ++i) {
-        auto& column = i < half ? column0 : column1;
+        auto& column = i < half ? col0 : col1;
         auto* control = rightControls[static_cast<size_t>(i)];
 
         auto line = column.removeFromTop(px(norma::core::space::s24));
@@ -990,7 +1616,7 @@ void SessionPlayerEditorView::resized()
             continue;
         }
 
-        control->nameLabel.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 3.2f)));
+        control->nameLabel.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 3.5f)));
         if (control->hasValueLabel())
             control->valueLabel.setBounds(line.removeFromRight(px(norma::core::space::s48 * 0.8f)));
         line.removeFromLeft(px(norma::core::space::s4));
@@ -1005,25 +1631,10 @@ void SessionPlayerEditorView::resized()
 //==============================================================================
 // Test hooks.
 
-juce::String SessionPlayerEditorView::getPlayerType() const
-{
-    return playerType;
-}
-
-int SessionPlayerEditorView::getStyleCount() const
-{
-    return static_cast<int>(styles.size());
-}
-
-int SessionPlayerEditorView::getControlCount() const
-{
-    return static_cast<int>(controls.size());
-}
-
-int SessionPlayerEditorView::getDrummerChoiceCount() const
-{
-    return playerType == "drummer" ? drummerBox.getNumItems() : 0;
-}
+juce::String SessionPlayerEditorView::getPlayerType() const { return playerType; }
+int SessionPlayerEditorView::getStyleCount() const { return static_cast<int>(styles.size()); }
+int SessionPlayerEditorView::getControlCount() const { return static_cast<int>(controls.size()); }
+int SessionPlayerEditorView::getDrummerChoiceCount() const { return playerType == "drummer" ? drummerBox.getNumItems() : 0; }
 
 bool SessionPlayerEditorView::isEditable() const
 {
@@ -1084,26 +1695,10 @@ bool SessionPlayerEditorView::setControlForTest(const juce::String& key, const j
     return false;
 }
 
-void SessionPlayerEditorView::newSeedForTest()
-{
-    pushSeed();
-}
-
-void SessionPlayerEditorView::convertForTest()
-{
-    convertNow();
-}
-
-bool SessionPlayerEditorView::xyAxisLabelsClearForTest() const
-{
-    return pad != nullptr && pad->axisLabelsClear();
-}
-
-int SessionPlayerEditorView::xyAxisLabelCountForTest() const
-{
-    return pad != nullptr ? pad->axisLabelCount() : 0;
-}
-
+void SessionPlayerEditorView::newSeedForTest() { pushSeed(); }
+void SessionPlayerEditorView::convertForTest() { convertNow(); }
+bool SessionPlayerEditorView::xyAxisLabelsClearForTest() const { return pad != nullptr && pad->axisLabelsClear(); }
+int SessionPlayerEditorView::xyAxisLabelCountForTest() const { return pad != nullptr ? pad->axisLabelCount() : 0; }
 void SessionPlayerEditorView::setPadSideForTest(int side)
 {
     if (pad != nullptr)

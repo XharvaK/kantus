@@ -1,52 +1,55 @@
 {
-  "id": "vox.intimate_lead_vocal_plate",
-  "name": "Intimate Lead Vocal + Plate",
-  "category": "Voice",
-  "subcategory": "Lead",
-  "trackType": "audio",
-  "tags": [
-    "vocal",
-    "lead",
-    "intimate",
-    "plate"
-  ],
-  "midiFx": [],
-  "audioFx": [
-    {
-      "xmlType": "airwindows_highpass2"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 300,
-        "Low-pass gain": -2,
-        "Mid freq 1": 1200,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2500,
-        "Mid gain 2": 1,
-        "High-pass freq": 9000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Vocal Level",
-      "params": {
-        "thresholdDb": -22,
-        "ratio": 0.4,
-        "attack": 20,
-        "release": 140
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "plate",
-      "levelDb": -10
-    },
-    {
-      "busRole": "room",
-      "levelDb": -22
-    }
-  ]
+    "id":  "vox.intimate_lead_vocal_plate",
+    "name":  "Intimate Lead Vocal + Plate",
+    "category":  "Voice",
+    "subcategory":  "Lead",
+    "trackType":  "audio",
+    "tags":  [
+                 "vocal",
+                 "lead",
+                 "intimate",
+                 "plate"
+             ],
+    "midiFx":  [
+
+               ],
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusStudioFilter",
+                        "preset":  "Vocal HPF 100 Hz"
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  300,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  1200,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  2500,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  9000,
+                                       "highShelfGain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Vocal Smooth",
+                        "params":  {
+                                       "thresholdDb":  -22,
+                                       "ratio":  2.5,
+                                       "attackMs":  20,
+                                       "releaseMs":  140
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "plate",
+                      "levelDb":  -10
+                  },
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -22
+                  }
+              ]
 }

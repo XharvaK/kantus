@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/KantusKnob.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -8,6 +9,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace kantus {
 
@@ -15,12 +17,139 @@ namespace te = tracktion;
 
 class ChannelEqPlugin;
 class ChannelDynamicsPlugin;
+class MasterLimiterPlugin;
 class UtilityTunerPlugin;
 class StudioReverbPlugin;
 class TapeDelayPlugin;
 class StudioModulationPlugin;
+class StudioFilterPlugin;
+class StudioDrivePlugin;
+class StudioMeterPlugin;
+class StudioOscillatorPlugin;
+class KantusArpeggiatorPlugin;
+class KantusChordTriggerPlugin;
+class KantusMidiTransposerPlugin;
 
-/** Tempo sync controls for Tracktion's stock Delay: a division picker that follows the edit tempo. */
+/** Unified Norma Studio Plugin Header: title + preset picker (< > steppers) + A/B compare + Reset + Active/Bypass. */
+class PluginHeaderBar final : public juce::Component {
+public:
+    PluginHeaderBar(te::Plugin& plugin,
+                    NormaLookAndFeel& laf,
+                    const juce::String& displayTitle,
+                    std::function<void()> onStateChanged,
+                    std::function<void()> onResetOverride = {},
+                    const juce::String& resetButtonText = "Reset");
+    ~PluginHeaderBar() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+    void refreshFromPlugin();
+    void applyThemeColours();
+    void triggerResetForTests();
+
+private:
+    void stepPreset(int delta);
+    void toggleABCompare();
+    juce::ValueTree captureSnapshot() const;
+    void restoreSnapshot(const juce::ValueTree& snap);
+
+    te::SafeSelectable<te::Plugin> pluginRef;
+    NormaLookAndFeel& laf;
+    juce::String titleText;
+    juce::String subtitleText;
+    std::function<void()> onStateChanged;
+    std::function<void()> onResetOverride;
+
+    juce::TextButton prevPresetBtn { "<" };
+    juce::ComboBox presetBox;
+    juce::TextButton nextPresetBtn { ">" };
+    juce::TextButton abButton { "A" };
+    juce::TextButton resetButton { "Reset" };
+    juce::TextButton bypassButton { "Active" };
+
+    bool showingB = false;
+    bool hasSnapshotA = false;
+    bool hasSnapshotB = false;
+    juce::ValueTree snapshotA;
+    juce::ValueTree snapshotB;
+    bool updatingPresetBox = false;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginHeaderBar)
+};
+
+/** Shared reusable rotary KantusKnob slot with title, rotary slider, and tabular readout. */
+struct StudioKnobControl {
+    juce::String paramId;
+    juce::String shortLabel;
+    juce::Label title;
+    std::unique_ptr<KantusKnob> slider;
+    juce::Label readout;
+    te::AutomatableParameter::Ptr parameter;
+    juce::Rectangle<int> cellBounds;
+};
+
+namespace studio_ui {
+
+int px(float v) noexcept;
+juce::String formatFrequencyHz(float hz);
+juce::String formatSignedDb(float db);
+void beginGestureTransaction(te::Plugin* plugin, const juce::String& label);
+void styleTogglePill(juce::TextButton& button,
+                     const NormaLookAndFeel& laf,
+                     bool isActive,
+                     std::uint32_t activeBg,
+                     std::uint32_t activeFg);
+te::AutomatableParameter::Ptr findParamById(te::Plugin& plugin, const juce::String& paramId);
+
+void setupStudioKnob(juce::Component& owner,
+                     NormaLookAndFeel& laf,
+                     te::Plugin& plugin,
+                     StudioKnobControl& slot,
+                     const juce::String& paramId,
+                     const juce::String& shortLabel,
+                     bool& updatingFlag,
+                     std::function<void()> onUpdated);
+void syncStudioKnob(StudioKnobControl& slot);
+void applyStudioKnobTheme(StudioKnobControl& slot, const NormaLookAndFeel& laf);
+
+template <std::size_t N>
+void layoutKnobGrid(std::array<StudioKnobControl, N>& knobs,
+                    juce::Rectangle<int> bounds,
+                    int cols,
+                    int rowsCount)
+{
+    if (cols <= 0 || rowsCount <= 0)
+        return;
+    const int gap = px(norma::core::space::s6);
+    const int labelH = px(norma::core::font::lineHeight::xs);
+    const int cellW = std::max(1, (bounds.getWidth() - gap * (cols - 1)) / cols);
+    const int cellH = std::max(1, (bounds.getHeight() - gap * (rowsCount - 1)) / rowsCount);
+
+    for (std::size_t i = 0; i < N; ++i) {
+        const int r = static_cast<int>(i) / cols;
+        const int c = static_cast<int>(i) % cols;
+        auto cell = juce::Rectangle<int>(bounds.getX() + c * (cellW + gap),
+                                         bounds.getY() + r * (cellH + gap),
+                                         cellW,
+                                         cellH);
+        knobs[i].cellBounds = cell;
+        knobs[i].title.setBounds(cell.removeFromTop(labelH));
+        knobs[i].readout.setBounds(cell.removeFromBottom(labelH));
+        if (knobs[i].slider != nullptr)
+            knobs[i].slider->setBounds(cell.reduced(px(norma::core::space::s4), 0));
+    }
+}
+
+void paintEditorChromeSurface(juce::Graphics& g,
+                              const NormaLookAndFeel& laf,
+                              juce::Rectangle<int> displayBounds,
+                              juce::Rectangle<int> controlsCardBounds);
+
+} // namespace studio_ui
+
+/** Tempo sync controls for Tracktion's stock Delay fallback. */
 class DelaySyncBar final : public juce::Component,
                            private juce::Timer {
 public:
@@ -34,14 +163,10 @@ public:
     juce::String getDivision() const { return activeDivision; }
     juce::String getDivisionBoxTextForTests() const { return divisionBox.getText(); }
 
-    /** Sets the division and applies it when sync is on. Returns false for an unknown division. */
     bool setDivision(const juce::String& division);
-    /** Turns tempo sync on or off. Applying is one undo step. */
     void setSyncEnabled(bool enabled);
-    /** Writes the current division at the current tempo. */
     bool applyToPlugin();
 
-    /** Test seam: the readout text, such as "Sync off" or "N ms at X BPM". */
     juce::String getReadoutTextForTests() const { return readout.getText(); }
 
 private:
@@ -65,32 +190,24 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DelaySyncBar)
 };
 
-/** Generic parameter panel for any plugin without a custom view (stock effects, Airwindows, VST3 fallback). */
+/** Generic parameter panel for VST3 fallbacks without a custom view. */
 class GenericPluginEditorView final : public juce::Component,
                                       private juce::Timer {
 public:
     GenericPluginEditorView(te::Plugin& plugin, NormaLookAndFeel& laf, juce::UndoManager* undoManager);
     ~GenericPluginEditorView() override;
 
+    void paint(juce::Graphics& g) override;
     void resized() override;
     void lookAndFeelChanged() override;
 
-    /** Number of parameter rows the panel built for this plugin. */
     int getParameterRowCount() const noexcept { return static_cast<int>(rows.size()); }
-
-    /** True when the plugin is Tracktion's Delay and the tempo sync bar was built. */
     bool hasDelaySyncControls() const noexcept { return delaySync != nullptr; }
-
-    /** Test seam: selects a division through the real control. */
     bool setDelayDivisionForTests(const juce::String& division);
-    /** Test seam: turns the tempo sync control on or off. */
     void setDelaySyncEnabledForTests(bool enabled);
-    /** Test seam: the text the division picker actually shows. */
     juce::String getDelayDivisionBoxTextForTests() const;
     int getDelayLengthMsForTests() const;
-    /** Test seam: the text of the tempo sync readout, or an empty string when there is no sync bar. */
     juce::String getDelayReadoutTextForTests() const;
-    /** Test seam: the tooltip of a generic parameter row's slider. */
     juce::String getParameterRowTooltipForTests(int rowIndex) const;
 
 private:
@@ -102,9 +219,9 @@ private:
     te::Plugin& plugin;
     NormaLookAndFeel& laf;
     juce::UndoManager* undoManager = nullptr;
+    std::unique_ptr<PluginHeaderBar> headerBar;
     juce::Viewport viewport;
     juce::Component content;
-    juce::Label titleLabel;
     std::unique_ptr<DelaySyncBar> delaySync;
     std::vector<std::unique_ptr<ParameterRow>> rows;
     juce::Label emptyLabel;
@@ -130,12 +247,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
     bool keyPressed(const juce::KeyPress& key) override;
 
-    /** Test seam: presses the Flat button. */
-    void pressResetForTests()
-    {
-        if (resetButton.onClick)
-            resetButton.onClick();
-    }
+    void pressResetForTests() { headerBar.triggerResetForTests(); }
 
 private:
     static constexpr int kNumBands = 8;
@@ -163,15 +275,13 @@ private:
 
     std::array<float, kNumSpectrumBins> smoothedSpectrumDb {};
 
-    juce::Rectangle<int> headerBounds;
+    PluginHeaderBar headerBar;
     juce::Rectangle<int> graphBounds;
     juce::Rectangle<int> inspectorCardBounds;
     juce::Rectangle<int> freqReadoutBounds;
     juce::Rectangle<int> gainReadoutBounds;
     juce::Rectangle<int> qReadoutBounds;
 
-    juce::TextButton bypassButton { "Active" };
-    juce::TextButton resetButton { "Flat" };
     std::array<juce::TextButton, kNumBands> bandButtons;
     juce::TextButton bandEnableButton { "Band On" };
     juce::ComboBox bandTypeBox;
@@ -194,12 +304,8 @@ public:
     void resized() override;
     void lookAndFeelChanged() override;
 
-    /** Test seam: re-reads the plugin state into the controls, labels and tooltips. */
     void refreshForTests() { syncFromPlugin(); }
-    /** Test seam: the tooltip of the gate toggle. */
     juce::String getGateToggleTooltipForTests() { return gateEnableButton.getTooltip(); }
-    /** Test seam: the tooltip of a parameter row slider. Rows are gate threshold, compressor threshold,
-        ratio, attack, release, makeup, then limiter ceiling. Returns an empty string for an unknown index. */
     juce::String getRowTooltipForTests(int rowIndex)
     {
         const std::array<ParamRow*, 7> rowsInOrder {
@@ -236,7 +342,7 @@ private:
     bool updatingControls = false;
     float smoothedGainReductionDb = 0.0f;
 
-    juce::Rectangle<int> headerBounds;
+    PluginHeaderBar headerBar;
     juce::Rectangle<int> gateCardBounds;
     juce::Rectangle<int> compCardBounds;
     juce::Rectangle<int> limiterCardBounds;
@@ -244,7 +350,6 @@ private:
     juce::Rectangle<int> grWellBounds;
     juce::Rectangle<int> grValueBounds;
 
-    juce::TextButton bypassButton { "Active" };
     juce::TextButton gateEnableButton { "Gate On" };
     juce::TextButton compEnableButton { "Comp On" };
     juce::TextButton limiterEnableButton { "Limiter On" };
@@ -284,7 +389,7 @@ private:
     int tunerMidiNote = 69;
     float smoothedCents = 0.0f;
 
-    juce::Rectangle<int> headerBounds;
+    PluginHeaderBar headerBar;
     juce::Rectangle<int> tunerPanelBounds;
     juce::Rectangle<int> controlsCardBounds;
     juce::Rectangle<int> gainLabelBounds;
@@ -292,7 +397,6 @@ private:
     juce::Rectangle<int> widthLabelBounds;
     juce::Rectangle<int> widthValueBounds;
 
-    juce::TextButton bypassButton { "Active" };
     juce::TextButton polarityButton;
     juce::TextButton monoButton { "Stereo" };
 
@@ -300,17 +404,6 @@ private:
     juce::Slider widthSlider;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UtilityTunerEditorView)
-};
-
-/** Shared reusable rotary knob slot with title, rotary slider, and tabular readout. */
-struct StudioKnobControl {
-    juce::String paramId;
-    juce::String shortLabel;
-    juce::Label title;
-    juce::Slider slider;
-    juce::Label readout;
-    te::AutomatableParameter::Ptr parameter;
-    juce::Rectangle<int> cellBounds;
 };
 
 /** Dedicated Norma editor for Kantus Studio Reverb. */
@@ -333,13 +426,11 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
 
-    juce::Rectangle<int> headerBounds;
+    PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
     juce::Rectangle<int> displayBounds;
     juce::Rectangle<int> controlsCardBounds;
 
-    juce::TextButton bypassButton { "Active" };
-    juce::ComboBox presetBox;
     std::array<juce::TextButton, 6> modeButtons;
     std::array<StudioKnobControl, 10> knobs;
 
@@ -366,13 +457,11 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
 
-    juce::Rectangle<int> headerBounds;
+    PluginHeaderBar headerBar;
     juce::Rectangle<int> syncRowBounds;
     juce::Rectangle<int> displayBounds;
     juce::Rectangle<int> controlsCardBounds;
 
-    juce::TextButton bypassButton { "Active" };
-    juce::ComboBox presetBox;
     juce::ComboBox syncDivisionBox;
     juce::TextButton pingPongButton { "Ping-Pong" };
     std::array<StudioKnobControl, 8> knobs;
@@ -401,13 +490,11 @@ private:
     bool updatingControls = false;
     float visualPhase = 0.0f;
 
-    juce::Rectangle<int> headerBounds;
+    PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
     juce::Rectangle<int> displayBounds;
     juce::Rectangle<int> controlsCardBounds;
 
-    juce::TextButton bypassButton { "Active" };
-    juce::ComboBox presetBox;
     std::array<juce::TextButton, 4> modeButtons;
     juce::ToggleButton syncButton { "Sync" };
     juce::ComboBox syncDivisionBox;
@@ -416,19 +503,321 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioModulationEditorView)
 };
 
-/**
- * Opens a Norma-styled DialogWindow for Kantus built-in DSP plugins.
- * Auto-closes safely if the plugin or its track is deleted/undone, applies
- * Windows 11 native dark titlebar chrome + Kantus icon, and forwards global
- * transport/undo shortcuts via globalKeyListener.
- * Returns nullptr if plugin is not one of the 3 built-in DSP plugins so callers
- * can fall back to PluginEditorWindowManager for VST3 plugins.
- */
-/**
- * Builds the Norma editor component for a built-in DSP plugin without opening a window.
- * Returns nullptr when the plugin has no editor (for example a zero parameter utility).
- * The returned component owns no plugin state; the plugin must outlive it.
- */
+/** Dedicated Norma editor for Kantus Studio Filter. */
+class StudioFilterEditorView final : public juce::Component,
+                                     private juce::Timer {
+public:
+    StudioFilterEditorView(StudioFilterPlugin& plugin, NormaLookAndFeel& laf);
+    ~StudioFilterEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<StudioFilterPlugin> filterPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> modeRowBounds;
+    juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    std::array<juce::TextButton, 4> modeButtons;
+    std::array<juce::TextButton, 2> slopeButtons;
+    std::array<StudioKnobControl, 4> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioFilterEditorView)
+};
+
+/** Dedicated Norma editor for Kantus Studio Drive. */
+class StudioDriveEditorView final : public juce::Component,
+                                    private juce::Timer {
+public:
+    StudioDriveEditorView(StudioDrivePlugin& plugin, NormaLookAndFeel& laf);
+    ~StudioDriveEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<StudioDrivePlugin> drivePlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+    float smoothedActivity = 0.0f;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> modeRowBounds;
+    juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    std::array<juce::TextButton, 4> modeButtons;
+    std::array<StudioKnobControl, 5> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioDriveEditorView)
+};
+
+/** Dedicated Norma editor for Master Limiter. */
+class MasterLimiterEditorView final : public juce::Component,
+                                      private juce::Timer {
+public:
+    MasterLimiterEditorView(MasterLimiterPlugin& plugin, NormaLookAndFeel& laf);
+    ~MasterLimiterEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<MasterLimiterPlugin> limiterPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+    float smoothedGrDb = 0.0f;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> meterCardBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    struct LimiterKnob {
+        juce::Label title;
+        std::unique_ptr<KantusKnob> slider;
+        juce::Label readout;
+    };
+    std::array<LimiterKnob, 3> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MasterLimiterEditorView)
+};
+
+/** Dedicated Norma editor for De-Esser (AirWindows DeBess engine). */
+class DeEsserEditorView final : public juce::Component,
+                                private juce::Timer {
+public:
+    DeEsserEditorView(te::Plugin& plugin, NormaLookAndFeel& laf);
+    ~DeEsserEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<te::Plugin> pluginRef;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> controlsCardBounds;
+    juce::TextButton essVoxButton { "Target: Ess" };
+    std::array<StudioKnobControl, 4> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeEsserEditorView)
+};
+
+/** Dedicated Norma editor for Pitch Shift. */
+class PitchShiftEditorView final : public juce::Component,
+                                   private juce::Timer {
+public:
+    PitchShiftEditorView(te::PitchShiftPlugin& plugin, NormaLookAndFeel& laf);
+    ~PitchShiftEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+    void setSemitones(float value);
+
+    te::SafeSelectable<te::PitchShiftPlugin> pitchPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> readoutBounds;
+    juce::Rectangle<int> controlsCardBounds;
+    std::array<juce::TextButton, 5> stepButtons;
+    std::array<StudioKnobControl, 1> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PitchShiftEditorView)
+};
+
+/** Dedicated Norma editor for Studio Meter. */
+class StudioMeterEditorView final : public juce::Component,
+                                    private juce::Timer {
+public:
+    StudioMeterEditorView(StudioMeterPlugin& plugin, NormaLookAndFeel& laf);
+    ~StudioMeterEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+
+    te::SafeSelectable<StudioMeterPlugin> meterPlugin;
+    NormaLookAndFeel& laf;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> targetRowBounds;
+    juce::Rectangle<int> displayBounds;
+    std::array<juce::TextButton, 3> targetButtons;
+    juce::TextButton resetPeakBtn { "Reset Peak" };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioMeterEditorView)
+};
+
+/** Dedicated Norma editor for safe Test Oscillator (starts muted). */
+class TestOscillatorEditorView final : public juce::Component,
+                                       private juce::Timer {
+public:
+    TestOscillatorEditorView(StudioOscillatorPlugin& plugin, NormaLookAndFeel& laf);
+    ~TestOscillatorEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<StudioOscillatorPlugin> oscPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> safetyRowBounds;
+    juce::Rectangle<int> waveRowBounds;
+    juce::Rectangle<int> quickFreqRowBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    juce::TextButton tonePowerButton { "Tone: OFF (Muted)" };
+    std::array<juce::TextButton, 6> waveButtons;
+    std::array<juce::TextButton, 4> quickFreqButtons;
+    std::array<StudioKnobControl, 2> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TestOscillatorEditorView)
+};
+
+/** Dedicated Norma editor for Arpeggiator MIDI FX. */
+class ArpeggiatorEditorView final : public juce::Component,
+                                    private juce::Timer {
+public:
+    ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, NormaLookAndFeel& laf);
+    ~ArpeggiatorEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<KantusArpeggiatorPlugin> arpPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> modeRowBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    std::array<juce::TextButton, 6> modeButtons;
+    juce::ComboBox rateBox;
+    juce::TextButton latchButton { "Latch" };
+    std::array<StudioKnobControl, 4> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ArpeggiatorEditorView)
+};
+
+/** Dedicated Norma editor for Chord Trigger MIDI FX. */
+class ChordTriggerEditorView final : public juce::Component,
+                                     private juce::Timer {
+public:
+    ChordTriggerEditorView(KantusChordTriggerPlugin& plugin, NormaLookAndFeel& laf);
+    ~ChordTriggerEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<KantusChordTriggerPlugin> chordPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> topCardBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    juce::ComboBox voicingBox;
+    juce::ComboBox rootKeyBox;
+    juce::ComboBox spreadBox;
+    juce::TextButton smartDiatonicButton { "Smart Diatonic" };
+    std::array<StudioKnobControl, 1> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChordTriggerEditorView)
+};
+
+/** Dedicated Norma editor for MIDI Transposer MIDI FX. */
+class MidiTransposerEditorView final : public juce::Component,
+                                       private juce::Timer {
+public:
+    MidiTransposerEditorView(KantusMidiTransposerPlugin& plugin, NormaLookAndFeel& laf);
+    ~MidiTransposerEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<KantusMidiTransposerPlugin> transPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> topCardBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    juce::ComboBox scaleBox;
+    juce::ComboBox rootKeyBox;
+    std::array<StudioKnobControl, 3> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiTransposerEditorView)
+};
+
 std::unique_ptr<juce::Component> createBuiltInEditorComponent(
     te::Plugin& plugin,
     NormaLookAndFeel& laf);

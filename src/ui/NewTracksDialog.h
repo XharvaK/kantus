@@ -60,8 +60,16 @@ struct NewTracksOptions {
     juce::StringArray playerRoleIds;
     juce::StringArray genreNames;        // grouped display names, e.g. "Rock · Driving"
     juce::StringArray genreIds;
-    juce::StringArray patchNames;        // first entry "None"
-    juce::StringArray patchIds;          // "" for None
+    juce::StringArray drummerGenreNames; // optional role-specific styles (falls back to genreNames when empty)
+    juce::StringArray drummerGenreIds;
+    juce::StringArray bassGenreNames;
+    juce::StringArray bassGenreIds;
+    juce::StringArray keysGenreNames;
+    juce::StringArray keysGenreIds;
+    juce::StringArray sectionGenreNames;
+    juce::StringArray sectionGenreIds;
+    juce::StringArray patchNames;        // first entry "None" or "Auto (Style Match)"
+    juce::StringArray patchIds;          // "" for None, "__auto__" for auto style match
     juce::StringArray inputNames;        // e.g. "Input 1 (Mono)"
     juce::StringArray busEffectNames;    // "Empty", "Studio Room Reverb", ...
     juce::StringArray busEffectIds;      // "", "room", "plate", "delay"

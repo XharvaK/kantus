@@ -203,23 +203,23 @@ void runPass1DefectSelfTests(AudioSession& session,
                   && dropped == 0);
     }
 
-    // 6. AirWindowsTremolo and AirWindowsBitGlitter must be in the curated Airwindows picker
+    // 6. Native Modulation & Studio Drive must be in the curated effect picker
     {
         EditFixture fixture(session.getEngine());
         auto* track = te::getAudioTracks(fixture.get())[0];
-        const auto* tremoloInfo = findBuiltInEffect("airwindows_tremolo");
-        const auto* glitterInfo = findBuiltInEffect("airwindows_glitter");
+        const auto* modInfo = findBuiltInEffect("kantusModulation");
+        const auto* driveInfo = findBuiltInEffect("kantusStudioDrive");
 
-        te::Plugin::Ptr tremoloPlugin;
-        te::Plugin::Ptr glitterPlugin;
+        te::Plugin::Ptr modPlugin;
+        te::Plugin::Ptr drivePlugin;
         if (track != nullptr) {
-            tremoloPlugin = session.getPluginHostManager().insertBuiltInOnTrack(*track, "airwindows_tremolo");
-            glitterPlugin = session.getPluginHostManager().insertBuiltInOnTrack(*track, "airwindows_glitter");
+            modPlugin = session.getPluginHostManager().insertBuiltInOnTrack(*track, "kantusModulation");
+            drivePlugin = session.getPluginHostManager().insertBuiltInOnTrack(*track, "kantusStudioDrive");
         }
 
-        check("Pass1_AirwindowsTremoloAndBitGlitterCurated",
-              tremoloInfo != nullptr && glitterInfo != nullptr
-                  && tremoloPlugin != nullptr && glitterPlugin != nullptr);
+        check("Pass1_CuratedEffectsModulationAndDrive",
+              modInfo != nullptr && driveInfo != nullptr
+                  && modPlugin != nullptr && drivePlugin != nullptr);
     }
 
     // 7. Right-clicking inside the marker lane must classify as markerLane, never emptyTimeline

@@ -1,68 +1,70 @@
 {
-  "id": "ep.chorus_dyno_rhodes",
-  "name": "Chorus Dyno Rhodes",
-  "category": "Electric Pianos",
-  "subcategory": "Modern Tines",
-  "trackType": "instrument",
-  "tags": [
-    "rhodes",
-    "chorus",
-    "dyno",
-    "pop"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-c-st.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "warm_tines_ep"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Classic Juno Chorus I",
-      "params": {
-        "mode": 0,
-        "rateHz": 0.6,
-        "depth": 40,
-        "mix": 30
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -22,
-        "ratio": 0.5,
-        "attack": 30
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 80,
-        "Low-pass gain": -1,
-        "Mid freq 1": 400,
-        "Mid gain 1": -2,
-        "Mid freq 2": 2500,
-        "Mid gain 2": 1.5,
-        "High-pass freq": 9000,
-        "High-pass gain": 0.5
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -18
-    },
-    {
-      "busRole": "plate",
-      "levelDb": -22
-    }
-  ]
+    "id":  "ep.chorus_dyno_rhodes",
+    "name":  "Chorus Dyno Rhodes",
+    "category":  "Electric Pianos",
+    "subcategory":  "Modern Tines",
+    "trackType":  "instrument",
+    "tags":  [
+                 "rhodes",
+                 "chorus",
+                 "dyno",
+                 "pop"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-c-st.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "warm_tines_ep"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Classic Juno Chorus I",
+                        "params":  {
+                                       "mode":  0,
+                                       "rateHz":  0.6,
+                                       "depth":  40,
+                                       "mix":  30
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -22,
+                                       "ratio":  2,
+                                       "attackMs":  30
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  80,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  400,
+                                       "mid1Gain":  -2,
+                                       "mid2Freq":  2500,
+                                       "mid2Gain":  1.5,
+                                       "highShelfFreq":  9000,
+                                       "highShelfGain":  0.5
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -18
+                  },
+                  {
+                      "busRole":  "plate",
+                      "levelDb":  -22
+                  }
+              ]
 }

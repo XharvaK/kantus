@@ -25,28 +25,29 @@
                    },
     "audioFx":  [
                     {
-                        "xmlType":  "airwindows_dyno"
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Warm Tube Grit"
                     },
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  120,
-                                       "Low-pass gain":  -1,
-                                       "Mid freq 1":  700,
-                                       "Mid gain 1":  2,
-                                       "Mid freq 2":  3000,
-                                       "Mid gain 2":  1,
-                                       "High-pass freq":  8000,
-                                       "High-pass gain":  -1
+                                       "lowShelfFreq":  120,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  700,
+                                       "mid1Gain":  2,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  8000,
+                                       "highShelfGain":  -1
                                    }
                     },
                     {
-                        "xmlType":  "compressor",
-                        "preset":  "Drum Punch",
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Snare Snap",
                         "params":  {
                                        "thresholdDb":  -18,
-                                       "ratio":  0.28,
-                                       "attack":  12
+                                       "ratio":  3.57,
+                                       "attackMs":  12
                                    }
                     }
                 ],

@@ -44,16 +44,16 @@
                                    }
                     },
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  100,
-                                       "Low-pass gain":  -1,
-                                       "Mid freq 1":  600,
-                                       "Mid gain 1":  -1,
-                                       "Mid freq 2":  2500,
-                                       "Mid gain 2":  1,
-                                       "High-pass freq":  8000,
-                                       "High-pass gain":  1
+                                       "lowShelfFreq":  100,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  600,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  2500,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  8000,
+                                       "highShelfGain":  1
                                    }
                     }
                 ],

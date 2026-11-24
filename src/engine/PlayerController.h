@@ -82,6 +82,11 @@ public:
     static juce::var describeParams(const juce::String& type);
     static juce::var describeStyles(const juce::String& type);
 
+    /** Curated style/feel presets for drummer, bass or keys. */
+    static juce::var describePresets(const juce::String& type);
+    static bool applyPreset(te::MidiClip& clip, const juce::String& presetId,
+                            juce::String* error = nullptr);
+
     struct InsertOptions {
         juce::String type = "drummer";
         double startBeat = 0.0;

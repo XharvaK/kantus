@@ -1,67 +1,69 @@
 {
-  "id": "ap.bright_pop_piano",
-  "name": "Bright Pop Piano",
-  "category": "Acoustic Pianos",
-  "subcategory": "Pop",
-  "trackType": "instrument",
-  "tags": [
-    "piano",
-    "pop",
-    "bright",
-    "radio"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/AcousticPianos/IvyAudioPianoIn162/Piano-in-162.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "acoustic_keys"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 90,
-        "Low-pass gain": -1,
-        "Mid freq 1": 250,
-        "Mid gain 1": -1.5,
-        "Mid freq 2": 3500,
-        "Mid gain 2": 2,
-        "High-pass freq": 12000,
-        "High-pass gain": 2.5
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -18,
-        "ratio": 0.4,
-        "attack": 20
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Small Bright Room",
-      "params": {
-        "wetPct": 8,
-        "dryPct": 100,
-        "decaySec": 0.9
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "plate",
-      "levelDb": -20
-    },
-    {
-      "busRole": "room",
-      "levelDb": -24
-    }
-  ]
+    "id":  "ap.bright_pop_piano",
+    "name":  "Bright Pop Piano",
+    "category":  "Acoustic Pianos",
+    "subcategory":  "Pop",
+    "trackType":  "instrument",
+    "tags":  [
+                 "piano",
+                 "pop",
+                 "bright",
+                 "radio"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/AcousticPianos/IvyAudioPianoIn162/Piano-in-162.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "acoustic_keys"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  90,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  250,
+                                       "mid1Gain":  -1.5,
+                                       "mid2Freq":  3500,
+                                       "mid2Gain":  2,
+                                       "highShelfFreq":  12000,
+                                       "highShelfGain":  2.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -18,
+                                       "ratio":  2.5,
+                                       "attackMs":  20
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Small Bright Room",
+                        "params":  {
+                                       "wetPct":  8,
+                                       "dryPct":  100,
+                                       "decaySec":  0.9
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "plate",
+                      "levelDb":  -20
+                  },
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -24
+                  }
+              ]
 }

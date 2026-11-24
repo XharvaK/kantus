@@ -2,10 +2,12 @@
 
 #include "engine/AudioSession.h"
 #include "engine/PlayerController.h"
+#include "ui/KantusKnob.h"
 #include "ui/NormaLookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -13,19 +15,28 @@
 namespace kantus {
 
 /**
-    Editor for any Session Player region (Drummer, Bass or Keys). Every control reads the
-    recipe through PlayerController and writes back with PlayerController::setParams, so each
-    change is one undo step and regenerates the region and the players that follow it.
-*/
+ * Logic-inspired Session Player editor for Drummer, Bass Player, and Keyboard Player:
+ *   - Top bar: role badge, Style picker, Curated Preset picker, Main | Details tabs,
+ *     Follow Track selector (all 3 players, any non-self track), New Seed, Convert to MIDI,
+ *     and Edit Chords trigger (Bass & Keys).
+ *   - Main tab: role-specific tactile studio view sized for 260-340 px bottom dock
+ *     without cramped scrolling (Drummer Kit Pads + 16-step groove + Half/1x/Double;
+ *     Bass 4/5-string range + rotary Lock/Melody/Octaves/Phrasing; Keys 2-hand keyboard
+ *     range visualizer + Voicing/Voices/Extensions/Strum + chord strip).
+ *   - Details tab: full 2-column inspector exposing every recipe parameter cleanly.
+ */
 class SessionPlayerEditorView final : public juce::Component {
 public:
     SessionPlayerEditorView(AudioSession& session, te::MidiClip& clip, NormaLookAndFeel& laf,
                             std::function<void()> onChanged = {});
     ~SessionPlayerEditorView() override;
 
+    void setOnEditChords(std::function<void()> callback);
+
     void paint(juce::Graphics& g) override;
     void resized() override;
     void lookAndFeelChanged() override;
+    void mouseDown(const juce::MouseEvent& event) override;
 
     /** Every control shows the recipe's current value. */
     void refreshFromClip();
@@ -48,6 +59,8 @@ public:
     bool xyAxisLabelsClearForTest() const;
     int xyAxisLabelCountForTest() const;
     void setPadSideForTest(int side);
+    void setViewTabForTest(int tabIndex);
+    int getViewTabForTest() const noexcept { return activeTab; }
 
 private:
     enum class Kind { slider, integer, toggle, combo };
@@ -56,6 +69,20 @@ private:
     class PreviewComponent;
     struct Control;
     struct StyleInfo;
+    struct PresetInfo;
+
+    struct RotarySlot {
+        juce::String key;
+        juce::Label titleLabel;
+        std::unique_ptr<KantusKnob> knob;
+        juce::Label valueLabel;
+        double minVal = 0.0;
+        double maxVal = 1.0;
+        double step = 0.01;
+        bool isInteger = false;
+        bool isSigned = false;
+        bool isMs = false;
+    };
 
     Control& addControl(Kind kind, const juce::String& key, const juce::String& label,
                         double minimum, double maximum, bool bottom);
@@ -64,6 +91,7 @@ private:
     void addChoice(Control& control, const juce::String& label, const juce::var& value);
     void selectChoice(Control& control, const juce::var& value);
     void rebuildFollowItems(Control& control, const juce::var& current);
+    void rebuildTopFollowItems(const juce::var& current);
 
     void applyParams(const juce::var& params);
     void pushControl(const Control& control, const juce::var& value);
@@ -73,30 +101,72 @@ private:
     void convertNow();
     void setControlsEnabled(bool enabled);
     void applyThemeColours();
+    void setActiveTab(int tabIndex);
+    void buildMainControls();
+    void setupMainKnob(RotarySlot& slot, const juce::String& key, const juce::String& titleText,
+                       double minV, double maxV, double stepV, bool integer = false,
+                       bool signedVal = false, bool ms = false);
+    void syncMainControls(const juce::var& recipe);
+    void updateComponentVisibility();
 
-    /** The region in the session's current Edit, or nullptr once it is deleted or the Edit is replaced. */
     te::MidiClip* resolveClip() const;
 
     AudioSession& session;
     te::EditItemID clipId;
     NormaLookAndFeel& laf;
     std::function<void()> onChanged;
+    std::function<void()> onEditChords;
     juce::String playerType;
     juce::String playerDisplayName;
     bool editable = true;
+    int activeTab = 0; // 0 = Main, 1 = Details
+    bool updatingTopControls = false;
 
     std::vector<StyleInfo> styles;
-    std::vector<int> drummerValues;   // drummer box item n holds drummerValues[n - 1]
+    std::vector<PresetInfo> presets;
+    std::vector<int> drummerValues;
+    std::vector<juce::String> topFollowValues;
+
+    // Header chrome
+    juce::Rectangle<int> headerBounds;
+    juce::Rectangle<int> mainBodyBounds;
+    juce::Rectangle<int> detailsBodyBounds;
+    juce::Rectangle<int> drumStepsBounds;
+    juce::Rectangle<int> keysVisualBounds;
+    juce::Rectangle<int> chordStripBounds;
 
     juce::Label title;
     juce::Label styleLabel;
     juce::ComboBox styleBox;
-    juce::Label description;
+    juce::Label presetLabel;
+    juce::ComboBox presetBox;
+    std::array<juce::TextButton, 2> tabButtons;
+    juce::Label topFollowLabel;
+    juce::ComboBox topFollowBox;
     juce::Label drummerLabel;
     juce::ComboBox drummerBox;
+    juce::Label description;
+
     std::unique_ptr<PadComponent> pad;
     std::unique_ptr<PreviewComponent> preview;
     std::vector<std::unique_ptr<Control>> controls;
+
+    // Main tab interactive controls
+    std::array<juce::TextButton, 7> kitPadButtons;
+    std::array<juce::TextButton, 3> feelTimeButtons; // Half / 1x / Double (drummer)
+    std::array<juce::TextButton, 2> bassStringButtons; // 4-String / 5-String
+    juce::TextButton mainToggleA; // Slides (bass) / Follow Chords (keys)
+    juce::TextButton mainToggleB; // Follow Chords (bass) / Sustain Pedal (keys)
+    juce::ComboBox keysVoicingBox;
+    juce::TextButton editChordsBtn { "Edit Chords..." };
+    std::array<RotarySlot, 4> mainKnobs;
+    juce::uint32 currentPieceMask = 0xffffffffu;
+    int currentLeftPos = 45;
+    int currentRightPos = 62;
+    int currentBassLo = 28;
+    int currentBassHi = 55;
+    juce::String currentChordSummary;
+
     juce::TextButton newSeed { "New Seed" };
     juce::TextButton convert { "Convert to MIDI" };
     juce::Label hint;

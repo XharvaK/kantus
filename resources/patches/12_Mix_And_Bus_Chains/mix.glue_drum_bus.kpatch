@@ -1,44 +1,49 @@
 {
-  "id": "mix.glue_drum_bus",
-  "name": "Glue Drum Bus",
-  "category": "Mix and Bus Chains",
-  "subcategory": "Drum Bus",
-  "trackType": "bus",
-  "tags": [
-    "mix",
-    "bus",
-    "drums",
-    "glue",
-    "compression"
-  ],
-  "midiFx": [],
-  "audioFx": [
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -14,
-        "ratio": 0.5,
-        "attack": 30,
-        "release": 150
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 60,
-        "Low-pass gain": 1,
-        "Mid freq 1": 400,
-        "Mid gain 1": -1.5,
-        "Mid freq 2": 3500,
-        "Mid gain 2": 1,
-        "High-pass freq": 10000,
-        "High-pass gain": 0.5
-      }
-    },
-    {
-      "xmlType": "airwindows_purestconsolebuss"
-    }
-  ],
-  "sends": []
+    "id":  "mix.glue_drum_bus",
+    "name":  "Glue Drum Bus",
+    "category":  "Mix and Bus Chains",
+    "subcategory":  "Drum Bus",
+    "trackType":  "bus",
+    "tags":  [
+                 "mix",
+                 "bus",
+                 "drums",
+                 "glue",
+                 "compression"
+             ],
+    "midiFx":  [
+
+               ],
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -14,
+                                       "ratio":  2,
+                                       "attackMs":  30,
+                                       "releaseMs":  150
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  60,
+                                       "lowShelfGain":  1,
+                                       "mid1Freq":  400,
+                                       "mid1Gain":  -1.5,
+                                       "mid2Freq":  3500,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  10000,
+                                       "highShelfGain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Console Channel"
+                    }
+                ],
+    "sends":  [
+
+              ]
 }

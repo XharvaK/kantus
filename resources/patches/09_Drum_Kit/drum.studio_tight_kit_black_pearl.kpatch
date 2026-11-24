@@ -1,56 +1,58 @@
 {
-  "id": "drum.studio_tight_kit_black_pearl",
-  "name": "Studio Tight Kit (Black Pearl)",
-  "category": "Drum Kit",
-  "subcategory": "Studio",
-  "trackType": "instrument",
-  "tags": [
-    "drums",
-    "kit",
-    "studio",
-    "tight",
-    "black-pearl"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Drums/BlackPearl/BlackPearl.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "studio_drums"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 70,
-        "Low-pass gain": 2,
-        "Mid freq 1": 400,
-        "Mid gain 1": -2,
-        "Mid freq 2": 3500,
-        "Mid gain 2": 3,
-        "High-pass freq": 10000,
-        "High-pass gain": 1.5
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Drum Punch",
-      "params": {
-        "thresholdDb": -16,
-        "ratio": 0.25,
-        "attack": 6,
-        "release": 80
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -14
-    }
-  ]
+    "id":  "drum.studio_tight_kit_black_pearl",
+    "name":  "Studio Tight Kit (Black Pearl)",
+    "category":  "Drum Kit",
+    "subcategory":  "Studio",
+    "trackType":  "instrument",
+    "tags":  [
+                 "drums",
+                 "kit",
+                 "studio",
+                 "tight",
+                 "black-pearl"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Drums/BlackPearl/BlackPearl.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "studio_drums"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  70,
+                                       "lowShelfGain":  2,
+                                       "mid1Freq":  400,
+                                       "mid1Gain":  -2,
+                                       "mid2Freq":  3500,
+                                       "mid2Gain":  3,
+                                       "highShelfFreq":  10000,
+                                       "highShelfGain":  1.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Snare Snap",
+                        "params":  {
+                                       "thresholdDb":  -16,
+                                       "ratio":  4,
+                                       "attackMs":  6,
+                                       "releaseMs":  80
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -14
+                  }
+              ]
 }

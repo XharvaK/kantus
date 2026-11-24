@@ -26,7 +26,8 @@
                    },
     "audioFx":  [
                     {
-                        "xmlType":  "airwindows_purestdrive"
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Warm Tube Grit"
                     },
                     {
                         "xmlType":  "kantusTapeDelay",
@@ -37,25 +38,25 @@
                                    }
                     },
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  300,
-                                       "Low-pass gain":  -2,
-                                       "Mid freq 1":  900,
-                                       "Mid gain 1":  0,
-                                       "Mid freq 2":  2000,
-                                       "Mid gain 2":  2,
-                                       "High-pass freq":  6000,
-                                       "High-pass gain":  1
+                                       "lowShelfFreq":  300,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  900,
+                                       "mid1Gain":  0,
+                                       "mid2Freq":  2000,
+                                       "mid2Gain":  2,
+                                       "highShelfFreq":  6000,
+                                       "highShelfGain":  1
                                    }
                     },
                     {
-                        "xmlType":  "compressor",
-                        "preset":  "Glue",
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
                         "params":  {
                                        "thresholdDb":  -20,
-                                       "ratio":  0.5,
-                                       "attack":  15
+                                       "ratio":  2,
+                                       "attackMs":  15
                                    }
                     }
                 ],

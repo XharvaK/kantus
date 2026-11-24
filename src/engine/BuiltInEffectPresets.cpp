@@ -1,15 +1,13 @@
 #include "engine/BuiltInEffectPresets.h"
 
-#include <tracktion_engine/tracktion_engine.h>
-
-#include <initializer_list>
-#include <utility>
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
 
 namespace kantus {
 
 namespace {
-
-namespace te = tracktion;
 
 juce::var makeParameters(std::initializer_list<std::pair<const char*, juce::var>> values)
 {
@@ -25,21 +23,21 @@ juce::var makeParameters(std::initializer_list<std::pair<const char*, juce::var>
 const std::vector<EffectChainStep>& vocalChainSteps()
 {
     static const std::vector<EffectChainStep> steps {
-        { te::EqualiserPlugin::xmlTypeName,
-          "Low and air shelves for a close vocal",
-          makeParameters ({ { "lowShelfHz", 95.0 },
-                            { "lowShelfGainDb", -2.0 },
-                            { "highShelfHz", 9500.0 },
-                            { "highShelfGainDb", 3.2 } }) },
-        { te::CompressorPlugin::xmlTypeName,
-          "Level control with gentle limiting",
+        { ChannelEqPlugin::xmlTypeName,
+          "High-pass cleanup and air presence for close vocal",
+          makeParameters ({ { "lowCutHz", 95.0 }, { "highShelfHz", 9500.0 }, { "highShelfGainDb", 3.0 } }) },
+        { ChannelDynamicsPlugin::xmlTypeName,
+          "Controlled vocal compression with safety ceiling",
           makeParameters ({ { "thresholdDb", -18.0 }, { "ratio", 3.0 } }) },
-        { te::ReverbPlugin::xmlTypeName,
-          "Room send",
-          makeParameters ({ { "sendDb", -12.0 } }) },
-        { te::DelayPlugin::xmlTypeName,
-          "Quarter note echo send",
-          makeParameters ({ { "sendDb", -18.0 }, { "sync", "1/4" }, { "feedback", 0.3 } }) }
+        { "airwindows_debess",
+          "Gentle de-essing on sibilant consonants",
+          makeParameters ({ { "intense", 0.32 } }) },
+        { StudioReverbPlugin::xmlTypeName,
+          "Vocal plate space",
+          makeParameters ({ { "preset", "Lead Vocal Plate" } }) },
+        { TapeDelayPlugin::xmlTypeName,
+          "Quarter note ducked vocal echo",
+          makeParameters ({ { "preset", "Vocal 1/4 Throw (Ducked)" } }) }
     };
 
     return steps;

@@ -304,29 +304,18 @@ juce::String builtInDocument(const BuiltInSpec& spec, te::Plugin& plugin)
 
     text << "\n## Presets\n\n";
 
-    const auto& presets = BuiltInPluginPresets::getPresets(spec.xmlTypeName);
+    const auto presets = BuiltInPluginPresets::listPresetMeta(spec.xmlTypeName);
 
     if (presets.empty()) {
         text << "No built-in presets.\n";
         return text;
     }
 
-    text << "| name | category | values |\n";
-    text << "| --- | --- | --- |\n";
+    text << "| name | category |\n";
+    text << "| --- | --- |\n";
 
-    for (const auto& preset : presets) {
-        juce::String values;
-
-        for (const auto& value : preset.values) {
-            if (values.isNotEmpty())
-                values << "; ";
-
-            values << cell(juce::String(value.paramID)) << "=" << builtInParameterCell(value.value);
-        }
-
-        text << "| " << cell(juce::String(preset.name)) << " | " << cell(juce::String(preset.category))
-             << " | " << values << " |\n";
-    }
+    for (const auto& preset : presets)
+        text << "| " << cell(preset.name) << " | " << cell(preset.category) << " |\n";
 
     return text;
 }
@@ -730,18 +719,12 @@ void CapabilityExporter::exportVst3(const juce::File& root,
 
 void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& root)
 {
-    // The same list plugin.listCatalog reports for built-ins, without the Starter Instrument.
+    // Zero-duplication Logic-style built-in suite plus Quick Sampler.
     std::vector<BuiltInSpec> specs;
 
-    for (const auto& effect : stockEffects())
+    for (const auto& effect : allNativeEffects())
         specs.push_back({ effect.displayName, effect.xmlTypeName, effect.category, false });
 
-    for (const auto& effect : airwindowsEffects())
-        specs.push_back({ effect.displayName, effect.xmlTypeName, effect.category, false });
-
-    specs.push_back({ "Channel EQ", ChannelEqPlugin::xmlTypeName, "Kantus", false });
-    specs.push_back({ "Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName, "Kantus", false });
-    specs.push_back({ "Utility Tuner", UtilityTunerPlugin::xmlTypeName, "Kantus", false });
     specs.push_back({ "Quick Sampler", QuickSamplerPlugin::xmlTypeName, "Kantus", true });
 
     const auto folder = root.getChildFile("BuiltIn");

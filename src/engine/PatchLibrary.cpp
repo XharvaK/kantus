@@ -1,7 +1,12 @@
 #include "engine/PatchLibrary.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioFilterPlugin.h"
 #include "dsp/TrimProcessor.h"
+#include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/UndoScope.h"
 
@@ -270,9 +275,14 @@ bool parseInstrument (const juce::var& value, PatchInfo& out, juce::String* erro
 
 juce::String normaliseXmlType (const juce::String& xmlType)
 {
-    // Tracktion calls its four band EQ "4bandEq"; patches may use the friendlier spelling.
-    if (xmlType.equalsIgnoreCase ("channelEq"))
-        return "4bandEq";
+    if (xmlType.equalsIgnoreCase ("channelEq") || xmlType.equalsIgnoreCase ("4bandEq"))
+        return ChannelEqPlugin::xmlTypeName;
+
+    if (xmlType.equalsIgnoreCase ("compressor"))
+        return ChannelDynamicsPlugin::xmlTypeName;
+
+    if (xmlType.equalsIgnoreCase ("lowpass"))
+        return StudioFilterPlugin::xmlTypeName;
 
     return xmlType;
 }
@@ -310,19 +320,124 @@ void applyFxSettings (te::Plugin& plugin,
                       const juce::String& xmlType,
                       const PatchFx& settings)
 {
+    juce::ignoreUnused (xmlType);
+
     if (settings.preset.isNotEmpty())
+        BuiltInPluginPresets::applyPreset (plugin, settings.preset, false);
+
+    if (auto* eq = dynamic_cast<ChannelEqPlugin*> (&plugin))
     {
-        for (const auto& preset : BuiltInPluginPresets::getPresets (xmlType))
+        auto setBandField = [eq] (int bandIndex, int defaultType, bool isFreq, float val)
         {
-            if (settings.preset != preset.name)
-                continue;
+            auto band = eq->getBand (bandIndex);
+            band.enabled = true;
+            if (defaultType >= 0)
+                band.type = defaultType;
+            if (isFreq)
+                band.freqHz = val;
+            else
+                band.gainDb = val;
+            eq->setBand (bandIndex, band);
+        };
 
-            for (const auto& value : preset.values)
-                if (auto* parameter = findParameter (plugin, value.paramID))
-                    setParameterValue (*parameter, static_cast<double> (value.value));
+        for (const auto& kv : settings.params)
+        {
+            const auto& k = kv.first;
+            const float v = static_cast<float> (kv.second);
 
-            break;
+            if (k.equalsIgnoreCase ("lowCutHz"))
+                setBandField (0, ChannelEqPlugin::LowCut, true, v);
+            else if (k.equalsIgnoreCase ("highCutHz"))
+                setBandField (7, ChannelEqPlugin::HighCut, true, v);
+            else if (k.equalsIgnoreCase ("lowShelfFreq") || k.equalsIgnoreCase ("Low-pass freq"))
+                setBandField (1, ChannelEqPlugin::LowShelf, true, v);
+            else if (k.equalsIgnoreCase ("lowShelfGain") || k.equalsIgnoreCase ("Low-pass gain"))
+                setBandField (1, ChannelEqPlugin::LowShelf, false, v);
+            else if (k.equalsIgnoreCase ("mid1Freq") || k.equalsIgnoreCase ("Mid freq 1"))
+                setBandField (3, ChannelEqPlugin::Peak, true, v);
+            else if (k.equalsIgnoreCase ("mid1Gain") || k.equalsIgnoreCase ("Mid gain 1"))
+                setBandField (3, ChannelEqPlugin::Peak, false, v);
+            else if (k.equalsIgnoreCase ("mid2Freq") || k.equalsIgnoreCase ("Mid freq 2"))
+                setBandField (5, ChannelEqPlugin::Peak, true, v);
+            else if (k.equalsIgnoreCase ("mid2Gain") || k.equalsIgnoreCase ("Mid gain 2"))
+                setBandField (5, ChannelEqPlugin::Peak, false, v);
+            else if (k.equalsIgnoreCase ("highShelfFreq") || k.equalsIgnoreCase ("High-pass freq"))
+                setBandField (6, ChannelEqPlugin::HighShelf, true, v);
+            else if (k.equalsIgnoreCase ("highShelfGain") || k.equalsIgnoreCase ("High-pass gain"))
+                setBandField (6, ChannelEqPlugin::HighShelf, false, v);
         }
+        return;
+    }
+
+    if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*> (&plugin))
+    {
+        auto p = dyn->getParams();
+        for (const auto& kv : settings.params)
+        {
+            const auto& k = kv.first;
+            const float v = static_cast<float> (kv.second);
+
+            if (k.equalsIgnoreCase ("gateEnabled"))
+                p.gateEnabled = v >= 0.5f;
+            else if (k.equalsIgnoreCase ("gateThresholdDb"))
+                p.gateThresholdDb = v;
+            else if (k.equalsIgnoreCase ("compEnabled"))
+                p.compEnabled = v >= 0.5f;
+            else if (k.equalsIgnoreCase ("thresholdDb"))
+                p.thresholdDb = v;
+            else if (k.equalsIgnoreCase ("ratio"))
+                p.ratio = (v > 0.0f && v < 1.0f) ? (1.0f / v) : v;
+            else if (k.equalsIgnoreCase ("attackMs") || k.equalsIgnoreCase ("attack"))
+                p.attackMs = v;
+            else if (k.equalsIgnoreCase ("releaseMs") || k.equalsIgnoreCase ("release"))
+                p.releaseMs = v;
+            else if (k.equalsIgnoreCase ("makeupDb") || k.equalsIgnoreCase ("output gain"))
+                p.makeupDb = v;
+            else if (k.equalsIgnoreCase ("limiterEnabled"))
+                p.limiterEnabled = v >= 0.5f;
+            else if (k.equalsIgnoreCase ("ceilingDb"))
+                p.ceilingDb = v;
+        }
+        dyn->setParams (p);
+        return;
+    }
+
+    if (auto* lim = dynamic_cast<MasterLimiterPlugin*> (&plugin))
+    {
+        auto p = lim->getParams();
+        for (const auto& kv : settings.params)
+        {
+            const auto& k = kv.first;
+            const float v = static_cast<float> (kv.second);
+
+            if (k.equalsIgnoreCase ("ceilingDb"))
+                p.ceilingDb = v;
+            else if (k.equalsIgnoreCase ("lookaheadMs"))
+                p.lookaheadMs = v;
+            else if (k.equalsIgnoreCase ("releaseMs"))
+                p.releaseMs = v;
+        }
+        lim->setParams (p);
+        return;
+    }
+
+    if (auto* util = dynamic_cast<UtilityTunerPlugin*> (&plugin))
+    {
+        for (const auto& kv : settings.params)
+        {
+            const auto& k = kv.first;
+            const float v = static_cast<float> (kv.second);
+
+            if (k.equalsIgnoreCase ("gainDb"))
+                util->setGainDb (v);
+            else if (k.equalsIgnoreCase ("width"))
+                util->setWidth (v);
+            else if (k.equalsIgnoreCase ("monoSum"))
+                util->setMonoSum (v >= 0.5f);
+            else if (k.equalsIgnoreCase ("polarityInvert"))
+                util->setPolarityInvert (v >= 0.5f);
+        }
+        return;
     }
 
     for (const auto& overrideValue : settings.params)

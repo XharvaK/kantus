@@ -305,12 +305,26 @@ public:
         if (count == 0)
             return;
 
-        int x = 0;
+        const auto font = laf.makeFont(norma::core::text::label);
+        const int pad = px(norma::core::space::s16);
+        std::vector<float> minW(static_cast<std::size_t>(count), 1.0f);
+        float totalMin = 0.0f;
 
         for (int i = 0; i < count; ++i) {
-            const int next = (i + 1) * getWidth() / count;
-            buttons[static_cast<std::size_t>(i)]->setBounds(x, 0, next - x, getHeight());
-            x = next;
+            minW[static_cast<std::size_t>(i)] = text_fit::widthOf(font, labels[i]) + static_cast<float>(pad);
+            totalMin += minW[static_cast<std::size_t>(i)];
+        }
+
+        const float totalAvail = static_cast<float>(std::max(1, getWidth()));
+        float x = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            const float share = (totalMin > 0.0f)
+                                    ? (totalAvail * (minW[static_cast<std::size_t>(i)] / totalMin))
+                                    : (totalAvail / static_cast<float>(count));
+            const int intX = static_cast<int>(std::lround(x));
+            const int intEnd = (i + 1 == count) ? getWidth() : static_cast<int>(std::lround(x + share));
+            buttons[static_cast<std::size_t>(i)]->setBounds(intX, 0, std::max(1, intEnd - intX), getHeight());
+            x += share;
         }
     }
 
@@ -549,6 +563,28 @@ void NewTracksDialog::addCaption(juce::Label& label, const juce::String& text)
     addAndMakeVisible(label);
 }
 
+namespace {
+
+const juce::StringArray& roleGenreNames(const NewTracksOptions& o, const juce::String& role)
+{
+    if (role == "bass" && ! o.bassGenreNames.isEmpty())       return o.bassGenreNames;
+    if (role == "keys" && ! o.keysGenreNames.isEmpty())       return o.keysGenreNames;
+    if (role == "section" && ! o.sectionGenreNames.isEmpty()) return o.sectionGenreNames;
+    if (role == "drummer" && ! o.drummerGenreNames.isEmpty()) return o.drummerGenreNames;
+    return o.genreNames;
+}
+
+const juce::StringArray& roleGenreIds(const NewTracksOptions& o, const juce::String& role)
+{
+    if (role == "bass" && ! o.bassGenreIds.isEmpty())       return o.bassGenreIds;
+    if (role == "keys" && ! o.keysGenreIds.isEmpty())       return o.keysGenreIds;
+    if (role == "section" && ! o.sectionGenreIds.isEmpty()) return o.sectionGenreIds;
+    if (role == "drummer" && ! o.drummerGenreIds.isEmpty()) return o.drummerGenreIds;
+    return o.genreIds;
+}
+
+} // namespace
+
 void NewTracksDialog::buildSessionPlayerPage()
 {
     addCaption(roleLabel, "Player");
@@ -559,13 +595,23 @@ void NewTracksDialog::buildSessionPlayerPage()
     roleSegments = std::make_unique<SegmentControl>(laf, options.playerRoleNames, nextRadioGroupId());
     roleSegments->onChange = [this](int index) {
         request.playerRole = idAt(options.playerRoleIds, index);
+        const auto& names = roleGenreNames(options, request.playerRole);
+        const auto& ids = roleGenreIds(options, request.playerRole);
+        request.styleId = idAt(ids, 0);
+        fillCombo(styleBox, names, ids, request.styleId, "No styles");
+        syncSessionPlayerPage();
         updateCreateState();
     };
     addAndMakeVisible(*roleSegments);
 
-    fillCombo(styleBox, options.genreNames, options.genreIds, request.styleId, "No styles");
+    fillCombo(styleBox,
+              roleGenreNames(options, request.playerRole),
+              roleGenreIds(options, request.playerRole),
+              request.styleId,
+              "No styles");
     styleBox.onChange = [this] {
-        request.styleId = idAt(options.genreIds, styleBox.getSelectedId() - 1);
+        const auto& ids = roleGenreIds(options, request.playerRole);
+        request.styleId = idAt(ids, styleBox.getSelectedId() - 1);
         updateCreateState();
     };
     addAndMakeVisible(styleBox);
@@ -798,7 +844,7 @@ void NewTracksDialog::syncSessionPlayerPage()
     const int roleIndex = indexOfId(options.playerRoleIds, request.playerRole);
     roleSegments->select(roleIndex >= 0 ? roleIndex : 0, false);
 
-    const int styleIndex = indexOfId(options.genreIds, request.styleId);
+    const int styleIndex = indexOfId(roleGenreIds(options, request.playerRole), request.styleId);
     styleBox.setSelectedId(styleIndex >= 0 ? styleIndex + 1 : 1, juce::dontSendNotification);
 
     lengthSegments->select(request.regionBars == 4 ? 0 : 1, false);
@@ -812,9 +858,10 @@ void NewTracksDialog::syncSessionPlayerPage()
 
 void NewTracksDialog::syncInstrumentPage()
 {
-    const int patchIndex = indexOfId(options.patchIds, request.patchId);
-    instrumentPatchBox.setSelectedId(patchIndex >= 0 ? patchIndex + 1 : 1,
-                                     juce::dontSendNotification);
+    int patchIndex = indexOfId(options.patchIds, request.patchId);
+    if (request.patchId == "__auto__" || patchIndex < 0)
+        patchIndex = std::max(0, indexOfId(options.patchIds, {}));
+    instrumentPatchBox.setSelectedId(patchIndex + 1, juce::dontSendNotification);
 
     libraryToggle.setToggleState(request.openLibraryPane, juce::dontSendNotification);
     setTrackCount(request.trackCount);
@@ -891,7 +938,12 @@ bool NewTracksDialog::selectPlayerRoleForTest(const juce::String& roleId)
         return false;
 
     request.playerRole = roleId;
+    const auto& names = roleGenreNames(options, roleId);
+    const auto& ids = roleGenreIds(options, roleId);
+    request.styleId = idAt(ids, 0);
+    fillCombo(styleBox, names, ids, request.styleId, "No styles");
     roleSegments->select(index, false);
+    syncSessionPlayerPage();
     updateCreateState();
     return true;
 }
@@ -1081,11 +1133,13 @@ void NewTracksDialog::layoutSessionPlayerPage(juce::Rectangle<int> area)
     RowCursor rows { area,
                      px(norma::core::space::s48 * 2.6f),
                      px(norma::core::space::s48 * 7.0f) };
+    const int fullRoleWidth = juce::jmax(rows.controlWidth,
+                                         area.getWidth() - rows.captionWidth - px(norma::core::space::s8));
     const int narrowControlWidth = px(norma::core::space::s20 * 13.0f);
 
     const auto roleRow = rows.nextRow();
     roleLabel.setBounds(rows.caption(roleRow));
-    roleSegments->setBounds(rows.control(roleRow, rows.controlWidth));
+    roleSegments->setBounds(rows.control(roleRow, fullRoleWidth));
 
     const auto styleRow = rows.nextRow();
     styleLabel.setBounds(rows.caption(styleRow));

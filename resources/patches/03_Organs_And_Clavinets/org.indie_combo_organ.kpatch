@@ -34,19 +34,20 @@
                                    }
                     },
                     {
-                        "xmlType":  "airwindows_purestdrive"
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Warm Tube Grit"
                     },
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  130,
-                                       "Low-pass gain":  -1,
-                                       "Mid freq 1":  600,
-                                       "Mid gain 1":  -1,
-                                       "Mid freq 2":  3000,
-                                       "Mid gain 2":  1,
-                                       "High-pass freq":  7000,
-                                       "High-pass gain":  0.5
+                                       "lowShelfFreq":  130,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  600,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  7000,
+                                       "highShelfGain":  0.5
                                    }
                     }
                 ],

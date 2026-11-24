@@ -232,7 +232,7 @@ int runUxAuditLabelsMainSelfTests(AudioSession& session,
                && view.getLibraryPreviewTooltipForTest() == "Select an instrument patch to preview.");
 
     view.previewLibraryRowForTest(3);
-    view.setLibraryCategoryFilterForTest("Pianos");
+    view.setLibraryCategoryFilterForTest("Acoustic Pianos");
     report("UX audit labels main: the Pianos filter shows the built-in piano patches",
            view.getVisibleLibraryRowCountForTest() >= 1);
     view.setLibraryCategoryFilterForTest("All");

@@ -1,0 +1,283 @@
+#include "dsp/StudioFilterPlugin.h"
+
+#include <algorithm>
+#include <cmath>
+#include <complex>
+
+namespace kantus {
+namespace {
+
+const juce::Identifier kModeId { "mode" };
+const juce::Identifier kSlopeId { "slope" };
+const juce::Identifier kCutoffId { "cutoffHz" };
+const juce::Identifier kResonanceId { "resonance" };
+const juce::Identifier kDriveId { "drive" };
+const juce::Identifier kMixId { "mix" };
+
+constexpr float kPi = 3.14159265358979323846f;
+constexpr float kMinCutoffHz = 20.0f;
+constexpr float kMaxCutoffHz = 20000.0f;
+
+juce::String formatHz(float hz)
+{
+    if (hz >= 1000.0f)
+        return juce::String(hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz";
+    return juce::String(juce::roundToInt(hz)) + " Hz";
+}
+
+} // namespace
+
+const char* StudioFilterPlugin::xmlTypeName = "kantusStudioFilter";
+
+juce::ValueTree StudioFilterPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+juce::StringArray StudioFilterPlugin::getModeNames()
+{
+    return { "Low Pass", "High Pass", "Band Pass", "Notch" };
+}
+
+juce::StringArray StudioFilterPlugin::getSlopeNames()
+{
+    return { "12 dB", "24 dB" };
+}
+
+StudioFilterPlugin::StudioFilterPlugin(te::PluginCreationInfo info)
+    : te::Plugin(info)
+{
+    auto* um = getUndoManager();
+
+    modeValue.referTo(state, kModeId, um, 0.0f);
+    modeParam = addParam("mode", "Mode", juce::NormalisableRange<float> { 0.0f, 3.0f, 1.0f },
+                         [](float v) { return getModeNames()[juce::jlimit(0, 3, juce::roundToInt(v))]; },
+                         [](const juce::String& s) {
+                             const int idx = getModeNames().indexOf(s.trim(), true);
+                             return static_cast<float>(idx >= 0 ? idx : 0);
+                         });
+    modeParam->attachToCurrentValue(modeValue);
+
+    slopeValue.referTo(state, kSlopeId, um, 0.0f);
+    slopeParam = addParam("slope", "Slope", juce::NormalisableRange<float> { 0.0f, 1.0f, 1.0f },
+                          [](float v) { return getSlopeNames()[juce::roundToInt(v) >= 1 ? 1 : 0]; },
+                          [](const juce::String& s) {
+                              return s.containsIgnoreCase("24") ? 1.0f : 0.0f;
+                          });
+    slopeParam->attachToCurrentValue(slopeValue);
+
+    juce::NormalisableRange<float> cutoffRange { kMinCutoffHz, kMaxCutoffHz, 0.1f };
+    cutoffRange.setSkewForCentre(1000.0f);
+    cutoffValue.referTo(state, kCutoffId, um, 2400.0f);
+    cutoffParam = addParam("cutoffHz", "Cutoff", cutoffRange,
+                           formatHz,
+                           [](const juce::String& s) { return std::clamp(s.getFloatValue(), kMinCutoffHz, kMaxCutoffHz); });
+    cutoffParam->attachToCurrentValue(cutoffValue);
+
+    resonanceValue.referTo(state, kResonanceId, um, 18.0f);
+    resonanceParam = addParam("resonance", "Resonance", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                              [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                              [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    resonanceParam->attachToCurrentValue(resonanceValue);
+
+    driveValue.referTo(state, kDriveId, um, 0.0f);
+    driveParam = addParam("drive", "Drive", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                          [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                          [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    driveParam->attachToCurrentValue(driveValue);
+
+    mixValue.referTo(state, kMixId, um, 100.0f);
+    mixParam = addParam("mix", "Mix", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                        [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                        [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    mixParam->attachToCurrentValue(mixValue);
+}
+
+StudioFilterPlugin::~StudioFilterPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void StudioFilterPlugin::initialise(const te::PluginInitialisationInfo& info)
+{
+    audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    reset();
+}
+
+void StudioFilterPlugin::deinitialise()
+{
+    reset();
+}
+
+void StudioFilterPlugin::reset()
+{
+    for (auto& ch : stages)
+        for (auto& stage : ch)
+            stage.reset();
+
+    smoothedCutoffHz = cutoffParam != nullptr ? cutoffParam->getCurrentValue() : 2400.0f;
+    smoothedResonance = (resonanceParam != nullptr ? resonanceParam->getCurrentValue() : 18.0f) * 0.01f;
+    smoothedDrive = (driveParam != nullptr ? driveParam->getCurrentValue() : 0.0f) * 0.01f;
+    smoothedMix = (mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f;
+}
+
+float StudioFilterPlugin::processStage(SvfStage& stage, float input, float g, float k, int mode) noexcept
+{
+    const float a1 = 1.0f / (1.0f + g * (g + k));
+    const float a2 = g * a1;
+    const float a3 = g * a2;
+
+    const float v3 = input - stage.ic2eq;
+    const float v1 = a1 * stage.ic1eq + a2 * v3;
+    const float v2 = stage.ic2eq + a2 * stage.ic1eq + a3 * v3;
+
+    stage.ic1eq = 2.0f * v1 - stage.ic1eq;
+    stage.ic2eq = 2.0f * v2 - stage.ic2eq;
+
+    if (! std::isfinite(stage.ic1eq)) stage.ic1eq = 0.0f;
+    if (! std::isfinite(stage.ic2eq)) stage.ic2eq = 0.0f;
+
+    switch (mode) {
+        case kModeHighPass: return input - k * v1 - v2;
+        case kModeBandPass: return v1;
+        case kModeNotch:    return input - k * v1;
+        case kModeLowPass:
+        default:            return v2;
+    }
+}
+
+void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
+        return;
+
+    if (! isEnabled())
+        return;
+
+    juce::ScopedNoDenormals noDenormals;
+
+    auto& buffer = *fc.destBuffer;
+    const int numChannels = std::min(buffer.getNumChannels(), 2);
+    const int numSamples = fc.bufferNumSamples;
+    const int startSample = fc.bufferStartSample;
+
+    const int mode = getCurrentMode();
+    const bool is24Db = getCurrentSlope() == 1;
+    const float targetCutoff = std::clamp(cutoffParam != nullptr ? cutoffParam->getCurrentValue() : 2400.0f,
+                                          kMinCutoffHz, static_cast<float>(audioSampleRate * 0.45));
+    const float targetRes = std::clamp((resonanceParam != nullptr ? resonanceParam->getCurrentValue() : 18.0f) * 0.01f, 0.0f, 1.0f);
+    const float targetDrive = std::clamp((driveParam != nullptr ? driveParam->getCurrentValue() : 0.0f) * 0.01f, 0.0f, 1.0f);
+    const float targetMix = std::clamp((mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f, 0.0f, 1.0f);
+
+    const float alpha = 1.0f - std::exp(-1.0f / std::max(1.0f, static_cast<float>(0.008 * audioSampleRate)));
+    const float sr = static_cast<float>(audioSampleRate);
+
+    float* ch0 = buffer.getWritePointer(0, startSample);
+    float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
+
+    for (int i = 0; i < numSamples; ++i) {
+        smoothedCutoffHz += alpha * (targetCutoff - smoothedCutoffHz);
+        smoothedResonance += alpha * (targetRes - smoothedResonance);
+        smoothedDrive += alpha * (targetDrive - smoothedDrive);
+        smoothedMix += alpha * (targetMix - smoothedMix);
+
+        const float g = std::tan(kPi * std::clamp(smoothedCutoffHz, kMinCutoffHz, sr * 0.45f) / sr);
+        // k = 1/Q; map 0..100% resonance smoothly from Q=0.6 (butterworth-ish) to Q=14.
+        const float q = 0.6f + smoothedResonance * smoothedResonance * 13.4f;
+        const float k = 1.0f / q;
+        const float driveGain = 1.0f + smoothedDrive * 3.5f;
+
+        const float in0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
+        float wet0 = in0;
+        if (smoothedDrive > 1.0e-4f && in0 != 0.0f)
+            wet0 = std::tanh(wet0 * driveGain) / std::tanh(driveGain);
+        wet0 = processStage(stages[0][0], wet0, g, k, mode);
+        if (is24Db)
+            wet0 = processStage(stages[0][1], wet0, g, k * 0.85f, mode);
+        const float out0 = in0 * (1.0f - smoothedMix) + wet0 * smoothedMix;
+        ch0[i] = (std::isfinite(out0) && out0 != 0.0f) ? out0 : 0.0f;
+
+        if (ch1 != nullptr) {
+            const float in1 = std::isfinite(ch1[i]) ? ch1[i] : 0.0f;
+            float wet1 = in1;
+            if (smoothedDrive > 1.0e-4f && in1 != 0.0f)
+                wet1 = std::tanh(wet1 * driveGain) / std::tanh(driveGain);
+            wet1 = processStage(stages[1][0], wet1, g, k, mode);
+            if (is24Db)
+                wet1 = processStage(stages[1][1], wet1, g, k * 0.85f, mode);
+            const float out1 = in1 * (1.0f - smoothedMix) + wet1 * smoothedMix;
+            ch1[i] = (std::isfinite(out1) && out1 != 0.0f) ? out1 : 0.0f;
+        }
+    }
+}
+
+void StudioFilterPlugin::flushPluginStateToValueTree()
+{
+    te::Plugin::flushPluginStateToValueTree();
+}
+
+void StudioFilterPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, modeValue, slopeValue, cutoffValue, resonanceValue, driveValue, mixValue);
+    for (auto* param : getAutomatableParameters())
+        if (param != nullptr)
+            param->updateFromAttachedValue();
+}
+
+int StudioFilterPlugin::getCurrentMode() const noexcept
+{
+    const float raw = modeParam != nullptr ? modeParam->getCurrentValue() : 0.0f;
+    return juce::jlimit(0, kNumModes - 1, juce::roundToInt(raw));
+}
+
+int StudioFilterPlugin::getCurrentSlope() const noexcept
+{
+    const float raw = slopeParam != nullptr ? slopeParam->getCurrentValue() : 0.0f;
+    return juce::roundToInt(raw) >= 1 ? 1 : 0;
+}
+
+float StudioFilterPlugin::evaluateMagnitudeDb(float freqHz) const noexcept
+{
+    if (! isEnabled())
+        return 0.0f;
+
+    const float cutoff = std::clamp(cutoffParam != nullptr ? cutoffParam->getCurrentValue() : 2400.0f,
+                                    kMinCutoffHz, kMaxCutoffHz);
+    const float res = std::clamp((resonanceParam != nullptr ? resonanceParam->getCurrentValue() : 18.0f) * 0.01f, 0.0f, 1.0f);
+    const float mix = std::clamp((mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f, 0.0f, 1.0f);
+    const float q = 0.6f + res * res * 13.4f;
+    const float k = 1.0f / q;
+    const int mode = getCurrentMode();
+    const bool is24Db = getCurrentSlope() == 1;
+
+    const std::complex<double> s(0.0, static_cast<double>(std::max(1.0f, freqHz)) / static_cast<double>(cutoff));
+    const std::complex<double> denom = (s * s) + (static_cast<double>(k) * s) + 1.0;
+
+    std::complex<double> h(1.0, 0.0);
+    switch (mode) {
+        case kModeHighPass: h = (s * s) / denom; break;
+        case kModeBandPass: h = s / denom; break;
+        case kModeNotch:    h = ((s * s) + 1.0) / denom; break;
+        case kModeLowPass:
+        default:            h = 1.0 / denom; break;
+    }
+
+    if (is24Db) {
+        const std::complex<double> denom2 = (s * s) + (static_cast<double>(k * 0.85f) * s) + 1.0;
+        std::complex<double> h2(1.0, 0.0);
+        switch (mode) {
+            case kModeHighPass: h2 = (s * s) / denom2; break;
+            case kModeBandPass: h2 = s / denom2; break;
+            case kModeNotch:    h2 = ((s * s) + 1.0) / denom2; break;
+            case kModeLowPass:
+            default:            h2 = 1.0 / denom2; break;
+        }
+        h *= h2;
+    }
+
+    const std::complex<double> blended = (1.0 - static_cast<double>(mix)) + static_cast<double>(mix) * h;
+    const double mag = std::max(1.0e-5, std::abs(blended));
+    return std::clamp(static_cast<float>(20.0 * std::log10(mag)), -36.0f, 24.0f);
+}
+
+} // namespace kantus

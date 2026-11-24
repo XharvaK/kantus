@@ -1,57 +1,59 @@
 {
-  "id": "vox.wide_backing_harmony",
-  "name": "Wide Backing Harmony",
-  "category": "Voice",
-  "subcategory": "Backing",
-  "trackType": "audio",
-  "tags": [
-    "vocal",
-    "backing",
-    "harmony",
-    "wide",
-    "stack"
-  ],
-  "midiFx": [],
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Subtle Stereo Widener",
-      "params": {
-        "mix": 30,
-        "stereoPhase": 120
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 350,
-        "Low-pass gain": -2,
-        "Mid freq 1": 900,
-        "Mid gain 1": -1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 1,
-        "High-pass freq": 9000,
-        "High-pass gain": 0.5
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Vocal Level",
-      "params": {
-        "thresholdDb": -24,
-        "ratio": 0.4,
-        "attack": 20
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "plate",
-      "levelDb": -16
-    },
-    {
-      "busRole": "room",
-      "levelDb": -20
-    }
-  ]
+    "id":  "vox.wide_backing_harmony",
+    "name":  "Wide Backing Harmony",
+    "category":  "Voice",
+    "subcategory":  "Backing",
+    "trackType":  "audio",
+    "tags":  [
+                 "vocal",
+                 "backing",
+                 "harmony",
+                 "wide",
+                 "stack"
+             ],
+    "midiFx":  [
+
+               ],
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Subtle Stereo Widener",
+                        "params":  {
+                                       "mix":  30,
+                                       "stereoPhase":  120
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  350,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  900,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  9000,
+                                       "highShelfGain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Vocal Smooth",
+                        "params":  {
+                                       "thresholdDb":  -24,
+                                       "ratio":  2.5,
+                                       "attackMs":  20
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "plate",
+                      "levelDb":  -16
+                  },
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -20
+                  }
+              ]
 }

@@ -45,12 +45,9 @@ const std::set<juce::String>& officialHosts()
         "github.com",
         "vital.audio",
         "asb2m10.github.io",
-        "airwindows.com",
-        "michaelwillis.github.io",
-        "valhalladsp.com",
-        "tal-software.com",
-        "quamplex.com",
-        "powerdrumkit.com"
+        "decentsamples.com",
+        "labs.spitfireaudio.com",
+        "valhalladsp.com"
     };
 
     return hosts;
@@ -62,16 +59,14 @@ void testListMatchesPlan(const CheckFn& check)
 
     const juce::StringArray expected {
         "Surge XT",
-        "Shortcircuit XT",
-        "Vital",
         "Dexed",
         "OB-Xf",
-        "Airwindows",
-        "Dragonfly Reverb",
-        "Valhalla Free",
-        "TAL Free",
-        "Geonkick",
-        "MT Power Drum Kit 2"
+        "Shortcircuit XT",
+        "Neural Amp Modeler",
+        "Vital",
+        "Decent Sampler",
+        "Spitfire LABS",
+        "Valhalla Supermassive"
     };
 
     bool ok = static_cast<int>(items.size()) == expected.size();
@@ -113,34 +108,25 @@ void testDetectionFindsInstalledVst3(const CheckFn& check, const juce::File& tes
 
     const auto* surge = findItem("Surge XT");
     const auto* vital = findItem("Vital");
-    const auto* dragonfly = findItem("Dragonfly Reverb");
+    const auto* nam = findItem("Neural Amp Modeler");
 
-    bool ok = surge != nullptr && vital != nullptr && dragonfly != nullptr;
+    bool ok = surge != nullptr && vital != nullptr && nam != nullptr;
 
     ok = ok && isEssentialsItemInstalled(*surge, root);
     ok = ok && ! isEssentialsItemInstalled(*vital, root);
-    ok = ok && ! isEssentialsItemInstalled(*dragonfly, root);
+    ok = ok && ! isEssentialsItemInstalled(*nam, root);
 
     // A missing root is never installed, even for a hint that would match elsewhere.
     ok = ok && ! isEssentialsItemInstalled(*surge, testRoot.getChildFile("no-such-root"));
 
-    // Group items use wildcards: one installed Dragonfly bundle is enough for that item.
-    root.getChildFile("Dragonfly Hall Reverb.vst3").createDirectory();
-    ok = ok && isEssentialsItemInstalled(*dragonfly, root);
-
-    // A group with several products needs all of them.
-    const auto* tal = findItem("TAL Free");
-    ok = ok && tal != nullptr && ! isEssentialsItemInstalled(*tal, root);
-    root.getChildFile("TAL-NoiseMaker.vst3").createDirectory();
-    root.getChildFile("TAL-Reverb-4.vst3").createDirectory();
-    root.getChildFile("TAL-Chorus-LX.vst3").createDirectory();
-    root.getChildFile("TAL-Vocoder.vst3").createDirectory();
-    ok = ok && tal != nullptr && isEssentialsItemInstalled(*tal, root);
+    // Group/wildcard items match partial names ending with .vst3.
+    root.getChildFile("NeuralAmpModeler.vst3").createDirectory();
+    ok = ok && isEssentialsItemInstalled(*nam, root);
 
     // Matching is case insensitive and anchored; a backup name is not a plugin.
     ok = ok && essentialsWildcardMatch("surge XT.vst3", "Surge XT.vst3");
-    ok = ok && essentialsWildcardMatch("Dragonfly*.vst3", "DRAGONFLY HALL REVERB.VST3");
-    ok = ok && essentialsWildcardMatch("MT*PowerDrumKit*.vst3", "MT-PowerDrumKit.vst3");
+    ok = ok && essentialsWildcardMatch("NeuralAmpModeler*.vst3", "NEURALAMPMODELER.VST3");
+    ok = ok && essentialsWildcardMatch("ValhallaSupermassive*.vst3", "ValhallaSupermassive.vst3");
     ok = ok && ! essentialsWildcardMatch("Vital.vst3", "Vital.vst3.bak");
     ok = ok && ! essentialsWildcardMatch("Vital.vst3", "Vital");
 
@@ -170,7 +156,7 @@ void testWindowBuildsHeadless(const CheckFn& check, const juce::File& testRoot)
 
     check("Essentials_WindowBuildsHeadless",
           itemCount == static_cast<int>(essentialsItems().size())
-              && itemCount == 11
+              && itemCount == 9
               && firstSize
               && secondSize
               && window.getVst3Root() == root

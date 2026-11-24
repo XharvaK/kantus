@@ -17,6 +17,48 @@ const juce::Identifier kSfzMissingProp { "sfzMissing" };
 const juce::Identifier kSampleBankKindProp { "sampleBankKind" };
 const juce::Identifier kSf2PresetIndexProp { "sf2PresetIndex" };
 
+const juce::Identifier kCutoffProp { "cutoffHz" };
+const juce::Identifier kResonanceProp { "resonance" };
+const juce::Identifier kFilterTypeProp { "filterType" };
+const juce::Identifier kFilterEnvProp { "filterEnv" };
+const juce::Identifier kBrightnessProp { "brightness" };
+const juce::Identifier kDriveProp { "drive" };
+const juce::Identifier kWidthProp { "width" };
+const juce::Identifier kLfoRateProp { "lfoRateHz" };
+const juce::Identifier kLfoDepthProp { "lfoDepth" };
+const juce::Identifier kLfoTargetProp { "lfoTarget" };
+const juce::Identifier kEnvAttackProp { "envAttack" };
+const juce::Identifier kEnvDecayProp { "envDecay" };
+const juce::Identifier kEnvSustainProp { "envSustain" };
+const juce::Identifier kEnvReleaseProp { "envRelease" };
+const juce::Identifier kLayerBModeProp { "layerBMode" };
+const juce::Identifier kLayerBMixProp { "layerBMix" };
+const juce::Identifier kLayerBOctaveProp { "layerBOctave" };
+const juce::Identifier kSpaceMixProp { "spaceMix" };
+const juce::Identifier kMorphXProp { "morphX" };
+const juce::Identifier kMorphYProp { "morphY" };
+
+float polyBlep(double t, double dt) noexcept;
+
+float renderLayerBOsc(double phase, double inc, int mode, float noiseSample) noexcept
+{
+    switch (mode) {
+        case 1: return static_cast<float>(std::sin(phase * 6.28318530717958647692));
+        case 2: return 1.0f - 4.0f * std::abs(static_cast<float>(phase) - 0.5f);
+        case 3: return static_cast<float>(2.0 * phase - 1.0) - polyBlep(phase, inc);
+        case 4: {
+            float sq = (phase < 0.5) ? 1.0f : -1.0f;
+            sq += polyBlep(phase, inc);
+            sq -= polyBlep(std::fmod(phase + 0.5, 1.0), inc);
+            return sq;
+        }
+        case 5: return static_cast<float>(std::sin(phase * 6.28318530717958647692)) * 0.75f
+                       + ((phase < 0.5) ? 0.25f : -0.25f);
+        case 6: return noiseSample * 0.65f;
+        default: return 0.0f;
+    }
+}
+
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
 constexpr int kMaxEventsPerBlock = 256;
@@ -464,6 +506,135 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
     presetIndexValue.referTo(state, kPresetIndexProp, um, 0);
     sfzPathValue.referTo(state, kSfzFilePathProp, um, juce::String {});
 
+    juce::NormalisableRange<float> cutoffRange { 20.0f, 20000.0f, 0.1f };
+    cutoffRange.setSkewForCentre(1500.0f);
+    cutoffValue.referTo(state, kCutoffProp, um, 18000.0f);
+    cutoffParam = addParam("cutoffHz", "Filter Cutoff", cutoffRange,
+                           [](float v) { return v >= 1000.0f ? juce::String(v / 1000.0f, 2) + " kHz" : juce::String(juce::roundToInt(v)) + " Hz"; },
+                           [](const juce::String& s) { return std::clamp(s.getFloatValue(), 20.0f, 20000.0f); });
+    cutoffParam->attachToCurrentValue(cutoffValue);
+
+    resonanceValue.referTo(state, kResonanceProp, um, 0.0f);
+    resonanceParam = addParam("resonance", "Resonance", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                              [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                              [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    resonanceParam->attachToCurrentValue(resonanceValue);
+
+    filterTypeValue.referTo(state, kFilterTypeProp, um, 0.0f);
+    filterTypeParam = addParam("filterType", "Filter Type", juce::NormalisableRange<float> { 0.0f, 2.0f, 1.0f },
+                               [](float v) { return getFilterTypeNames()[juce::jlimit(0, 2, juce::roundToInt(v))]; },
+                               [](const juce::String& s) { return static_cast<float>(std::max(0, getFilterTypeNames().indexOf(s.trim(), true))); });
+    filterTypeParam->attachToCurrentValue(filterTypeValue);
+
+    filterEnvValue.referTo(state, kFilterEnvProp, um, 0.0f);
+    filterEnvParam = addParam("filterEnv", "Filter Env", juce::NormalisableRange<float> { -100.0f, 100.0f, 0.1f },
+                              [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                              [](const juce::String& s) { return std::clamp(s.getFloatValue(), -100.0f, 100.0f); });
+    filterEnvParam->attachToCurrentValue(filterEnvValue);
+
+    brightnessValue.referTo(state, kBrightnessProp, um, 0.0f);
+    brightnessParam = addParam("brightness", "Brightness", juce::NormalisableRange<float> { -50.0f, 50.0f, 0.1f },
+                               [](float v) { return (v > 0.0f ? "+" : "") + juce::String(juce::roundToInt(v)) + " %"; },
+                               [](const juce::String& s) { return std::clamp(s.getFloatValue(), -50.0f, 50.0f); });
+    brightnessParam->attachToCurrentValue(brightnessValue);
+
+    driveValue.referTo(state, kDriveProp, um, 0.0f);
+    driveParam = addParam("drive", "Drive", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                          [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                          [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    driveParam->attachToCurrentValue(driveValue);
+
+    widthValue.referTo(state, kWidthProp, um, 100.0f);
+    widthParam = addParam("width", "Stereo Width", juce::NormalisableRange<float> { 0.0f, 200.0f, 0.5f },
+                          [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                          [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 200.0f); });
+    widthParam->attachToCurrentValue(widthValue);
+
+    juce::NormalisableRange<float> lfoRateRange { 0.1f, 16.0f, 0.01f };
+    lfoRateRange.setSkewForCentre(2.5f);
+    lfoRateValue.referTo(state, kLfoRateProp, um, 2.2f);
+    lfoRateParam = addParam("lfoRateHz", "LFO Rate", lfoRateRange,
+                            [](float v) { return juce::String(v, 2) + " Hz"; },
+                            [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.1f, 16.0f); });
+    lfoRateParam->attachToCurrentValue(lfoRateValue);
+
+    lfoDepthValue.referTo(state, kLfoDepthProp, um, 0.0f);
+    lfoDepthParam = addParam("lfoDepth", "LFO Depth", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                             [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                             [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    lfoDepthParam->attachToCurrentValue(lfoDepthValue);
+
+    lfoTargetValue.referTo(state, kLfoTargetProp, um, 0.0f);
+    lfoTargetParam = addParam("lfoTarget", "LFO Target", juce::NormalisableRange<float> { 0.0f, 2.0f, 1.0f },
+                              [](float v) { return getLfoTargetNames()[juce::jlimit(0, 2, juce::roundToInt(v))]; },
+                              [](const juce::String& s) { return static_cast<float>(std::max(0, getLfoTargetNames().indexOf(s.trim(), true))); });
+    lfoTargetParam->attachToCurrentValue(lfoTargetValue);
+
+    juce::NormalisableRange<float> envScaleRange { 0.1f, 4.0f, 0.01f };
+    envScaleRange.setSkewForCentre(1.0f);
+    envAttackValue.referTo(state, kEnvAttackProp, um, 1.0f);
+    envAttackParam = addParam("envAttack", "Attack", envScaleRange,
+                              [](float v) { return juce::String(v, 2) + " x"; },
+                              [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.1f, 4.0f); });
+    envAttackParam->attachToCurrentValue(envAttackValue);
+
+    envDecayValue.referTo(state, kEnvDecayProp, um, 1.0f);
+    envDecayParam = addParam("envDecay", "Decay", envScaleRange,
+                             [](float v) { return juce::String(v, 2) + " x"; },
+                             [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.1f, 4.0f); });
+    envDecayParam->attachToCurrentValue(envDecayValue);
+
+    envSustainValue.referTo(state, kEnvSustainProp, um, 1.0f);
+    envSustainParam = addParam("envSustain", "Sustain", juce::NormalisableRange<float> { 0.0f, 2.0f, 0.01f },
+                               [](float v) { return juce::String(juce::roundToInt(v * 100.0f)) + " %"; },
+                               [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 2.0f); });
+    envSustainParam->attachToCurrentValue(envSustainValue);
+
+    envReleaseValue.referTo(state, kEnvReleaseProp, um, 1.0f);
+    envReleaseParam = addParam("envRelease", "Release", envScaleRange,
+                               [](float v) { return juce::String(v, 2) + " x"; },
+                               [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.1f, 4.0f); });
+    envReleaseParam->attachToCurrentValue(envReleaseValue);
+
+    layerBModeValue.referTo(state, kLayerBModeProp, um, 0.0f);
+    layerBModeParam = addParam("layerBMode", "Layer B Wave", juce::NormalisableRange<float> { 0.0f, 6.0f, 1.0f },
+                               [](float v) { return getLayerBModeNames()[juce::jlimit(0, 6, juce::roundToInt(v))]; },
+                               [](const juce::String& s) { return static_cast<float>(std::max(0, getLayerBModeNames().indexOf(s.trim(), true))); });
+    layerBModeParam->attachToCurrentValue(layerBModeValue);
+
+    layerBMixValue.referTo(state, kLayerBMixProp, um, 0.0f);
+    layerBMixParam = addParam("layerBMix", "Layer B Mix", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                              [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                              [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    layerBMixParam->attachToCurrentValue(layerBMixValue);
+
+    layerBOctaveValue.referTo(state, kLayerBOctaveProp, um, 0.0f);
+    layerBOctaveParam = addParam("layerBOctave", "Layer B Octave", juce::NormalisableRange<float> { -2.0f, 2.0f, 1.0f },
+                                 [](float v) { const int oct = juce::roundToInt(v); return (oct > 0 ? "+" : "") + juce::String(oct) + " oct"; },
+                                 [](const juce::String& s) { return static_cast<float>(std::clamp(s.getIntValue(), -2, 2)); });
+    layerBOctaveParam->attachToCurrentValue(layerBOctaveValue);
+
+    spaceMixValue.referTo(state, kSpaceMixProp, um, 0.0f);
+    spaceMixParam = addParam("spaceMix", "Space", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f },
+                             [](float v) { return juce::String(juce::roundToInt(v)) + " %"; },
+                             [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 100.0f); });
+    spaceMixParam->attachToCurrentValue(spaceMixValue);
+
+    morphXValue.referTo(state, kMorphXProp, um, 0.0f);
+    morphXParam = addParam("morphX", "Morph X", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.005f },
+                           [](float v) { return juce::String(juce::roundToInt(v * 100.0f)) + " %"; },
+                           [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 1.0f); });
+    morphXParam->attachToCurrentValue(morphXValue);
+
+    morphYValue.referTo(state, kMorphYProp, um, 0.0f);
+    morphYParam = addParam("morphY", "Morph Y", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.005f },
+                           [](float v) { return juce::String(juce::roundToInt(v * 100.0f)) + " %"; },
+                           [](const juce::String& s) { return std::clamp(s.getFloatValue(), 0.0f, 1.0f); });
+    morphYParam->attachToCurrentValue(morphYValue);
+
+    spaceBufL.fill(0.0f);
+    spaceBufR.fill(0.0f);
+
     const int initialPreset = std::clamp(presetIndexValue.get(), 0, kNumBuiltInPresets - 1);
     activePreset.store(initialPreset, std::memory_order_release);
     lastAudioPreset = initialPreset;
@@ -547,6 +718,87 @@ juce::StringArray StarterInstrumentPlugin::getPresetNames()
         "Warm Ensemble Strings",
         "Acoustic Brass Section"
     };
+}
+
+juce::StringArray StarterInstrumentPlugin::getFilterTypeNames()
+{
+    return { "Low Pass", "Band Pass", "High Pass" };
+}
+
+juce::StringArray StarterInstrumentPlugin::getLfoTargetNames()
+{
+    return { "Filter", "Vibrato", "Tremolo" };
+}
+
+juce::StringArray StarterInstrumentPlugin::getLayerBModeNames()
+{
+    return { "Off", "Sine", "Triangle", "Saw", "Square", "Sub", "Noise" };
+}
+
+const std::array<StarterInstrumentPlugin::TransformCell, 8>& StarterInstrumentPlugin::getTransformCells() noexcept
+{
+    // Cell 0 ("Pure") has zero deltas so default (morphX=0, morphY=0) is 100% transparent.
+    static constexpr std::array<TransformCell, 8> kCells {{
+        { "Pure",          0.0f,  0.0f,   0.0f,  0.0f,   0.0f,  0.0f,  0.0f,  0.0f },
+        { "Bright Air",    0.5f, 12.0f,  24.0f,  4.0f,  20.0f, 10.0f, 12.0f, 18.0f },
+        { "Pluck Bite",   -1.2f, 22.0f,  15.0f, 16.0f,  10.0f,  0.0f, 18.0f,  8.0f },
+        { "Lush Space",   -0.6f,  8.0f,  10.0f,  0.0f,  45.0f, 22.0f, 24.0f, 42.0f },
+        { "Warm Tape",    -1.6f, 10.0f, -15.0f, 26.0f,  -8.0f,  8.0f,  8.0f, 14.0f },
+        { "Detuned Grit", -0.8f, 28.0f,  18.0f, 42.0f,  25.0f, 18.0f, 35.0f, 12.0f },
+        { "Glass Shimmer", 0.4f, 16.0f,  32.0f,  6.0f,  38.0f, 28.0f, 26.0f, 36.0f },
+        { "Wide Sub",     -2.1f, 18.0f, -10.0f, 20.0f,  60.0f, 14.0f, 45.0f, 28.0f }
+    }};
+    return kCells;
+}
+
+void StarterInstrumentPlugin::setTransformPad(float x, float y)
+{
+    if (morphXParam != nullptr)
+        morphXParam->setParameter(std::clamp(x, 0.0f, 1.0f), juce::sendNotificationSync);
+    if (morphYParam != nullptr)
+        morphYParam->setParameter(std::clamp(y, 0.0f, 1.0f), juce::sendNotificationSync);
+}
+
+void StarterInstrumentPlugin::resetSynthControls()
+{
+    auto setDefault = [](te::AutomatableParameter::Ptr& p, float v) {
+        if (p != nullptr)
+            p->setParameter(v, juce::sendNotificationSync);
+    };
+    setDefault(cutoffParam, 18000.0f);
+    setDefault(resonanceParam, 0.0f);
+    setDefault(filterTypeParam, 0.0f);
+    setDefault(filterEnvParam, 0.0f);
+    setDefault(brightnessParam, 0.0f);
+    setDefault(driveParam, 0.0f);
+    setDefault(widthParam, 100.0f);
+    setDefault(lfoRateParam, 2.2f);
+    setDefault(lfoDepthParam, 0.0f);
+    setDefault(lfoTargetParam, 0.0f);
+    setDefault(envAttackParam, 1.0f);
+    setDefault(envDecayParam, 1.0f);
+    setDefault(envSustainParam, 1.0f);
+    setDefault(envReleaseParam, 1.0f);
+    setDefault(layerBModeParam, 0.0f);
+    setDefault(layerBMixParam, 0.0f);
+    setDefault(layerBOctaveParam, 0.0f);
+    setDefault(spaceMixParam, 0.0f);
+    setDefault(morphXParam, 0.0f);
+    setDefault(morphYParam, 0.0f);
+}
+
+void StarterInstrumentPlugin::triggerAuditionNote(int midiNote, float velocity, bool noteOn) noexcept
+{
+    const std::uint32_t w = auditionWrite.load(std::memory_order_relaxed);
+    const std::uint32_t r = auditionRead.load(std::memory_order_acquire);
+    if ((w - r) >= kAuditionQueueCap)
+        return;
+    auditionQueue[w % kAuditionQueueCap] = {
+        std::clamp(midiNote, 0, 127),
+        std::clamp(velocity, 0.01f, 1.0f),
+        noteOn
+    };
+    auditionWrite.store(w + 1u, std::memory_order_release);
 }
 
 //==============================================================================
@@ -1580,6 +1832,14 @@ void StarterInstrumentPlugin::initialise(const te::PluginInitialisationInfo& inf
     currentSampleRate = (info.sampleRate > 0.0) ? info.sampleRate : 48000.0;
     sampleRate = currentSampleRate;
     blockSizeSamples = (info.blockSizeSamples > 0) ? info.blockSizeSamples : 512;
+    masterFilterL.reset();
+    masterFilterR.reset();
+    spaceBufL.fill(0.0f);
+    spaceBufR.fill(0.0f);
+    spaceWritePos = 0;
+    spaceLpL = 0.0f;
+    spaceLpR = 0.0f;
+    spaceTailSamples = 0;
     resetVoicesAudioThread();
 }
 
@@ -1608,6 +1868,17 @@ void StarterInstrumentPlugin::flushPluginStateToValueTree()
 
 void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
 {
+    te::copyPropertiesToCachedValues(v,
+                                     cutoffValue, resonanceValue, filterTypeValue, filterEnvValue,
+                                     brightnessValue, driveValue, widthValue,
+                                     lfoRateValue, lfoDepthValue, lfoTargetValue,
+                                     envAttackValue, envDecayValue, envSustainValue, envReleaseValue,
+                                     layerBModeValue, layerBMixValue, layerBOctaveValue,
+                                     spaceMixValue, morphXValue, morphYValue);
+    for (auto* param : getAutomatableParameters())
+        if (param != nullptr)
+            param->updateFromAttachedValue();
+
     if (v.hasProperty(kPresetIndexProp)) {
         const int p = std::clamp(static_cast<int>(v.getProperty(kPresetIndexProp)), 0, kNumBuiltInPresets - 1);
         presetIndexValue = p;
@@ -1967,6 +2238,22 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
         case VoiceMode::sfzSample:
         case VoiceMode::electricBass:
             break;
+    }
+
+    // Apply Perform / Shape envelope scaling around neutral 1.0f defaults.
+    if (v.mode != VoiceMode::sfzSample) {
+        const float atkScale = envAttackParam != nullptr ? std::clamp(envAttackParam->getCurrentValue(), 0.1f, 4.0f) : 1.0f;
+        const float decScale = envDecayParam != nullptr ? std::clamp(envDecayParam->getCurrentValue(), 0.1f, 4.0f) : 1.0f;
+        const float susScale = envSustainParam != nullptr ? std::clamp(envSustainParam->getCurrentValue(), 0.0f, 2.0f) : 1.0f;
+        const float relScale = envReleaseParam != nullptr ? std::clamp(envReleaseParam->getCurrentValue(), 0.1f, 4.0f) : 1.0f;
+        if (std::abs(atkScale - 1.0f) > 1.0e-3f)
+            v.attackRate = std::clamp(v.attackRate / atkScale, 1.0e-6f, 1.0f);
+        if (std::abs(decScale - 1.0f) > 1.0e-3f)
+            v.decayCoeff = static_cast<float>(std::pow(static_cast<double>(v.decayCoeff), 1.0 / static_cast<double>(decScale)));
+        if (std::abs(susScale - 1.0f) > 1.0e-3f)
+            v.sustainLevel = std::clamp(v.sustainLevel * susScale, 0.0f, 1.0f);
+        if (std::abs(relScale - 1.0f) > 1.0e-3f)
+            v.releaseCoeff = static_cast<float>(std::pow(static_cast<double>(v.releaseCoeff), 1.0 / static_cast<double>(relScale)));
     }
 }
 
@@ -2917,6 +3204,69 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
     }
 
+    const auto readParam = [](const te::AutomatableParameter::Ptr& p, float fallback) noexcept {
+        return p != nullptr ? p->getCurrentValue() : fallback;
+    };
+
+    const float mx = std::clamp(readParam(morphXParam, 0.0f), 0.0f, 1.0f);
+    const float my = std::clamp(readParam(morphYParam, 0.0f), 0.0f, 1.0f);
+    const auto& cells = getTransformCells();
+    const float gx = mx * 3.0f;
+    const int x0 = std::clamp(static_cast<int>(std::floor(gx)), 0, 2);
+    const int x1 = std::min(3, x0 + 1);
+    const float tx = gx - static_cast<float>(x0);
+    const float ty = my;
+    auto interpCell = [&](auto member) noexcept {
+        const float top = (cells[static_cast<std::size_t>(x0)].*member) * (1.0f - tx)
+                          + (cells[static_cast<std::size_t>(x1)].*member) * tx;
+        const float bot = (cells[static_cast<std::size_t>(x0 + 4)].*member) * (1.0f - tx)
+                          + (cells[static_cast<std::size_t>(x1 + 4)].*member) * tx;
+        return top * (1.0f - ty) + bot * ty;
+    };
+
+    const float morphCutOct = interpCell(&TransformCell::cutoffOctaves);
+    const float baseCutoffHz = std::clamp(readParam(cutoffParam, 18000.0f), 20.0f, 20000.0f);
+    const float effCutoffBase = std::clamp(baseCutoffHz * std::pow(2.0f, morphCutOct), 20.0f, 20000.0f);
+    const float effResPct = std::clamp(readParam(resonanceParam, 0.0f) + interpCell(&TransformCell::resonanceDelta), 0.0f, 100.0f);
+    const int filterType = std::clamp(juce::roundToInt(readParam(filterTypeParam, 0.0f)), 0, 2);
+    const float filterEnvAmt = std::clamp(readParam(filterEnvParam, 0.0f) * 0.01f, -1.0f, 1.0f);
+    const float effBright = std::clamp(readParam(brightnessParam, 0.0f) + interpCell(&TransformCell::brightnessDelta), -50.0f, 75.0f);
+    const float effDrive = std::clamp(readParam(driveParam, 0.0f) + interpCell(&TransformCell::driveDelta), 0.0f, 100.0f) * 0.01f;
+    const float effWidth = std::clamp(readParam(widthParam, 100.0f) + interpCell(&TransformCell::widthDelta), 0.0f, 200.0f) * 0.01f;
+    const float lfoRateHz = std::clamp(readParam(lfoRateParam, 2.2f), 0.1f, 16.0f);
+    const float effLfoDepth = std::clamp(readParam(lfoDepthParam, 0.0f) + interpCell(&TransformCell::lfoDepthDelta), 0.0f, 100.0f) * 0.01f;
+    const int lfoTarget = std::clamp(juce::roundToInt(readParam(lfoTargetParam, 0.0f)), 0, 2);
+    const int layerBMode = std::clamp(juce::roundToInt(readParam(layerBModeParam, 0.0f)), 0, 6);
+    const float effLayerBMix = std::clamp(readParam(layerBMixParam, 0.0f) + interpCell(&TransformCell::layerBMixDelta), 0.0f, 100.0f) * 0.01f;
+    const int layerBOctave = std::clamp(juce::roundToInt(readParam(layerBOctaveParam, 0.0f)), -2, 2);
+    const float effSpaceMix = std::clamp(readParam(spaceMixParam, 0.0f) + interpCell(&TransformCell::spaceMixDelta), 0.0f, 100.0f) * 0.01f;
+
+    const float brightAdjustedCutoff = std::clamp(effCutoffBase * std::pow(2.0f, effBright * 0.025f), 20.0f, 20000.0f);
+    const bool needsPostShaping = (brightAdjustedCutoff < 17900.0f)
+                                  || (effResPct > 0.5f)
+                                  || (filterType != 0)
+                                  || (std::abs(filterEnvAmt) > 0.005f)
+                                  || (effDrive > 0.005f)
+                                  || (std::abs(effWidth - 1.0f) > 0.005f)
+                                  || (effLfoDepth > 0.005f)
+                                  || (effSpaceMix > 0.005f);
+    const float filterQ = 0.55f + (effResPct * 0.01f) * 5.2f;
+
+    if (effLayerBMix > 0.001f && layerBMode > 0
+        && v.mode != VoiceMode::drumKit && v.mode != VoiceMode::sfzSample) {
+        const double incB = midiNoteToHz(static_cast<double>(v.midiNote + layerBOctave * 12))
+                            * static_cast<double>(pitchBendRatio) * invSr;
+        v.phaseB += incB;
+        if (v.phaseB >= 1.0)
+            v.phaseB -= std::floor(v.phaseB);
+        const float bOsc = renderLayerBOsc(v.phaseB, incB, layerBMode, v.nextNoise());
+        const float bGain = v.envLevel * (0.24f + 0.76f * v.velocity) * 0.28f * effLayerBMix;
+        sampleL += bOsc * bGain * v.panLeft;
+        sampleR += bOsc * bGain * v.panRight;
+    }
+
+    juce::ignoreUnused(lfoRateHz, lfoTarget, filterEnvAmt, brightAdjustedCutoff, needsPostShaping, filterQ, effDrive, effWidth, effSpaceMix);
+
     if (std::isfinite(sampleL))
         outL += sampleL;
     if (std::isfinite(sampleR))
@@ -2977,6 +3327,62 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         lastAudioSfzBank = bank;
     }
 
+    // Drain lock-free UI audition queue before scheduled MIDI block events.
+    std::uint32_t audR = auditionRead.load(std::memory_order_relaxed);
+    const std::uint32_t audW = auditionWrite.load(std::memory_order_acquire);
+    while (audR != audW) {
+        const auto ev = auditionQueue[audR % kAuditionQueueCap];
+        ++audR;
+        if (ev.noteOn)
+            startVoiceAudioThread(ev.note, ev.velocity, preset, bank);
+        else
+            stopNoteAudioThread(ev.note, bank);
+    }
+    auditionRead.store(audR, std::memory_order_release);
+
+    const auto readParam = [](const te::AutomatableParameter::Ptr& p, float fallback) noexcept {
+        return p != nullptr ? p->getCurrentValue() : fallback;
+    };
+    const float mx = std::clamp(readParam(morphXParam, 0.0f), 0.0f, 1.0f);
+    const float my = std::clamp(readParam(morphYParam, 0.0f), 0.0f, 1.0f);
+    const auto& cells = getTransformCells();
+    const float gx = mx * 3.0f;
+    const int x0 = std::clamp(static_cast<int>(std::floor(gx)), 0, 2);
+    const int x1 = std::min(3, x0 + 1);
+    const float tx = gx - static_cast<float>(x0);
+    const float ty = my;
+    auto interpCell = [&](auto member) noexcept {
+        const float top = (cells[static_cast<std::size_t>(x0)].*member) * (1.0f - tx)
+                          + (cells[static_cast<std::size_t>(x1)].*member) * tx;
+        const float bot = (cells[static_cast<std::size_t>(x0 + 4)].*member) * (1.0f - tx)
+                          + (cells[static_cast<std::size_t>(x1 + 4)].*member) * tx;
+        return top * (1.0f - ty) + bot * ty;
+    };
+
+    const float effCutoffBase = std::clamp(readParam(cutoffParam, 18000.0f) * std::pow(2.0f, interpCell(&TransformCell::cutoffOctaves)), 20.0f, 20000.0f);
+    const float effResPct = std::clamp(readParam(resonanceParam, 0.0f) + interpCell(&TransformCell::resonanceDelta), 0.0f, 100.0f);
+    const int filterType = std::clamp(juce::roundToInt(readParam(filterTypeParam, 0.0f)), 0, 2);
+    const float filterEnvAmt = std::clamp(readParam(filterEnvParam, 0.0f) * 0.01f, -1.0f, 1.0f);
+    const float effBright = std::clamp(readParam(brightnessParam, 0.0f) + interpCell(&TransformCell::brightnessDelta), -50.0f, 75.0f);
+    const float effDrive = std::clamp(readParam(driveParam, 0.0f) + interpCell(&TransformCell::driveDelta), 0.0f, 100.0f) * 0.01f;
+    const float effWidth = std::clamp(readParam(widthParam, 100.0f) + interpCell(&TransformCell::widthDelta), 0.0f, 200.0f) * 0.01f;
+    const float lfoRateHz = std::clamp(readParam(lfoRateParam, 2.2f), 0.1f, 16.0f);
+    const float effLfoDepth = std::clamp(readParam(lfoDepthParam, 0.0f) + interpCell(&TransformCell::lfoDepthDelta), 0.0f, 100.0f) * 0.01f;
+    const int lfoTarget = std::clamp(juce::roundToInt(readParam(lfoTargetParam, 0.0f)), 0, 2);
+    const float effSpaceMix = std::clamp(readParam(spaceMixParam, 0.0f) + interpCell(&TransformCell::spaceMixDelta), 0.0f, 100.0f) * 0.01f;
+
+    const float brightCutoff = std::clamp(effCutoffBase * std::pow(2.0f, effBright * 0.025f), 20.0f, 20000.0f);
+    const bool needsPostShaping = (brightCutoff < 17900.0f)
+                                  || (effResPct > 0.5f)
+                                  || (filterType != 0)
+                                  || (std::abs(filterEnvAmt) > 0.005f)
+                                  || (effDrive > 0.005f)
+                                  || (std::abs(effWidth - 1.0f) > 0.005f)
+                                  || (effLfoDepth > 0.005f)
+                                  || (effSpaceMix > 0.005f)
+                                  || (spaceTailSamples > 0);
+    const float filterQ = 0.55f + (effResPct * 0.01f) * 5.2f;
+
     struct TimedEvent {
         int sampleOffset = 0;
         int msgIndex = 0;
@@ -3020,7 +3426,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* outR = (numChannels > 1) ? fc.destBuffer->getWritePointer(1, startSample) : nullptr;
 
     const float smoothAlpha = static_cast<float>(1.0 - std::exp(-1.0 / std::max(1.0, 0.008 * currentSampleRate)));
-    const double lfoInc = 5.2 / std::max(8000.0, currentSampleRate);
+    const double lfoInc = (effLfoDepth > 0.005f ? static_cast<double>(lfoRateHz) : 5.2) / std::max(8000.0, currentSampleRate);
+    const float srF = static_cast<float>(currentSampleRate);
 
     int cursor = 0;
     int nextEventIdx = 0;
@@ -3045,11 +3452,14 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             }
         }
 
-        if (!anyVoiceActive) {
+        if (!anyVoiceActive && spaceTailSamples <= 0) {
             // Buffer is already cleared to exact 0.0f: advance cursor with zero CPU work.
             cursor = segmentEnd;
             continue;
         }
+
+        if (anyVoiceActive && effSpaceMix > 0.005f)
+            spaceTailSamples = static_cast<int>(currentSampleRate * 1.1);
 
         for (int s = cursor; s < segmentEnd; ++s) {
             pitchBendSmoothed += (pitchBendTarget - pitchBendSmoothed) * smoothAlpha;
@@ -3059,18 +3469,75 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (lfoPhase >= 1.0)
                 lfoPhase -= 1.0;
 
-            const float vibratoSin = static_cast<float>(std::sin(lfoPhase * kTwoPi));
-            const float tremoloLfo = static_cast<float>(std::sin(lfoPhase * kTwoPi * 0.72));
+            const float lfoSin = static_cast<float>(std::sin(lfoPhase * kTwoPi));
+            const float effectiveVibMod = modWheelSmoothed + (lfoTarget == 1 ? effLfoDepth * 0.85f : 0.0f);
+            const float tremoloLfo = static_cast<float>(std::sin(lfoPhase * kTwoPi * (lfoTarget == 2 ? 1.0 : 0.72)));
             const float pitchBendRatio = (std::abs(pitchBendSmoothed) > 1.0e-5f)
                                              ? static_cast<float>(std::pow(2.0, static_cast<double>(pitchBendSmoothed) / 12.0))
                                              : 1.0f;
 
             float sumL = 0.0f;
             float sumR = 0.0f;
+            float envAccum = 0.0f;
+            int envCount = 0;
 
             for (auto& v : voices) {
-                if (v.active)
-                    renderVoiceSample(v, bank, pitchBendRatio, modWheelSmoothed, vibratoSin, tremoloLfo, sumL, sumR);
+                if (v.active) {
+                    envAccum += v.envLevel;
+                    ++envCount;
+                    renderVoiceSample(v, bank, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
+                }
+            }
+
+            if (needsPostShaping) {
+                if (lfoTarget == 2 && effLfoDepth > 0.005f) {
+                    const float trem = 1.0f - effLfoDepth * 0.55f * (0.5f - 0.5f * tremoloLfo);
+                    sumL *= trem;
+                    sumR *= trem;
+                }
+                if (effDrive > 0.005f) {
+                    const float driveGain = 1.0f + effDrive * 4.5f;
+                    sumL = std::tanh(sumL * driveGain) / std::tanh(driveGain);
+                    sumR = std::tanh(sumR * driveGain) / std::tanh(driveGain);
+                }
+                if (brightCutoff < 17900.0f || effResPct > 0.5f || filterType != 0
+                    || (lfoTarget == 0 && effLfoDepth > 0.005f) || std::abs(filterEnvAmt) > 0.005f) {
+                    const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
+                    const float lfoOct = (lfoTarget == 0) ? (lfoSin * effLfoDepth * 2.5f) : 0.0f;
+                    const float envOct = avgEnv * filterEnvAmt * 3.0f;
+                    const float dynCut = std::clamp(brightCutoff * std::pow(2.0f, lfoOct + envOct), 20.0f, 20000.0f);
+                    float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+                    float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+                    masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);
+                    masterFilterR.process(sumR, dynCut, filterQ, srF, lpR, bpR, hpR);
+                    sumL = (filterType == 1) ? bpL : ((filterType == 2) ? hpL : lpL);
+                    sumR = (filterType == 1) ? bpR : ((filterType == 2) ? hpR : lpR);
+                }
+                if (std::abs(effWidth - 1.0f) > 0.005f) {
+                    const float mid = 0.5f * (sumL + sumR);
+                    const float side = 0.5f * (sumL - sumR) * effWidth;
+                    sumL = mid + side;
+                    sumR = mid - side;
+                }
+                if (effSpaceMix > 0.005f || spaceTailSamples > 0) {
+                    const int rIdxL = (spaceWritePos - 2843 + kSpaceBufSize) % kSpaceBufSize;
+                    const int rIdxR = (spaceWritePos - 4177 + kSpaceBufSize) % kSpaceBufSize;
+                    const float tapL = spaceBufL[static_cast<std::size_t>(rIdxL)];
+                    const float tapR = spaceBufR[static_cast<std::size_t>(rIdxR)];
+                    spaceLpL += 0.35f * (tapL - spaceLpL);
+                    spaceLpR += 0.35f * (tapR - spaceLpR);
+                    const float fb = effSpaceMix > 0.005f ? (0.45f + effSpaceMix * 0.30f) : 0.35f;
+                    const float inMix = sumL * 0.55f + spaceLpR * fb;
+                    const float inMixR = sumR * 0.55f + spaceLpL * fb;
+                    spaceBufL[static_cast<std::size_t>(spaceWritePos)] = std::isfinite(inMix) ? inMix : 0.0f;
+                    spaceBufR[static_cast<std::size_t>(spaceWritePos)] = std::isfinite(inMixR) ? inMixR : 0.0f;
+                    spaceWritePos = (spaceWritePos + 1) % kSpaceBufSize;
+                    const float wetScale = effSpaceMix * 0.65f;
+                    sumL = sumL * (1.0f - effSpaceMix * 0.25f) + tapL * wetScale;
+                    sumR = sumR * (1.0f - effSpaceMix * 0.25f) + tapR * wetScale;
+                    if (!anyVoiceActive && spaceTailSamples > 0)
+                        --spaceTailSamples;
+                }
             }
 
             const float finalL = std::isfinite(sumL) ? std::tanh(sumL * 0.92f) : 0.0f;

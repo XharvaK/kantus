@@ -372,7 +372,11 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     const auto engine = getKey(recipe, "engine", "rules").toString();
     std::vector<DrumNote> notes;
 
-    if (engine != "rules") {
+    // When Drummer explicitly follows another track, route through DrummerGenerator
+    // unless caller forced "groove" engine explicitly.
+    const bool drummerFollowActive = !context.followRhythm.empty() && engine == "auto";
+
+    if (engine != "rules" && !drummerFollowActive) {
         const auto& library = GrooveLibrary::shared();
         juce::String reason;
         if (library.isLoaded() && DrumGrooveEngine::canServe(request, context, library, &reason)) {
@@ -1434,6 +1438,79 @@ juce::var PlayerController::toJson(const te::MidiClip& clip)
     setKey(object, "startBeat", clipStartBeat(clip));
     setKey(object, "lengthBeats", clip.getLengthInBeats().inBeats());
     return object;
+}
+
+juce::var PlayerController::describePresets(const juce::String& rawType)
+{
+    const auto type = normaliseType(rawType);
+    juce::Array<juce::var> list;
+    auto addPreset = [&](const char* id, const char* name, std::initializer_list<std::pair<const char*, double>> numParams,
+                         std::initializer_list<std::pair<const char*, const char*>> strParams = {}) {
+        auto obj = makeObject();
+        setKey(obj, "id", id);
+        setKey(obj, "name", name);
+        auto p = makeObject();
+        for (const auto& kv : numParams)
+            setKey(p, kv.first, kv.second);
+        for (const auto& kv : strParams)
+            setKey(p, kv.first, kv.second);
+        setKey(obj, "params", p);
+        list.add(obj);
+    };
+
+    if (type == "drummer") {
+        addPreset("tight_pocket", "Tight Pocket",
+                  { { "complexity", 0.40 }, { "intensity", 0.55 }, { "ghostAmount", 0.25 }, { "dynamics", 0.65 }, { "fills", 0.15 }, { "humanize", 0.20 } });
+        addPreset("driving_rock", "Driving Beat",
+                  { { "complexity", 0.62 }, { "intensity", 0.80 }, { "ghostAmount", 0.35 }, { "dynamics", 0.50 }, { "fills", 0.45 }, { "fillComplexity", 0.60 } });
+        addPreset("lazy_groove", "Laid-Back Pocket",
+                  { { "complexity", 0.50 }, { "intensity", 0.42 }, { "ghostAmount", 0.55 }, { "dynamics", 0.72 }, { "feel", -0.35 }, { "swing", 0.25 } });
+        addPreset("fill_showcase", "Busy & Fills",
+                  { { "complexity", 0.85 }, { "intensity", 0.78 }, { "ghostAmount", 0.68 }, { "fills", 0.75 }, { "fillComplexity", 0.82 } });
+    } else if (type == "bass") {
+        addPreset("root_lock", "Locked Foundation",
+                  { { "complexity", 0.32 }, { "intensity", 0.65 }, { "followStrength", 0.88 }, { "melody", 0.15 }, { "octaves", 0.10 }, { "phrasing", 0.25 } });
+        addPreset("walking_octaves", "Disco / Pop Octaves",
+                  { { "complexity", 0.65 }, { "intensity", 0.72 }, { "followStrength", 0.65 }, { "melody", 0.35 }, { "octaves", 0.75 }, { "slides", 0.35 } });
+        addPreset("melodic_sync", "Melodic Fill Player",
+                  { { "complexity", 0.76 }, { "intensity", 0.60 }, { "followStrength", 0.45 }, { "melody", 0.72 }, { "phrasing", 0.68 }, { "fills", 0.45 } });
+        addPreset("deep_sub", "Deep Anchor",
+                  { { "complexity", 0.22 }, { "intensity", 0.55 }, { "followStrength", 0.80 }, { "lowestNote", 23.0 }, { "highestNote", 43.0 }, { "dynamics", 0.35 } });
+    } else if (type == "keys") {
+        addPreset("gospel_spread", "Rich Gospel Spread",
+                  { { "complexity", 0.60 }, { "intensity", 0.65 }, { "extensions", 0.75 }, { "rightVoices", 4.0 }, { "strum", 0.22 }, { "sustainPedal", 1.0 } },
+                  { { "leftVoicing", "rootOctave" } });
+        addPreset("neosoul_shells", "Neo-Soul Shells",
+                  { { "complexity", 0.70 }, { "intensity", 0.50 }, { "extensions", 0.85 }, { "rightVoices", 4.0 }, { "swing", 0.32 }, { "strum", 0.30 } },
+                  { { "leftVoicing", "shell" } });
+        addPreset("rhythmic_chop", "Tight Comp Chop",
+                  { { "complexity", 0.55 }, { "intensity", 0.72 }, { "extensions", 0.35 }, { "rightVoices", 3.0 }, { "strum", 0.0 }, { "sustainPedal", 0.0 } },
+                  { { "leftVoicing", "steady8ths" } });
+        addPreset("warm_pad_comp", "Open Ballad Sustains",
+                  { { "complexity", 0.30 }, { "intensity", 0.42 }, { "extensions", 0.50 }, { "rightVoices", 3.0 }, { "strum", 0.35 }, { "sustainPedal", 1.0 } },
+                  { { "leftVoicing", "rootFifth" } });
+    }
+    return juce::var(list);
+}
+
+bool PlayerController::applyPreset(te::MidiClip& clip, const juce::String& presetId, juce::String* error)
+{
+    const auto type = playerType(clip);
+    const auto listVar = describePresets(type);
+    const auto* arr = listVar.getArray();
+    if (arr == nullptr)
+        return false;
+    for (const auto& entry : *arr) {
+        if (getKey(entry, "id").toString() == presetId || getKey(entry, "name").toString() == presetId) {
+            auto p = copyObject(getKey(entry, "params"));
+            setKey(p, "presetId", presetId);
+            setKey(p, "keepSettingsOnStyleChange", true);
+            return setParams(clip, p, error, "Apply Session Player Preset");
+        }
+    }
+    if (error != nullptr)
+        *error = "Unknown preset '" + presetId + "' for " + type;
+    return false;
 }
 
 } // namespace kantus

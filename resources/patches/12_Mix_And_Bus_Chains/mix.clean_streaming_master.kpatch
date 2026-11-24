@@ -1,41 +1,45 @@
 {
-  "id": "mix.clean_streaming_master",
-  "name": "Clean Streaming Master (-14 LUFS)",
-  "category": "Mix and Bus Chains",
-  "subcategory": "Master",
-  "trackType": "master",
-  "tags": [
-    "master",
-    "streaming",
-    "clean",
-    "lufs14",
-    "transparent"
-  ],
-  "midiFx": [],
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 30,
-        "Low-pass gain": -1,
-        "Mid freq 1": 300,
-        "Mid gain 1": -0.5,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 12000,
-        "High-pass gain": 0.5
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -18,
-        "ratio": 0.5,
-        "attack": 30,
-        "release": 150
-      }
-    }
-  ],
-  "sends": []
+    "id":  "mix.clean_streaming_master",
+    "name":  "Clean Streaming Master (-14 LUFS)",
+    "category":  "Mix and Bus Chains",
+    "subcategory":  "Master",
+    "trackType":  "master",
+    "tags":  [
+                 "master",
+                 "streaming",
+                 "clean",
+                 "lufs14",
+                 "transparent"
+             ],
+    "midiFx":  [
+
+               ],
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  30,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  300,
+                                       "mid1Gain":  -0.5,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  0.5,
+                                       "highShelfFreq":  12000,
+                                       "highShelfGain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -18,
+                                       "ratio":  2,
+                                       "attackMs":  30,
+                                       "releaseMs":  150
+                                   }
+                    }
+                ],
+    "sends":  [
+
+              ]
 }

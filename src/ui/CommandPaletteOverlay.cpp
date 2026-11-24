@@ -224,10 +224,7 @@ void CommandPaletteOverlay::rebuildItems()
         items.push_back(item);
     };
 
-    for (const auto& effect : stockEffects())
-        addEffect(effect);
-
-    for (const auto& effect : airwindowsEffects())
+    for (const auto& effect : allNativeEffects())
         addEffect(effect);
 
     auto& host = session.getPluginHostManager();

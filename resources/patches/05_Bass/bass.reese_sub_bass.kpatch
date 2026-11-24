@@ -26,7 +26,8 @@
                    },
     "audioFx":  [
                     {
-                        "xmlType":  "airwindows_bassdrive"
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Bass Harmonic Growl"
                     },
                     {
                         "xmlType":  "kantusModulation",
@@ -39,24 +40,24 @@
                                    }
                     },
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  60,
-                                       "Low-pass gain":  2,
-                                       "Mid freq 1":  300,
-                                       "Mid gain 1":  -3,
-                                       "Mid freq 2":  1500,
-                                       "Mid gain 2":  -1,
-                                       "High-pass freq":  6000,
-                                       "High-pass gain":  -2
+                                       "lowShelfFreq":  60,
+                                       "lowShelfGain":  2,
+                                       "mid1Freq":  300,
+                                       "mid1Gain":  -3,
+                                       "mid2Freq":  1500,
+                                       "mid2Gain":  -1,
+                                       "highShelfFreq":  6000,
+                                       "highShelfGain":  -2
                                    }
                     },
                     {
-                        "xmlType":  "compressor",
-                        "preset":  "Drum Punch",
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Snare Snap",
                         "params":  {
                                        "thresholdDb":  -22,
-                                       "ratio":  0.3
+                                       "ratio":  3.33
                                    }
                     }
                 ],

@@ -696,7 +696,7 @@ void runPhase6SelfTests(AudioSession& session, const CheckFn& check)
         view.setSize(1280, 800);
         view.setLibraryViewForTest("All");
         const int allRows = view.getVisibleLibraryRowCountForTest();
-        view.setLibraryCategoryFilterForTest("Pianos");
+        view.setLibraryCategoryFilterForTest("Acoustic Pianos");
         const int instrumentRows = view.getVisibleLibraryRowCountForTest();
         view.setLibraryCategoryFilterForTest("All");
         const int undoBefore = undoDepth(edit);

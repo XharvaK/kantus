@@ -7,7 +7,11 @@
 #include "dsp/KitPadFilterPlugin.h"
 #include "dsp/KitPadSourcePlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "dsp/TrimProcessor.h"
@@ -375,24 +379,21 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<KitPadSourcePlugin>();
     pm.createBuiltInType<TrimPlugin>();
 
-    // Phase 3 studio DSP suite: algorithmic reverb, tape delay, modulation and
-    // the three MIDI effects. presets live in BuiltInPluginPresets.
+    // Studio DSP suite: reverb, tape delay, modulation, filter, drive, meter,
+    // safe oscillator and MIDI effects. Presets live in BuiltInPluginPresets.
     pm.createBuiltInType<StudioReverbPlugin>();
     pm.createBuiltInType<TapeDelayPlugin>();
     pm.createBuiltInType<StudioModulationPlugin>();
+    pm.createBuiltInType<StudioFilterPlugin>();
+    pm.createBuiltInType<StudioDrivePlugin>();
+    pm.createBuiltInType<StudioMeterPlugin>();
+    pm.createBuiltInType<StudioOscillatorPlugin>();
     pm.createBuiltInType<KantusArpeggiatorPlugin>();
     pm.createBuiltInType<KantusChordTriggerPlugin>();
     pm.createBuiltInType<KantusMidiTransposerPlugin>();
 
-    // Tracktion registers most of its effects itself, but these two are not in
-    // PluginManager::createBuiltInTypes, so a project that contains one would fail
-    // to load without registering the type here.
-    pm.createBuiltInType<te::ImpulseResponsePlugin>();
-    pm.createBuiltInType<te::ToneGeneratorPlugin>();
-
    #if TRACKTION_AIR_WINDOWS
-    // The curated Airwindows effects are compiled into the engine but never
-    // registered by the engine itself; this call is the missing step.
+    // Airwindows DeBess is compiled into Tracktion Engine for our native De-Esser.
     pm.initialiseAirWindows();
    #endif
 }
@@ -1246,10 +1247,10 @@ std::vector<PresetEntry> collectPluginPresets(const te::Plugin& plugin)
     {
         const auto xmlTypeName = plugin.state.getProperty(te::IDs::type).toString();
 
-        for (const auto& preset : BuiltInPluginPresets::getPresets(xmlTypeName))
+        for (const auto& preset : BuiltInPluginPresets::listPresetMeta(xmlTypeName))
         {
             PresetEntry entry;
-            entry.presetId = "builtin:" + juce::String(preset.name);
+            entry.presetId = "builtin:" + preset.name;
             entry.name = preset.name;
             entry.category = preset.category;
             entry.source = "builtin";
@@ -1436,6 +1437,9 @@ bool loadBuiltInPreset(te::Plugin& plugin, const PresetEntry& entry, juce::Strin
 
     if (preset == nullptr)
     {
+        if (BuiltInPluginPresets::applyPreset(plugin, presetName, true))
+            return true;
+
         setPresetError(error, "No preset with that id.");
         return false;
     }

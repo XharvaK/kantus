@@ -1,58 +1,61 @@
 {
-  "id": "drum.dry_vintage_soul_kit",
-  "name": "Dry Vintage Soul Kit",
-  "category": "Drum Kit",
-  "subcategory": "Vintage",
-  "trackType": "instrument",
-  "tags": [
-    "drums",
-    "kit",
-    "vintage",
-    "soul",
-    "dry"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Drums/VintageSoul/VintageSoul.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "studio_drums"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "airwindows_totape5"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 100,
-        "Low-pass gain": -2,
-        "Mid freq 1": 700,
-        "Mid gain 1": -2,
-        "Mid freq 2": 4000,
-        "Mid gain 2": 2,
-        "High-pass freq": 9000,
-        "High-pass gain": -0.5
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Drum Punch",
-      "params": {
-        "thresholdDb": -20,
-        "ratio": 0.3,
-        "attack": 8
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -22
-    }
-  ]
+    "id":  "drum.dry_vintage_soul_kit",
+    "name":  "Dry Vintage Soul Kit",
+    "category":  "Drum Kit",
+    "subcategory":  "Vintage",
+    "trackType":  "instrument",
+    "tags":  [
+                 "drums",
+                 "kit",
+                 "vintage",
+                 "soul",
+                 "dry"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Drums/VintageSoul/VintageSoul.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "studio_drums"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Tape Bus Glue"
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  100,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  700,
+                                       "mid1Gain":  -2,
+                                       "mid2Freq":  4000,
+                                       "mid2Gain":  2,
+                                       "highShelfFreq":  9000,
+                                       "highShelfGain":  -0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Snare Snap",
+                        "params":  {
+                                       "thresholdDb":  -20,
+                                       "ratio":  3.33,
+                                       "attackMs":  8
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -22
+                  }
+              ]
 }

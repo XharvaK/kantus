@@ -25,25 +25,25 @@
                    },
     "audioFx":  [
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  150,
-                                       "Low-pass gain":  -1,
-                                       "Mid freq 1":  1000,
-                                       "Mid gain 1":  -1,
-                                       "Mid freq 2":  3000,
-                                       "Mid gain 2":  2,
-                                       "High-pass freq":  8000,
-                                       "High-pass gain":  0.5
+                                       "lowShelfFreq":  150,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  1000,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  2,
+                                       "highShelfFreq":  8000,
+                                       "highShelfGain":  0.5
                                    }
                     },
                     {
-                        "xmlType":  "compressor",
-                        "preset":  "Glue",
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
                         "params":  {
                                        "thresholdDb":  -18,
-                                       "ratio":  0.5,
-                                       "attack":  20
+                                       "ratio":  2,
+                                       "attackMs":  20
                                    }
                     },
                     {

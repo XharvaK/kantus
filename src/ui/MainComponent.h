@@ -26,6 +26,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kantus {
@@ -326,6 +327,7 @@ private:
         bool isKpatch = false;
         bool missing = false;
         LibraryItemKind kind = LibraryItemKind::patch;
+        std::optional<juce::PluginDescription> vst3Description;
     };
 
     struct LibraryCategoryEntry {

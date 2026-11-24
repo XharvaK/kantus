@@ -1,6 +1,22 @@
 #include "engine/BuiltInPluginPresets.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
+#include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+#include "engine/UndoScope.h"
+
 #include <tracktion_engine/tracktion_engine.h>
+
+#include <array>
 
 namespace kantus {
 
@@ -13,77 +29,183 @@ struct PresetTable {
     std::vector<BuiltInPluginPreset> presets;
 };
 
-float gainFromDb(float decibels)
+struct ChannelEqPreset {
+    const char* name;
+    const char* category;
+    std::array<ChannelEqPlugin::Band, ChannelEqPlugin::numBands> bands;
+};
+
+struct ChannelDynamicsPreset {
+    const char* name;
+    const char* category;
+    ChannelDynamicsPlugin::Params params;
+};
+
+struct MasterLimiterPreset {
+    const char* name;
+    const char* category;
+    MasterLimiterPlugin::Params params;
+};
+
+struct UtilityTunerPreset {
+    const char* name;
+    const char* category;
+    float gainDb;
+    float width;
+    bool mono;
+    bool invert;
+};
+
+const std::vector<ChannelEqPreset>& getChannelEqPresets()
 {
-    return juce::Decibels::decibelsToGain(decibels);
+    using Band = ChannelEqPlugin::Band;
+    static const std::vector<ChannelEqPreset> table {
+        { "Flat Reset", "Utility", {{
+            { false, ChannelEqPlugin::LowCut,   80.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 100.0f,   0.0f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     250.0f,   0.0f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     600.0f,   0.0f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     1500.0f,  0.0f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     3500.0f,  0.0f, 1.0f },
+            { true,  ChannelEqPlugin::HighShelf,8000.0f,  0.0f, 0.71f },
+            { false, ChannelEqPlugin::HighCut,  18000.0f, 0.0f, 0.71f }
+        }} },
+        { "Vocal Presence", "Vocals", {{
+            { true,  ChannelEqPlugin::LowCut,   95.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 140.0f,  -1.5f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     280.0f,  -2.5f, 1.6f },
+            { true,  ChannelEqPlugin::Peak,     850.0f,  -1.0f, 1.2f },
+            { true,  ChannelEqPlugin::Peak,     3200.0f, +2.8f, 1.1f },
+            { true,  ChannelEqPlugin::Peak,     6200.0f, +1.5f, 1.4f },
+            { true,  ChannelEqPlugin::HighShelf,10500.0f,+3.2f, 0.71f },
+            { false, ChannelEqPlugin::HighCut,  18000.0f, 0.0f, 0.71f }
+        }} },
+        { "Broadcast PodMic", "Vocals", {{
+            { true,  ChannelEqPlugin::LowCut,   85.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 150.0f,  +2.0f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     320.0f,  -3.2f, 1.8f },
+            { true,  ChannelEqPlugin::Peak,     900.0f,  -1.2f, 1.2f },
+            { true,  ChannelEqPlugin::Peak,     3600.0f, +2.6f, 1.2f },
+            { true,  ChannelEqPlugin::Peak,     7500.0f, +1.4f, 1.5f },
+            { true,  ChannelEqPlugin::HighShelf,11000.0f,+2.0f, 0.71f },
+            { true,  ChannelEqPlugin::HighCut,  16500.0f, 0.0f, 0.71f }
+        }} },
+        { "De-Mud Warmth", "Cleanup", {{
+            { true,  ChannelEqPlugin::LowCut,   60.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 110.0f,  +1.5f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     240.0f,  -3.5f, 1.5f },
+            { true,  ChannelEqPlugin::Peak,     520.0f,  -2.0f, 1.3f },
+            { true,  ChannelEqPlugin::Peak,     1800.0f, +0.8f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     4500.0f, +1.2f, 1.0f },
+            { true,  ChannelEqPlugin::HighShelf,9000.0f, +1.8f, 0.71f },
+            { false, ChannelEqPlugin::HighCut,  18000.0f, 0.0f, 0.71f }
+        }} },
+        { "Kick Punch", "Drums", {{
+            { true,  ChannelEqPlugin::LowCut,   32.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 62.0f,   +3.5f, 0.85f },
+            { true,  ChannelEqPlugin::Peak,     180.0f,  -2.5f, 1.4f },
+            { true,  ChannelEqPlugin::Peak,     380.0f,  -4.0f, 1.8f },
+            { true,  ChannelEqPlugin::Peak,     1500.0f,  0.0f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     3800.0f, +3.0f, 1.2f },
+            { true,  ChannelEqPlugin::HighShelf,8500.0f, -1.5f, 0.71f },
+            { true,  ChannelEqPlugin::HighCut,  12000.0f, 0.0f, 0.71f }
+        }} },
+        { "Snare Crack", "Drums", {{
+            { true,  ChannelEqPlugin::LowCut,   90.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 180.0f,  +2.5f, 0.8f },
+            { true,  ChannelEqPlugin::Peak,     420.0f,  -3.0f, 1.6f },
+            { true,  ChannelEqPlugin::Peak,     900.0f,  -1.5f, 1.2f },
+            { true,  ChannelEqPlugin::Peak,     2600.0f, +2.5f, 1.1f },
+            { true,  ChannelEqPlugin::Peak,     5200.0f, +3.2f, 1.2f },
+            { true,  ChannelEqPlugin::HighShelf,9500.0f, +2.0f, 0.71f },
+            { false, ChannelEqPlugin::HighCut,  18000.0f, 0.0f, 0.71f }
+        }} },
+        { "Bass Tight & Growl", "Bass", {{
+            { true,  ChannelEqPlugin::LowCut,   36.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 85.0f,   +2.8f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     220.0f,  -2.2f, 1.4f },
+            { true,  ChannelEqPlugin::Peak,     750.0f,  +1.5f, 1.1f },
+            { true,  ChannelEqPlugin::Peak,     1600.0f, +2.2f, 1.2f },
+            { true,  ChannelEqPlugin::Peak,     3200.0f, -1.5f, 1.0f },
+            { true,  ChannelEqPlugin::HighShelf,6000.0f, -3.0f, 0.71f },
+            { true,  ChannelEqPlugin::HighCut,  9000.0f,  0.0f, 0.71f }
+        }} },
+        { "Acoustic Air & Body", "Keys", {{
+            { true,  ChannelEqPlugin::LowCut,   65.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 120.0f,  +1.2f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     260.0f,  -2.0f, 1.4f },
+            { true,  ChannelEqPlugin::Peak,     650.0f,  -0.8f, 1.1f },
+            { true,  ChannelEqPlugin::Peak,     2200.0f, +1.2f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     4800.0f, +1.8f, 1.1f },
+            { true,  ChannelEqPlugin::HighShelf,10000.0f,+3.5f, 0.71f },
+            { false, ChannelEqPlugin::HighCut,  18000.0f, 0.0f, 0.71f }
+        }} },
+        { "Telephone Radio", "Effect", {{
+            { true,  ChannelEqPlugin::LowCut,   420.0f,   0.0f, 1.1f },
+            { true,  ChannelEqPlugin::LowShelf, 480.0f,  -6.0f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     1100.0f, +4.5f, 1.4f },
+            { true,  ChannelEqPlugin::Peak,     1900.0f, +3.0f, 1.6f },
+            { true,  ChannelEqPlugin::Peak,     2800.0f,  0.0f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     4000.0f, -4.0f, 1.0f },
+            { true,  ChannelEqPlugin::HighShelf,3200.0f, -8.0f, 0.71f },
+            { true,  ChannelEqPlugin::HighCut,  3400.0f,  0.0f, 1.1f }
+        }} },
+        { "Master Smile Air", "Master", {{
+            { true,  ChannelEqPlugin::LowCut,   28.0f,    0.0f, 0.71f },
+            { true,  ChannelEqPlugin::LowShelf, 70.0f,   +1.2f, 0.71f },
+            { true,  ChannelEqPlugin::Peak,     240.0f,  -0.8f, 1.1f },
+            { true,  ChannelEqPlugin::Peak,     700.0f,   0.0f, 1.0f },
+            { true,  ChannelEqPlugin::Peak,     2500.0f, +0.6f, 0.9f },
+            { true,  ChannelEqPlugin::Peak,     5500.0f, +0.8f, 1.0f },
+            { true,  ChannelEqPlugin::HighShelf,11500.0f,+1.8f, 0.71f },
+            { false, ChannelEqPlugin::HighCut,  19000.0f, 0.0f, 0.71f }
+        }} }
+    };
+    return table;
+}
+
+const std::vector<ChannelDynamicsPreset>& getChannelDynamicsPresets()
+{
+    static const std::vector<ChannelDynamicsPreset> table {
+        { "Vocal Smooth",        "Vocals", { false, -52.0f, true, -20.0f, 3.0f,  12.0f, 110.0f, 2.5f, true, -1.0f } },
+        { "Broadcast PodMic",    "Vocals", { true,  -44.0f, true, -22.0f, 3.8f,  8.0f,  95.0f,  4.0f, true, -1.0f } },
+        { "Drum Bus Glue",       "Drums",  { false, -54.0f, true, -14.0f, 2.4f,  28.0f, 140.0f, 1.8f, true, -0.8f } },
+        { "Snare Snap",          "Drums",  { true,  -38.0f, true, -16.0f, 4.5f,  14.0f, 75.0f,  3.0f, true, -1.0f } },
+        { "Bass Lock",           "Bass",   { false, -55.0f, true, -18.0f, 4.0f,  16.0f, 130.0f, 2.8f, true, -1.0f } },
+        { "Acoustic Leveler",    "Keys",   { false, -56.0f, true, -22.0f, 2.2f,  22.0f, 180.0f, 1.5f, true, -1.0f } },
+        { "Parallel Crush",      "Drums",  { false, -60.0f, true, -28.0f, 10.0f, 2.5f,  60.0f,  6.5f, true, -1.0f } },
+        { "Transparent Safety",  "Master", { false, -60.0f, true, -10.0f, 1.6f,  35.0f, 200.0f, 0.5f, true, -1.0f } }
+    };
+    return table;
+}
+
+const std::vector<MasterLimiterPreset>& getMasterLimiterPresets()
+{
+    static const std::vector<MasterLimiterPreset> table {
+        { "Streaming -1.0 dBTP",  "Master",    { -1.0f, 2.0f,  80.0f } },
+        { "Club / CD -0.3 dBTP",  "Master",    { -0.3f, 1.5f,  45.0f } },
+        { "Broadcast -2.0 dBTP",  "Broadcast", { -2.0f, 2.5f, 120.0f } },
+        { "Fast Transient Brick", "Drums",     { -0.8f, 1.0f,  30.0f } },
+        { "Transparent Polish",   "Mastering", { -1.2f, 3.0f, 150.0f } }
+    };
+    return table;
+}
+
+const std::vector<UtilityTunerPreset>& getUtilityTunerPresets()
+{
+    static const std::vector<UtilityTunerPreset> table {
+        { "Unity Stereo",  "Utility", 0.0f, 1.0f, false, false },
+        { "Mono Check",    "Utility", 0.0f, 1.0f, true,  false },
+        { "Wide Stereo",   "Imaging", 0.0f, 1.45f,false, false },
+        { "Phase Invert",  "Utility", 0.0f, 1.0f, false, true  }
+    };
+    return table;
 }
 
 const std::vector<PresetTable>& getTable()
 {
-    // Parameter IDs and ranges come from the pinned engine: ReverbPlugin (Reverb.cpp),
-    // CompressorPlugin (Compressor.cpp, ParameterWithStateValue), DelayPlugin (Delay.cpp)
-    // and EqualiserPlugin (Equaliser.cpp, EQAutomatableParameter).
     static const std::vector<PresetTable> table = {
-        { te::ReverbPlugin::xmlTypeName,
-          {
-              { "Small Room", "Room",
-                { { "room size", 0.2f }, { "damping", 0.6f }, { "wet level", 0.25f },
-                  { "dry level", 0.8f }, { "width", 1.0f }, { "mode", 0.0f } } },
-              { "Plate", "Plate",
-                { { "room size", 0.6f }, { "damping", 0.3f }, { "wet level", 0.35f },
-                  { "dry level", 0.7f }, { "width", 1.0f }, { "mode", 0.0f } } },
-              { "Large Hall", "Hall",
-                { { "room size", 0.9f }, { "damping", 0.4f }, { "wet level", 0.4f },
-                  { "dry level", 0.6f }, { "width", 1.0f }, { "mode", 0.0f } } },
-              { "Ambient Wash", "Ambient",
-                { { "room size", 0.85f }, { "damping", 0.5f }, { "wet level", 0.5f },
-                  { "dry level", 0.5f }, { "width", 1.0f }, { "mode", 0.0f } } },
-          } },
-
-        // Tracktion stores the compressor ratio as 1/R: 0.5 is 2:1, 0.333 is 3:1 and 0.25 is 4:1,
-        // so a smaller value compresses harder.
-        { te::CompressorPlugin::xmlTypeName,
-          {
-              { "Glue", "Mix Bus",
-                { { "threshold", gainFromDb(-12.0f) }, { "ratio", 0.5f }, { "attack", 30.0f },
-                  { "release", 150.0f }, { "output gain", 0.0f }, { "input gain", 0.0f } } },
-              { "Drum Punch", "Drums",
-                { { "threshold", gainFromDb(-18.0f) }, { "ratio", 0.25f }, { "attack", 8.0f },
-                  { "release", 90.0f }, { "output gain", 3.0f }, { "input gain", 0.0f } } },
-              { "Vocal Level", "Vocals",
-                { { "threshold", gainFromDb(-20.0f) }, { "ratio", 0.333f }, { "attack", 15.0f },
-                  { "release", 120.0f }, { "output gain", 2.0f }, { "input gain", 0.0f } } },
-          } },
-
-        { te::DelayPlugin::xmlTypeName,
-          {
-              { "Slapback", "Short",
-                { { "feedback", -20.0f }, { "mix proportion", 0.2f } } },
-              { "Dotted Echo", "Echo",
-                { { "feedback", -8.0f }, { "mix proportion", 0.3f } } },
-              { "Long Wash", "Ambient",
-                { { "feedback", -3.0f }, { "mix proportion", 0.45f } } },
-          } },
-
-        // Every preset sets all four band gains, so switching presets clears the bands the previous
-        // preset raised instead of leaving them active.
-        { te::EqualiserPlugin::xmlTypeName,
-          {
-              { "Air Lift", "Bright",
-                { { "Low-pass gain", 0.0f }, { "Mid gain 1", 0.0f }, { "Mid gain 2", 0.0f },
-                  { "High-pass freq", 10000.0f }, { "High-pass gain", 3.0f }, { "High-pass Q", 0.7f } } },
-              { "Warm Low", "Warm",
-                { { "Low-pass freq", 120.0f }, { "Low-pass gain", 3.0f }, { "Low-pass Q", 0.7f },
-                  { "Mid gain 1", 0.0f }, { "Mid gain 2", 0.0f }, { "High-pass gain", 0.0f } } },
-              { "Mid Scoop", "Scoop",
-                { { "Low-pass freq", 80.0f }, { "Low-pass gain", 2.0f },
-                  { "Mid freq 1", 800.0f }, { "Mid gain 1", -4.0f }, { "Mid Q 1", 1.0f },
-                  { "Mid gain 2", 0.0f }, { "High-pass gain", 0.0f } } },
-          } },
-
-        // Phase 3 studio DSP suite. Every preset sets every parameter of its
-        // plugin, so switching presets never leaves a previous value behind.
-        { "kantusStudioReverb",
+        { StudioReverbPlugin::xmlTypeName,
           {
               { "Tight Drum Room", "Drums",
                 { { "mode", 0.0f }, { "preDelayMs", 6.0f }, { "decaySec", 0.45f }, { "size", 28.0f },
@@ -159,7 +281,7 @@ const std::vector<PresetTable>& getTable()
                   { "modDepth", 24.0f }, { "width", 135.0f }, { "dryPct", 100.0f }, { "wetPct", 28.0f } } },
           } },
 
-        { "kantusTapeDelay",
+        { TapeDelayPlugin::xmlTypeName,
           {
               { "Vocal 1/4 Throw (Ducked)", "Vocal",
                 { { "syncDivision", 6.0f }, { "timeMs", 375.0f }, { "feedback", 32.0f }, { "lowCutHz", 180.0f },
@@ -211,7 +333,7 @@ const std::vector<PresetTable>& getTable()
                   { "ducking", 35.0f }, { "saturation", 20.0f }, { "mix", 30.0f } } },
           } },
 
-        { "kantusModulation",
+        { StudioModulationPlugin::xmlTypeName,
           {
               { "Suitcase Rhodes Pan Tremolo", "Keys",
                 { { "mode", 3.0f }, { "rateHz", 4.5f }, { "depth", 70.0f }, { "feedback", 0.0f },
@@ -262,6 +384,109 @@ const std::vector<PresetTable>& getTable()
                   { "warmth", 60.0f }, { "stereoPhase", 130.0f }, { "mix", 55.0f },
                   { "sync", 0.0f }, { "syncDivision", 1.0f } } },
           } },
+
+        { StudioFilterPlugin::xmlTypeName,
+          {
+              { "Vocal HPF 100 Hz", "Vocals",
+                { { "mode", 1.0f }, { "slope", 0.0f }, { "cutoffHz", 100.0f }, { "resonance", 8.0f }, { "drive", 0.0f }, { "mix", 100.0f } } },
+              { "Warm Roll-Off", "Tone",
+                { { "mode", 0.0f }, { "slope", 0.0f }, { "cutoffHz", 5200.0f }, { "resonance", 12.0f }, { "drive", 15.0f }, { "mix", 100.0f } } },
+              { "Telephone Band", "Effect",
+                { { "mode", 2.0f }, { "slope", 1.0f }, { "cutoffHz", 1350.0f }, { "resonance", 38.0f }, { "drive", 28.0f }, { "mix", 100.0f } } },
+              { "Lo-Fi Radio", "Effect",
+                { { "mode", 2.0f }, { "slope", 0.0f }, { "cutoffHz", 1100.0f }, { "resonance", 22.0f }, { "drive", 45.0f }, { "mix", 100.0f } } },
+              { "Resonant Synth Sweep", "Synth",
+                { { "mode", 0.0f }, { "slope", 1.0f }, { "cutoffHz", 1400.0f }, { "resonance", 68.0f }, { "drive", 25.0f }, { "mix", 100.0f } } },
+              { "Sub Bass Isolator", "Bass",
+                { { "mode", 0.0f }, { "slope", 1.0f }, { "cutoffHz", 180.0f }, { "resonance", 24.0f }, { "drive", 20.0f }, { "mix", 100.0f } } },
+              { "Harshness Notch 4 kHz", "Repair",
+                { { "mode", 3.0f }, { "slope", 1.0f }, { "cutoffHz", 4000.0f }, { "resonance", 45.0f }, { "drive", 0.0f }, { "mix", 85.0f } } },
+              { "Club Low-Pass 650 Hz", "Transition",
+                { { "mode", 0.0f }, { "slope", 1.0f }, { "cutoffHz", 650.0f }, { "resonance", 32.0f }, { "drive", 10.0f }, { "mix", 100.0f } } },
+          } },
+
+        { StudioDrivePlugin::xmlTypeName,
+          {
+              { "Warm Tube Grit", "Tube",
+                { { "mode", 0.0f }, { "drive", 34.0f }, { "toneHz", 9500.0f }, { "lowCutHz", 50.0f }, { "outputDb", -1.5f }, { "mix", 100.0f } } },
+              { "Tape Bus Glue", "Tape",
+                { { "mode", 1.0f }, { "drive", 24.0f }, { "toneHz", 12500.0f }, { "lowCutHz", 30.0f }, { "outputDb", 0.0f }, { "mix", 100.0f } } },
+              { "Console Channel", "Console",
+                { { "mode", 2.0f }, { "drive", 28.0f }, { "toneHz", 15000.0f }, { "lowCutHz", 35.0f }, { "outputDb", 0.5f }, { "mix", 100.0f } } },
+              { "Bass Harmonic Growl", "Bass",
+                { { "mode", 0.0f }, { "drive", 52.0f }, { "toneHz", 4200.0f }, { "lowCutHz", 90.0f }, { "outputDb", -2.5f }, { "mix", 72.0f } } },
+              { "Vocal Edge", "Vocals",
+                { { "mode", 1.0f }, { "drive", 30.0f }, { "toneHz", 11000.0f }, { "lowCutHz", 110.0f }, { "outputDb", -1.0f }, { "mix", 45.0f } } },
+              { "MPC 12-Bit", "Bitcrush",
+                { { "mode", 3.0f }, { "drive", 32.0f }, { "toneHz", 8500.0f }, { "lowCutHz", 45.0f }, { "outputDb", 0.0f }, { "mix", 100.0f } } },
+              { "Retro 8-Bit", "Bitcrush",
+                { { "mode", 3.0f }, { "drive", 68.0f }, { "toneHz", 5500.0f }, { "lowCutHz", 60.0f }, { "outputDb", -2.0f }, { "mix", 100.0f } } },
+              { "Subtle Mix Harmonic", "Master",
+                { { "mode", 2.0f }, { "drive", 16.0f }, { "toneHz", 16500.0f }, { "lowCutHz", 25.0f }, { "outputDb", 0.0f }, { "mix", 60.0f } } },
+          } },
+
+        { "airwindows_debess",
+          {
+              { "Gentle Vocal",    "Vocals", { { "intense", 0.25f }, { "sharp", 0.45f }, { "depth", 0.50f }, { "filter", 0.55f }, { "sense", 0.0f } } },
+              { "Crisp PodMic",    "Vocals", { { "intense", 0.36f }, { "sharp", 0.55f }, { "depth", 0.52f }, { "filter", 0.60f }, { "sense", 0.0f } } },
+              { "Bright Sibilance","Vocals", { { "intense", 0.48f }, { "sharp", 0.65f }, { "depth", 0.60f }, { "filter", 0.68f }, { "sense", 0.0f } } },
+              { "Heavy Tame",      "Repair", { { "intense", 0.68f }, { "sharp", 0.72f }, { "depth", 0.75f }, { "filter", 0.50f }, { "sense", 0.0f } } },
+          } },
+
+        { te::PitchShiftPlugin::xmlTypeName,
+          {
+              { "Unity (0 st)",       "Utility", { { "semitones up",  0.0f } } },
+              { "Octave Down (-12)",  "Bass",    { { "semitones up", -12.0f } } },
+              { "Octave Up (+12)",    "Lead",    { { "semitones up",  12.0f } } },
+              { "Fifth Up (+7)",      "Harmony", { { "semitones up",  7.0f } } },
+              { "Fourth Down (-5)",   "Harmony", { { "semitones up", -5.0f } } },
+              { "Deep Formant (-3)",  "Vocals",  { { "semitones up", -3.0f } } },
+          } },
+
+        { StudioMeterPlugin::xmlTypeName,
+          {
+              { "Streaming -14 LUFS", "Master",    { { "targetLufs", 0.0f } } },
+              { "Broadcast -16 LUFS", "Broadcast", { { "targetLufs", 1.0f } } },
+              { "Club -9 LUFS",       "Club",      { { "targetLufs", 2.0f } } },
+          } },
+
+        { StudioOscillatorPlugin::xmlTypeName,
+          {
+              { "1 kHz -18 dBFS Cal", "Calibration", { { "waveform", 0.0f }, { "frequencyHz", 1000.0f }, { "levelDb", -18.0f } } },
+              { "440 Hz Tuning A",    "Tuning",      { { "waveform", 0.0f }, { "frequencyHz",  440.0f }, { "levelDb", -18.0f } } },
+              { "Pink Noise Check",   "Calibration", { { "waveform", 4.0f }, { "frequencyHz", 1000.0f }, { "levelDb", -20.0f } } },
+              { "Sub 60 Hz Check",    "Sub",         { { "waveform", 0.0f }, { "frequencyHz",   60.0f }, { "levelDb", -16.0f } } },
+          } },
+
+        { KantusArpeggiatorPlugin::xmlTypeName,
+          {
+              { "Classic 1/8 Up",         "Keys",  { { "mode", 0.0f }, { "rate", 3.0f }, { "octaveRange", 2.0f }, { "gatePct", 75.0f }, { "swingPct", 50.0f }, { "velocityMode", 0.0f }, { "latch", 0.0f } } },
+              { "Plucked 1/16 Up-Down",   "Synth", { { "mode", 2.0f }, { "rate", 6.0f }, { "octaveRange", 2.0f }, { "gatePct", 45.0f }, { "swingPct", 50.0f }, { "velocityMode", 0.0f }, { "latch", 0.0f } } },
+              { "Swung 1/8T Groove",      "Groove",{ { "mode", 3.0f }, { "rate", 4.0f }, { "octaveRange", 1.0f }, { "gatePct", 65.0f }, { "swingPct", 62.0f }, { "velocityMode", 0.0f }, { "latch", 0.0f } } },
+              { "Ambient 3-Octave Shimmer","Pad",  { { "mode", 4.0f }, { "rate", 3.0f }, { "octaveRange", 3.0f }, { "gatePct", 95.0f }, { "swingPct", 50.0f }, { "velocityMode", 0.0f }, { "latch", 1.0f } } },
+              { "Chord Repeat 1/16",      "Synth", { { "mode", 5.0f }, { "rate", 6.0f }, { "octaveRange", 1.0f }, { "gatePct", 55.0f }, { "swingPct", 50.0f }, { "velocityMode", 1.0f }, { "fixedVelocity", 100.0f }, { "latch", 0.0f } } },
+              { "Rolling Bass 1/16",      "Bass",  { { "mode", 0.0f }, { "rate", 6.0f }, { "octaveRange", 1.0f }, { "gatePct", 72.0f }, { "swingPct", 50.0f }, { "velocityMode", 1.0f }, { "fixedVelocity", 110.0f }, { "latch", 0.0f } } },
+          } },
+
+        { KantusChordTriggerPlugin::xmlTypeName,
+          {
+              { "Off (Bypass)",        "Utility", { { "voicing", 0.0f }, { "smartDiatonic", 0.0f }, { "spread", 0.0f }, { "strumMs", 0.0f } } },
+              { "Pop Triads (C Major)","Pop",     { { "voicing", 1.0f }, { "rootKey", 0.0f }, { "smartDiatonic", 1.0f }, { "spread", 0.0f }, { "strumMs", 0.0f } } },
+              { "Neo-Soul Rhodes",     "Soul",    { { "voicing", 8.0f }, { "rootKey", 0.0f }, { "smartDiatonic", 1.0f }, { "spread", 1.0f }, { "strumMs", 18.0f } } },
+              { "Open Jazz 7ths",      "Jazz",    { { "voicing", 5.0f }, { "rootKey", 0.0f }, { "smartDiatonic", 1.0f }, { "spread", 2.0f }, { "strumMs", 12.0f } } },
+              { "Lush 9th Pad",        "Pad",     { { "voicing", 7.0f }, { "rootKey", 0.0f }, { "smartDiatonic", 1.0f }, { "spread", 2.0f }, { "strumMs", 24.0f } } },
+              { "Fifths Power",        "Rock",    { { "voicing", 3.0f }, { "rootKey", 0.0f }, { "smartDiatonic", 0.0f }, { "spread", 0.0f }, { "strumMs", 0.0f } } },
+          } },
+
+        { KantusMidiTransposerPlugin::xmlTypeName,
+          {
+              { "Identity (0 st)",      "Utility", { { "semitones",  0.0f }, { "scaleSnap", 0.0f }, { "velMin", 1.0f }, { "velMax", 127.0f } } },
+              { "Octave Down (-12)",    "Range",   { { "semitones", -12.0f }, { "scaleSnap", 0.0f }, { "velMin", 1.0f }, { "velMax", 127.0f } } },
+              { "Octave Up (+12)",      "Range",   { { "semitones",  12.0f }, { "scaleSnap", 0.0f }, { "velMin", 1.0f }, { "velMax", 127.0f } } },
+              { "Snap C Major",         "Scale",   { { "semitones",  0.0f }, { "rootKey", 0.0f }, { "scaleSnap", 1.0f }, { "velMin", 1.0f }, { "velMax", 127.0f } } },
+              { "Snap A Minor",         "Scale",   { { "semitones",  0.0f }, { "rootKey", 9.0f }, { "scaleSnap", 2.0f }, { "velMin", 1.0f }, { "velMax", 127.0f } } },
+              { "Snap C Minor Pentatonic","Scale", { { "semitones",  0.0f }, { "rootKey", 0.0f }, { "scaleSnap", 4.0f }, { "velMin", 1.0f }, { "velMax", 127.0f } } },
+          } },
     };
 
     return table;
@@ -278,6 +503,123 @@ const std::vector<BuiltInPluginPreset>& BuiltInPluginPresets::getPresets(const j
             return entry.presets;
 
     return none;
+}
+
+std::vector<NamedPresetMeta> BuiltInPluginPresets::listPresetMeta(const juce::String& xmlTypeName)
+{
+    std::vector<NamedPresetMeta> out;
+
+    if (xmlTypeName == ChannelEqPlugin::xmlTypeName) {
+        for (const auto& p : getChannelEqPresets())
+            out.push_back({ p.name, p.category });
+        return out;
+    }
+    if (xmlTypeName == ChannelDynamicsPlugin::xmlTypeName) {
+        for (const auto& p : getChannelDynamicsPresets())
+            out.push_back({ p.name, p.category });
+        return out;
+    }
+    if (xmlTypeName == MasterLimiterPlugin::xmlTypeName) {
+        for (const auto& p : getMasterLimiterPresets())
+            out.push_back({ p.name, p.category });
+        return out;
+    }
+    if (xmlTypeName == UtilityTunerPlugin::xmlTypeName) {
+        for (const auto& p : getUtilityTunerPresets())
+            out.push_back({ p.name, p.category });
+        return out;
+    }
+
+    for (const auto& p : getPresets(xmlTypeName))
+        out.push_back({ p.name, p.category });
+
+    return out;
+}
+
+bool BuiltInPluginPresets::applyPreset(te::Plugin& plugin, const juce::String& presetName, bool createUndoTransaction)
+{
+    const auto trimmed = presetName.trim();
+    if (trimmed.isEmpty())
+        return false;
+
+    if (auto* eq = dynamic_cast<ChannelEqPlugin*>(&plugin)) {
+        for (const auto& p : getChannelEqPresets()) {
+            if (trimmed.equalsIgnoreCase(p.name)) {
+                if (createUndoTransaction)
+                    undo::beginTransaction(plugin.edit, "Load Preset " + juce::String(p.name));
+                for (int b = 0; b < ChannelEqPlugin::numBands; ++b)
+                    eq->setBand(b, p.bands[static_cast<std::size_t>(b)]);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin)) {
+        for (const auto& p : getChannelDynamicsPresets()) {
+            if (trimmed.equalsIgnoreCase(p.name)) {
+                if (createUndoTransaction)
+                    undo::beginTransaction(plugin.edit, "Load Preset " + juce::String(p.name));
+                dyn->setParams(p.params);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (auto* lim = dynamic_cast<MasterLimiterPlugin*>(&plugin)) {
+        for (const auto& p : getMasterLimiterPresets()) {
+            if (trimmed.equalsIgnoreCase(p.name)) {
+                if (createUndoTransaction)
+                    undo::beginTransaction(plugin.edit, "Load Preset " + juce::String(p.name));
+                lim->setParams(p.params);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin)) {
+        for (const auto& p : getUtilityTunerPresets()) {
+            if (trimmed.equalsIgnoreCase(p.name)) {
+                if (createUndoTransaction)
+                    undo::beginTransaction(plugin.edit, "Load Preset " + juce::String(p.name));
+                util->setGainDb(p.gainDb);
+                util->setWidth(p.width);
+                util->setMonoSum(p.mono);
+                util->setPolarityInvert(p.invert);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const auto xmlType = plugin.state.getProperty(te::IDs::type).toString();
+    for (const auto& p : getPresets(xmlType)) {
+        if (trimmed.equalsIgnoreCase(p.name)) {
+            if (createUndoTransaction)
+                undo::beginTransaction(plugin.edit, "Load Preset " + juce::String(p.name));
+            for (const auto& pv : p.values) {
+                te::AutomatableParameter::Ptr found = plugin.getAutomatableParameterByID(pv.paramID);
+                if (found == nullptr) {
+                    for (auto* candidate : plugin.getAutomatableParameters()) {
+                        if (candidate != nullptr && candidate->paramID == pv.paramID) {
+                            found = candidate;
+                            break;
+                        }
+                    }
+                }
+                if (found != nullptr) {
+                    const auto r = found->valueRange.getRange();
+                    found->setParameter(juce::jlimit(r.getStart(), r.getEnd(), pv.value),
+                                        juce::sendNotificationSync);
+                }
+            }
+            return true;
+        }
+    }
+
+    return false;
 }
 
 } // namespace kantus

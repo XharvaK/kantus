@@ -1209,7 +1209,7 @@ void MainComponent::applyThemeColours()
         btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
     }
 
-    librarySearch.setTextToShowWhenEmpty("Search patches", NormaLookAndFeel::colour(t.text_tertiary));
+    librarySearch.setTextToShowWhenEmpty("Search patches & tags...", NormaLookAndFeel::colour(t.text_tertiary));
     librarySearch.setColour(juce::TextEditor::backgroundColourId, juce::Colour());
     librarySearch.setColour(juce::TextEditor::outlineColourId, juce::Colour());
     librarySearch.setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.line_ring));
@@ -1563,7 +1563,7 @@ void MainComponent::scanVst3Plugins()
         if (safeThis == nullptr)
             return;
         if (done) {
-            safeThis->scanVst3Btn.setButtonText("Sound Library (" + juce::String(count) + ")");
+            safeThis->scanVst3Btn.setButtonText("Get More Sounds (" + juce::String(count) + ")");
             safeThis->rebuildLibraryRows();
             safeThis->syncFromSession();
         } else {
@@ -2974,7 +2974,7 @@ void MainComponent::setupControls()
     addChildComponent(*outputMeter);
 
     // Footer Sound & Plugin Library Manager link button
-    scanVst3Btn.setButtonText("Sound Library...");
+    scanVst3Btn.setButtonText("Get More Sounds...");
     scanVst3Btn.setWantsKeyboardFocus(true);
     scanVst3Btn.setTooltip("Open Sound & Plugin Library Manager (VST3 plugins and SFZ/IR packs)");
     scanVst3Btn.onClick = [this] { commandRegistry.invoke("kantus.help.essentials"); };
@@ -3496,6 +3496,20 @@ void MainComponent::selectTrack(int trackIndex)
             pianoRollView->setTargetTrack(track);
     }
 
+    if (!headlessDialogMode && activeBottomTab == BottomTab::sessionPlayer && track != nullptr) {
+        auto* targetTrack = DrumMachineKitController::resolveDrummerTarget(*track);
+        if (targetTrack == nullptr)
+            targetTrack = track;
+        for (auto* clip : targetTrack->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                if (PlayerController::isPlayerRegion(*midi)) {
+                    openPlayerEditorForClip(midi);
+                    break;
+                }
+            }
+        }
+    }
+
     if (libraryLinkToSelection)
         updateLibraryViewForSelection();
 
@@ -3646,16 +3660,18 @@ void MainComponent::rebuildLibraryRows()
     for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
         LibraryRow row;
         row.name = catalog[static_cast<std::size_t>(i)].name;
-        // Keyboard instruments are Pianos; vocal chains get their own category.
-        row.category = catalog[static_cast<std::size_t>(i)].isInstrument ? "Pianos" : "Vocal Chains";
+        // Fold starter catalog rows into unified Library categories without stray duplicates.
+        row.category = catalog[static_cast<std::size_t>(i)].isInstrument ? "Acoustic Pianos" : "Voice";
         row.isInstrument = catalog[static_cast<std::size_t>(i)].isInstrument;
         row.kind = row.isInstrument ? LibraryItemKind::instrument : LibraryItemKind::patch;
         if (i <= 2) {
             row.vocalChainIndex = i;
             row.subtitle = "Vocal chain";
+            row.engineBadge = "Strip";
         } else {
             row.starterPreset = catalog[static_cast<std::size_t>(i)].starterPreset;
             row.subtitle = "Starter instrument";
+            row.engineBadge = "Native";
         }
         libraryRows.push_back(std::move(row));
     }
@@ -3712,7 +3728,9 @@ void MainComponent::rebuildLibraryRows()
         LibraryRow row;
         row.name = LibraryManifest::cleanDisplayName(item.name);
         row.subtitle = item.category;
-        row.category = item.category;
+        row.category = (item.kind == LibraryItemKind::loop)
+                           ? item.category
+                           : juce::String("Sample Banks (SFZ / SF2)");
         row.manifestId = item.id;
         row.pluginId = item.pluginId;
         row.filePath = contentRoot.getChildFile(item.relativePath).getFullPathName();
@@ -3720,6 +3738,19 @@ void MainComponent::rebuildLibraryRows()
         row.isInstrument = item.kind == LibraryItemKind::instrument
                            || item.kind == LibraryItemKind::drumKit;
         row.kind = item.kind;
+        libraryRows.push_back(std::move(row));
+    }
+
+    for (const auto& desc : session.getPluginHostManager().getAvailableInstruments()) {
+        LibraryRow row;
+        row.name = desc.name;
+        row.subtitle = desc.manufacturerName.isNotEmpty() ? desc.manufacturerName : juce::String("VST3");
+        row.category = "VST3 Instruments";
+        row.pluginId = desc.fileOrIdentifier;
+        row.engineBadge = "VST3";
+        row.isInstrument = true;
+        row.kind = LibraryItemKind::instrument;
+        row.vst3Description = desc;
         libraryRows.push_back(std::move(row));
     }
 
@@ -3848,6 +3879,18 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
             dyn->setThresholdDb(row.vocalChainIndex == 2 ? -22.0f : -18.0f);
             dyn->setRatio(row.vocalChainIndex == 2 ? 4.0f : 3.0f);
             dyn->setLimiterEnabled(true);
+        }
+    } else if (row.vst3Description.has_value()) {
+        juce::Array<te::Plugin*> oldInstruments;
+        for (auto* p : track->pluginList) {
+            if (p != nullptr && p->isSynth())
+                oldInstruments.add(p);
+        }
+        if (host.insertVst3OnTrack(*track, *row.vst3Description, 0) != nullptr) {
+            for (auto* oldInst : oldInstruments) {
+                if (oldInst != nullptr && track->pluginList.contains(oldInst))
+                    oldInst->deleteFromParent();
+            }
         }
     } else if (row.starterPreset >= 0) {
         auto* starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
@@ -4087,7 +4130,7 @@ void MainComponent::closeLibrarySf2Browser()
     hoveredSf2Row = -1;
 
     librarySearch.setText({}, false);
-    librarySearch.setTextToShowWhenEmpty("Search patches", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    librarySearch.setTextToShowWhenEmpty("Search patches & tags...", NormaLookAndFeel::colour(laf.theme().text_tertiary));
     refreshLibraryCategories();
     updateLibraryFilter();
 }
@@ -4623,20 +4666,46 @@ void MainComponent::openNewTracksSheet()
                                 "Full Rhythm Section" };
     options.playerRoleIds = { "drummer", "bass", "keys", "section" };
 
-    if (const auto styles = PlayerController::describeStyles("drummer");
-        auto* object = styles.getDynamicObject()) {
-        if (auto* list = object->getProperty("styles").getArray()) {
-            for (const auto& entry : *list) {
-                auto* style = entry.getDynamicObject();
-                if (style == nullptr)
-                    continue;
+    auto collectPlayerStyles = [](const juce::String& role,
+                                  juce::StringArray& namesOut,
+                                  juce::StringArray& idsOut) {
+        if (const auto styles = PlayerController::describeStyles(role);
+            auto* object = styles.getDynamicObject()) {
+            if (auto* list = object->getProperty("styles").getArray()) {
+                for (const auto& entry : *list) {
+                    auto* style = entry.getDynamicObject();
+                    if (style == nullptr)
+                        continue;
+                    namesOut.add(style->getProperty("name").toString());
+                    idsOut.add(style->getProperty("id").toString());
+                }
+            }
+        }
+    };
 
-                options.genreNames.add(style->getProperty("name").toString());
-                options.genreIds.add(style->getProperty("id").toString());
+    collectPlayerStyles("drummer", options.drummerGenreNames, options.drummerGenreIds);
+    collectPlayerStyles("bass", options.bassGenreNames, options.bassGenreIds);
+    collectPlayerStyles("keys", options.keysGenreNames, options.keysGenreIds);
+
+    if (const auto genres = SessionPlayerJam::describeGenres();
+        auto* list = genres.getArray()) {
+        for (const auto& entry : *list) {
+            auto* obj = entry.getDynamicObject();
+            if (obj == nullptr)
+                continue;
+            const auto g = obj->getProperty("genre").toString();
+            if (g.isNotEmpty()) {
+                options.sectionGenreNames.add(g.substring(0, 1).toUpperCase() + g.substring(1));
+                options.sectionGenreIds.add(g);
             }
         }
     }
 
+    options.genreNames = options.drummerGenreNames;
+    options.genreIds = options.drummerGenreIds;
+
+    options.patchNames.add("Auto (Style Match)");
+    options.patchIds.add("__auto__");
     options.patchNames.add("None");
     options.patchIds.add({});
 
@@ -4671,7 +4740,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
     const int existing = te::getAudioTracks(edit).size();
 
     auto loadPatchOn = [this](te::AudioTrack& track, const juce::String& patchId) {
-        if (patchId.isEmpty())
+        if (patchId.isEmpty() || patchId == "__auto__")
             return;
 
         PatchLibrary library;
@@ -4688,7 +4757,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
         if (track == nullptr)
             return track;
 
-        if (patchId.isNotEmpty()) {
+        if (patchId.isNotEmpty() && patchId != "__auto__") {
             loadPatchOn(*track, patchId);
         } else {
             session.getPluginHostManager().insertBuiltInOnTrack(*track,
@@ -4753,54 +4822,65 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
         }
 
         case NewTracksRequest::Kind::sessionPlayer: {
-            // A full rhythm section plays Drums, Bass and Keys as one band. The bass and keys
-            // follow the drummer through the player's own follow chain.
             const bool section = request.playerRole == "section";
-            const juce::StringArray roles = section
-                                                ? juce::StringArray { "drummer", "bass", "keys" }
-                                                : juce::StringArray { request.playerRole };
+            const int bars = juce::jlimit(4, 8, request.regionBars);
+            te::AudioTrack* firstTrack = nullptr;
 
-            std::vector<te::AudioTrack*> created;
-
-            for (const auto& role : roles) {
-                if (role.isEmpty())
-                    continue;
-
-                const auto label = role.substring(0, 1).toUpperCase() + role.substring(1);
-                auto* track = makeInstrumentTrack(label + " " + juce::String(existing + 1), {});
-                if (track == nullptr)
-                    continue;
-
-                PlayerController::InsertOptions insert;
+            if (section) {
+                auto* jamObj = new juce::DynamicObject();
+                jamObj->setProperty("genre", request.styleId.isNotEmpty() ? request.styleId : juce::String("rock"));
+                jamObj->setProperty("bars", bars);
+                jamObj->setProperty("startBeat", 0.0);
+                juce::String jamError;
+                const auto jamResult = SessionPlayerJam::run(session, juce::var(jamObj), &jamError);
+                if (jamResult.isVoid()) {
+                    if (jamError.isNotEmpty())
+                        showNotice(jamError);
+                } else if (auto* playersArr = jamResult.getProperty("players", {}).getArray()) {
+                    for (const auto& item : *playersArr) {
+                        const auto tid = item.getProperty("trackId", {}).toString();
+                        if (auto* t = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, te::EditItemID::fromString(tid)))) {
+                            if (firstTrack == nullptr)
+                                firstTrack = t;
+                            if (request.patchId.isNotEmpty() && request.patchId != "__auto__")
+                                loadPatchOn(*t, request.patchId);
+                        }
+                    }
+                }
+            } else {
+                const auto role = request.playerRole.isNotEmpty() ? request.playerRole : juce::String("drummer");
+                SessionPlayerPatch::InsertRequest insert;
                 insert.type = role;
-                insert.bars = juce::jlimit(4, 8, request.regionBars);
                 insert.startBeat = 0.0;
-                insert.label = "Insert " + label;
-
-                auto params = juce::var(new juce::DynamicObject());
-                if (request.styleId.isNotEmpty())
-                    params.getDynamicObject()->setProperty("style", request.styleId);
-                insert.params = params;
-
-                juce::String error;
-                if (PlayerController::insertRegion(*track, insert, &error) == nullptr
-                    && error.isNotEmpty()) {
-                    showNotice(error);
-                    continue;
+                insert.bars = bars;
+                insert.instrument = (request.patchId == "none" || request.patchId.isEmpty() || request.patchId == "__auto__")
+                                        ? juce::String("auto")
+                                        : juce::String("keep");
+                if (request.styleId.isNotEmpty()) {
+                    auto* pObj = new juce::DynamicObject();
+                    pObj->setProperty("style", request.styleId);
+                    insert.params = juce::var(pObj);
                 }
 
-                created.push_back(track);
-                loadPatchOn(*track, request.patchId);
+                undo::beginBatchTransaction(edit, "Insert Session Player");
+                undo::BatchScope scope;
+                SessionPlayerPatch::InsertResult res;
+                juce::String err;
+                if (SessionPlayerPatch::insertPlayer(session, insert, res, err) == nullptr) {
+                    if (err.isNotEmpty())
+                        showNotice(err);
+                } else {
+                    firstTrack = res.track;
+                    if (firstTrack != nullptr && request.patchId.isNotEmpty() && request.patchId != "__auto__")
+                        loadPatchOn(*firstTrack, request.patchId);
+                }
             }
 
-            if (request.loopWithCycle && ! created.empty()) {
-                const double endBeat = juce::jlimit(4, 8, request.regionBars) * 4.0;
-                CycleController::setRange(edit, nullptr, 0.0, endBeat, true);
-            }
+            if (request.loopWithCycle && firstTrack != nullptr)
+                CycleController::setRange(edit, nullptr, 0.0, bars * 4.0, true);
 
-            if (! created.empty()) {
-                selectTrack(te::getAudioTracks(edit).indexOf(created.front()));
-
+            if (firstTrack != nullptr) {
+                selectTrack(te::getAudioTracks(edit).indexOf(firstTrack));
                 if (request.openSessionPlayerEditor)
                     openPlayerEditor();
             }
@@ -4938,6 +5018,10 @@ void MainComponent::openPlayerEditorForClip(te::MidiClip* explicitClip)
                 safeThis->arrangeView->refreshFromEdit();
             safeThis->repaint();
         }
+    });
+    dockedPlayerView->setOnEditChords([safeThis] {
+        if (safeThis != nullptr)
+            safeThis->openChordEditor();
     });
     dockedPlayerView->setLookAndFeel(&laf);
     dockedPlayerViewport.setViewedComponent(dockedPlayerView.get(), false);
@@ -6892,7 +6976,7 @@ void MainComponent::resized()
         if (dockedPlayerView != nullptr) {
             dockedPlayerViewport.setBounds(dockContent);
             const int vpW = std::max(dockContent.getWidth() - dockedPlayerViewport.getScrollBarThickness(), 680);
-            const int vpH = std::max(dockContent.getHeight(), 480);
+            const int vpH = std::max(dockContent.getHeight(), 260);
             dockedPlayerView->setBounds(0, 0, vpW, vpH);
         } else {
             dockedPlayerViewport.setBounds({});
@@ -9268,6 +9352,82 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             screenshotOverlay = std::move(editor);
             addAndMakeVisible(*screenshotOverlay);
         }
+    } else if (mode == "player-dock") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = true;
+        activeBottomTab = BottomTab::sessionPlayer;
+
+        auto& edit = session.getEdit();
+        if (auto* track = session.getProjectController().addMidiTrack("Keyboard")) {
+            SessionPlayerPatch::apply(session, *track, "keyboard", "pop_triads", false);
+            PlayerController::InsertOptions opts;
+            opts.type = "keyboard";
+            opts.bars = 4;
+            if (auto* clip = PlayerController::insertRegion(*track, opts)) {
+                const auto tracks = te::getAudioTracks(edit);
+                selectTrack(tracks.indexOf(track));
+                if (arrangeView != nullptr) {
+                    arrangeView->refreshFromEdit();
+                    arrangeView->selectSingleClip(clip->itemID);
+                }
+            }
+        }
+    } else if (mode == "synth-editor") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(1);
+        if (auto* track = getTrackAt(1)) {
+            auto starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+            if (starter == nullptr) {
+                if (auto p = session.getPluginHostManager().insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0))
+                    starter = dynamic_cast<StarterInstrumentPlugin*>(p.get());
+            }
+            if (starter != nullptr) {
+                if (auto editor = createBuiltInEditorComponent(*starter, laf)) {
+                    screenshotOverlaySize = { editor->getWidth(), editor->getHeight() };
+                    screenshotOverlay = std::move(editor);
+                    addAndMakeVisible(*screenshotOverlay);
+                }
+            }
+        }
+    } else if (mode == "studio-filter") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        if (auto* track = getTrackAt(0)) {
+            if (auto p = session.getPluginHostManager().insertBuiltInOnTrack(*track, "kantusStudioFilter")) {
+                if (auto editor = createBuiltInEditorComponent(*p, laf)) {
+                    screenshotOverlaySize = { editor->getWidth(), editor->getHeight() };
+                    screenshotOverlay = std::move(editor);
+                    addAndMakeVisible(*screenshotOverlay);
+                }
+            }
+        }
+    } else if (mode == "new-tracks") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+        NewTracksOptions options;
+        options.playerRoleNames = { "Drummer", "Bass Player", "Keyboard Player", "Full Rhythm Section" };
+        options.playerRoleIds = { "drummer", "bass", "keyboard", "section" };
+        options.genreNames = { "Rock", "Pop", "Neo-Soul", "Jazz", "Funk", "Hip-Hop" };
+        options.genreIds = { "rock", "pop", "soul", "jazz", "funk", "hiphop" };
+        options.sectionGenreNames = { "Modern Rock Trio", "Neo-Soul Pocket", "Studio Pop" };
+        options.sectionGenreIds = { "rock", "soul", "pop" };
+        options.patchNames = { "Auto (Style Match)", "Studio Grand", "Warm Electric Piano" };
+        options.patchIds = { "__auto__", "ap.studio_grand", "ep.classic_suitcase_rhodes" };
+        options.inputNames = { "Input 1 (Mono)" };
+        auto dlg = std::make_unique<NewTracksDialog>(std::move(options), laf, [](const NewTracksRequest&) {});
+        dlg->selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
+        dlg->selectPlayerRoleForTest("section");
+        dlg->setSize(680, 500);
+        screenshotOverlaySize = { 680, 500 };
+        screenshotOverlay = std::move(dlg);
+        addAndMakeVisible(*screenshotOverlay);
     } else if (mode == "alert") {
         // Screenshot demo: a real AlertWindow with the default look and feel, added as a child so
         // the component capture sees the same alert box the app shows in a desktop window.

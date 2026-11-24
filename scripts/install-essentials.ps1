@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Installs the Kantus Essentials free plugin pack from official sources only.
@@ -40,7 +40,8 @@ param(
     [string]$Root = 'C:\Program Files\Common Files\VST3',
     [switch]$UserSpace,
     [string[]]$Only,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$NoBrowser
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,7 +65,7 @@ $Items = @(
     @{
         Id = 'surge-xt'
         Name = 'Surge XT'
-        Role = 'Stock synth (Alchemy class), also drum hits'
+        Role = 'Tier 1 · Workhorse hybrid synthesizer (Alchemy class)'
         Page = 'https://surge-synthesizer.github.io/'
         Hints = @('Surge XT.vst3')
         Provider = 'github'
@@ -73,29 +74,9 @@ $Items = @(
         Prefer = 'pluginsonly'
     },
     @{
-        Id = 'shortcircuit-xt'
-        Name = 'Shortcircuit XT'
-        Role = 'Deep sampler and drum kit host (SFZ, SF2, WAV)'
-        Page = 'https://github.com/surge-synthesizer/shortcircuit-xt'
-        Hints = @('Shortcircuit XT.vst3')
-        Provider = 'github'
-        Repo = 'surge-synthesizer/shortcircuit-xt'
-        Releases = 'https://github.com/surge-synthesizer/shortcircuit-xt/releases'
-        Prefer = ''
-    },
-    @{
-        Id = 'vital'
-        Name = 'Vital'
-        Role = 'Wavetable synth'
-        Page = 'https://vital.audio/'
-        Hints = @('Vital.vst3')
-        Provider = 'manual'
-        Releases = 'https://vital.audio/'
-    },
-    @{
         Id = 'dexed'
         Name = 'Dexed'
-        Role = 'FM synth (DX7)'
+        Role = 'Tier 1 · FM synthesizer (classic DX7 EP, bells, bass)'
         Page = 'https://asb2m10.github.io/dexed/'
         Hints = @('Dexed.vst3')
         Provider = 'github'
@@ -106,7 +87,7 @@ $Items = @(
     @{
         Id = 'ob-xf'
         Name = 'OB-Xf'
-        Role = 'Analog poly synth (OB-Xd family)'
+        Role = 'Tier 1 · Analog poly synthesizer (OB-Xd family)'
         Page = 'https://github.com/surge-synthesizer/OB-Xf'
         Hints = @('OB-Xf.vst3')
         Provider = 'github'
@@ -115,60 +96,60 @@ $Items = @(
         Prefer = ''
     },
     @{
-        Id = 'airwindows'
-        Name = 'Airwindows'
-        Role = 'Large effect set'
-        Page = 'https://www.airwindows.com/consolidated/'
-        Hints = @('Airwindows*.vst3')
-        Provider = 'manual'
-        Releases = 'https://github.com/airwindows/airwindows/releases'
-    },
-    @{
-        Id = 'dragonfly-reverb'
-        Name = 'Dragonfly Reverb'
-        Role = 'Algorithmic reverbs (hall, room, plate, early)'
-        Page = 'https://michaelwillis.github.io/dragonfly-reverb/'
-        Hints = @('Dragonfly*.vst3')
+        Id = 'shortcircuit-xt'
+        Name = 'Shortcircuit XT'
+        Role = 'Tier 1 · Multi-sampler and drum kit host (SFZ, SF2, WAV)'
+        Page = 'https://github.com/surge-synthesizer/shortcircuit-xt'
+        Hints = @('Shortcircuit XT.vst3')
         Provider = 'github'
-        Repo = 'michaelwillis/dragonfly-reverb'
-        Releases = 'https://github.com/michaelwillis/dragonfly-reverb/releases'
+        Repo = 'surge-synthesizer/shortcircuit-xt'
+        Releases = 'https://github.com/surge-synthesizer/shortcircuit-xt/releases'
         Prefer = ''
     },
     @{
-        Id = 'valhalla-free'
-        Name = 'Valhalla Free'
-        Role = 'Supermassive, Freq Echo, Space Modulator'
+        Id = 'nam'
+        Name = 'Neural Amp Modeler'
+        Role = 'Tier 1 · Neural guitar & amp modeler (guided official installer)'
+        Page = 'https://github.com/sdatkinson/NeuralAmpModelerPlugin/releases'
+        Hints = @('NeuralAmpModeler*.vst3')
+        Provider = 'manual'
+        Releases = 'https://github.com/sdatkinson/NeuralAmpModelerPlugin/releases'
+    },
+    @{
+        Id = 'vital'
+        Name = 'Vital'
+        Role = 'Tier 2 · Spectral warping wavetable synth (guided official page)'
+        Page = 'https://vital.audio/'
+        Hints = @('Vital.vst3')
+        Provider = 'manual'
+        Releases = 'https://vital.audio/'
+    },
+    @{
+        Id = 'decent-sampler'
+        Name = 'Decent Sampler'
+        Role = 'Tier 2 · Free orchestral, piano & textures sample player'
+        Page = 'https://www.decentsamples.com/product/decent-sampler-plugin/'
+        Hints = @('DecentSampler*.vst3')
+        Provider = 'manual'
+        Releases = 'https://www.decentsamples.com/product/decent-sampler-plugin/'
+    },
+    @{
+        Id = 'spitfire-labs'
+        Name = 'Spitfire LABS'
+        Role = 'Tier 2 · Expressive strings, pianos & film textures'
+        Page = 'https://labs.spitfireaudio.com/'
+        Hints = @('LABS*.vst3')
+        Provider = 'manual'
+        Releases = 'https://labs.spitfireaudio.com/'
+    },
+    @{
+        Id = 'valhalla-supermassive'
+        Name = 'Valhalla Supermassive'
+        Role = 'Tier 2 · Expansive ambient reverbs and space delays'
         Page = 'https://valhalladsp.com/shop/reverb/valhalla-supermassive/'
-        Hints = @('ValhallaSupermassive*.vst3', 'ValhallaFreqEcho*.vst3', 'ValhallaSpaceModulator*.vst3')
+        Hints = @('ValhallaSupermassive*.vst3')
         Provider = 'manual'
         Releases = 'https://valhalladsp.com/shop/reverb/valhalla-supermassive/'
-    },
-    @{
-        Id = 'tal-free'
-        Name = 'TAL Free'
-        Role = 'NoiseMaker, Reverb-4, Chorus-LX, Vocoder'
-        Page = 'https://tal-software.com/products/tal-noisemaker'
-        Hints = @('TAL-NoiseMaker*.vst3', 'TAL-Reverb-4*.vst3', 'TAL-Chorus-LX*.vst3', 'TAL-Vocoder*.vst3')
-        Provider = 'manual'
-        Releases = 'https://tal-software.com/products/tal-noisemaker'
-    },
-    @{
-        Id = 'geonkick'
-        Name = 'Geonkick'
-        Role = 'Percussion synth (kicks, snares, hats)'
-        Page = 'https://quamplex.com/geonkick/'
-        Hints = @('Geonkick.vst3')
-        Provider = 'manual'
-        Releases = 'https://codeberg.org/quamplex/geonkick/releases'
-    },
-    @{
-        Id = 'mt-power-drum-kit-2'
-        Name = 'MT Power Drum Kit 2'
-        Role = 'Acoustic drum VST3 with grooves'
-        Page = 'https://www.powerdrumkit.com/'
-        Hints = @('MT*PowerDrumKit*.vst3')
-        Provider = 'manual'
-        Releases = 'https://www.powerdrumkit.com/'
     }
 )
 
@@ -495,8 +476,12 @@ if ($scanOnly) {
 
         if ($item.Provider -eq 'manual') {
             try {
-                Start-Process -FilePath $item.Page | Out-Null
-                Write-Host '  opened the official page in the browser'
+                if (-not $NoBrowser) {
+                    Start-Process -FilePath $item.Page | Out-Null
+                    Write-Host '  opened the official page in the browser'
+                } else {
+                    Write-Host "  manual page skipped (-NoBrowser): $($item.Page)"
+                }
                 Write-Host '  download manually, then re-run -Only scan'
                 $results += [pscustomobject]@{ Item = $item.Name; State = 'Manual'; Detail = $item.Page }
             } catch {
@@ -516,11 +501,15 @@ if ($scanOnly) {
             }
         } catch {
             Write-Host ('  automatic install failed: {0}' -f $_.Exception.Message)
-            Write-Host '  falling back to the official page'
-            try {
-                Start-Process -FilePath $item.Releases | Out-Null
-            } catch {
-                Write-Host ('  could not open the release page: {0}' -f $_.Exception.Message)
+            if (-not $NoBrowser) {
+                Write-Host '  falling back to the official page'
+                try {
+                    Start-Process -FilePath $item.Releases | Out-Null
+                } catch {
+                    Write-Host ('  could not open the release page: {0}' -f $_.Exception.Message)
+                }
+            } else {
+                Write-Host "  release page (-NoBrowser): $($item.Releases)"
             }
             Write-Host '  download manually, then re-run -Only scan'
             $results += [pscustomobject]@{ Item = $item.Name; State = 'Manual'; Detail = $item.Releases }

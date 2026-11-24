@@ -1,56 +1,58 @@
 {
-  "id": "ap.ambient_shimmer_piano",
-  "name": "Ambient Shimmer Piano",
-  "category": "Acoustic Pianos",
-  "subcategory": "Ambient",
-  "trackType": "instrument",
-  "tags": [
-    "piano",
-    "ambient",
-    "shimmer",
-    "cinematic"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "acoustic_keys"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 200,
-        "Low-pass gain": -2,
-        "Mid freq 1": 600,
-        "Mid gain 1": -1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 10000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Lush Synth Shimmer",
-      "params": {
-        "wetPct": 45,
-        "dryPct": 80,
-        "decaySec": 6,
-        "modDepth": 40,
-        "preDelayMs": 30
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "delay",
-      "levelDb": -20
-    }
-  ]
+    "id":  "ap.ambient_shimmer_piano",
+    "name":  "Ambient Shimmer Piano",
+    "category":  "Acoustic Pianos",
+    "subcategory":  "Ambient",
+    "trackType":  "instrument",
+    "tags":  [
+                 "piano",
+                 "ambient",
+                 "shimmer",
+                 "cinematic"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "acoustic_keys"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  200,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  600,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  0.5,
+                                       "highShelfFreq":  10000,
+                                       "highShelfGain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Lush Synth Shimmer",
+                        "params":  {
+                                       "wetPct":  45,
+                                       "dryPct":  80,
+                                       "decaySec":  6,
+                                       "modDepth":  40,
+                                       "preDelayMs":  30
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "delay",
+                      "levelDb":  -20
+                  }
+              ]
 }

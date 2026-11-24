@@ -5828,20 +5828,11 @@ CommandResult handlePluginListCatalog(CommandService& service, const juce::var&)
 
     auto builtIns = makeArray();
 
-    for (const auto& effect : stockEffects())
+    for (const auto& effect : allNativeEffects())
         addToArray(builtIns, builtInCatalogEntry(effect.displayName, effect.xmlTypeName,
                                                  effect.category, "effect"));
 
-    for (const auto& effect : airwindowsEffects())
-        addToArray(builtIns, builtInCatalogEntry(effect.displayName, effect.xmlTypeName,
-                                                 effect.category, "effect"));
-
-    addToArray(builtIns, builtInCatalogEntry("Channel EQ", ChannelEqPlugin::xmlTypeName, "Kantus", "effect"));
-    addToArray(builtIns, builtInCatalogEntry("Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName,
-                                             "Kantus", "effect"));
-    addToArray(builtIns, builtInCatalogEntry("Utility Tuner", UtilityTunerPlugin::xmlTypeName,
-                                             "Kantus", "effect"));
-    addToArray(builtIns, builtInCatalogEntry("Starter Instrument", StarterInstrumentPlugin::xmlTypeName,
+    addToArray(builtIns, builtInCatalogEntry("Kantus Synth", StarterInstrumentPlugin::xmlTypeName,
                                              "Kantus", "instrument"));
     addToArray(builtIns, builtInCatalogEntry("Quick Sampler", QuickSamplerPlugin::xmlTypeName,
                                              "Kantus", "instrument"));

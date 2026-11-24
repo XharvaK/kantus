@@ -1,12 +1,25 @@
 #include "tests/StudioDspSelfTests.h"
 
 #include "dsp/MidiFxPlugins.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/DrummerGenerator.h"
+#include "engine/PatchLibrary.h"
+#include "engine/PlayerController.h"
+#include "engine/ProjectController.h"
 #include "tests/RtAllocationProbe.h"
+#include "ui/NewTracksDialog.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -14,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <set>
 #include <vector>
 
 namespace kantus::tests {
@@ -583,6 +597,201 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
     testEffectAllocatesNothing(edit, StudioReverbPlugin::xmlTypeName, "StudioReverb", check);
     testEffectAllocatesNothing(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
     testEffectAllocatesNothing(edit, StudioModulationPlugin::xmlTypeName, "StudioModulation", check);
+
+    //==============================================================================
+    // Pass 3 coverage: 16 native editors, muted Test Oscillator, Kantus Synth,
+    // Session Player follow/presets, New Tracks proportional layout & migrated patches.
+    {
+        NormaLookAndFeel laf;
+        const auto& all = allNativeEffects();
+        std::set<juce::String> midiIds;
+        for (const auto& info : kantusMidiEffects())
+            midiIds.insert(info.xmlTypeName);
+
+        int editorOkCount = 0;
+        for (const auto& info : all) {
+            auto plugin = createPlugin(edit, info.xmlTypeName.toRawUTF8());
+            auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, laf) : nullptr;
+            if (editor != nullptr) {
+                editor->setSize(std::max(360, editor->getWidth()), std::max(220, editor->getHeight()));
+                editor->resized();
+                if (editor->getWidth() >= 300 && editor->getHeight() >= 200)
+                    ++editorOkCount;
+            }
+        }
+        check("Pass3_All16NativeEffectsHaveEditors", editorOkCount == static_cast<int>(all.size()));
+
+        testEffectAllocatesNothing(edit, StudioFilterPlugin::xmlTypeName, "StudioFilter", check);
+        testEffectAllocatesNothing(edit, StudioDrivePlugin::xmlTypeName, "StudioDrive", check);
+    }
+
+    // Muted Test Oscillator: must be an effect (isSynth() == false), silent by default,
+    // audible only while enabled, and return to exact silence on disable.
+    {
+        auto oscPtr = createPlugin(edit, StudioOscillatorPlugin::xmlTypeName);
+        auto* osc = dynamic_cast<StudioOscillatorPlugin*>(oscPtr.get());
+        bool ok = osc != nullptr && !osc->isSynth();
+        if (osc != nullptr) {
+            osc->baseClassInitialise(kInitInfo);
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            buf.clear();
+            render(*osc, buf);
+            const bool mutedDefault = isExactSilence(buf);
+
+            if (auto en = osc->getAutomatableParameterByID("toneEnabled"))
+                en->setParameter(1.0f, juce::sendNotificationSync);
+            buf.clear();
+            render(*osc, buf);
+            const bool activeTone = isFiniteBuffer(buf) && peakOf(buf) > 1.0e-3f;
+
+            if (auto en = osc->getAutomatableParameterByID("toneEnabled"))
+                en->setParameter(0.0f, juce::sendNotificationSync);
+            for (int b = 0; b < 24; ++b) {
+                buf.clear();
+                render(*osc, buf);
+            }
+            const bool mutedAgain = isExactSilence(buf);
+            osc->baseClassDeinitialise();
+            ok = ok && mutedDefault && activeTone && mutedAgain;
+        }
+        check("Pass3_StudioOscillatorMutedByDefaultAndTogglesCleanly", ok);
+    }
+
+    // Alchemy-inspired Kantus Synth: transform pad morph, cutoff parameter, audition queue.
+    {
+        auto synthPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+        auto* synth = dynamic_cast<StarterInstrumentPlugin*>(synthPtr.get());
+        bool ok = synth != nullptr
+                  && synth->getAutomatableParameterByID("cutoffHz") != nullptr
+                  && synth->getAutomatableParameterByID("morphX") != nullptr
+                  && synth->getAutomatableParameterByID("morphY") != nullptr;
+        if (synth != nullptr) {
+            synth->setPreset(2);
+            synth->setTransformPad(1.0f, 0.75f);
+            synth->baseClassInitialise(kInitInfo);
+            synth->triggerAuditionNote(60, 0.85f, true);
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            buf.clear();
+            render(*synth, buf);
+            const bool auditionSound = isFiniteBuffer(buf) && peakOf(buf) > 1.0e-4f;
+            synth->triggerAuditionNote(60, 0.0f, false);
+            synth->resetSynthControls();
+            synth->baseClassDeinitialise();
+            ok = ok && auditionSound;
+        }
+        check("Pass3_KantusSynthTransformPadAndAudition", ok);
+    }
+
+    // Session Player Follow Track & Curated Presets for Drummer / Bass / Keys
+    {
+        auto& ctrl = session.getProjectController();
+        auto* drummerTrack = ctrl.addMidiTrack("Pass3 Drummer");
+        auto* bassTrack = ctrl.addMidiTrack("Pass3 Bass");
+        auto* keysTrack = ctrl.addMidiTrack("Pass3 Keys");
+
+        const auto dp = PlayerController::describePresets("drummer");
+        const auto bp = PlayerController::describePresets("bass");
+        const auto kp = PlayerController::describePresets("keyboard");
+        const bool hasPresets = dp.isArray() && dp.size() >= 3
+                                && bp.isArray() && bp.size() >= 3
+                                && kp.isArray() && kp.size() >= 3;
+
+        PlayerController::InsertOptions dOpts;
+        dOpts.type = "drummer";
+        dOpts.bars = 4;
+        auto* dClip = drummerTrack != nullptr ? PlayerController::insertRegion(*drummerTrack, dOpts) : nullptr;
+        bool presetApplied = false;
+        if (dClip != nullptr) {
+            const auto firstId = dp[0].getProperty("id", {}).toString();
+            presetApplied = firstId.isNotEmpty() && PlayerController::applyPreset(*dClip, firstId);
+        }
+
+        // Drummer Follow Track shifts/aligns kicks toward explicit BandContext::followRhythm
+        DrummerRequest req;
+        req.style = "rock";
+        req.bars = 4;
+        req.seed = 42;
+        BandContext noFollow;
+        BandContext withFollow;
+        for (double b : { 0.75, 2.75, 4.75 }) {
+            RhythmOnset onset;
+            onset.beat = b;
+            onset.gridBeat = b;
+            onset.kick = 1.0f;
+            withFollow.followRhythm.push_back(onset);
+        }
+        const auto rawNotes = DrummerGenerator::generate(req, noFollow);
+        const auto followNotes = DrummerGenerator::generate(req, withFollow);
+        const bool followDiffers = !followNotes.empty()
+                                   && (rawNotes.size() != followNotes.size()
+                                       || DrummerGenerator::goldenHash(rawNotes) != DrummerGenerator::goldenHash(followNotes));
+        juce::ignoreUnused(bassTrack, keysTrack);
+
+        check("Pass3_SessionPlayerPresetsAndDrummerFollow",
+              hasPresets && presetApplied && followDiffers);
+    }
+
+    // NewTracksDialog proportional Full Rhythm Section & per-role styles
+    {
+        NormaLookAndFeel laf;
+        NewTracksOptions opts;
+        opts.playerRoleNames = { "Drummer", "Bass Player", "Keyboard Player", "Full Rhythm Section" };
+        opts.playerRoleIds = { "drummer", "bass", "keyboard", "section" };
+        opts.drummerGenreNames = { "Rock Driving", "Pop Four-on-Floor" };
+        opts.drummerGenreIds = { "rock", "pop" };
+        opts.bassGenreNames = { "Root Groove" };
+        opts.bassGenreIds = { "rock_root" };
+        opts.keysGenreNames = { "Pop Triad Pads" };
+        opts.keysGenreIds = { "pop_triads" };
+        opts.sectionGenreNames = { "Modern Rock Trio" };
+        opts.sectionGenreIds = { "rock" };
+        opts.patchNames = { "Auto (Style Match)", "Studio Grand" };
+        opts.patchIds = { "__auto__", "ap.studio_grand" };
+
+        NewTracksDialog dlg(std::move(opts), laf, [](const NewTracksRequest&) {});
+        dlg.setSize(680, 520);
+        dlg.resized();
+        dlg.selectKindForTest(NewTracksRequest::Kind::sessionPlayer);
+        const bool selectedSection = dlg.selectPlayerRoleForTest("section");
+        const auto req = dlg.getRequestForTest();
+        check("Pass3_NewTracksFullRhythmSectionAndRoleStyles",
+              selectedSection && req.playerRole == "section" && req.styleId == "rock"
+                  && dlg.isCreateEnabledForTest());
+    }
+
+    // Migrated 86 .kpatch files: zero legacy 4bandEq/compressor/lowpass/non-DeBess airwindows,
+    // and sample patches load cleanly onto tracks via PatchLibrary::loadPatchInto.
+    {
+        PatchLibrary library;
+        const auto& patches = library.allPatches();
+        bool legacyFree = patches.size() >= 80;
+        for (const auto& p : patches) {
+            for (const auto& fx : p.audioFx) {
+                const auto& t = fx.xmlType;
+                if (t.equalsIgnoreCase("4bandEq")
+                    || t.equalsIgnoreCase("compressor")
+                    || t.equalsIgnoreCase("lowpass")
+                    || (t.startsWithIgnoreCase("airwindows_") && !t.equalsIgnoreCase("airwindows_debess"))) {
+                    legacyFree = false;
+                }
+            }
+        }
+
+        auto& ctrl = session.getProjectController();
+        auto* instTrack = ctrl.addMidiTrack("Pass3 Patch Inst");
+        auto* busTrack = ctrl.addAudioTrack("Pass3 Patch Bus");
+        const auto* epPatch = library.findPatch("ep.lo_fi_tape_keys");
+        const auto* mixPatch = library.findPatch("mix.warm_tape_mix_bus");
+        juce::String err1, err2;
+        const bool loadedEp = instTrack != nullptr && epPatch != nullptr
+                              && library.loadPatchInto(edit, *instTrack, *epPatch, &err1);
+        const bool loadedMix = busTrack != nullptr && mixPatch != nullptr
+                               && library.loadPatchInto(edit, *busTrack, *mixPatch, &err2);
+        const bool hasFilterAndDrive = loadedEp && loadedMix
+                                       && instTrack->pluginList.findFirstPluginOfType<StudioFilterPlugin>() != nullptr
+                                       && busTrack->pluginList.findFirstPluginOfType<StudioDrivePlugin>() != nullptr;
+        check("Pass3_KpatchMigratedAndLoadsNativeDsp", legacyFree && hasFilterAndDrive);
+    }
 }
 
 } // namespace kantus::tests

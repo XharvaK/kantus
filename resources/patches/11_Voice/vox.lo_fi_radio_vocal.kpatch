@@ -1,54 +1,60 @@
 {
-  "id": "vox.lo_fi_radio_vocal",
-  "name": "Lo-Fi Radio Vocal",
-  "category": "Voice",
-  "subcategory": "Lo-Fi",
-  "trackType": "audio",
-  "tags": [
-    "vocal",
-    "lofi",
-    "radio",
-    "telephone",
-    "effect"
-  ],
-  "midiFx": [],
-  "audioFx": [
-    {
-      "xmlType": "airwindows_totape5"
-    },
-    {
-      "xmlType": "lowpass",
-      "params": {
-        "frequency": 4500
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 300,
-        "Low-pass gain": -1,
-        "Mid freq 1": 1200,
-        "Mid gain 1": 2,
-        "Mid freq 2": 2000,
-        "Mid gain 2": -2,
-        "High-pass freq": 6000,
-        "High-pass gain": -3
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Vocal Level",
-      "params": {
-        "thresholdDb": -20,
-        "ratio": 0.25,
-        "attack": 10
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -22
-    }
-  ]
+    "id":  "vox.lo_fi_radio_vocal",
+    "name":  "Lo-Fi Radio Vocal",
+    "category":  "Voice",
+    "subcategory":  "Lo-Fi",
+    "trackType":  "audio",
+    "tags":  [
+                 "vocal",
+                 "lofi",
+                 "radio",
+                 "telephone",
+                 "effect"
+             ],
+    "midiFx":  [
+
+               ],
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusStudioDrive",
+                        "preset":  "Tape Bus Glue"
+                    },
+                    {
+                        "xmlType":  "kantusStudioFilter",
+                        "params":  {
+                                       "mode":  0,
+                                       "cutoffHz":  4500,
+                                       "resonance":  10,
+                                       "mix":  100
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  300,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  1200,
+                                       "mid1Gain":  2,
+                                       "mid2Freq":  2000,
+                                       "mid2Gain":  -2,
+                                       "highShelfFreq":  6000,
+                                       "highShelfGain":  -3
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Vocal Smooth",
+                        "params":  {
+                                       "thresholdDb":  -20,
+                                       "ratio":  4,
+                                       "attackMs":  10
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -22
+                  }
+              ]
 }

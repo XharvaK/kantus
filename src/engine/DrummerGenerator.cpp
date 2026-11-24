@@ -494,6 +494,34 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 kicks.push_back (std::floor (barLength * 0.5));
         }
 
+        // Follow Track alignment: when the Drummer follows another track's rhythm,
+        // lock kick placements onto quantized onsets from context.followRhythm.
+        if (! context.followRhythm.empty())
+        {
+            std::vector<double> followed;
+            for (const auto& onset : context.followRhythm)
+            {
+                const double rel = onset.gridBeat - barStart;
+                if (rel < -0.125 || rel >= barLength - 0.125)
+                    continue;
+                const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
+                const bool onBackbeat = sameGrid (q, 1.0) || sameGrid (q, 3.0);
+                if (onBackbeat && request.complexity < 0.75)
+                    continue;
+                if (! containsPosition (followed, q))
+                    followed.push_back (q);
+                if (followed.size() >= 5)
+                    break;
+            }
+            if (! followed.empty())
+            {
+                if (! containsPosition (followed, 0.0))
+                    followed.insert (followed.begin(), 0.0);
+                std::sort (followed.begin(), followed.end());
+                kicks = std::move (followed);
+            }
+        }
+
         for (double position : kicks)
         {
             if (position >= barLength - kEpsilon)

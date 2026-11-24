@@ -25,16 +25,16 @@
                    },
     "audioFx":  [
                     {
-                        "xmlType":  "4bandEq",
+                        "xmlType":  "kantusChannelEq",
                         "params":  {
-                                       "Low-pass freq":  150,
-                                       "Low-pass gain":  -2,
-                                       "Mid freq 1":  800,
-                                       "Mid gain 1":  -1,
-                                       "Mid freq 2":  3000,
-                                       "Mid gain 2":  0.5,
-                                       "High-pass freq":  5000,
-                                       "High-pass gain":  1
+                                       "lowShelfFreq":  150,
+                                       "lowShelfGain":  -2,
+                                       "mid1Freq":  800,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  0.5,
+                                       "highShelfFreq":  5000,
+                                       "highShelfGain":  1
                                    }
                     },
                     {

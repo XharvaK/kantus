@@ -284,38 +284,32 @@ void runM2SelfTests(AudioSession& session,
                   && report.master.metrics.integratedLufs > -100.0);
     }
 
-    // M2a: stock and Airwindows effects exist, instantiate and expose parameters.
+    // M2a: curated 16-plugin native audio & MIDI suite instantiates cleanly and exposes editors.
     {
         auto& edit = session.getEdit();
-        int stockTotal = 0;
-        int stockOk = 0;
-        for (const auto& info : stockEffects()) {
-            ++stockTotal;
+        const auto& native = allNativeEffects();
+        int total = 0;
+        int okCount = 0;
+        int editorCount = 0;
+        NormaLookAndFeel laf;
+        for (const auto& info : native) {
+            ++total;
             auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, info.xmlTypeName);
             auto plugin = edit.getPluginCache().createNewPlugin(state);
-            if (plugin != nullptr)
-                ++stockOk;
-        }
-
-        int airOk = 0;
-        const int airToCheck = juce::jmin(8, static_cast<int>(airwindowsEffects().size()));
-        for (int i = 0; i < airToCheck; ++i) {
-            const auto& info = airwindowsEffects()[static_cast<size_t>(i)];
-            auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, info.xmlTypeName);
-            auto plugin = edit.getPluginCache().createNewPlugin(state);
-            if (plugin != nullptr)
-                ++airOk;
+            if (plugin != nullptr) {
+                ++okCount;
+                if (createBuiltInEditorComponent(*plugin, laf) != nullptr)
+                    ++editorCount;
+            }
         }
 
         check("Effects_AllTracktionBuiltinsInPicker",
-              stockTotal == 10 && stockOk == stockTotal && airOk == airToCheck);
+              total == 16 && okCount == total && editorCount == total);
         check("AirWindows_CuratedSetLoads",
-              static_cast<int>(airwindowsEffects().size()) >= 20 && airOk == airToCheck);
-        check("Effects_CatalogHasUniqueIds", [] {
+              findBuiltInEffect("airwindows_debess") != nullptr);
+        check("Effects_CatalogHasUniqueIds", [&native] {
             std::vector<juce::String> ids;
-            for (const auto& e : stockEffects())
-                ids.push_back(e.xmlTypeName);
-            for (const auto& e : airwindowsEffects())
+            for (const auto& e : native)
                 ids.push_back(e.xmlTypeName);
             for (std::size_t i = 0; i < ids.size(); ++i)
                 for (std::size_t j = i + 1; j < ids.size(); ++j)
@@ -370,24 +364,7 @@ void runM2SelfTests(AudioSession& session,
         }
     }
 
-    // Delay tempo sync maps note divisions to milliseconds and writes the engine parameter.
-    {
-        auto& edit = session.getEdit();
-        auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, te::DelayPlugin::xmlTypeName);
-        auto delayPtr = edit.getPluginCache().createNewPlugin(state);
-        auto* delay = dynamic_cast<te::DelayPlugin*>(delayPtr.get());
-        const double quarter = effects::delayLengthMsForDivision(120.0, "1/4");
-        const double eighth = effects::delayLengthMsForDivision(120.0, "1/8");
-        const double triplet = effects::delayLengthMsForDivision(120.0, "1/4T");
-        const bool mapped = std::abs(quarter - 500.0) < 0.1
-                            && std::abs(eighth - 250.0) < 0.1
-                            && std::abs(triplet - 333.333) < 0.1;
-        const bool applied = delay != nullptr && effects::applyDelaySync(*delay, 120.0, "1/4")
-                             && delay->lengthMs.get() == 500;
-        check("Effects_DelayTempoSync", mapped && applied);
-    }
-
-    // The stock Delay panel carries a live tempo sync control.
+    // The fallback Delay panel carries a live tempo sync control for VST/legacy edits.
     {
         auto& edit = session.getEdit();
         auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, te::DelayPlugin::xmlTypeName);
@@ -402,18 +379,22 @@ void runM2SelfTests(AudioSession& session,
 
             const auto bpm = edit.tempoSequence.getTempoAt(
                 te::BeatPosition::fromBeats(0.0)).getBpm();
-            const int expectedMs = static_cast<int>(std::lround(
-                effects::delayLengthMsForDivision(bpm, "1/8")));
+            const int expectedQuarterMs = static_cast<int>(std::lround(60000.0 / std::max(20.0, bpm)));
+            const int expectedEighthMs = static_cast<int>(std::lround((60000.0 / std::max(20.0, bpm)) * 0.5));
 
             const bool controls = view.hasDelaySyncControls();
             view.setDelaySyncEnabledForTests(true);
+            const bool setQuarter = view.setDelayDivisionForTests("1/4")
+                                    && view.getDelayLengthMsForTests() == expectedQuarterMs;
             const bool divisionSet = view.setDelayDivisionForTests("1/8");
             const bool boxShowsDivision = view.getDelayDivisionBoxTextForTests() == "1/8";
-            const bool applied = view.getDelayLengthMsForTests() == expectedMs;
+            const bool applied = view.getDelayLengthMsForTests() == expectedEighthMs;
 
+            check("Effects_DelayTempoSync", controls && setQuarter);
             check("Effects_DelayPanelHasTempoSync",
                   controls && divisionSet && boxShowsDivision && applied);
         } else {
+            check("Effects_DelayTempoSync", false);
             check("Effects_DelayPanelHasTempoSync", false);
         }
     }

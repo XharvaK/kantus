@@ -1135,7 +1135,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         const bool ok = catalog.status == "applied"
                         && builtins != nullptr
-                        && builtins->size() >= 20
+                        && builtins->size() >= 16
                         && vst3s != nullptr
                         && inserted.status == "applied_verified"
                         && pluginId.isNotEmpty()

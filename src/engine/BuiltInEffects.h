@@ -7,30 +7,31 @@
 
 namespace kantus {
 
-/** One selectable built-in effect. */
+/** One selectable built-in effect in the zero-duplication Logic-style Kantus catalog. */
 struct BuiltInEffectInfo {
     juce::String displayName;
     juce::String xmlTypeName;
     juce::String category;
     juce::String shortHint;
+    /** Optional initial parameter override on menu/search insert (e.g., Studio Modulation mode). */
+    juce::String initialParamId;
+    float initialParamValue = 0.0f;
 };
 
-/** Tracktion Engine's own effects, always available, no third party install. */
-const std::vector<BuiltInEffectInfo>& stockEffects();
-
-/** A curated Airwindows subset with clean display names. */
-const std::vector<BuiltInEffectInfo>& airwindowsEffects();
-
-/** Kantus studio effects: reverb, tape delay and modulation. */
+/** All 13 curated native audio effects (EQ, Dynamics, Filter, Reverb, Delay, Modulation,
+    Saturation, Pitch, Imaging, Metering, Utility). Zero legacy duplicates. */
 const std::vector<BuiltInEffectInfo>& kantusEffects();
 
-/** Kantus MIDI effects: arpeggiator, chord trigger and transposer. */
+/** All 3 MIDI effects (Arpeggiator, Chord Trigger, MIDI Transposer). */
 const std::vector<BuiltInEffectInfo>& kantusMidiEffects();
 
-/** Resolves an id from either list. Returns nullptr for an unknown id. */
+/** Combined 16-plugin native audio + MIDI effect suite. */
+const std::vector<BuiltInEffectInfo>& allNativeEffects();
+
+/** Resolves an id from the native audio/MIDI catalog. Returns nullptr for unknown ids. */
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName);
 
-/** Stock chain presets, inserted in order on one track. */
+/** Native FX chain presets, inserted in order on one track. */
 struct StockChainPreset {
     juce::String name;
     juce::String description;
@@ -38,15 +39,5 @@ struct StockChainPreset {
 };
 
 const std::vector<StockChainPreset>& stockChainPresets();
-
-namespace effects {
-
-/** Delay length in milliseconds for a note division at a tempo. Supports 1/1 to 1/32, T and . suffixes. */
-double delayLengthMsForDivision(double bpm, const juce::String& division);
-
-/** Applies tempo sync to a Tracktion Delay by writing its length in ms, without touching its DSP. */
-bool applyDelaySync(tracktion::DelayPlugin& delay, double bpm, const juce::String& division);
-
-} // namespace effects
 
 } // namespace kantus

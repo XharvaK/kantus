@@ -1,5 +1,18 @@
 #include "engine/BuiltInEffects.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
+#include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 namespace kantus {
@@ -7,84 +20,80 @@ namespace {
 
 namespace te = tracktion;
 
-const std::vector<BuiltInEffectInfo> kStockEffects {
-    { "4-Band EQ", te::EqualiserPlugin::xmlTypeName, "Stock", "Gentle four band tone shaping" },
-    { "Compressor", te::CompressorPlugin::xmlTypeName, "Stock", "Simple threshold compressor" },
-    { "Delay", te::DelayPlugin::xmlTypeName, "Stock", "Feedback delay with mix" },
-    { "Reverb", te::ReverbPlugin::xmlTypeName, "Stock", "Room and hall reverb" },
-    { "Chorus", te::ChorusPlugin::xmlTypeName, "Stock", "Modulated chorus" },
-    { "Phaser", te::PhaserPlugin::xmlTypeName, "Stock", "Swept phase effect" },
-    { "Pitch Shift", te::PitchShiftPlugin::xmlTypeName, "Stock", "Semitone and cent shift" },
-    { "Low Pass", te::LowPassPlugin::xmlTypeName, "Stock", "Resonant low pass filter" },
-    { "Impulse Response", te::ImpulseResponsePlugin::xmlTypeName, "Stock", "Cabinet and space convolution" },
-    { "Tone Generator", te::ToneGeneratorPlugin::xmlTypeName, "Stock", "Test tone and calibration" }
-};
-
 const std::vector<BuiltInEffectInfo> kKantusEffects {
-    { "Studio Reverb", "kantusStudioReverb", "Kantus", "Room, plate, hall, chamber, shimmer and IR reverb" },
-    { "Tape Delay", "kantusTapeDelay", "Kantus", "Tempo synced tape echo with wow, flutter and ducking" },
-    { "Studio Modulation", "kantusModulation", "Kantus", "BBD chorus, string ensemble, phaser and tremolo" }
+    { "Channel EQ",       ChannelEqPlugin::xmlTypeName,       "EQ",         "8-band parametric EQ with 64-bin live FFT" },
+    { "Channel Dynamics", ChannelDynamicsPlugin::xmlTypeName, "Dynamics",   "Gate, soft-knee compressor, and safety limiter" },
+    { "Master Limiter",   MasterLimiterPlugin::xmlTypeName,   "Dynamics",   "Lookahead 4x true-peak brickwall limiter" },
+    { "De-Esser",         "airwindows_debess",                "Dynamics",   "Transparent vocal sibilance suppressor" },
+    { "Studio Filter",    StudioFilterPlugin::xmlTypeName,    "Filter",     "12/24 dB LP, HP, BP, and Notch resonant filter" },
+    { "Studio Reverb",    StudioReverbPlugin::xmlTypeName,    "Reverb",     "Room, Plate, Hall, Chamber, Shimmer, and IR reverb" },
+    { "Tape Delay",       TapeDelayPlugin::xmlTypeName,       "Delay",      "Tempo-synced tape echo with wow, flutter, and ducking" },
+    { "Studio Modulation",StudioModulationPlugin::xmlTypeName,"Modulation", "BBD Chorus, Ensemble, 6-Stage Phaser, and Tremolo" },
+    { "Studio Drive",     StudioDrivePlugin::xmlTypeName,     "Saturation", "Tube, Tape, Console, and Bitcrush harmonic drive" },
+    { "Pitch Shift",      te::PitchShiftPlugin::xmlTypeName,  "Pitch",      "Real-time semitone and octave pitch shifter" },
+    { "Utility & Tuner",  UtilityTunerPlugin::xmlTypeName,    "Imaging",    "Gain, polarity invert, stereo width, mono, and vocal tuner" },
+    { "Studio Meter",     StudioMeterPlugin::xmlTypeName,     "Metering",   "Peak, RMS, LUFS loudness, and stereo phase correlation" },
+    { "Test Oscillator",  StudioOscillatorPlugin::xmlTypeName,"Utility",    "Calibration tone & noise generator (starts muted)" }
 };
 
 const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
-    { "Arpeggiator", "kantusArpeggiator", "MIDI", "Tempo synced arpeggiator with swing, gate and latch" },
-    { "Chord Trigger", "kantusChordTrigger", "MIDI", "Single notes to voiced chords with diatonic snapping" },
-    { "MIDI Transposer", "kantusMidiTransposer", "MIDI", "Semitone shift with scale snap and velocity window" }
+    { "Arpeggiator",     KantusArpeggiatorPlugin::xmlTypeName,   "MIDI FX", "Tempo-synced arpeggiator with swing, gate, and latch" },
+    { "Chord Trigger",   KantusChordTriggerPlugin::xmlTypeName,  "MIDI FX", "Single notes to voiced chords with diatonic snap" },
+    { "MIDI Transposer", KantusMidiTransposerPlugin::xmlTypeName,"MIDI FX", "Semitone shift with scale snap and velocity window" }
 };
 
-const std::vector<BuiltInEffectInfo> kAirwindowsEffects {
-    { "ADClip 7", "airwindows_adclip7", "Dynamics", "Soft clipper with AD smoothing" },
-    { "Air", "airwindows_air", "EQ", "Adds high air without harshness" },
-    { "Bass Drive", "airwindows_bassdrive", "Saturation", "Bass focused saturation" },
-    { "Bit Glitter", "airwindows_glitter", "Saturation", "Lo fi bit and sample rate crunch" },
-    { "Bite", "airwindows_bite", "Saturation", "Midrange edge and attitude" },
-    { "Butter Comp 2", "airwindows_buttercomp2", "Dynamics", "Smooth bus compression" },
-    { "Channel 6", "airwindows_channel6", "Console", "Console channel colour" },
-    { "Crystal", "airwindows_crystal", "Saturation", "Bright harmonic exciter" },
-    { "DeBess", "airwindows_debess", "Repair", "De esser" },
-    { "Density", "airwindows_density", "Dynamics", "Density and glue" },
-    { "Desk", "airwindows_desk", "Console", "Console desk colour" },
-    { "Drum Slam", "airwindows_drumslam", "Dynamics", "Parallel drum compression" },
-    { "EQ", "airwindows_eq", "EQ", "Musical tone control" },
-    { "From Tape", "airwindows_fromtape", "Tape", "Tape playback colour" },
-    { "Highpass", "airwindows_highpass", "EQ", "Clean high pass" },
-    { "Iron Oxide 5", "airwindows_ironoxide5", "Tape", "Tape saturation" },
-    { "Loud", "airwindows_loud", "Dynamics", "Loudness and density" },
-    { "Melt", "airwindows_melt", "Saturation", "Softening saturation" },
-    { "Purest Drive", "airwindows_purestdrive", "Saturation", "Minimal drive" },
-    { "Purest Echo", "airwindows_purestecho", "Delay", "Simple echo" },
-    { "Purest Squish", "airwindows_purestsquish", "Dynamics", "Gentle compression" },
-    { "Purest Warm", "airwindows_purestwarm", "Saturation", "Warmth without mud" },
-    { "Recurve", "airwindows_recurve", "EQ", "Curved tone shaping" },
-    { "Slew 2", "airwindows_slew2", "Saturation", "Slew rate limiting colour" },
-    { "Smooth", "airwindows_smooth", "Dynamics", "Level smoothing" },
-    { "Tape Delay", "airwindows_tapedelay", "Delay", "Tape style delay" },
-    { "To Tape 5", "airwindows_totape5", "Tape", "Record to tape colour" },
-    { "Tremolo", "airwindows_tremolo", "Modulation", "Fluctuating amplitude modulation" },
-    { "Voice Trick", "airwindows_voicetrick", "Vocal", "Vocal presence and body" },
-    { "Wider", "airwindows_wider", "Stereo", "Mono safe stereo widening" }
-};
+const std::vector<BuiltInEffectInfo>& buildCombinedCatalog()
+{
+    static const std::vector<BuiltInEffectInfo> all = [] {
+        std::vector<BuiltInEffectInfo> v;
+        v.reserve(kKantusEffects.size() + kKantusMidiEffects.size());
+        v.insert(v.end(), kKantusEffects.begin(), kKantusEffects.end());
+        v.insert(v.end(), kKantusMidiEffects.begin(), kKantusMidiEffects.end());
+        return v;
+    }();
+    return all;
+}
 
 const std::vector<StockChainPreset> kStockChains {
     { "Vocal",
-      "Channel EQ, Compressor, Reverb send and Delay send",
-      { te::EqualiserPlugin::xmlTypeName,
-        te::CompressorPlugin::xmlTypeName,
-        te::ReverbPlugin::xmlTypeName,
-        te::DelayPlugin::xmlTypeName } }
+      "Channel EQ, Channel Dynamics, De-Esser, Studio Reverb, and Tape Delay",
+      { ChannelEqPlugin::xmlTypeName,
+        ChannelDynamicsPlugin::xmlTypeName,
+        "airwindows_debess",
+        StudioReverbPlugin::xmlTypeName,
+        TapeDelayPlugin::xmlTypeName } },
+    { "Broadcast PodMic",
+      "Studio Filter HPF, Channel EQ, Channel Dynamics, De-Esser",
+      { StudioFilterPlugin::xmlTypeName,
+        ChannelEqPlugin::xmlTypeName,
+        ChannelDynamicsPlugin::xmlTypeName,
+        "airwindows_debess" } },
+    { "Drum Bus",
+      "Studio Drive Console, Channel Dynamics, Channel EQ, Studio Reverb",
+      { StudioDrivePlugin::xmlTypeName,
+        ChannelDynamicsPlugin::xmlTypeName,
+        ChannelEqPlugin::xmlTypeName,
+        StudioReverbPlugin::xmlTypeName } },
+    { "Bass Polish",
+      "Studio Drive Tube, Channel Dynamics, Channel EQ",
+      { StudioDrivePlugin::xmlTypeName,
+        ChannelDynamicsPlugin::xmlTypeName,
+        ChannelEqPlugin::xmlTypeName } },
+    { "Electric Piano",
+      "Studio Modulation Chorus, Channel EQ, Studio Reverb, Tape Delay",
+      { StudioModulationPlugin::xmlTypeName,
+        ChannelEqPlugin::xmlTypeName,
+        StudioReverbPlugin::xmlTypeName,
+        TapeDelayPlugin::xmlTypeName } },
+    { "Mix Bus Glue",
+      "Studio Drive Tape, Channel EQ, Channel Dynamics, Master Limiter",
+      { StudioDrivePlugin::xmlTypeName,
+        ChannelEqPlugin::xmlTypeName,
+        ChannelDynamicsPlugin::xmlTypeName,
+        MasterLimiterPlugin::xmlTypeName } }
 };
 
 } // namespace
-
-const std::vector<BuiltInEffectInfo>& stockEffects()
-{
-    return kStockEffects;
-}
-
-const std::vector<BuiltInEffectInfo>& airwindowsEffects()
-{
-    return kAirwindowsEffects;
-}
 
 const std::vector<BuiltInEffectInfo>& kantusEffects()
 {
@@ -96,18 +105,14 @@ const std::vector<BuiltInEffectInfo>& kantusMidiEffects()
     return kKantusMidiEffects;
 }
 
+const std::vector<BuiltInEffectInfo>& allNativeEffects()
+{
+    return buildCombinedCatalog();
+}
+
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
 {
-    for (const auto& effect : kStockEffects)
-        if (effect.xmlTypeName == xmlTypeName)
-            return &effect;
-    for (const auto& effect : kAirwindowsEffects)
-        if (effect.xmlTypeName == xmlTypeName)
-            return &effect;
-    for (const auto& effect : kKantusEffects)
-        if (effect.xmlTypeName == xmlTypeName)
-            return &effect;
-    for (const auto& effect : kKantusMidiEffects)
+    for (const auto& effect : allNativeEffects())
         if (effect.xmlTypeName == xmlTypeName)
             return &effect;
     return nullptr;
@@ -117,53 +122,5 @@ const std::vector<StockChainPreset>& stockChainPresets()
 {
     return kStockChains;
 }
-
-namespace effects {
-
-double delayLengthMsForDivision(double bpm, const juce::String& division)
-{
-    if (bpm <= 0.0)
-        return 0.0;
-
-    juce::String text = division.trim().toLowerCase();
-    bool triplet = false;
-    bool dotted = false;
-    if (text.endsWithChar('t')) {
-        triplet = true;
-        text = text.dropLastCharacters(1);
-    } else if (text.endsWithChar('.')) {
-        dotted = true;
-        text = text.dropLastCharacters(1);
-    }
-
-    const int slash = text.indexOfChar('/');
-    if (slash <= 0)
-        return 0.0;
-
-    const double numerator = text.substring(0, slash).getDoubleValue();
-    const double denominator = text.substring(slash + 1).getDoubleValue();
-    if (numerator <= 0.0 || denominator <= 0.0)
-        return 0.0;
-
-    const double beatMs = 60000.0 / bpm;
-    double ms = beatMs * 4.0 * (numerator / denominator);
-    if (triplet)
-        ms *= 2.0 / 3.0;
-    if (dotted)
-        ms *= 1.5;
-    return ms;
-}
-
-bool applyDelaySync(tracktion::DelayPlugin& delay, double bpm, const juce::String& division)
-{
-    const double ms = delayLengthMsForDivision(bpm, division);
-    if (ms <= 0.0)
-        return false;
-
-    delay.lengthMs = juce::jlimit(1, 2000, juce::roundToInt(ms));
-    return true;
-}
-
-} // namespace effects
 
 } // namespace kantus

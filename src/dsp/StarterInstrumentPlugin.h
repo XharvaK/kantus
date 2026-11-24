@@ -88,6 +88,28 @@ public:
     /** Region candidates examined for the last SFZ note-on. */
     int getLastNoteOnRegionCandidates() const noexcept { return lastNoteOnCandidates.load(std::memory_order_relaxed); }
 
+    /** Alchemy-inspired Perform / Shape controls & lock-free UI audition queue. */
+    struct TransformCell {
+        const char* name = "";
+        float cutoffOctaves = 0.0f;
+        float resonanceDelta = 0.0f;
+        float brightnessDelta = 0.0f;
+        float driveDelta = 0.0f;
+        float widthDelta = 0.0f;
+        float lfoDepthDelta = 0.0f;
+        float layerBMixDelta = 0.0f;
+        float spaceMixDelta = 0.0f;
+    };
+
+    static juce::StringArray getFilterTypeNames();
+    static juce::StringArray getLfoTargetNames();
+    static juce::StringArray getLayerBModeNames();
+    static const std::array<TransformCell, 8>& getTransformCells() noexcept;
+
+    void setTransformPad(float x, float y);
+    void resetSynthControls();
+    void triggerAuditionNote(int midiNote, float velocity, bool noteOn) noexcept;
+
     // te::Plugin overrides
     juce::String getName() const override;
     juce::String getPluginType() override { return xmlTypeName; }
@@ -251,6 +273,7 @@ private:
         double phase4 = 0.0;
         double phase5 = 0.0;
         double phase6 = 0.0;
+        double phaseB = 0.0;
         double samplePos = 0.0;
         double elapsedSeconds = 0.0;
 
@@ -376,6 +399,71 @@ private:
     float modWheelTarget = 0.0f;
     float modWheelSmoothed = 0.0f;
     double lfoPhase = 0.0;
+
+    // Alchemy-inspired synthesis & modulation parameters (all neutral at defaults)
+    te::AutomatableParameter::Ptr cutoffParam;
+    te::AutomatableParameter::Ptr resonanceParam;
+    te::AutomatableParameter::Ptr filterTypeParam;
+    te::AutomatableParameter::Ptr filterEnvParam;
+    te::AutomatableParameter::Ptr brightnessParam;
+    te::AutomatableParameter::Ptr driveParam;
+    te::AutomatableParameter::Ptr widthParam;
+    te::AutomatableParameter::Ptr lfoRateParam;
+    te::AutomatableParameter::Ptr lfoDepthParam;
+    te::AutomatableParameter::Ptr lfoTargetParam;
+    te::AutomatableParameter::Ptr envAttackParam;
+    te::AutomatableParameter::Ptr envDecayParam;
+    te::AutomatableParameter::Ptr envSustainParam;
+    te::AutomatableParameter::Ptr envReleaseParam;
+    te::AutomatableParameter::Ptr layerBModeParam;
+    te::AutomatableParameter::Ptr layerBMixParam;
+    te::AutomatableParameter::Ptr layerBOctaveParam;
+    te::AutomatableParameter::Ptr spaceMixParam;
+    te::AutomatableParameter::Ptr morphXParam;
+    te::AutomatableParameter::Ptr morphYParam;
+
+    juce::CachedValue<float> cutoffValue;
+    juce::CachedValue<float> resonanceValue;
+    juce::CachedValue<float> filterTypeValue;
+    juce::CachedValue<float> filterEnvValue;
+    juce::CachedValue<float> brightnessValue;
+    juce::CachedValue<float> driveValue;
+    juce::CachedValue<float> widthValue;
+    juce::CachedValue<float> lfoRateValue;
+    juce::CachedValue<float> lfoDepthValue;
+    juce::CachedValue<float> lfoTargetValue;
+    juce::CachedValue<float> envAttackValue;
+    juce::CachedValue<float> envDecayValue;
+    juce::CachedValue<float> envSustainValue;
+    juce::CachedValue<float> envReleaseValue;
+    juce::CachedValue<float> layerBModeValue;
+    juce::CachedValue<float> layerBMixValue;
+    juce::CachedValue<float> layerBOctaveValue;
+    juce::CachedValue<float> spaceMixValue;
+    juce::CachedValue<float> morphXValue;
+    juce::CachedValue<float> morphYValue;
+
+    // Pre-allocated master voice-bus filter & stereo shimmer/space delay (zero audio allocations)
+    TptSvf masterFilterL;
+    TptSvf masterFilterR;
+    static constexpr int kSpaceBufSize = 8192;
+    std::array<float, kSpaceBufSize> spaceBufL {};
+    std::array<float, kSpaceBufSize> spaceBufR {};
+    int spaceWritePos = 0;
+    float spaceLpL = 0.0f;
+    float spaceLpR = 0.0f;
+    int spaceTailSamples = 0;
+
+    // Lock-free SPSC queue for UI keyboard note auditioning
+    struct AuditionEvent {
+        int note = 60;
+        float velocity = 0.8f;
+        bool noteOn = true;
+    };
+    static constexpr std::uint32_t kAuditionQueueCap = 64u;
+    std::array<AuditionEvent, kAuditionQueueCap> auditionQueue {};
+    std::atomic<std::uint32_t> auditionWrite { 0u };
+    std::atomic<std::uint32_t> auditionRead { 0u };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StarterInstrumentPlugin)
 };

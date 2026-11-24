@@ -222,17 +222,20 @@ int runUxAuditLabelsMixerSelfTests(AudioSession& session,
         report("UX audit labels mixer: FX menu tick follows enabled and bypassed plugins say (Bypassed)", ok);
     }
 
-    // 7. Replace offers the same stock, Airwindows and VST3 list as Add, with Search FX
+    // 7. Replace offers the same categorized native audio/MIDI suite and VST3 list as Add, with Search FX
     {
         auto editPtr = te::Edit::createSingleTrackEdit(session.getEngine());
         auto& edit = *editPtr;
         ProjectController pc(session.getEngine(), edit);
         ChannelStripComponent strip(edit, host, pc, laf, false);
         auto menu = strip.buildReplaceFxMenuForTests();
-        const auto& stock = stockEffects();
-        const bool hasStock = !stock.empty() && hasTopLevelText(menu, stock.front().displayName);
-        report("UX audit labels mixer: Replace offers the stock list, Airwindows and Search FX like Add",
-               hasStock && hasTopLevelSubMenu(menu, "Airwindows") && hasTopLevelText(menu, "Search FX..."));
+        const bool hasCategories = hasTopLevelHeaderContaining(menu, "EQ & Filter")
+                                   && hasTopLevelHeaderContaining(menu, "Dynamics")
+                                   && hasTopLevelHeaderContaining(menu, "Time & Space")
+                                   && hasTopLevelHeaderContaining(menu, "Color & Pitch")
+                                   && hasTopLevelSubMenu(menu, "Modulation");
+        report("UX audit labels mixer: Replace offers categorized native FX and Search FX like Add",
+               hasCategories && hasTopLevelText(menu, "Search FX..."));
     }
 
     // 8. The automation mode pill follows the track mode

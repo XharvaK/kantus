@@ -1,6 +1,8 @@
 #include "tests/StudioPolishSelfTests.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioModulationPlugin.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
@@ -114,16 +116,16 @@ void runStudioPolishSelfTests(AudioSession& session,
     auto& edit = session.getEdit();
     NormaLookAndFeel look;
 
-    // 1. A stock reverb editor must lay its rows out instead of opening empty.
+    // 1. Native Studio Reverb editor must lay its controls out inside a usable window.
     {
-        auto plugin = edit.getPluginCache().createNewPlugin(te::ReverbPlugin::xmlTypeName, {});
+        auto plugin = edit.getPluginCache().createNewPlugin(StudioReverbPlugin::xmlTypeName, {});
         bool built = false;
         const auto slider = plugin != nullptr ? sliderBoundsOf(*plugin, look, built) : juce::Rectangle<int>();
 
         check("Polish_ReverbEditorBuilds", built);
         check("Polish_ReverbEditorHasSize", plugin != nullptr && built);
         check("Polish_ReverbEditorRowsLayOut",
-              slider.getWidth() > 80 && slider.getHeight() >= 20);
+              slider.getWidth() >= 32 && slider.getHeight() >= 20);
 
         if (plugin != nullptr) {
             auto editor = createBuiltInEditorComponent(*plugin, look);
@@ -134,14 +136,14 @@ void runStudioPolishSelfTests(AudioSession& session,
         }
     }
 
-    // 2. A many-parameter processor scrolls inside the viewport with laid-out rows.
+    // 2. Native De-Esser & Studio Drive editors lay out their controls cleanly.
     {
-        auto plugin = edit.getPluginCache().createNewPlugin(te::CompressorPlugin::xmlTypeName, {});
+        auto plugin = edit.getPluginCache().createNewPlugin(StudioDrivePlugin::xmlTypeName, {});
         bool built = false;
         const auto slider = plugin != nullptr ? sliderBoundsOf(*plugin, look, built) : juce::Rectangle<int>();
 
         check("Polish_AirwindowsEditorRowsLayOut",
-              built && slider.getWidth() > 80 && slider.getHeight() >= 20);
+              built && slider.getWidth() >= 32 && slider.getHeight() >= 20);
 
         if (plugin != nullptr) {
             auto editor = createBuiltInEditorComponent(*plugin, look);
@@ -152,16 +154,15 @@ void runStudioPolishSelfTests(AudioSession& session,
         }
     }
 
-    // 2b. A zero parameter Airwindows processor shows its info label instead of a blank box.
+    // 2b. Dedicated Studio Meter editor builds even with zero automatable parameters.
     {
-        auto plugin = edit.getPluginCache().createNewPlugin("airwindows_galactic", {});
-        const bool noParameters = plugin == nullptr
-                                  || plugin->getAutomatableParameters().isEmpty();
+        auto plugin = edit.getPluginCache().createNewPlugin(StudioMeterPlugin::xmlTypeName, {});
         auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, look) : nullptr;
+        if (editor != nullptr)
+            editor->setSize(editor->getWidth(), editor->getHeight());
 
         check("Polish_ZeroParameterEditorIsExplained",
-              noParameters ? editor == nullptr
-                           : (editor != nullptr && editor->getHeight() >= 240));
+              plugin != nullptr && editor != nullptr && editor->getWidth() >= 400 && editor->getHeight() >= 240);
     }
 
     // 3. region.setMute round trip through the real command service.

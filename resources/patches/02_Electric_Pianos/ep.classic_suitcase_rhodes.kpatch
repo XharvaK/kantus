@@ -1,64 +1,66 @@
 {
-  "id": "ep.classic_suitcase_rhodes",
-  "name": "Classic Suitcase Rhodes",
-  "category": "Electric Pianos",
-  "subcategory": "Vintage Tines",
-  "trackType": "instrument",
-  "tags": [
-    "rhodes",
-    "ep",
-    "warm",
-    "soul",
-    "keys"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "warm_tines_ep"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Suitcase Rhodes Pan Tremolo",
-      "params": {
-        "mode": 3,
-        "rateHz": 4.2,
-        "depth": 45,
-        "mix": 35
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 65,
-        "Low-pass gain": -1,
-        "Mid freq 1": 300,
-        "Mid gain 1": -1.5,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 1,
-        "High-pass freq": 8000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Warm Rhodes Hall",
-      "params": {
-        "wetPct": 12,
-        "dryPct": 100
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -14
-    }
-  ]
+    "id":  "ep.classic_suitcase_rhodes",
+    "name":  "Classic Suitcase Rhodes",
+    "category":  "Electric Pianos",
+    "subcategory":  "Vintage Tines",
+    "trackType":  "instrument",
+    "tags":  [
+                 "rhodes",
+                 "ep",
+                 "warm",
+                 "soul",
+                 "keys"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "warm_tines_ep"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Suitcase Rhodes Pan Tremolo",
+                        "params":  {
+                                       "mode":  3,
+                                       "rateHz":  4.2,
+                                       "depth":  45,
+                                       "mix":  35
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  65,
+                                       "lowShelfGain":  -1,
+                                       "mid1Freq":  300,
+                                       "mid1Gain":  -1.5,
+                                       "mid2Freq":  3000,
+                                       "mid2Gain":  1,
+                                       "highShelfFreq":  8000,
+                                       "highShelfGain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Warm Rhodes Hall",
+                        "params":  {
+                                       "wetPct":  12,
+                                       "dryPct":  100
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -14
+                  }
+              ]
 }

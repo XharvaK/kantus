@@ -2,14 +2,22 @@
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
+#include "dsp/MidiFxPlugins.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
 #include "dsp/StudioReverbPlugin.h"
 #include "dsp/TapeDelayPlugin.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/AutomationController.h"
+#include "ui/views/KantusSynthEditorView.h"
 #include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
 
@@ -18,33 +26,12 @@
 
 namespace kantus {
 
-namespace {
+namespace studio_ui {
 
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
 }
-
-constexpr float kMinFreqHz = 20.0f;
-constexpr float kMaxFreqHz = 20000.0f;
-constexpr float kMinGainDb = -18.0f;
-constexpr float kMaxGainDb = 18.0f;
-constexpr float kMinSpectrumDb = -90.0f;
-constexpr float kMaxSpectrumDb = 0.0f;
-constexpr float kMaxGrDb = 24.0f;
-constexpr float kMaxTunerCents = 50.0f;
-constexpr float kInTuneThresholdCents = 5.0f;
-constexpr float kNearTuneThresholdCents = 20.0f;
-constexpr int kUiRefreshHz = 30;
-constexpr double kWheelGestureGapMs = 500.0;
-/** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
-constexpr float kKeyboardGainStepDb = 0.5f;
-constexpr float kKeyboardFineGainStepDb = 0.1f;
-/** Page Up and Page Down move the band frequency by one semitone. */
-constexpr float kSemitonesPerOctave = 12.0f;
-/** Size of the generic plugin panel that lists every parameter. */
-constexpr int kGenericPanelWidth = 540;
-constexpr int kGenericPanelHeight = 560;
 
 juce::String formatFrequencyHz(float hz)
 {
@@ -60,8 +47,6 @@ juce::String formatSignedDb(float db)
     return (db > 0.0f ? "+" : "") + juce::String(db, 1) + " dB";
 }
 
-/** Starts one undo transaction for a continuous gesture. A slider drag writes many
-    values, but the user sees a single undo step with this label. */
 void beginGestureTransaction(te::Plugin* plugin, const juce::String& label)
 {
     if (plugin == nullptr)
@@ -95,38 +80,6 @@ te::AutomatableParameter::Ptr findParamById(te::Plugin& plugin, const juce::Stri
     return {};
 }
 
-void initPresetCombo(juce::ComboBox& box,
-                     te::Plugin& plugin,
-                     const char* xmlType,
-                     std::function<void()> afterApply)
-{
-    box.clear(juce::dontSendNotification);
-    const auto& presets = BuiltInPluginPresets::getPresets(xmlType);
-    int itemId = 1;
-    for (const auto& preset : presets)
-        box.addItem(preset.name, itemId++);
-    box.setTextWhenNothingSelected("Presets...");
-    box.setWantsKeyboardFocus(true);
-    te::SafeSelectable<te::Plugin> safePlugin(&plugin);
-    const juce::String typeName(xmlType);
-    box.onChange = [&box, safePlugin, typeName, afterApply = std::move(afterApply)] {
-        auto* p = safePlugin.get();
-        const int idx = box.getSelectedId() - 1;
-        if (p == nullptr || idx < 0)
-            return;
-        const auto& list = BuiltInPluginPresets::getPresets(typeName);
-        if (idx >= static_cast<int>(list.size()))
-            return;
-        beginGestureTransaction(p, "Load Preset " + juce::String(list[static_cast<std::size_t>(idx)].name));
-        for (const auto& pv : list[static_cast<std::size_t>(idx)].values) {
-            if (auto param = findParamById(*p, pv.paramID))
-                param->setParameter(pv.value, juce::sendNotificationSync);
-        }
-        if (afterApply)
-            afterApply();
-    };
-}
-
 void setupStudioKnob(juce::Component& owner,
                      NormaLookAndFeel& laf,
                      te::Plugin& plugin,
@@ -149,46 +102,51 @@ void setupStudioKnob(juce::Component& owner,
     slot.readout.setJustificationType(juce::Justification::centred);
     owner.addAndMakeVisible(slot.readout);
 
-    slot.slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    slot.slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-    slot.slider.setRange(0.0, 1.0, 0.0);
-    slot.slider.setWantsKeyboardFocus(true);
+    slot.slider = std::make_unique<KantusKnob>(laf);
+    slot.slider->setRange(0.0, 1.0, 0.0);
+    slot.slider->setWantsKeyboardFocus(true);
     if (slot.parameter != nullptr) {
         if (const auto def = slot.parameter->getDefaultValue())
-            slot.slider.setDoubleClickReturnValue(true, slot.parameter->valueRange.convertTo0to1(*def));
-        slot.slider.setTooltip(slot.parameter->getParameterName());
+            slot.slider->setDoubleClickReturnValue(true, slot.parameter->valueRange.convertTo0to1(*def));
+        slot.slider->setTooltip(slot.parameter->getParameterName());
+        slot.slider->setValueFormatter([param = slot.parameter](double norm) {
+            if (param == nullptr)
+                return juce::String(norm, 2);
+            const float val = param->valueRange.convertFrom0to1(static_cast<float>(norm));
+            return param->valueToString(val);
+        });
     }
 
     te::SafeSelectable<te::Plugin> safePlugin(&plugin);
-    slot.slider.onDragStart = [safePlugin, &slot] {
+    slot.slider->onDragStart = [safePlugin, &slot] {
         auto* p = safePlugin.get();
         if (p == nullptr || slot.parameter == nullptr)
             return;
         beginGestureTransaction(p, "Adjust " + slot.parameter->getParameterName());
         slot.parameter->parameterChangeGestureBegin();
     };
-    slot.slider.onDragEnd = [&slot] {
+    slot.slider->onDragEnd = [&slot] {
         if (slot.parameter != nullptr)
             slot.parameter->parameterChangeGestureEnd();
     };
-    slot.slider.onValueChange = [&slot, &updatingFlag, onUpdated = std::move(onUpdated)] {
-        if (updatingFlag || slot.parameter == nullptr)
+    slot.slider->onValueChange = [&slot, &updatingFlag, onUpdated = std::move(onUpdated)] {
+        if (updatingFlag || slot.parameter == nullptr || slot.slider == nullptr)
             return;
-        slot.parameter->setNormalisedParameter(static_cast<float>(slot.slider.getValue()),
+        slot.parameter->setNormalisedParameter(static_cast<float>(slot.slider->getValue()),
                                                juce::sendNotificationSync);
         slot.readout.setText(slot.parameter->getCurrentValueAsString(), juce::dontSendNotification);
         if (onUpdated)
             onUpdated();
     };
-    owner.addAndMakeVisible(slot.slider);
+    owner.addAndMakeVisible(*slot.slider);
 }
 
 void syncStudioKnob(StudioKnobControl& slot)
 {
-    if (slot.parameter == nullptr)
+    if (slot.parameter == nullptr || slot.slider == nullptr)
         return;
-    if (!slot.slider.isMouseButtonDown())
-        slot.slider.setValue(slot.parameter->getCurrentNormalisedValue(), juce::dontSendNotification);
+    if (!slot.slider->isMouseButtonDown())
+        slot.slider->setValue(slot.parameter->getCurrentNormalisedValue(), juce::dontSendNotification);
     slot.readout.setText(slot.parameter->getCurrentValueAsString(), juce::dontSendNotification);
 }
 
@@ -197,55 +155,20 @@ void applyStudioKnobTheme(StudioKnobControl& slot, const NormaLookAndFeel& laf)
     const auto& t = laf.theme();
     slot.title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     slot.readout.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
-    slot.slider.setColour(juce::Slider::rotarySliderFillColourId, NormaLookAndFeel::colour(t.accent_fill));
-    slot.slider.setColour(juce::Slider::rotarySliderOutlineColourId, NormaLookAndFeel::colour(t.surface_sunken));
-    slot.slider.setColour(juce::Slider::thumbColourId, NormaLookAndFeel::colour(t.accent_text));
-}
-
-template <std::size_t N>
-void layoutKnobGrid(std::array<StudioKnobControl, N>& knobs,
-                    juce::Rectangle<int> bounds,
-                    int cols,
-                    int rowsCount)
-{
-    if (cols <= 0 || rowsCount <= 0)
-        return;
-    const int gap = px(norma::core::space::s6);
-    const int labelH = px(norma::core::font::lineHeight::xs);
-    const int cellW = std::max(1, (bounds.getWidth() - gap * (cols - 1)) / cols);
-    const int cellH = std::max(1, (bounds.getHeight() - gap * (rowsCount - 1)) / rowsCount);
-
-    for (std::size_t i = 0; i < N; ++i) {
-        const int r = static_cast<int>(i) / cols;
-        const int c = static_cast<int>(i) % cols;
-        auto cell = juce::Rectangle<int>(bounds.getX() + c * (cellW + gap),
-                                         bounds.getY() + r * (cellH + gap),
-                                         cellW,
-                                         cellH);
-        knobs[i].cellBounds = cell;
-        knobs[i].title.setBounds(cell.removeFromTop(labelH));
-        knobs[i].readout.setBounds(cell.removeFromBottom(labelH));
-        knobs[i].slider.setBounds(cell.reduced(px(norma::core::space::s4), 0));
+    if (slot.slider != nullptr) {
+        slot.slider->setColour(juce::Slider::rotarySliderFillColourId, NormaLookAndFeel::colour(t.accent_fill));
+        slot.slider->setColour(juce::Slider::rotarySliderOutlineColourId, NormaLookAndFeel::colour(t.surface_sunken));
+        slot.slider->setColour(juce::Slider::thumbColourId, NormaLookAndFeel::colour(t.accent_text));
     }
 }
 
-void paintEditorChromeHeaderAndPanel(juce::Graphics& g,
-                                     const NormaLookAndFeel& laf,
-                                     juce::Rectangle<int> headerBounds,
-                                     const juce::String& title,
-                                     juce::Rectangle<int> displayBounds,
-                                     juce::Rectangle<int> controlsCardBounds)
+void paintEditorChromeSurface(juce::Graphics& g,
+                              const NormaLookAndFeel& laf,
+                              juce::Rectangle<int> displayBounds,
+                              juce::Rectangle<int> controlsCardBounds)
 {
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
-
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText(title, headerBounds, juce::Justification::centredLeft);
-
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
-               headerBounds.getWidth(), px(norma::core::border::width));
 
     if (!displayBounds.isEmpty()) {
         const auto dF = displayBounds.toFloat();
@@ -265,6 +188,318 @@ void paintEditorChromeHeaderAndPanel(juce::Graphics& g,
                                norma::core::radius::md, norma::core::border::width);
     }
 }
+
+} // namespace studio_ui
+
+//==============================================================================
+// PluginHeaderBar
+//==============================================================================
+
+PluginHeaderBar::PluginHeaderBar(te::Plugin& plugin,
+                                 NormaLookAndFeel& lookAndFeel,
+                                 const juce::String& displayTitle,
+                                 std::function<void()> onStateChangedIn,
+                                 std::function<void()> onResetOverrideIn,
+                                 const juce::String& resetButtonText)
+    : pluginRef(&plugin),
+      laf(lookAndFeel),
+      titleText(displayTitle),
+      onStateChanged(std::move(onStateChangedIn)),
+      onResetOverride(std::move(onResetOverrideIn))
+{
+    setLookAndFeel(&laf);
+    if (auto* ownerTrack = plugin.getOwnerTrack())
+        subtitleText = ownerTrack->getName();
+
+    const auto presets = BuiltInPluginPresets::listPresetMeta(plugin.getPluginType());
+    const bool hasPresets = !presets.empty();
+    int itemId = 1;
+    for (const auto& meta : presets)
+        presetBox.addItem(meta.name, itemId++);
+    presetBox.setTextWhenNothingSelected(hasPresets ? "Factory Presets..." : "No Presets");
+    presetBox.setEnabled(hasPresets);
+    presetBox.setWantsKeyboardFocus(true);
+    presetBox.onChange = [this] {
+        if (updatingPresetBox)
+            return;
+        auto* p = pluginRef.get();
+        const int idx = presetBox.getSelectedId() - 1;
+        if (p == nullptr || idx < 0)
+            return;
+        const auto list = BuiltInPluginPresets::listPresetMeta(p->getPluginType());
+        if (idx >= static_cast<int>(list.size()))
+            return;
+        BuiltInPluginPresets::applyPreset(*p, list[static_cast<std::size_t>(idx)].name, true);
+        if (showingB)
+            hasSnapshotB = false;
+        else
+            hasSnapshotA = false;
+        refreshFromPlugin();
+        if (onStateChanged)
+            onStateChanged();
+    };
+    addAndMakeVisible(presetBox);
+
+    prevPresetBtn.setWantsKeyboardFocus(true);
+    prevPresetBtn.setEnabled(hasPresets);
+    prevPresetBtn.setTooltip("Previous factory preset");
+    prevPresetBtn.onClick = [this] { stepPreset(-1); };
+    addAndMakeVisible(prevPresetBtn);
+
+    nextPresetBtn.setWantsKeyboardFocus(true);
+    nextPresetBtn.setEnabled(hasPresets);
+    nextPresetBtn.setTooltip("Next factory preset");
+    nextPresetBtn.onClick = [this] { stepPreset(1); };
+    addAndMakeVisible(nextPresetBtn);
+
+    abButton.setWantsKeyboardFocus(true);
+    abButton.setTooltip("Compare A / B parameter snapshots");
+    abButton.onClick = [this] { toggleABCompare(); };
+    addAndMakeVisible(abButton);
+
+    resetButton.setButtonText(resetButtonText);
+    resetButton.setWantsKeyboardFocus(true);
+    resetButton.setTooltip("Reset " + titleText + " to default settings");
+    resetButton.onClick = [this] { triggerResetForTests(); };
+    addAndMakeVisible(resetButton);
+
+    bypassButton.setClickingTogglesState(true);
+    bypassButton.setWantsKeyboardFocus(true);
+    bypassButton.setTooltip("Enable or bypass " + titleText);
+    bypassButton.onClick = [this] {
+        if (auto* p = pluginRef.get()) {
+            p->setEnabled(bypassButton.getToggleState());
+            refreshFromPlugin();
+            if (onStateChanged)
+                onStateChanged();
+        }
+    };
+    addAndMakeVisible(bypassButton);
+
+    applyThemeColours();
+    refreshFromPlugin();
+}
+
+PluginHeaderBar::~PluginHeaderBar()
+{
+    setLookAndFeel(nullptr);
+}
+
+void PluginHeaderBar::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void PluginHeaderBar::applyThemeColours()
+{
+    const auto& t = laf.theme();
+    for (auto* btn : { &prevPresetBtn, &nextPresetBtn, &resetButton }) {
+        btn->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
+        btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
+    }
+    refreshFromPlugin();
+}
+
+void PluginHeaderBar::refreshFromPlugin()
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return;
+
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+    const bool active = p->isEnabled();
+    const auto onFill = laf.isDark() ? d.meterSafe : t.status_done;
+    bypassButton.setButtonText(active ? "Active" : "Bypassed");
+    studio_ui::styleTogglePill(bypassButton, laf, active, onFill, t.solid_onFill);
+
+    abButton.setButtonText(showingB ? "B" : "A");
+    studio_ui::styleTogglePill(abButton, laf, showingB, t.accent_fill, t.accent_onFill);
+}
+
+void PluginHeaderBar::stepPreset(int delta)
+{
+    const int count = presetBox.getNumItems();
+    if (count <= 0)
+        return;
+    int current = presetBox.getSelectedId() - 1;
+    if (current < 0)
+        current = delta > 0 ? 0 : count - 1;
+    else
+        current = (current + delta + count) % count;
+    presetBox.setSelectedId(current + 1, juce::sendNotificationSync);
+}
+
+juce::ValueTree PluginHeaderBar::captureSnapshot() const
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return {};
+    p->flushPluginStateToValueTree();
+    auto snap = p->state.createCopy();
+    juce::ValueTree params("StudioABParams");
+    params.setProperty("enabled", p->isEnabled(), nullptr);
+    for (auto* param : p->getAutomatableParameters()) {
+        if (param != nullptr && param->paramID.isNotEmpty())
+            params.setProperty(param->paramID, param->getCurrentNormalisedValue(), nullptr);
+    }
+    snap.removeChild(snap.getChildWithName("StudioABParams"), nullptr);
+    snap.addChild(params, -1, nullptr);
+    return snap;
+}
+
+void PluginHeaderBar::restoreSnapshot(const juce::ValueTree& snap)
+{
+    auto* p = pluginRef.get();
+    if (p == nullptr || !snap.isValid())
+        return;
+    auto copy = snap.createCopy();
+    auto params = copy.getChildWithName("StudioABParams");
+    if (params.isValid())
+        copy.removeChild(params, nullptr);
+    p->restorePluginStateFromValueTree(copy);
+    if (params.isValid()) {
+        p->setEnabled(static_cast<bool>(params.getProperty("enabled", true)));
+        for (auto* param : p->getAutomatableParameters()) {
+            if (param != nullptr && params.hasProperty(param->paramID))
+                param->setNormalisedParameter(static_cast<float>(params.getProperty(param->paramID)),
+                                              juce::sendNotificationSync);
+        }
+    }
+}
+
+void PluginHeaderBar::toggleABCompare()
+{
+    if (showingB) {
+        snapshotB = captureSnapshot();
+        hasSnapshotB = true;
+        showingB = false;
+        if (hasSnapshotA)
+            restoreSnapshot(snapshotA);
+    } else {
+        snapshotA = captureSnapshot();
+        hasSnapshotA = true;
+        showingB = true;
+        if (hasSnapshotB)
+            restoreSnapshot(snapshotB);
+        else {
+            snapshotB = snapshotA.createCopy();
+            hasSnapshotB = true;
+        }
+    }
+    refreshFromPlugin();
+    if (onStateChanged)
+        onStateChanged();
+}
+
+void PluginHeaderBar::triggerResetForTests()
+{
+    if (onResetOverride) {
+        onResetOverride();
+        refreshFromPlugin();
+        if (onStateChanged)
+            onStateChanged();
+        return;
+    }
+
+    auto* p = pluginRef.get();
+    if (p == nullptr)
+        return;
+    studio_ui::beginGestureTransaction(p, "Reset " + titleText);
+    for (auto* param : p->getAutomatableParameters()) {
+        if (param == nullptr)
+            continue;
+        if (const auto def = param->getDefaultValue())
+            param->setParameter(*def, juce::sendNotificationSync);
+    }
+    p->reset();
+    updatingPresetBox = true;
+    presetBox.setSelectedId(0, juce::dontSendNotification);
+    updatingPresetBox = false;
+    refreshFromPlugin();
+    if (onStateChanged)
+        onStateChanged();
+}
+
+void PluginHeaderBar::resized()
+{
+    const int gap4 = studio_ui::px(norma::core::space::s4);
+    const int gap6 = studio_ui::px(norma::core::space::s6);
+    const int ctrlSm = studio_ui::px(norma::core::size::controlSm);
+
+    auto hdr = getLocalBounds();
+    const int bypassW = studio_ui::px(norma::core::space::s48 + norma::core::space::s24);
+    const int resetW = studio_ui::px(norma::core::space::s48 + norma::core::space::s8);
+    const int abW = studio_ui::px(norma::core::space::s32);
+    const int stepW = studio_ui::px(norma::core::space::s24);
+    const int presetW = std::min(studio_ui::px(norma::core::space::s48 * 3.1f),
+                                 std::max(studio_ui::px(norma::core::space::s48 * 2.0f), hdr.getWidth() / 4));
+
+    bypassButton.setBounds(hdr.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
+    hdr.removeFromRight(gap6);
+    resetButton.setBounds(hdr.removeFromRight(resetW).withSizeKeepingCentre(resetW, ctrlSm));
+    hdr.removeFromRight(gap4);
+    abButton.setBounds(hdr.removeFromRight(abW).withSizeKeepingCentre(abW, ctrlSm));
+    hdr.removeFromRight(gap6);
+    nextPresetBtn.setBounds(hdr.removeFromRight(stepW).withSizeKeepingCentre(stepW, ctrlSm));
+    hdr.removeFromRight(gap4);
+    presetBox.setBounds(hdr.removeFromRight(presetW).withSizeKeepingCentre(presetW, ctrlSm));
+    hdr.removeFromRight(gap4);
+    prevPresetBtn.setBounds(hdr.removeFromRight(stepW).withSizeKeepingCentre(stepW, ctrlSm));
+}
+
+void PluginHeaderBar::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    auto area = getLocalBounds();
+    const int rightReserve = prevPresetBtn.getWidth() + presetBox.getWidth() + nextPresetBtn.getWidth()
+                             + abButton.getWidth() + resetButton.getWidth() + bypassButton.getWidth()
+                             + studio_ui::px(norma::core::space::s32);
+    auto titleArea = area.withTrimmedRight(std::min(area.getWidth() - 40, rightReserve));
+
+    g.setColour(NormaLookAndFeel::colour(t.text_primary));
+    g.setFont(laf.makeFont(norma::core::text::heading));
+    g.drawFittedText(titleText, titleArea, juce::Justification::centredLeft, 1);
+
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.fillRect(0, getHeight() - studio_ui::px(norma::core::border::width),
+               getWidth(), studio_ui::px(norma::core::border::width));
+}
+
+namespace {
+
+using studio_ui::px;
+using studio_ui::formatFrequencyHz;
+using studio_ui::formatSignedDb;
+using studio_ui::beginGestureTransaction;
+using studio_ui::styleTogglePill;
+using studio_ui::findParamById;
+using studio_ui::setupStudioKnob;
+using studio_ui::syncStudioKnob;
+using studio_ui::applyStudioKnobTheme;
+using studio_ui::layoutKnobGrid;
+
+constexpr float kMinFreqHz = 20.0f;
+constexpr float kMaxFreqHz = 20000.0f;
+constexpr float kMinGainDb = -18.0f;
+constexpr float kMaxGainDb = 18.0f;
+constexpr float kMinSpectrumDb = -90.0f;
+constexpr float kMaxSpectrumDb = 0.0f;
+constexpr float kMaxGrDb = 24.0f;
+constexpr float kMaxTunerCents = 50.0f;
+constexpr float kInTuneThresholdCents = 5.0f;
+constexpr float kNearTuneThresholdCents = 20.0f;
+constexpr int kUiRefreshHz = 30;
+constexpr double kWheelGestureGapMs = 500.0;
+/** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
+constexpr float kKeyboardGainStepDb = 0.5f;
+constexpr float kKeyboardFineGainStepDb = 0.1f;
+/** Page Up and Page Down move the band frequency by one semitone. */
+constexpr float kSemitonesPerOctave = 12.0f;
+/** Size of the generic plugin panel that lists every parameter. */
+constexpr int kGenericPanelWidth = 540;
+constexpr int kGenericPanelHeight = 560;
 
 class BuiltInPluginDialogWindow final : public juce::DialogWindow,
                                         private te::SelectableListener {
@@ -377,37 +612,27 @@ private:
 //==============================================================================
 
 ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFeel& lookAndFeel)
-    : eqPlugin(&plugin), laf(lookAndFeel)
+    : eqPlugin(&plugin),
+      laf(lookAndFeel),
+      headerBar(
+          plugin,
+          lookAndFeel,
+          "Channel EQ",
+          [this] { syncControlsFromSelectedBand(); repaint(); },
+          [this] {
+              if (auto* p = eqPlugin.get()) {
+                  beginGestureTransaction(p, "Flatten EQ");
+                  p->resetBands();
+                  syncControlsFromSelectedBand();
+                  repaint();
+              }
+          },
+          "Flat")
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
     smoothedSpectrumDb.fill(kMinSpectrumDb);
-
-    bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(true);
-    bypassButton.setTooltip("Enable or bypass Channel EQ");
-    bypassButton.onClick = [this] {
-        auto* p = eqPlugin.get();
-        if (p == nullptr)
-            return;
-        p->setEnabled(bypassButton.getToggleState());
-        syncControlsFromSelectedBand();
-        repaint();
-    };
-    addAndMakeVisible(bypassButton);
-
-    resetButton.setWantsKeyboardFocus(true);
-    resetButton.setTooltip("Reset all 8 EQ bands to flat");
-    resetButton.onClick = [this] {
-        auto* p = eqPlugin.get();
-        if (p == nullptr)
-            return;
-        beginGestureTransaction(p, "Flatten EQ");
-        p->resetBands();
-        syncControlsFromSelectedBand();
-        repaint();
-    };
-    addAndMakeVisible(resetButton);
+    addAndMakeVisible(headerBar);
 
     for (int i = 0; i < kNumBands; ++i) {
         auto& btn = bandButtons[static_cast<std::size_t>(i)];
@@ -461,8 +686,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
 
     // Tab order follows the reading order: header, band row, then the band controls.
     int focusOrder = 0;
-    bypassButton.setExplicitFocusOrder(++focusOrder);
-    resetButton.setExplicitFocusOrder(++focusOrder);
+    headerBar.setExplicitFocusOrder(++focusOrder);
     for (auto& btn : bandButtons)
         btn.setExplicitFocusOrder(++focusOrder);
     bandEnableButton.setExplicitFocusOrder(++focusOrder);
@@ -484,6 +708,7 @@ ChannelEqEditorView::~ChannelEqEditorView()
 
 void ChannelEqEditorView::lookAndFeelChanged()
 {
+    headerBar.applyThemeColours();
     // The pill and band button colours are set while syncing the controls from the plugin.
     syncControlsFromSelectedBand();
     repaint();
@@ -502,18 +727,13 @@ void ChannelEqEditorView::syncControlsFromSelectedBand()
     if (p == nullptr)
         return;
 
+    headerBar.refreshFromPlugin();
     updatingControls = true;
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    const bool eqEnabled = p->isEnabled();
-    // White on meterSafe is 4.37:1 in light mode; the darker status green passes 6.7:1.
     const auto onFill = laf.isDark() ? d.meterSafe : t.status_done;
-    bypassButton.setButtonText(eqEnabled ? "Active" : "Bypassed");
-    bypassButton.setTooltip(eqEnabled ? "Channel EQ is active. Click to bypass it."
-                                      : "Channel EQ is bypassed. Click to make it active.");
-    styleTogglePill(bypassButton, laf, eqEnabled, onFill, t.solid_onFill);
 
     for (int i = 0; i < kNumBands; ++i) {
         auto& btn = bandButtons[static_cast<std::size_t>(i)];
@@ -641,13 +861,7 @@ void ChannelEqEditorView::resized()
 
     auto area = getLocalBounds().reduced(pad12, gap8);
 
-    headerBounds = area.removeFromTop(rowH);
-    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
-    bypassButton.setBounds(headerBounds.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
-    headerBounds.removeFromRight(gap6);
-    const int resetW = px(norma::core::space::s48 + norma::core::space::s8);
-    resetButton.setBounds(headerBounds.removeFromRight(resetW).withSizeKeepingCentre(resetW, ctrlSm));
-
+    headerBar.setBounds(area.removeFromTop(rowH));
     area.removeFromTop(gap8);
 
     const int inspectorH = ctrlSm * 2 + gap8 * 3 + gap4;
@@ -706,23 +920,6 @@ void ChannelEqEditorView::paint(juce::Graphics& g)
     auto* p = eqPlugin.get();
     if (p == nullptr)
         return;
-
-    // Header
-    auto titleArea = headerBounds;
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText("Channel EQ", titleArea.removeFromLeft(px(norma::core::space::s48 * 2.0f + norma::core::space::s16)),
-               juce::Justification::centredLeft);
-
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText(juce::String::fromUTF8("8-Band Parametric \xc2\xb7 Scroll node for Q"),
-               titleArea, juce::Justification::centredLeft);
-
-    // Header rule separates the title bar from the body.
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
-               headerBounds.getWidth(), px(norma::core::border::width));
 
     // Graph Surface
     const auto gf = graphBounds.toFloat();
@@ -1113,9 +1310,12 @@ void ChannelEqEditorView::timerCallback()
 //==============================================================================
 
 ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plugin, NormaLookAndFeel& lookAndFeel)
-    : dynamicsPlugin(&plugin), laf(lookAndFeel)
+    : dynamicsPlugin(&plugin),
+      laf(lookAndFeel),
+      headerBar(plugin, lookAndFeel, "Channel Dynamics", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
+    addAndMakeVisible(headerBar);
 
     auto setupToggle = [this](juce::TextButton& btn, const juce::String& tip, std::function<void()> onClick) {
         btn.setClickingTogglesState(true);
@@ -1125,13 +1325,6 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
         addAndMakeVisible(btn);
     };
 
-    setupToggle(bypassButton, "Channel Dynamics is active. Click to bypass it.", [this] {
-        auto* p = dynamicsPlugin.get();
-        if (p == nullptr)
-            return;
-        p->setEnabled(bypassButton.getToggleState());
-        syncFromPlugin();
-    });
     setupToggle(gateEnableButton, "Gate is off. Click to turn it on.", [this] {
         auto* p = dynamicsPlugin.get();
         if (p == nullptr)
@@ -1233,16 +1426,11 @@ void ChannelDynamicsEditorView::syncFromPlugin()
     if (p == nullptr)
         return;
 
+    headerBar.refreshFromPlugin();
     updatingControls = true;
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-
-    const bool active = p->isEnabled();
-    bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    bypassButton.setTooltip(active ? "Channel Dynamics is active. Click to bypass it."
-                                   : "Channel Dynamics is bypassed. Click to make it active.");
-    styleTogglePill(bypassButton, laf, active, d.meterSafe, t.solid_onFill);
 
     const bool gateOn = p->isGateEnabled();
     gateEnableButton.setButtonText(gateOn ? "Gate On" : "Gate Off");
@@ -1281,6 +1469,7 @@ void ChannelDynamicsEditorView::syncFromPlugin()
 
 void ChannelDynamicsEditorView::lookAndFeelChanged()
 {
+    headerBar.applyThemeColours();
     // The pill colours are set while syncing the controls from the plugin.
     syncFromPlugin();
     repaint();
@@ -1296,10 +1485,7 @@ void ChannelDynamicsEditorView::resized()
     const int rowH = px(norma::core::size::row);
 
     auto area = getLocalBounds().reduced(pad12, gap8);
-    headerBounds = area.removeFromTop(rowH);
-    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
-    bypassButton.setBounds(headerBounds.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
-
+    headerBar.setBounds(area.removeFromTop(rowH));
     area.removeFromTop(gap8);
 
     // Right-hand Gain Reduction Meter card
@@ -1382,22 +1568,6 @@ void ChannelDynamicsEditorView::paint(juce::Graphics& g)
     auto* p = dynamicsPlugin.get();
     if (p == nullptr)
         return;
-
-    // Header
-    auto titleArea = headerBounds;
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText("Channel Dynamics", titleArea.removeFromLeft(px(norma::core::space::s48 * 3.0f)),
-               juce::Justification::centredLeft);
-
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::label));
-    g.drawText(juce::String::fromUTF8("Gate \xc2\xb7 Compressor \xc2\xb7 Safety Limiter"),
-               titleArea, juce::Justification::centredLeft);
-
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
-               headerBounds.getWidth(), px(norma::core::border::width));
 
     auto paintCard = [&](juce::Rectangle<int> bounds, const juce::String& heading) {
         const auto rf = bounds.toFloat();
@@ -1494,21 +1664,12 @@ void ChannelDynamicsEditorView::timerCallback()
 //==============================================================================
 
 UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, NormaLookAndFeel& lookAndFeel)
-    : utilityPlugin(&plugin), laf(lookAndFeel)
+    : utilityPlugin(&plugin),
+      laf(lookAndFeel),
+      headerBar(plugin, lookAndFeel, "Utility & Vocal Tuner", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
-
-    bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(true);
-    bypassButton.setTooltip("Enable or bypass Utility & Vocal Tuner");
-    bypassButton.onClick = [this] {
-        auto* p = utilityPlugin.get();
-        if (p == nullptr)
-            return;
-        p->setEnabled(bypassButton.getToggleState());
-        syncFromPlugin();
-    };
-    addAndMakeVisible(bypassButton);
+    addAndMakeVisible(headerBar);
 
     polarityButton.setClickingTogglesState(true);
     polarityButton.setWantsKeyboardFocus(true);
@@ -1583,16 +1744,11 @@ void UtilityTunerEditorView::syncFromPlugin()
     if (p == nullptr)
         return;
 
+    headerBar.refreshFromPlugin();
     updatingControls = true;
 
     const auto& t = laf.theme();
     const auto& d = laf.daw();
-
-    const bool active = p->isEnabled();
-    bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    bypassButton.setTooltip(active ? "Utility & Vocal Tuner is active. Click to bypass it."
-                                   : "Utility & Vocal Tuner is bypassed. Click to make it active.");
-    styleTogglePill(bypassButton, laf, active, d.meterSafe, t.solid_onFill);
 
     const bool inverted = p->getPolarityInvert();
     polarityButton.setButtonText(inverted
@@ -1618,6 +1774,7 @@ void UtilityTunerEditorView::syncFromPlugin()
 
 void UtilityTunerEditorView::lookAndFeelChanged()
 {
+    headerBar.applyThemeColours();
     // The pill colours are set while syncing the controls from the plugin.
     syncFromPlugin();
     repaint();
@@ -1633,10 +1790,7 @@ void UtilityTunerEditorView::resized()
     const int rowH = px(norma::core::size::row);
 
     auto area = getLocalBounds().reduced(pad12, gap8);
-    headerBounds = area.removeFromTop(rowH);
-    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
-    bypassButton.setBounds(headerBounds.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
-
+    headerBar.setBounds(area.removeFromTop(rowH));
     area.removeFromTop(gap8);
 
     const int controlsH = ctrlSm * 3 + gap8 * 2 + gap6 * 2;
@@ -1684,16 +1838,6 @@ void UtilityTunerEditorView::paint(juce::Graphics& g)
     auto* p = utilityPlugin.get();
     if (p == nullptr)
         return;
-
-    // Header
-    auto titleArea = headerBounds;
-    g.setColour(NormaLookAndFeel::colour(t.text_primary));
-    g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText("Utility & Vocal Tuner", titleArea, juce::Justification::centredLeft);
-
-    g.setColour(NormaLookAndFeel::colour(t.line_edge));
-    g.fillRect(headerBounds.getX(), headerBounds.getBottom() - px(norma::core::border::width),
-               headerBounds.getWidth(), px(norma::core::border::width));
 
     // Vocal Tuner Display Panel
     const auto tunerF = tunerPanelBounds.toFloat();
@@ -1948,6 +2092,25 @@ double DelaySyncBar::currentBpm() const
     return delay->edit.tempoSequence.getTempoAt(beat).getBpm();
 }
 
+namespace {
+
+double computeDelayMsForDivision(double bpm, const juce::String& division)
+{
+    const double safeBpm = std::max(20.0, bpm);
+    const double beatMs = 60000.0 / safeBpm;
+    if (division == "1/1")  return beatMs * 4.0;
+    if (division == "1/2")  return beatMs * 2.0;
+    if (division == "1/4D") return beatMs * 1.5;
+    if (division == "1/4T") return beatMs * (2.0 / 3.0);
+    if (division == "1/8D") return beatMs * 0.75;
+    if (division == "1/8")  return beatMs * 0.5;
+    if (division == "1/8T") return beatMs * (1.0 / 3.0);
+    if (division == "1/16") return beatMs * 0.25;
+    return beatMs;
+}
+
+} // namespace
+
 void DelaySyncBar::refreshReadout()
 {
     auto* delay = delayPlugin.get();
@@ -1963,8 +2126,7 @@ void DelaySyncBar::refreshReadout()
     }
 
     const auto division = getDivision().isNotEmpty() ? getDivision() : juce::String("1/4");
-    const int ms = static_cast<int>(std::lround(
-        effects::delayLengthMsForDivision(currentBpm(), division)));
+    const int ms = static_cast<int>(std::lround(computeDelayMsForDivision(currentBpm(), division)));
 
     readout.setText(juce::String(ms) + " ms at " + juce::String(currentBpm(), 1) + " BPM",
                     juce::dontSendNotification);
@@ -1978,9 +2140,12 @@ bool DelaySyncBar::applyToPlugin()
         return false;
 
     const auto division = getDivision();
-
-    if (division.isEmpty() || ! effects::applyDelaySync(*delay, currentBpm(), division))
+    if (division.isEmpty())
         return false;
+
+    const int ms = std::clamp(static_cast<int>(std::lround(computeDelayMsForDivision(currentBpm(), division))),
+                              1, 2000);
+    delay->lengthMs = ms;
 
     lastBpm = currentBpm();
     lastDivision = division;
@@ -2119,10 +2284,12 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
       laf(lafIn),
       undoManager(undoManagerIn)
 {
-    titleLabel.setText(plugin.getName(), juce::dontSendNotification);
-    titleLabel.setFont(laf.makeFont(norma::core::text::title));
-    titleLabel.setJustificationType(juce::Justification::centredLeft);
-    addAndMakeVisible(titleLabel);
+    setLookAndFeel(&laf);
+    headerBar = std::make_unique<PluginHeaderBar>(plugin, laf, plugin.getName(), [this] {
+        refreshValues();
+        repaint();
+    });
+    addAndMakeVisible(*headerBar);
 
     if (auto* delay = dynamic_cast<te::DelayPlugin*>(&pluginIn)) {
         delaySync = std::make_unique<DelaySyncBar>(*delay, laf);
@@ -2217,10 +2384,6 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
         rows.push_back(std::move(row));
     }
 
-    if (auto* track = plugin.getOwnerTrack())
-        titleLabel.setText(plugin.getName() + juce::String::fromUTF8(" \xc2\xb7 ") + track->getName(),
-                           juce::dontSendNotification);
-
     content.setSize(juce::jmax(10, getWidth() - juce::roundToInt(norma::core::space::s24)),
                     static_cast<int>(rows.size()) * rowHeight + juce::roundToInt(norma::core::space::s8));
 
@@ -2238,7 +2401,7 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
     // Set the size only after the rows exist and the content is populated, then lay out once
     // explicitly: createBuiltInEditorWindow assigns the same size afterwards, and JUCE skips
     // resized() when the bounds do not change, which used to leave every row at zero.
-    const int headerH = juce::roundToInt(norma::core::space::s32)
+    const int headerH = juce::roundToInt(norma::core::size::row)
                         + juce::roundToInt(norma::core::space::s8);
     const int delayH = delaySync != nullptr ? juce::roundToInt(norma::core::space::s48)
                                                   + juce::roundToInt(norma::core::space::s8)
@@ -2259,10 +2422,13 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
 GenericPluginEditorView::~GenericPluginEditorView()
 {
     stopTimer();
+    setLookAndFeel(nullptr);
 }
 
 void GenericPluginEditorView::lookAndFeelChanged()
 {
+    if (headerBar != nullptr)
+        headerBar->applyThemeColours();
     applyThemeColours();
     repaint();
 }
@@ -2271,7 +2437,6 @@ void GenericPluginEditorView::applyThemeColours()
 {
     const auto& theme = laf.theme();
 
-    titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
     emptyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 
     for (auto& row : rows) {
@@ -2285,10 +2450,16 @@ void GenericPluginEditorView::applyThemeColours()
     }
 }
 
+void GenericPluginEditorView::paint(juce::Graphics& g)
+{
+    g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
+}
+
 void GenericPluginEditorView::resized()
 {
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s12));
-    titleLabel.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s32)));
+    if (headerBar != nullptr)
+        headerBar->setBounds(area.removeFromTop(juce::roundToInt(norma::core::size::row)));
 
     if (rows.empty()) {
         emptyLabel.setBounds(area.reduced(juce::roundToInt(norma::core::space::s12)));
@@ -2348,27 +2519,13 @@ void GenericPluginEditorView::refreshValues()
 //==============================================================================
 
 StudioReverbEditorView::StudioReverbEditorView(StudioReverbPlugin& plugin, NormaLookAndFeel& lookAndFeel)
-    : reverbPlugin(&plugin), laf(lookAndFeel)
+    : reverbPlugin(&plugin),
+      laf(lookAndFeel),
+      headerBar(plugin, lookAndFeel, "Studio Reverb", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
-
-    bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(true);
-    bypassButton.onClick = [this] {
-        if (auto* p = reverbPlugin.get()) {
-            p->setEnabled(bypassButton.getToggleState());
-            syncFromPlugin();
-            repaint();
-        }
-    };
-    addAndMakeVisible(bypassButton);
-
-    initPresetCombo(presetBox, plugin, StudioReverbPlugin::xmlTypeName, [this] {
-        syncFromPlugin();
-        repaint();
-    });
-    addAndMakeVisible(presetBox);
+    addAndMakeVisible(headerBar);
 
     static constexpr const char* kModeLabels[6] { "Room", "Plate", "Hall", "Chamber", "Shimmer", "IR Studio" };
     for (std::size_t i = 0; i < modeButtons.size(); ++i) {
@@ -2389,7 +2546,7 @@ StudioReverbEditorView::StudioReverbEditorView(StudioReverbPlugin& plugin, Norma
         addAndMakeVisible(btn);
     }
 
-    auto refresh = [this] { repaint(); };
+    auto refresh = [this] { repaint(displayBounds); };
     setupStudioKnob(*this, laf, plugin, knobs[0], "preDelayMs", "Pre-Delay", updatingControls, refresh);
     setupStudioKnob(*this, laf, plugin, knobs[1], "decaySec", "Decay", updatingControls, refresh);
     setupStudioKnob(*this, laf, plugin, knobs[2], "size", "Size", updatingControls, refresh);
@@ -2412,6 +2569,7 @@ StudioReverbEditorView::StudioReverbEditorView(StudioReverbPlugin& plugin, Norma
 StudioReverbEditorView::~StudioReverbEditorView()
 {
     stopTimer();
+    setLookAndFeel(nullptr);
 }
 
 void StudioReverbEditorView::lookAndFeelChanged()
@@ -2422,6 +2580,7 @@ void StudioReverbEditorView::lookAndFeelChanged()
 
 void StudioReverbEditorView::applyThemeColours()
 {
+    headerBar.applyThemeColours();
     for (auto& knob : knobs)
         applyStudioKnobTheme(knob, laf);
     syncFromPlugin();
@@ -2433,10 +2592,7 @@ void StudioReverbEditorView::syncFromPlugin()
     if (p == nullptr)
         return;
 
-    const bool active = p->isEnabled();
-    bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    styleTogglePill(bypassButton, laf, active, laf.theme().accent_fill, laf.theme().accent_onFill);
-
+    headerBar.refreshFromPlugin();
     const int mode = p->getCurrentMode();
     for (std::size_t i = 0; i < modeButtons.size(); ++i)
         styleTogglePill(modeButtons[i], laf, static_cast<int>(i) == mode,
@@ -2463,13 +2619,7 @@ void StudioReverbEditorView::resized()
     const int rowH = px(norma::core::size::row);
 
     auto area = getLocalBounds().reduced(pad);
-    headerBounds = area.removeFromTop(rowH);
-    auto hdr = headerBounds;
-    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
-    bypassButton.setBounds(hdr.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
-    hdr.removeFromRight(gap8);
-    const int presetW = px(norma::core::space::s48 * 3.5f);
-    presetBox.setBounds(hdr.removeFromRight(presetW).withSizeKeepingCentre(presetW, ctrlSm));
+    headerBar.setBounds(area.removeFromTop(rowH));
 
     area.removeFromTop(gap6);
     modeRowBounds = area.removeFromTop(ctrlSm);
@@ -2490,7 +2640,7 @@ void StudioReverbEditorView::resized()
 
 void StudioReverbEditorView::paint(juce::Graphics& g)
 {
-    paintEditorChromeHeaderAndPanel(g, laf, headerBounds, "Studio Reverb", displayBounds, controlsCardBounds);
+    studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = reverbPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
         return;
@@ -2555,27 +2705,13 @@ void StudioReverbEditorView::paint(juce::Graphics& g)
 //==============================================================================
 
 TapeDelayEditorView::TapeDelayEditorView(TapeDelayPlugin& plugin, NormaLookAndFeel& lookAndFeel)
-    : delayPlugin(&plugin), laf(lookAndFeel)
+    : delayPlugin(&plugin),
+      laf(lookAndFeel),
+      headerBar(plugin, lookAndFeel, "Tape Delay", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
-
-    bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(true);
-    bypassButton.onClick = [this] {
-        if (auto* p = delayPlugin.get()) {
-            p->setEnabled(bypassButton.getToggleState());
-            syncFromPlugin();
-            repaint();
-        }
-    };
-    addAndMakeVisible(bypassButton);
-
-    initPresetCombo(presetBox, plugin, TapeDelayPlugin::xmlTypeName, [this] {
-        syncFromPlugin();
-        repaint();
-    });
-    addAndMakeVisible(presetBox);
+    addAndMakeVisible(headerBar);
 
     const auto divisions = TapeDelayPlugin::getSyncDivisionNames();
     for (int i = 0; i < divisions.size(); ++i)
@@ -2610,7 +2746,7 @@ TapeDelayEditorView::TapeDelayEditorView(TapeDelayPlugin& plugin, NormaLookAndFe
     };
     addAndMakeVisible(pingPongButton);
 
-    auto refresh = [this] { repaint(); };
+    auto refresh = [this] { repaint(displayBounds); };
     setupStudioKnob(*this, laf, plugin, knobs[0], "timeMs", "Time", updatingControls, refresh);
     setupStudioKnob(*this, laf, plugin, knobs[1], "feedback", "Feedback", updatingControls, refresh);
     setupStudioKnob(*this, laf, plugin, knobs[2], "lowCutHz", "Low Cut", updatingControls, refresh);
@@ -2631,6 +2767,7 @@ TapeDelayEditorView::TapeDelayEditorView(TapeDelayPlugin& plugin, NormaLookAndFe
 TapeDelayEditorView::~TapeDelayEditorView()
 {
     stopTimer();
+    setLookAndFeel(nullptr);
 }
 
 void TapeDelayEditorView::lookAndFeelChanged()
@@ -2641,6 +2778,7 @@ void TapeDelayEditorView::lookAndFeelChanged()
 
 void TapeDelayEditorView::applyThemeColours()
 {
+    headerBar.applyThemeColours();
     for (auto& knob : knobs)
         applyStudioKnobTheme(knob, laf);
     syncFromPlugin();
@@ -2652,16 +2790,15 @@ void TapeDelayEditorView::syncFromPlugin()
     if (p == nullptr)
         return;
 
+    headerBar.refreshFromPlugin();
     updatingControls = true;
-    const bool active = p->isEnabled();
-    bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    styleTogglePill(bypassButton, laf, active, laf.theme().accent_fill, laf.theme().accent_onFill);
 
     if (auto syncParam = findParamById(*p, "syncDivision")) {
         const int idx = std::clamp(static_cast<int>(std::lround(syncParam->getCurrentValue())),
                                    0, TapeDelayPlugin::kNumDivisions - 1);
         syncDivisionBox.setSelectedId(idx + 1, juce::dontSendNotification);
-        knobs[0].slider.setEnabled(idx == TapeDelayPlugin::kFreeDivision);
+        if (knobs[0].slider != nullptr)
+            knobs[0].slider->setEnabled(idx == TapeDelayPlugin::kFreeDivision);
     }
 
     bool pp = false;
@@ -2689,13 +2826,7 @@ void TapeDelayEditorView::resized()
     const int rowH = px(norma::core::size::row);
 
     auto area = getLocalBounds().reduced(pad);
-    headerBounds = area.removeFromTop(rowH);
-    auto hdr = headerBounds;
-    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
-    bypassButton.setBounds(hdr.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
-    hdr.removeFromRight(gap8);
-    const int presetW = px(norma::core::space::s48 * 3.5f);
-    presetBox.setBounds(hdr.removeFromRight(presetW).withSizeKeepingCentre(presetW, ctrlSm));
+    headerBar.setBounds(area.removeFromTop(rowH));
 
     area.removeFromTop(gap6);
     syncRowBounds = area.removeFromTop(ctrlSm);
@@ -2713,7 +2844,7 @@ void TapeDelayEditorView::resized()
 
 void TapeDelayEditorView::paint(juce::Graphics& g)
 {
-    paintEditorChromeHeaderAndPanel(g, laf, headerBounds, "Tape Delay", displayBounds, controlsCardBounds);
+    studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = delayPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
         return;
@@ -2763,27 +2894,13 @@ void TapeDelayEditorView::paint(juce::Graphics& g)
 //==============================================================================
 
 StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& plugin, NormaLookAndFeel& lookAndFeel)
-    : modPlugin(&plugin), laf(lookAndFeel)
+    : modPlugin(&plugin),
+      laf(lookAndFeel),
+      headerBar(plugin, lookAndFeel, "Studio Modulation", [this] { syncFromPlugin(); repaint(); })
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
-
-    bypassButton.setClickingTogglesState(true);
-    bypassButton.setWantsKeyboardFocus(true);
-    bypassButton.onClick = [this] {
-        if (auto* p = modPlugin.get()) {
-            p->setEnabled(bypassButton.getToggleState());
-            syncFromPlugin();
-            repaint();
-        }
-    };
-    addAndMakeVisible(bypassButton);
-
-    initPresetCombo(presetBox, plugin, StudioModulationPlugin::xmlTypeName, [this] {
-        syncFromPlugin();
-        repaint();
-    });
-    addAndMakeVisible(presetBox);
+    addAndMakeVisible(headerBar);
 
     static constexpr const char* kModLabels[4] { "Chorus", "Ensemble", "Phaser", "Tremolo" };
     for (std::size_t i = 0; i < modeButtons.size(); ++i) {
@@ -2836,7 +2953,7 @@ StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& p
     };
     addAndMakeVisible(syncDivisionBox);
 
-    auto refresh = [this] { repaint(); };
+    auto refresh = [this] { repaint(displayBounds); };
     setupStudioKnob(*this, laf, plugin, knobs[0], "rateHz", "Rate", updatingControls, refresh);
     setupStudioKnob(*this, laf, plugin, knobs[1], "depth", "Depth", updatingControls, refresh);
     setupStudioKnob(*this, laf, plugin, knobs[2], "feedback", "Feedback", updatingControls, refresh);
@@ -2855,6 +2972,7 @@ StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& p
 StudioModulationEditorView::~StudioModulationEditorView()
 {
     stopTimer();
+    setLookAndFeel(nullptr);
 }
 
 void StudioModulationEditorView::lookAndFeelChanged()
@@ -2865,6 +2983,7 @@ void StudioModulationEditorView::lookAndFeelChanged()
 
 void StudioModulationEditorView::applyThemeColours()
 {
+    headerBar.applyThemeColours();
     const auto& t = laf.theme();
     syncButton.setColour(juce::ToggleButton::textColourId, NormaLookAndFeel::colour(t.text_primary));
     for (auto& knob : knobs)
@@ -2878,10 +2997,8 @@ void StudioModulationEditorView::syncFromPlugin()
     if (p == nullptr)
         return;
 
+    headerBar.refreshFromPlugin();
     updatingControls = true;
-    const bool active = p->isEnabled();
-    bypassButton.setButtonText(active ? "Active" : "Bypassed");
-    styleTogglePill(bypassButton, laf, active, laf.theme().accent_fill, laf.theme().accent_onFill);
 
     int mode = 0;
     if (auto modeParam = findParamById(*p, "mode"))
@@ -2895,7 +3012,8 @@ void StudioModulationEditorView::syncFromPlugin()
         synced = syncParam->getCurrentValue() >= 0.5f;
     syncButton.setToggleState(synced, juce::dontSendNotification);
     syncDivisionBox.setEnabled(synced);
-    knobs[0].slider.setEnabled(!synced);
+    if (knobs[0].slider != nullptr)
+        knobs[0].slider->setEnabled(!synced);
     if (auto divParam = findParamById(*p, "syncDivision")) {
         const int idx = std::clamp(static_cast<int>(std::lround(divParam->getCurrentValue())),
                                    0, StudioModulationPlugin::kNumSyncDivisions - 1);
@@ -2924,13 +3042,7 @@ void StudioModulationEditorView::resized()
     const int rowH = px(norma::core::size::row);
 
     auto area = getLocalBounds().reduced(pad);
-    headerBounds = area.removeFromTop(rowH);
-    auto hdr = headerBounds;
-    const int bypassW = px(norma::core::space::s48 + norma::core::space::s32);
-    bypassButton.setBounds(hdr.removeFromRight(bypassW).withSizeKeepingCentre(bypassW, ctrlSm));
-    hdr.removeFromRight(gap8);
-    const int presetW = px(norma::core::space::s48 * 3.5f);
-    presetBox.setBounds(hdr.removeFromRight(presetW).withSizeKeepingCentre(presetW, ctrlSm));
+    headerBar.setBounds(area.removeFromTop(rowH));
 
     area.removeFromTop(gap6);
     modeRowBounds = area.removeFromTop(ctrlSm);
@@ -2955,7 +3067,7 @@ void StudioModulationEditorView::resized()
 
 void StudioModulationEditorView::paint(juce::Graphics& g)
 {
-    paintEditorChromeHeaderAndPanel(g, laf, headerBounds, "Studio Modulation", displayBounds, controlsCardBounds);
+    studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = modPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
         return;
@@ -3020,11 +3132,17 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
     if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin))
         return std::make_unique<ChannelDynamicsEditorView>(*dyn, laf);
 
+    if (auto* lim = dynamic_cast<MasterLimiterPlugin*>(&plugin))
+        return std::make_unique<MasterLimiterEditorView>(*lim, laf);
+
     if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin))
         return std::make_unique<UtilityTunerEditorView>(*util, laf);
 
     if (auto* quick = dynamic_cast<QuickSamplerPlugin*>(&plugin))
         return std::make_unique<QuickSamplerView>(*quick, laf);
+
+    if (auto* synth = dynamic_cast<StarterInstrumentPlugin*>(&plugin))
+        return std::make_unique<KantusSynthEditorView>(*synth, laf);
 
     if (auto* rev = dynamic_cast<StudioReverbPlugin*>(&plugin))
         return std::make_unique<StudioReverbEditorView>(*rev, laf);
@@ -3034,6 +3152,33 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
 
     if (auto* mod = dynamic_cast<StudioModulationPlugin*>(&plugin))
         return std::make_unique<StudioModulationEditorView>(*mod, laf);
+
+    if (auto* flt = dynamic_cast<StudioFilterPlugin*>(&plugin))
+        return std::make_unique<StudioFilterEditorView>(*flt, laf);
+
+    if (auto* drv = dynamic_cast<StudioDrivePlugin*>(&plugin))
+        return std::make_unique<StudioDriveEditorView>(*drv, laf);
+
+    if (auto* mtr = dynamic_cast<StudioMeterPlugin*>(&plugin))
+        return std::make_unique<StudioMeterEditorView>(*mtr, laf);
+
+    if (auto* osc = dynamic_cast<StudioOscillatorPlugin*>(&plugin))
+        return std::make_unique<TestOscillatorEditorView>(*osc, laf);
+
+    if (auto* pitch = dynamic_cast<te::PitchShiftPlugin*>(&plugin))
+        return std::make_unique<PitchShiftEditorView>(*pitch, laf);
+
+    if (auto* arp = dynamic_cast<KantusArpeggiatorPlugin*>(&plugin))
+        return std::make_unique<ArpeggiatorEditorView>(*arp, laf);
+
+    if (auto* chord = dynamic_cast<KantusChordTriggerPlugin*>(&plugin))
+        return std::make_unique<ChordTriggerEditorView>(*chord, laf);
+
+    if (auto* trans = dynamic_cast<KantusMidiTransposerPlugin*>(&plugin))
+        return std::make_unique<MidiTransposerEditorView>(*trans, laf);
+
+    if (plugin.getPluginType() == "airwindows_debess")
+        return std::make_unique<DeEsserEditorView>(plugin, laf);
 
     if (!plugin.getAutomatableParameters().isEmpty())
         return std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
@@ -3059,16 +3204,38 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
         title = "Channel EQ";
     else if (dynamic_cast<ChannelDynamicsPlugin*>(&plugin) != nullptr)
         title = "Channel Dynamics";
+    else if (dynamic_cast<MasterLimiterPlugin*>(&plugin) != nullptr)
+        title = "Master Limiter";
     else if (dynamic_cast<UtilityTunerPlugin*>(&plugin) != nullptr)
         title = "Utility & Vocal Tuner";
     else if (dynamic_cast<QuickSamplerPlugin*>(&plugin) != nullptr)
         title = "Quick Sampler";
+    else if (dynamic_cast<StarterInstrumentPlugin*>(&plugin) != nullptr)
+        title = "Kantus Synth";
     else if (dynamic_cast<StudioReverbPlugin*>(&plugin) != nullptr)
         title = "Studio Reverb";
     else if (dynamic_cast<TapeDelayPlugin*>(&plugin) != nullptr)
         title = "Tape Delay";
     else if (dynamic_cast<StudioModulationPlugin*>(&plugin) != nullptr)
         title = "Studio Modulation";
+    else if (dynamic_cast<StudioFilterPlugin*>(&plugin) != nullptr)
+        title = "Studio Filter";
+    else if (dynamic_cast<StudioDrivePlugin*>(&plugin) != nullptr)
+        title = "Studio Drive";
+    else if (dynamic_cast<StudioMeterPlugin*>(&plugin) != nullptr)
+        title = "Studio Meter";
+    else if (dynamic_cast<StudioOscillatorPlugin*>(&plugin) != nullptr)
+        title = "Test Oscillator";
+    else if (dynamic_cast<te::PitchShiftPlugin*>(&plugin) != nullptr)
+        title = "Pitch Shift";
+    else if (dynamic_cast<KantusArpeggiatorPlugin*>(&plugin) != nullptr)
+        title = "Arpeggiator";
+    else if (dynamic_cast<KantusChordTriggerPlugin*>(&plugin) != nullptr)
+        title = "Chord Trigger";
+    else if (dynamic_cast<KantusMidiTransposerPlugin*>(&plugin) != nullptr)
+        title = "MIDI Transposer";
+    else if (plugin.getPluginType() == "airwindows_debess")
+        title = "De-Esser";
 
     if (auto* ownerTrack = plugin.getOwnerTrack())
         title += juce::String::fromUTF8(" \xc2\xb7 ") + ownerTrack->getName();

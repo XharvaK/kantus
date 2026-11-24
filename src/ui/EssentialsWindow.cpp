@@ -126,64 +126,53 @@ const std::vector<EssentialsItem>& essentialsItems()
     // Keep in step with scripts/install-essentials.ps1: same names, same hints.
     static const std::vector<EssentialsItem> items {
         { "Surge XT",
-          "Stock synth (Alchemy class), also drum hits",
+          "Tier 1 · Workhorse hybrid synthesizer (Alchemy class)",
           "https://surge-synthesizer.github.io/",
           "Surge XT.vst3",
           true },
 
-        { "Shortcircuit XT",
-          "Deep sampler and drum kit host (SFZ, SF2, WAV)",
-          "https://github.com/surge-synthesizer/shortcircuit-xt",
-          "Shortcircuit XT.vst3",
-          true },
-
-        { "Vital",
-          "Wavetable synth",
-          "https://vital.audio/",
-          "Vital.vst3" },
-
         { "Dexed",
-          "FM synth (DX7)",
+          "Tier 1 · FM synthesizer (classic DX7 EP, bells, bass)",
           "https://asb2m10.github.io/dexed/",
           "Dexed.vst3",
           true },
 
         { "OB-Xf",
-          "Analog poly synth (OB-Xd family)",
+          "Tier 1 · Analog poly synthesizer (OB-Xd family)",
           "https://github.com/surge-synthesizer/OB-Xf",
           "OB-Xf.vst3",
           true },
 
-        { "Airwindows",
-          "Large effect set",
-          "https://www.airwindows.com/consolidated/",
-          "Airwindows*.vst3" },
-
-        { "Dragonfly Reverb",
-          "Algorithmic reverbs (hall, room, plate, early)",
-          "https://michaelwillis.github.io/dragonfly-reverb/",
-          "Dragonfly*.vst3",
+        { "Shortcircuit XT",
+          "Tier 1 · Multi-sampler and drum kit host (SFZ, SF2, WAV)",
+          "https://github.com/surge-synthesizer/shortcircuit-xt",
+          "Shortcircuit XT.vst3",
           true },
 
-        { "Valhalla Free",
-          "Supermassive, Freq Echo, Space Modulator",
+        { "Neural Amp Modeler",
+          "Tier 1 · Neural guitar & amp modeler (guided official installer)",
+          "https://github.com/sdatkinson/NeuralAmpModelerPlugin/releases",
+          "NeuralAmpModeler*.vst3" },
+
+        { "Vital",
+          "Tier 2 · Spectral warping wavetable synth (guided official page)",
+          "https://vital.audio/",
+          "Vital.vst3" },
+
+        { "Decent Sampler",
+          "Tier 2 · Free orchestral, piano & textures sample player",
+          "https://www.decentsamples.com/product/decent-sampler-plugin/",
+          "DecentSampler*.vst3" },
+
+        { "Spitfire LABS",
+          "Tier 2 · Expressive strings, pianos & film textures",
+          "https://labs.spitfireaudio.com/",
+          "LABS*.vst3" },
+
+        { "Valhalla Supermassive",
+          "Tier 2 · Expansive ambient reverbs and space delays",
           "https://valhalladsp.com/shop/reverb/valhalla-supermassive/",
-          "ValhallaSupermassive*.vst3; ValhallaFreqEcho*.vst3; ValhallaSpaceModulator*.vst3" },
-
-        { "TAL Free",
-          "NoiseMaker, Reverb-4, Chorus-LX, Vocoder",
-          "https://tal-software.com/products/tal-noisemaker",
-          "TAL-NoiseMaker*.vst3; TAL-Reverb-4*.vst3; TAL-Chorus-LX*.vst3; TAL-Vocoder*.vst3" },
-
-        { "Geonkick",
-          "Percussion synth (kicks, snares, hats)",
-          "https://quamplex.com/geonkick/",
-          "Geonkick.vst3" },
-
-        { "MT Power Drum Kit 2",
-          "Acoustic drum VST3 with grooves",
-          "https://www.powerdrumkit.com/",
-          "MT*PowerDrumKit*.vst3" }
+          "ValhallaSupermassive*.vst3" }
     };
 
     return items;
