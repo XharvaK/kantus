@@ -1,57 +1,59 @@
 {
-  "id": "syn.mono_lead",
-  "name": "Mono Lead",
-  "category": "Synthesizer",
-  "subcategory": "Leads",
-  "trackType": "instrument",
-  "tags": [
-    "lead",
-    "mono",
-    "synth",
-    "solo"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "OB-Xf"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "warm_tines_ep"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "airwindows_purestdrive"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 180,
-        "Low-pass gain": -2,
-        "Mid freq 1": 800,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2000,
-        "Mid gain 2": 2,
-        "High-pass freq": 7000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusTapeDelay",
-      "preset": "Dotted-Eighth Guitar Edge",
-      "params": {
-        "mix": 22,
-        "feedback": 35,
-        "ducking": 30
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "delay",
-      "levelDb": -16
-    }
-  ]
+    "id":  "syn.mono_lead",
+    "name":  "Mono Lead",
+    "category":  "Synthesizer",
+    "subcategory":  "Leads",
+    "trackType":  "instrument",
+    "tags":  [
+                 "lead",
+                 "mono",
+                 "synth",
+                 "solo"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "OB-Xf"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "poly_saw_pad"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "airwindows_purestdrive"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  180,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  800,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  2000,
+                                       "Mid gain 2":  2,
+                                       "High-pass freq":  7000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusTapeDelay",
+                        "preset":  "Dotted-Eighth Guitar Edge",
+                        "params":  {
+                                       "mix":  22,
+                                       "feedback":  35,
+                                       "ducking":  30
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "delay",
+                      "levelDb":  -16
+                  }
+              ]
 }

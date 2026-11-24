@@ -314,6 +314,10 @@ public:
     void removeTempoPointForTest(int index);
     /** Sets the marquee range a marquee drag leaves behind on a track. */
     void setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat);
+    /** Sets a multi-track marquee range spanning [topTrackIdx, bottomTrackIdx]. */
+    void setMarqueeRangeMultiTrackForTest(int topTrackIdx, int bottomTrackIdx, double startBeat, double endBeat);
+    bool hasMarqueeSelectionForTest() const noexcept { return hasMarqueeRange; }
+    std::pair<double, double> getMarqueeRangeBeatsForTest() const noexcept { return { marqueeStartBeat, marqueeEndBeat }; }
     /** Display name of an arrange tool for menus and tooltips, such as "Glue Tool" for join. */
     static juce::String toolDisplayName(ArrangeTool tool);
 
@@ -580,6 +584,9 @@ private:
     bool canDeleteTrack(const te::Track& track) const;
     bool canClipMoveToTrack(const te::Clip& clip, const te::AudioTrack& dstTrack) const;
     juce::Rectangle<int> getTrackTitleRect(const DisplayRow& row) const;
+    void clearMarqueeRange() noexcept;
+    std::vector<te::AudioTrack*> getMarqueeTracks() const;
+    bool isTrackInMarquee(int audioTrackIdx, te::EditItemID trackId) const noexcept;
     juce::Array<te::Clip*> sliceMarqueeRangeClips(const juce::String& transactionName);
     // Inline track rename
     void beginInlineRename(te::Track& track, juce::Rectangle<int> titleRectInHeaderHost);
@@ -826,9 +833,12 @@ private:
     double lastPlayheadBeat = 0.0;
     std::uint32_t idleSyncCounter = 0;
 
-    // Marquee range selection state (tracked by EditItemID)
+    // Marquee range selection state (tracked by EditItemID + multi-track index span)
     bool hasMarqueeRange = false;
     te::EditItemID marqueeTrackId;
+    int marqueeAnchorTrackIdx = -1;
+    int marqueeTopTrackIdx = -1;
+    int marqueeBottomTrackIdx = -1;
     double marqueeStartBeat = 0.0;
     double marqueeEndBeat = 0.0;
 

@@ -1,57 +1,59 @@
 {
-  "id": "brass.tenor_saxophone",
-  "name": "Tenor Saxophone",
-  "category": "Brass and Winds",
-  "subcategory": "Saxophone",
-  "trackType": "instrument",
-  "tags": [
-    "sax",
-    "tenor",
-    "reed",
-    "solo"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Winds/TenorSax/TenorSax.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "airwindows_purestwarm"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 180,
-        "Low-pass gain": -2,
-        "Mid freq 1": 900,
-        "Mid gain 1": 1,
-        "Mid freq 2": 3500,
-        "Mid gain 2": 2,
-        "High-pass freq": 8000,
-        "High-pass gain": 0.5
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -20,
-        "ratio": 0.5,
-        "attack": 15
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -16
-    }
-  ]
+    "id":  "brass.tenor_saxophone",
+    "name":  "Tenor Saxophone",
+    "category":  "Brass and Winds",
+    "subcategory":  "Saxophone",
+    "trackType":  "instrument",
+    "tags":  [
+                 "sax",
+                 "tenor",
+                 "reed",
+                 "solo"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Winds/TenorSax/TenorSax.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "brass_section"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "airwindows_purestwarm"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  180,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  900,
+                                       "Mid gain 1":  1,
+                                       "Mid freq 2":  3500,
+                                       "Mid gain 2":  2,
+                                       "High-pass freq":  8000,
+                                       "High-pass gain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "compressor",
+                        "preset":  "Glue",
+                        "params":  {
+                                       "thresholdDb":  -20,
+                                       "ratio":  0.5,
+                                       "attack":  15
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -16
+                  }
+              ]
 }

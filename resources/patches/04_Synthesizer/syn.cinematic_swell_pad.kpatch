@@ -1,59 +1,61 @@
 {
-  "id": "syn.cinematic_swell_pad",
-  "name": "Cinematic Swell Pad",
-  "category": "Synthesizer",
-  "subcategory": "Pads",
-  "trackType": "instrument",
-  "tags": [
-    "pad",
-    "cinematic",
-    "swell",
-    "huge"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "Surge XT"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 100,
-        "Low-pass gain": -1,
-        "Mid freq 1": 700,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2500,
-        "Mid gain 2": 1,
-        "High-pass freq": 9000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Long Cathedral",
-      "params": {
-        "wetPct": 50,
-        "dryPct": 80,
-        "decaySec": 10,
-        "preDelayMs": 60
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -14
-    },
-    {
-      "busRole": "delay",
-      "levelDb": -18
-    }
-  ]
+    "id":  "syn.cinematic_swell_pad",
+    "name":  "Cinematic Swell Pad",
+    "category":  "Synthesizer",
+    "subcategory":  "Pads",
+    "trackType":  "instrument",
+    "tags":  [
+                 "pad",
+                 "cinematic",
+                 "swell",
+                 "huge"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "Surge XT"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "poly_saw_pad"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  100,
+                                       "Low-pass gain":  -1,
+                                       "Mid freq 1":  700,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  2500,
+                                       "Mid gain 2":  1,
+                                       "High-pass freq":  9000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Long Cathedral",
+                        "params":  {
+                                       "wetPct":  50,
+                                       "dryPct":  80,
+                                       "decaySec":  10,
+                                       "preDelayMs":  60
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -14
+                  },
+                  {
+                      "busRole":  "delay",
+                      "levelDb":  -18
+                  }
+              ]
 }

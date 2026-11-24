@@ -1,54 +1,56 @@
 {
-  "id": "gtr.intimate_nylon_guitar",
-  "name": "Intimate Nylon Guitar",
-  "category": "Guitars",
-  "subcategory": "Nylon",
-  "trackType": "instrument",
-  "tags": [
-    "guitar",
-    "nylon",
-    "classical",
-    "intimate"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Guitars/NylonGuitar/NylonGuitar.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "acoustic_keys"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 120,
-        "Low-pass gain": -2,
-        "Mid freq 1": 400,
-        "Mid gain 1": -1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 7000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Intimate Wood Chamber",
-      "params": {
-        "wetPct": 16,
-        "dryPct": 100,
-        "highCutHz": 7000
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -20
-    }
-  ]
+    "id":  "gtr.intimate_nylon_guitar",
+    "name":  "Intimate Nylon Guitar",
+    "category":  "Guitars",
+    "subcategory":  "Nylon",
+    "trackType":  "instrument",
+    "tags":  [
+                 "guitar",
+                 "nylon",
+                 "classical",
+                 "intimate"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Guitars/NylonGuitar/NylonGuitar.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "plucked_nylon"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  120,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  400,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  0.5,
+                                       "High-pass freq":  7000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Intimate Wood Chamber",
+                        "params":  {
+                                       "wetPct":  16,
+                                       "dryPct":  100,
+                                       "highCutHz":  7000
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -20
+                  }
+              ]
 }

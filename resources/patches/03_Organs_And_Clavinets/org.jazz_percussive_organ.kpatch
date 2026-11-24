@@ -1,60 +1,62 @@
 {
-  "id": "org.jazz_percussive_organ",
-  "name": "Jazz Percussive Organ",
-  "category": "Organs and Clavinets",
-  "subcategory": "Jazz",
-  "trackType": "instrument",
-  "tags": [
-    "organ",
-    "jazz",
-    "percussive",
-    "combo"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 200,
-        "Low-pass gain": -2,
-        "Mid freq 1": 1200,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2000,
-        "Mid gain 2": 1,
-        "High-pass freq": 6000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -20,
-        "ratio": 0.5
-      }
-    },
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Subtle Stereo Widener",
-      "params": {
-        "mix": 15
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -18
-    }
-  ]
+    "id":  "org.jazz_percussive_organ",
+    "name":  "Jazz Percussive Organ",
+    "category":  "Organs and Clavinets",
+    "subcategory":  "Jazz",
+    "trackType":  "instrument",
+    "tags":  [
+                 "organ",
+                 "jazz",
+                 "percussive",
+                 "combo"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "drawbar_organ"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  200,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  1200,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  2000,
+                                       "Mid gain 2":  1,
+                                       "High-pass freq":  6000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "compressor",
+                        "preset":  "Glue",
+                        "params":  {
+                                       "thresholdDb":  -20,
+                                       "ratio":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Subtle Stereo Widener",
+                        "params":  {
+                                       "mix":  15
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -18
+                  }
+              ]
 }

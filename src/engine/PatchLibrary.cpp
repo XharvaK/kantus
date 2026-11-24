@@ -22,12 +22,21 @@ struct StarterPresetEntry {
     int index;
 };
 
-constexpr std::array<StarterPresetEntry, 5> starterPresetTable { {
+constexpr std::array<StarterPresetEntry, 14> starterPresetTable { {
     { "warm_tines_ep", "Warm Electric Piano", 0 },
     { "acoustic_keys", "Acoustic Keys", 1 },
     { "analog_pad", "Analog Synth Pad", 2 },
     { "studio_drums", "Studio Drum Kit", 3 },
     { "studio_bass", "Studio Electric Bass", 4 },
+    { "wurli_reed_ep", "Wurlitzer Reed EP", 5 },
+    { "drawbar_organ", "Drawbar Tonewheel Organ", 6 },
+    { "funky_clav", "Funky Clavinet", 7 },
+    { "poly_saw_pad", "Warm Poly Saw Pad", 8 },
+    { "juno_brass", "Juno Chorus Brass", 9 },
+    { "sub_synth_bass", "Sub Synth Bass", 10 },
+    { "plucked_nylon", "Plucked Nylon Guitar", 11 },
+    { "ensemble_strings", "Warm Ensemble Strings", 12 },
+    { "brass_section", "Acoustic Brass Section", 13 },
 } };
 
 int starterPresetIndex (const juce::String& presetId)

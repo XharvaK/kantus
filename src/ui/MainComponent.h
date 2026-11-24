@@ -3,6 +3,7 @@
 #include "dsp/SoundFontLoader.h"
 #include "engine/AudioSession.h"
 #include "engine/LibraryManifest.h"
+#include "engine/PatchLibrary.h"
 #include "engine/SessionSafety.h"
 #include "ui/AppearanceSettings.h"
 #include "ui/CommandRegistry.h"
@@ -31,12 +32,14 @@ namespace kantus {
 
 class FreezeController;
 class AgentBridgeClient;
+class AudioTrackEditorView;
 class MusicalTypingWindow;
 class ComposerComponent;
 class BounceDialog;
 class CommandPaletteOverlay;
 class LoopbackServer;
 class RegionInspectorComponent;
+class SessionPlayerEditorView;
 class NoticeBanner;
 class DockSplitter;
 struct ExportSettings;
@@ -265,6 +268,10 @@ public:
     }
     bool isMixerVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::mixer; }
     bool isPianoRollVisible() const noexcept { return showBottomPane && activeBottomTab == BottomTab::editor; }
+    bool isDockedPlayerVisibleForTest() const noexcept { return showBottomPane && activeBottomTab == BottomTab::sessionPlayer && dockedPlayerView != nullptr; }
+    bool isDockedAudioVisibleForTest() const noexcept { return showBottomPane && activeBottomTab == BottomTab::audioTrack && dockedAudioView != nullptr; }
+    juce::Rectangle<int> getBottomPaneBoundsForTest() const noexcept { return bottomPaneBounds; }
+    juce::Rectangle<int> getMixerDockBoundsForTest() const noexcept { return mixerView != nullptr ? mixerView->getBounds() : juce::Rectangle<int>(); }
     bool isAutomationVisible() const noexcept {
         return arrangeView != nullptr && arrangeView->isAutomationVisible();
     }
@@ -300,7 +307,7 @@ public:
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
 
 private:
-    enum class BottomTab { mixer, editor };
+    enum class BottomTab { mixer, editor, sessionPlayer, audioTrack };
     enum class LcdEditTarget { none, tempo, signature, position };
     enum class LcdDragTarget { none, tempo, position };
 
@@ -311,11 +318,20 @@ private:
         juce::String manifestId;
         juce::String filePath;
         juce::String pluginId;
+        juce::String kpatchId;
+        juce::String engineBadge;
         int vocalChainIndex = -1;
         int starterPreset = -1;
         bool isInstrument = false;
+        bool isKpatch = false;
         bool missing = false;
         LibraryItemKind kind = LibraryItemKind::patch;
+    };
+
+    struct LibraryCategoryEntry {
+        juce::String name;
+        int count = 0;
+        std::uint32_t dotToken = 0;
     };
 
     void setupControls();
@@ -435,8 +451,12 @@ private:
     LoopbackServer* loopbackServer = nullptr;
     int selectedPatchIndex = 0;
     int hoveredLibraryRow = -1;
+    int hoveredCategoryRow = -1;
     int libraryScrollOffset = 0;
+    int libraryCategoryScrollOffset = 0;
     int libraryVisibleSlotCount = 0;
+    int libraryCategoryVisibleSlotCount = 0;
+    juce::String activePatchId;
     bool librarySf2BrowserActive = false;
     juce::File librarySf2File;
     juce::String librarySf2BankTitle;
@@ -447,6 +467,7 @@ private:
     std::vector<int> librarySf2VisibleIndices;
     std::vector<juce::Rectangle<int>> librarySf2RowBounds;
     juce::Rectangle<int> librarySf2BackBarBounds;
+    juce::Rectangle<int> libraryCategoryListBounds;
     juce::Rectangle<int> libraryListBounds;
 
     // Cached layout rectangles
@@ -458,9 +479,12 @@ private:
     std::vector<ControlBarModel::LcdField> lcdFields;
     juce::Rectangle<int> libraryBounds;
     juce::Rectangle<int> librarySearchBounds;
+    std::vector<juce::Rectangle<int>> libraryCategoryRowBounds;
     std::vector<juce::Rectangle<int>> libraryRowBounds;
+    std::vector<LibraryCategoryEntry> libraryCategories;
     std::vector<LibraryRow> libraryRows;
     std::vector<int> visibleLibraryPatches;
+    PatchLibrary patchLibrary;
     LibraryManifest libraryManifest;
     juce::File contentRoot;
     juce::Rectangle<int> inspectorBounds;
@@ -516,9 +540,14 @@ private:
     juce::TextButton clearSearchBtn { "Clear" };
     LibraryListKeyTarget libraryKeyTarget;
 
-    // Bottom pane header tab buttons
+    // Bottom pane header tab buttons & embedded editors
     juce::TextButton bottomMixerTabBtn { "Mixer" };
     juce::TextButton bottomEditorTabBtn { "Piano Roll" };
+    juce::TextButton bottomPlayerTabBtn { "Session Player" };
+    juce::TextButton bottomAudioTabBtn { "Audio Track" };
+    juce::Viewport dockedPlayerViewport;
+    std::unique_ptr<SessionPlayerEditorView> dockedPlayerView;
+    std::unique_ptr<AudioTrackEditorView> dockedAudioView;
 
     // Real Wave 1 views
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;

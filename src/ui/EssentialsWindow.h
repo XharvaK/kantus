@@ -25,12 +25,29 @@ struct EssentialsItem {
     bool installerDownloads = false;
 };
 
+/** One downloadable SFZ/SF2/IR sound content pack handled by scripts/fetch-content.ps1. */
+struct SoundContentPack {
+    juce::String name;
+    juce::String role;
+    juce::String markerRelPath;
+    juce::String url;
+};
+
 /** Default Windows VST3 root: %CommonProgramFiles%\VST3, normally
     C:\Program Files\Common Files\VST3. */
 juce::File defaultVst3Root();
 
+/** User-writable Windows VST3 root: %LOCALAPPDATA%\Kantus\Plugins\VST3 (zero UAC). */
+juce::File userVst3Root();
+
+/** Default sampled sound content root: %USERPROFILE%\Documents\Kantus\Content. */
+juce::File defaultSoundContentRoot();
+
 /** The eleven Essentials entries, in plan order. Static storage; the reference stays valid. */
 const std::vector<EssentialsItem>& essentialsItems();
+
+/** Curated CC0/permissive sound content and impulse packs. */
+const std::vector<SoundContentPack>& soundContentPacks();
 
 /** Case insensitive glob match supporting '*' and '?'. Exposed for the self tests. */
 bool essentialsWildcardMatch(const juce::String& pattern, const juce::String& name);
@@ -42,6 +59,9 @@ bool isEssentialsItemInstalled(const EssentialsItem& item,
 /** scripts/install-essentials.ps1, found next to the executable or above the working directory.
     Returns an invalid file when it is not there. */
 juce::File findInstallEssentialsScript();
+
+/** scripts/fetch-content.ps1, found next to the executable or above the working directory. */
+juce::File findFetchContentScript();
 
 /**
     Scrollable Kantus Essentials page: one row per item with its role and an INSTALLED or GET
@@ -61,6 +81,8 @@ public:
         bool openScript = true;
         /** Optional appearance to borrow. When null the window owns a dark default look. */
         NormaLookAndFeel* lookAndFeel = nullptr;
+        /** Optional callback invoked on message thread when a background install finishes cleanly. */
+        std::function<void()> onInstallCompleted;
     };
 
     explicit EssentialsWindow(const Options& options = {});
@@ -100,11 +122,15 @@ public:
 
 private:
     struct Row;
+    struct PackRow;
+    enum class ActiveTab { plugins = 0, soundPacks = 1 };
 
+    void setActiveTab(ActiveTab tab);
     void timerCallback() override;
     void openItemUrl(const juce::String& url);
     juce::String installConfirmationMessage() const;
     void startInstallScript(const juce::File& script);
+    void startFetchContentScript(const juce::File& script);
     using StatusToken = std::uint32_t norma::kantus::ThemeColors::*;
 
     void setStatus(const juce::String& text, StatusToken token);
@@ -115,19 +141,25 @@ private:
     juce::File vst3Root;
     bool openLinks = true;
     bool openScript = true;
+    std::function<void()> onInstallCompleted;
     NormaLookAndFeel ownedLookAndFeel;
     NormaLookAndFeel* laf = nullptr;
+    ActiveTab activeTab = ActiveTab::plugins;
 
     juce::Label titleLabel;
     juce::Label subtitleLabel;
     juce::Label statusLabel;
+    juce::TextButton pluginsTabBtn { "Plugins (VST3)" };
+    juce::TextButton soundPacksTabBtn { "Sound Packs & IRs" };
     juce::TextButton installButton { "Run install script" };
     juce::Viewport viewport;
     juce::Component listContent;
     std::vector<std::unique_ptr<Row>> rows;
+    std::vector<std::unique_ptr<PackRow>> packRows;
     std::unique_ptr<juce::ChildProcess> scriptProcess;
     StatusToken statusToken = &norma::kantus::ThemeColors::text_tertiary;
     int installedCount = 0;
+    int installedPacksCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EssentialsWindow)
 };

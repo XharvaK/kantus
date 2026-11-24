@@ -16,6 +16,9 @@ namespace te = tracktion;
 class ChannelEqPlugin;
 class ChannelDynamicsPlugin;
 class UtilityTunerPlugin;
+class StudioReverbPlugin;
+class TapeDelayPlugin;
+class StudioModulationPlugin;
 
 /** Tempo sync controls for Tracktion's stock Delay: a division picker that follows the edit tempo. */
 class DelaySyncBar final : public juce::Component,
@@ -297,6 +300,120 @@ private:
     juce::Slider widthSlider;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UtilityTunerEditorView)
+};
+
+/** Shared reusable rotary knob slot with title, rotary slider, and tabular readout. */
+struct StudioKnobControl {
+    juce::String paramId;
+    juce::String shortLabel;
+    juce::Label title;
+    juce::Slider slider;
+    juce::Label readout;
+    te::AutomatableParameter::Ptr parameter;
+    juce::Rectangle<int> cellBounds;
+};
+
+/** Dedicated Norma editor for Kantus Studio Reverb. */
+class StudioReverbEditorView final : public juce::Component,
+                                     private juce::Timer {
+public:
+    StudioReverbEditorView(StudioReverbPlugin& plugin, NormaLookAndFeel& laf);
+    ~StudioReverbEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<StudioReverbPlugin> reverbPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    juce::Rectangle<int> headerBounds;
+    juce::Rectangle<int> modeRowBounds;
+    juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    juce::TextButton bypassButton { "Active" };
+    juce::ComboBox presetBox;
+    std::array<juce::TextButton, 6> modeButtons;
+    std::array<StudioKnobControl, 10> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioReverbEditorView)
+};
+
+/** Dedicated Norma editor for Kantus Tape Delay. */
+class TapeDelayEditorView final : public juce::Component,
+                                  private juce::Timer {
+public:
+    TapeDelayEditorView(TapeDelayPlugin& plugin, NormaLookAndFeel& laf);
+    ~TapeDelayEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<TapeDelayPlugin> delayPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+
+    juce::Rectangle<int> headerBounds;
+    juce::Rectangle<int> syncRowBounds;
+    juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    juce::TextButton bypassButton { "Active" };
+    juce::ComboBox presetBox;
+    juce::ComboBox syncDivisionBox;
+    juce::TextButton pingPongButton { "Ping-Pong" };
+    std::array<StudioKnobControl, 8> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TapeDelayEditorView)
+};
+
+/** Dedicated Norma editor for Kantus Studio Modulation. */
+class StudioModulationEditorView final : public juce::Component,
+                                         private juce::Timer {
+public:
+    StudioModulationEditorView(StudioModulationPlugin& plugin, NormaLookAndFeel& laf);
+    ~StudioModulationEditorView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<StudioModulationPlugin> modPlugin;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+    float visualPhase = 0.0f;
+
+    juce::Rectangle<int> headerBounds;
+    juce::Rectangle<int> modeRowBounds;
+    juce::Rectangle<int> displayBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    juce::TextButton bypassButton { "Active" };
+    juce::ComboBox presetBox;
+    std::array<juce::TextButton, 4> modeButtons;
+    juce::ToggleButton syncButton { "Sync" };
+    juce::ComboBox syncDivisionBox;
+    std::array<StudioKnobControl, 6> knobs;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioModulationEditorView)
 };
 
 /**

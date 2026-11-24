@@ -204,6 +204,16 @@ void MixerViewComponent::setDockedTabBar(bool docked, std::function<void()> onSw
     repaint();
 }
 
+void MixerViewComponent::setEmbeddedLeftInset(int leftInsetPx)
+{
+    const int clamped = std::max(0, leftInsetPx);
+    if (embeddedLeftInset == clamped)
+        return;
+    embeddedLeftInset = clamped;
+    resized();
+    repaint();
+}
+
 void MixerViewComponent::setPopOutCallback(std::function<void()> callback)
 {
     popOutCallback = std::move(callback);
@@ -559,9 +569,14 @@ void MixerViewComponent::resized()
 
     auto area = getLocalBounds();
 
-    // Single unified 32px Header bar
-    headerBounds = area.removeFromTop(rowH);
+    // Single unified 34px Header bar when embedded in Bottom Dock (or 32px popped out)
+    headerBounds = area.removeFromTop(embeddedLeftInset > 0
+                                          ? px(norma::core::space::s32 + norma::core::space::s2)
+                                          : rowH);
     auto bar = headerBounds.reduced(gap12, gap4);
+
+    if (embeddedLeftInset > 0)
+        bar.removeFromLeft(std::min(embeddedLeftInset, std::max(0, bar.getWidth() - gap12)));
 
     dockTabDividerBounds = {};
     if (dockedTabBarVisible) {
@@ -617,8 +632,9 @@ void MixerViewComponent::resized()
 void MixerViewComponent::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
+    const auto& d = laf.daw();
 
-    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+    g.fillAll(NormaLookAndFeel::colour(embeddedLeftInset > 0 ? d.pane_dock : t.surface_chrome));
 
     // Optional vertical divider between dock tabs and filter controls
     if (!dockTabDividerBounds.isEmpty()) {

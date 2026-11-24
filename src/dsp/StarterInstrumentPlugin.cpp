@@ -536,7 +536,16 @@ juce::StringArray StarterInstrumentPlugin::getPresetNames()
         "Acoustic Keys",
         "Analog Synth Pad",
         "Studio Drum Kit",
-        "Studio Electric Bass"
+        "Studio Electric Bass",
+        "Wurlitzer Reed EP",
+        "Drawbar Tonewheel Organ",
+        "Funky Clavinet",
+        "Warm Poly Saw Pad",
+        "Juno Chorus Brass",
+        "Sub Synth Bass",
+        "Plucked Nylon Guitar",
+        "Warm Ensemble Strings",
+        "Acoustic Brass Section"
     };
 }
 
@@ -1744,6 +1753,17 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
         return;
     }
 
+    if (mode == VoiceMode::subSynthBass) {
+        const float glideCoeff = decayCoeffToFloor(0.014, currentSampleRate);
+        for (auto& existing : voices) {
+            if (existing.active && existing.mode == VoiceMode::subSynthBass) {
+                existing.sustainedByPedal = false;
+                existing.envStage = EnvStage::release;
+                existing.releaseCoeff = glideCoeff;
+            }
+        }
+    }
+
     // In Studio Drum Kit, Closed Hat chokes any ringing Open Hat cleanly
     if (mode == VoiceMode::drumKit) {
         const int drumType = mapMidiNoteToDrumType(clampedNote);
@@ -1871,6 +1891,77 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
                     v.panRight = computePanRight(-0.22f);
                     break;
             }
+            break;
+        }
+        case VoiceMode::wurliReed: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.0025 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(1.65, currentSampleRate);
+            v.sustainLevel = 0.08f;
+            v.releaseCoeff = expDecayCoeff(0.22, currentSampleRate);
+            break;
+        }
+        case VoiceMode::drawbarOrgan: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.004 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.04, currentSampleRate);
+            v.sustainLevel = 0.92f;
+            v.releaseCoeff = expDecayCoeff(0.06, currentSampleRate);
+            break;
+        }
+        case VoiceMode::funkyClav: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.0015 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.75, currentSampleRate);
+            v.sustainLevel = 0.05f;
+            v.releaseCoeff = expDecayCoeff(0.10, currentSampleRate);
+            break;
+        }
+        case VoiceMode::polySawPad: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.28 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.85, currentSampleRate);
+            v.sustainLevel = 0.82f;
+            v.releaseCoeff = expDecayCoeff(0.95, currentSampleRate);
+            v.phase2 = 0.27;
+            v.phase3 = 0.63;
+            break;
+        }
+        case VoiceMode::junoBrass: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.025 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.45, currentSampleRate);
+            v.sustainLevel = 0.62f;
+            v.releaseCoeff = expDecayCoeff(0.26, currentSampleRate);
+            v.phase2 = 0.41;
+            break;
+        }
+        case VoiceMode::subSynthBass: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.002 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.55, currentSampleRate);
+            v.sustainLevel = 0.65f;
+            v.releaseCoeff = decayCoeffToFloor(0.090, currentSampleRate);
+            v.panLeft = computePanLeft(0.0f);
+            v.panRight = computePanRight(0.0f);
+            break;
+        }
+        case VoiceMode::pluckedNylon: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.002 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(1.35, currentSampleRate);
+            v.sustainLevel = 0.02f;
+            v.releaseCoeff = expDecayCoeff(0.18, currentSampleRate);
+            break;
+        }
+        case VoiceMode::ensembleStrings: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.18 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.90, currentSampleRate);
+            v.sustainLevel = 0.85f;
+            v.releaseCoeff = expDecayCoeff(0.65, currentSampleRate);
+            v.phase2 = 0.19;
+            v.phase3 = 0.57;
+            break;
+        }
+        case VoiceMode::brassSection: {
+            v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.042 * currentSampleRate));
+            v.decayCoeff = expDecayCoeff(0.50, currentSampleRate);
+            v.sustainLevel = 0.72f;
+            v.releaseCoeff = expDecayCoeff(0.22, currentSampleRate);
+            v.phase2 = 0.37;
             break;
         }
         case VoiceMode::sfzSample:
@@ -2513,6 +2604,253 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float amp = v.envLevel * (0.45f + 0.55f * v.velocity) * 0.60f;
             sampleL = lp * amp * v.panLeft * 1.41421356f;
             sampleR = lp * amp * v.panRight * 1.41421356f;
+            break;
+        }
+
+        case VoiceMode::wurliReed: {
+            const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * modWheelAmount * 0.008f);
+            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double inc = freq * invSr;
+            v.phase1 += inc;
+            if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc * 3.0;
+            if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+            v.phase3 += inc * 5.0;
+            if (v.phase3 >= 1.0) v.phase3 -= std::floor(v.phase3);
+
+            const float reedEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 7.0));
+            const float barkEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 16.0));
+            const float velDrive = v.velocity * v.velocity;
+            const float modSignal = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * (0.28f + 0.85f * velDrive) * reedEnv
+                                    + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * (0.14f + 0.45f * velDrive) * barkEnv;
+            const float reedRaw = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(modSignal)));
+            const float driven = std::tanh(reedRaw * (1.15f + 0.95f * velDrive));
+            const float tremolo = 1.0f - (0.30f * (0.25f + 0.75f * modWheelAmount) * (0.5f - 0.5f * tremoloLfo));
+            const float amp = v.envLevel * (0.22f + 0.78f * v.velocity) * 0.40f * tremolo;
+
+            sampleL = driven * amp * v.panLeft;
+            sampleR = driven * amp * v.panRight;
+            break;
+        }
+
+        case VoiceMode::drawbarOrgan: {
+            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio);
+            const double inc = freq * invSr;
+            v.phase1 += inc * 0.5;   // 16'
+            if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc;         // 8'
+            if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+            v.phase3 += inc * 1.5;   // 5 1/3'
+            if (v.phase3 >= 1.0) v.phase3 -= std::floor(v.phase3);
+            v.phase4 += inc * 2.0;   // 4'
+            if (v.phase4 >= 1.0) v.phase4 -= std::floor(v.phase4);
+            v.phase5 += inc * 3.0;   // 2 2/3'
+            if (v.phase5 >= 1.0) v.phase5 -= std::floor(v.phase5);
+            v.phase6 += inc * 4.0;   // 2'
+            if (v.phase6 >= 1.0) v.phase6 -= std::floor(v.phase6);
+
+            const float percEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 18.0));
+            const float keyClick = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 240.0)) * 0.14f;
+            const float tone = static_cast<float>(std::sin(v.phase1 * kTwoPi)) * 0.24f
+                               + static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.34f
+                               + static_cast<float>(std::sin(v.phase3 * kTwoPi)) * 0.14f
+                               + static_cast<float>(std::sin(v.phase4 * kTwoPi)) * (0.20f + 0.25f * percEnv)
+                               + static_cast<float>(std::sin(v.phase5 * kTwoPi)) * 0.08f
+                               + static_cast<float>(std::sin(v.phase6 * kTwoPi)) * 0.10f;
+            const float rotaryAmt = 0.10f + 0.18f * modWheelAmount;
+            const float panModL = 1.0f + rotaryAmt * tremoloLfo;
+            const float panModR = 1.0f - rotaryAmt * tremoloLfo;
+            const float amp = v.envLevel * (0.35f + 0.65f * v.velocity) * 0.34f;
+
+            sampleL = (tone + keyClick) * amp * panModL;
+            sampleR = (tone + keyClick) * amp * panModR;
+            break;
+        }
+
+        case VoiceMode::funkyClav: {
+            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio);
+            const double inc = freq * invSr;
+            v.phase1 += inc;
+            if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc;
+            if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+
+            const double pwmWidth = 0.22;
+            const float pulse = ((v.phase1 < pwmWidth) ? 1.0f : -1.0f)
+                                - polyBlep(v.phase1, inc)
+                                + polyBlep(std::fmod(v.phase1 + (1.0 - pwmWidth), 1.0), inc);
+            const float saw = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc);
+            const float raw = pulse * 0.65f + saw * 0.35f;
+
+            const float clavEnv = static_cast<float>(std::exp(-v.elapsedSeconds * 7.5));
+            const float cutoffHz = 520.0f + (1800.0f + 4200.0f * v.velocity * v.velocity) * clavEnv;
+            float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+            v.filterL.process(raw, cutoffHz, 1.8f, srF, lp, bp, hp);
+
+            const float tone = lp * 0.65f + bp * 0.45f;
+            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.42f;
+            sampleL = tone * amp * v.panLeft;
+            sampleR = tone * amp * v.panRight;
+            break;
+        }
+
+        case VoiceMode::polySawPad: {
+            const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * (0.002f + modWheelAmount * 0.010f));
+            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double inc1 = (baseFreq * 1.0052) * invSr;
+            const double inc2 = (baseFreq * 0.9948) * invSr;
+            const double inc3 = (baseFreq * 1.0014) * invSr;
+            v.phase1 += inc1; if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc2; if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+            v.phase3 += inc3; if (v.phase3 >= 1.0) v.phase3 -= std::floor(v.phase3);
+
+            const float s1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
+            const float s2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
+            const float s3 = static_cast<float>(2.0 * v.phase3 - 1.0) - polyBlep(v.phase3, inc3);
+            const float leftIn = s1 * 0.50f + s3 * 0.35f + s2 * 0.15f;
+            const float rightIn = s2 * 0.50f + s3 * 0.35f + s1 * 0.15f;
+
+            const float cutoffHz = 520.0f + 2400.0f * v.envLevel * (0.4f + 0.6f * v.velocity) + 2800.0f * modWheelAmount;
+            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+            v.filterL.process(leftIn, cutoffHz, 1.05f, srF, lpL, bpL, hpL);
+            v.filterR.process(rightIn, cutoffHz, 1.05f, srF, lpR, bpR, hpR);
+
+            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.32f;
+            sampleL = lpL * amp;
+            sampleR = lpR * amp;
+            break;
+        }
+
+        case VoiceMode::junoBrass: {
+            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio);
+            const double inc1 = (baseFreq * 1.0032) * invSr;
+            const double inc2 = (baseFreq * 0.9968) * invSr;
+            const double incSub = (baseFreq * 0.5) * invSr;
+            v.phase1 += inc1; if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc2; if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+            v.phase3 += incSub; if (v.phase3 >= 1.0) v.phase3 -= std::floor(v.phase3);
+
+            const float s1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
+            const float s2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
+            const float subSq = ((v.phase3 < 0.5) ? 1.0f : -1.0f) - polyBlep(v.phase3, incSub) + polyBlep(std::fmod(v.phase3 + 0.5, 1.0), incSub);
+            const float rawL = s1 * 0.55f + s2 * 0.25f + subSq * 0.25f;
+            const float rawR = s2 * 0.55f + s1 * 0.25f + subSq * 0.25f;
+
+            const float envOpen = static_cast<float>(1.0 - std::exp(-v.elapsedSeconds * 28.0))
+                                  * static_cast<float>(std::exp(-v.elapsedSeconds * 1.4));
+            const float cutoffHz = 480.0f + (1600.0f + 3600.0f * v.velocity) * envOpen + 1800.0f * modWheelAmount;
+            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+            v.filterL.process(rawL, cutoffHz, 1.45f, srF, lpL, bpL, hpL);
+            v.filterR.process(rawR, cutoffHz, 1.45f, srF, lpR, bpR, hpR);
+
+            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.36f;
+            sampleL = lpL * amp;
+            sampleR = lpR * amp;
+            break;
+        }
+
+        case VoiceMode::subSynthBass: {
+            const double inc = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * invSr;
+            v.phase1 += inc;
+            if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc * 0.5;
+            if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+
+            const float subSine = static_cast<float>(std::sin(v.phase1 * kTwoPi));
+            const float lowSub = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.30f;
+            const float saw = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc);
+            const float raw = subSine * 0.55f + lowSub + saw * 0.45f;
+
+            const float filterSnap = static_cast<float>(std::exp(-v.elapsedSeconds * 9.5));
+            const float cutoffHz = 180.0f + (320.0f + 2100.0f * v.velocity * v.velocity) * filterSnap + 1600.0f * modWheelAmount;
+            float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+            v.filterL.process(raw, cutoffHz, 1.35f, srF, lp, bp, hp);
+
+            const float amp = v.envLevel * (0.45f + 0.55f * v.velocity) * 0.56f;
+            sampleL = lp * amp * v.panLeft * 1.41421356f;
+            sampleR = lp * amp * v.panRight * 1.41421356f;
+            break;
+        }
+
+        case VoiceMode::pluckedNylon: {
+            const double inc = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * invSr;
+            v.phase1 += inc;
+            if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+
+            const double p = v.phase1 * kTwoPi;
+            const float highTrim = static_cast<float>(std::exp(-v.elapsedSeconds * 5.2));
+            const float stringWave = static_cast<float>(
+                std::sin(p) * 0.62
+                + std::sin(2.0 * p) * 0.28
+                + std::sin(3.0 * p) * (0.14 * highTrim)
+                + std::sin(4.0 * p) * (0.06 * highTrim));
+            const float fingerThump = v.nextNoise() * static_cast<float>(std::exp(-v.elapsedSeconds * 190.0)) * (0.08f + 0.18f * v.velocity);
+            const float raw = stringWave + fingerThump;
+
+            const float cutoffHz = 420.0f + (1100.0f + 3400.0f * v.velocity) * highTrim;
+            float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+            v.filterL.process(raw, cutoffHz, 0.80f, srF, lp, bp, hp);
+
+            const float amp = v.envLevel * (0.24f + 0.76f * v.velocity) * 0.44f;
+            sampleL = lp * amp * v.panLeft;
+            sampleR = lp * amp * v.panRight;
+            break;
+        }
+
+        case VoiceMode::ensembleStrings: {
+            const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * (0.004f + modWheelAmount * 0.010f));
+            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double inc1 = (baseFreq * 1.0062) * invSr;
+            const double inc2 = (baseFreq * 0.9938) * invSr;
+            const double inc3 = baseFreq * invSr;
+            v.phase1 += inc1; if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc2; if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+            v.phase3 += inc3; if (v.phase3 >= 1.0) v.phase3 -= std::floor(v.phase3);
+
+            const float s1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
+            const float s2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
+            const float s3 = static_cast<float>(2.0 * v.phase3 - 1.0) - polyBlep(v.phase3, inc3);
+            const float bowL = s1 * 0.48f + s3 * 0.34f + s2 * 0.18f;
+            const float bowR = s2 * 0.48f + s3 * 0.34f + s1 * 0.18f;
+
+            const float cutoffHz = 900.0f + 2200.0f * v.envLevel * (0.35f + 0.65f * v.velocity) + 1800.0f * modWheelAmount;
+            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+            v.filterL.process(bowL, cutoffHz, 0.85f, srF, lpL, bpL, hpL);
+            v.filterR.process(bowR, cutoffHz, 0.85f, srF, lpR, bpR, hpR);
+
+            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.30f;
+            sampleL = lpL * amp;
+            sampleR = lpR * amp;
+            break;
+        }
+
+        case VoiceMode::brassSection: {
+            const float scoop = static_cast<float>(1.0 - 0.025 * std::exp(-v.elapsedSeconds * 35.0));
+            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio * scoop);
+            const double inc1 = (baseFreq * 1.0035) * invSr;
+            const double inc2 = (baseFreq * 0.9965) * invSr;
+            v.phase1 += inc1; if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
+            v.phase2 += inc2; if (v.phase2 >= 1.0) v.phase2 -= std::floor(v.phase2);
+
+            const float s1 = static_cast<float>(2.0 * v.phase1 - 1.0) - polyBlep(v.phase1, inc1);
+            const float s2 = static_cast<float>(2.0 * v.phase2 - 1.0) - polyBlep(v.phase2, inc2);
+            const float p1 = ((v.phase1 < 0.35) ? 1.0f : -1.0f) - polyBlep(v.phase1, inc1);
+            const float brassL = s1 * 0.50f + s2 * 0.30f + p1 * 0.20f;
+            const float brassR = s2 * 0.50f + s1 * 0.30f + p1 * 0.20f;
+
+            const float bloom = static_cast<float>(1.0 - std::exp(-v.elapsedSeconds * 16.0));
+            const float cutoffHz = 450.0f + (1400.0f + 3400.0f * v.velocity * v.velocity) * bloom;
+            float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
+            float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
+            v.filterL.process(brassL, cutoffHz, 1.30f, srF, lpL, bpL, hpL);
+            v.filterR.process(brassR, cutoffHz, 1.30f, srF, lpR, bpR, hpR);
+
+            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.34f;
+            sampleL = lpL * amp * v.panLeft * 1.41421356f;
+            sampleR = lpR * amp * v.panRight * 1.41421356f;
             break;
         }
 

@@ -24,7 +24,7 @@ namespace te = tracktion;
 class StarterInstrumentPlugin final : public te::Plugin {
 public:
     static constexpr int kMaxVoices = 64;
-    static constexpr int kNumBuiltInPresets = 5;
+    static constexpr int kNumBuiltInPresets = 14;
 
     static const char* xmlTypeName;
     static const char* getPluginName() noexcept { return "Starter Instrument"; }
@@ -123,7 +123,16 @@ private:
         analogPad = 2,
         drumKit = 3,
         electricBass = 4,   // built-in preset 4; the value matches the preset index
-        sfzSample = 5       // runtime only, never saved
+        wurliReed = 5,
+        drawbarOrgan = 6,
+        funkyClav = 7,
+        polySawPad = 8,
+        junoBrass = 9,
+        subSynthBass = 10,
+        pluckedNylon = 11,
+        ensembleStrings = 12,
+        brassSection = 13,
+        sfzSample = 14      // runtime only, never saved
     };
 
     /** A `locc`/`hicc` region gate: the region plays only while CC `cc` is in [lo, hi]. */

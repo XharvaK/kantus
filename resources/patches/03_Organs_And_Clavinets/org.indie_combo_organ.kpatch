@@ -1,57 +1,59 @@
 {
-  "id": "org.indie_combo_organ",
-  "name": "Indie Combo Organ",
-  "category": "Organs and Clavinets",
-  "subcategory": "Indie",
-  "trackType": "instrument",
-  "tags": [
-    "organ",
-    "combo",
-    "indie",
-    "garage"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Classic Juno Chorus I",
-      "params": {
-        "rateHz": 0.8,
-        "depth": 25,
-        "mix": 18
-      }
-    },
-    {
-      "xmlType": "airwindows_purestdrive"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 130,
-        "Low-pass gain": -1,
-        "Mid freq 1": 600,
-        "Mid gain 1": -1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 1,
-        "High-pass freq": 7000,
-        "High-pass gain": 0.5
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -18
-    }
-  ]
+    "id":  "org.indie_combo_organ",
+    "name":  "Indie Combo Organ",
+    "category":  "Organs and Clavinets",
+    "subcategory":  "Indie",
+    "trackType":  "instrument",
+    "tags":  [
+                 "organ",
+                 "combo",
+                 "indie",
+                 "garage"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "drawbar_organ"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Classic Juno Chorus I",
+                        "params":  {
+                                       "rateHz":  0.8,
+                                       "depth":  25,
+                                       "mix":  18
+                                   }
+                    },
+                    {
+                        "xmlType":  "airwindows_purestdrive"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  130,
+                                       "Low-pass gain":  -1,
+                                       "Mid freq 1":  600,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  1,
+                                       "High-pass freq":  7000,
+                                       "High-pass gain":  0.5
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -18
+                  }
+              ]
 }

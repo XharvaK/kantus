@@ -1,49 +1,53 @@
 {
-  "id": "syn.sub_round_bass",
-  "name": "Sub Round Bass",
-  "category": "Synthesizer",
-  "subcategory": "Synth Bass",
-  "trackType": "instrument",
-  "tags": [
-    "bass",
-    "sub",
-    "round",
-    "synth"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "Surge XT"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "studio_bass"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 60,
-        "Low-pass gain": 2,
-        "Mid freq 1": 250,
-        "Mid gain 1": -2,
-        "Mid freq 2": 900,
-        "Mid gain 2": -1,
-        "High-pass freq": 8000,
-        "High-pass gain": -3
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -20,
-        "ratio": 0.4,
-        "attack": 15
-      }
-    }
-  ],
-  "sends": []
+    "id":  "syn.sub_round_bass",
+    "name":  "Sub Round Bass",
+    "category":  "Synthesizer",
+    "subcategory":  "Synth Bass",
+    "trackType":  "instrument",
+    "tags":  [
+                 "bass",
+                 "sub",
+                 "round",
+                 "synth"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "Surge XT"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "sub_synth_bass"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  60,
+                                       "Low-pass gain":  2,
+                                       "Mid freq 1":  250,
+                                       "Mid gain 1":  -2,
+                                       "Mid freq 2":  900,
+                                       "Mid gain 2":  -1,
+                                       "High-pass freq":  8000,
+                                       "High-pass gain":  -3
+                                   }
+                    },
+                    {
+                        "xmlType":  "compressor",
+                        "preset":  "Glue",
+                        "params":  {
+                                       "thresholdDb":  -20,
+                                       "ratio":  0.4,
+                                       "attack":  15
+                                   }
+                    }
+                ],
+    "sends":  [
+
+              ]
 }

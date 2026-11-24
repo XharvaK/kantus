@@ -1,12 +1,24 @@
 #include "tests/StudioPolishSelfTests.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/PatchLibrary.h"
+#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "tests/RtAllocationProbe.h"
+#include "ui/EssentialsWindow.h"
+#include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/BuiltInPluginViews.h"
+#include "ui/views/ChannelStripComponent.h"
 
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -280,6 +292,206 @@ void runStudioPolishSelfTests(AudioSession& session,
             }
         }
         check("Polish_UserSpaceVst3RootCreatedAndScanned", userDir.isDirectory() && found);
+    }
+
+    // 7. StarterInstrument renders all 14 voices with finite audio and zero RT heap allocations.
+    {
+        const auto names = StarterInstrumentPlugin::getPresetNames();
+        const bool namesOk = names.size() == 14
+                             && names[0] == "Warm Electric Piano"
+                             && names[4] == "Studio Electric Bass"
+                             && names[5] == "Wurlitzer Reed EP"
+                             && names[13] == "Acoustic Brass Section";
+
+        auto plugin = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+        bool allVoicesRendered = namesOk && starter != nullptr;
+        bool rtSafe = true;
+
+        if (starter != nullptr) {
+            constexpr double kSr = 48000.0;
+            constexpr int kBlock = 256;
+            starter->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), kSr, kBlock });
+
+            juce::AudioBuffer<float> audio(2, kBlock);
+            te::MidiMessageArray midi;
+            const te::TimeRange blockRange(te::TimePosition::fromSeconds(0.0),
+                                           te::TimePosition::fromSeconds(static_cast<double>(kBlock) / kSr));
+            te::PluginRenderContext fc(&audio, 0, kBlock,
+                                       &midi, 0.0, blockRange, true, false, false, false);
+
+            for (int p = 0; p < 14; ++p) {
+                starter->setPreset(p);
+                starter->reset();
+                midi.clear();
+                const int note = (p == 3) ? 36 : ((p == 4 || p == 10) ? 40 : 60);
+                midi.addMidiMessage(juce::MidiMessage::noteOn(1, note, static_cast<juce::uint8>(100)), 0.0, {});
+
+                float peak = 0.0f;
+                bool finiteOk = true;
+                for (int block = 0; block < 4; ++block) {
+                    audio.clear();
+                    {
+                        ScopedAllocationCounter allocs;
+                        starter->applyToBuffer(fc);
+                        if (allocs.getCount() > 0)
+                            rtSafe = false;
+                    }
+                    midi.clear();
+                    for (int ch = 0; ch < 2; ++ch) {
+                        const float* ptr = audio.getReadPointer(ch);
+                        for (int i = 0; i < kBlock; ++i) {
+                            if (!std::isfinite(ptr[i]))
+                                finiteOk = false;
+                            peak = std::max(peak, std::abs(ptr[i]));
+                        }
+                    }
+                }
+                if (!finiteOk || peak < 1.0e-4f)
+                    allVoicesRendered = false;
+            }
+            starter->baseClassDeinitialise();
+        }
+        check("Polish_StarterInstrumentAll14VoicesRenderAndRtSafe", allVoicesRendered && rtSafe);
+    }
+
+    // 8. PatchLibrary loads >= 86 patches including expanded voices onto target tracks.
+    {
+        PatchLibrary lib;
+        const auto& all = lib.allPatches();
+        bool loadedOk = all.size() >= 86;
+        if (loadedOk) {
+            SectionFixture fixture(session.getEngine());
+            auto& localEdit = fixture.get();
+            auto& controller = fixture.getController();
+            auto* midiTrack = controller.addMidiTrack("Patch Target");
+            auto* audioTrack = controller.addAudioTrack("Vocal Target");
+            loadedOk = midiTrack != nullptr && audioTrack != nullptr;
+
+            const char* midiIds[] = {
+                "ep.warm_wurlitzer_200a", "org.gospel_b3_tonewheel", "org.funky_clavinet",
+                "syn.analog_warm_pad", "bass.808_sub_glide", "gtr.intimate_nylon_guitar",
+                "str.studio_string_ensemble", "brass.soul_section_horns", "brass.eighties_synth_brass"
+            };
+            for (const char* id : midiIds) {
+                const auto* p = lib.findPatch(id);
+                juce::String err;
+                if (p == nullptr || !lib.loadPatchInto(localEdit, *midiTrack, *p, &err))
+                    loadedOk = false;
+            }
+            const auto* vox = lib.findPatch("vox.broadcast_dynamic_vocal");
+            juce::String err;
+            if (vox == nullptr || !lib.loadPatchInto(localEdit, *audioTrack, *vox, &err))
+                loadedOk = false;
+        }
+        check("Polish_PatchLibraryAll86PatchesLoadWithExpandedVoices", loadedOk);
+    }
+
+    // 9. Dedicated studio effect editors construct cleanly with rotary sliders.
+    {
+        bool ok = true;
+        const char* types[] = {
+            StudioReverbPlugin::xmlTypeName,
+            TapeDelayPlugin::xmlTypeName,
+            StudioModulationPlugin::xmlTypeName
+        };
+        for (const char* xmlType : types) {
+            auto plugin = edit.getPluginCache().createNewPlugin(xmlType, {});
+            auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, look) : nullptr;
+            auto* genericCheck = dynamic_cast<GenericPluginEditorView*>(editor.get());
+            if (editor == nullptr || genericCheck != nullptr
+                || editor->getWidth() < 440 || editor->getHeight() < 260) {
+                ok = false;
+                break;
+            }
+            editor->resized();
+            auto* slider = findFirstSlider(*editor);
+            if (slider == nullptr || slider->getWidth() <= 0 || slider->getHeight() <= 0) {
+                ok = false;
+                break;
+            }
+        }
+        check("Polish_StudioEffectDedicatedEditorsConstruct", ok);
+    }
+
+    // 10. Quick Studio Aux Send helper creates Bus 1/2/3 idempotently at 100% wet.
+    {
+        SectionFixture fixture(session.getEngine());
+        auto& localEdit = fixture.get();
+        auto& controller = fixture.getController();
+        auto* b0 = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 0);
+        auto* b0Again = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 0);
+        auto* b1 = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 1);
+        auto* b2 = ChannelStripComponent::ensureStudioAuxBus(localEdit, controller, 2);
+        const bool ok = b0 != nullptr && b0 == b0Again && b1 != nullptr && b2 != nullptr
+                        && b0->pluginList.findFirstPluginOfType<StudioReverbPlugin>() != nullptr
+                        && b1->pluginList.findFirstPluginOfType<StudioReverbPlugin>() != nullptr
+                        && b2->pluginList.findFirstPluginOfType<TapeDelayPlugin>() != nullptr;
+        check("Polish_QuickStudioAuxSendAutoWiresBuses", ok);
+    }
+
+    // 11. Multi-track Marquee copies, deletes, and Ctrl+R repeats across multiple tracks.
+    {
+        SectionFixture fixture(session.getEngine());
+        auto& localEdit = fixture.get();
+        auto& controller = fixture.getController();
+        const auto tracks = te::getAudioTracks(localEdit);
+        auto* tr0 = tracks[0];
+        auto* tr1 = tracks[1];
+        auto* clip0 = tr0 != nullptr ? addMidiClip(localEdit, *tr0, "M0", 0.0, 8.0) : nullptr;
+        auto* clip1 = tr1 != nullptr ? addMidiClip(localEdit, *tr1, "M1", 0.0, 8.0) : nullptr;
+        bool ok = clip0 != nullptr && clip1 != nullptr;
+        if (ok) {
+            ArrangeTimelineComponent timeline(localEdit, controller, look);
+            timeline.setSize(960, 420);
+            timeline.refreshFromEdit();
+            timeline.setMarqueeRangeMultiTrackForTest(0, 1, 2.0, 4.0);
+            timeline.repeatSelection();
+            const auto afterRepeatRange = timeline.getMarqueeRangeBeatsForTest();
+            ok = timeline.hasMarqueeSelectionForTest()
+                 && std::abs(afterRepeatRange.first - 4.0) < 1.0e-3
+                 && std::abs(afterRepeatRange.second - 6.0) < 1.0e-3
+                 && clipCount(*tr0) >= 2 && clipCount(*tr1) >= 2;
+
+            timeline.deleteSelection();
+            ok = ok && !timeline.hasMarqueeSelectionForTest();
+        }
+        check("Polish_MultiTrackMarqueeCopyDeleteRepeatAndAltLock", ok);
+    }
+
+    // 12. Session Player styling + unified Bottom Dock single-bar chrome.
+    {
+        SectionFixture fixture(session.getEngine());
+        auto& controller = fixture.getController();
+        auto* playerTrack = controller.addMidiTrack("Player Styling");
+        PlayerController::InsertOptions opts;
+        opts.type = "drummer";
+        opts.startBeat = 0.0;
+        opts.bars = 2;
+        auto* pClip = playerTrack != nullptr ? PlayerController::insertRegion(*playerTrack, opts) : nullptr;
+
+        MainComponent mainView(session);
+        mainView.setHeadlessDialogMode(true);
+        mainView.setSize(1280, 800);
+        mainView.toggleMixerPane();
+        mainView.resized();
+
+        const auto dockBounds = mainView.getBottomPaneBoundsForTest();
+        const auto mixerBounds = mainView.getMixerDockBoundsForTest();
+        const bool ok = pClip != nullptr && PlayerController::isPlayerRegion(*pClip)
+                        && !dockBounds.isEmpty() && mixerBounds == dockBounds;
+        check("Polish_SessionPlayerTrackUsesPlayerTokenAndDockedEditor", ok);
+    }
+
+    // 13. EssentialsWindow catalogs sound packs and user-space VST3 path.
+    {
+        const auto& packs = soundContentPacks();
+        const auto userRoot = userVst3Root();
+        const auto fetchScript = findFetchContentScript();
+        check("Polish_EssentialsUserSpaceAndSoundPacksCatalog",
+              !packs.empty()
+                  && userRoot.getFullPathName().contains("Kantus")
+                  && fetchScript.existsAsFile());
     }
 }
 

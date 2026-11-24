@@ -1,58 +1,60 @@
 {
-  "id": "ep.warm_wurlitzer_200a",
-  "name": "Warm Wurlitzer 200A",
-  "category": "Electric Pianos",
-  "subcategory": "Reed",
-  "trackType": "instrument",
-  "tags": [
-    "wurli",
-    "wurlitzer",
-    "reed",
-    "warm"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/ElectricPianos/Wurlitzer200A/Wurlitzer200A.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "warm_tines_ep"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Wurlitzer Vibrato",
-      "params": {
-        "mode": 3,
-        "rateHz": 5.5,
-        "depth": 55,
-        "mix": 30
-      }
-    },
-    {
-      "xmlType": "airwindows_purestwarm"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 120,
-        "Low-pass gain": -1.5,
-        "Mid freq 1": 800,
-        "Mid gain 1": -1,
-        "Mid freq 2": 4000,
-        "Mid gain 2": 1.5,
-        "High-pass freq": 9000,
-        "High-pass gain": -0.5
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -16
-    }
-  ]
+    "id":  "ep.warm_wurlitzer_200a",
+    "name":  "Warm Wurlitzer 200A",
+    "category":  "Electric Pianos",
+    "subcategory":  "Reed",
+    "trackType":  "instrument",
+    "tags":  [
+                 "wurli",
+                 "wurlitzer",
+                 "reed",
+                 "warm"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/ElectricPianos/Wurlitzer200A/Wurlitzer200A.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "wurli_reed_ep"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Wurlitzer Vibrato",
+                        "params":  {
+                                       "mode":  3,
+                                       "rateHz":  5.5,
+                                       "depth":  55,
+                                       "mix":  30
+                                   }
+                    },
+                    {
+                        "xmlType":  "airwindows_purestwarm"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  120,
+                                       "Low-pass gain":  -1.5,
+                                       "Mid freq 1":  800,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  4000,
+                                       "Mid gain 2":  1.5,
+                                       "High-pass freq":  9000,
+                                       "High-pass gain":  -0.5
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -16
+                  }
+              ]
 }

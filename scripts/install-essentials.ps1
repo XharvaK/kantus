@@ -38,6 +38,7 @@
 [CmdletBinding()]
 param(
     [string]$Root = 'C:\Program Files\Common Files\VST3',
+    [switch]$UserSpace,
     [string[]]$Only,
     [switch]$DryRun
 )
@@ -419,6 +420,13 @@ function Install-ReleaseItem {
 # Main
 # ---------------------------------------------------------------------------
 
+if ($UserSpace -and -not $PSBoundParameters.ContainsKey('Root')) {
+    $Root = Join-Path $env:LOCALAPPDATA 'Kantus\Plugins\VST3'
+    if (-not $DryRun -and -not (Test-Path -LiteralPath $Root)) {
+        New-Item -ItemType Directory -Force -Path $Root | Out-Null
+    }
+}
+
 $Root = [IO.Path]::GetFullPath($Root)
 
 $scanOnly = $false
@@ -434,6 +442,8 @@ if ($DryRun) {
     $modeText = 'dry run (nothing is downloaded, copied, or opened)'
 } elseif ($scanOnly) {
     $modeText = 'scan only'
+} elseif ($UserSpace) {
+    $modeText = 'user-space install (no elevation)'
 }
 
 Write-Host ''
@@ -442,7 +452,7 @@ Write-Host ('Root  : {0}' -f $Root)
 Write-Host ('Mode  : {0}' -f $modeText)
 Write-Host ('Items : {0} of {1}' -f $selected.Count, $Items.Count)
 
-if (-not $DryRun -and -not $scanOnly -and -not (Test-IsElevated)) {
+if (-not $UserSpace -and -not $DryRun -and -not $scanOnly -and -not (Test-IsElevated)) {
     Write-Host ''
     Write-Host 'Note: this shell is not elevated. Writing to the VST3 root can fail.'
     Write-Host '      If a copy fails, run this script again from an elevated terminal.'

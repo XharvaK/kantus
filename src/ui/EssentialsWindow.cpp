@@ -1,5 +1,7 @@
 #include "ui/EssentialsWindow.h"
 
+#include "engine/PluginHostManager.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -66,6 +68,56 @@ juce::File defaultVst3Root()
    #else
     return juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".vst3");
    #endif
+}
+
+juce::File userVst3Root()
+{
+    return PluginHostManager::getUserVst3Directory();
+}
+
+juce::File defaultSoundContentRoot()
+{
+    const auto primary = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                             .getChildFile("Kantus")
+                             .getChildFile("Content");
+    if (primary.isDirectory())
+        return primary;
+    const auto legacy = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                            .getChildFile("Documents")
+                            .getChildFile("Kantus")
+                            .getChildFile("Content");
+    return legacy.isDirectory() ? legacy : primary;
+}
+
+const std::vector<SoundContentPack>& soundContentPacks()
+{
+    static const std::vector<SoundContentPack> packs {
+        { "Salamander Grand Piano V3", "88-key 16-layer stereo acoustic grand (SFZ)",
+          "Pianos/SalamanderGrandPiano/Salamander Grand Piano V3.sfz",
+          "https://github.com/sfzinstruments/SalamanderGrandPiano" },
+        { "Splendid Grand Piano", "Expressive 4-layer concert grand (SFZ)",
+          "Pianos/SplendidGrandPiano/Splendid Grand Piano.sfz",
+          "https://github.com/sfzinstruments/SplendidGrandPiano" },
+        { "Black Pearl Drumkit", "Tight studio acoustic drum kit (SFZ)",
+          "Drums/AVLDrumkits/BLACK_PEARL_2023_repack/Black_Pearl_2023_repack.sfz",
+          "https://www.bandshed.net/sounds/AVLDrumkits_SFZ/BLACK_PEARL_2023_repack.zip" },
+        { "Red Zeppelin Drumkit", "Big room rock acoustic drum kit (SFZ)",
+          "Drums/AVLDrumkits/RED_ZEPPELIN_2023_repack/Red_Zeppelin_2023_repack.sfz",
+          "https://www.bandshed.net/sounds/AVLDrumkits_SFZ/RED_ZEPPELIN_2023_repack.zip" },
+        { "Salamander Drumkit", "Open-room multi-sampled drum kit (SFZ)",
+          "Drums/SalamanderDrumkit",
+          "https://archive.org/download/SalamanderDrumkit/" },
+        { "TR-808 Fischer Kit", "Classic analog drum machine samples & SFZ maps",
+          "Drums/TR808_Fischer/sfz-tr808-fischer/TR808.sfz",
+          "https://github.com/jlearman/sounds-tr808-fischer" },
+        { "GeneralUser GS SoundFont", "Full GM SoundBank (piano, strings, brass, synths, kits)",
+          "GM/GeneralUserGS/GeneralUser-GS.sf2",
+          "https://schristiancollins.com/generaluser.php" },
+        { "Magenta Groove MIDI Dataset", "Human drum performances for Session Player Drummer",
+          "Groove",
+          "https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip" }
+    };
+    return packs;
 }
 
 //==============================================================================
@@ -205,10 +257,8 @@ bool isEssentialsItemInstalled(const EssentialsItem& item, const juce::File& vst
 }
 
 //==============================================================================
-juce::File findInstallEssentialsScript()
+juce::File findScriptRelative(const char* relativePath)
 {
-    constexpr const char* relativePath = "scripts/install-essentials.ps1";
-
     juce::Array<juce::File> starts;
     starts.add(juce::File::getCurrentWorkingDirectory());
     starts.add(juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory());
@@ -228,6 +278,16 @@ juce::File findInstallEssentialsScript()
     }
 
     return {};
+}
+
+juce::File findInstallEssentialsScript()
+{
+    return findScriptRelative("scripts/install-essentials.ps1");
+}
+
+juce::File findFetchContentScript()
+{
+    return findScriptRelative("scripts/fetch-content.ps1");
 }
 
 //==============================================================================
@@ -324,31 +384,121 @@ struct EssentialsWindow::Row final : public juce::Component {
     bool installed = false;
 };
 
+struct EssentialsWindow::PackRow final : public juce::Component {
+    PackRow(const SoundContentPack& packToShow,
+            const NormaLookAndFeel& lookAndFeel,
+            std::function<void(const juce::String&)> onOpenUrl)
+        : pack(packToShow),
+          laf(lookAndFeel),
+          openUrl(std::move(onOpenUrl))
+    {
+        getButton.setButtonText("Source");
+        getButton.onClick = [this] {
+            if (openUrl)
+                openUrl(pack.url);
+        };
+        applyButtonColours();
+        addAndMakeVisible(getButton);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        applyButtonColours();
+        repaint();
+    }
+
+    void applyButtonColours()
+    {
+        const auto& t = laf.theme();
+        getButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+        getButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
+        getButton.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.text_primary));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        g.fillAll(NormaLookAndFeel::colour(t.surface_base));
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(0, getHeight() - 1, getWidth(), 1);
+
+        auto area = getLocalBounds().reduced(px(norma::core::space::s16), px(norma::core::space::s8));
+        auto stateArea = area.removeFromRight(px(norma::core::space::s48 + norma::core::space::s32));
+        area.removeFromRight(px(norma::core::space::s12));
+
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::strong));
+        g.drawText(pack.name, area.removeFromTop(px(norma::core::text::strong.lineHeight)),
+                   juce::Justification::centredLeft, true);
+
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawText(pack.role, area, juce::Justification::centredLeft, true);
+
+        g.setColour(NormaLookAndFeel::colour(installed ? t.status_done : t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawText(installed ? "INSTALLED" : "MISSING", stateArea, juce::Justification::centredRight, false);
+    }
+
+    void resized() override
+    {
+        const int buttonWidth = px(norma::core::space::s48 + norma::core::space::s32);
+        const int buttonHeight = px(norma::core::size::controlMd);
+        getButton.setBounds(getWidth() - px(norma::core::space::s16) - buttonWidth,
+                            (getHeight() - buttonHeight) / 2,
+                            buttonWidth, buttonHeight);
+    }
+
+    void setInstalled(bool shouldBeInstalled)
+    {
+        if (installed == shouldBeInstalled)
+            return;
+        installed = shouldBeInstalled;
+        repaint();
+    }
+
+    const SoundContentPack& pack;
+    const NormaLookAndFeel& laf;
+    std::function<void(const juce::String&)> openUrl;
+    juce::TextButton getButton;
+    bool installed = false;
+};
+
 //==============================================================================
 EssentialsWindow::EssentialsWindow(const Options& options)
     : vst3Root(options.vst3Root),
       openLinks(options.openLinks),
       openScript(options.openScript),
+      onInstallCompleted(options.onInstallCompleted),
       laf(options.lookAndFeel != nullptr ? options.lookAndFeel : &ownedLookAndFeel)
 {
     setLookAndFeel(laf);
     setOpaque(true);
 
-    titleLabel.setText("Kantus Essentials", juce::dontSendNotification);
+    titleLabel.setText("Sound & Plugin Library", juce::dontSendNotification);
     titleLabel.setFont(laf->makeFont(norma::core::text::title));
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     titleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(titleLabel);
 
-    subtitleLabel.setText("Official free plugins for the Kantus sound. The app rescans VST3 on launch.",
+    subtitleLabel.setText("Zero-UAC user-space VST3 plugins and studio SFZ/IR packs. Rescans cleanly when finished.",
                           juce::dontSendNotification);
     subtitleLabel.setFont(laf->makeFont(norma::core::text::meta));
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(subtitleLabel);
 
-    installButton.setButtonText("Install Free Plugins");
-    installButton.setTooltip("Download and install the free plugins that are missing.");
+    pluginsTabBtn.setClickingTogglesState(true);
+    soundPacksTabBtn.setClickingTogglesState(true);
+    pluginsTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
+    soundPacksTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    pluginsTabBtn.onClick = [this] { setActiveTab(ActiveTab::plugins); };
+    soundPacksTabBtn.onClick = [this] { setActiveTab(ActiveTab::soundPacks); };
+    addAndMakeVisible(pluginsTabBtn);
+    addAndMakeVisible(soundPacksTabBtn);
+
+    installButton.setButtonText("Install Missing");
+    installButton.setTooltip("Download and install missing items without UAC prompts.");
     installButton.onClick = [this] { runInstallScript(); };
     addAndMakeVisible(installButton);
 
@@ -372,10 +522,20 @@ EssentialsWindow::EssentialsWindow(const Options& options)
         rows.push_back(std::move(row));
     }
 
+    const auto& packs = soundContentPacks();
+    packRows.reserve(packs.size());
+    for (const auto& pack : packs) {
+        auto pRow = std::make_unique<PackRow>(pack, *laf,
+                                              [this](const juce::String& url) { openItemUrl(url); });
+        listContent.addChildComponent(*pRow);
+        packRows.push_back(std::move(pRow));
+    }
+
     confirmAction = showConfirmation;
 
     applyThemeColours();
     refreshInstalledStates();
+    setActiveTab(ActiveTab::plugins);
     setSize(760, 620);
 }
 
@@ -388,8 +548,27 @@ EssentialsWindow::~EssentialsWindow()
     scriptProcess.reset();
 
     rows.clear();
+    packRows.clear();
     listContent.removeAllChildren();
     setLookAndFeel(nullptr);
+}
+
+void EssentialsWindow::setActiveTab(ActiveTab tab)
+{
+    activeTab = tab;
+    const bool showPlugins = (activeTab == ActiveTab::plugins);
+    pluginsTabBtn.setToggleState(showPlugins, juce::dontSendNotification);
+    soundPacksTabBtn.setToggleState(!showPlugins, juce::dontSendNotification);
+
+    for (auto& row : rows)
+        row->setVisible(showPlugins);
+    for (auto& pack : packRows)
+        pack->setVisible(!showPlugins);
+
+    installButton.setButtonText(showPlugins ? "Install Free Plugins" : "Download Sound Packs");
+    updateHeaderStatus();
+    resized();
+    repaint();
 }
 
 //==============================================================================
@@ -424,6 +603,12 @@ void EssentialsWindow::resized()
     titleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::title.lineHeight)));
     subtitleLabel.setBounds(headerRow.removeFromTop(px(norma::core::text::meta.lineHeight)));
 
+    area.removeFromTop(px(norma::core::space::s8));
+    auto tabRow = area.removeFromTop(px(norma::core::size::controlSm));
+    const int tabW = px(norma::core::space::s48 * 2 + norma::core::space::s32);
+    pluginsTabBtn.setBounds(tabRow.removeFromLeft(tabW));
+    soundPacksTabBtn.setBounds(tabRow.removeFromLeft(tabW));
+
     area.removeFromTop(px(norma::core::space::s12));
 
     statusLabel.setBounds(area.removeFromBottom(px(norma::core::text::meta.lineHeight)));
@@ -433,13 +618,15 @@ void EssentialsWindow::resized()
 
     // The scrollbar width is reserved unconditionally; the gap is the same colour as a row.
     const int contentWidth = juce::jmax(0, area.getWidth() - viewport.getScrollBarThickness());
-    listContent.setSize(contentWidth, rowHeight() * static_cast<int>(rows.size()));
-
-    for (std::size_t i = 0; i < rows.size(); ++i)
-        rows[i]->setBounds(0,
-                           rowHeight() * static_cast<int>(i),
-                           contentWidth,
-                           rowHeight());
+    if (activeTab == ActiveTab::plugins) {
+        listContent.setSize(contentWidth, rowHeight() * static_cast<int>(rows.size()));
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            rows[i]->setBounds(0, rowHeight() * static_cast<int>(i), contentWidth, rowHeight());
+    } else {
+        listContent.setSize(contentWidth, rowHeight() * static_cast<int>(packRows.size()));
+        for (std::size_t i = 0; i < packRows.size(); ++i)
+            packRows[i]->setBounds(0, rowHeight() * static_cast<int>(i), contentWidth, rowHeight());
+    }
 }
 
 //==============================================================================
@@ -448,19 +635,35 @@ bool EssentialsWindow::isItemInstalled(int index) const
     if (! juce::isPositiveAndBelow(index, static_cast<int>(rows.size())))
         return false;
 
-    return isEssentialsItemInstalled(rows[static_cast<std::size_t>(index)]->getItem(), vst3Root);
+    const auto& item = rows[static_cast<std::size_t>(index)]->getItem();
+    if (vst3Root == defaultVst3Root())
+        return isEssentialsItemInstalled(item, vst3Root) || isEssentialsItemInstalled(item, userVst3Root());
+
+    return isEssentialsItemInstalled(item, vst3Root);
 }
 
 void EssentialsWindow::refreshInstalledStates()
 {
     installedCount = 0;
+    const bool checkUserRootToo = (vst3Root == defaultVst3Root());
 
     for (auto& row : rows) {
-        const bool installed = isEssentialsItemInstalled(row->getItem(), vst3Root);
+        const bool installed = isEssentialsItemInstalled(row->getItem(), vst3Root)
+                               || (checkUserRootToo && isEssentialsItemInstalled(row->getItem(), userVst3Root()));
         row->setInstalled(installed);
 
         if (installed)
             ++installedCount;
+    }
+
+    installedPacksCount = 0;
+    const auto contentRoot = defaultSoundContentRoot();
+    for (auto& pack : packRows) {
+        const auto target = contentRoot.getChildFile(pack->pack.markerRelPath);
+        const bool present = target.exists();
+        pack->setInstalled(present);
+        if (present)
+            ++installedPacksCount;
     }
 
     updateHeaderStatus();
@@ -468,6 +671,16 @@ void EssentialsWindow::refreshInstalledStates()
 
 void EssentialsWindow::updateHeaderStatus()
 {
+    if (activeTab == ActiveTab::soundPacks) {
+        const int totalPacks = static_cast<int>(packRows.size());
+        setStatus(juce::String(installedPacksCount) + " of " + juce::String(totalPacks)
+                      + " sound packs present. Folder: " + defaultSoundContentRoot().getFullPathName(),
+                  installedPacksCount == totalPacks && totalPacks > 0
+                      ? &norma::kantus::ThemeColors::status_done
+                      : &norma::kantus::ThemeColors::text_tertiary);
+        return;
+    }
+
     const int total = getItemCount();
 
     if (total > 0 && installedCount == total) {
@@ -475,8 +688,9 @@ void EssentialsWindow::updateHeaderStatus()
         return;
     }
 
+    const juce::File activeInstallRoot = (vst3Root == defaultVst3Root()) ? userVst3Root() : vst3Root;
     setStatus(juce::String(installedCount) + " of " + juce::String(total)
-                  + " items installed. VST3 root: " + vst3Root.getFullPathName(),
+                  + " items installed. User VST3 root: " + activeInstallRoot.getFullPathName(),
               &norma::kantus::ThemeColors::text_tertiary);
 }
 
@@ -499,6 +713,12 @@ void EssentialsWindow::applyThemeColours()
 
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     subtitleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+
+    for (auto* tab : { &pluginsTabBtn, &soundPacksTabBtn }) {
+        tab->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+        tab->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+        tab->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
+    }
 
     installButton.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.accent_fill));
     installButton.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.accent_onFill));
@@ -579,6 +799,25 @@ void EssentialsWindow::runInstallScript()
         return;
     }
 
+    if (activeTab == ActiveTab::soundPacks) {
+        const auto script = findFetchContentScript();
+        if (! script.existsAsFile()) {
+            setStatus("The sound pack script (scripts/fetch-content.ps1) was not found.",
+                      &norma::kantus::ThemeColors::status_failed);
+            return;
+        }
+        juce::Component::SafePointer<EssentialsWindow> safeThis(this);
+        confirmAction("Download Sound Packs & IRs",
+                      "Downloads curated CC0/permissive SFZ pianos, drums, GeneralUser GS SoundFont, and grooves into "
+                          + defaultSoundContentRoot().getFullPathName() + ".",
+                      "Download Sound Packs",
+                      [safeThis, script] {
+                          if (safeThis != nullptr)
+                              safeThis->startFetchContentScript(script);
+                      });
+        return;
+    }
+
     const auto script = findInstallEssentialsScript();
     if (! script.existsAsFile()) {
         setStatus("The free plugin installer was not found next to Kantus.", &norma::kantus::ThemeColors::status_failed);
@@ -613,9 +852,12 @@ void EssentialsWindow::startInstallScript(const juce::File& script)
     command.add(script.getFullPathName());
 
     // Keep the script's install root in step with the one this page inspects.
+    // Default production root installs cleanly in user-space (%LOCALAPPDATA%\Kantus\Plugins\VST3) with zero UAC.
     if (vst3Root != defaultVst3Root()) {
         command.add("-Root");
         command.add(vst3Root.getFullPathName());
+    } else {
+        command.add("-UserSpace");
     }
 
     auto process = std::make_unique<juce::ChildProcess>();
@@ -630,6 +872,37 @@ void EssentialsWindow::startInstallScript(const juce::File& script)
     scriptProcess = std::move(process);
     installButton.setEnabled(false);
     setStatus("Installer started. Downloads and copies run in the background; this page refreshes when it ends.",
+              &norma::kantus::ThemeColors::status_working);
+    startTimer(500);
+}
+
+void EssentialsWindow::startFetchContentScript(const juce::File& script)
+{
+    if (isScriptRunning()) {
+        setStatus("A download is already running.", &norma::kantus::ThemeColors::status_working);
+        return;
+    }
+
+    juce::StringArray command;
+    command.add("powershell.exe");
+    command.add("-NoProfile");
+    command.add("-NonInteractive");
+    command.add("-ExecutionPolicy");
+    command.add("Bypass");
+    command.add("-File");
+    command.add(script.getFullPathName());
+    command.add("-Root");
+    command.add(defaultSoundContentRoot().getFullPathName());
+
+    auto process = std::make_unique<juce::ChildProcess>();
+    if (! process->start(command)) {
+        setStatus("Could not start PowerShell.", &norma::kantus::ThemeColors::status_failed);
+        return;
+    }
+
+    scriptProcess = std::move(process);
+    installButton.setEnabled(false);
+    setStatus("Downloading sound packs in the background; this page refreshes when finished.",
               &norma::kantus::ThemeColors::status_working);
     startTimer(500);
 }
@@ -661,12 +934,20 @@ void EssentialsWindow::timerCallback()
     installButton.setEnabled(true);
 
     if (exitCode == 0) {
-        setStatus("Installer finished. " + juce::String(installedCount) + " of "
-                      + juce::String(getItemCount()) + " items installed.",
-                  &norma::kantus::ThemeColors::status_done);
+        if (activeTab == ActiveTab::soundPacks) {
+            setStatus("Sound packs ready. " + juce::String(installedPacksCount) + " of "
+                          + juce::String(static_cast<int>(packRows.size())) + " installed.",
+                      &norma::kantus::ThemeColors::status_done);
+        } else {
+            setStatus("Installer finished. " + juce::String(installedCount) + " of "
+                          + juce::String(getItemCount()) + " items installed.",
+                      &norma::kantus::ThemeColors::status_done);
+        }
+        if (onInstallCompleted)
+            onInstallCompleted();
     } else {
         setStatus("Installer exited with code " + juce::String(static_cast<int>(exitCode))
-                      + ". Check the VST3 root and try again.",
+                      + ". Check the install root and try again.",
                   &norma::kantus::ThemeColors::status_failed);
     }
 }

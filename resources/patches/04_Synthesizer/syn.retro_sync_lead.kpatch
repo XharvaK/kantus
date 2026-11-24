@@ -1,57 +1,59 @@
 {
-  "id": "syn.retro_sync_lead",
-  "name": "Retro Sync Lead",
-  "category": "Synthesizer",
-  "subcategory": "Leads",
-  "trackType": "instrument",
-  "tags": [
-    "lead",
-    "sync",
-    "retro",
-    "eighty",
-    "aggressive"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "Surge XT"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "warm_tines_ep"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "airwindows_purestdrive"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 200,
-        "Low-pass gain": -2,
-        "Mid freq 1": 900,
-        "Mid gain 1": -1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 2,
-        "High-pass freq": 8000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusTapeDelay",
-      "preset": "Stereo Quarter Bounce",
-      "params": {
-        "mix": 18,
-        "feedback": 28
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "delay",
-      "levelDb": -18
-    }
-  ]
+    "id":  "syn.retro_sync_lead",
+    "name":  "Retro Sync Lead",
+    "category":  "Synthesizer",
+    "subcategory":  "Leads",
+    "trackType":  "instrument",
+    "tags":  [
+                 "lead",
+                 "sync",
+                 "retro",
+                 "eighty",
+                 "aggressive"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "Surge XT"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "poly_saw_pad"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "airwindows_purestdrive"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  200,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  900,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  2,
+                                       "High-pass freq":  8000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusTapeDelay",
+                        "preset":  "Stereo Quarter Bounce",
+                        "params":  {
+                                       "mix":  18,
+                                       "feedback":  28
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "delay",
+                      "levelDb":  -18
+                  }
+              ]
 }

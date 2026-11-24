@@ -1,55 +1,57 @@
 {
-  "id": "syn.juno_chorus_pad",
-  "name": "Juno Chorus Pad",
-  "category": "Synthesizer",
-  "subcategory": "Pads",
-  "trackType": "instrument",
-  "tags": [
-    "pad",
-    "juno",
-    "chorus",
-    "eighty",
-    "warm"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "OB-Xf"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Lush Chorus I+II",
-      "params": {
-        "rateHz": 0.5,
-        "depth": 45,
-        "mix": 40
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 150,
-        "Low-pass gain": -1,
-        "Mid freq 1": 600,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2200,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 10000,
-        "High-pass gain": 1
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -18
-    }
-  ]
+    "id":  "syn.juno_chorus_pad",
+    "name":  "Juno Chorus Pad",
+    "category":  "Synthesizer",
+    "subcategory":  "Pads",
+    "trackType":  "instrument",
+    "tags":  [
+                 "pad",
+                 "juno",
+                 "chorus",
+                 "eighty",
+                 "warm"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "OB-Xf"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "poly_saw_pad"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Lush Chorus I+II",
+                        "params":  {
+                                       "rateHz":  0.5,
+                                       "depth":  45,
+                                       "mix":  40
+                                   }
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  150,
+                                       "Low-pass gain":  -1,
+                                       "Mid freq 1":  600,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  2200,
+                                       "Mid gain 2":  0.5,
+                                       "High-pass freq":  10000,
+                                       "High-pass gain":  1
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -18
+                  }
+              ]
 }

@@ -44,6 +44,8 @@ public:
 
     /** Embeds [Mixer | Piano Roll] in the left side of the single 32px header bar when docked. */
     void setDockedTabBar(bool docked, std::function<void()> onSwitchToPianoRoll);
+    /** Reserves left pixels inside the unified 34 px dock header for host pane tabs. */
+    void setEmbeddedLeftInset(int leftInsetPx);
 
     void setPopOutCallback(std::function<void()> callback);
     void setOpenPluginEditorCallback(std::function<void(te::Plugin&)> callback);
@@ -87,6 +89,7 @@ private:
     int selectedTrackIndex = 0;
     int lastTrackCount = 0;
     bool dockedTabBarVisible = false;
+    int embeddedLeftInset = 0;
 
     std::function<void()> switchToPianoRollCallback;
     std::function<void()> popOutCallback;

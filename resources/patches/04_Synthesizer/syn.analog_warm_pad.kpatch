@@ -1,64 +1,66 @@
 {
-  "id": "syn.analog_warm_pad",
-  "name": "Analog Warm Pad",
-  "category": "Synthesizer",
-  "subcategory": "Pads",
-  "trackType": "instrument",
-  "tags": [
-    "pad",
-    "analog",
-    "warm",
-    "wide"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "OB-Xf"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Classic Juno Chorus I",
-      "params": {
-        "rateHz": 0.35,
-        "depth": 35,
-        "mix": 30
-      }
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 120,
-        "Low-pass gain": -1,
-        "Mid freq 1": 400,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2000,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 8000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Dark Ambient Hall",
-      "params": {
-        "wetPct": 35,
-        "dryPct": 90,
-        "decaySec": 5,
-        "preDelayMs": 25
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -16
-    }
-  ]
+    "id":  "syn.analog_warm_pad",
+    "name":  "Analog Warm Pad",
+    "category":  "Synthesizer",
+    "subcategory":  "Pads",
+    "trackType":  "instrument",
+    "tags":  [
+                 "pad",
+                 "analog",
+                 "warm",
+                 "wide"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "OB-Xf"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "poly_saw_pad"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Classic Juno Chorus I",
+                        "params":  {
+                                       "rateHz":  0.35,
+                                       "depth":  35,
+                                       "mix":  30
+                                   }
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  120,
+                                       "Low-pass gain":  -1,
+                                       "Mid freq 1":  400,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  2000,
+                                       "Mid gain 2":  0.5,
+                                       "High-pass freq":  8000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Dark Ambient Hall",
+                        "params":  {
+                                       "wetPct":  35,
+                                       "dryPct":  90,
+                                       "decaySec":  5,
+                                       "preDelayMs":  25
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -16
+                  }
+              ]
 }

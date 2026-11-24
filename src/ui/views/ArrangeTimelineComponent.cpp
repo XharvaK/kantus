@@ -10,6 +10,7 @@
 #include "engine/ExportController.h"
 #include "engine/FlexController.h"
 #include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
 #include "engine/PunchController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
@@ -195,6 +196,17 @@ juce::Path makeTopRoundedRect(juce::Rectangle<float> r, float radius)
     return p;
 }
 
+bool trackHasPlayerRegion(const te::AudioTrack& track)
+{
+    for (auto* clip : track.getClips()) {
+        if (auto* midi = dynamic_cast<const te::MidiClip*>(clip)) {
+            if (PlayerController::isPlayerRegion(*midi))
+                return true;
+        }
+    }
+    return false;
+}
+
 std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawColors& daw)
 {
     if (track.isFolderTrack())
@@ -203,6 +215,8 @@ std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawC
     if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
         if (ProjectController::isAuxBusTrack(*audioTrack))
             return daw.track_bus;
+        if (trackHasPlayerRegion(*audioTrack))
+            return daw.track_player;
         if (ProjectController::isMidiTrack(*audioTrack))
             return daw.track_midi;
     }
@@ -218,6 +232,8 @@ juce::String trackTypeBadge(const te::Track& track)
     if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
         if (ProjectController::isAuxBusTrack(*audioTrack))
             return "Aux";
+        if (trackHasPlayerRegion(*audioTrack))
+            return "Player";
         if (ProjectController::isMidiTrack(*audioTrack))
             return "MIDI";
     }
@@ -1211,10 +1227,87 @@ juce::Rectangle<int> ArrangeTimelineComponent::getAutomationBadgeHitBoundsForTes
     return getAutomationBadgeHitBounds(laneRect);
 }
 
+void ArrangeTimelineComponent::clearMarqueeRange() noexcept
+{
+    hasMarqueeRange = false;
+    marqueeTrackId = {};
+    marqueeAnchorTrackIdx = -1;
+    marqueeTopTrackIdx = -1;
+    marqueeBottomTrackIdx = -1;
+}
+
+bool ArrangeTimelineComponent::isTrackInMarquee(int audioTrackIdx, te::EditItemID trackId) const noexcept
+{
+    if (!hasMarqueeRange)
+        return false;
+    if (marqueeTopTrackIdx >= 0 && marqueeBottomTrackIdx >= marqueeTopTrackIdx && audioTrackIdx >= 0)
+        return audioTrackIdx >= marqueeTopTrackIdx && audioTrackIdx <= marqueeBottomTrackIdx;
+    return marqueeTrackId.isValid() && trackId == marqueeTrackId;
+}
+
+std::vector<te::AudioTrack*> ArrangeTimelineComponent::getMarqueeTracks() const
+{
+    std::vector<te::AudioTrack*> result;
+    if (edit == nullptr || !hasMarqueeRange)
+        return result;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (marqueeTopTrackIdx >= 0 && marqueeBottomTrackIdx >= marqueeTopTrackIdx && !audioTracks.isEmpty()) {
+        const int top = std::clamp(marqueeTopTrackIdx, 0, audioTracks.size() - 1);
+        const int bottom = std::clamp(marqueeBottomTrackIdx, top, audioTracks.size() - 1);
+        for (int idx = top; idx <= bottom; ++idx) {
+            if (auto* tr = audioTracks.getUnchecked(idx))
+                result.push_back(tr);
+        }
+    }
+    if (result.empty() && marqueeTrackId.isValid()) {
+        if (auto* tr = te::findAudioTrackForID(*edit, marqueeTrackId))
+            result.push_back(tr);
+    }
+    return result;
+}
+
 void ArrangeTimelineComponent::setMarqueeRangeForTest(te::EditItemID trackId, double startBeat, double endBeat)
 {
     hasMarqueeRange = true;
     marqueeTrackId = trackId;
+    marqueeAnchorTrackIdx = -1;
+    marqueeTopTrackIdx = -1;
+    marqueeBottomTrackIdx = -1;
+    if (edit != nullptr && trackId.isValid()) {
+        const auto audioTracks = te::getAudioTracks(*edit);
+        for (int i = 0; i < audioTracks.size(); ++i) {
+            if (audioTracks.getUnchecked(i) != nullptr && audioTracks.getUnchecked(i)->itemID == trackId) {
+                marqueeAnchorTrackIdx = i;
+                marqueeTopTrackIdx = i;
+                marqueeBottomTrackIdx = i;
+                break;
+            }
+        }
+    }
+    marqueeStartBeat = std::min(startBeat, endBeat);
+    marqueeEndBeat = std::max(startBeat, endBeat);
+    repaint();
+}
+
+void ArrangeTimelineComponent::setMarqueeRangeMultiTrackForTest(int topTrackIdx,
+                                                               int bottomTrackIdx,
+                                                               double startBeat,
+                                                               double endBeat)
+{
+    if (edit == nullptr)
+        return;
+    const auto audioTracks = te::getAudioTracks(*edit);
+    if (audioTracks.isEmpty())
+        return;
+    const int top = std::clamp(std::min(topTrackIdx, bottomTrackIdx), 0, audioTracks.size() - 1);
+    const int bottom = std::clamp(std::max(topTrackIdx, bottomTrackIdx), top, audioTracks.size() - 1);
+    hasMarqueeRange = true;
+    marqueeAnchorTrackIdx = top;
+    marqueeTopTrackIdx = top;
+    marqueeBottomTrackIdx = bottom;
+    if (auto* tr = audioTracks.getUnchecked(top))
+        marqueeTrackId = tr->itemID;
     marqueeStartBeat = std::min(startBeat, endBeat);
     marqueeEndBeat = std::max(startBeat, endBeat);
     repaint();
@@ -1623,11 +1716,9 @@ void ArrangeTimelineComponent::refreshFromEdit()
         }),
         selectedClipIds.end());
 
-    // Validate marquee track ID against current Edit.
-    if (hasMarqueeRange && (!marqueeTrackId.isValid() || te::findAudioTrackForID(*edit, marqueeTrackId) == nullptr)) {
-        hasMarqueeRange = false;
-        marqueeTrackId = {};
-    }
+    // Validate marquee selection against current Edit.
+    if (hasMarqueeRange && getMarqueeTracks().empty())
+        clearMarqueeRange();
 
     rebuildRows();
     rebuildHeaderWidgets();
@@ -1719,13 +1810,13 @@ void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
 juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const juce::String& transactionName)
 {
     juce::Array<te::Clip*> result;
-    if (edit == nullptr || !hasMarqueeRange || !marqueeTrackId.isValid())
+    if (edit == nullptr || !hasMarqueeRange)
         return result;
     if (marqueeEndBeat <= marqueeStartBeat + kBeatEpsilon)
         return result;
 
-    auto* track = te::findAudioTrackForID(*edit, marqueeTrackId);
-    if (track == nullptr)
+    const auto tracks = getMarqueeTracks();
+    if (tracks.empty())
         return result;
 
     const auto t1 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
@@ -1733,12 +1824,16 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
     const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
 
     juce::Array<te::Clip::Ptr> overlapping;
-    for (auto* c : track->getClips()) {
-        if (c == nullptr)
+    for (auto* track : tracks) {
+        if (track == nullptr)
             continue;
-        const auto pos = c->getPosition();
-        if (pos.getEnd() > t1 + margin && pos.getStart() < t2 - margin)
-            overlapping.add(te::Clip::Ptr(c));
+        for (auto* c : track->getClips()) {
+            if (c == nullptr)
+                continue;
+            const auto pos = c->getPosition();
+            if (pos.getEnd() > t1 + margin && pos.getStart() < t2 - margin)
+                overlapping.add(te::Clip::Ptr(c));
+        }
     }
 
     if (overlapping.isEmpty())
@@ -1748,6 +1843,9 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::sliceMarqueeRangeClips(const ju
     for (auto& clipPtr : overlapping) {
         te::Clip* target = clipPtr.get();
         if (target == nullptr)
+            continue;
+        auto* track = dynamic_cast<te::AudioTrack*>(target->getTrack());
+        if (track == nullptr)
             continue;
 
         const auto pos1 = target->getPosition();
@@ -1802,8 +1900,7 @@ void ArrangeTimelineComponent::cutSelection()
         const auto sliced = sliceMarqueeRangeClips("Cut Marquee Range");
         if (!sliced.isEmpty()) {
             controller->cutClips(sliced);
-            hasMarqueeRange = false;
-            marqueeTrackId = {};
+            clearMarqueeRange();
             clearClipSelection();
             if (onEditChanged)
                 onEditChanged();
@@ -1840,8 +1937,7 @@ void ArrangeTimelineComponent::pasteAtPlayhead()
     if (!pastedIds.empty()) {
         selectedClipIds = std::move(pastedIds);
         clearMarkerSelection();
-        hasMarqueeRange = false;
-        marqueeTrackId = {};
+        clearMarqueeRange();
         if (onEditChanged)
             onEditChanged();
         updateScrollBars();
@@ -1887,8 +1983,7 @@ void ArrangeTimelineComponent::duplicateSelection()
     if (!newIds.empty()) {
         selectedClipIds = std::move(newIds);
         clearMarkerSelection();
-        hasMarqueeRange = false;
-        marqueeTrackId = {};
+        clearMarqueeRange();
         if (onEditChanged)
             onEditChanged();
         updateScrollBars();
@@ -1901,6 +1996,34 @@ void ArrangeTimelineComponent::repeatSelection()
     if (edit == nullptr || controller == nullptr)
         return;
 
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        const double spanBeats = marqueeEndBeat - marqueeStartBeat;
+        const auto sliced = sliceMarqueeRangeClips("Repeat Marquee Section");
+        std::vector<te::EditItemID> newIds;
+        newIds.reserve(static_cast<std::size_t>(sliced.size()));
+        for (auto* c : sliced) {
+            if (c == nullptr)
+                continue;
+            const double origStartB = c->getStartBeat().inBeats();
+            const double newStartB = marqueeEndBeat + std::max(0.0, origStartB - marqueeStartBeat);
+            if (auto dup = te::duplicateClip(*c)) {
+                dup->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(newStartB)), false, true);
+                newIds.push_back(dup->itemID);
+            }
+        }
+        if (!newIds.empty()) {
+            selectedClipIds = std::move(newIds);
+            marqueeStartBeat += spanBeats;
+            marqueeEndBeat += spanBeats;
+        }
+        clearMarkerSelection();
+        if (onEditChanged)
+            onEditChanged();
+        updateScrollBars();
+        repaint();
+        return;
+    }
+
     const auto clips = getSelectedClips();
     if (clips.isEmpty())
         return;
@@ -1909,8 +2032,7 @@ void ArrangeTimelineComponent::repeatSelection()
     if (!newIds.empty()) {
         selectedClipIds = std::move(newIds);
         clearMarkerSelection();
-        hasMarqueeRange = false;
-        marqueeTrackId = {};
+        clearMarqueeRange();
         if (onEditChanged)
             onEditChanged();
         updateScrollBars();
@@ -1923,14 +2045,17 @@ void ArrangeTimelineComponent::deleteSelection()
     if (edit == nullptr)
         return;
 
-    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon && marqueeTrackId.isValid()) {
-        if (auto* tr = te::findAudioTrackForID(*edit, marqueeTrackId)) {
+    if (hasMarqueeRange && marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+        const auto tracks = getMarqueeTracks();
+        if (!tracks.empty()) {
             const auto t1 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
             const auto t2 = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeEndBeat));
             edit->getUndoManager().beginNewTransaction("Delete Marquee Region");
-            tr->deleteRegion({ t1, t2 }, nullptr);
-            hasMarqueeRange = false;
-            marqueeTrackId = {};
+            for (auto* tr : tracks) {
+                if (tr != nullptr)
+                    tr->deleteRegion({ t1, t2 }, nullptr);
+            }
+            clearMarqueeRange();
             if (onEditChanged)
                 onEditChanged();
             repaint();
@@ -1982,8 +2107,7 @@ void ArrangeTimelineComponent::selectAllClips()
                 selectedClipIds.push_back(c->itemID);
         }
     }
-    hasMarqueeRange = false;
-    marqueeTrackId = {};
+    clearMarqueeRange();
     repaint();
 }
 
@@ -2028,8 +2152,7 @@ void ArrangeTimelineComponent::joinSelection()
 
     if (auto* joined = controller->joinMidiClips(clips)) {
         setSingleClipSelection(joined->itemID);
-        hasMarqueeRange = false;
-        marqueeTrackId = {};
+        clearMarqueeRange();
         if (onEditChanged)
             onEditChanged();
         repaint();
@@ -5074,31 +5197,38 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
         }
     }
 
-    // Marquee range or single-click vertical hairline overlay
-    if (hasMarqueeRange && marqueeTrackId.isValid()) {
+    // Marquee range or single-click vertical hairline overlay (single or multi-track)
+    if (hasMarqueeRange) {
+        int firstY = -1;
+        int lastBottom = -1;
         for (const auto& row : displayRows) {
-            if (row.kind == RowKind::audioTrack && row.trackId == marqueeTrackId) {
+            if (row.kind == RowKind::audioTrack && isTrackInMarquee(row.audioTrackIndex, row.trackId)) {
                 const int yScreen = timelineBounds.getY() + row.yTop - scrollY;
-                if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
-                    const float x1 = beatToX(marqueeStartBeat);
-                    const float x2 = beatToX(marqueeEndBeat);
-                    const auto mRect = juce::Rectangle<float>(x1,
-                                                              static_cast<float>(yScreen),
-                                                              std::max(kMinClipPx, x2 - x1),
-                                                              static_cast<float>(row.height));
-                    g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(kAlphaMarqueeFill));
-                    g.fillRect(mRect);
-                    g.setColour(NormaLookAndFeel::colour(t.accent_text));
-                    g.drawRect(mRect, kBorderW);
-                } else {
-                    const float hx = beatToX(marqueeStartBeat);
-                    g.setColour(NormaLookAndFeel::colour(t.accent_text));
-                    g.fillRect(hx - kFocusW * 0.5f,
-                               static_cast<float>(yScreen),
-                               kFocusW,
-                               static_cast<float>(row.height));
-                }
-                break;
+                if (firstY < 0)
+                    firstY = yScreen;
+                lastBottom = yScreen + row.height;
+            }
+        }
+        if (firstY >= 0 && lastBottom > firstY) {
+            const float spanH = static_cast<float>(lastBottom - firstY);
+            if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon) {
+                const float x1 = beatToX(marqueeStartBeat);
+                const float x2 = beatToX(marqueeEndBeat);
+                const auto mRect = juce::Rectangle<float>(x1,
+                                                          static_cast<float>(firstY),
+                                                          std::max(kMinClipPx, x2 - x1),
+                                                          spanH);
+                g.setColour(NormaLookAndFeel::colour(t.accent_fill).withAlpha(kAlphaMarqueeFill));
+                g.fillRect(mRect);
+                g.setColour(NormaLookAndFeel::colour(t.accent_text));
+                g.drawRect(mRect, kBorderW);
+            } else {
+                const float hx = beatToX(marqueeStartBeat);
+                g.setColour(NormaLookAndFeel::colour(t.accent_text));
+                g.fillRect(hx - kFocusW * 0.5f,
+                           static_cast<float>(firstY),
+                           kFocusW,
+                           spanH);
             }
         }
     }
@@ -5426,9 +5556,12 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
         return;
 
     const auto& t = laf.theme();
+    const auto& d = laf.daw();
     const auto clipF = clipRect.toFloat();
     const bool muted = clip.isMuted();
-    const auto baseCol = muted ? NormaLookAndFeel::colour(t.surface_raised) : NormaLookAndFeel::colour(trackColor);
+    const bool isPlayer = PlayerController::isPlayerRegion(clip);
+    const std::uint32_t effectiveColor = isPlayer ? d.track_player : trackColor;
+    const auto baseCol = muted ? NormaLookAndFeel::colour(t.surface_raised) : NormaLookAndFeel::colour(effectiveColor);
     const auto noteCol = muted ? NormaLookAndFeel::colour(t.text_tertiary).withAlpha(kAlphaMutedWave)
                                : baseCol.withAlpha(kAlphaWaveform);
 
@@ -5460,6 +5593,16 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
     g.setColour(NormaLookAndFeel::colour(muted ? t.text_tertiary : t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::label));
     juce::String title = clip.getName();
+    if (isPlayer) {
+        const auto pType = PlayerController::playerType(clip);
+        const juce::String rolePrefix = (pType == "bass") ? "Bass Player"
+                                        : (pType == "keys") ? "Keyboard Player"
+                                                            : "Drummer";
+        if (title.isEmpty())
+            title = rolePrefix;
+        else if (!title.containsIgnoreCase(rolePrefix))
+            title = rolePrefix + middotSep() + title;
+    }
     if (clip.isLooping())
         title += middotSep() + "Loop";
     if (muted)
@@ -5537,6 +5680,15 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
                     const float pitchNorm = static_cast<float>(n->getNoteNumber() - minNote) / static_cast<float>(std::max(1, maxNote - minNote));
                     const float ny = static_cast<float>(body.getBottom()) - noteH - pitchNorm * (static_cast<float>(body.getHeight()) - noteH);
                     g.fillRect(nx1, ny, nx2 - nx1, noteH);
+
+                    if (isPlayer) {
+                        const float velNorm = std::clamp(static_cast<float>(n->getVelocity()) / 127.0f, 0.15f, 1.0f);
+                        const float barH = std::max(kSpace2, static_cast<float>(body.getHeight()) * 0.34f * velNorm);
+                        const float barW = std::clamp((nx2 - nx1) * 0.55f, kSpace2, kSpace4);
+                        g.setColour(noteCol.withAlpha(0.32f));
+                        g.fillRect(nx1, static_cast<float>(body.getBottom()) - barH, barW, barH);
+                        g.setColour(noteCol);
+                    }
                 }
             }
         }
@@ -7351,8 +7503,7 @@ bool ArrangeTimelineComponent::keyPressed(const juce::KeyPress& key)
                 return true;
             }
             if (hasMarqueeRange) {
-                hasMarqueeRange = false;
-                marqueeTrackId = {};
+                clearMarqueeRange();
                 repaint();
                 return true;
             }
@@ -7659,8 +7810,7 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     const auto* row = findRowAtTimelineY(pos.y);
     if (row == nullptr) {
         clearClipSelection();
-        hasMarqueeRange = false;
-        marqueeTrackId = {};
+        clearMarqueeRange();
         dragMode = DragMode::rubberBandSelect;
         repaint();
         return;
@@ -7834,6 +7984,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         && row != nullptr && row->kind == RowKind::audioTrack) {
         hasMarqueeRange = true;
         marqueeTrackId = row->trackId;
+        marqueeAnchorTrackIdx = row->audioTrackIndex;
+        marqueeTopTrackIdx = row->audioTrackIndex;
+        marqueeBottomTrackIdx = row->audioTrackIndex;
         const double b = snapBeat(dragStartBeat, ignoreSnap);
         marqueeStartBeat = b;
         marqueeEndBeat = b;
@@ -7869,6 +8022,9 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         if (row->kind == RowKind::audioTrack) {
             hasMarqueeRange = true;
             marqueeTrackId = row->trackId;
+            marqueeAnchorTrackIdx = row->audioTrackIndex;
+            marqueeTopTrackIdx = row->audioTrackIndex;
+            marqueeBottomTrackIdx = row->audioTrackIndex;
             const double b = snapBeat(dragStartBeat, ignoreSnap);
             marqueeStartBeat = b;
             marqueeEndBeat = b;
@@ -7879,13 +8035,12 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    // 6. Clicking inside an active Marquee range (or on its hairline) slices cleanly
-    if (hasMarqueeRange && row->kind == RowKind::audioTrack && row->trackId == marqueeTrackId) {
+    // 6. Clicking inside an active Marquee range (or on its hairline) slices cleanly across spanned tracks
+    if (hasMarqueeRange && row->kind == RowKind::audioTrack && isTrackInMarquee(row->audioTrackIndex, row->trackId)) {
         if (marqueeEndBeat > marqueeStartBeat + kBeatEpsilon
             && dragStartBeat >= marqueeStartBeat && dragStartBeat <= marqueeEndBeat) {
             const auto sliced = sliceMarqueeRangeClips("Slice Marquee Region");
-            hasMarqueeRange = false;
-            marqueeTrackId = {};
+            clearMarqueeRange();
             if (!sliced.isEmpty()) {
                 selectedClipIds.clear();
                 for (auto* c : sliced) {
@@ -7900,32 +8055,34 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
         }
         if (std::abs(marqueeEndBeat - marqueeStartBeat) <= kBeatEpsilon
             && std::abs(static_cast<float>(pos.x) - beatToX(marqueeStartBeat)) <= kHandleZone) {
-            if (auto* at = te::findAudioTrackForID(*edit, marqueeTrackId)) {
-                const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
-                const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
-                juce::Array<te::Clip::Ptr> targets;
+            const auto splitTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(marqueeStartBeat));
+            const auto margin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
+            juce::Array<te::Clip::Ptr> targets;
+            for (auto* at : getMarqueeTracks()) {
+                if (at == nullptr)
+                    continue;
                 for (auto* c : at->getClips()) {
                     if (c != nullptr && splitTime > c->getPosition().getStart() + margin && splitTime < c->getPosition().getEnd() - margin)
                         targets.add(te::Clip::Ptr(c));
                 }
-                if (!targets.isEmpty()) {
-                    edit->getUndoManager().beginNewTransaction("Split at Marquee");
-                    for (auto& cp : targets)
-                        at->splitClip(*cp, splitTime);
-                    if (onEditChanged)
-                        onEditChanged();
-                }
             }
-            hasMarqueeRange = false;
-            marqueeTrackId = {};
+            if (!targets.isEmpty()) {
+                edit->getUndoManager().beginNewTransaction("Split at Marquee");
+                for (auto& cp : targets) {
+                    if (auto* ct = cp->getClipTrack())
+                        ct->splitClip(*cp, splitTime);
+                }
+                if (onEditChanged)
+                    onEditChanged();
+            }
+            clearMarqueeRange();
             repaint();
             return;
         }
     }
 
     // 7. Primary Pointer Tool on Clip (Trim / Fade / Loop / Move / Alt+Drag Duplicate / Select)
-    hasMarqueeRange = false;
-    marqueeTrackId = {};
+    clearMarqueeRange();
     juce::Rectangle<int> clipRect;
     if (auto* clip = findClipAt(pos, *row, clipRect)) {
         if (event.mods.isShiftDown()) {
@@ -8169,7 +8326,32 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
                                           : -1;
             const auto audioTracks = te::getAudioTracks(*edit);
             const bool hasValidTrackMove = (hoverAudioIdx >= 0 && anchorTrackIdx >= 0 && !audioTracks.isEmpty());
-            const int trackDelta = hasValidTrackMove ? (hoverAudioIdx - anchorTrackIdx) : 0;
+            int trackDelta = hasValidTrackMove ? (hoverAudioIdx - anchorTrackIdx) : 0;
+
+            if (trackDelta != 0) {
+                int firstIdx = initialClipStates.front().audioTrackIndex;
+                bool multiTrack = false;
+                bool sawMidi = false;
+                bool sawAudio = false;
+                bool sawPlayer = false;
+                for (const auto& st : initialClipStates) {
+                    if (st.audioTrackIndex != firstIdx)
+                        multiTrack = true;
+                    if (auto* c = te::findClipForID(*edit, st.clipId)) {
+                        if (auto* midi = dynamic_cast<te::MidiClip*>(c)) {
+                            if (PlayerController::isPlayerRegion(*midi))
+                                sawPlayer = true;
+                            else
+                                sawMidi = true;
+                        } else {
+                            sawAudio = true;
+                        }
+                    }
+                }
+                const int kindsPresent = (sawAudio ? 1 : 0) + (sawMidi ? 1 : 0) + (sawPlayer ? 1 : 0);
+                if (multiTrack && (kindsPresent > 1 || std::abs(pos.y - dragStartPos.y) < px(norma::core::space::s12 + norma::core::space::s2)))
+                    trackDelta = 0;
+            }
 
             for (const auto& st : initialClipStates) {
                 auto* clip = te::findClipForID(*edit, st.clipId);
@@ -8374,6 +8556,13 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
         case DragMode::marqueeRange: {
             marqueeStartBeat = std::min(dragStartBeat, snappedBeat);
             marqueeEndBeat = std::max(dragStartBeat, snappedBeat);
+            if (marqueeAnchorTrackIdx >= 0) {
+                if (const auto* hoverRow = findRowAtTimelineY(pos.y);
+                    hoverRow != nullptr && hoverRow->kind == RowKind::audioTrack && hoverRow->audioTrackIndex >= 0) {
+                    marqueeTopTrackIdx = std::min(marqueeAnchorTrackIdx, hoverRow->audioTrackIndex);
+                    marqueeBottomTrackIdx = std::max(marqueeAnchorTrackIdx, hoverRow->audioTrackIndex);
+                }
+            }
             repaint();
             break;
         }

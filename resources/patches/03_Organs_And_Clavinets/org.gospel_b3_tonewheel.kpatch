@@ -1,68 +1,70 @@
 {
-  "id": "org.gospel_b3_tonewheel",
-  "name": "Gospel B3 Tonewheel",
-  "category": "Organs and Clavinets",
-  "subcategory": "Tonewheel",
-  "trackType": "instrument",
-  "tags": [
-    "organ",
-    "b3",
-    "gospel",
-    "leslie",
-    "drawbar"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "Fast Rotary Tremolo",
-      "params": {
-        "mode": 3,
-        "rateHz": 6.2,
-        "depth": 50,
-        "stereoPhase": 140,
-        "mix": 45
-      }
-    },
-    {
-      "xmlType": "airwindows_purestwarm"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 150,
-        "Low-pass gain": -1,
-        "Mid freq 1": 800,
-        "Mid gain 1": -1,
-        "Mid freq 2": 4000,
-        "Mid gain 2": 2,
-        "High-pass freq": 10000,
-        "High-pass gain": 0.5
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Studio Booth",
-      "params": {
-        "wetPct": 6,
-        "dryPct": 100
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -14
-    }
-  ]
+    "id":  "org.gospel_b3_tonewheel",
+    "name":  "Gospel B3 Tonewheel",
+    "category":  "Organs and Clavinets",
+    "subcategory":  "Tonewheel",
+    "trackType":  "instrument",
+    "tags":  [
+                 "organ",
+                 "b3",
+                 "gospel",
+                 "leslie",
+                 "drawbar"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "drawbar_organ"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "Fast Rotary Tremolo",
+                        "params":  {
+                                       "mode":  3,
+                                       "rateHz":  6.2,
+                                       "depth":  50,
+                                       "stereoPhase":  140,
+                                       "mix":  45
+                                   }
+                    },
+                    {
+                        "xmlType":  "airwindows_purestwarm"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  150,
+                                       "Low-pass gain":  -1,
+                                       "Mid freq 1":  800,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  4000,
+                                       "Mid gain 2":  2,
+                                       "High-pass freq":  10000,
+                                       "High-pass gain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Studio Booth",
+                        "params":  {
+                                       "wetPct":  6,
+                                       "dryPct":  100
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -14
+                  }
+              ]
 }

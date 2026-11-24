@@ -45,6 +45,8 @@ public:
     /** Called after every region change this view makes. */
     std::function<void()> onRegionChanged;
 
+    bool isAudioRegion() const;
+
     //==============================================================================
     // Test seams
     float getRegionGainDbForTest() const;
@@ -64,7 +66,6 @@ private:
 
     te::Clip* resolveClip() const;
     te::WaveAudioClip* resolveWaveClip() const;
-    bool isAudioRegion() const;
 
     void refreshFromClip();
     void updateToolbarValues();

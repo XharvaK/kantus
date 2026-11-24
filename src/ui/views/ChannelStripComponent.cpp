@@ -7,9 +7,12 @@
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInEffects.h"
+#include "engine/BuiltInPluginPresets.h"
 #include "engine/AutomationController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
@@ -36,6 +39,7 @@ constexpr float kMaxGrDb = 24.0f;
 // Buses 1 to 4 always appear in the aux bus menus; higher buses appear once they are in use.
 constexpr int kLegacyAuxBusMenuCount = 4;
 constexpr int kAuxBusMenuBaseId = 100;
+constexpr int kStudioAuxBusMenuBaseId = 500;
 constexpr int kNewAuxBusMenuId = 199;
 constexpr int kPeakHoldFrames = 24;
 constexpr float kPeakDecayPerFrame = 0.014f;
@@ -3372,6 +3376,73 @@ void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, cons
         onOpenPluginEditor(*replacement);
 }
 
+te::AudioTrack* ChannelStripComponent::ensureStudioAuxBus(te::Edit& edit,
+                                                            ProjectController& controller,
+                                                            int busIndex)
+{
+    struct StudioBusSpec {
+        const char* name;
+        const char* pluginXmlType;
+        const char* presetName;
+        bool isReverb;
+    };
+    static const std::array<StudioBusSpec, 3> kSpecs { {
+        { "Studio Room", StudioReverbPlugin::xmlTypeName, "100% Wet Aux Room", true },
+        { "Vocal Plate", StudioReverbPlugin::xmlTypeName, "100% Wet Aux Plate", true },
+        { "Stereo Tape Delay", TapeDelayPlugin::xmlTypeName, "100% Wet Aux Delay", false }
+    } };
+    if (busIndex < 0 || busIndex >= static_cast<int>(kSpecs.size()))
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track != nullptr && ProjectController::isAuxBusTrack(*track)) {
+            const auto nums = auxBusNumbersOf(*track);
+            if (std::find(nums.begin(), nums.end(), busIndex) != nums.end())
+                return track;
+        }
+    }
+
+    const auto& spec = kSpecs[static_cast<std::size_t>(busIndex)];
+    auto* busTrack = controller.addAuxBusTrack(spec.name, busIndex);
+    if (busTrack == nullptr)
+        return nullptr;
+
+    if (auto plugin = edit.getPluginCache().createNewPlugin(spec.pluginXmlType, {})) {
+        int insertIdx = busTrack->pluginList.size();
+        if (auto* ret = busTrack->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>()) {
+            const int rIdx = busTrack->pluginList.indexOf(ret);
+            if (rIdx >= 0)
+                insertIdx = rIdx + 1;
+        } else if (auto* vol = busTrack->getVolumePlugin()) {
+            const int vIdx = busTrack->pluginList.indexOf(vol);
+            if (vIdx >= 0)
+                insertIdx = vIdx;
+        }
+        busTrack->pluginList.insertPlugin(plugin, insertIdx, nullptr);
+
+        const auto& presets = BuiltInPluginPresets::getPresets(spec.pluginXmlType);
+        for (const auto& preset : presets) {
+            if (juce::String(preset.name) == spec.presetName) {
+                for (const auto& pv : preset.values) {
+                    if (auto param = plugin->getAutomatableParameterByID(pv.paramID))
+                        param->setParameter(pv.value, juce::sendNotificationSync);
+                }
+                break;
+            }
+        }
+        if (spec.isReverb) {
+            if (auto dry = plugin->getAutomatableParameterByID("dryPct"))
+                dry->setParameter(0.0f, juce::sendNotificationSync);
+            if (auto wet = plugin->getAutomatableParameterByID("wetPct"))
+                wet->setParameter(100.0f, juce::sendNotificationSync);
+        } else {
+            if (auto mix = plugin->getAutomatableParameterByID("mix"))
+                mix->setParameter(100.0f, juce::sendNotificationSync);
+        }
+    }
+    return busTrack;
+}
+
 void ChannelStripComponent::showAuxSendMenu()
 {
     auto* track = audioTrack.get();
@@ -3382,6 +3453,17 @@ void ChannelStripComponent::showAuxSendMenu()
     const int currentBus = (send != nullptr) ? send->getBusNumber() : -1;
 
     juce::PopupMenu menu;
+    menu.addSectionHeader("Quick Studio Sends");
+    menu.addItem(kStudioAuxBusMenuBaseId + 0,
+                 juce::String::fromUTF8("Bus 1 \xe2\x80\x94 Studio Room (Reverb)"),
+                 true, currentBus == 0);
+    menu.addItem(kStudioAuxBusMenuBaseId + 1,
+                 juce::String::fromUTF8("Bus 2 \xe2\x80\x94 Vocal Plate (Reverb)"),
+                 true, currentBus == 1);
+    menu.addItem(kStudioAuxBusMenuBaseId + 2,
+                 juce::String::fromUTF8("Bus 3 \xe2\x80\x94 Stereo Tape Delay (1/8D)"),
+                 true, currentBus == 2);
+    menu.addSeparator();
     menu.addSectionHeader("Aux Send Target");
     for (const auto& entry : getAuxBusMenuEntries()) {
         if (entry.isNewBus) {
@@ -3420,7 +3502,11 @@ void ChannelStripComponent::showAuxSendMenu()
                                return;
 
                            int busIdx = -1;
-                           if (result == kNewAuxBusMenuId) {
+                           bool isStudioQuickBus = false;
+                           if (result >= kStudioAuxBusMenuBaseId && result < kStudioAuxBusMenuBaseId + 3) {
+                               busIdx = result - kStudioAuxBusMenuBaseId;
+                               isStudioQuickBus = true;
+                           } else if (result == kNewAuxBusMenuId) {
                                if (createNextAuxBus(*safeThis->edit, safeThis->projectController, busIdx) == nullptr)
                                    return;
                            } else if (result >= kAuxBusMenuBaseId && result < kAuxBusMenuBaseId + kMaxAuxBusCount) {
@@ -3428,7 +3514,11 @@ void ChannelStripComponent::showAuxSendMenu()
                            }
 
                            if (busIdx >= 0) {
-                               safeThis->edit->getUndoManager().beginNewTransaction("Set Aux Send");
+                               safeThis->edit->getUndoManager().beginNewTransaction(
+                                   isStudioQuickBus ? "Wire Studio Aux Send" : "Set Aux Send");
+                               if (isStudioQuickBus)
+                                   ensureStudioAuxBus(*safeThis->edit, safeThis->projectController, busIdx);
+
                                auto* existing = safeThis->findPrimaryAuxSend();
                                if (existing == nullptr) {
                                    if (auto p = safeThis->edit->getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {})) {
@@ -3442,7 +3532,7 @@ void ChannelStripComponent::showAuxSendMenu()
                                        safeTrack->pluginList.insertPlugin(p, insertIdx, nullptr);
                                        existing = dynamic_cast<te::AuxSendPlugin*>(p.get());
                                        if (existing != nullptr)
-                                           safeThis->projectController.setAuxSendGainDb(*existing, -6.0f);
+                                           safeThis->projectController.setAuxSendGainDb(*existing, isStudioQuickBus ? -12.0f : -6.0f);
                                    }
                                }
                                if (existing != nullptr)

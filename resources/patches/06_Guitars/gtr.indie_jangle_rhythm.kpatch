@@ -1,70 +1,72 @@
 {
-  "id": "gtr.indie_jangle_rhythm",
-  "name": "Indie Jangle Rhythm",
-  "category": "Guitars",
-  "subcategory": "Indie",
-  "trackType": "instrument",
-  "tags": [
-    "guitar",
-    "jangle",
-    "indie",
-    "rhythm",
-    "bright"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Guitars/ElectricClean/ElectricClean.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "warm_tines_ep"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "kantusModulation",
-      "preset": "80s Clean Guitar Chorus",
-      "params": {
-        "rateHz": 1.4,
-        "depth": 30,
-        "mix": 28
-      }
-    },
-    {
-      "xmlType": "airwindows_purestwarm"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 200,
-        "Low-pass gain": -2,
-        "Mid freq 1": 900,
-        "Mid gain 1": -1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 2,
-        "High-pass freq": 9000,
-        "High-pass gain": 2
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Glue",
-      "params": {
-        "thresholdDb": -22,
-        "ratio": 0.5
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -16
-    },
-    {
-      "busRole": "plate",
-      "levelDb": -22
-    }
-  ]
+    "id":  "gtr.indie_jangle_rhythm",
+    "name":  "Indie Jangle Rhythm",
+    "category":  "Guitars",
+    "subcategory":  "Indie",
+    "trackType":  "instrument",
+    "tags":  [
+                 "guitar",
+                 "jangle",
+                 "indie",
+                 "rhythm",
+                 "bright"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Guitars/ElectricClean/ElectricClean.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "plucked_nylon"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusModulation",
+                        "preset":  "80s Clean Guitar Chorus",
+                        "params":  {
+                                       "rateHz":  1.4,
+                                       "depth":  30,
+                                       "mix":  28
+                                   }
+                    },
+                    {
+                        "xmlType":  "airwindows_purestwarm"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  200,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  900,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  2,
+                                       "High-pass freq":  9000,
+                                       "High-pass gain":  2
+                                   }
+                    },
+                    {
+                        "xmlType":  "compressor",
+                        "preset":  "Glue",
+                        "params":  {
+                                       "thresholdDb":  -22,
+                                       "ratio":  0.5
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -16
+                  },
+                  {
+                      "busRole":  "plate",
+                      "levelDb":  -22
+                  }
+              ]
 }

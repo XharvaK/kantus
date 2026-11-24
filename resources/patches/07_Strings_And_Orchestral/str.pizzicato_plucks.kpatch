@@ -1,54 +1,56 @@
 {
-  "id": "str.pizzicato_plucks",
-  "name": "Pizzicato Plucks",
-  "category": "Strings and Orchestral",
-  "subcategory": "Pizzicato",
-  "trackType": "instrument",
-  "tags": [
-    "strings",
-    "pizzicato",
-    "pluck",
-    "short"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Strings/VSCO2/VSCO2-Pizzicato.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 200,
-        "Low-pass gain": -2,
-        "Mid freq 1": 1500,
-        "Mid gain 1": 1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 6000,
-        "High-pass gain": 1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Studio Booth",
-      "params": {
-        "wetPct": 10,
-        "dryPct": 100,
-        "decaySec": 0.9
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -20
-    }
-  ]
+    "id":  "str.pizzicato_plucks",
+    "name":  "Pizzicato Plucks",
+    "category":  "Strings and Orchestral",
+    "subcategory":  "Pizzicato",
+    "trackType":  "instrument",
+    "tags":  [
+                 "strings",
+                 "pizzicato",
+                 "pluck",
+                 "short"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Strings/VSCO2/VSCO2-Pizzicato.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "ensemble_strings"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  200,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  1500,
+                                       "Mid gain 1":  1,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  0.5,
+                                       "High-pass freq":  6000,
+                                       "High-pass gain":  1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Studio Booth",
+                        "params":  {
+                                       "wetPct":  10,
+                                       "dryPct":  100,
+                                       "decaySec":  0.9
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -20
+                  }
+              ]
 }

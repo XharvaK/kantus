@@ -69,6 +69,12 @@ public:
     /** Number of aux bus numbers claimed by any track in the edit. */
     static int countAuxBusesInUse(te::Edit& edit);
 
+    /** Ensures Bus 0 ("Studio Room"), Bus 1 ("Vocal Plate"), or Bus 2 ("Stereo Tape Delay")
+        exists with its studio effect preset loaded (100% wet). Returns nullptr outside 0..2. */
+    static te::AudioTrack* ensureStudioAuxBus(te::Edit& edit,
+                                              ProjectController& controller,
+                                              int busIndex);
+
     /** Rows for the aux bus menus: buses 1 to 4 plus every bus in use, then a New Bus row. */
     std::vector<AuxBusMenuEntry> getAuxBusMenuEntries() const;
 

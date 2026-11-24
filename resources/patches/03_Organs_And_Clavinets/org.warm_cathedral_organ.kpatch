@@ -1,55 +1,57 @@
 {
-  "id": "org.warm_cathedral_organ",
-  "name": "Warm Cathedral Organ",
-  "category": "Organs and Clavinets",
-  "subcategory": "Cathedral",
-  "trackType": "instrument",
-  "tags": [
-    "organ",
-    "cathedral",
-    "church",
-    "huge"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Organs/CathedralOrgan/CathedralOrgan.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 120,
-        "Low-pass gain": -2,
-        "Mid freq 1": 500,
-        "Mid gain 1": -1,
-        "Mid freq 2": 2500,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 6000,
-        "High-pass gain": 0.5
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Long Cathedral",
-      "params": {
-        "wetPct": 40,
-        "dryPct": 85,
-        "decaySec": 8,
-        "preDelayMs": 40
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "plate",
-      "levelDb": -20
-    }
-  ]
+    "id":  "org.warm_cathedral_organ",
+    "name":  "Warm Cathedral Organ",
+    "category":  "Organs and Clavinets",
+    "subcategory":  "Cathedral",
+    "trackType":  "instrument",
+    "tags":  [
+                 "organ",
+                 "cathedral",
+                 "church",
+                 "huge"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Organs/CathedralOrgan/CathedralOrgan.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "drawbar_organ"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  120,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  500,
+                                       "Mid gain 1":  -1,
+                                       "Mid freq 2":  2500,
+                                       "Mid gain 2":  0.5,
+                                       "High-pass freq":  6000,
+                                       "High-pass gain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Long Cathedral",
+                        "params":  {
+                                       "wetPct":  40,
+                                       "dryPct":  85,
+                                       "decaySec":  8,
+                                       "preDelayMs":  40
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "plate",
+                      "levelDb":  -20
+                  }
+              ]
 }

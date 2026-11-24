@@ -85,6 +85,7 @@ public:
     void flushPendingDocumentChanges();
 
     te::Engine& getEngine() noexcept { return *engine; }
+    bool isHeadlessSession() const noexcept { return ! hardwareDevicesOpened; }
 
     //==============================================================================
     // One render at a time across every entry point (UI bounce, freeze, render.export,

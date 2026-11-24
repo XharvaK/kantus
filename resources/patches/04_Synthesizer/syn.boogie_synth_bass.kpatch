@@ -1,57 +1,59 @@
 {
-  "id": "syn.boogie_synth_bass",
-  "name": "Boogie Synth Bass",
-  "category": "Synthesizer",
-  "subcategory": "Synth Bass",
-  "trackType": "instrument",
-  "tags": [
-    "bass",
-    "boogie",
-    "disco",
-    "funk"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "vst3",
-      "relPath": "Surge XT"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "studio_bass"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "airwindows_dyno"
-    },
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 120,
-        "Low-pass gain": -1,
-        "Mid freq 1": 700,
-        "Mid gain 1": 2,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 1,
-        "High-pass freq": 8000,
-        "High-pass gain": -1
-      }
-    },
-    {
-      "xmlType": "compressor",
-      "preset": "Drum Punch",
-      "params": {
-        "thresholdDb": -18,
-        "ratio": 0.28,
-        "attack": 12
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -22
-    }
-  ]
+    "id":  "syn.boogie_synth_bass",
+    "name":  "Boogie Synth Bass",
+    "category":  "Synthesizer",
+    "subcategory":  "Synth Bass",
+    "trackType":  "instrument",
+    "tags":  [
+                 "bass",
+                 "boogie",
+                 "disco",
+                 "funk"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "vst3",
+                                         "relPath":  "Surge XT"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "sub_synth_bass"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "airwindows_dyno"
+                    },
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  120,
+                                       "Low-pass gain":  -1,
+                                       "Mid freq 1":  700,
+                                       "Mid gain 1":  2,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  1,
+                                       "High-pass freq":  8000,
+                                       "High-pass gain":  -1
+                                   }
+                    },
+                    {
+                        "xmlType":  "compressor",
+                        "preset":  "Drum Punch",
+                        "params":  {
+                                       "thresholdDb":  -18,
+                                       "ratio":  0.28,
+                                       "attack":  12
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -22
+                  }
+              ]
 }

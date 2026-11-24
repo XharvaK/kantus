@@ -1,53 +1,55 @@
 {
-  "id": "brass.warm_flugelhorn",
-  "name": "Warm Flugelhorn",
-  "category": "Brass and Winds",
-  "subcategory": "Flugelhorn",
-  "trackType": "instrument",
-  "tags": [
-    "brass",
-    "flugelhorn",
-    "warm",
-    "solo"
-  ],
-  "midiFx": [],
-  "instrument": {
-    "preferred": {
-      "kind": "sfz",
-      "relPath": "SFZ/Brass/VSCO2/VSCO2-Flugelhorn.sfz"
-    },
-    "fallback": {
-      "kind": "builtInPatch",
-      "synthPreset": "analog_pad"
-    }
-  },
-  "audioFx": [
-    {
-      "xmlType": "4bandEq",
-      "params": {
-        "Low-pass freq": 200,
-        "Low-pass gain": -2,
-        "Mid freq 1": 1500,
-        "Mid gain 1": 1,
-        "Mid freq 2": 3000,
-        "Mid gain 2": 0.5,
-        "High-pass freq": 5000,
-        "High-pass gain": -1
-      }
-    },
-    {
-      "xmlType": "kantusStudioReverb",
-      "preset": "Warm Rhodes Hall",
-      "params": {
-        "wetPct": 16,
-        "dryPct": 100
-      }
-    }
-  ],
-  "sends": [
-    {
-      "busRole": "room",
-      "levelDb": -18
-    }
-  ]
+    "id":  "brass.warm_flugelhorn",
+    "name":  "Warm Flugelhorn",
+    "category":  "Brass and Winds",
+    "subcategory":  "Flugelhorn",
+    "trackType":  "instrument",
+    "tags":  [
+                 "brass",
+                 "flugelhorn",
+                 "warm",
+                 "solo"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Brass/VSCO2/VSCO2-Flugelhorn.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "brass_section"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "4bandEq",
+                        "params":  {
+                                       "Low-pass freq":  200,
+                                       "Low-pass gain":  -2,
+                                       "Mid freq 1":  1500,
+                                       "Mid gain 1":  1,
+                                       "Mid freq 2":  3000,
+                                       "Mid gain 2":  0.5,
+                                       "High-pass freq":  5000,
+                                       "High-pass gain":  -1
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Warm Rhodes Hall",
+                        "params":  {
+                                       "wetPct":  16,
+                                       "dryPct":  100
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -18
+                  }
+              ]
 }
