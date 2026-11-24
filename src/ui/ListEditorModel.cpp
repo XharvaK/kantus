@@ -123,13 +123,13 @@ juce::Array<int> ListEditorModel::columnWidths(Tab tab, EventLevel level)
     switch (tab) {
         case Tab::events:
             if (level == EventLevel::regions)
-                return { 56, 96, 54, 44 };
-            return { 60, 34, 28, 46, 30, 50 };
+                return { 76, 108, 66, 50 };
+            return { 58, 46, 52, 54, 42, 48 };
         case Tab::markers:
-            return { 96, 66, 44, 48 };
+            return { 104, 68, 52, 76 };
         case Tab::tempo:
         case Tab::signature:
-            return { 74, 74 };
+            return { 120, 120 };
     }
     return {};
 }

@@ -8,7 +8,7 @@
 - **Target OS & Hardware Baseline:** Windows 11 x64, MOTU M2 (ASIO / WASAPI), RØDE PodMic, Novation Launchkey Mini Mk3
 
 ## Design System (Norma)
-- UI design tokens and rules live in `c:\Users\Xharv\Projects\Norma` on branch `kantus` (`norma/profiles/kantus.md`, `norma/tokens/themes/kantus.tokens.json`).
+- UI design tokens and rules live in `c:\Users\Xharv\Projects\Norma` on branch `main` (`norma/profiles/kantus.md`, `norma/tokens/themes/kantus.tokens.json`).
 - **Never hardcode literal colors, font sizes, spacing, or radii in C++ UI code.** Sync generated headers from Norma via:
   ```powershell
   powershell -ExecutionPolicy Bypass -File scripts/sync-tokens.ps1

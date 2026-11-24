@@ -1016,8 +1016,10 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
     const auto dbRect = body.removeFromBottom(titleH);
     body.removeFromBottom(gap2);
 
-    // FX rows follow the inserts: every insert plus exactly one empty slot, up to the mode's
-    // slot limit. Inserts beyond what fits collapse into one faint "N more" slot.
+    // FX rows follow the inserts: every insert plus one empty "+" slot, up to the mode's
+    // slot limit. Both `capacitySlots` and `rimsSectionH` stay fixed for a given strip geometry
+    // so Pan knobs and Volume faders stay horizontally aligned between adjacent strips
+    // (including Selected Track vs Stereo Out in the Inspector) regardless of FX count.
     const int fxCount = static_cast<int>(collectInsertEffects().size());
     int maxFxSlots = 1;
     bool separateSlots = false;
@@ -1037,20 +1039,29 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
                             ? px(norma::core::size::bar)
                             : (isMedMode ? px(norma::core::size::controlMd) : ctrlSm);
     int eqH = fullEqH;
-    int slots = std::clamp(fxCount + 1, 1, maxFxSlots);
-    bool showMore = separateSlots && fxCount > slots;
+    int capacitySlots = maxFxSlots;
 
     auto layoutRows = [&](StripLayout& o,
                           juce::Rectangle<int> b,
                           int eqHeight,
-                          int slotCount,
-                          bool more,
+                          int reservedFxSlots,
                           bool outputSlot) {
         o = StripLayout{};
-        o.visibleFxSlots = slotCount;
         o.showSeparateAddFx = separateSlots;
         o.showOutputSlot = outputSlot;
         o.dbRect = dbRect;
+
+        int slotCount = 1;
+        bool more = false;
+        if (separateSlots) {
+            if (fxCount > reservedFxSlots && reservedFxSlots >= 2) {
+                slotCount = reservedFxSlots - 1;
+                more = true;
+            } else {
+                slotCount = std::clamp(fxCount + 1, 1, reservedFxSlots);
+            }
+        }
+        o.visibleFxSlots = slotCount;
 
         o.titleRect = b.removeFromTop(titleH);
         if (!masterStrip) {
@@ -1073,14 +1084,22 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         o.inputToFxDividerY = b.getY();
         b.removeFromTop(gap2);
 
+        int fxRowsPlaced = 0;
         for (int i = 0; i < slotCount; ++i) {
             o.fxRects[static_cast<std::size_t>(i)] = b.removeFromTop(ctrlSm);
             b.removeFromTop(gap2);
+            ++fxRowsPlaced;
         }
 
         if (more && separateSlots) {
             o.addFxRect = b.removeFromTop(ctrlSm);
             b.removeFromTop(gap2);
+            ++fxRowsPlaced;
+        }
+
+        if (separateSlots && fxRowsPlaced < reservedFxSlots) {
+            const int unusedRows = reservedFxSlots - fxRowsPlaced;
+            b.removeFromTop(unusedRows * (ctrlSm + gap2));
         }
 
         o.fxToSendDividerY = b.getY();
@@ -1118,10 +1137,15 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         o.routingToControlsDividerY = b.getY();
         b.removeFromTop(isFullMode ? gap6 : gap4);
 
-        // R / I / M / S row (guarantees >= 24x24px buttons at any strip width)
+        // R / I / M / S row (guarantees >= 24x24px buttons at any strip width).
+        // Reserve identical vertical space on Master so Pan knobs & Faders align across Inspector/Mixer.
         const int minSingleRowW = ctrlSm * 4 + gap2 * 3;
-        o.twoRowRims = (!masterStrip && b.getWidth() < minSingleRowW);
-        o.rimsRect = b.removeFromTop(o.twoRowRims ? (ctrlSm * 2 + gap2) : ctrlSm);
+        const bool narrowRims = (b.getWidth() < minSingleRowW);
+        o.twoRowRims = (!masterStrip && narrowRims);
+        const int rimsSectionH = narrowRims ? (ctrlSm * 2 + gap2) : ctrlSm;
+        auto rimsBlock = b.removeFromTop(rimsSectionH);
+        o.rimsRect = o.twoRowRims ? rimsBlock
+                                  : rimsBlock.withSizeKeepingCentre(rimsBlock.getWidth(), ctrlSm);
         b.removeFromTop(vertGap);
 
         // Circular Rotary Pan Knob + Tabular Readout (-64..C..+64)
@@ -1167,23 +1191,17 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 
     StripLayout best;
     for (int attempt = 0; attempt < 12; ++attempt) {
-        layoutRows(best, body, eqH, slots, showMore, showOutput);
+        layoutRows(best, body, eqH, capacitySlots, showOutput);
         if (best.faderRect.getHeight() >= minFaderH)
             break;
 
-        // Compact in the card's order until the fader keeps its share.
-        if (slots > fxCount && slots > 1) {
-            slots = std::max(1, fxCount);
-            showMore = separateSlots && fxCount > slots;
-            continue;
-        }
+        // Compact in height-invariant order so all strips of equal height stay aligned.
         if (eqH > ctrlSm) {
             eqH = ctrlSm;
             continue;
         }
-        if (slots > 1) {
-            --slots;
-            showMore = separateSlots && fxCount > slots;
+        if (capacitySlots > 1) {
+            --capacitySlots;
             continue;
         }
         break;

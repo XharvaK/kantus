@@ -2755,36 +2755,8 @@ void MainComponent::setupControls()
         syncFromSession();
     };
     countInBtn.onClick = [this] {
-        juce::PopupMenu menu;
-        const auto mode = session.getCountInMode();
-        menu.addItem(1, "Off", true, mode.isOff());
-        menu.addSeparator();
-        for (int bars = 1; bars <= RecordController::kMaxBars; ++bars) {
-            menu.addItem(100 + bars,
-                         juce::String(bars) + (bars == 1 ? " bar" : " bars"),
-                         true,
-                         mode.kind == RecordController::CountInMode::Kind::bars && mode.bars == bars);
-        }
-        menu.addSeparator();
-        menu.addItem(201, "1 beat", true,
-                     mode.kind == RecordController::CountInMode::Kind::beats && mode.beats == 1);
-        menu.addItem(202, "2 beats", true,
-                     mode.kind == RecordController::CountInMode::Kind::beats && mode.beats == 2);
-
-        juce::Component::SafePointer<MainComponent> safeThis(this);
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&countInBtn),
-                           [safeThis](int result) {
-                               if (safeThis == nullptr || result == 0)
-                                   return;
-                               const juce::String modeText = MainComponent::countInModeTextForMenuId(result);
-
-                               auto obj = std::make_unique<juce::DynamicObject>();
-                               obj->setProperty("mode", modeText);
-                               RecordController::applyCommand(safeThis->session,
-                                                              "kantus.record.setCountIn",
-                                                              juce::var(obj.release()));
-                               safeThis->syncFromSession();
-                           });
+        commandRegistry.invoke("kantus.record.toggleCountIn");
+        syncFromSession();
     };
 
     masterVolumeSlider.setRange(0.0, 1.0, 0.001);
@@ -2831,10 +2803,23 @@ void MainComponent::setupControls()
     librarySearch.setWantsKeyboardFocus(true);
     librarySearch.setTooltip(labelWithShortcut(commandRegistry, "Filter patches by name", "kantus.view.searchLibrary"));
     librarySearch.setFont(laf.makeFont(norma::core::text::body));
-    librarySearch.onTextChange = [this] { updateLibraryFilter(); };
+    librarySearch.onTextChange = [this] {
+        libraryScrollOffset = 0;
+        if (librarySf2BrowserActive)
+            updateLibrarySf2Filter();
+        else
+            updateLibraryFilter();
+    };
     librarySearch.onEscapeKey = [this] {
-        librarySearch.clear();
-        updateLibraryFilter();
+        if (librarySearch.getText().isNotEmpty()) {
+            librarySearch.clear();
+            if (librarySf2BrowserActive)
+                updateLibrarySf2Filter();
+            else
+                updateLibraryFilter();
+        } else if (librarySf2BrowserActive) {
+            closeLibrarySf2Browser();
+        }
     };
     addChildComponent(librarySearch);
 
@@ -2850,12 +2835,15 @@ void MainComponent::setupControls()
     libraryViewBox.setSelectedId(4, juce::dontSendNotification);
     libraryViewBox.setTooltip("Library view");
     libraryViewBox.onChange = [this] {
+        if (librarySf2BrowserActive)
+            closeLibrarySf2Browser();
         const int id = libraryViewBox.getSelectedId();
         libraryView = id == 1 ? LibraryManifest::LibraryView::instruments
                       : id == 2 ? LibraryManifest::LibraryView::effects
                       : id == 3 ? LibraryManifest::LibraryView::loops
                                 : LibraryManifest::LibraryView::all;
         libraryCategory = "All";
+        libraryScrollOffset = 0;
         refreshLibraryCategories();
         updateLibraryFilter();
     };
@@ -2865,15 +2853,21 @@ void MainComponent::setupControls()
     libraryLinkToggle.setToggleState(libraryLinkToSelection, juce::dontSendNotification);
     libraryLinkToggle.onClick = [this] {
         libraryLinkToSelection = libraryLinkToggle.getToggleState();
-        if (libraryLinkToSelection)
+        if (libraryLinkToSelection && !librarySf2BrowserActive)
             updateLibraryViewForSelection();
     };
     addChildComponent(libraryLinkToggle);
 
     libraryCategoryBox.setTooltip("Library category");
     libraryCategoryBox.onChange = [this] {
-        libraryCategory = libraryCategoryBox.getText();
-        updateLibraryFilter();
+        libraryScrollOffset = 0;
+        if (librarySf2BrowserActive) {
+            librarySf2Category = libraryCategoryBox.getText();
+            updateLibrarySf2Filter();
+        } else {
+            libraryCategory = libraryCategoryBox.getText();
+            updateLibraryFilter();
+        }
     };
     addChildComponent(libraryCategoryBox);
     refreshLibraryCategories();
@@ -3262,6 +3256,9 @@ void MainComponent::showLibraryRowMenu(int rowIndex)
 
 void MainComponent::setLibraryViewForTest(const juce::String& view)
 {
+    if (librarySf2BrowserActive)
+        closeLibrarySf2Browser();
+
     const auto lower = view.trim().toLowerCase();
     libraryView = lower == "instruments" ? LibraryManifest::LibraryView::instruments
                   : lower == "effects"   ? LibraryManifest::LibraryView::effects
@@ -3273,6 +3270,7 @@ void MainComponent::setLibraryViewForTest(const juce::String& view)
                                                                             : 4;
     libraryViewBox.setSelectedId(viewId, juce::dontSendNotification);
     libraryCategory = "All";
+    libraryScrollOffset = 0;
     refreshLibraryCategories();
     updateLibraryFilter();
 }
@@ -3499,9 +3497,32 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
                 if (auto p = host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0))
                     starter = dynamic_cast<StarterInstrumentPlugin*>(p.get());
             }
-            if (starter == nullptr || !starter->loadSfzFile(file))
+            if (starter == nullptr) {
                 noteDialogRequest("library.sfzFailed." + row.manifestId,
                                   "The SFZ instrument \"" + row.name + "\" could not be loaded.");
+            } else if (headlessDialogMode) {
+                if (!starter->loadSfzFile(file))
+                    noteDialogRequest("library.sfzFailed." + row.manifestId,
+                                      "The SFZ instrument \"" + row.name + "\" could not be loaded.");
+            } else {
+                const auto manifestId = row.manifestId;
+                const auto rowName = row.name;
+                juce::Component::SafePointer<MainComponent> safeThis(this);
+                const bool started = starter->loadSfzFileAsync(file, [safeThis, manifestId, rowName](bool loaded) {
+                    if (safeThis == nullptr)
+                        return;
+
+                    if (!loaded)
+                        safeThis->noteDialogRequest("library.sfzFailed." + manifestId,
+                                                    "The SFZ instrument \"" + rowName + "\" could not be loaded.");
+
+                    safeThis->syncFromSession();
+                    safeThis->repaint();
+                });
+                if (!started)
+                    noteDialogRequest("library.sfzFailed." + manifestId,
+                                      "The SFZ instrument \"" + rowName + "\" could not be loaded.");
+            }
         } else if (ext == ".sf2") {
             auto* existing = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
             auto starter = existing != nullptr
@@ -3541,9 +3562,9 @@ bool MainComponent::applyLibraryRow(const LibraryRow& row)
 void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr starter)
 {
     juce::String error;
-    const auto names = StarterInstrumentPlugin::readSf2PresetNames(sf2File, &error);
+    const auto presets = soundfont::readPresetInfo(sf2File, &error);
 
-    if (names.isEmpty()) {
+    if (presets.empty()) {
         noteDialogRequest("library.sf2Failed." + sf2File.getFileName());
 
         if (!headlessDialogMode) {
@@ -3569,23 +3590,230 @@ void MainComponent::chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr s
         return;
     }
 
-    // A popup of the presets, at the pointer, that loads the chosen one at once.
-    juce::PopupMenu menu;
-    menu.addSectionHeader(sf2File.getFileName());
-    for (int i = 0; i < names.size(); ++i)
-        menu.addItem(i + 1, names[i]);
+    if (!showLibrary) {
+        showLibrary = true;
+        updatePaneButtonStates();
+    }
+
+    // Load the default (or active) preset immediately in the background and open
+    // the inline SoundFont preset browser in the Library pane instead of a giant PopupMenu.
+    if (auto* instrument = dynamic_cast<StarterInstrumentPlugin*>(starter.get())) {
+        const bool alreadyShowingFile = instrument->isSf2Loaded()
+                                        && instrument->getLoadedSfzFile() == sf2File;
+        if (!alreadyShowingFile) {
+            juce::Component::SafePointer<MainComponent> safeThis(this);
+            instrument->loadSf2FileAsync(sf2File, 0, [safeThis](bool) {
+                if (safeThis != nullptr) {
+                    safeThis->syncFromSession();
+                    safeThis->repaint();
+                }
+            });
+        }
+    }
+
+    openLibrarySf2Browser(sf2File, LibraryManifest::cleanDisplayName(sf2File.getFileNameWithoutExtension()), starter);
+}
+
+juce::String MainComponent::sf2GmCategoryForPreset(const soundfont::PresetInfo& preset)
+{
+    if (preset.bank >= 120)
+        return "Drum Kits";
+
+    static const std::array<const char*, 16> kGmFamilies {
+        "Piano", "Chromatic", "Organ", "Guitar",
+        "Bass", "Strings", "Ensemble", "Brass",
+        "Reed", "Pipe", "Synth Lead", "Synth Pad",
+        "Synth SFX", "Ethnic", "Percussive", "SFX"
+    };
+    const int family = std::clamp(preset.program / 8, 0, 15);
+    return kGmFamilies[static_cast<std::size_t>(family)];
+}
+
+void MainComponent::openLibrarySf2Browser(const juce::File& sf2File,
+                                          const juce::String& bankTitle,
+                                          te::Plugin::Ptr starter)
+{
+    juce::String error;
+    librarySf2AllPresets = soundfont::readPresetInfo(sf2File, &error);
+    if (librarySf2AllPresets.empty())
+        return;
+
+    std::sort(librarySf2AllPresets.begin(), librarySf2AllPresets.end(),
+              [](const soundfont::PresetInfo& a, const soundfont::PresetInfo& b) {
+                  if (a.bank != b.bank)
+                      return a.bank < b.bank;
+                  if (a.program != b.program)
+                      return a.program < b.program;
+                  return a.index < b.index;
+              });
+
+    librarySf2BrowserActive = true;
+    librarySf2File = sf2File;
+    librarySf2BankTitle = bankTitle;
+    librarySf2Category = "All Presets";
+    libraryScrollOffset = 0;
+    hoveredSf2Row = -1;
+
+    static const juce::StringArray kCategoryOrder {
+        "Piano", "Chromatic", "Organ", "Guitar", "Bass", "Strings", "Ensemble",
+        "Brass", "Reed", "Pipe", "Synth Lead", "Synth Pad", "Synth SFX",
+        "Ethnic", "Percussive", "SFX", "Drum Kits"
+    };
+    juce::StringArray presentCategories;
+    for (const auto& cat : kCategoryOrder) {
+        for (const auto& preset : librarySf2AllPresets) {
+            if (sf2GmCategoryForPreset(preset) == cat) {
+                presentCategories.add(cat);
+                break;
+            }
+        }
+    }
+
+    libraryCategoryBox.clear(juce::dontSendNotification);
+    libraryCategoryBox.addItem("All Presets", 1);
+    for (int i = 0; i < presentCategories.size(); ++i)
+        libraryCategoryBox.addItem(presentCategories[i], i + 2);
+    libraryCategoryBox.setSelectedId(1, juce::dontSendNotification);
+
+    int activePresetIdx = 0;
+    if (auto* instrument = dynamic_cast<StarterInstrumentPlugin*>(starter.get())) {
+        if (instrument->isSf2Loaded() && instrument->getLoadedSfzFile() == sf2File)
+            activePresetIdx = std::max(0, instrument->getLoadedSf2Preset());
+    }
+
+    librarySearch.setText({}, false);
+    librarySearch.setTextToShowWhenEmpty("Search presets", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    updateLibrarySf2Filter();
+
+    selectedSf2PresetRow = 0;
+    for (int vis = 0; vis < static_cast<int>(librarySf2VisibleIndices.size()); ++vis) {
+        const auto& preset = librarySf2AllPresets[static_cast<std::size_t>(librarySf2VisibleIndices[static_cast<std::size_t>(vis)])];
+        if (preset.index == activePresetIdx) {
+            selectedSf2PresetRow = vis;
+            ensureLibraryRowVisible(vis, static_cast<int>(librarySf2VisibleIndices.size()));
+            break;
+        }
+    }
+
+    resized();
+    repaint();
+}
+
+void MainComponent::closeLibrarySf2Browser()
+{
+    if (!librarySf2BrowserActive)
+        return;
+
+    librarySf2BrowserActive = false;
+    librarySf2File = juce::File();
+    librarySf2BankTitle.clear();
+    librarySf2AllPresets.clear();
+    librarySf2VisibleIndices.clear();
+    librarySf2RowBounds.clear();
+    librarySf2BackBarBounds = {};
+    libraryScrollOffset = 0;
+    hoveredSf2Row = -1;
+
+    librarySearch.setText({}, false);
+    librarySearch.setTextToShowWhenEmpty("Search patches", NormaLookAndFeel::colour(laf.theme().text_tertiary));
+    refreshLibraryCategories();
+    updateLibraryFilter();
+}
+
+void MainComponent::updateLibrarySf2Filter()
+{
+    const auto query = librarySearch.getText().trim().toLowerCase();
+    librarySf2VisibleIndices.clear();
+
+    for (int i = 0; i < static_cast<int>(librarySf2AllPresets.size()); ++i) {
+        const auto& preset = librarySf2AllPresets[static_cast<std::size_t>(i)];
+        const auto gmCat = sf2GmCategoryForPreset(preset);
+
+        if (librarySf2Category != "All Presets" && librarySf2Category != "All"
+            && !gmCat.equalsIgnoreCase(librarySf2Category))
+            continue;
+
+        if (query.isNotEmpty()) {
+            const auto code = juce::String(preset.bank).paddedLeft('0', 3)
+                              + ":" + juce::String(preset.program).paddedLeft('0', 3);
+            if (!preset.name.toLowerCase().contains(query)
+                && !code.toLowerCase().contains(query)
+                && !gmCat.toLowerCase().contains(query))
+                continue;
+        }
+
+        librarySf2VisibleIndices.push_back(i);
+    }
+
+    if (librarySf2VisibleIndices.empty())
+        selectedSf2PresetRow = -1;
+    else
+        selectedSf2PresetRow = juce::jlimit(0, static_cast<int>(librarySf2VisibleIndices.size()) - 1,
+                                            std::max(0, selectedSf2PresetRow));
+
+    clearSearchBtn.setVisible(showLibrary && !query.isEmpty());
+    resized();
+    repaint();
+}
+
+void MainComponent::applySf2PresetFromBrowser(int filteredIndex)
+{
+    if (!librarySf2BrowserActive || filteredIndex < 0
+        || filteredIndex >= static_cast<int>(librarySf2VisibleIndices.size()))
+        return;
+
+    auto* track = getTrackAt(selectedTrackIndex);
+    if (track == nullptr || !ProjectController::isMidiTrack(*track)) {
+        showNotice("Select a Software Instrument track to load a SoundFont preset.");
+        return;
+    }
+
+    auto& host = session.getPluginHostManager();
+    auto* existing = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+    auto starterPtr = existing != nullptr
+                          ? te::Plugin::Ptr(existing)
+                          : host.insertBuiltInOnTrack(*track, StarterInstrumentPlugin::xmlTypeName, 0);
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(starterPtr.get());
+    if (starter == nullptr)
+        return;
+
+    selectedSf2PresetRow = filteredIndex;
+    const int rawIndex = librarySf2VisibleIndices[static_cast<std::size_t>(filteredIndex)];
+    const auto& preset = librarySf2AllPresets[static_cast<std::size_t>(rawIndex)];
+
+    if (headlessDialogMode) {
+        starter->loadSf2File(librarySf2File, preset.index);
+        syncFromSession();
+        repaint(libraryBounds);
+        return;
+    }
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                       [safeThis, loadPreset](int result) {
-                           if (result < 1)
-                               return;
+    starter->loadSf2FileAsync(librarySf2File, preset.index, [safeThis](bool loaded) {
+        if (safeThis == nullptr)
+            return;
+        if (!loaded)
+            safeThis->showNotice("The selected SoundFont preset could not be loaded.");
+        safeThis->syncFromSession();
+        safeThis->repaint(safeThis->libraryBounds);
+    });
+    repaint(libraryBounds);
+}
 
-                           loadPreset(result - 1);
+void MainComponent::ensureLibraryRowVisible(int visiblePosition, int totalCount)
+{
+    if (visiblePosition < 0 || totalCount <= 0) {
+        libraryScrollOffset = 0;
+        return;
+    }
 
-                           if (safeThis != nullptr)
-                               safeThis->syncFromSession();
-                       });
+    const int slots = std::max(1, libraryVisibleSlotCount);
+    const int maxOffset = std::max(0, totalCount - slots);
+    if (visiblePosition < libraryScrollOffset)
+        libraryScrollOffset = visiblePosition;
+    else if (visiblePosition >= libraryScrollOffset + slots)
+        libraryScrollOffset = visiblePosition - slots + 1;
+    libraryScrollOffset = juce::jlimit(0, maxOffset, libraryScrollOffset);
 }
 
 LibraryManifest::LibraryRowView MainComponent::makeLibraryRowView(const LibraryRow& row) const
@@ -3698,6 +3926,18 @@ void MainComponent::focusLibrarySearch()
 
 juce::String MainComponent::getLibraryPreviewBlockReason() const
 {
+    if (librarySf2BrowserActive) {
+        if (selectedSf2PresetRow < 0
+            || selectedSf2PresetRow >= static_cast<int>(librarySf2VisibleIndices.size()))
+            return "Select a SoundFont preset to preview.";
+
+        const auto* track = getTrackAt(selectedTrackIndex);
+        if (track == nullptr || !ProjectController::isMidiTrack(*track))
+            return "Select an instrument track to preview.";
+
+        return {};
+    }
+
     if (selectedPatchIndex < 0 || selectedPatchIndex >= static_cast<int>(libraryRows.size()))
         return "Select an instrument patch to preview.";
 
@@ -3725,9 +3965,13 @@ void MainComponent::previewSelectedLibraryRow()
     if (getLibraryPreviewBlockReason().isNotEmpty())
         return;
 
-    // The selected patch goes onto the selected track, as a click does, and a note plays through it.
-    const auto row = libraryRows[static_cast<std::size_t>(selectedPatchIndex)];
-    applyLibraryRow(row);
+    if (librarySf2BrowserActive) {
+        applySf2PresetFromBrowser(selectedSf2PresetRow);
+    } else {
+        // The selected patch goes onto the selected track, as a click does, and a note plays through it.
+        const auto row = libraryRows[static_cast<std::size_t>(selectedPatchIndex)];
+        applyLibraryRow(row);
+    }
 
     auto* track = getTrackAt(selectedTrackIndex);
 
@@ -3745,7 +3989,42 @@ void MainComponent::previewSelectedLibraryRow()
 
 bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
 {
-    if (!showLibrary || visibleLibraryPatches.empty() || selectedPatchIndex < 0)
+    if (!showLibrary)
+        return false;
+
+    if (librarySf2BrowserActive) {
+        if (key == juce::KeyPress::escapeKey || key == juce::KeyPress::backspaceKey) {
+            closeLibrarySf2Browser();
+            return true;
+        }
+
+        if (librarySf2VisibleIndices.empty())
+            return false;
+
+        if (key.getKeyCode() == juce::KeyPress::returnKey) {
+            if (selectedSf2PresetRow >= 0)
+                applySf2PresetFromBrowser(selectedSf2PresetRow);
+            return true;
+        }
+
+        if (key.getModifiers().isAnyModifierKeyDown())
+            return false;
+
+        if (key.getKeyCode() == juce::KeyPress::upKey || key.getKeyCode() == juce::KeyPress::downKey) {
+            const int step = key.getKeyCode() == juce::KeyPress::downKey ? 1 : -1;
+            const int last = static_cast<int>(librarySf2VisibleIndices.size()) - 1;
+            const int next = selectedSf2PresetRow < 0 ? 0 : juce::jlimit(0, last, selectedSf2PresetRow + step);
+            selectedSf2PresetRow = next;
+            ensureLibraryRowVisible(next, static_cast<int>(librarySf2VisibleIndices.size()));
+            resized();
+            repaint(libraryBounds);
+            return true;
+        }
+
+        return false;
+    }
+
+    if (visibleLibraryPatches.empty() || selectedPatchIndex < 0)
         return false;
 
     const auto found = std::find(visibleLibraryPatches.begin(), visibleLibraryPatches.end(), selectedPatchIndex);
@@ -3773,6 +4052,8 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
         const int last = static_cast<int>(visibleLibraryPatches.size()) - 1;
         const int next = position < 0 ? 0 : juce::jlimit(0, last, position + step);
         selectedPatchIndex = visibleLibraryPatches[static_cast<std::size_t>(next)];
+        ensureLibraryRowVisible(next, static_cast<int>(visibleLibraryPatches.size()));
+        resized();
         repaint(libraryBounds);
         return true;
     }
@@ -3782,6 +4063,23 @@ bool MainComponent::handleLibraryListKey(const juce::KeyPress& key)
 
 void MainComponent::updateLibraryHover(juce::Point<int> position)
 {
+    if (librarySf2BrowserActive) {
+        int hovered = -1;
+        if (showLibrary && libraryBounds.contains(position)) {
+            for (int i = 0; i < static_cast<int>(librarySf2RowBounds.size()); ++i) {
+                if (librarySf2RowBounds[static_cast<std::size_t>(i)].contains(position)) {
+                    hovered = i;
+                    break;
+                }
+            }
+        }
+        if (hovered != hoveredSf2Row) {
+            hoveredSf2Row = hovered;
+            repaint(libraryBounds);
+        }
+        return;
+    }
+
     int hovered = -1;
     if (showLibrary && libraryBounds.contains(position)) {
         for (int i = 0; i < static_cast<int>(libraryRowBounds.size()); ++i) {
@@ -4825,8 +5123,9 @@ void MainComponent::syncFromSession()
     const auto countIn = session.getCountInMode();
     countInBtn.setToggleState(!countIn.isOff(), juce::dontSendNotification);
     const auto countInKey = commandRegistry.shortcutText("kantus.record.toggleCountIn");
-    countInBtn.setTooltip("Count-in: " + juce::String(countIn.isOff() ? "off." : "on.")
-                          + " Click for values"
+    countInBtn.setTooltip("Count-in: "
+                          + (countIn.isOff() ? juce::String("off.") : countIn.toString() + ".")
+                          + " Click to toggle, right-click for values"
                           + (countInKey.isEmpty() ? juce::String(".") : ", " + countInKey + " toggles."));
 
     if (auto masterVol = session.getEdit().getMasterVolumePlugin()) {
@@ -5355,6 +5654,11 @@ void MainComponent::installShortcutGuard(juce::Component& root)
 
 void MainComponent::mouseDown(const juce::MouseEvent& event)
 {
+    if (event.eventComponent == &countInBtn && event.mods.isPopupMenu()) {
+        showCountInMenu();
+        return;
+    }
+
     if (event.eventComponent == &clickBtn && event.mods.isPopupMenu()) {
         juce::PopupMenu menu;
         menu.addItem(1, "Emphasise Bars", true, session.isMetronomeEmphasisingBars());
@@ -5413,6 +5717,22 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     if (showLibrary && libraryBounds.contains(pos)) {
+        if (librarySf2BrowserActive) {
+            if (librarySf2BackBarBounds.contains(pos)) {
+                closeLibrarySf2Browser();
+                libraryKeyTarget.grabKeyboardFocus();
+                return;
+            }
+            for (int vis = 0; vis < static_cast<int>(librarySf2RowBounds.size()); ++vis) {
+                if (librarySf2RowBounds[static_cast<std::size_t>(vis)].contains(pos)) {
+                    libraryKeyTarget.grabKeyboardFocus();
+                    applySf2PresetFromBrowser(vis);
+                    return;
+                }
+            }
+            return;
+        }
+
         for (int i = 0; i < static_cast<int>(libraryRowBounds.size()); ++i) {
             if (libraryRowBounds[static_cast<std::size_t>(i)].contains(pos)) {
                 libraryKeyTarget.grabKeyboardFocus();
@@ -5429,6 +5749,31 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
         }
     }
 
+}
+
+void MainComponent::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
+{
+    const auto pos = event.getEventRelativeTo(this).getPosition();
+    if (!showLibrary || !libraryBounds.contains(pos)) {
+        juce::Component::mouseWheelMove(event, wheel);
+        return;
+    }
+
+    const int totalCount = librarySf2BrowserActive
+                               ? static_cast<int>(librarySf2VisibleIndices.size())
+                               : static_cast<int>(visibleLibraryPatches.size());
+    const int slots = std::max(1, libraryVisibleSlotCount);
+    const int maxOffset = std::max(0, totalCount - slots);
+    if (maxOffset <= 0 || std::abs(wheel.deltaY) < 1.0e-4f)
+        return;
+
+    const int step = wheel.deltaY > 0.0f ? -3 : 3;
+    const int next = juce::jlimit(0, maxOffset, libraryScrollOffset + step);
+    if (next != libraryScrollOffset) {
+        libraryScrollOffset = next;
+        resized();
+        repaint(libraryBounds);
+    }
 }
 
 void MainComponent::mouseDrag(const juce::MouseEvent& event)
@@ -5568,7 +5913,9 @@ void MainComponent::resized()
 
     // Leading collapsible Library pane
     if (showLibrary) {
-        const int libW = px(norma::core::space::s48 * 4.5f + norma::core::space::s4);
+        const int libW = getWidth() >= 1000
+                             ? px(norma::core::space::s48 * 5.5f)
+                             : px(norma::core::space::s48 * 4.5f + norma::core::space::s4);
         libraryBounds = area.removeFromLeft(libW);
 
         auto libInner = libraryBounds.reduced(gap12, gap8);
@@ -5577,33 +5924,70 @@ void MainComponent::resized()
         librarySearchBounds = libInner.removeFromTop(px(norma::core::space::s32));
         auto searchEditorBounds = librarySearchBounds;
         if (librarySearch.getText().trim().isNotEmpty())
-            clearSearchBtn.setBounds(searchEditorBounds.removeFromRight(px(norma::core::space::s48 * 2.0f))
+            clearSearchBtn.setBounds(searchEditorBounds.removeFromRight(px(norma::core::space::s48))
                                          .reduced(px(norma::core::space::s2)));
         else
             clearSearchBtn.setBounds({});
         librarySearch.setBounds(searchEditorBounds);
-        librarySearch.setIndents(px(norma::core::space::s24), 0);
-        libInner.removeFromTop(px(norma::core::space::s8));
-        libraryViewBox.setBounds(libInner.removeFromTop(ctrlMd));
-        libInner.removeFromTop(px(norma::core::space::s8));
-        libraryCategoryBox.setBounds(libInner.removeFromTop(ctrlMd));
-        libInner.removeFromTop(px(norma::core::space::s8));
-        libraryLinkToggle.setBounds(libInner.removeFromTop(ctrlMd));
-        libInner.removeFromTop(px(norma::core::space::s8));
-        libInner.removeFromTop(px(norma::core::font::lineHeight::xs)
-                               + px(norma::core::space::s4));
+        librarySearch.setIndents(px(norma::core::space::s24 + norma::core::space::s6), 0);
+
+        libInner.removeFromTop(px(norma::core::space::s6));
+        auto filterRow = libInner.removeFromTop(ctrlMd);
+        const int viewW = (filterRow.getWidth() - gap4) * 44 / 100;
+        libraryViewBox.setBounds(filterRow.removeFromLeft(viewW));
+        filterRow.removeFromLeft(gap4);
+        libraryCategoryBox.setBounds(filterRow);
+
+        libInner.removeFromTop(px(norma::core::space::s6));
+        libraryLinkToggle.setBounds(libInner.removeFromTop(px(norma::core::size::controlSm)));
+        libInner.removeFromTop(px(norma::core::space::s6));
+
+        if (librarySf2BrowserActive) {
+            librarySf2BackBarBounds = libInner.removeFromTop(px(norma::core::size::controlSm));
+            libInner.removeFromTop(gap4);
+        } else {
+            librarySf2BackBarBounds = {};
+            libInner.removeFromTop(px(norma::core::font::lineHeight::xs) + gap4);
+        }
 
         // The footer is cut from the list area first, so no row can sit under its buttons.
         auto bottomRow = libInner.removeFromBottom(ctrlMd);
         libInner.removeFromBottom(gap8);
 
-        libraryRowBounds.assign(libraryRows.size(), {});
+        libraryListBounds = libInner;
+        libraryVisibleSlotCount = std::max(1, libraryListBounds.getHeight() / rowH);
 
-        for (int visibleIndex = 0; visibleIndex < static_cast<int>(visibleLibraryPatches.size()); ++visibleIndex) {
-            if (libInner.getHeight() < rowH)
-                break;
-            const int patchIndex = visibleLibraryPatches[static_cast<std::size_t>(visibleIndex)];
-            libraryRowBounds[static_cast<std::size_t>(patchIndex)] = libInner.removeFromTop(rowH);
+        if (librarySf2BrowserActive) {
+            libraryRowBounds.assign(libraryRows.size(), {});
+            const int totalSf2 = static_cast<int>(librarySf2VisibleIndices.size());
+            const int maxOff = std::max(0, totalSf2 - libraryVisibleSlotCount);
+            libraryScrollOffset = juce::jlimit(0, maxOff, libraryScrollOffset);
+            auto listSlice = libraryListBounds;
+            if (totalSf2 > libraryVisibleSlotCount)
+                listSlice.removeFromRight(gap8);
+
+            librarySf2RowBounds.assign(static_cast<std::size_t>(totalSf2), {});
+            for (int vis = libraryScrollOffset; vis < totalSf2; ++vis) {
+                if (listSlice.getHeight() < rowH)
+                    break;
+                librarySf2RowBounds[static_cast<std::size_t>(vis)] = listSlice.removeFromTop(rowH);
+            }
+        } else {
+            librarySf2RowBounds.clear();
+            const int totalVis = static_cast<int>(visibleLibraryPatches.size());
+            const int maxOff = std::max(0, totalVis - libraryVisibleSlotCount);
+            libraryScrollOffset = juce::jlimit(0, maxOff, libraryScrollOffset);
+            auto listSlice = libraryListBounds;
+            if (totalVis > libraryVisibleSlotCount)
+                listSlice.removeFromRight(gap8);
+
+            libraryRowBounds.assign(libraryRows.size(), {});
+            for (int vis = libraryScrollOffset; vis < totalVis; ++vis) {
+                if (listSlice.getHeight() < rowH)
+                    break;
+                const int patchIndex = visibleLibraryPatches[static_cast<std::size_t>(vis)];
+                libraryRowBounds[static_cast<std::size_t>(patchIndex)] = listSlice.removeFromTop(rowH);
+            }
         }
 
         libraryPreviewBtn.setBounds(bottomRow.removeFromLeft(px(norma::core::space::s48 * 1.6f)));
@@ -5612,8 +5996,11 @@ void MainComponent::resized()
     } else {
         libraryBounds = {};
         librarySearchBounds = {};
+        libraryListBounds = {};
+        librarySf2BackBarBounds = {};
         clearSearchBtn.setBounds({});
         libraryRowBounds.clear();
+        librarySf2RowBounds.clear();
     }
 
     libraryKeyTarget.setBounds(showLibrary ? libraryBounds : juce::Rectangle<int>());
@@ -5928,35 +6315,13 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
         g.restoreState();
     }
 
-    // Region focus ring: the pane that owns keyboard focus is outlined once (NRM-ACC-003).
-    auto* focused = juce::Component::getCurrentlyFocusedComponent();
+    // Region focus ring: only shown in the explicit --view focus inspection mode.
     if (debugFocusRing) {
         g.setColour(NormaLookAndFeel::colour(t.line_ring));
         g.drawRoundedRectangle(inspectorBounds.toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
                                norma::core::radius::sm,
                                norma::core::focus::width);
         return;
-    }
-    if (focused == nullptr)
-        return;
-
-    auto ownsFocus = [focused](juce::Component* pane) {
-        return pane != nullptr && (focused == pane || pane->isParentOf(focused));
-    };
-
-    juce::Rectangle<int> ring;
-    if (ownsFocus(inspectorTrackStrip.get()) || ownsFocus(inspectorMasterStrip.get()))
-        ring = inspectorBounds;
-    else if (ownsFocus(mixerView.get()))
-        ring = bottomPaneBounds;
-    else if (focused == &scanVst3Btn)
-        ring = libraryBounds;
-
-    if (!ring.isEmpty()) {
-        g.setColour(NormaLookAndFeel::colour(t.line_ring));
-        g.drawRoundedRectangle(ring.toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
-                               norma::core::radius::sm,
-                               norma::core::focus::width);
     }
 
     if (fileDropActive) {
@@ -6617,21 +6982,51 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
     g.fillRect(area.getRight() - px(norma::core::border::width), area.getY(),
                px(norma::core::border::width), area.getHeight());
 
+    auto* selTrack = getTrackAt(selectedTrackIndex);
+    auto* activeStarter = selTrack != nullptr
+                              ? selTrack->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>()
+                              : nullptr;
+    const bool loadingBank = activeStarter != nullptr && activeStarter->isSfzLoadInProgress();
+    const juce::String pendingBankName = loadingBank ? activeStarter->getPendingBankDisplayName() : juce::String();
+    const juce::File loadedBankFile = (activeStarter != nullptr && activeStarter->isSfzLoaded())
+                                          ? activeStarter->getLoadedSfzFile()
+                                          : juce::File();
+    const int loadedSf2Preset = (activeStarter != nullptr && activeStarter->isSf2Loaded())
+                                    ? activeStarter->getLoadedSf2Preset()
+                                    : -1;
+    const int loadedStarterPreset = (activeStarter != nullptr && !activeStarter->isSfzLoaded())
+                                        ? activeStarter->getPreset()
+                                        : -1;
+
     auto inner = area.reduced(px(norma::core::space::s12), px(norma::core::space::s8));
 
-    // Header row: title plus visible patch count.
+    // Header row: title plus visible patch count (or live async load indicator).
     auto header = inner.removeFromTop(px(norma::core::space::s24));
     g.setColour(NormaLookAndFeel::colour(t.text_primary));
     g.setFont(laf.makeFont(norma::core::text::heading));
-    g.drawText("Library", header.removeFromLeft(header.getWidth() * 3 / 5), juce::Justification::centredLeft);
-    g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    const int visibleCount = static_cast<int>(visibleLibraryPatches.size());
-    const int totalCount = static_cast<int>(libraryRows.size());
-    const juce::String countText = (visibleCount == totalCount)
-                                       ? juce::String(totalCount) + " patches"
-                                       : juce::String(visibleCount) + " of " + juce::String(totalCount);
-    g.drawText(countText, header, juce::Justification::centredRight);
+    g.drawText(librarySf2BrowserActive ? "SoundFont Presets" : "Library",
+               header.removeFromLeft(header.getWidth() * 3 / 5),
+               juce::Justification::centredLeft);
+    if (loadingBank) {
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        const int pct = static_cast<int>(std::lround(std::clamp(activeStarter->getSfzLoadProgress(), 0.0f, 1.0f) * 100.0f));
+        g.drawText("Loading " + juce::String(pct) + "%", header, juce::Justification::centredRight);
+    } else {
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        const int visibleCount = librarySf2BrowserActive
+                                     ? static_cast<int>(librarySf2VisibleIndices.size())
+                                     : static_cast<int>(visibleLibraryPatches.size());
+        const int totalCount = librarySf2BrowserActive
+                                   ? static_cast<int>(librarySf2AllPresets.size())
+                                   : static_cast<int>(libraryRows.size());
+        const juce::String unit = librarySf2BrowserActive ? " presets" : " patches";
+        const juce::String countText = (visibleCount == totalCount)
+                                           ? juce::String(totalCount) + unit
+                                           : juce::String(visibleCount) + " of " + juce::String(totalCount);
+        g.drawText(countText, header, juce::Justification::centredRight);
+    }
 
     inner.removeFromTop(px(norma::core::space::s6));
 
@@ -6657,17 +7052,127 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                                       juce::PathStrokeType::curved,
                                       juce::PathStrokeType::rounded));
 
-    // Advance past the controls the real components occupy: the search well when its bounds came
-    // from the layout, then the view selector, category selector and Link to Selection toggle.
+    // Advance past the search bar, single compact View|Category row, and Link toggle.
     if (searchLaidOut)
         inner.removeFromTop(px(norma::core::space::s32));
-    inner.removeFromTop(px(norma::core::space::s8));
+    inner.removeFromTop(px(norma::core::space::s6));
     inner.removeFromTop(px(norma::core::size::controlMd));
-    inner.removeFromTop(px(norma::core::space::s8));
-    inner.removeFromTop(px(norma::core::size::controlMd));
-    inner.removeFromTop(px(norma::core::space::s8));
-    inner.removeFromTop(px(norma::core::size::controlMd));
-    inner.removeFromTop(px(norma::core::space::s8));
+    inner.removeFromTop(px(norma::core::space::s6));
+    inner.removeFromTop(px(norma::core::size::controlSm));
+    inner.removeFromTop(px(norma::core::space::s6));
+
+    auto drawScrollbar = [&](int totalCount, int slots) {
+        if (totalCount <= slots || slots <= 0 || libraryListBounds.isEmpty())
+            return;
+        auto track = libraryListBounds.withLeft(libraryListBounds.getRight() - px(norma::core::space::s4));
+        g.setColour(NormaLookAndFeel::colour(t.surface_sunken));
+        g.fillRoundedRectangle(track.toFloat(), norma::core::radius::xs);
+        const float ratio = static_cast<float>(slots) / static_cast<float>(totalCount);
+        const float thumbH = std::max(static_cast<float>(px(norma::core::space::s20)),
+                                      track.getHeight() * ratio);
+        const float scrollFrac = static_cast<float>(libraryScrollOffset)
+                                 / static_cast<float>(std::max(1, totalCount - slots));
+        const float thumbY = track.getY() + scrollFrac * (track.getHeight() - thumbH);
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.fillRoundedRectangle(juce::Rectangle<float>(static_cast<float>(track.getX()),
+                                                      thumbY,
+                                                      static_cast<float>(track.getWidth()),
+                                                      thumbH),
+                               norma::core::radius::xs);
+    };
+
+    if (librarySf2BrowserActive) {
+        const auto backRect = !librarySf2BackBarBounds.isEmpty()
+                                  ? librarySf2BackBarBounds
+                                  : inner.removeFromTop(px(norma::core::size::controlSm));
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+        g.fillRoundedRectangle(backRect.toFloat(), norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(backRect.toFloat().reduced(px(norma::core::border::width) * 0.5f),
+                               norma::core::radius::sm, norma::core::border::width);
+
+        auto labelArea = backRect.reduced(px(norma::core::space::s8), 0);
+        g.setColour(NormaLookAndFeel::colour(t.accent_text));
+        g.setFont(laf.makeFont(norma::core::text::meta, true));
+        g.drawText("< Library", labelArea.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s12)),
+                   juce::Justification::centredLeft);
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::strong));
+        text_fit::drawSingleLine(g, librarySf2BankTitle, labelArea, juce::Justification::centredRight, true);
+
+        inner.removeFromTop(px(norma::core::space::s4));
+
+        if (librarySf2VisibleIndices.empty()) {
+            auto empty = inner.reduced(px(norma::core::space::s4), 0);
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(laf.makeFont(norma::core::text::strong));
+            g.drawFittedText("No presets match", empty.removeFromTop(px(norma::core::space::s24)),
+                             juce::Justification::centredLeft, 1);
+            empty.removeFromTop(px(norma::core::space::s4));
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::body));
+            g.drawFittedText("Try another category or clear search.",
+                             empty.removeFromTop(px(norma::core::space::s32)),
+                             juce::Justification::topLeft, 2);
+            return;
+        }
+
+        const bool fileIsLoaded = (loadedBankFile == librarySf2File);
+        for (int vis = 0; vis < static_cast<int>(librarySf2RowBounds.size()); ++vis) {
+            const auto row = librarySf2RowBounds[static_cast<std::size_t>(vis)];
+            if (row.isEmpty())
+                continue;
+
+            const int rawIdx = librarySf2VisibleIndices[static_cast<std::size_t>(vis)];
+            const auto& preset = librarySf2AllPresets[static_cast<std::size_t>(rawIdx)];
+            const bool isSel = (vis == selectedSf2PresetRow);
+            const bool isLoadedPreset = fileIsLoaded && (preset.index == loadedSf2Preset);
+
+            if (!isSel && vis == hoveredSf2Row) {
+                g.setColour(NormaLookAndFeel::colour(t.state_hover));
+                g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
+            }
+            if (isSel) {
+                g.setColour(NormaLookAndFeel::colour(t.surface_overlay));
+                g.fillRoundedRectangle(row.toFloat(), norma::core::radius::sm);
+                g.setColour(NormaLookAndFeel::colour(t.line_edge));
+                g.drawRoundedRectangle(row.toFloat().reduced(px(norma::core::border::width) * 0.5f),
+                                       norma::core::radius::sm, norma::core::border::width);
+                g.setColour(NormaLookAndFeel::colour(t.accent_fill));
+                g.fillRoundedRectangle(juce::Rectangle<float>(static_cast<float>(row.getX()),
+                                                              static_cast<float>(row.getY()) + norma::core::space::s6,
+                                                              norma::core::focus::width,
+                                                              static_cast<float>(row.getHeight()) - norma::core::space::s12),
+                                       norma::core::radius::xs);
+            }
+
+            const float dotSize = norma::core::space::s6;
+            const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
+                                                        row.getCentreY() - dotSize * 0.5f,
+                                                        dotSize, dotSize);
+            g.setColour(NormaLookAndFeel::colour(isLoadedPreset ? d.meterSafe : d.track_midi));
+            g.fillEllipse(dotRect);
+
+            const auto code = juce::String(preset.bank).paddedLeft('0', 3)
+                              + ":" + juce::String(preset.program).paddedLeft('0', 3);
+
+            g.setColour(NormaLookAndFeel::colour(isSel || isLoadedPreset ? t.text_primary : t.text_secondary));
+            g.setFont(laf.makeFont(norma::core::text::body));
+            text_fit::drawSingleLine(g, preset.name,
+                                     row.reduced(px(norma::core::space::s20), 0)
+                                         .withTrimmedRight(px(norma::core::space::s48 + norma::core::space::s8)),
+                                     juce::Justification::centredLeft, true);
+
+            g.setColour(NormaLookAndFeel::colour(isLoadedPreset ? d.meterSafe : t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.drawText(code,
+                       row.reduced(px(norma::core::space::s8), 0),
+                       juce::Justification::centredRight);
+        }
+
+        drawScrollbar(static_cast<int>(librarySf2VisibleIndices.size()), libraryVisibleSlotCount);
+        return;
+    }
 
     // Section label above the patch rows.
     auto section = inner.removeFromTop(px(norma::core::font::lineHeight::xs));
@@ -6703,6 +7208,12 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
             continue;
 
         const auto& libraryRow = libraryRows[static_cast<std::size_t>(patchIndex)];
+        const juce::File rowFile(libraryRow.filePath);
+        const bool isSf2Bank = libraryRow.filePath.endsWithIgnoreCase(".sf2");
+        const bool isRowActive = (libraryRow.starterPreset >= 0 && libraryRow.starterPreset == loadedStarterPreset)
+                                 || (libraryRow.filePath.isNotEmpty() && loadedBankFile == rowFile);
+        const bool isRowLoading = loadingBank && libraryRow.filePath.isNotEmpty()
+                                  && rowFile.getFileNameWithoutExtension() == pendingBankName;
 
         const bool isSel = (patchIndex == selectedPatchIndex);
         if (!isSel && patchIndex == hoveredLibraryRow) {
@@ -6727,29 +7238,26 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
         const auto dotRect = juce::Rectangle<float>(row.getX() + norma::core::space::s8,
                                                     row.getCentreY() - dotSize * 0.5f,
                                                     dotSize, dotSize);
-        g.setColour(NormaLookAndFeel::colour(libraryRow.isInstrument ? d.track_midi
-                                                                    : d.track_audio));
+        g.setColour(NormaLookAndFeel::colour(isRowActive ? d.meterSafe
+                                                         : (libraryRow.isInstrument ? d.track_midi : d.track_audio)));
         g.fillEllipse(dotRect);
-
-        g.setColour(NormaLookAndFeel::colour(isSel ? t.text_primary : t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::body));
-        // Names are cut in the middle, so the end ("... (PodMic)") stays readable.
-        text_fit::drawSingleLine(g, libraryRow.name,
-                                 row.reduced(px(norma::core::space::s20), 0)
-                                     .withTrimmedRight(px(norma::core::space::s48 + norma::core::space::s16)),
-                                 juce::Justification::centredLeft, true);
 
         juce::String tag = "Audio";
         std::uint32_t tagColour = d.track_audio;
 
-        if (libraryRow.missing) {
+        if (isRowLoading) {
+            tag = "Loading...";
+            tagColour = t.accent_text;
+        } else if (libraryRow.missing) {
             tag = "Missing";
             tagColour = d.meterClip;
         } else {
             switch (libraryRow.kind) {
                 case LibraryItemKind::instrument:
                 case LibraryItemKind::midiFile:
-                    tag = libraryRow.kind == LibraryItemKind::midiFile ? "MIDI" : "Instrument";
+                    tag = libraryRow.kind == LibraryItemKind::midiFile
+                              ? "MIDI"
+                              : (isSf2Bank ? "Bank >" : "Instrument");
                     tagColour = d.track_midi;
                     break;
                 case LibraryItemKind::loop:
@@ -6762,11 +7270,22 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                     tag = "Pack";
                     break;
                 case LibraryItemKind::patch:
-                    tag = libraryRow.isInstrument ? "Instrument" : "Audio";
+                    tag = libraryRow.isInstrument ? (isSf2Bank ? "Bank >" : "Instrument") : "Audio";
                     tagColour = libraryRow.isInstrument ? d.track_midi : d.track_audio;
                     break;
             }
         }
+
+        const int tagReserve = px(isSf2Bank || libraryRow.kind == LibraryItemKind::drumKit
+                                      ? norma::core::space::s48 + norma::core::space::s8
+                                      : norma::core::space::s48 + norma::core::space::s16);
+
+        g.setColour(NormaLookAndFeel::colour(isSel || isRowActive ? t.text_primary : t.text_secondary));
+        g.setFont(laf.makeFont(norma::core::text::body));
+        text_fit::drawSingleLine(g, libraryRow.name,
+                                 row.reduced(px(norma::core::space::s20), 0)
+                                     .withTrimmedRight(tagReserve),
+                                 juce::Justification::centredLeft, true);
 
         g.setColour(NormaLookAndFeel::colour(tagColour));
         g.setFont(laf.makeFont(norma::core::text::meta));
@@ -6774,6 +7293,8 @@ void MainComponent::paintLibraryPane(juce::Graphics& g, juce::Rectangle<int> are
                    row.reduced(px(norma::core::space::s8), 0),
                    juce::Justification::centredRight);
     }
+
+    drawScrollbar(static_cast<int>(visibleLibraryPatches.size()), libraryVisibleSlotCount);
 }
 
 void MainComponent::paintInspectorPane(juce::Graphics& g, juce::Rectangle<int> area)
@@ -7086,6 +7607,15 @@ void MainComponent::timerCallback(){
     }
 
     repaint(controlBarBounds);
+
+    if (showLibrary) {
+        if (auto* track = getTrackAt(selectedTrackIndex)) {
+            if (auto* starter = track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>()) {
+                if (starter->isSfzLoadInProgress())
+                    repaint(libraryBounds);
+            }
+        }
+    }
 }
 
 void MainComponent::configureForScreenshotView(const juce::String& viewMode)
@@ -7357,8 +7887,21 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         showLibrary = true;
         showInspector = true;
         showBottomPane = false;
-        selectTrack(0);
-        setLibraryViewForTest("All");
+        selectTrack(1);
+        setLibraryViewForTest("Instruments");
+        updatePaneButtonStates();
+    } else if (mode == "library-sf2") {
+        showLibrary = true;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(1);
+        updatePaneButtonStates();
+        for (const auto& row : libraryRows) {
+            if (row.filePath.endsWithIgnoreCase(".sf2") && juce::File(row.filePath).existsAsFile()) {
+                openLibrarySf2Browser(juce::File(row.filePath), row.name, nullptr);
+                break;
+            }
+        }
     } else if (mode == "lists" || mode.startsWith("lists-")) {
         showLibrary = false;
         showInspector = true;
@@ -7906,6 +8449,40 @@ bool MainComponent::renderToPng(const juce::File& outFile, int width, int height
     stream.truncate();
     juce::PNGImageFormat png;
     return png.writeImageToStream(img, stream);
+}
+
+void MainComponent::showCountInMenu()
+{
+    juce::PopupMenu menu;
+    const auto mode = session.getCountInMode();
+    menu.addItem(1, "Off", true, mode.isOff());
+    menu.addSeparator();
+    for (int bars = 1; bars <= RecordController::kMaxBars; ++bars) {
+        menu.addItem(100 + bars,
+                     juce::String(bars) + (bars == 1 ? " bar" : " bars"),
+                     true,
+                     mode.kind == RecordController::CountInMode::Kind::bars && mode.bars == bars);
+    }
+    menu.addSeparator();
+    menu.addItem(201, "1 beat", true,
+                 mode.kind == RecordController::CountInMode::Kind::beats && mode.beats == 1);
+    menu.addItem(202, "2 beats", true,
+                 mode.kind == RecordController::CountInMode::Kind::beats && mode.beats == 2);
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&countInBtn),
+                       [safeThis](int result) {
+                           if (safeThis == nullptr || result == 0)
+                               return;
+                           const juce::String modeText = MainComponent::countInModeTextForMenuId(result);
+
+                           auto obj = std::make_unique<juce::DynamicObject>();
+                           obj->setProperty("mode", modeText);
+                           RecordController::applyCommand(safeThis->session,
+                                                          "kantus.record.setCountIn",
+                                                          juce::var(obj.release()));
+                           safeThis->syncFromSession();
+                       });
 }
 
 juce::String MainComponent::countInModeTextForMenuId(int result)

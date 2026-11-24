@@ -1603,13 +1603,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
 
 void PianoRollComponent::paintOverChildren(juce::Graphics& g)
 {
-    const auto& theme = laf.theme();
-    if (hasKeyboardFocus(true)) {
-        g.setColour(NormaLookAndFeel::colour(theme.line_ring));
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
-                               norma::core::radius::sm,
-                               norma::core::focus::width);
-    }
+    juce::ignoreUnused(g);
 }
 
 void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> area)

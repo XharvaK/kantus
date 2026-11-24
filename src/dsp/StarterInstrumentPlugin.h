@@ -59,6 +59,7 @@ public:
     int getLoadedSf2Preset() const;
     juce::String getLoadedSf2PresetName() const;
     bool isSfzLoadInProgress() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
+    juce::String getPendingBankDisplayName() const;
     float getSfzLoadProgress() const noexcept { return sfzLoadProgress.load(std::memory_order_acquire); }
     /** True when the last decode actually ran off the message thread. */
     bool getLastSfzDecodeRanOffMessageThread() const noexcept
@@ -302,12 +303,14 @@ private:
     bool decodeSfzBank(const juce::File& sfzFile,
                        std::shared_ptr<SfzBank>& outBank,
                        juce::String& error,
-                       std::atomic<float>* progress);
+                       std::atomic<float>* progress,
+                       const std::function<bool()>& shouldCancel = {});
     bool decodeSf2Bank(const juce::File& sf2File,
                        int presetIndex,
                        std::shared_ptr<SfzBank>& outBank,
                        juce::String& error,
-                       std::atomic<float>* progress);
+                       std::atomic<float>* progress,
+                       const std::function<bool()>& shouldCancel = {});
     bool loadBankSync(const juce::File& file, bool isSf2, int presetIndex);
     bool startAsyncBankLoad(const juce::File& file, bool isSf2, int presetIndex,
                             std::function<void(bool)> callback);
@@ -315,6 +318,7 @@ private:
                            const juce::String& message);
     void publishSfzBank(std::shared_ptr<SfzBank> newBank);
     void reclaimRetiredSfzBanks();
+    void scheduleRetiredBankReclaim();
 
     // Persistent ValueTree state
     juce::CachedValue<int> presetIndexValue;
@@ -340,6 +344,7 @@ private:
     std::shared_ptr<SfzBank> ownedCurrentBank;
     std::vector<std::shared_ptr<SfzBank>> retiredBanks;
     juce::String lastSfzError;
+    juce::String pendingBankDisplayName;
     bool sfzMissing = false;
     std::thread sfzLoadThread;
     std::shared_ptr<std::atomic<bool>> sfzAliveToken { std::make_shared<std::atomic<bool>>(true) };

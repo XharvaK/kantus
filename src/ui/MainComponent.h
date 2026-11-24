@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/SoundFontLoader.h"
 #include "engine/AudioSession.h"
 #include "engine/LibraryManifest.h"
 #include "engine/SessionSafety.h"
@@ -90,6 +91,7 @@ public:
     void mouseUp(const juce::MouseEvent& event) override;
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseExit(const juce::MouseEvent& event) override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
     /** Tooltips for the LCD fields, which MainComponent paints itself. */
     juce::String getTooltip() override;
@@ -341,6 +343,12 @@ private:
     void refreshLibraryCategories();
     LibraryManifest::LibraryRowView makeLibraryRowView(const LibraryRow& row) const;
     void chooseSf2Preset(const juce::File& sf2File, te::Plugin::Ptr starter);
+    void openLibrarySf2Browser(const juce::File& sf2File, const juce::String& bankTitle, te::Plugin::Ptr starter);
+    void closeLibrarySf2Browser();
+    void updateLibrarySf2Filter();
+    void applySf2PresetFromBrowser(int filteredIndex);
+    void ensureLibraryRowVisible(int visiblePosition, int totalCount);
+    static juce::String sf2GmCategoryForPreset(const soundfont::PresetInfo& preset);
     juce::File getContentRoot() const;
     void updateLibraryFilter();
     void focusLibrarySearch();
@@ -376,6 +384,7 @@ private:
 
     juce::Rectangle<int> lcdFieldBounds(const juce::String& id) const;
     void showLcdMenu();
+    void showCountInMenu();
     void showControlBarContextMenu();
     void showCustomizeControlBar();
     void applyControlBarSegments();
@@ -410,6 +419,19 @@ private:
     LoopbackServer* loopbackServer = nullptr;
     int selectedPatchIndex = 0;
     int hoveredLibraryRow = -1;
+    int libraryScrollOffset = 0;
+    int libraryVisibleSlotCount = 0;
+    bool librarySf2BrowserActive = false;
+    juce::File librarySf2File;
+    juce::String librarySf2BankTitle;
+    juce::String librarySf2Category = "All Presets";
+    int selectedSf2PresetRow = 0;
+    int hoveredSf2Row = -1;
+    std::vector<soundfont::PresetInfo> librarySf2AllPresets;
+    std::vector<int> librarySf2VisibleIndices;
+    std::vector<juce::Rectangle<int>> librarySf2RowBounds;
+    juce::Rectangle<int> librarySf2BackBarBounds;
+    juce::Rectangle<int> libraryListBounds;
 
     // Cached layout rectangles
     juce::Rectangle<int> menuBarBounds;
@@ -475,7 +497,7 @@ private:
     juce::String libraryCategory = "All";
     LibraryManifest::LibraryView libraryView = LibraryManifest::LibraryView::all;
     bool libraryLinkToSelection = true;
-    juce::TextButton clearSearchBtn { "Clear search" };
+    juce::TextButton clearSearchBtn { "Clear" };
     LibraryListKeyTarget libraryKeyTarget;
 
     // Bottom pane header tab buttons

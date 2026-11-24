@@ -413,6 +413,8 @@ private:
     bool wasLoopingOnRecordStart = false;
     bool ingestingRecording = false;
     bool manualCountInActive = false;
+    bool manualCountInSavedClickEnabled = false;
+    bool manualCountInRestoredClick = false;
     bool punchGateActive = false;
     // The autopunch pass in progress: its range, and whether its takes are trimmed to it on finish.
     bool autopunchPassTrim = false;

@@ -20,7 +20,7 @@ const juce::Identifier kSf2PresetIndexProp { "sf2PresetIndex" };
 constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
 constexpr int kMaxEventsPerBlock = 256;
-constexpr int kMaxSfzSampleFrames = 48000 * 60;
+constexpr int kMaxSfzSampleFrames = 48000 * 24;
 
 enum DrumType : int {
     kDrumKick = 0,
@@ -556,6 +556,9 @@ struct SfzMacroTable
 
 juce::String expandSfzMacros (const juce::String& text, const SfzMacroTable& macros)
 {
+    if (macros.values.empty() || ! text.containsChar ('$'))
+        return text;
+
     juce::String result = text;
 
     std::vector<std::pair<juce::String, juce::String>> ordered;
@@ -663,8 +666,15 @@ bool preprocessSfzFile (const juce::File& file,
                         juce::StringArray& includeStack,
                         int depth,
                         juce::String& out,
-                        juce::String& error)
+                        juce::String& error,
+                        const std::function<bool()>& shouldCancel)
 {
+    if (shouldCancel && shouldCancel())
+    {
+        error = "Cancelled";
+        return false;
+    }
+
     if (depth > 16)
     {
         error = "SFZ include depth exceeded at " + file.getFullPathName();
@@ -690,6 +700,8 @@ bool preprocessSfzFile (const juce::File& file,
     if (text.isEmpty())
         return true;
 
+    out.preallocateBytes (static_cast<std::size_t> (text.length() + 256));
+
     includeStack.add (path);
 
     struct StackPop
@@ -704,6 +716,12 @@ bool preprocessSfzFile (const juce::File& file,
 
     for (auto line : lines)
     {
+        if (shouldCancel && shouldCancel())
+        {
+            error = "Cancelled";
+            return false;
+        }
+
         const int comment = line.indexOf ("//");
 
         if (comment >= 0)
@@ -772,7 +790,7 @@ bool preprocessSfzFile (const juce::File& file,
                 juce::String included;
 
                 if (! preprocessSfzFile (root.getChildFile (includePath), root, macros,
-                                         includeStack, depth + 1, included, error))
+                                         includeStack, depth + 1, included, error, shouldCancel))
                     return false;
 
                 built << included;
@@ -794,9 +812,15 @@ bool preprocessSfzFile (const juce::File& file,
 bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                                             std::shared_ptr<SfzBank>& outBank,
                                             juce::String& error,
-                                            std::atomic<float>* progress)
+                                            std::atomic<float>* progress,
+                                            const std::function<bool()>& shouldCancel)
 {
     outBank.reset();
+
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
 
     if (!sfzFile.existsAsFile()) {
         error = "Missing SFZ file: " + sfzFile.getFullPathName();
@@ -809,7 +833,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
     juce::String preprocessError;
 
     if (! preprocessSfzFile (sfzFile, sfzFile.getParentDirectory(), macros,
-                             includeStack, 0, preprocessed, preprocessError))
+                             includeStack, 0, preprocessed, preprocessError, shouldCancel))
     {
         error = preprocessError.isNotEmpty() ? preprocessError
                                              : ("Could not preprocess SFZ: " + sfzFile.getFullPathName());
@@ -894,25 +918,146 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         return false;
     }
 
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
+
     if (progress != nullptr)
         progress->store(0.2f, std::memory_order_release);
-
-    juce::AudioFormatManager formatManager;
-    formatManager.registerBasicFormats();
 
     const juce::File baseDir = sfzFile.getParentDirectory();
     struct DecodedSample {
         double sampleRate = 44100.0;
-        juce::AudioBuffer<float> buffer;
+        std::shared_ptr<const juce::AudioBuffer<float>> buffer;
     };
-    std::map<juce::String, DecodedSample> sampleCache;
+    struct UniqueSampleJob {
+        juce::String cacheKey;
+        juce::File sampleFile;
+        bool anyLooped = false;
+    };
+
+    std::vector<UniqueSampleJob> uniqueJobs;
+    std::map<juce::String, std::size_t> jobIndexByKey;
+    std::vector<juce::String> regionSampleKeys(parsedRegions.size());
+
+    juce::String normDefault;
+    if (control.defaultPath.isNotEmpty()) {
+        normDefault = control.defaultPath.replaceCharacter('\\', '/');
+        if (!normDefault.endsWithChar('/'))
+            normDefault += "/";
+    }
+
+    for (std::size_t i = 0; i < parsedRegions.size(); ++i) {
+        const auto& rs = parsedRegions[i];
+        juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
+        if (normDefault.isNotEmpty())
+            relPath = normDefault + relPath;
+
+        const juce::File sampleFile = baseDir.getChildFile(relPath);
+        if (!sampleFile.existsAsFile())
+            continue;
+
+        const juce::String cacheKey = sampleFile.getFullPathName();
+        regionSampleKeys[i] = cacheKey;
+        const bool looped = rs.loopContinuous || (rs.loopEndFrame > rs.loopStartFrame && rs.loopEndFrame > 0);
+        auto [it, inserted] = jobIndexByKey.emplace(cacheKey, uniqueJobs.size());
+        if (inserted) {
+            uniqueJobs.push_back({ cacheKey, sampleFile, looped });
+        } else if (looped) {
+            uniqueJobs[it->second].anyLooped = true;
+        }
+    }
+
+    std::vector<DecodedSample> decodedJobs(uniqueJobs.size());
+    std::atomic<std::size_t> nextJob { 0 };
+    std::atomic<std::size_t> completedJobs { 0 };
+    const std::size_t totalJobs = uniqueJobs.size();
+
+    auto decodeWorker = [&]() {
+        juce::AudioFormatManager formatManager;
+        formatManager.registerBasicFormats();
+
+        for (;;) {
+            if (shouldCancel && shouldCancel())
+                break;
+
+            const std::size_t idx = nextJob.fetch_add(1, std::memory_order_relaxed);
+            if (idx >= totalJobs)
+                break;
+
+            const auto& job = uniqueJobs[idx];
+            std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(job.sampleFile));
+            if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0) {
+                const int rawSamples = static_cast<int>(
+                    std::min<juce::int64>(reader->lengthInSamples,
+                                          static_cast<juce::int64>(kMaxSfzSampleFrames)));
+                const int numCh = std::min<int>(static_cast<int>(reader->numChannels), 2);
+                if (rawSamples > 0 && numCh > 0) {
+                    auto buf = std::make_shared<juce::AudioBuffer<float>>(numCh, rawSamples);
+                    if (reader->read(buf.get(), 0, rawSamples, 0, true, numCh > 1)) {
+                        // Trim trailing digital silence on unlooped one-shot/sustained samples
+                        // to keep large FLAC piano banks responsive and lightweight in RAM.
+                        int activeSamples = rawSamples;
+                        if (!job.anyLooped && rawSamples > 64) {
+                            constexpr float kSilenceThreshold = 1.0e-5f;
+                            int lastNonSilent = 63;
+                            for (int ch = 0; ch < numCh; ++ch) {
+                                const float* data = buf->getReadPointer(ch);
+                                for (int s = rawSamples - 1; s > lastNonSilent; --s) {
+                                    if (std::abs(data[s]) >= kSilenceThreshold) {
+                                        lastNonSilent = s;
+                                        break;
+                                    }
+                                }
+                            }
+                            const int trimmed = std::min(rawSamples, lastNonSilent + 64);
+                            if (trimmed < rawSamples)
+                                activeSamples = trimmed;
+                        }
+                        if (activeSamples < rawSamples)
+                            buf->setSize(numCh, activeSamples, true, false, true);
+
+                        decodedJobs[idx].sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+                        decodedJobs[idx].buffer = std::move(buf);
+                    }
+                }
+            }
+
+            const std::size_t doneCount = completedJobs.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (progress != nullptr && totalJobs > 0) {
+                const float fraction = static_cast<float>(doneCount) / static_cast<float>(totalJobs);
+                progress->store(0.2f + 0.7f * fraction, std::memory_order_release);
+            }
+        }
+    };
+
+    const unsigned int hwThreads = std::thread::hardware_concurrency();
+    const std::size_t workerCount = totalJobs >= 8
+                                        ? std::min<std::size_t>(std::clamp(hwThreads, 2u, 8u), totalJobs)
+                                        : 1u;
+    if (workerCount <= 1u) {
+        decodeWorker();
+    } else {
+        std::vector<std::thread> workers;
+        workers.reserve(workerCount - 1u);
+        for (std::size_t w = 1; w < workerCount; ++w)
+            workers.emplace_back(decodeWorker);
+        decodeWorker();
+        for (auto& worker : workers) {
+            if (worker.joinable())
+                worker.join();
+        }
+    }
+
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
 
     auto newBank = std::make_shared<SfzBank>();
     newBank->sourceFile = sfzFile;
     newBank->regions.reserve(parsedRegions.size());
-
-    int decodedRegions = 0;
-    const int totalRegions = static_cast<int>(parsedRegions.size());
     newBank->ccDefaults = control.ccInit;
     newBank->swDefault = control.swDefault;
     for (const auto& rs : parsedRegions) {
@@ -924,81 +1069,61 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
             newBank->swDefault = rs.swDefault;
     }
 
-    for (const auto& rs : parsedRegions) {
-        juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
-        if (control.defaultPath.isNotEmpty()) {
-            juce::String normDefault = control.defaultPath.replaceCharacter('\\', '/');
-            if (!normDefault.endsWithChar('/'))
-                normDefault += "/";
-            relPath = normDefault + relPath;
+    for (std::size_t i = 0; i < parsedRegions.size(); ++i) {
+        if (shouldCancel && shouldCancel()) {
+            error = "Cancelled";
+            return false;
         }
 
-        const juce::File sampleFile = baseDir.getChildFile(relPath);
-        if (sampleFile.existsAsFile()) {
-            const juce::String cacheKey = sampleFile.getFullPathName();
-            auto cacheIt = sampleCache.find(cacheKey);
-            if (cacheIt == sampleCache.end()) {
-                std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(sampleFile));
-                if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0) {
-                    const int numSamples = static_cast<int>(
-                        std::min<juce::int64>(reader->lengthInSamples,
-                                              static_cast<juce::int64>(kMaxSfzSampleFrames)));
-                    const int numCh = std::min<int>(static_cast<int>(reader->numChannels), 2);
-                    if (numSamples > 0 && numCh > 0) {
-                        DecodedSample decoded;
-                        decoded.sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
-                        decoded.buffer.setSize(numCh, numSamples, false, true, false);
-                        if (reader->read(&decoded.buffer, 0, numSamples, 0, true, numCh > 1))
-                            cacheIt = sampleCache.emplace(cacheKey, std::move(decoded)).first;
-                    }
-                }
-            }
+        const auto& key = regionSampleKeys[i];
+        if (key.isEmpty())
+            continue;
 
-            if (cacheIt != sampleCache.end()) {
-                SfzRegion region;
-                region.loKey = std::min(rs.loKey, rs.hiKey);
-                region.hiKey = std::max(rs.loKey, rs.hiKey);
-                region.pitchKeycenter = (rs.pitchKeycenter >= 0)
-                                            ? rs.pitchKeycenter
-                                            : ((region.loKey == region.hiKey) ? region.loKey : 60);
-                region.loVel = std::min(rs.loVel, rs.hiVel);
-                region.hiVel = std::max(rs.loVel, rs.hiVel);
-                region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb);
-                region.pan = rs.pan;
-                region.attackSec = rs.attackSec;
-                region.releaseSec = rs.releaseSec;
-                region.loopContinuous = rs.loopContinuous;
-                region.releaseTrigger = rs.releaseTrigger;
-                region.loopStartFrame = rs.loopStartFrame;
-                region.loopEndFrame = rs.loopEndFrame;
-                region.group = rs.group;
-                region.offBy = rs.offBy;
-                region.offFadeSec = rs.offNormal ? 0.040f : 0.005f;
-                region.loRand = rs.loRand;
-                region.hiRand = rs.hiRand;
-                region.seqLength = rs.seqLength;
-                region.seqPosition = std::clamp(rs.seqPosition, 1, rs.seqLength);
-                region.swLast = rs.swLast;
-                region.oneShot = rs.oneShot;
-                for (const auto& [cc, range] : rs.ccRanges) {
-                    if (range.first > 0 || range.second < 127)
-                        region.ccGates.push_back({ cc, range.first, range.second });
-                }
-                for (const auto& [cc, db] : rs.volumeOnCc)
-                    region.ccVolume.push_back({ cc, db });
-                for (const auto& [cc, percent] : rs.panOnCc)
-                    region.ccPan.push_back({ cc, percent });
-                region.sampleRate = cacheIt->second.sampleRate;
-                region.audioData.makeCopyOf(cacheIt->second.buffer);
-                newBank->regions.push_back(std::move(region));
-            }
-        }
+        const auto jobIt = jobIndexByKey.find(key);
+        if (jobIt == jobIndexByKey.end())
+            continue;
 
-        ++decodedRegions;
-        if (progress != nullptr && totalRegions > 0) {
-            const float fraction = static_cast<float>(decodedRegions) / static_cast<float>(totalRegions);
-            progress->store(0.2f + 0.7f * fraction, std::memory_order_release);
+        const auto& decoded = decodedJobs[jobIt->second];
+        if (decoded.buffer == nullptr || decoded.buffer->getNumSamples() <= 0)
+            continue;
+
+        const auto& rs = parsedRegions[i];
+        SfzRegion region;
+        region.loKey = std::min(rs.loKey, rs.hiKey);
+        region.hiKey = std::max(rs.loKey, rs.hiKey);
+        region.pitchKeycenter = (rs.pitchKeycenter >= 0)
+                                    ? rs.pitchKeycenter
+                                    : ((region.loKey == region.hiKey) ? region.loKey : 60);
+        region.loVel = std::min(rs.loVel, rs.hiVel);
+        region.hiVel = std::max(rs.loVel, rs.hiVel);
+        region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb);
+        region.pan = rs.pan;
+        region.attackSec = rs.attackSec;
+        region.releaseSec = rs.releaseSec;
+        region.loopContinuous = rs.loopContinuous;
+        region.releaseTrigger = rs.releaseTrigger;
+        region.loopStartFrame = rs.loopStartFrame;
+        region.loopEndFrame = rs.loopEndFrame;
+        region.group = rs.group;
+        region.offBy = rs.offBy;
+        region.offFadeSec = rs.offNormal ? 0.040f : 0.005f;
+        region.loRand = rs.loRand;
+        region.hiRand = rs.hiRand;
+        region.seqLength = rs.seqLength;
+        region.seqPosition = std::clamp(rs.seqPosition, 1, rs.seqLength);
+        region.swLast = rs.swLast;
+        region.oneShot = rs.oneShot;
+        for (const auto& [cc, range] : rs.ccRanges) {
+            if (range.first > 0 || range.second < 127)
+                region.ccGates.push_back({ cc, range.first, range.second });
         }
+        for (const auto& [cc, db] : rs.volumeOnCc)
+            region.ccVolume.push_back({ cc, db });
+        for (const auto& [cc, percent] : rs.panOnCc)
+            region.ccPan.push_back({ cc, percent });
+        region.sampleRate = decoded.sampleRate;
+        region.sharedAudioData = decoded.buffer;
+        newBank->regions.push_back(std::move(region));
     }
 
     if (newBank->regions.empty()) {
@@ -1025,9 +1150,15 @@ bool StarterInstrumentPlugin::decodeSf2Bank(const juce::File& sf2File,
                                             int presetIndex,
                                             std::shared_ptr<SfzBank>& outBank,
                                             juce::String& error,
-                                            std::atomic<float>* progress)
+                                            std::atomic<float>* progress,
+                                            const std::function<bool()>& shouldCancel)
 {
     outBank.reset();
+
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
 
     if (progress != nullptr)
         progress->store(0.05f, std::memory_order_release);
@@ -1035,6 +1166,11 @@ bool StarterInstrumentPlugin::decodeSf2Bank(const juce::File& sf2File,
     soundfont::Preset preset;
     if (! soundfont::loadPreset(sf2File, presetIndex, preset, error, progress))
         return false;
+
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
 
     auto newBank = std::make_shared<SfzBank>();
     newBank->kind = SfzBank::Kind::sf2;
@@ -1163,27 +1299,37 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
     if (mm == nullptr || !mm->isThisTheMessageThread())
         return false;
 
-    if (sfzLoadInProgress.exchange(true, std::memory_order_acq_rel))
-        return false;
-
+    // Supersede any in-flight load before joining its worker thread so switching
+    // instruments back-to-back cancels the old decode almost immediately.
     const std::uint32_t requestId = sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel) + 1u;
-    sfzLoadProgress.store(0.0f, std::memory_order_release);
-    sfzDecodeOffMessageThread.store(false, std::memory_order_release);
-
-    auto alive = sfzAliveToken;
     if (sfzLoadThread.joinable())
         sfzLoadThread.join();
+
+    sfzLoadInProgress.store(true, std::memory_order_release);
+    sfzLoadProgress.store(0.0f, std::memory_order_release);
+    sfzDecodeOffMessageThread.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        pendingBankDisplayName = file.getFileNameWithoutExtension();
+    }
+
+    auto alive = sfzAliveToken;
 
     try {
         sfzLoadThread = std::thread([this, file, isSf2, presetIndex,
                                      callback = std::move(callback), alive, requestId]() mutable {
             sfzDecodeOffMessageThread.store(true, std::memory_order_release);
 
+            auto shouldCancel = [this, alive, requestId]() -> bool {
+                return !alive->load(std::memory_order_acquire)
+                       || sfzLoadRequestId.load(std::memory_order_acquire) != requestId;
+            };
+
             std::shared_ptr<SfzBank> bank;
             juce::String error;
             const bool decoded = isSf2
-                                     ? decodeSf2Bank(file, presetIndex, bank, error, &sfzLoadProgress)
-                                     : decodeSfzBank(file, bank, error, &sfzLoadProgress);
+                                     ? decodeSf2Bank(file, presetIndex, bank, error, &sfzLoadProgress, shouldCancel)
+                                     : decodeSfzBank(file, bank, error, &sfzLoadProgress, shouldCancel);
 
             auto publish = [this, file, isSf2, presetIndex, error, decoded,
                             bank = std::move(bank), callback = std::move(callback),
@@ -1198,6 +1344,7 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                             std::lock_guard<std::mutex> lock(sfzManageMutex);
                             lastSfzError.clear();
                             sfzMissing = false;
+                            pendingBankDisplayName.clear();
                         }
                         const int loadedPreset = bank != nullptr ? bank->sf2PresetIndex : -1;
                         publishSfzBank(std::move(bank));
@@ -1208,12 +1355,16 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                         sfzPathValue = file.getFullPathName();
                         changed();
                     } else {
+                        {
+                            std::lock_guard<std::mutex> lock(sfzManageMutex);
+                            pendingBankDisplayName.clear();
+                        }
                         recordBankFailure(file, isSf2, presetIndex, error);
                     }
-                }
 
-                sfzLoadProgress.store(1.0f, std::memory_order_release);
-                sfzLoadInProgress.store(false, std::memory_order_release);
+                    sfzLoadProgress.store(1.0f, std::memory_order_release);
+                    sfzLoadInProgress.store(false, std::memory_order_release);
+                }
 
                 if (callback)
                     callback(current && decoded);
@@ -1222,6 +1373,10 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
             juce::MessageManager::callAsync(std::move(publish));
         });
     } catch (...) {
+        {
+            std::lock_guard<std::mutex> lock(sfzManageMutex);
+            pendingBankDisplayName.clear();
+        }
         sfzLoadInProgress.store(false, std::memory_order_release);
         sfzLoadProgress.store(0.0f, std::memory_order_release);
         return false;
@@ -1336,6 +1491,15 @@ bool StarterInstrumentPlugin::isSfzMissing() const
     return sfzMissing;
 }
 
+juce::String StarterInstrumentPlugin::getPendingBankDisplayName() const
+{
+    if (!sfzLoadInProgress.load(std::memory_order_acquire))
+        return {};
+
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    return pendingBankDisplayName;
+}
+
 void StarterInstrumentPlugin::publishSfzBank(std::shared_ptr<SfzBank> newBank)
 {
     std::lock_guard<std::mutex> lock(sfzManageMutex);
@@ -1354,6 +1518,8 @@ void StarterInstrumentPlugin::publishSfzBank(std::shared_ptr<SfzBank> newBank)
     activeSfzBank.store(rawPtr, std::memory_order_seq_cst);
 
     reclaimRetiredSfzBanks();
+    if (!retiredBanks.empty())
+        scheduleRetiredBankReclaim();
 }
 
 void StarterInstrumentPlugin::reclaimRetiredSfzBanks()
@@ -1361,6 +1527,20 @@ void StarterInstrumentPlugin::reclaimRetiredSfzBanks()
     // Safe to reclaim once no audio thread is inside applyToBuffer after activeSfzBank was updated.
     if (audioInFlight.load(std::memory_order_seq_cst) == 0)
         retiredBanks.clear();
+}
+
+void StarterInstrumentPlugin::scheduleRetiredBankReclaim()
+{
+    auto alive = sfzAliveToken;
+    juce::Timer::callAfterDelay(50, [this, alive] {
+        if (!alive->load(std::memory_order_acquire))
+            return;
+
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        reclaimRetiredSfzBanks();
+        if (!retiredBanks.empty())
+            scheduleRetiredBankReclaim();
+    });
 }
 
 //==============================================================================

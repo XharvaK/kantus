@@ -22,11 +22,11 @@ public:
 
     struct State {
         Pane active = Pane::none;
-        int width = 280;
+        int width = 340;
 
         static constexpr int kMinWidth = 200;
         static constexpr int kMaxWidth = 560;
-        static constexpr int kDefaultWidth = 280;
+        static constexpr int kDefaultWidth = 340;
     };
 
     /** Pure project-backed state, used by the UI and by headless tests. */
@@ -102,6 +102,8 @@ private:
     std::unique_ptr<ListEditors> listEditors;
     std::unique_ptr<NotesPaneComponent> notesPane;
     juce::TextButton closeButton { "Close" };
+    juce::Rectangle<int> headerTitleBounds;
+    int headerDividerY = 0;
     bool resizingWidth = false;
 
     class SplitterStop;

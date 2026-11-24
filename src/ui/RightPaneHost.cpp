@@ -365,6 +365,10 @@ public:
             button->setClickingTogglesState(false);
             addAndMakeVisible(button);
         }
+        eventTab.setConnectedEdges(juce::Button::ConnectedOnRight);
+        markerTab.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+        tempoTab.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+        signatureTab.setConnectedEdges(juce::Button::ConnectedOnLeft);
 
         eventTab.onClick = [this] { selectTab(Tab::events); };
         markerTab.onClick = [this] { selectTab(Tab::markers); };
@@ -395,7 +399,7 @@ public:
 
         table.setModel(this);
         table.setRowHeight(px(norma::core::space::s24));
-        table.setHeaderHeight(px(norma::core::space::s20));
+        table.setHeaderHeight(px(norma::core::space::s24));
         table.setMultipleSelectionEnabled(false);
         table.setOutlineThickness(0);
         table.getHeader().setLookAndFeel(&headerLook);
@@ -404,13 +408,15 @@ public:
         titleLabel.setText("List Editors", juce::dontSendNotification);
         titleLabel.setJustificationType(juce::Justification::centredLeft);
         titleLabel.setFont(laf.makeFont(norma::core::text::meta));
-        addAndMakeVisible(titleLabel);
+        titleLabel.setVisible(false);
+        addChildComponent(titleLabel);
 
         cellEditor.setFont(laf.makeFont(norma::core::text::label));
         cellEditor.onFocusLost = [this] { commitCellEdit(); };
         cellEditor.onKeyPress = [this](const juce::KeyPress& key) { return handleCellKey(key); };
         addChildComponent(cellEditor);
 
+        deleteButton.setButtonText("Delete");
         addButton.setTooltip("Add at the playhead");
         deleteButton.setTooltip("Delete the selected row");
         addButton.onClick = [this] { addRow(); };
@@ -436,6 +442,10 @@ public:
         const auto& theme = laf.theme();
 
         for (auto* button : { &eventTab, &markerTab, &tempoTab, &signatureTab }) {
+            button->setColour(juce::TextButton::buttonColourId,
+                              NormaLookAndFeel::colour(theme.surface_raised));
+            button->setColour(juce::TextButton::textColourOffId,
+                              NormaLookAndFeel::colour(theme.text_secondary));
             button->setColour(juce::TextButton::buttonOnColourId,
                               NormaLookAndFeel::colour(theme.accent_fill));
             button->setColour(juce::TextButton::textColourOnId,
@@ -550,7 +560,12 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_base));
+        const auto& theme = laf.theme();
+        g.fillAll(NormaLookAndFeel::colour(theme.surface_chrome));
+        if (!table.getBounds().isEmpty()) {
+            g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+            g.drawRect(table.getBounds(), px(norma::core::border::width));
+        }
     }
 
     void paintOverChildren(juce::Graphics& g) override
@@ -582,8 +597,10 @@ public:
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced(px(norma::core::space::s8));
-        titleLabel.setBounds(area.removeFromTop(px(norma::core::space::s20)));
+        auto area = getLocalBounds();
+        const int gap4 = px(norma::core::space::s4);
+        const int gap8 = px(norma::core::space::s8);
+
         auto tabs = area.removeFromTop(px(norma::core::size::controlMd));
         const int tabWidth = std::max(1, tabs.getWidth() / 4);
         eventTab.setBounds(tabs.removeFromLeft(tabWidth));
@@ -591,23 +608,25 @@ public:
         tempoTab.setBounds(tabs.removeFromLeft(tabWidth));
         signatureTab.setBounds(tabs);
 
-        if (activeTab == Tab::events) {
-            area.removeFromTop(px(norma::core::space::s4));
-            auto toolbar = area.removeFromTop(px(norma::core::size::controlSm));
-            levelButton.setBounds(toolbar.removeFromLeft(px(norma::core::space::s48
-                                                           + norma::core::space::s24)));
+        area.removeFromTop(gap8);
+        auto toolbar = area.removeFromTop(px(norma::core::size::controlSm));
+        deleteButton.setBounds(toolbar.removeFromRight(px(norma::core::space::s48 + norma::core::space::s8)));
+        toolbar.removeFromRight(gap4);
+        addButton.setBounds(toolbar.removeFromRight(px(norma::core::space::s32)));
 
-            if (eventLevel == ListEditorModel::EventLevel::events)
-                filterBox.setBounds(toolbar.removeFromRight(px(norma::core::space::s48 * 2)));
+        if (activeTab == Tab::events) {
+            toolbar.removeFromRight(gap8);
+            levelButton.setBounds(toolbar.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s16)));
+            if (eventLevel == ListEditorModel::EventLevel::events) {
+                toolbar.removeFromLeft(gap4);
+                filterBox.setBounds(toolbar);
+            }
         }
 
-        auto footer = area.removeFromBottom(px(norma::core::size::controlMd));
-        addButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48)));
-        footer.removeFromLeft(px(norma::core::space::s4));
-        deleteButton.setBounds(footer.removeFromLeft(px(norma::core::space::s48)));
-
-        area.removeFromTop(px(norma::core::space::s4));
+        area.removeFromTop(gap8);
         table.setBounds(area);
+        if (table.getWidth() > 0)
+            table.getHeader().resizeAllColumnsToFit(table.getWidth());
 
         if (cellEditing)
             cellEditor.setBounds(cellBoundsFor(cellRowNumber, cellColumn));
@@ -871,8 +890,9 @@ private:
         // Removing the columns clears their sort marks, so put the view's sort back.
         header.setSortColumnId(sortColumnId, sortForwards);
 
-        // The marker Text column takes whatever width the pane leaves over.
-        header.setStretchToFitActive(activeTab == Tab::markers);
+        header.setStretchToFitActive(true);
+        if (table.getWidth() > 0)
+            header.resizeAllColumnsToFit(table.getWidth());
     }
 
     te::MidiClip* currentMidiClip() const
@@ -1906,18 +1926,39 @@ juce::String RightPaneHost::getRowTextForTest(int rowNumber, int columnId) const
 void RightPaneHost::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
-    g.fillAll(NormaLookAndFeel::colour(t.surface_base));
-    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.fillRect(0, 0, panePx(norma::core::border::width), getHeight());
+
+    if (!headerTitleBounds.isEmpty()) {
+        const juce::String title = (state.active == Pane::notes) ? "Notes" : "List Editors";
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.drawText(title, headerTitleBounds, juce::Justification::centredLeft);
+    }
+
+    if (headerDividerY > 0) {
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(panePx(norma::core::space::s12),
+                   headerDividerY,
+                   std::max(0, getWidth() - panePx(norma::core::space::s12) * 2),
+                   panePx(norma::core::border::width));
+    }
 }
 
 void RightPaneHost::resized()
 {
-    auto area = getLocalBounds().reduced(panePx(norma::core::space::s8));
-    // The splitter zone takes the left edge, so the content starts where the zone ends.
-    area.removeFromLeft(panePx(kSplitterZone) - panePx(norma::core::space::s8));
-    auto header = area.removeFromTop(panePx(norma::core::size::controlMd));
-    closeButton.setBounds(header.removeFromRight(panePx(norma::core::space::s48)));
+    auto area = getLocalBounds().reduced(panePx(norma::core::space::s12),
+                                         panePx(norma::core::space::s8));
+    auto header = area.removeFromTop(panePx(norma::core::size::controlSm));
+    closeButton.setBounds(header.removeFromRight(panePx(norma::core::space::s48 + norma::core::space::s4)));
+    header.removeFromRight(panePx(norma::core::space::s8));
+    headerTitleBounds = header;
+
+    area.removeFromTop(panePx(norma::core::space::s6));
+    headerDividerY = area.getY();
+    area.removeFromTop(panePx(norma::core::space::s8));
+
     splitter->setBounds(getLocalBounds().withWidth(panePx(kSplitterZone)));
 
     if (listEditors != nullptr)

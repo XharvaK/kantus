@@ -4118,14 +4118,6 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
                    getHeight() - headerToolbarBounds.getBottom());
     }
 
-    // Keyboard focus ring for the canvas itself (the dock and pop-out share this view).
-    if (hasKeyboardFocus(true)) {
-        g.setColour(NormaLookAndFeel::colour(t.line_ring));
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(static_cast<float>(px(norma::core::border::width))),
-                               norma::core::radius::sm,
-                               norma::core::focus::width);
-    }
-
     if (edit == nullptr || timelineBounds.isEmpty())
         return;
 
@@ -4308,11 +4300,15 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
     g.setColour(NormaLookAndFeel::colour(t.line_divider));
     g.fillRect(cycleStripRect.getX(), cycleStripRect.getBottom() - px(kBorderW), cycleStripRect.getWidth(), px(kBorderW));
 
-    // Cycle range bar inside upper Cycle Strip
+    // Cycle range bar inside upper Cycle Strip (hidden cleanly when Cycle is inactive)
+    const bool cycleDragging = (dragMode == DragMode::cycleCreate
+                                || dragMode == DragMode::cycleMove
+                                || dragMode == DragMode::cycleResizeLeft
+                                || dragMode == DragMode::cycleResizeRight);
     if (edit != nullptr) {
         const auto loopRange = edit->getTransport().getLoopRange();
         const bool cycleOn = edit->getTransport().looping.get();
-        if (loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
+        if ((cycleOn || cycleDragging) && loopRange.getLength() > te::TimeDuration::fromSeconds(0.0)) {
             const double startB = edit->tempoSequence.toBeats(loopRange.getStart()).inBeats();
             const double endB = edit->tempoSequence.toBeats(loopRange.getEnd()).inBeats();
             const float x1 = beatToX(startB);
@@ -4326,7 +4322,7 @@ void ArrangeTimelineComponent::paintTopToolbarAndRuler(juce::Graphics& g)
                 const bool hoveredCycle = (hoverTarget == HoverTarget::rulerCycleBody
                                            || hoverTarget == HoverTarget::rulerCycleLeft
                                            || hoverTarget == HoverTarget::rulerCycleRight);
-                g.setColour(NormaLookAndFeel::colour(d.cycle).withAlpha(cycleOn ? 1.0f : (hoveredCycle ? kAlphaHoverBar : kAlphaCycleInactive)));
+                g.setColour(NormaLookAndFeel::colour(d.cycle).withAlpha(cycleOn ? 1.0f : kAlphaHoverBar));
                 g.fillRoundedRectangle(cycleRect, kRadiusXs);
                 g.setColour(NormaLookAndFeel::colour(hoveredCycle ? t.solid_fill : d.cycle));
                 g.drawRoundedRectangle(cycleRect, kRadiusXs, kBorderW);

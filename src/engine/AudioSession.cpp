@@ -1396,15 +1396,28 @@ void AudioSession::toggleRecord(int preferredTrackIndex)
         const int beats = RecordController::countInBeats(*edit, countIn, positionBeat);
         if (beats > 0) {
             const double targetBeat = std::max(0.0, positionBeat);
-            const double preRollStartBeat = std::max(0.0, targetBeat - static_cast<double>(beats));
-            manualCountInActive = true;
-            manualCountInTargetBeat = targetBeat;
-            manualCountInStartBeat = preRollStartBeat;
-            transport.setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(preRollStartBeat)));
-            transport.play(false);
-            startTimerHz(30);
-            notifySessionMutated();
-            return;
+            if (targetBeat + 1.0e-4 >= static_cast<double>(beats)) {
+                const double preRollStartBeat = targetBeat - static_cast<double>(beats);
+                manualCountInActive = true;
+                manualCountInTargetBeat = targetBeat;
+                manualCountInStartBeat = preRollStartBeat;
+                manualCountInSavedClickEnabled = edit->clickTrackEnabled.get();
+                manualCountInRestoredClick = true;
+                if (!manualCountInSavedClickEnabled)
+                    edit->clickTrackEnabled.setValue(true, nullptr);
+                const auto preRollStartTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(preRollStartBeat));
+                const auto preRollEndTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetBeat))
+                                            - te::TimeDuration::fromSeconds(0.02);
+                edit->setClickTrackRange({ preRollStartTime, std::max(preRollStartTime, preRollEndTime) });
+                transport.setPosition(preRollStartTime);
+                transport.play(false);
+                startTimerHz(30);
+                notifySessionMutated();
+                return;
+            }
+            // At Bar 1 (or earlier than `beats` into the edit), Tracktion's negative pre-roll
+            // handles pre-Beat-0 count-in with click cleanly.
+            edit->setCountInMode(te::Edit::CountIn::twoBar);
         }
     }
 
@@ -1467,6 +1480,14 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 void AudioSession::cancelRecordGates()
 {
     stopTimer();
+    if (edit != nullptr && manualCountInRestoredClick) {
+        edit->clickTrackEnabled.setValue(manualCountInSavedClickEnabled, nullptr);
+        edit->setClickTrackRange({});
+        edit->setCountInMode(RecordController::engineCountInMode(RecordController::getCountInMode(*edit)));
+    } else if (edit != nullptr) {
+        edit->setCountInMode(RecordController::engineCountInMode(RecordController::getCountInMode(*edit)));
+    }
+    manualCountInRestoredClick = false;
     manualCountInActive = false;
     punchGateActive = false;
     manualCountInTargetBeat = 0.0;
@@ -1498,6 +1519,11 @@ void AudioSession::timerCallback()
         if (beat + kEpsilon < manualCountInTargetBeat)
             return;
 
+        if (manualCountInRestoredClick) {
+            edit->clickTrackEnabled.setValue(manualCountInSavedClickEnabled, nullptr);
+            edit->setClickTrackRange({});
+            manualCountInRestoredClick = false;
+        }
         manualCountInActive = false;
         beginRecordAtPlayhead();
         return;
@@ -1774,7 +1800,7 @@ bool AudioSession::isPlaying() const
 
 bool AudioSession::isRecording() const
 {
-    return edit->getTransport().isRecording();
+    return edit->getTransport().isRecording() || manualCountInActive;
 }
 
 bool AudioSession::isCycleEnabled() const
