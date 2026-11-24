@@ -1174,7 +1174,7 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         auto faderZone = b.reduced(gap2, 0);
         const int grW = px(norma::core::space::s6);
         const int meterW = px(norma::core::space::s12 + norma::core::space::s4);
-        const int scaleW = px(norma::core::space::s20);
+        const int scaleW = px(norma::core::space::s24 + norma::core::space::s4);
 
         o.grBarRect = faderZone.removeFromRight(grW);
         faderZone.removeFromRight(gap2);
@@ -1905,9 +1905,8 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                 continue;
 
             const juce::String label = (db > 0.0f ? "+" : "") + juce::String(static_cast<int>(db));
-            // Reserve the full label width: at 11 px tabular figures "-24" needs more room than
-            // the tick column leaves, and a truncated "-." tells nobody anything.
-            const int labelW = std::max(px(norma::core::space::s24 + norma::core::space::s4),
+            // The scale column reserves 28 px, so the whole label fits without truncation.
+            const int labelW = std::max(px(norma::core::space::s12),
                                         static_cast<int>(tickX - scaleX - norma::core::space::s2));
             const int labelRight = static_cast<int>(tickX) - px(norma::core::space::s2);
             const auto labelRect = juce::Rectangle<int>(std::max(px(scaleX), labelRight - labelW),
