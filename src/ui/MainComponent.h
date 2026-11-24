@@ -31,6 +31,7 @@ namespace kantus {
 
 class FreezeController;
 class AgentBridgeClient;
+class MusicalTypingWindow;
 class ComposerComponent;
 class BounceDialog;
 class CommandPaletteOverlay;
@@ -127,6 +128,8 @@ public:
     void applyNewTracksRequest(const NewTracksRequest& request);
     /** Opens or closes the composer pane (Alt+C). */
     void toggleComposerPane();
+    /** Opens or closes the Musical Typing palette (Ctrl+K). */
+    void toggleMusicalTyping();
     void closeComposerPane();
     void noteComposerMode(int mode);
     bool isComposerPaneOpen() const;
@@ -518,7 +521,8 @@ private:
     // Real Wave 1 views
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;
     std::unique_ptr<AgentBridgeClient> agentBridge;
-    std::unique_ptr<ComposerComponent> composerView;    std::unique_ptr<ChannelStripComponent> inspectorTrackStrip;
+    std::unique_ptr<ComposerComponent> composerView;
+    std::unique_ptr<MusicalTypingWindow> musicalTyping;    std::unique_ptr<ChannelStripComponent> inspectorTrackStrip;
     std::unique_ptr<ChannelStripComponent> inspectorMasterStrip;
     std::unique_ptr<RegionInspectorComponent> regionInspector;
     std::unique_ptr<MixerViewComponent> mixerView;

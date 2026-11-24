@@ -34,6 +34,7 @@
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
 #include "ui/ComposerComponent.h"
+#include "ui/MusicalTypingWindow.h"
 #include "engine/AgentBridgeClient.h"
 #include "ui/ChordEditorWindow.h"
 #include "ui/CommandPaletteOverlay.h"
@@ -2380,6 +2381,7 @@ void MainComponent::setupCommands()
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
     bind("kantus.view.customizeControlBar", [this] { showCustomizeControlBar(); });
     bind("kantus.view.composer", [this] { toggleComposerPane(); });
+    bind("kantus.view.musicalTyping", [this] { toggleMusicalTyping(); });
     bind("kantus.view.toggleLists",
          [this] { toggleRightPane(); },
          {},
@@ -4486,6 +4488,21 @@ void MainComponent::noteComposerMode(int mode)
             transport.setPosition(te::TimePosition::fromSeconds(0.0));
         }
     }
+}
+
+void MainComponent::toggleMusicalTyping()
+{
+    if (musicalTyping == nullptr)
+        musicalTyping = std::make_unique<MusicalTypingWindow>(session, laf);
+
+    if (musicalTyping->isOpen()) {
+        musicalTyping->close();
+        return;
+    }
+
+    const auto* track = getSelectedTrack();
+    musicalTyping->setTargetTrackName(track != nullptr ? track->getName() : juce::String());
+    musicalTyping->showOver(this);
 }
 
 void MainComponent::closeComposerPane()

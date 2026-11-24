@@ -379,6 +379,9 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.toggleGlobalTracks", "Global Tracks", "View",
                     "Show or hide the global Tempo, Signature, Marker and Chord lanes.", { key('G') }));
 
+    add(makeCommand("kantus.view.musicalTyping", "Musical Typing", "View",
+                    "Open the Musical Typing keyboard palette.",
+                    { key('K', static_cast<Flags>(juce::ModifierKeys::ctrlModifier)) }));
     add(makeCommand("kantus.view.composer", "Composer", "View",
                     "Show or hide the agent composer pane.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));;
