@@ -176,7 +176,7 @@ public:
             }
         }
 
-        const auto searchPaths = vst3Format.getDefaultLocationsToSearch();
+        const auto searchPaths = PluginHostManager::getVst3SearchPaths();
         const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
         PluginScanWorker worker(executable, 15000);
         const auto files = vst3Format.searchPathsForPlugins(searchPaths, true, false);
@@ -400,6 +400,30 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
 juce::File PluginHostManager::getCacheFile()
 {
     return getAppDataKantusDir().getChildFile("vst3-cache.xml");
+}
+
+juce::File PluginHostManager::getUserVst3Directory()
+{
+   #if JUCE_WINDOWS
+    const auto base = juce::File::getSpecialLocation(juce::File::windowsLocalAppData);
+   #else
+    const auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+   #endif
+    return base.getChildFile("Kantus").getChildFile("Plugins").getChildFile("VST3");
+}
+
+juce::FileSearchPath PluginHostManager::getVst3SearchPaths()
+{
+    const auto userDir = getUserVst3Directory();
+    userDir.createDirectory();
+
+    juce::FileSearchPath paths;
+   #if JUCE_PLUGINHOST_VST3
+    juce::VST3PluginFormat vst3Format;
+    paths = vst3Format.getDefaultLocationsToSearch();
+   #endif
+    paths.addIfNotAlreadyThere(userDir);
+    return paths;
 }
 
 void PluginHostManager::startAsyncScan(std::function<void(int, bool)> onProgressOrComplete)

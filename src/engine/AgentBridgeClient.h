@@ -83,6 +83,9 @@ public:
     void connect (const AgentBridgeConfig&);
     void disconnect();
     bool isConnected() const noexcept;
+    void setCapabilitiesDirectory (const juce::File& root);
+    void syncCapabilitiesDirectory (bool full = true);
+    static juce::var buildCapabilitiesSyncPayload (const juce::File& root, bool full = true);
     juce::String getEntityName() const;      // handshake name, else "Agent"
     juce::String getStatusLine() const;      // "mint · Ready" / "Thinking..." / "Offline"
     juce::String getLastError() const;
@@ -141,12 +144,14 @@ private:
     mutable juce::CriticalSection stateLock;
     juce::String entityName { "Agent" };
     juce::String statusWord { "Ready" };
+    juce::String currentMode { "RO" };
     juce::String lastError;
     std::atomic<bool> connected { false };
     std::atomic<bool> turnRunning { false };
 
     juce::CriticalSection configLock;
     AgentBridgeConfig activeConfig;
+    juce::File capabilitiesDir;
 
     juce::CriticalSection outboundLock;
     std::vector<juce::String> sessionLines;

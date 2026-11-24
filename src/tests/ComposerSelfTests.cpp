@@ -184,6 +184,35 @@ int runComposerSelfTests (AudioSession& session,
     paintOffscreen (composer, 300, 560);
     verify ("Composer_PaintsAtMinimumWidth", true);
 
+    juce::TextEditor* foundEditor = nullptr;
+    for (auto* child : composer.getChildren())
+        if (auto* ed = dynamic_cast<juce::TextEditor*> (child))
+            foundEditor = ed;
+
+    verify ("Composer_PlaceholderStaysVisibleAfterMessages",
+            foundEditor != nullptr && foundEditor->getTextToShowWhenEmpty().isNotEmpty());
+
+    //==============================================================================
+    // Bridge: capabilities sync payload walks .md files safely
+    //==============================================================================
+
+    const auto capTemp = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                             .getChildFile ("KantusBridgeCapSyncTest_"
+                                            + juce::String (juce::Time::currentTimeMillis()));
+    capTemp.getChildFile ("Craft").createDirectory();
+    capTemp.getChildFile ("Craft").getChildFile ("Pocket.md").replaceWithText ("# Pocket\n");
+    capTemp.getChildFile ("Content").createDirectory();
+    capTemp.getChildFile ("Content").getChildFile ("INDEX.md").replaceWithText ("# Index\n");
+
+    const auto syncPayload = AgentBridgeClient::buildCapabilitiesSyncPayload (capTemp, true);
+    const auto* entries = syncPayload.getProperty ("entries", {}).getArray();
+    verify ("Composer_CapabilitiesSyncCollectsMarkdown",
+            entries != nullptr && entries->size() == 2 && static_cast<bool> (syncPayload.getProperty ("full", false)));
+
+    composerBridge.setCapabilitiesDirectory (capTemp);
+    composerBridge.syncCapabilitiesDirectory (true);
+    capTemp.deleteRecursively();
+
     return failures;
 }
 

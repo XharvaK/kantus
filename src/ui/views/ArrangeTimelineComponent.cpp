@@ -4842,6 +4842,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             const juce::String badge = trackTypeBadge(*track);
             const auto metaFont = laf.makeFont(norma::core::text::meta);
             const int badgeW = static_cast<int>(std::ceil(text_fit::widthOf(metaFont, badge)));
+            topLine.removeFromRight(px(norma::core::space::s6));
             auto badgeArea = topLine.removeFromRight(badgeW + gap4);
             g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
             g.setFont(metaFont);

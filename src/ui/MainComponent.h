@@ -122,6 +122,8 @@ public:
     void openAudioMidiSettings();
     void toggleTuner();
     void openPlayerEditor();
+    void openPlayerEditorForClip(te::MidiClip* explicitClip);
+    void openAudioEditor(te::WaveAudioClip* audioClip);
     void openChordEditor();
     /** Opens the Logic-style New Tracks sheet and applies what Doc chooses. */
     void openNewTracksSheet();
@@ -545,6 +547,7 @@ private:
     std::unique_ptr<juce::DialogWindow> customizeWindow;
     std::unique_ptr<juce::DialogWindow> essentialsWindow;
     std::unique_ptr<juce::DialogWindow> playerEditorWindow;
+    std::unique_ptr<juce::DialogWindow> audioEditorWindow;
     std::unique_ptr<juce::DialogWindow> chordEditorWindow;
     std::unique_ptr<juce::DialogWindow> stemSeparationWindow;
     std::unique_ptr<juce::DialogWindow> bounceWindow;

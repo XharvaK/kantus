@@ -272,23 +272,32 @@ public:
 
             case Glyph::mic:
             {
+                const float centreX = glyphArea.getCentreX();
+                const float capsuleW = glyphArea.getWidth() * 0.34f;
+                const float capsuleH = glyphArea.getHeight() * 0.50f;
+                const juce::Rectangle<float> capsule (centreX - capsuleW * 0.5f,
+                                                      glyphArea.getY() + glyphArea.getHeight() * 0.06f,
+                                                      capsuleW,
+                                                      capsuleH);
                 juce::Path path;
-                const float capsuleW = glyphArea.getWidth() * 0.38f;
-                const float capsuleH = glyphArea.getHeight() * 0.52f;
-                auto capsule = glyphArea.withSizeKeepingCentre (capsuleW, capsuleH)
-                                        .withTrimmedBottom (glyphArea.getHeight() * 0.2f);
                 path.addRoundedRectangle (capsule, capsuleW * 0.5f);
                 g.fillPath (path);
 
                 juce::Path stand;
-                const float centreX = glyphArea.getCentreX();
-                const float arcY = capsule.getBottom();
-                stand.startNewSubPath (centreX - glyphArea.getWidth() * 0.32f, arcY);
-                stand.addCentredArc (centreX, arcY, glyphArea.getWidth() * 0.32f, glyphArea.getHeight() * 0.26f,
-                                     0.0f, juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, false);
-                stand.startNewSubPath (centreX, arcY + glyphArea.getHeight() * 0.26f);
-                stand.lineTo (centreX, glyphArea.getBottom());
-                g.strokePath (stand, juce::PathStrokeType (strokeWidth * 0.8f));
+                const float arcY = capsule.getBottom() - capsuleH * 0.28f;
+                const float cupRx = glyphArea.getWidth() * 0.30f;
+                const float cupRy = glyphArea.getHeight() * 0.28f;
+                const float baseY = glyphArea.getBottom() - glyphArea.getHeight() * 0.04f;
+                stand.addCentredArc (centreX, arcY, cupRx, cupRy,
+                                     0.0f, juce::MathConstants<float>::halfPi,
+                                     juce::MathConstants<float>::pi * 1.5f, true);
+                stand.startNewSubPath (centreX, arcY + cupRy);
+                stand.lineTo (centreX, baseY);
+                stand.startNewSubPath (centreX - glyphArea.getWidth() * 0.20f, baseY);
+                stand.lineTo (centreX + glyphArea.getWidth() * 0.20f, baseY);
+                g.strokePath (stand, juce::PathStrokeType (strokeWidth * 0.85f,
+                                                            juce::PathStrokeType::curved,
+                                                            juce::PathStrokeType::rounded));
                 break;
             }
 
@@ -2418,7 +2427,7 @@ void ComposerComponent::updatePlaceholder()
     if (editor == nullptr)
         return;
 
-    if (items.empty() && ! askOpen)
+    if (! askOpen)
         editor->setTextToShowWhenEmpty ("Ask for a change, or a check", token (laf.theme().text_tertiary));
     else
         editor->setTextToShowWhenEmpty ({}, juce::Colours::transparentBlack);

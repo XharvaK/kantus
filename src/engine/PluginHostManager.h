@@ -46,6 +46,12 @@ public:
     /** Returns the persistent VST3 XML cache location (userAppData/Kantus/vst3-cache.xml). */
     static juce::File getCacheFile();
 
+    /** Returns the user-writable VST3 folder (%LOCALAPPDATA%/Kantus/Plugins/VST3). */
+    static juce::File getUserVst3Directory();
+
+    /** Returns all VST3 scan roots, ensuring the user-writable VST3 folder exists and is included. */
+    static juce::FileSearchPath getVst3SearchPaths();
+
     /** Returns the stage 2 capability cache, vst3-capabilities.json beside getCacheFile(). */
     static juce::File getCapabilityCacheFile();
 

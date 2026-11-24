@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/BuiltInPluginViews.h"
@@ -265,6 +266,20 @@ void runStudioPolishSelfTests(AudioSession& session,
         } else {
             check("Polish_SingleClipPastesToSelection", false);
         }
+    }
+
+    // 6. User-space VST3 directory exists and is included in the scan search paths.
+    {
+        const auto paths = PluginHostManager::getVst3SearchPaths();
+        const auto userDir = PluginHostManager::getUserVst3Directory();
+        bool found = false;
+        for (int i = 0; i < paths.getNumPaths(); ++i) {
+            if (paths[i] == userDir) {
+                found = true;
+                break;
+            }
+        }
+        check("Polish_UserSpaceVst3RootCreatedAndScanned", userDir.isDirectory() && found);
     }
 }
 

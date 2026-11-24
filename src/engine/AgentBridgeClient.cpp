@@ -23,8 +23,9 @@ namespace {
 constexpr const char* kDefaultTokenEnv = "KANTUS_AGENT_TOKEN";
 constexpr const char* kSessionPath = "/kantus/session";
 constexpr int kReadPollMs = 120;
-constexpr int kPostTimeoutMs = 3000;
+constexpr int kPostTimeoutMs = 10000;
 constexpr int kConnectTimeoutMs = 1500;
+constexpr juce::int64 kMaxCapabilitiesSyncBytes = 8LL * 1024LL * 1024LL;
 
 juce::String shortMachineName()
 {
@@ -731,6 +732,63 @@ bool AgentBridgeClient::isConnected() const noexcept
     return connected.load (std::memory_order_acquire);
 }
 
+void AgentBridgeClient::setCapabilitiesDirectory (const juce::File& root)
+{
+    const juce::ScopedLock sl (configLock);
+    capabilitiesDir = root;
+}
+
+juce::var AgentBridgeClient::buildCapabilitiesSyncPayload (const juce::File& root, bool full)
+{
+    auto body = makeObject();
+    juce::Array<juce::var> entries;
+    juce::int64 totalBytes = 0;
+
+    if (root.isDirectory())
+    {
+        auto files = root.findChildFiles (juce::File::findFiles, true, "*.md");
+        files.sort();
+
+        for (const auto& file : files)
+        {
+            const auto rel = file.getRelativePathFrom (root).replaceCharacter ('\\', '/');
+            if (rel.isEmpty() || rel.startsWith ("/") || rel.contains (".."))
+                continue;
+
+            const auto text = file.loadFileAsString();
+            const auto bytes = static_cast<juce::int64> (text.getNumBytesAsUTF8());
+
+            if (totalBytes + bytes > kMaxCapabilitiesSyncBytes)
+                continue;
+
+            totalBytes += bytes;
+
+            auto entry = makeObject();
+            setProp (entry, "path", rel);
+            setProp (entry, "text", text);
+            entries.add (entry);
+        }
+    }
+
+    setProp (body, "entries", juce::var (entries));
+    setProp (body, "full", full);
+    return body;
+}
+
+void AgentBridgeClient::syncCapabilitiesDirectory (bool full)
+{
+    juce::File root;
+    {
+        const juce::ScopedLock sl (configLock);
+        root = capabilitiesDir;
+    }
+
+    if (! root.isDirectory())
+        return;
+
+    queuePost ("/kantus/capabilities-sync", buildCapabilitiesSyncPayload (root, full));
+}
+
 juce::String AgentBridgeClient::getEntityName() const
 {
     const juce::ScopedLock sl (stateLock);
@@ -893,6 +951,11 @@ void AgentBridgeClient::sendUserMessage (const juce::String& text, const juce::S
 
 void AgentBridgeClient::sendStop()
 {
+    {
+        const juce::ScopedLock sl (stateLock);
+        currentMode = "STOP";
+    }
+
     auto stop = makeObject();
     setProp (stop, "type", "stop");
     queueSessionLine (juce::JSON::toString (stop, false));
@@ -903,9 +966,15 @@ void AgentBridgeClient::sendStop()
 
 void AgentBridgeClient::sendMode (const juce::String& mode)
 {
+    const auto clean = mode.trim().isEmpty() ? juce::String ("RO") : mode.trim();
+    {
+        const juce::ScopedLock sl (stateLock);
+        currentMode = clean;
+    }
+
     auto message = makeObject();
     setProp (message, "type", "mode");
-    setProp (message, "mode", mode);
+    setProp (message, "mode", clean);
     queuePost ("/kantus/mode", message);
 }
 
@@ -1305,7 +1374,7 @@ void AgentBridgeClient::flushPostQueue (const AgentBridgeConfig& config)
         const auto url = juce::URL (base + post.first).withPOSTData (juce::JSON::toString (post.second, false));
         int status = 0;
 
-        const auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
+        const auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inPostData)
                                  .withExtraHeaders ("Authorization: Bearer " + token + "\r\n"
                                                     "Content-Type: application/json\r\n")
                                  .withConnectionTimeoutMs (kPostTimeoutMs)
@@ -1366,6 +1435,15 @@ void AgentBridgeClient::run()
         {
             attempt = 0;
             setConnected (true, "Ready");
+
+            juce::String initialMode;
+            {
+                const juce::ScopedLock sl (stateLock);
+                initialMode = currentMode;
+            }
+            sendMode (initialMode);
+            syncCapabilitiesDirectory (true);
+
             pumpSession (config);
             closeSession();
         }

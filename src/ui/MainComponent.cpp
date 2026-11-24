@@ -45,6 +45,7 @@
 #include "ui/RegionInspectorComponent.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
+#include "ui/views/AudioTrackEditorView.h"
 #include "ui/views/SessionPlayerEditorView.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
@@ -105,6 +106,127 @@ juce::String fittedLcdCaption(const juce::String& caption, const juce::Font& fon
 int px(float v) noexcept
 {
     return static_cast<int>(std::lround(v));
+}
+
+bool isSafeOverviewSegment(const juce::String& segment)
+{
+    if (segment.isEmpty() || segment == "." || segment == "..")
+        return false;
+
+    for (int i = 0; i < segment.length(); ++i) {
+        const auto ch = segment[i];
+        const bool ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+                        || (ch >= '0' && ch <= '9') || ch == '_' || ch == '.' || ch == '-';
+        if (! ok)
+            return false;
+    }
+
+    return true;
+}
+
+juce::var makeBridgeReply(const juce::String& status,
+                          const juce::String& code = {},
+                          const juce::String& message = {})
+{
+    auto obj = juce::var(new juce::DynamicObject());
+    auto* d = obj.getDynamicObject();
+    d->setProperty("status", status);
+    if (code.isNotEmpty())
+        d->setProperty("errorCode", code);
+    if (message.isNotEmpty())
+        d->setProperty("errorMessage", message);
+    return obj;
+}
+
+juce::var writeOverviewCapability(const juce::File& root, const juce::var& args)
+{
+    auto* argsObj = args.getDynamicObject();
+    auto rawPath = argsObj != nullptr ? argsObj->getProperty("path").toString().trim() : juce::String();
+    const auto text = argsObj != nullptr ? argsObj->getProperty("text").toString() : juce::String();
+
+    if (rawPath.containsChar('\\') || rawPath.startsWithChar('/'))
+        return makeBridgeReply("rejected", "bad_path", "Overview path must be relative inside VST3/<Vendor>/<Plugin>/Overview.md.");
+
+    if (rawPath.startsWith("Capabilities/"))
+        rawPath = rawPath.substring(13);
+
+    const auto segments = juce::StringArray::fromTokens(rawPath, "/", "");
+    if (segments.size() != 4 || segments[0] != "VST3" || segments[3] != "Overview.md"
+        || ! isSafeOverviewSegment(segments[1]) || ! isSafeOverviewSegment(segments[2])) {
+        return makeBridgeReply("rejected", "bad_path", "Overview path must match VST3/<Vendor>/<Plugin>/Overview.md.");
+    }
+
+    const auto bytes = static_cast<juce::int64>(text.getNumBytesAsUTF8());
+    if (text.trim().isEmpty() || bytes > 32 * 1024)
+        return makeBridgeReply("rejected", "bad_text", "Overview text must be 1 to 32768 bytes.");
+
+    const auto target = root.getChildFile("VST3").getChildFile(segments[1]).getChildFile(segments[2]).getChildFile("Overview.md");
+    if (! target.getParentDirectory().createDirectory().wasOk() || ! target.replaceWithText(text))
+        return makeBridgeReply("rejected", "io_error", "Could not write Overview.md.");
+
+    auto reply = makeBridgeReply("applied");
+    reply.getDynamicObject()->setProperty("path", segments.joinIntoString("/"));
+    reply.getDynamicObject()->setProperty("bytes", bytes);
+    return reply;
+}
+
+void attachEvidencePngs(juce::var& resultVar, const juce::String& op)
+{
+    auto* rootObj = resultVar.getDynamicObject();
+    if (rootObj == nullptr)
+        return;
+
+    const auto statusText = rootObj->getProperty("status").toString();
+    if (! statusText.startsWith("applied"))
+        return;
+
+    auto* readback = rootObj->getProperty("readback").getDynamicObject();
+    if (readback == nullptr)
+        return;
+
+    struct Candidate { const char* prop; juce::String fallbackName; };
+    const Candidate candidates[] = {
+        { "path", op == "ui.screenshot" ? juce::String("screenshot.png") : juce::String("evidence.png") },
+        { "spectrogramPng", "spectrogram.png" },
+        { "waveformPng", "waveform.png" },
+    };
+
+    constexpr juce::int64 kMaxTotalPngBytes = 6LL * 1024LL * 1024LL;
+    juce::int64 totalBytes = 0;
+    juce::Array<juce::var> pngList;
+    juce::String firstBase64;
+
+    for (const auto& candidate : candidates) {
+        const auto filePath = readback->getProperty(candidate.prop).toString().trim();
+        if (filePath.isEmpty())
+            continue;
+
+        const juce::File file(filePath);
+        if (! file.existsAsFile())
+            continue;
+
+        juce::MemoryBlock bytes;
+        if (! file.loadFileAsData(bytes) || bytes.getSize() == 0)
+            continue;
+
+        if (totalBytes + static_cast<juce::int64>(bytes.getSize()) > kMaxTotalPngBytes)
+            continue;
+
+        totalBytes += static_cast<juce::int64>(bytes.getSize());
+        const auto encoded = juce::Base64::toBase64(bytes.getData(), bytes.getSize());
+        if (firstBase64.isEmpty())
+            firstBase64 = encoded;
+
+        auto item = juce::var(new juce::DynamicObject());
+        item.getDynamicObject()->setProperty("name", file.getFileName().isNotEmpty() ? file.getFileName() : candidate.fallbackName);
+        item.getDynamicObject()->setProperty("png_base64", encoded);
+        pngList.add(item);
+    }
+
+    if (firstBase64.isNotEmpty())
+        rootObj->setProperty("png_base64", firstBase64);
+    if (! pngList.isEmpty())
+        rootObj->setProperty("pngs", juce::var(pngList));
 }
 
 // Arrange minimums and bottom dock sizes. The dock gives up height before the arrange does.
@@ -1033,6 +1155,7 @@ MainComponent::~MainComponent()
     session.removeListener(this);
     session.removeBackgroundWork(this);
     playerEditorWindow.reset();
+    audioEditorWindow.reset();
     stemSeparationWindow.reset();
     freezeController.reset();
     tooltipWindow.reset();
@@ -1130,7 +1253,7 @@ void MainComponent::applyAppearance(Appearance newAppearance)
     // Tool windows are separate top-level windows, so the change above does not reach them.
     for (auto* window : { settingsWindow.get(), builtInPluginWindow.get(), shortcutsWindow.get(),
                           aboutWindow.get(), customizeWindow.get(), essentialsWindow.get(),
-                          playerEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
+                          playerEditorWindow.get(), audioEditorWindow.get(), chordEditorWindow.get(), stemSeparationWindow.get(),
                           bounceWindow.get(), masteringWindow.get(), gainStagingWindow.get() }) {
         if (window != nullptr) {
             window->setBackgroundColour(chrome);
@@ -1179,14 +1302,6 @@ void MainComponent::setLoopbackServer(LoopbackServer* server)
 
 void MainComponent::updateAgentPill()
 {
-    if (loopbackServer == nullptr)
-    {
-        agentPillBtn.setButtonText("Agent: Off");
-        agentPillBtn.setTooltip("No agent is connected.");
-        agentPillBtn.setEnabled(false);
-        return;
-    }
-
     // The bridge reaches the entity living on mint; the local loopback agent is the fallback.
     const juce::String bridgeName = agentBridge != nullptr ? agentBridge->getEntityName() : juce::String();
     const bool bridgeConnected = agentBridge != nullptr && agentBridge->isConnected();
@@ -1202,6 +1317,14 @@ void MainComponent::updateAgentPill()
                                             : "It can read this project only."));
         agentPillBtn.setColour(juce::TextButton::textColourOffId,
                                NormaLookAndFeel::colour(laf.theme().accent_text));
+        return;
+    }
+
+    if (loopbackServer == nullptr)
+    {
+        agentPillBtn.setButtonText("Agent: Off");
+        agentPillBtn.setTooltip("No agent is connected.");
+        agentPillBtn.setEnabled(false);
         return;
     }
 
@@ -2961,6 +3084,10 @@ void MainComponent::setupSubViews()
     };
     arrangeView->onClipDoubleClicked = [this](te::Clip* clip) {
         if (auto* midiClip = dynamic_cast<te::MidiClip*>(clip)) {
+            if (PlayerController::isPlayerRegion(*midiClip)) {
+                openPlayerEditorForClip(midiClip);
+                return;
+            }
             if (pianoRollView != nullptr)
                 pianoRollView->setTargetClip(midiClip);
             showBottomPane = true;
@@ -2968,7 +3095,10 @@ void MainComponent::setupSubViews()
             updatePaneButtonStates();
             resized();
             repaint();
+            return;
         }
+        if (auto* audioClip = dynamic_cast<te::WaveAudioClip*>(clip))
+            openAudioEditor(audioClip);
     };
     arrangeView->onEditChanged = [this] {
         syncFromSession();
@@ -3054,7 +3184,14 @@ void MainComponent::setupSubViews()
             arrangeView->highlightTargetForAgent(target);
     };
     composerView->onUndoPassRequested = [this] { session.getEdit().getUndoManager().undo(); };
-    composerView->onToggleAbRequested = [this] { showSnapshotMenu(); };
+    composerView->onToggleAbRequested = [this] {
+        CommandService service(session);
+        const auto result = service.execute("snapshot.toggleAb", juce::var(new juce::DynamicObject()), "user");
+        if (result.status == "applied" || result.status == "applied_verified")
+            refreshAfterCommand();
+        else
+            showSnapshotMenu();
+    };
     composerView->onLoopChangedBarsRequested = [this] {
         if (arrangeView != nullptr)
             arrangeView->setCycleToSelection();
@@ -3062,6 +3199,12 @@ void MainComponent::setupSubViews()
     rightPane->setComposerComponent(composerView.get());
 
     agentBridge->setToolHandler([this](const juce::String& op, const juce::var& args) {
+        if (composerView != nullptr && composerView->getMode() == ComposerComponent::Mode::stopped)
+            return makeBridgeReply("rejected.mode", "studio_stopped", "The studio STOP is active.");
+
+        if (op == "capabilities.writeOverview")
+            return writeOverviewCapability(CapabilityExporter::defaultRoot(), args);
+
         // Kantus is the authority: a remote packet never writes while the pane is in RO or STOP.
         const bool readOnlyOp = op.startsWith("state.")
                                 || op.startsWith("session.")
@@ -3084,16 +3227,17 @@ void MainComponent::setupSubViews()
 
         if (! readOnlyOp && composerView != nullptr
             && composerView->getMode() != ComposerComponent::Mode::readWrite) {
-            auto refusal = juce::var(new juce::DynamicObject());
-            refusal.getDynamicObject()->setProperty("status", "rejected.mode");
-            refusal.getDynamicObject()->setProperty("message", "The studio is in read only mode.");
-            return refusal;
+            return makeBridgeReply("rejected.mode", "read_only", "The studio is in read only mode.");
         }
 
         CommandService service(session);
-        return service.execute(op, args, "agent").toVar();
+        auto resultVar = service.execute(op, args, "agent").toVar();
+        if (op == "ui.screenshot" || op == "analysis.renderEvidence")
+            attachEvidencePngs(resultVar, op);
+        return resultVar;
     });
 
+    agentBridge->setCapabilitiesDirectory(CapabilityExporter::defaultRoot());
     if (const auto config = AgentBridgeConfig::load(); config.enabled)
         agentBridge->connect(config);
 
@@ -4560,36 +4704,43 @@ void MainComponent::toggleComposerPane()
 
 void MainComponent::openPlayerEditor()
 {
-    auto* track = getSelectedTrack();
-    if (track == nullptr)
-        return;
+    openPlayerEditorForClip(nullptr);
+}
 
-    // A drum machine kit pad or conductor edits the regions on its conductor.
-    if (auto* target = DrumMachineKitController::resolveDrummerTarget(*track))
-        track = target;
-
-    // The player region under the playhead, else the first player region on the track.
-    const double playhead = session.getEdit().getTransport().getPosition().inSeconds();
-    te::MidiClip* playerClip = nullptr;
-    for (auto* clip : track->getClips()) {
-        auto* midi = dynamic_cast<te::MidiClip*>(clip);
-        if (midi == nullptr || !PlayerController::isPlayerRegion(*midi))
-            continue;
-
-        const auto position = midi->getPosition();
-        if (position.getStart().inSeconds() <= playhead && playhead < position.getEnd().inSeconds()) {
-            playerClip = midi;
-            break;
-        }
-    }
-
+void MainComponent::openPlayerEditorForClip(te::MidiClip* explicitClip)
+{
+    te::MidiClip* playerClip = explicitClip;
     if (playerClip == nullptr) {
+        auto* track = getSelectedTrack();
+        if (track == nullptr)
+            return;
+
+        // A drum machine kit pad or conductor edits the regions on its conductor.
+        if (auto* target = DrumMachineKitController::resolveDrummerTarget(*track))
+            track = target;
+
+        // The player region under the playhead, else the first player region on the track.
+        const double playhead = session.getEdit().getTransport().getPosition().inSeconds();
         for (auto* clip : track->getClips()) {
-            if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
-                if (PlayerController::isPlayerRegion(*midi)) {
-                    playerClip = midi;
-                    break;
-                }
+            auto* midi = dynamic_cast<te::MidiClip*>(clip);
+            if (midi == nullptr || !PlayerController::isPlayerRegion(*midi))
+                continue;
+
+            const auto position = midi->getPosition();
+            if (position.getStart().inSeconds() <= playhead && playhead < position.getEnd().inSeconds()) {
+                playerClip = midi;
+                break;
+            }
+        }
+
+        if (playerClip == nullptr) {
+            for (auto* clip : track->getClips()) {
+                if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                    if (PlayerController::isPlayerRegion(*midi)) {
+                        playerClip = midi;
+                        break;
+                    }
+            }
         }
     }
 
@@ -4632,6 +4783,47 @@ void MainComponent::openPlayerEditor()
     playerEditorWindow->setResizable(false, false);
     playerEditorWindow->setVisible(true);
     window_chrome::setTitleBarDark(*playerEditorWindow, laf.isDark());
+}
+
+void MainComponent::openAudioEditor(te::WaveAudioClip* audioClip)
+{
+    if (audioClip == nullptr)
+        return;
+
+    if (headlessDialogMode) {
+        noteDialogRequest("audioEditor");
+        return;
+    }
+
+    if (audioEditorWindow != nullptr)
+        audioEditorWindow.reset();
+
+    const juce::String windowTitle = audioClip->getName().isNotEmpty()
+                                         ? audioClip->getName()
+                                         : juce::String("Audio Region");
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    auto* content = new AudioTrackEditorView(session.getEdit(), *audioClip, laf);
+    content->onRegionChanged = [safeThis] {
+        if (safeThis != nullptr) {
+            if (safeThis->arrangeView != nullptr)
+                safeThis->arrangeView->refreshFromEdit();
+            safeThis->syncFromSession();
+            safeThis->repaint();
+        }
+    };
+    content->setLookAndFeel(&laf);
+
+    audioEditorWindow = std::make_unique<InfoDialogWindow>(
+        windowTitle,
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { audioEditorWindow.reset(); });
+    audioEditorWindow->setLookAndFeel(&laf);
+    audioEditorWindow->setContentOwned(content, true);
+    audioEditorWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    audioEditorWindow->setResizable(true, true);
+    audioEditorWindow->setVisible(true);
+    window_chrome::setTitleBarDark(*audioEditorWindow, laf.isDark());
 }
 
 void MainComponent::openChordEditor()
@@ -5553,8 +5745,9 @@ void MainComponent::onUiHighlightChanged()
 
 void MainComponent::cancelAndWaitForEditWork()
 {
-    // The Session Player editor resolves its region through the outgoing Edit; close it first.
+    // The Session Player and Audio editors resolve regions through the outgoing Edit; close them first.
     playerEditorWindow.reset();
+    audioEditorWindow.reset();
 
     // The stem panel's client holds the outgoing Edit and may post an import after the swap.
     stemSeparationWindow.reset();
@@ -5568,8 +5761,9 @@ void MainComponent::cancelAndWaitForEditWork()
 
 void MainComponent::onEditReplaced(te::Edit&)
 {
-    // The editor holds an EditItemID from the old Edit; it cannot resolve into the new one.
+    // The editors hold an EditItemID from the old Edit; they cannot resolve into the new one.
     playerEditorWindow.reset();
+    audioEditorWindow.reset();
     freezeController.reset();
 
     if (regionInspector != nullptr)
