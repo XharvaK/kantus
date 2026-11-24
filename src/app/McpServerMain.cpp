@@ -138,7 +138,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
         list.push_back(makeTool("kantus.region", "Regions",
                                 "Read and edit region parameters.",
                                 { "region.read", "region.setGain", "region.setFades",
-                                  "region.setTranspose", "region.setLoop", "region.rename" }));
+                                  "region.setTranspose", "region.setLoop", "region.setMute",
+                                  "region.rename" }));
 
         list.push_back(makeTool("kantus.midi", "MIDI Notes",
                                 "Add, list, remove, transpose or quantize MIDI notes.",
@@ -160,6 +161,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "plugin.listCatalog", "plugin.insert", "plugin.listParams",
                                   "plugin.setParams", "plugin.listPresets", "plugin.loadPreset",
                                   "plugin.bypass", "plugin.remove" }));
+
+        list.push_back(makeTool("kantus.library", "Channel Strip Library",
+                                "List and load whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step).",
+                                { "library.listPatches", "library.loadPatch" }));
 
         list.push_back(makeTool("kantus.marker", "Markers",
                                 "Add, list, rename, move, resize or remove markers and navigate between them.",

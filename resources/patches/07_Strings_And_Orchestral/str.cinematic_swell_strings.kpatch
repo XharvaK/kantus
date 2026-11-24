@@ -1,0 +1,68 @@
+{
+  "id": "str.cinematic_swell_strings",
+  "name": "Cinematic Swell Strings",
+  "category": "Strings and Orchestral",
+  "subcategory": "Cinematic",
+  "trackType": "instrument",
+  "tags": [
+    "strings",
+    "cinematic",
+    "swell",
+    "epic"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Strings/VSCO2/VSCO2-Strings-Ensemble.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Ensemble Strings Wide",
+      "params": {
+        "rateHz": 0.5,
+        "depth": 25,
+        "mix": 20
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Long Cathedral",
+      "params": {
+        "wetPct": 48,
+        "dryPct": 80,
+        "decaySec": 9,
+        "preDelayMs": 50
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": -1,
+        "Mid freq 1": 600,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2500,
+        "Mid gain 2": 1,
+        "High-pass freq": 8000,
+        "High-pass gain": 1
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -12
+    },
+    {
+      "busRole": "delay",
+      "levelDb": -22
+    }
+  ]
+}

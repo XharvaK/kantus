@@ -1,0 +1,54 @@
+{
+  "id": "brass.orchestral_french_horns",
+  "name": "Orchestral French Horns",
+  "category": "Brass and Winds",
+  "subcategory": "French Horn",
+  "trackType": "instrument",
+  "tags": [
+    "horns",
+    "orchestral",
+    "french",
+    "warm"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Brass/VSCO2/VSCO2-French-Horns.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": 1,
+        "Mid freq 1": 500,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2000,
+        "Mid gain 2": 1,
+        "High-pass freq": 6000,
+        "High-pass gain": 0
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Long Cathedral",
+      "params": {
+        "wetPct": 25,
+        "dryPct": 95,
+        "decaySec": 5.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -14
+    }
+  ]
+}

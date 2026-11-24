@@ -112,6 +112,9 @@ public:
     /** Messages the arrange shows to the user, such as a rejected tempo or signature change.
         With no handler set, no message is shown. */
     std::function<void(const juce::String& message)> onNotice;
+    /** The + button asks the host to open the New Tracks sheet. When unset the fast
+        track-creation popup opens instead. */
+    std::function<void()> onNewTracksRequested;
 
     // Public controls / API
     void setSelectedTrackIndex(int index);
@@ -335,6 +338,16 @@ public:
     /** Catch Playhead follows the transport during playback when enabled. */
     void setCatchPlayhead(bool enabled);
     bool isCatchPlayheadEnabled() const noexcept { return catchPlayhead; }
+
+    /** Toggles the marker, chord, signature and tempo lanes without an undo step. */
+    void toggleGlobalTracks();
+    bool areGlobalTracksVisible() const noexcept;
+    /** Opens the New Tracks sheet when the host provides one, else the fast track menu. */
+    void requestNewTracks();
+    /** Copies the selected track's type, plugin chain, sends and colour below it, without clips. */
+    void duplicateSelectedTrackSettings();
+    /** Selects the track or moves the playhead/cycle to the bar an agent pill names. */
+    void highlightTargetForAgent(const juce::String& target);
 
     void cancelActiveDrag();
     void zoomToSelection();
@@ -658,7 +671,6 @@ private:
     void handleHeaderMouseDoubleClick(const juce::MouseEvent& event);
 
     // Tempo / signature lanes
-    bool areGlobalTracksVisible() const noexcept;
     bool isAutopunchStripVisible() const noexcept;
     juce::Rectangle<int> getTempoLaneBounds() const;
     juce::Rectangle<int> getSignatureLaneBounds() const;
@@ -742,6 +754,8 @@ private:
 
     // Top-left toolbar controls
     juce::TextButton addTrackBtn { "+" };
+    VectorIconButton duplicateTrackBtn { "Duplicate Track Settings", KantusIcon::duplicate, laf };
+    juce::TextButton globalTracksBtn { "G" };
     VectorIconButton automationBtn { "Automation", KantusIcon::automation, laf };
     MenuComboButton snapBtn { "Snap: Beat", laf };
     MenuComboButton dragModeBtn { "Drag: Overlap", laf };

@@ -161,8 +161,20 @@ target_sources(Kantus
         src/dsp/KitPadSourcePlugin.cpp
         src/dsp/TrimProcessor.h
         src/dsp/TrimProcessor.cpp
+        src/dsp/StudioReverbPlugin.h
+        src/dsp/StudioReverbPlugin.cpp
+        src/dsp/TapeDelayPlugin.h
+        src/dsp/TapeDelayPlugin.cpp
+        src/dsp/StudioModulationPlugin.h
+        src/dsp/StudioModulationPlugin.cpp
+        src/dsp/MidiFxPlugins.h
+        src/dsp/MidiFxPlugins.cpp
+        src/tests/StudioDspSelfTests.h
+        src/tests/StudioDspSelfTests.cpp
         src/engine/AudioSession.h
         src/engine/AudioSession.cpp
+        src/engine/AgentBridgeClient.h
+        src/engine/AgentBridgeClient.cpp
         src/engine/CommandService.h
         src/engine/CommandService.cpp
         src/engine/UndoScope.h
@@ -215,6 +227,8 @@ target_sources(Kantus
         src/engine/LowLatencyMigration.cpp
         src/engine/LibraryCatalog.h
         src/engine/LibraryCatalog.cpp
+        src/engine/PatchLibrary.h
+        src/engine/PatchLibrary.cpp
         src/engine/MarkerController.h
         src/engine/MarkerController.cpp
         src/engine/RegionController.h
@@ -287,6 +301,8 @@ target_sources(Kantus
         src/ui/RightPaneHost.cpp
         src/ui/NotesPaneComponent.h
         src/ui/NotesPaneComponent.cpp
+        src/ui/ComposerComponent.h
+        src/ui/ComposerComponent.cpp
         src/ui/RegionInspectorComponent.h
         src/ui/RegionInspectorComponent.cpp
         src/ui/ListEditorModel.h
@@ -341,6 +357,8 @@ target_sources(Kantus
         src/tests/RecordArrangeSelfTests.cpp
         src/tests/RegionSelfTests.h
         src/tests/RegionSelfTests.cpp
+        src/tests/StudioPolishSelfTests.h
+        src/tests/StudioPolishSelfTests.cpp
         src/tests/Pass1DefectSelfTests.h
         src/tests/Pass1DefectSelfTests.cpp
         src/tests/ControlBarSelfTests.h
@@ -489,6 +507,16 @@ target_sources(Kantus
         src/tests/UxAuditCraftMainSelfTests.cpp
         src/tests/UxAuditCraftStripsSelfTests.h
         src/tests/UxAuditCraftStripsSelfTests.cpp
+        src/ui/NewTracksDialog.h
+        src/ui/NewTracksDialog.cpp
+        src/ui/MusicalTypingWindow.h
+        src/ui/MusicalTypingWindow.cpp
+        src/ui/views/AudioTrackEditorView.h
+        src/ui/views/AudioTrackEditorView.cpp
+        src/tests/Phase2UiSelfTests.h
+        src/tests/Phase2UiSelfTests.cpp
+        src/tests/ComposerSelfTests.h
+        src/tests/ComposerSelfTests.cpp
 )
 
 target_include_directories(Kantus

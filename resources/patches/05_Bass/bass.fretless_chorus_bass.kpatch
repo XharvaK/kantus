@@ -1,0 +1,62 @@
+{
+  "id": "bass.fretless_chorus_bass",
+  "name": "Fretless Chorus Bass",
+  "category": "Bass",
+  "subcategory": "Fretless",
+  "trackType": "instrument",
+  "tags": [
+    "bass",
+    "fretless",
+    "chorus",
+    "smooth"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Bass/PrecisionBass/PrecisionBass.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_bass"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "BBD Chorus II",
+      "params": {
+        "rateHz": 0.7,
+        "depth": 35,
+        "mix": 30
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": -1,
+        "Mid freq 1": 1200,
+        "Mid gain 1": -1,
+        "Mid freq 2": 4000,
+        "Mid gain 2": 1,
+        "High-pass freq": 8000,
+        "High-pass gain": 0
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -22
+    }
+  ]
+}

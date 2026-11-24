@@ -47,6 +47,7 @@ struct DawColors {
   std::uint32_t track_midi;
   std::uint32_t track_bus;
   std::uint32_t track_stack;
+  std::uint32_t track_player;
   std::uint32_t piano_whiteKey;
   std::uint32_t piano_whiteKeyText;
   std::uint32_t piano_blackKey;
@@ -57,6 +58,12 @@ struct DawColors {
   std::uint32_t velocity_peak;
   std::uint32_t velocity_onFill;
   std::uint32_t fxPill;
+  std::uint32_t midiFxPill;
+  std::uint32_t pane_inspector;
+  std::uint32_t pane_library;
+  std::uint32_t pane_dock;
+  std::uint32_t slot_empty;
+  std::uint32_t slot_border;
   std::uint32_t send;
   std::uint32_t meterPeak;
   std::uint32_t splitterGrip;
@@ -102,6 +109,7 @@ inline constexpr std::uint32_t daw_track_audio = 0xff2580c1u;
 inline constexpr std::uint32_t daw_track_midi = 0xff459b61u;
 inline constexpr std::uint32_t daw_track_bus = 0xff7973cau;
 inline constexpr std::uint32_t daw_track_stack = 0xffbd8040u;
+inline constexpr std::uint32_t daw_track_player = 0xffd5a134u;
 inline constexpr std::uint32_t daw_piano_whiteKey = 0xffcccac5u;
 inline constexpr std::uint32_t daw_piano_whiteKeyText = 0xff1d2022u;
 inline constexpr std::uint32_t daw_piano_blackKey = 0xff0c0d0fu;
@@ -112,6 +120,12 @@ inline constexpr std::uint32_t daw_velocity_loud = 0xfff2a635u;
 inline constexpr std::uint32_t daw_velocity_peak = 0xfff05653u;
 inline constexpr std::uint32_t daw_velocity_onFill = 0xff0b0d10u;
 inline constexpr std::uint32_t daw_fxPill = 0xff1a3450u;
+inline constexpr std::uint32_t daw_midiFxPill = 0xff103c24u;
+inline constexpr std::uint32_t daw_pane_inspector = 0xff141618u;
+inline constexpr std::uint32_t daw_pane_library = 0xff121416u;
+inline constexpr std::uint32_t daw_pane_dock = 0xff121417u;
+inline constexpr std::uint32_t daw_slot_empty = 0xff0c0d0fu;
+inline constexpr std::uint32_t daw_slot_border = 0x1fffffffu;
 inline constexpr std::uint32_t daw_send = 0xff04c5b5u;
 inline constexpr std::uint32_t daw_meterPeak = 0xffe0e5ebu;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff868d95u;
@@ -179,6 +193,7 @@ inline constexpr DawColors daw{
   daw_track_midi,
   daw_track_bus,
   daw_track_stack,
+  daw_track_player,
   daw_piano_whiteKey,
   daw_piano_whiteKeyText,
   daw_piano_blackKey,
@@ -189,6 +204,12 @@ inline constexpr DawColors daw{
   daw_velocity_peak,
   daw_velocity_onFill,
   daw_fxPill,
+  daw_midiFxPill,
+  daw_pane_inspector,
+  daw_pane_library,
+  daw_pane_dock,
+  daw_slot_empty,
+  daw_slot_border,
   daw_send,
   daw_meterPeak,
   daw_splitterGrip,
@@ -235,6 +256,7 @@ inline constexpr std::uint32_t daw_track_audio = 0xff106eabu;
 inline constexpr std::uint32_t daw_track_midi = 0xff2a824au;
 inline constexpr std::uint32_t daw_track_bus = 0xff6359b5u;
 inline constexpr std::uint32_t daw_track_stack = 0xffa66b29u;
+inline constexpr std::uint32_t daw_track_player = 0xffa17000u;
 inline constexpr std::uint32_t daw_piano_whiteKey = 0xfff6f5f1u;
 inline constexpr std::uint32_t daw_piano_whiteKeyText = 0xff313336u;
 inline constexpr std::uint32_t daw_piano_blackKey = 0xff191b1du;
@@ -245,6 +267,12 @@ inline constexpr std::uint32_t daw_velocity_loud = 0xff995515u;
 inline constexpr std::uint32_t daw_velocity_peak = 0xffae2228u;
 inline constexpr std::uint32_t daw_velocity_onFill = 0xffffffffu;
 inline constexpr std::uint32_t daw_fxPill = 0xffc5daf2u;
+inline constexpr std::uint32_t daw_midiFxPill = 0xffc1e1cbu;
+inline constexpr std::uint32_t daw_pane_inspector = 0xffedeff1u;
+inline constexpr std::uint32_t daw_pane_library = 0xfff3f5f6u;
+inline constexpr std::uint32_t daw_pane_dock = 0xffeff1f3u;
+inline constexpr std::uint32_t daw_slot_empty = 0xffe4e6e9u;
+inline constexpr std::uint32_t daw_slot_border = 0x21000000u;
 inline constexpr std::uint32_t daw_send = 0xff047879u;
 inline constexpr std::uint32_t daw_meterPeak = 0xff202429u;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff636a71u;
@@ -312,6 +340,7 @@ inline constexpr DawColors daw{
   daw_track_midi,
   daw_track_bus,
   daw_track_stack,
+  daw_track_player,
   daw_piano_whiteKey,
   daw_piano_whiteKeyText,
   daw_piano_blackKey,
@@ -322,6 +351,12 @@ inline constexpr DawColors daw{
   daw_velocity_peak,
   daw_velocity_onFill,
   daw_fxPill,
+  daw_midiFxPill,
+  daw_pane_inspector,
+  daw_pane_library,
+  daw_pane_dock,
+  daw_slot_empty,
+  daw_slot_border,
   daw_send,
   daw_meterPeak,
   daw_splitterGrip,
@@ -368,6 +403,7 @@ inline constexpr std::uint32_t daw_track_audio = 0xff2580c1u;
 inline constexpr std::uint32_t daw_track_midi = 0xff459b61u;
 inline constexpr std::uint32_t daw_track_bus = 0xff7973cau;
 inline constexpr std::uint32_t daw_track_stack = 0xffbd8040u;
+inline constexpr std::uint32_t daw_track_player = 0xffd5a134u;
 inline constexpr std::uint32_t daw_piano_whiteKey = 0xffcccac5u;
 inline constexpr std::uint32_t daw_piano_whiteKeyText = 0xff1d2022u;
 inline constexpr std::uint32_t daw_piano_blackKey = 0xff0c0d0fu;
@@ -378,6 +414,12 @@ inline constexpr std::uint32_t daw_velocity_loud = 0xfff2a635u;
 inline constexpr std::uint32_t daw_velocity_peak = 0xfff05653u;
 inline constexpr std::uint32_t daw_velocity_onFill = 0xff0b0d10u;
 inline constexpr std::uint32_t daw_fxPill = 0xff1a3450u;
+inline constexpr std::uint32_t daw_midiFxPill = 0xff103c24u;
+inline constexpr std::uint32_t daw_pane_inspector = 0xff141618u;
+inline constexpr std::uint32_t daw_pane_library = 0xff121416u;
+inline constexpr std::uint32_t daw_pane_dock = 0xff121417u;
+inline constexpr std::uint32_t daw_slot_empty = 0xff0c0d0fu;
+inline constexpr std::uint32_t daw_slot_border = 0x1fffffffu;
 inline constexpr std::uint32_t daw_send = 0xff04c5b5u;
 inline constexpr std::uint32_t daw_meterPeak = 0xffe0e5ebu;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff868d95u;
@@ -445,6 +487,7 @@ inline constexpr DawColors daw{
   daw_track_midi,
   daw_track_bus,
   daw_track_stack,
+  daw_track_player,
   daw_piano_whiteKey,
   daw_piano_whiteKeyText,
   daw_piano_blackKey,
@@ -455,6 +498,12 @@ inline constexpr DawColors daw{
   daw_velocity_peak,
   daw_velocity_onFill,
   daw_fxPill,
+  daw_midiFxPill,
+  daw_pane_inspector,
+  daw_pane_library,
+  daw_pane_dock,
+  daw_slot_empty,
+  daw_slot_border,
   daw_send,
   daw_meterPeak,
   daw_splitterGrip,
@@ -501,6 +550,7 @@ inline constexpr std::uint32_t daw_track_audio = 0xff106eabu;
 inline constexpr std::uint32_t daw_track_midi = 0xff2a824au;
 inline constexpr std::uint32_t daw_track_bus = 0xff6359b5u;
 inline constexpr std::uint32_t daw_track_stack = 0xffa66b29u;
+inline constexpr std::uint32_t daw_track_player = 0xffa17000u;
 inline constexpr std::uint32_t daw_piano_whiteKey = 0xfff6f5f1u;
 inline constexpr std::uint32_t daw_piano_whiteKeyText = 0xff313336u;
 inline constexpr std::uint32_t daw_piano_blackKey = 0xff191b1du;
@@ -511,6 +561,12 @@ inline constexpr std::uint32_t daw_velocity_loud = 0xff995515u;
 inline constexpr std::uint32_t daw_velocity_peak = 0xffae2228u;
 inline constexpr std::uint32_t daw_velocity_onFill = 0xffffffffu;
 inline constexpr std::uint32_t daw_fxPill = 0xffc5daf2u;
+inline constexpr std::uint32_t daw_midiFxPill = 0xffc1e1cbu;
+inline constexpr std::uint32_t daw_pane_inspector = 0xffedeff1u;
+inline constexpr std::uint32_t daw_pane_library = 0xfff3f5f6u;
+inline constexpr std::uint32_t daw_pane_dock = 0xffeff1f3u;
+inline constexpr std::uint32_t daw_slot_empty = 0xffe4e6e9u;
+inline constexpr std::uint32_t daw_slot_border = 0x21000000u;
 inline constexpr std::uint32_t daw_send = 0xff047879u;
 inline constexpr std::uint32_t daw_meterPeak = 0xff202429u;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff636a71u;
@@ -578,6 +634,7 @@ inline constexpr DawColors daw{
   daw_track_midi,
   daw_track_bus,
   daw_track_stack,
+  daw_track_player,
   daw_piano_whiteKey,
   daw_piano_whiteKeyText,
   daw_piano_blackKey,
@@ -588,6 +645,12 @@ inline constexpr DawColors daw{
   daw_velocity_peak,
   daw_velocity_onFill,
   daw_fxPill,
+  daw_midiFxPill,
+  daw_pane_inspector,
+  daw_pane_library,
+  daw_pane_dock,
+  daw_slot_empty,
+  daw_slot_border,
   daw_send,
   daw_meterPeak,
   daw_splitterGrip,
@@ -634,6 +697,7 @@ inline constexpr std::uint32_t daw_track_audio = 0xff2580c1u;
 inline constexpr std::uint32_t daw_track_midi = 0xff459b61u;
 inline constexpr std::uint32_t daw_track_bus = 0xff7973cau;
 inline constexpr std::uint32_t daw_track_stack = 0xffbd8040u;
+inline constexpr std::uint32_t daw_track_player = 0xffd5a134u;
 inline constexpr std::uint32_t daw_piano_whiteKey = 0xffcccac5u;
 inline constexpr std::uint32_t daw_piano_whiteKeyText = 0xff1d2022u;
 inline constexpr std::uint32_t daw_piano_blackKey = 0xff0c0d0fu;
@@ -644,6 +708,12 @@ inline constexpr std::uint32_t daw_velocity_loud = 0xfff2a635u;
 inline constexpr std::uint32_t daw_velocity_peak = 0xfff05653u;
 inline constexpr std::uint32_t daw_velocity_onFill = 0xff0b0d10u;
 inline constexpr std::uint32_t daw_fxPill = 0xff132a43u;
+inline constexpr std::uint32_t daw_midiFxPill = 0xff08311cu;
+inline constexpr std::uint32_t daw_pane_inspector = 0xff141618u;
+inline constexpr std::uint32_t daw_pane_library = 0xff121416u;
+inline constexpr std::uint32_t daw_pane_dock = 0xff121417u;
+inline constexpr std::uint32_t daw_slot_empty = 0xff0c0d0fu;
+inline constexpr std::uint32_t daw_slot_border = 0x1fffffffu;
 inline constexpr std::uint32_t daw_send = 0xff04c5b5u;
 inline constexpr std::uint32_t daw_meterPeak = 0xffe0e5ebu;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff868d95u;
@@ -711,6 +781,7 @@ inline constexpr DawColors daw{
   daw_track_midi,
   daw_track_bus,
   daw_track_stack,
+  daw_track_player,
   daw_piano_whiteKey,
   daw_piano_whiteKeyText,
   daw_piano_blackKey,
@@ -721,6 +792,12 @@ inline constexpr DawColors daw{
   daw_velocity_peak,
   daw_velocity_onFill,
   daw_fxPill,
+  daw_midiFxPill,
+  daw_pane_inspector,
+  daw_pane_library,
+  daw_pane_dock,
+  daw_slot_empty,
+  daw_slot_border,
   daw_send,
   daw_meterPeak,
   daw_splitterGrip,
@@ -767,6 +844,7 @@ inline constexpr std::uint32_t daw_track_audio = 0xff106eabu;
 inline constexpr std::uint32_t daw_track_midi = 0xff2a824au;
 inline constexpr std::uint32_t daw_track_bus = 0xff6359b5u;
 inline constexpr std::uint32_t daw_track_stack = 0xffa66b29u;
+inline constexpr std::uint32_t daw_track_player = 0xffa17000u;
 inline constexpr std::uint32_t daw_piano_whiteKey = 0xfff6f5f1u;
 inline constexpr std::uint32_t daw_piano_whiteKeyText = 0xff313336u;
 inline constexpr std::uint32_t daw_piano_blackKey = 0xff191b1du;
@@ -777,6 +855,12 @@ inline constexpr std::uint32_t daw_velocity_loud = 0xff995515u;
 inline constexpr std::uint32_t daw_velocity_peak = 0xffae2228u;
 inline constexpr std::uint32_t daw_velocity_onFill = 0xffffffffu;
 inline constexpr std::uint32_t daw_fxPill = 0xffd1e3f9u;
+inline constexpr std::uint32_t daw_midiFxPill = 0xffcdead6u;
+inline constexpr std::uint32_t daw_pane_inspector = 0xffedeff1u;
+inline constexpr std::uint32_t daw_pane_library = 0xfff3f5f6u;
+inline constexpr std::uint32_t daw_pane_dock = 0xffeff1f3u;
+inline constexpr std::uint32_t daw_slot_empty = 0xffe4e6e9u;
+inline constexpr std::uint32_t daw_slot_border = 0x21000000u;
 inline constexpr std::uint32_t daw_send = 0xff047879u;
 inline constexpr std::uint32_t daw_meterPeak = 0xff202429u;
 inline constexpr std::uint32_t daw_splitterGrip = 0xff636a71u;
@@ -844,6 +928,7 @@ inline constexpr DawColors daw{
   daw_track_midi,
   daw_track_bus,
   daw_track_stack,
+  daw_track_player,
   daw_piano_whiteKey,
   daw_piano_whiteKeyText,
   daw_piano_blackKey,
@@ -854,6 +939,12 @@ inline constexpr DawColors daw{
   daw_velocity_peak,
   daw_velocity_onFill,
   daw_fxPill,
+  daw_midiFxPill,
+  daw_pane_inspector,
+  daw_pane_library,
+  daw_pane_dock,
+  daw_slot_empty,
+  daw_slot_border,
   daw_send,
   daw_meterPeak,
   daw_splitterGrip,

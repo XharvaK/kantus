@@ -497,10 +497,27 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
 
     formatManager.registerBasicFormats();
 
-    addTrackBtn.setTooltip("Add Track or Region (+)");
+    addTrackBtn.setTooltip("New Tracks... (Ctrl+Alt+N)");
     addTrackBtn.setWantsKeyboardFocus(true);
-    addTrackBtn.onClick = [this] { showAddTrackMenu(); };
+    addTrackBtn.onClick = [this] {
+        if (onNewTracksRequested)
+            onNewTracksRequested();
+        else
+            showAddTrackMenu();
+    };
     addAndMakeVisible(addTrackBtn);
+
+    duplicateTrackBtn.setTooltip("Duplicate Selected Track Settings (Ctrl+D)");
+    duplicateTrackBtn.setWantsKeyboardFocus(true);
+    duplicateTrackBtn.onClick = [this] { duplicateSelectedTrackSettings(); };
+    addAndMakeVisible(duplicateTrackBtn);
+
+    globalTracksBtn.setTooltip("Toggle Global Tracks (G)");
+    globalTracksBtn.setWantsKeyboardFocus(true);
+    globalTracksBtn.setClickingTogglesState(true);
+    globalTracksBtn.setToggleState(areGlobalTracksVisible(), juce::dontSendNotification);
+    globalTracksBtn.onClick = [this] { toggleGlobalTracks(); };
+    addAndMakeVisible(globalTracksBtn);
 
     automationBtn.setClickingTogglesState(true);
     automationBtn.setActiveColorSources([](const NormaLookAndFeel& look) { return look.daw().cycle; },
@@ -514,9 +531,13 @@ ArrangeTimelineComponent::ArrangeTimelineComponent(te::Edit& editRef,
     snapBtn.onClick = [this] { showSnapMenu(); };
     addAndMakeVisible(snapBtn);
 
+    // Drag mode lives in the Edit menu and the arrange.setDragMode command. The old toolbar
+    // button stays constructed (its menu and label are still the command's readback) but is
+    // never laid out or shown.
     dragModeBtn.setWantsKeyboardFocus(true);
     dragModeBtn.onClick = [this] { showDragModeMenu(); };
-    addAndMakeVisible(dragModeBtn);
+    addChildComponent(dragModeBtn);
+    dragModeBtn.setVisible(false);
     updateDragModeButtonLabel();
 
     catchBtn.setClickingTogglesState(true);
@@ -1411,7 +1432,7 @@ void ArrangeTimelineComponent::showDragModeMenu()
     menu.addItem(5, "Shuffle Right", true, policy == DragModePolicy::shuffleRight);
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&dragModeBtn), [safeThis](int result) {
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [safeThis](int result) {
         if (safeThis == nullptr || result < 1 || result > 5)
             return;
 
@@ -2444,6 +2465,104 @@ juce::Rectangle<int> ArrangeTimelineComponent::getPunchStripBounds() const noexc
 bool ArrangeTimelineComponent::areGlobalTracksVisible() const noexcept
 {
     return edit != nullptr && MarkerController::areGlobalTracksVisible(*edit);
+}
+
+void ArrangeTimelineComponent::toggleGlobalTracks()
+{
+    if (edit == nullptr)
+        return;
+
+    const bool visible = ! MarkerController::areGlobalTracksVisible(*edit);
+    MarkerController::setGlobalTracksVisible(*edit, visible);
+    globalTracksBtn.setToggleState(visible, juce::dontSendNotification);
+    refreshFromEdit();
+    resized();
+    repaint();
+
+    if (onEditChanged)
+        onEditChanged();
+}
+
+void ArrangeTimelineComponent::requestNewTracks()
+{
+    if (onNewTracksRequested)
+        onNewTracksRequested();
+    else
+        showAddTrackMenu();
+}
+
+void ArrangeTimelineComponent::highlightTargetForAgent(const juce::String& target)
+{
+    if (edit == nullptr)
+        return;
+
+    const auto text = target.trim();
+    auto barStartTime = [this](int oneBasedBar) {
+        const int bars = juce::jmax(0, oneBasedBar - 1);
+        return edit->tempoSequence.toTime(te::tempo::BarsAndBeats { .bars = bars });
+    };
+
+    if (text.startsWithIgnoreCase("Track ")) {
+        const int oneBased = text.fromFirstOccurrenceOf("Track ", false, false)
+                                 .getIntValue();
+        if (oneBased > 0)
+            setSelectedTrackIndex(oneBased - 1);
+        return;
+    }
+
+    if (text.startsWithIgnoreCase("Bars ")) {
+        const auto range = text.fromFirstOccurrenceOf("Bars ", false, false)
+                               .retainCharacters("0123456789-");
+        const int first = range.upToFirstOccurrenceOf("-", false, false).getIntValue();
+        const int last = range.fromFirstOccurrenceOf("-", false, false).getIntValue();
+
+        if (first > 0) {
+            const auto start = barStartTime(first);
+            const auto end = last > first ? barStartTime(last + 1) : start + te::TimeDuration::fromSeconds(2.0);
+            edit->getTransport().setPosition(start);
+            CycleController::setRange(*edit, nullptr,
+                                      edit->tempoSequence.toBeats(start).inBeats(),
+                                      edit->tempoSequence.toBeats(end).inBeats(), true);
+            repaint();
+        }
+        return;
+    }
+
+    if (text.startsWithIgnoreCase("Bar ")) {
+        const int oneBased = text.fromFirstOccurrenceOf("Bar ", false, false).getIntValue();
+        if (oneBased > 0) {
+            edit->getTransport().setPosition(barStartTime(oneBased));
+            repaint();
+        }
+    }
+}
+
+void ArrangeTimelineComponent::duplicateSelectedTrackSettings()
+{
+    if (edit == nullptr || controller == nullptr)
+        return;
+
+    const auto audioTracks = te::getAudioTracks(*edit);
+
+    if (selectedTrackIndex < 0 || selectedTrackIndex >= audioTracks.size()) {
+        if (onNotice)
+            onNotice("Select a track before duplicating its settings.");
+        return;
+    }
+
+    auto* source = audioTracks.getUnchecked(selectedTrackIndex);
+
+    if (source == nullptr || controller->duplicateTrack(*source) == nullptr) {
+        if (onNotice)
+            onNotice("The track could not be duplicated.");
+        return;
+    }
+
+    refreshFromEdit();
+    setSelectedTrackIndex(selectedTrackIndex + 1);
+
+    if (onEditChanged)
+        onEditChanged();
 }
 
 bool ArrangeTimelineComponent::isAutopunchStripVisible() const noexcept
@@ -4023,8 +4142,6 @@ void ArrangeTimelineComponent::resized()
     const int gap8 = px(kSpace8);
     const int ctrlSm = px(kControlSm);
 
-    // A full-width Tracks toolbar row sits above the ruler, as in Logic, so the Drag and
-    // Snap menus have room for their whole labels.
     const int toolbarH = px(kSpace32 + kSpace4);
     auto toolbarRow = area.removeFromTop(toolbarH);
     headerToolbarBounds = toolbarRow.withWidth(headerW);
@@ -4032,26 +4149,50 @@ void ArrangeTimelineComponent::resized()
     auto topStrip = area.removeFromTop(rulerH);
     rulerBounds = topStrip.withTrimmedRight(scrollW);
 
-    // Toolbar controls (>= 24x24 px each, centered vertically in the 36 px row).
-    auto toolbarInner = toolbarRow.reduced(gap8, px(kSpace4));
-    auto placeControl = [&](juce::Component& control, int width) {
-        control.setBounds(toolbarInner.removeFromLeft(width).withSizeKeepingCentre(width, ctrlSm));
-        toolbarInner.removeFromLeft(gap4);
+    // The 34 px track toolbar is split at the header divider, as in Logic: track creation and
+    // the global-lane controls sit above the track headers, transport tools and Snap above the
+    // ruler.
+    auto toolbarLeft = toolbarRow.removeFromLeft(headerW).reduced(gap8, px(kSpace4));
+    auto toolbarRight = toolbarRow.reduced(gap8, px(kSpace4));
+
+    auto placeLeft = [&](juce::Component& control, int width) {
+        control.setBounds(toolbarLeft.removeFromLeft(width).withSizeKeepingCentre(width, ctrlSm));
+        toolbarLeft.removeFromLeft(gap4);
+    };
+    auto placeLeftRightAligned = [&](juce::Component& control, int width) {
+        control.setBounds(toolbarLeft.removeFromRight(width).withSizeKeepingCentre(width, ctrlSm));
+        toolbarLeft.removeFromRight(gap4);
     };
 
-    if (primaryToolBtn != nullptr)
-        placeControl(*primaryToolBtn, ctrlSm);
-    if (secondaryToolBtn != nullptr)
-        placeControl(*secondaryToolBtn, ctrlSm);
-    placeControl(catchBtn, px(kSpace24));
+    placeLeft(addTrackBtn, ctrlSm);
+    placeLeft(duplicateTrackBtn, ctrlSm);
+    placeLeftRightAligned(automationBtn, ctrlSm);
+    placeLeftRightAligned(globalTracksBtn, ctrlSm);
+
+    auto placeRight = [&](juce::Component& control, int width) {
+        control.setBounds(toolbarRight.removeFromLeft(width).withSizeKeepingCentre(width, ctrlSm));
+        toolbarRight.removeFromLeft(gap4);
+    };
+
+    placeRight(catchBtn, px(kSpace24));
 
     // Each menu is sized from its longest label so a mode change never truncates it.
-    const int dragModeW = MenuComboButton::widthFor(laf, "Drag: Shuffle Right");
-    const int snapW = MenuComboButton::widthFor(laf, "Snap: 1/16T");
-    placeControl(dragModeBtn, dragModeW);
-    placeControl(snapBtn, snapW);
-    placeControl(automationBtn, ctrlSm);
-    placeControl(addTrackBtn, ctrlSm);
+    const int snapW = juce::jmax(px(112.0f), MenuComboButton::widthFor(laf, "Snap: 1/16T"));
+    auto snapArea = toolbarRight.removeFromRight(snapW);
+    snapBtn.setBounds(snapArea.withSizeKeepingCentre(snapW, ctrlSm));
+    toolbarRight.removeFromRight(gap4);
+
+    // The Cmd/Ctrl tool pair is centred in the space the transport controls leave.
+    const int toolW = ctrlSm * 2 + gap4;
+    auto toolArea = toolbarRight.withSizeKeepingCentre(juce::jmin(toolW, toolbarRight.getWidth()), ctrlSm);
+    if (primaryToolBtn != nullptr) {
+        primaryToolBtn->setBounds(toolArea.removeFromLeft(ctrlSm));
+        toolArea.removeFromLeft(gap4);
+    }
+    if (secondaryToolBtn != nullptr)
+        secondaryToolBtn->setBounds(toolArea.removeFromLeft(ctrlSm));
+
+    dragModeBtn.setBounds({});
 
     auto bottomStrip = area.removeFromBottom(scrollW);
     trackHeaderColumnBounds = area.removeFromLeft(headerW);
@@ -6767,6 +6908,9 @@ juce::String ArrangeTimelineComponent::secondaryToolTooltip() const
 void ArrangeTimelineComponent::updateShortcutTooltips()
 {
     automationBtn.setTooltip(withShortcutHint("Toggle Timeline Automation", "kantus.view.automation"));
+    addTrackBtn.setTooltip(withShortcutHint("New Tracks...", "kantus.track.new"));
+    duplicateTrackBtn.setTooltip(withShortcutHint("Duplicate Selected Track Settings", "kantus.track.duplicate"));
+    globalTracksBtn.setTooltip("Toggle Global Tracks (G)");
 
     if (primaryToolBtn != nullptr)
         primaryToolBtn->setTooltip(primaryToolTooltip());

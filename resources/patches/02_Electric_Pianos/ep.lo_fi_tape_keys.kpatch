@@ -1,0 +1,63 @@
+{
+  "id": "ep.lo_fi_tape_keys",
+  "name": "Lo-Fi Tape Keys",
+  "category": "Electric Pianos",
+  "subcategory": "Lo-Fi",
+  "trackType": "instrument",
+  "tags": [
+    "lofi",
+    "tape",
+    "keys",
+    "wobble",
+    "dusty"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "airwindows_totape5"
+    },
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Tape Flutter Chorus",
+      "params": {
+        "depth": 30,
+        "mix": 25
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": -1.5,
+        "High-pass freq": 8000,
+        "High-pass gain": -2
+      }
+    },
+    {
+      "xmlType": "lowpass",
+      "params": {
+        "frequency": 6500
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -20
+    }
+  ]
+}

@@ -9,6 +9,7 @@
 #include "ui/ControlBarModel.h"
 #include "ui/KantusIcons.h"
 #include "ui/MainMenuModel.h"
+#include "ui/NewTracksDialog.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/PluginEditorWindowManager.h"
 #include "ui/RightPaneHost.h"
@@ -29,6 +30,8 @@
 namespace kantus {
 
 class FreezeController;
+class AgentBridgeClient;
+class ComposerComponent;
 class BounceDialog;
 class CommandPaletteOverlay;
 class LoopbackServer;
@@ -119,6 +122,14 @@ public:
     void toggleTuner();
     void openPlayerEditor();
     void openChordEditor();
+    /** Opens the Logic-style New Tracks sheet and applies what Doc chooses. */
+    void openNewTracksSheet();
+    void applyNewTracksRequest(const NewTracksRequest& request);
+    /** Opens or closes the composer pane (Alt+C). */
+    void toggleComposerPane();
+    void closeComposerPane();
+    void noteComposerMode(int mode);
+    bool isComposerPaneOpen() const;
     void openStemSeparationWindow();
     void showRecordSettings();
     /** Applies one Record Settings control at once; index is its selected item. */
@@ -506,7 +517,8 @@ private:
 
     // Real Wave 1 views
     std::unique_ptr<ArrangeTimelineComponent> arrangeView;
-    std::unique_ptr<ChannelStripComponent> inspectorTrackStrip;
+    std::unique_ptr<AgentBridgeClient> agentBridge;
+    std::unique_ptr<ComposerComponent> composerView;    std::unique_ptr<ChannelStripComponent> inspectorTrackStrip;
     std::unique_ptr<ChannelStripComponent> inspectorMasterStrip;
     std::unique_ptr<RegionInspectorComponent> regionInspector;
     std::unique_ptr<MixerViewComponent> mixerView;

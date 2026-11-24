@@ -21,6 +21,7 @@
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
 #include "engine/ProjectController.h"
@@ -34,7 +35,6 @@
 #include "engine/TempoMapController.h"
 #include "engine/ToolSettings.h"
 #include "engine/UndoScope.h"
-
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -1328,6 +1328,26 @@ CommandResult handleRegionRename(CommandService& service, const juce::var& args)
         return badArgsResult(result.message, "name");
 
     return regionApplied("region.rename", { clips.front() });
+}
+
+CommandResult handleRegionSetMute(CommandService& service, const juce::var& args)
+{
+    juce::String error;
+    const auto clips = regionClipsFromArgs(service.getSession().getEdit(), args, error);
+
+    if (clips.empty())
+        return rejectedResult("rejected.not_found", error);
+
+    if (! hasArg(args, "muted"))
+        return badArgsResult("muted is required", "muted");
+
+    const bool muted = static_cast<bool>(argValue(args, "muted"));
+    undo::beginTransaction(service.getSession().getEdit(), muted ? "Mute Regions" : "Unmute Regions");
+
+    for (auto* clip : clips)
+        clip->setMuted(muted);
+
+    return regionApplied("region.setMute", clips);
 }
 
 CommandResult handleClipCreateMidi(CommandService& service, const juce::var& args)
@@ -6214,6 +6234,85 @@ CommandResult handlePluginLoadPreset(CommandService& service, const juce::var& a
     return result;
 }
 
+CommandResult handleLibraryListPatches(CommandService& service, const juce::var& args)
+{
+    const auto category = argValue(args, "category").toString();
+    const auto query = argValue(args, "query").toString();
+    const auto trackType = argValue(args, "trackType").toString();
+
+    PatchLibrary library;
+    const auto matches = library.listPatches(category, query, trackType);
+
+    auto patches = makeArray();
+
+    for (const auto* info : matches) {
+        if (info == nullptr)
+            continue;
+
+        auto item = makeObject();
+        setProp(item, "patchId", info->id);
+        setProp(item, "name", info->name);
+        setProp(item, "category", info->category);
+        setProp(item, "subcategory", info->subcategory);
+        setProp(item, "trackType", info->trackType);
+        setProp(item, "engine", info->preferredKind);
+
+        auto tags = makeArray();
+        for (const auto& tag : info->tags)
+            addToArray(tags, tag);
+        setProp(item, "tags", tags);
+
+        addToArray(patches, item);
+    }
+
+    auto readback = makeObject();
+    setProp(readback, "patches", patches);
+    setProp(readback, "totalCount", static_cast<int>(matches.size()));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleLibraryLoadPatch(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    const auto trackId = argValue(args, "trackId").toString();
+    auto* track = findTrackById(edit, trackId);
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with id " + trackId);
+
+    if (ProjectController::isAuxBusTrack(*track) && ! hasArg(args, "patchId"))
+        return badArgsResult("patchId is required", "patchId");
+
+    PatchLibrary library;
+    const auto* patch = library.findPatch(argValue(args, "patchId").toString());
+
+    if (patch == nullptr)
+        return rejectedResult("rejected.not_found", "No patch with that id.");
+
+    juce::String error;
+
+    if (! library.loadPatchInto(edit, *track, *patch, &error))
+        return rejectedResult("rejected.bad_args",
+                              error.isNotEmpty() ? error : juce::String("The patch could not be loaded."));
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "patchId", patch->id);
+    setProp(readback, "name", patch->name);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry("library.loadPatch"));
+    result.readback = readback;
+    return result;
+}
+
 CommandResult handleCommentAdd(CommandService& service, const juce::var& args)
 {
     auto& session = service.getSession();
@@ -7016,6 +7115,18 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleRegionSetLoop(service, args);
+                     } });
+
+    list.push_back({ "region.setMute", "Mute or Unmute Regions", "reversible", "document",
+                     objectSchema({
+                                      { "clipId", stringSchema(1) },
+                                      { "clipIds", arraySchema(stringSchema(1)) },
+                                      { "muted", booleanSchema() }
+                                  },
+                                  { "muted" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleRegionSetMute(service, args);
                      } });
 
     list.push_back({ "region.rename", "Rename Region", "reversible", "document",
@@ -8228,6 +8339,30 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePluginRemove(service, args);
+                     } });
+
+    list.push_back({ "library.listPatches", "List Channel Strip Patches", "read", "document",
+                     objectSchema({
+                                      { "category", stringSchema(0) },
+                                      { "query", stringSchema(0) },
+                                      { "trackType", stringSchema(0) }
+                                  },
+                                  {}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLibraryListPatches(service, args);
+                     } });
+
+    list.push_back({ "library.loadPatch", "Load Channel Strip Patch", "reversible", "document",
+                     objectSchema({
+                                      { "trackId", stringSchema(1) },
+                                      { "patchId", stringSchema(1) },
+                                      { "preserveClips", booleanSchema() }
+                                  },
+                                  { "trackId", "patchId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLibraryLoadPatch(service, args);
                      } });
 
     list.push_back({ "comment.add", "Add Comment", "reversible", "document",

@@ -1,0 +1,62 @@
+{
+  "id": "brass.soul_section_horns",
+  "name": "Soul Section Horns",
+  "category": "Brass and Winds",
+  "subcategory": "Section",
+  "trackType": "instrument",
+  "tags": [
+    "brass",
+    "horns",
+    "soul",
+    "section"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Brass/VSCO2/VSCO2-Brass-Section.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -1,
+        "Mid freq 1": 1000,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": 2,
+        "High-pass freq": 8000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -18,
+        "ratio": 0.5,
+        "attack": 20
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Short Slap Room",
+      "params": {
+        "wetPct": 12,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -14
+    }
+  ]
+}

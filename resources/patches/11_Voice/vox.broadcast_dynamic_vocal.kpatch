@@ -1,0 +1,52 @@
+{
+  "id": "vox.broadcast_dynamic_vocal",
+  "name": "Broadcast Dynamic Vocal (PodMic Studio)",
+  "category": "Voice",
+  "subcategory": "Broadcast",
+  "trackType": "audio",
+  "tags": [
+    "vocal",
+    "voice",
+    "broadcast",
+    "podmic",
+    "speech"
+  ],
+  "midiFx": [],
+  "audioFx": [
+    {
+      "xmlType": "airwindows_highpass2"
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 260,
+        "Low-pass gain": -2.5,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3500,
+        "Mid gain 2": 1.5,
+        "High-pass freq": 8000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Vocal Level",
+      "params": {
+        "thresholdDb": -20,
+        "ratio": 0.333,
+        "attack": 15,
+        "release": 120
+      }
+    },
+    {
+      "xmlType": "airwindows_purestair"
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "plate",
+      "levelDb": -12
+    }
+  ]
+}

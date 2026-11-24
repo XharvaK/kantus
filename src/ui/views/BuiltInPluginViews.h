@@ -104,6 +104,7 @@ private:
     juce::Label titleLabel;
     std::unique_ptr<DelaySyncBar> delaySync;
     std::vector<std::unique_ptr<ParameterRow>> rows;
+    juce::Label emptyLabel;
     int rowHeight = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GenericPluginEditorView)
@@ -306,6 +307,15 @@ private:
  * Returns nullptr if plugin is not one of the 3 built-in DSP plugins so callers
  * can fall back to PluginEditorWindowManager for VST3 plugins.
  */
+/**
+ * Builds the Norma editor component for a built-in DSP plugin without opening a window.
+ * Returns nullptr when the plugin has no editor (for example a zero parameter utility).
+ * The returned component owns no plugin state; the plugin must outlive it.
+ */
+std::unique_ptr<juce::Component> createBuiltInEditorComponent(
+    te::Plugin& plugin,
+    NormaLookAndFeel& laf);
+
 std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     te::Plugin& plugin,
     NormaLookAndFeel& laf,

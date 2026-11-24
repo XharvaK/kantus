@@ -1,0 +1,63 @@
+{
+  "id": "drum.brush_ballad_kit",
+  "name": "Brush Ballad Kit",
+  "category": "Drum Kit",
+  "subcategory": "Brush",
+  "trackType": "instrument",
+  "tags": [
+    "drums",
+    "kit",
+    "brush",
+    "ballad",
+    "soft"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Drums/BrushKit/BrushKit.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_drums"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -26,
+        "ratio": 0.5,
+        "attack": 40
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 6000,
+        "Mid gain 2": 1,
+        "High-pass freq": 10000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Intimate Wood Chamber",
+      "params": {
+        "wetPct": 16,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -20
+    }
+  ]
+}

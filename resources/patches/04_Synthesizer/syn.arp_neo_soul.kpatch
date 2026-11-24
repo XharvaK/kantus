@@ -1,0 +1,75 @@
+{
+  "id": "syn.arp_neo_soul",
+  "name": "Arp Neo-Soul",
+  "category": "Synthesizer",
+  "subcategory": "Arpeggiated",
+  "trackType": "instrument",
+  "tags": [
+    "arp",
+    "neo-soul",
+    "lazy",
+    "swing"
+  ],
+  "midiFx": [
+    {
+      "xmlType": "kantusArpeggiator",
+      "params": {
+        "mode": 3,
+        "rate": 5,
+        "octaveRange": 1,
+        "gatePct": 70,
+        "swingPct": 62
+      }
+    }
+  ],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5,
+        "attack": 25
+      }
+    },
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Suitcase Rhodes Pan Tremolo",
+      "params": {
+        "mode": 3,
+        "rateHz": 3.8,
+        "depth": 20,
+        "mix": 18
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 300,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 4000,
+        "Mid gain 2": 1,
+        "High-pass freq": 9000,
+        "High-pass gain": 0.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "plate",
+      "levelDb": -20
+    }
+  ]
+}

@@ -3,9 +3,13 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
+#include "dsp/MidiFxPlugins.h"
 #include "dsp/KitPadFilterPlugin.h"
 #include "dsp/KitPadSourcePlugin.h"
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInPluginPresets.h"
@@ -370,6 +374,15 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<KitPadFilterPlugin>();
     pm.createBuiltInType<KitPadSourcePlugin>();
     pm.createBuiltInType<TrimPlugin>();
+
+    // Phase 3 studio DSP suite: algorithmic reverb, tape delay, modulation and
+    // the three MIDI effects. presets live in BuiltInPluginPresets.
+    pm.createBuiltInType<StudioReverbPlugin>();
+    pm.createBuiltInType<TapeDelayPlugin>();
+    pm.createBuiltInType<StudioModulationPlugin>();
+    pm.createBuiltInType<KantusArpeggiatorPlugin>();
+    pm.createBuiltInType<KantusChordTriggerPlugin>();
+    pm.createBuiltInType<KantusMidiTransposerPlugin>();
 
     // Tracktion registers most of its effects itself, but these two are not in
     // PluginManager::createBuiltInTypes, so a project that contains one would fail

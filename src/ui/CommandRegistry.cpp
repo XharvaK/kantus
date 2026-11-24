@@ -379,6 +379,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.toggleGlobalTracks", "Global Tracks", "View",
                     "Show or hide the global Tempo, Signature, Marker and Chord lanes.", { key('G') }));
 
+    add(makeCommand("kantus.view.composer", "Composer", "View",
+                    "Show or hide the agent composer pane.",
+                    { key('C', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));;
+
     add(makeCommand("kantus.comment.addAtSelection", "Add Note at Selection", "View",
                     "Open Notes and write a comment anchored to the selected region or playhead.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::shiftModifier)) }));
@@ -387,6 +391,14 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Show or hide the Notes pane."));
 
     // Track
+    add(makeCommand("kantus.track.new", "New Tracks...", "Track",
+                    "Open the New Tracks sheet.",
+                    { key('N', static_cast<Flags>(juce::ModifierKeys::ctrlModifier
+                                                  | juce::ModifierKeys::altModifier)) }));
+    add(makeCommand("kantus.track.duplicate", "Duplicate Track Settings", "Track",
+                    "Copy the selected track's type, plugins and sends below it without clips.",
+                    { key('D', static_cast<Flags>(juce::ModifierKeys::ctrlModifier
+                                                  | juce::ModifierKeys::shiftModifier)) }));
     add(makeCommand("kantus.track.newAudio", "New Audio Track", "Track",
                     "Add an audio track to the project."));
     add(makeCommand("kantus.track.newMidi", "New Software Instrument Track", "Track",

@@ -1,0 +1,412 @@
+#include "dsp/TapeDelayPlugin.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kantus {
+
+namespace {
+
+const juce::Identifier kSyncDivisionId { "syncDivision" };
+const juce::Identifier kTimeId { "timeMs" };
+const juce::Identifier kFeedbackId { "feedback" };
+const juce::Identifier kLowCutId { "lowCutHz" };
+const juce::Identifier kHighCutId { "highCutHz" };
+const juce::Identifier kPingPongId { "pingPong" };
+const juce::Identifier kWowId { "wowFlutter" };
+const juce::Identifier kDuckingId { "ducking" };
+const juce::Identifier kSaturationId { "saturation" };
+const juce::Identifier kMixId { "mix" };
+
+constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
+
+/** Beats per division, aligned with getSyncDivisionNames(). Index 0 is Free. */
+const double kDivisionBeats[] = {
+    0.0,
+    0.25,          // 1/16
+    1.0 / 3.0,     // 1/8T
+    0.5,           // 1/8
+    0.75,          // 1/8D
+    2.0 / 3.0,     // 1/4T
+    1.0,           // 1/4
+    1.5,           // 1/4D
+    2.0            // 1/2
+};
+
+float coefficientForCutoff(float cutoffHz, double sampleRate) noexcept
+{
+    if (cutoffHz <= 0.0f || sampleRate <= 0.0)
+        return 0.0f;
+
+    const double bounded = juce::jlimit(1.0, sampleRate * 0.49, static_cast<double>(cutoffHz));
+    return 1.0f - std::exp(static_cast<float>(-kTwoPi * bounded / sampleRate));
+}
+
+int nextPowerOfTwo(int value) noexcept
+{
+    int size = 4;
+
+    while (size < value)
+        size <<= 1;
+
+    return size;
+}
+
+} // namespace
+
+const char* TapeDelayPlugin::xmlTypeName = "kantusTapeDelay";
+
+juce::ValueTree TapeDelayPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+juce::StringArray TapeDelayPlugin::getSyncDivisionNames()
+{
+    return { "Free", "1/16", "1/8T", "1/8", "1/8D", "1/4T", "1/4", "1/4D", "1/2" };
+}
+
+double TapeDelayPlugin::divisionSeconds(int division, double bpm) noexcept
+{
+    if (division <= kFreeDivision || division >= kNumDivisions || bpm <= 0.0)
+        return 0.0;
+
+    return kDivisionBeats[division] * 60.0 / bpm;
+}
+
+//==============================================================================
+TapeDelayPlugin::TapeDelayPlugin(te::PluginCreationInfo info)
+    : te::Plugin(info)
+{
+    auto* um = getUndoManager();
+
+    const auto divisionToString = [](float value) {
+        return getSyncDivisionNames()[juce::jlimit(0, kNumDivisions - 1, juce::roundToInt(value))];
+    };
+    const auto divisionFromString = [](const juce::String& text) {
+        const int index = getSyncDivisionNames().indexOf(text.trim(), true);
+        return static_cast<float>(index >= 0 ? index : 0);
+    };
+
+    const auto formatMs = [](float value) { return juce::String(value, 1) + " ms"; };
+    const auto formatPercent = [](float value) { return juce::String(juce::roundToInt(value)) + " %"; };
+    const auto formatHz = [](float value) {
+        return value >= 1000.0f ? juce::String(value / 1000.0f, 1) + " kHz"
+                                : juce::String(juce::roundToInt(value)) + " Hz";
+    };
+    const auto formatOnOff = [](float value) { return value >= 0.5f ? juce::String("Ping-Pong")
+                                                                     : juce::String("Straight"); };
+
+    syncDivisionValue.referTo(state, kSyncDivisionId, um, 6.0f);
+    syncDivisionParam = addParam("syncDivision", "Sync", juce::NormalisableRange<float> { 0.0f, 8.0f, 1.0f },
+                                 divisionToString, divisionFromString);
+    syncDivisionParam->attachToCurrentValue(syncDivisionValue);
+
+    timeValue.referTo(state, kTimeId, um, 375.0f);
+    timeParam = addParam("timeMs", "Time", juce::NormalisableRange<float> { 1.0f, 2000.0f, 1.0f },
+                         formatMs,
+                         [](const juce::String& text) { return juce::jlimit(1.0f, 2000.0f, text.getFloatValue()); });
+    timeParam->attachToCurrentValue(timeValue);
+
+    feedbackValue.referTo(state, kFeedbackId, um, 40.0f);
+    feedbackParam = addParam("feedback", "Feedback", juce::NormalisableRange<float> { 0.0f, 96.0f, 0.5f },
+                             formatPercent,
+                             [](const juce::String& text) { return juce::jlimit(0.0f, 96.0f, text.getFloatValue()); });
+    feedbackParam->attachToCurrentValue(feedbackValue);
+
+    lowCutValue.referTo(state, kLowCutId, um, 120.0f);
+    lowCutParam = addParam("lowCutHz", "Low Cut", juce::NormalisableRange<float> { 20.0f, 2000.0f, 1.0f },
+                           formatHz,
+                           [](const juce::String& text) { return juce::jlimit(20.0f, 2000.0f, text.getFloatValue()); });
+    lowCutParam->attachToCurrentValue(lowCutValue);
+
+    highCutValue.referTo(state, kHighCutId, um, 9000.0f);
+    highCutParam = addParam("highCutHz", "High Cut", juce::NormalisableRange<float> { 1000.0f, 20000.0f, 1.0f },
+                            formatHz,
+                            [](const juce::String& text) { return juce::jlimit(1000.0f, 20000.0f, text.getFloatValue()); });
+    highCutParam->attachToCurrentValue(highCutValue);
+
+    pingPongValue.referTo(state, kPingPongId, um, 0.0f);
+    pingPongParam = addParam("pingPong", "Routing", juce::NormalisableRange<float> { 0.0f, 1.0f, 1.0f },
+                             formatOnOff,
+                             [](const juce::String& text) { return text.containsIgnoreCase("ping") ? 1.0f : 0.0f; });
+    pingPongParam->attachToCurrentValue(pingPongValue);
+
+    wowValue.referTo(state, kWowId, um, 20.0f);
+    wowParam = addParam("wowFlutter", "Wow & Flutter", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.5f },
+                        formatPercent,
+                        [](const juce::String& text) { return juce::jlimit(0.0f, 100.0f, text.getFloatValue()); });
+    wowParam->attachToCurrentValue(wowValue);
+
+    duckingValue.referTo(state, kDuckingId, um, 0.0f);
+    duckingParam = addParam("ducking", "Ducking", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.5f },
+                            formatPercent,
+                            [](const juce::String& text) { return juce::jlimit(0.0f, 100.0f, text.getFloatValue()); });
+    duckingParam->attachToCurrentValue(duckingValue);
+
+    saturationValue.referTo(state, kSaturationId, um, 25.0f);
+    saturationParam = addParam("saturation", "Saturation", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.5f },
+                               formatPercent,
+                               [](const juce::String& text) { return juce::jlimit(0.0f, 100.0f, text.getFloatValue()); });
+    saturationParam->attachToCurrentValue(saturationValue);
+
+    mixValue.referTo(state, kMixId, um, 30.0f);
+    mixParam = addParam("mix", "Mix", juce::NormalisableRange<float> { 0.0f, 100.0f, 0.5f },
+                        formatPercent,
+                        [](const juce::String& text) { return juce::jlimit(0.0f, 100.0f, text.getFloatValue()); });
+    mixParam->attachToCurrentValue(mixValue);
+}
+
+TapeDelayPlugin::~TapeDelayPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+//==============================================================================
+void TapeDelayPlugin::setTempoBpm(double bpm) noexcept
+{
+    tempoBpm.store(std::isfinite(bpm) && bpm > 0.0 ? juce::jlimit(20.0, 300.0, bpm) : 120.0,
+                   std::memory_order_relaxed);
+}
+
+double TapeDelayPlugin::getTailLength() const
+{
+    return static_cast<double>(kMaxDelaySeconds) + 2.0;
+}
+
+//==============================================================================
+void TapeDelayPlugin::initialise(const te::PluginInitialisationInfo& info)
+{
+    audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
+    preparedBlockSize = juce::jmax(32, info.blockSizeSamples);
+
+    prepareBuffers();
+    resetState();
+}
+
+void TapeDelayPlugin::deinitialise()
+{
+    resetState();
+}
+
+void TapeDelayPlugin::prepareBuffers()
+{
+    const int size = nextPowerOfTwo(static_cast<int>(std::ceil(kMaxDelaySeconds * audioSampleRate)) + 8);
+
+    for (auto& line : delayLine) {
+        line.assign(static_cast<std::size_t>(size), 0.0f);
+    }
+
+    delayMask = size - 1;
+    writePos = 0;
+}
+
+void TapeDelayPlugin::resetState() noexcept
+{
+    for (auto& line : delayLine)
+        std::fill(line.begin(), line.end(), 0.0f);
+
+    writePos = 0;
+
+    for (auto& channel : channelState) {
+        channel = ChannelState {};
+    }
+
+    smoothedDelaySamples = targetDelaySamples();
+    duckGain = 1.0f;
+    envelopeFollower = 0.0f;
+}
+
+void TapeDelayPlugin::reset()
+{
+    if (! delayLine[0].empty())
+        resetState();
+}
+
+//==============================================================================
+float TapeDelayPlugin::targetDelaySamples() const noexcept
+{
+    const int division = syncDivisionParam != nullptr
+                             ? juce::jlimit(0, kNumDivisions - 1, juce::roundToInt(syncDivisionParam->getCurrentValue()))
+                             : kFreeDivision;
+
+    double seconds = 0.0;
+
+    if (division == kFreeDivision)
+        seconds = (timeParam != nullptr ? timeParam->getCurrentValue() : 375.0f) / 1000.0;
+    else
+        seconds = divisionSeconds(division, getTempoBpm());
+
+    const float maxSamples = juce::jmax(2.0f, kMaxDelaySeconds * static_cast<float>(audioSampleRate));
+    return juce::jlimit(1.0f, maxSamples, static_cast<float>(seconds) * static_cast<float>(audioSampleRate));
+}
+
+float TapeDelayPlugin::readDelay(const std::vector<float>& buffer, float delaySamples) const noexcept
+{
+    if (buffer.empty())
+        return 0.0f;
+
+    const int size = delayMask + 1;
+    float readPos = static_cast<float>(writePos) - juce::jlimit(1.0f, static_cast<float>(delayMask - 2), delaySamples);
+
+    while (readPos < 0.0f)
+        readPos += static_cast<float>(size);
+
+    while (readPos >= static_cast<float>(size))
+        readPos -= static_cast<float>(size);
+
+    const int index = static_cast<int>(readPos);
+    const float fraction = readPos - static_cast<float>(index);
+    const float first = buffer[static_cast<std::size_t>(index)];
+    const float second = buffer[static_cast<std::size_t>((index + 1) & delayMask)];
+
+    return first + fraction * (second - first);
+}
+
+void TapeDelayPlugin::writeDelay(std::vector<float>& buffer, float value) noexcept
+{
+    if (! buffer.empty())
+        buffer[static_cast<std::size_t>(writePos)] = value;
+}
+
+float TapeDelayPlugin::processSaturator(float value, float amount) noexcept
+{
+    if (amount <= 0.0f)
+        return value;
+
+    const float saturated = std::tanh(value);
+    return value * (1.0f - amount) + saturated * amount;
+}
+
+//==============================================================================
+void TapeDelayPlugin::flushPluginStateToValueTree()
+{
+    te::Plugin::flushPluginStateToValueTree();
+}
+
+void TapeDelayPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, syncDivisionValue, timeValue, feedbackValue, lowCutValue, highCutValue,
+                                     pingPongValue, wowValue, duckingValue, saturationValue, mixValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+}
+
+//==============================================================================
+void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
+        return;
+
+    if (! isEnabled())
+        return;
+
+    juce::ScopedNoDenormals noDenormals;
+
+    if (delayLine[0].empty())
+        return;
+
+    auto& buffer = *fc.destBuffer;
+    const int numChannels = juce::jmin(2, buffer.getNumChannels());
+    const int numSamples = fc.bufferNumSamples;
+    const int startSample = fc.bufferStartSample;
+
+    const auto value = [](const te::AutomatableParameter::Ptr& parameter, float fallback) {
+        return parameter != nullptr ? parameter->getCurrentValue() : fallback;
+    };
+
+    const float feedbackGain = juce::jlimit(0.0f, kMaxFeedback, value(feedbackParam, 40.0f) / 100.0f);
+    const bool pingPong = value(pingPongParam, 0.0f) >= 0.5f;
+    const float wowAmount = juce::jlimit(0.0f, 1.0f, value(wowParam, 20.0f) / 100.0f);
+    const float duckAmount = juce::jlimit(0.0f, 1.0f, value(duckingParam, 0.0f) / 100.0f);
+    const float saturationAmount = juce::jlimit(0.0f, 1.0f, value(saturationParam, 25.0f) / 100.0f);
+    const float mix = juce::jlimit(0.0f, 1.0f, value(mixParam, 30.0f) / 100.0f);
+
+    const float highPassCoeff = coefficientForCutoff(value(lowCutParam, 120.0f), audioSampleRate);
+    const float lowPassCoeff = coefficientForCutoff(value(highCutParam, 9000.0f), audioSampleRate);
+
+    const float target = targetDelaySamples();
+    const float smoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.08 * audioSampleRate));
+    const float wowDepth = wowAmount * 0.0035f * static_cast<float>(audioSampleRate);
+    const float wowIncrement = kTwoPi * 0.63f / static_cast<float>(audioSampleRate);
+    const float flutterIncrement = kTwoPi * 6.3f / static_cast<float>(audioSampleRate);
+    const float envelopeAttack = 1.0f - std::exp(-1.0f / static_cast<float>(0.004 * audioSampleRate));
+    const float envelopeRelease = 1.0f - std::exp(-1.0f / static_cast<float>(0.180 * audioSampleRate));
+    const float duckSmoothing = 1.0f - std::exp(-1.0f / static_cast<float>(0.030 * audioSampleRate));
+
+    float* left = buffer.getWritePointer(0, startSample);
+    float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
+
+    smoothedDelaySamples += smoothingCoeff * (target - smoothedDelaySamples);
+
+    for (int n = 0; n < numSamples; ++n) {
+        const float inputL = left[n];
+        const float inputR = right != nullptr ? right[n] : inputL;
+
+        smoothedDelaySamples += smoothingCoeff * (target - smoothedDelaySamples);
+
+        // Wow and flutter: two low frequency oscillators per channel.
+        auto& stateL = channelState[0];
+        auto& stateR = channelState[1];
+
+        stateL.wowPhase += wowIncrement;
+        stateL.flutterPhase += flutterIncrement;
+        stateR.wowPhase += wowIncrement;
+        stateR.flutterPhase += flutterIncrement;
+
+        if (stateL.wowPhase > kTwoPi) stateL.wowPhase -= kTwoPi;
+        if (stateR.wowPhase > kTwoPi) stateR.wowPhase -= kTwoPi;
+        if (stateL.flutterPhase > kTwoPi) stateL.flutterPhase -= kTwoPi;
+        if (stateR.flutterPhase > kTwoPi) stateR.flutterPhase -= kTwoPi;
+
+        const float wowL = std::sin(stateL.wowPhase) * wowDepth
+                           + std::sin(stateL.flutterPhase) * wowDepth * 0.22f;
+        const float wowR = std::sin(stateR.wowPhase + 1.9f) * wowDepth
+                           + std::sin(stateR.flutterPhase + 0.7f) * wowDepth * 0.22f;
+
+        const float wetL = readDelay(delayLine[0], smoothedDelaySamples + wowL);
+        const float wetR = readDelay(delayLine[1], smoothedDelaySamples + wowR);
+
+        // Input envelope follower ducks the repeats while new audio arrives.
+        const float envelope = juce::jmax(std::abs(inputL), std::abs(inputR));
+        const float envelopeCoeff = envelope > envelopeFollower ? envelopeAttack : envelopeRelease;
+        envelopeFollower += envelopeCoeff * (envelope - envelopeFollower);
+
+        const float duckTarget = 1.0f - duckAmount * juce::jlimit(0.0f, 1.0f, envelopeFollower * 2.5f);
+        duckGain += duckSmoothing * (duckTarget - duckGain);
+
+        // 12 dB/oct band pass in the feedback path (two cascaded one poles each way).
+        const auto bandPass = [&](ChannelState& channelStateRef, float signal) {
+            channelStateRef.highPass1 += highPassCoeff * (signal - channelStateRef.highPass1);
+            float valueHigh = signal - channelStateRef.highPass1;
+            channelStateRef.highPass2 += highPassCoeff * (valueHigh - channelStateRef.highPass2);
+            valueHigh -= channelStateRef.highPass2;
+
+            channelStateRef.lowPass1 += lowPassCoeff * (valueHigh - channelStateRef.lowPass1);
+            channelStateRef.lowPass2 += lowPassCoeff * (channelStateRef.lowPass1 - channelStateRef.lowPass2);
+            return channelStateRef.lowPass2;
+        };
+
+        float feedbackL = processSaturator(bandPass(stateL, wetL), saturationAmount);
+        float feedbackR = processSaturator(bandPass(stateR, wetR), saturationAmount);
+
+        const float writeL = inputL + (pingPong ? feedbackR : feedbackL) * feedbackGain;
+        const float writeR = inputR + (pingPong ? feedbackL : feedbackR) * feedbackGain;
+
+        writeDelay(delayLine[0], juce::jlimit(-4.0f, 4.0f, writeL));
+        writeDelay(delayLine[1], juce::jlimit(-4.0f, 4.0f, writeR));
+
+        writePos = (writePos + 1) & delayMask;
+
+        const float dryGain = 1.0f - mix;
+        const float wetGain = mix * duckGain;
+
+        left[n] = inputL * dryGain + wetL * wetGain;
+
+        if (right != nullptr)
+            right[n] = inputR * dryGain + wetR * wetGain;
+    }
+}
+
+} // namespace kantus

@@ -1,0 +1,65 @@
+{
+  "id": "ep.driven_blues_wurli",
+  "name": "Driven Blues Wurli",
+  "category": "Electric Pianos",
+  "subcategory": "Blues",
+  "trackType": "instrument",
+  "tags": [
+    "wurli",
+    "blues",
+    "drive",
+    "grit"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/ElectricPianos/Wurlitzer200A/Wurlitzer200A.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "airwindows_purestdrive"
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 120,
+        "Low-pass gain": -2,
+        "Mid freq 1": 700,
+        "Mid gain 1": -1.5,
+        "Mid freq 2": 3500,
+        "Mid gain 2": 2,
+        "High-pass freq": 8000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -16,
+        "ratio": 0.333,
+        "output gain": 2
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Short Slap Room",
+      "params": {
+        "wetPct": 10,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -18
+    }
+  ]
+}

@@ -20,6 +20,18 @@ const std::vector<BuiltInEffectInfo> kStockEffects {
     { "Tone Generator", te::ToneGeneratorPlugin::xmlTypeName, "Stock", "Test tone and calibration" }
 };
 
+const std::vector<BuiltInEffectInfo> kKantusEffects {
+    { "Studio Reverb", "kantusStudioReverb", "Kantus", "Room, plate, hall, chamber, shimmer and IR reverb" },
+    { "Tape Delay", "kantusTapeDelay", "Kantus", "Tempo synced tape echo with wow, flutter and ducking" },
+    { "Studio Modulation", "kantusModulation", "Kantus", "BBD chorus, string ensemble, phaser and tremolo" }
+};
+
+const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
+    { "Arpeggiator", "kantusArpeggiator", "MIDI", "Tempo synced arpeggiator with swing, gate and latch" },
+    { "Chord Trigger", "kantusChordTrigger", "MIDI", "Single notes to voiced chords with diatonic snapping" },
+    { "MIDI Transposer", "kantusMidiTransposer", "MIDI", "Semitone shift with scale snap and velocity window" }
+};
+
 const std::vector<BuiltInEffectInfo> kAirwindowsEffects {
     { "ADClip 7", "airwindows_adclip7", "Dynamics", "Soft clipper with AD smoothing" },
     { "Air", "airwindows_air", "EQ", "Adds high air without harshness" },
@@ -74,12 +86,28 @@ const std::vector<BuiltInEffectInfo>& airwindowsEffects()
     return kAirwindowsEffects;
 }
 
+const std::vector<BuiltInEffectInfo>& kantusEffects()
+{
+    return kKantusEffects;
+}
+
+const std::vector<BuiltInEffectInfo>& kantusMidiEffects()
+{
+    return kKantusMidiEffects;
+}
+
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
 {
     for (const auto& effect : kStockEffects)
         if (effect.xmlTypeName == xmlTypeName)
             return &effect;
     for (const auto& effect : kAirwindowsEffects)
+        if (effect.xmlTypeName == xmlTypeName)
+            return &effect;
+    for (const auto& effect : kKantusEffects)
+        if (effect.xmlTypeName == xmlTypeName)
+            return &effect;
+    for (const auto& effect : kKantusMidiEffects)
         if (effect.xmlTypeName == xmlTypeName)
             return &effect;
     return nullptr;

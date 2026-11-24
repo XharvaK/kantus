@@ -1,0 +1,53 @@
+{
+  "id": "str.warm_cello_section",
+  "name": "Warm Cello Section",
+  "category": "Strings and Orchestral",
+  "subcategory": "Cello",
+  "trackType": "instrument",
+  "tags": [
+    "strings",
+    "cello",
+    "low",
+    "warm"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Strings/VSCO2/VSCO2-Cello-Section.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 80,
+        "Low-pass gain": 1,
+        "Mid freq 1": 400,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2000,
+        "Mid gain 2": 1,
+        "High-pass freq": 6000,
+        "High-pass gain": -1
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Warm Rhodes Hall",
+      "params": {
+        "wetPct": 18,
+        "dryPct": 95
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -18
+    }
+  ]
+}

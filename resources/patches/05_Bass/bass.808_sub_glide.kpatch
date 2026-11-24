@@ -1,0 +1,50 @@
+{
+  "id": "bass.808_sub_glide",
+  "name": "808 Sub Glide",
+  "category": "Bass",
+  "subcategory": "808",
+  "trackType": "instrument",
+  "tags": [
+    "bass",
+    "808",
+    "sub",
+    "trap",
+    "glide"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_bass"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 50,
+        "Low-pass gain": 3,
+        "Mid freq 1": 200,
+        "Mid gain 1": -2,
+        "Mid freq 2": 1000,
+        "Mid gain 2": -2,
+        "High-pass freq": 6000,
+        "High-pass gain": -3
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -24,
+        "ratio": 0.25,
+        "attack": 30
+      }
+    }
+  ],
+  "sends": []
+}

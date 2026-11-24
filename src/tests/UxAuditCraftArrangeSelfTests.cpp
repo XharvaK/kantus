@@ -184,7 +184,9 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
                changed && std::abs(restored - original) < 1.0e-6);
     }
 
-    // 6. Audit32 7.3: the drag mode button fits its longest label and Catch is icon only.
+    // 6. Audit32 7.3, revised in Phase 1.3: Drag mode moved into the Edit menu, so the
+    //    toolbar keeps only Snap plus the icon-only Catch. The drag label still tracks the
+    //    active policy for the menu and command readback.
     {
         ArrangeCraftFixture fixture(session.getEngine());
         NormaLookAndFeel laf;
@@ -194,15 +196,20 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         view.resized();
 
         const auto labelFont = laf.makeFont(norma::core::text::label);
-        const int minDragW = MenuComboButton::widthFor(laf, "Drag: Shuffle Right");
-        auto* dragButton = findTextButton(view, "Drag: Crossfade");
-        const bool dragFits = dragButton != nullptr
-                              && dragButton->getWidth() >= minDragW
-                              && text_fit::widthOf(labelFont, "Drag: Crossfade")
-                                     <= static_cast<float>(dragButton->getWidth())
+        const auto snapLabel = view.getSnapButtonLabelForTest();
+        const int minSnapW = MenuComboButton::widthFor(laf, snapLabel);
+        auto* snapButton = findTextButton(view, snapLabel);
+        const bool snapFits = snapButton != nullptr
+                              && snapButton->getWidth() >= minSnapW
+                              && text_fit::widthOf(labelFont, snapLabel)
+                                     <= static_cast<float>(snapButton->getWidth())
                                             - 2.0f * std::round(norma::core::space::s6)
                                             - std::round(norma::core::space::s16);
-        record("Audit32 7.3 drag mode button fits its longest label and its chevron", dragFits);
+        auto* dragButton = findTextButton(view, "Drag: Crossfade");
+        const bool dragIsOutOfTheToolbar = dragButton == nullptr || ! dragButton->isVisible()
+                                           || dragButton->getWidth() == 0;
+        record("Audit32 7.3 the Snap menu fits its longest label and the drag button left the toolbar",
+               snapFits && dragIsOutOfTheToolbar);
 
         auto* catchButton = findButtonWithTooltipPrefix(view, "Catch Playhead");
         auto* catchIcon = catchButton != nullptr ? dynamic_cast<VectorIconButton*>(catchButton) : nullptr;
@@ -215,8 +222,8 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
         record("Audit32 7.3 catch is an icon-only toggle named Catch Playhead", catchOk);
     }
 
-    // UI34 B.3: the Drag and Snap menus name their setting and fit the whole label
-    // plus their chevron at both window sizes.
+    // UI34 B.3, revised in Phase 1.3: Snap stays a labelled toolbar menu and keeps the whole
+    //    label plus its chevron at both window sizes. Drag mode moved to the Edit menu.
     {
         const int widths[] { 1440, 1024 };
         const DragModePolicy dragModes[] {
@@ -231,6 +238,7 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
 
         bool labelsOk = true;
         bool sizesOk = true;
+        bool dragModelOk = true;
 
         for (const int width : widths) {
             ArrangeCraftFixture fixture(session.getEngine());
@@ -240,10 +248,10 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
             view.resized();
 
             const auto labelFont = laf.makeFont(norma::core::text::label);
-            auto checkMenu = [&](const juce::String& label, const juce::String& prefix) {
+            auto checkSnap = [&](const juce::String& label) {
                 auto* button = findTextButton(view, label);
                 auto* menu = dynamic_cast<MenuComboButton*>(button);
-                labelsOk = labelsOk && label.startsWith(prefix);
+                labelsOk = labelsOk && label.startsWith("Snap: ");
                 sizesOk = sizesOk && menu != nullptr
                           && menu->getWidth() >= MenuComboButton::widthFor(laf, label)
                           && menu->getHeight() >= static_cast<int>(norma::core::space::s24)
@@ -255,17 +263,17 @@ int runUxAuditCraftArrangeSelfTests(AudioSession& session,
 
             for (const auto mode : dragModes) {
                 view.setDragModePolicy(mode);
-                checkMenu(view.getDragModeButtonLabelForTest(), "Drag: ");
+                dragModelOk = dragModelOk && view.getDragModeButtonLabelForTest().startsWith("Drag: ");
             }
 
             for (const auto division : snapDivisions) {
                 view.setSnapDivision(division);
-                checkMenu(view.getSnapButtonLabelForTest(), "Snap: ");
+                checkSnap(view.getSnapButtonLabelForTest());
             }
         }
 
-        record("UI34 B.3 Drag and Snap menus name their setting", labelsOk);
-        record("UI34 B.3 Drag and Snap menus fit their full label and chevron", sizesOk);
+        record("UI34 B.3 Snap and Drag modes still name their setting", labelsOk && dragModelOk);
+        record("UI34 B.3 the Snap menu fits its full label and chevron", sizesOk);
     }
 
     // UI34 C.1: the header is two token rows, the volume fader is the second row, and a

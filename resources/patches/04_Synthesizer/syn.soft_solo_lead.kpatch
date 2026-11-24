@@ -1,0 +1,65 @@
+{
+  "id": "syn.soft_solo_lead",
+  "name": "Soft Solo Lead",
+  "category": "Synthesizer",
+  "subcategory": "Leads",
+  "trackType": "instrument",
+  "tags": [
+    "lead",
+    "soft",
+    "solo",
+    "smooth"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "OB-Xf"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Subtle Stereo Widener",
+      "params": {
+        "mix": 20
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5,
+        "attack": 25
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": -1,
+        "Mid freq 1": 500,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3500,
+        "Mid gain 2": 1,
+        "High-pass freq": 9000,
+        "High-pass gain": 1
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -16
+    },
+    {
+      "busRole": "plate",
+      "levelDb": -22
+    }
+  ]
+}

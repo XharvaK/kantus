@@ -1,0 +1,69 @@
+{
+  "id": "gtr.dotted_eighth_ambient_clean",
+  "name": "Dotted-Eighth Ambient Clean",
+  "category": "Guitars",
+  "subcategory": "Ambient",
+  "trackType": "instrument",
+  "tags": [
+    "guitar",
+    "ambient",
+    "delay",
+    "dotted",
+    "clean"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Guitars/ElectricClean/ElectricClean.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusTapeDelay",
+      "preset": "Dotted-Eighth Guitar Edge",
+      "params": {
+        "syncDivision": 4,
+        "feedback": 40,
+        "ducking": 35,
+        "mix": 30
+      }
+    },
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Classic Juno Chorus I",
+      "params": {
+        "rateHz": 0.5,
+        "depth": 25,
+        "mix": 20
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -1,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2500,
+        "Mid gain 2": 1,
+        "High-pass freq": 9000,
+        "High-pass gain": 1
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "delay",
+      "levelDb": -14
+    },
+    {
+      "busRole": "room",
+      "levelDb": -20
+    }
+  ]
+}

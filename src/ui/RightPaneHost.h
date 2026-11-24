@@ -18,15 +18,18 @@ class NotesPaneComponent;
 /** One right pane at a time, with its width stored in the project. */
 class RightPaneHost final : public juce::Component {
 public:
-    enum class Pane { none, lists, notes, files };
+    enum class Pane { none, lists, notes, files, composer };
 
     struct State {
         Pane active = Pane::none;
         int width = 340;
 
         static constexpr int kMinWidth = 200;
-        static constexpr int kMaxWidth = 560;
+        static constexpr int kMaxWidth = 600;
         static constexpr int kDefaultWidth = 340;
+        /** The composer pane is wider by default and never narrower than its input card. */
+        static constexpr int kComposerDefaultWidth = 380;
+        static constexpr int kComposerMinWidth = 300;
     };
 
     /** Pure project-backed state, used by the UI and by headless tests. */
@@ -47,6 +50,7 @@ public:
     void setEdit(te::Edit& edit);
     void openPane(Pane pane);
     void closePane();
+    void setPaneWidth(int width);
     void showListTab(int tabIndex);
     /** Shows the selected clip's events in the Event tab (screenshot demos). */
     void showListEventsForClip(te::EditItemID clipId);
@@ -57,6 +61,9 @@ public:
     Pane getActivePane() const noexcept { return state.active; }
     int getPaneWidth() const noexcept { return state.width; }
     NotesPaneComponent* getNotesPane() const noexcept;
+
+    /** The host owns the composer component; the pane only shows and sizes it. */
+    void setComposerComponent(juce::Component* component);
 
     /** Clips selected in Arrange, used by the Event tab's display level. */
     std::function<juce::Array<te::Clip*>()> getSelectedClips;
@@ -101,6 +108,7 @@ private:
     class ListEditors;
     std::unique_ptr<ListEditors> listEditors;
     std::unique_ptr<NotesPaneComponent> notesPane;
+    juce::Component* composerContent = nullptr; // owned by MainComponent
     juce::TextButton closeButton { "Close" };
     juce::Rectangle<int> headerTitleBounds;
     int headerDividerY = 0;
@@ -109,11 +117,9 @@ private:
     class SplitterStop;
     std::unique_ptr<SplitterStop> splitter;
 
-    void setPaneWidth(int width);
     void syncFromProject();
     void persist();
     void updatePaneVisibility();
-
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RightPaneHost)
 };
 

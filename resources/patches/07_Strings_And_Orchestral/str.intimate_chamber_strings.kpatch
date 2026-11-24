@@ -1,0 +1,53 @@
+{
+  "id": "str.intimate_chamber_strings",
+  "name": "Intimate Chamber Strings",
+  "category": "Strings and Orchestral",
+  "subcategory": "Chamber",
+  "trackType": "instrument",
+  "tags": [
+    "strings",
+    "chamber",
+    "intimate",
+    "small"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Strings/VSCO2/VSCO2-Chamber-Strings.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -2,
+        "Mid freq 1": 800,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": 0.5,
+        "High-pass freq": 5000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Intimate Wood Chamber",
+      "params": {
+        "wetPct": 20,
+        "dryPct": 95
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -20
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "gtr.clean_chorus_twin",
+  "name": "Clean Chorus Twin",
+  "category": "Guitars",
+  "subcategory": "Electric Clean",
+  "trackType": "instrument",
+  "tags": [
+    "guitar",
+    "clean",
+    "chorus",
+    "twin"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Guitars/ElectricClean/ElectricClean.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "80s Clean Guitar Chorus",
+      "params": {
+        "rateHz": 0.9,
+        "depth": 45,
+        "mix": 40
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 120,
+        "Low-pass gain": -1,
+        "Mid freq 1": 800,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": 1,
+        "High-pass freq": 10000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -16
+    }
+  ]
+}

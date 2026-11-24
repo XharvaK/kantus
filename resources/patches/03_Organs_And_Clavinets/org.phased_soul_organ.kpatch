@@ -1,0 +1,64 @@
+{
+  "id": "org.phased_soul_organ",
+  "name": "Phased Soul Organ",
+  "category": "Organs and Clavinets",
+  "subcategory": "Soul",
+  "trackType": "instrument",
+  "tags": [
+    "organ",
+    "phaser",
+    "soul",
+    "smooth"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Deep Phase Sweep",
+      "params": {
+        "mode": 2,
+        "rateHz": 0.35,
+        "depth": 65,
+        "feedback": 40,
+        "mix": 45
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": -1,
+        "Mid freq 1": 1000,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3500,
+        "Mid gain 2": 0.5,
+        "High-pass freq": 8000,
+        "High-pass gain": 0
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -16
+    }
+  ]
+}

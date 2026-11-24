@@ -1,0 +1,75 @@
+{
+  "id": "ep.neo_soul_9th_chord_keys",
+  "name": "Neo-Soul 9th Chord Keys",
+  "category": "Electric Pianos",
+  "subcategory": "Chords",
+  "trackType": "instrument",
+  "tags": [
+    "neo-soul",
+    "chords",
+    "min9",
+    "rhodes",
+    "trigger"
+  ],
+  "midiFx": [
+    {
+      "xmlType": "kantusChordTrigger",
+      "params": {
+        "voicing": 6,
+        "smartDiatonic": 1,
+        "spread": 1,
+        "strumMs": 12
+      }
+    }
+  ],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 80,
+        "Low-pass gain": -1,
+        "Mid freq 1": 350,
+        "Mid gain 1": -2,
+        "Mid freq 2": 2000,
+        "Mid gain 2": 1,
+        "High-pass freq": 9000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5
+      }
+    },
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Subtle Stereo Widener",
+      "params": {
+        "mix": 18
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -15
+    },
+    {
+      "busRole": "plate",
+      "levelDb": -20
+    }
+  ]
+}

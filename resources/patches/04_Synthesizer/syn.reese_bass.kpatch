@@ -1,0 +1,61 @@
+{
+  "id": "syn.reese_bass",
+  "name": "Reese Bass",
+  "category": "Synthesizer",
+  "subcategory": "Synth Bass",
+  "trackType": "instrument",
+  "tags": [
+    "bass",
+    "reese",
+    "detuned",
+    "dark"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_bass"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "airwindows_bassdrive"
+    },
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Deep Phase Sweep",
+      "params": {
+        "mode": 2,
+        "rateHz": 0.15,
+        "depth": 25,
+        "mix": 30
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 80,
+        "Low-pass gain": 1.5,
+        "Mid freq 1": 400,
+        "Mid gain 1": -3,
+        "Mid freq 2": 2000,
+        "Mid gain 2": -1,
+        "High-pass freq": 7000,
+        "High-pass gain": -2
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -18,
+        "ratio": 0.4
+      }
+    }
+  ],
+  "sends": []
+}

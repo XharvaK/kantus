@@ -1,0 +1,62 @@
+{
+  "id": "gtr.acoustic_steel_fingerpick",
+  "name": "Acoustic Steel Fingerpick",
+  "category": "Guitars",
+  "subcategory": "Acoustic",
+  "trackType": "instrument",
+  "tags": [
+    "guitar",
+    "acoustic",
+    "steel",
+    "fingerpick"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Guitars/AcousticSteel/AcousticSteel.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "acoustic_keys"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": -1.5,
+        "Mid freq 1": 250,
+        "Mid gain 1": -2,
+        "Mid freq 2": 6000,
+        "Mid gain 2": 2,
+        "High-pass freq": 10000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -20,
+        "ratio": 0.5,
+        "attack": 20
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Studio Booth",
+      "params": {
+        "wetPct": 8,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -18
+    }
+  ]
+}

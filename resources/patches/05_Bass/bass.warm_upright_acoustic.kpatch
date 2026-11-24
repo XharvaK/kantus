@@ -1,0 +1,62 @@
+{
+  "id": "bass.warm_upright_acoustic",
+  "name": "Warm Upright Acoustic",
+  "category": "Bass",
+  "subcategory": "Upright",
+  "trackType": "instrument",
+  "tags": [
+    "bass",
+    "upright",
+    "acoustic",
+    "jazz"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Bass/UprightBass/UprightBass.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_bass"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 80,
+        "Low-pass gain": -1,
+        "Mid freq 1": 300,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2000,
+        "Mid gain 2": -1,
+        "High-pass freq": 4000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5,
+        "attack": 25
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Intimate Wood Chamber",
+      "params": {
+        "wetPct": 10,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -20
+    }
+  ]
+}

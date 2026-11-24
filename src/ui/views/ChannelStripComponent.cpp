@@ -1537,7 +1537,10 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         if (rect.isEmpty())
             return;
         const auto rf = rect.toFloat();
-        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+
+        // Empty slots read as recessed wells; populated slots keep the raised capsule and the
+        // semantic accent fills, so an active chain stands out at a glance.
+        g.setColour(NormaLookAndFeel::colour(active ? t.surface_raised : d.slot_empty));
         g.fillRoundedRectangle(rf, norma::core::radius::xs);
 
         if (hovered) {
@@ -1545,8 +1548,9 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillRoundedRectangle(rf, norma::core::radius::xs);
         }
 
+        const std::uint32_t restingEdge = active ? t.line_edge : d.slot_border;
         g.setColour(NormaLookAndFeel::colour(focused ? t.line_ring
-                                                     : (hovered ? t.line_edge : t.line_divider)));
+                                                     : (hovered ? t.line_edge : restingEdge)));
         g.drawRoundedRectangle(rf.reduced(norma::core::border::width * 0.5f),
                                norma::core::radius::xs,
                                focused ? norma::core::focus::width : norma::core::border::width);
@@ -1901,9 +1905,14 @@ void ChannelStripComponent::paint(juce::Graphics& g)
                 continue;
 
             const juce::String label = (db > 0.0f ? "+" : "") + juce::String(static_cast<int>(db));
-            const auto labelRect = juce::Rectangle<int>(px(scaleX),
+            // Reserve the full label width: at 11 px tabular figures "-24" needs more room than
+            // the tick column leaves, and a truncated "-." tells nobody anything.
+            const int labelW = std::max(px(norma::core::space::s24 + norma::core::space::s4),
+                                        static_cast<int>(tickX - scaleX - norma::core::space::s2));
+            const int labelRight = static_cast<int>(tickX) - px(norma::core::space::s2);
+            const auto labelRect = juce::Rectangle<int>(std::max(px(scaleX), labelRight - labelW),
                                                         px(tickY) - labelH / 2,
-                                                        px(std::max(0.0f, tickX - scaleX - norma::core::space::s2)),
+                                                        labelW,
                                                         labelH);
             g.setColour(NormaLookAndFeel::colour(isUnity ? t.text_secondary : t.text_tertiary));
             g.setFont(laf.makeFont(norma::core::text::meta, true));
@@ -2580,6 +2589,15 @@ std::vector<QuickFxMatch> findQuickFxMatches(const juce::String& query,
         if (!full() && effect.displayName.toLowerCase().contains(needle))
             matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
     }
+    for (const auto& effect : kantusEffects()) {
+        if (!full() && effect.displayName.toLowerCase().contains(needle))
+            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
+    }
+
+    for (const auto& effect : kantusMidiEffects()) {
+        if (!full() && effect.displayName.toLowerCase().contains(needle))
+            matches.push_back({ effect.displayName, effect.xmlTypeName, -1 });
+    }
 
     for (int i = 0; i < vst.size() && !full(); ++i) {
         const auto& description = vst.getReference(i);
@@ -2601,6 +2619,15 @@ QuickFxMatch findQuickFxMatch(const juce::String& query, const juce::Array<juce:
     }
 
     for (const auto& effect : airwindowsEffects()) {
+        if (effect.displayName == trimmed)
+            return { effect.displayName, effect.xmlTypeName, -1 };
+    }
+    for (const auto& effect : kantusEffects()) {
+        if (effect.displayName == trimmed)
+            return { effect.displayName, effect.xmlTypeName, -1 };
+    }
+
+    for (const auto& effect : kantusMidiEffects()) {
         if (effect.displayName == trimmed)
             return { effect.displayName, effect.xmlTypeName, -1 };
     }
@@ -2981,6 +3008,19 @@ juce::PopupMenu ChannelStripComponent::buildAddFxMenu(const juce::Array<juce::Pl
     for (int i = 0; i < static_cast<int>(air.size()); ++i)
         airMenu.addItem(400 + i, air[static_cast<size_t>(i)].displayName);
     menu.addSubMenu("Airwindows", airMenu);
+    juce::PopupMenu kantusMenu;
+    const auto& kantusFx = kantusEffects();
+    for (int i = 0; i < static_cast<int>(kantusFx.size()); ++i)
+        kantusMenu.addItem(460 + i, kantusFx[static_cast<size_t>(i)].displayName);
+    menu.addSubMenu("Kantus Studio", kantusMenu);
+
+    if (! masterStrip && audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::midi) {
+        juce::PopupMenu midiFxMenu;
+        const auto& midiFx = kantusMidiEffects();
+        for (int i = 0; i < static_cast<int>(midiFx.size()); ++i)
+            midiFxMenu.addItem(470 + i, midiFx[static_cast<size_t>(i)].displayName);
+        menu.addSubMenu("MIDI FX", midiFxMenu);
+    }
 
     if (!masterStrip) {
         juce::PopupMenu chainMenu;
@@ -3093,6 +3133,10 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                insertBuiltIn(stockEffects()[static_cast<size_t>(result - 300)].xmlTypeName);
                            else if (result >= 400 && result < 400 + static_cast<int>(airwindowsEffects().size()))
                                insertBuiltIn(airwindowsEffects()[static_cast<size_t>(result - 400)].xmlTypeName);
+                               else if (result >= 460 && result < 460 + static_cast<int>(kantusEffects().size()))
+                                   insertBuiltIn(kantusEffects()[static_cast<size_t>(result - 460)].xmlTypeName);
+                               else if (result >= 470 && result < 470 + static_cast<int>(kantusMidiEffects().size()))
+                                   insertBuiltIn(kantusMidiEffects()[static_cast<size_t>(result - 470)].xmlTypeName);
                            else if (result >= 450 && result < 450 + static_cast<int>(stockChainPresets().size())) {
                                if (auto* safeTrack = safeThis->audioTrack.get()) {
                                    const auto& preset = stockChainPresets()[static_cast<size_t>(result - 450)];
@@ -3161,6 +3205,20 @@ juce::PopupMenu ChannelStripComponent::buildReplaceFxMenu(const juce::Array<juce
     for (int i = 0; i < static_cast<int>(air.size()); ++i)
         airMenu.addItem(400 + i, air[static_cast<size_t>(i)].displayName);
     replaceMenu.addSubMenu("Airwindows", airMenu);
+
+    juce::PopupMenu kantusReplaceMenu;
+    const auto& kantusFx = kantusEffects();
+    for (int i = 0; i < static_cast<int>(kantusFx.size()); ++i)
+        kantusReplaceMenu.addItem(460 + i, kantusFx[static_cast<size_t>(i)].displayName);
+    replaceMenu.addSubMenu("Kantus Studio", kantusReplaceMenu);
+
+    if (audioTrack != nullptr && classifyTrack(*audioTrack) == TrackKind::midi) {
+        juce::PopupMenu midiReplaceMenu;
+        const auto& midiFx = kantusMidiEffects();
+        for (int i = 0; i < static_cast<int>(midiFx.size()); ++i)
+            midiReplaceMenu.addItem(470 + i, midiFx[static_cast<size_t>(i)].displayName);
+        replaceMenu.addSubMenu("MIDI FX", midiReplaceMenu);
+    }
 
     if (!vstFx.isEmpty()) {
         replaceMenu.addSeparator();
@@ -3239,6 +3297,10 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                insertBuiltIn(stockEffects()[static_cast<size_t>(result - 300)].xmlTypeName);
                            else if (result >= 400 && result < 400 + static_cast<int>(airwindowsEffects().size()))
                                insertBuiltIn(airwindowsEffects()[static_cast<size_t>(result - 400)].xmlTypeName);
+                               else if (result >= 460 && result < 460 + static_cast<int>(kantusEffects().size()))
+                                   insertBuiltIn(kantusEffects()[static_cast<size_t>(result - 460)].xmlTypeName);
+                               else if (result >= 470 && result < 470 + static_cast<int>(kantusMidiEffects().size()))
+                                   insertBuiltIn(kantusMidiEffects()[static_cast<size_t>(result - 470)].xmlTypeName);
                            else if (result >= 200 && result < 200 + vstFx.size()) {
                                const auto& desc = vstFx.getReference(result - 200);
                                const bool blocked = (desc.isInstrument && safeThis->masterStrip)

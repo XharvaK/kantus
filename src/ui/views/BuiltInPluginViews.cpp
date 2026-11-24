@@ -1933,8 +1933,6 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
       laf(lafIn),
       undoManager(undoManagerIn)
 {
-    setSize(kGenericPanelWidth, kGenericPanelHeight);
-
     titleLabel.setText(plugin.getName(), juce::dontSendNotification);
     titleLabel.setFont(laf.makeFont(norma::core::text::title));
     titleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -2039,7 +2037,36 @@ GenericPluginEditorView::GenericPluginEditorView(te::Plugin& pluginIn,
 
     content.setSize(juce::jmax(10, getWidth() - juce::roundToInt(norma::core::space::s24)),
                     static_cast<int>(rows.size()) * rowHeight + juce::roundToInt(norma::core::space::s8));
+
+    if (rows.empty()) {
+        emptyLabel.setText("This processor has no adjustable parameters.",
+                           juce::dontSendNotification);
+        emptyLabel.setFont(laf.makeFont(norma::core::text::body));
+        emptyLabel.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(emptyLabel);
+        viewport.setVisible(false);
+    }
+
     applyThemeColours();
+
+    // Set the size only after the rows exist and the content is populated, then lay out once
+    // explicitly: createBuiltInEditorWindow assigns the same size afterwards, and JUCE skips
+    // resized() when the bounds do not change, which used to leave every row at zero.
+    const int headerH = juce::roundToInt(norma::core::space::s32)
+                        + juce::roundToInt(norma::core::space::s8);
+    const int delayH = delaySync != nullptr ? juce::roundToInt(norma::core::space::s48)
+                                                  + juce::roundToInt(norma::core::space::s8)
+                                            : 0;
+    const int padding = juce::roundToInt(norma::core::space::s12) * 2;
+    const int wantedH = rows.empty()
+                            ? 260
+                            : juce::jlimit(260, 640,
+                                           padding + headerH + delayH
+                                               + static_cast<int>(rows.size()) * rowHeight
+                                               + juce::roundToInt(norma::core::space::s8));
+    setSize(kGenericPanelWidth, wantedH);
+    resized();
+
     startTimerHz(15);
 }
 
@@ -2059,6 +2086,7 @@ void GenericPluginEditorView::applyThemeColours()
     const auto& theme = laf.theme();
 
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_primary));
+    emptyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(theme.text_tertiary));
 
     for (auto& row : rows) {
         const bool automated = row->parameter != nullptr && row->parameter->hasAutomationPoints();
@@ -2075,6 +2103,12 @@ void GenericPluginEditorView::resized()
 {
     auto area = getLocalBounds().reduced(juce::roundToInt(norma::core::space::s12));
     titleLabel.setBounds(area.removeFromTop(juce::roundToInt(norma::core::space::s32)));
+
+    if (rows.empty()) {
+        emptyLabel.setBounds(area.reduced(juce::roundToInt(norma::core::space::s12)));
+        return;
+    }
+
     area.removeFromTop(juce::roundToInt(norma::core::space::s8));
 
     if (delaySync != nullptr) {
@@ -2123,6 +2157,28 @@ void GenericPluginEditorView::refreshValues()
     }
 }
 
+std::unique_ptr<juce::Component> createBuiltInEditorComponent(
+    te::Plugin& plugin,
+    NormaLookAndFeel& laf)
+{
+    if (auto* eq = dynamic_cast<ChannelEqPlugin*>(&plugin))
+        return std::make_unique<ChannelEqEditorView>(*eq, laf);
+
+    if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin))
+        return std::make_unique<ChannelDynamicsEditorView>(*dyn, laf);
+
+    if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin))
+        return std::make_unique<UtilityTunerEditorView>(*util, laf);
+
+    if (auto* quick = dynamic_cast<QuickSamplerPlugin*>(&plugin))
+        return std::make_unique<QuickSamplerView>(*quick, laf);
+
+    if (!plugin.getAutomatableParameters().isEmpty())
+        return std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
+
+    return nullptr;
+}
+
 std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     te::Plugin& plugin,
     NormaLookAndFeel& laf,
@@ -2130,27 +2186,21 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
     std::function<void()> onClose,
     juce::KeyListener* globalKeyListener)
 {
-    std::unique_ptr<juce::Component> content;
-    juce::String title;
+    auto content = createBuiltInEditorComponent(plugin, laf);
 
-    if (auto* eq = dynamic_cast<ChannelEqPlugin*>(&plugin)) {
-        content = std::make_unique<ChannelEqEditorView>(*eq, laf);
-        title = "Channel EQ";
-    } else if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin)) {
-        content = std::make_unique<ChannelDynamicsEditorView>(*dyn, laf);
-        title = "Channel Dynamics";
-    } else if (auto* util = dynamic_cast<UtilityTunerPlugin*>(&plugin)) {
-        content = std::make_unique<UtilityTunerEditorView>(*util, laf);
-        title = "Utility & Vocal Tuner";
-    } else if (auto* quick = dynamic_cast<QuickSamplerPlugin*>(&plugin)) {
-        content = std::make_unique<QuickSamplerView>(*quick, laf);
-        title = "Quick Sampler";
-    } else if (!plugin.getAutomatableParameters().isEmpty()) {
-        content = std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
-        title = plugin.getName();
-    } else {
+    if (content == nullptr)
         return nullptr;
-    }
+
+    juce::String title = plugin.getName();
+
+    if (dynamic_cast<ChannelEqPlugin*>(&plugin) != nullptr)
+        title = "Channel EQ";
+    else if (dynamic_cast<ChannelDynamicsPlugin*>(&plugin) != nullptr)
+        title = "Channel Dynamics";
+    else if (dynamic_cast<UtilityTunerPlugin*>(&plugin) != nullptr)
+        title = "Utility & Vocal Tuner";
+    else if (dynamic_cast<QuickSamplerPlugin*>(&plugin) != nullptr)
+        title = "Quick Sampler";
 
     if (auto* ownerTrack = plugin.getOwnerTrack())
         title += juce::String::fromUTF8(" \xc2\xb7 ") + ownerTrack->getName();
@@ -2164,9 +2214,14 @@ std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
 
     window->setLookAndFeel(&laf);
     window->setUsingNativeTitleBar(true);
+    auto* editorComp = content.get();
     const int contentW = content->getWidth();
     const int contentH = content->getHeight();
     window->setContentOwned(content.release(), true);
+    // setContentOwned assigns the same bounds the editor already holds, so JUCE can skip
+    // resized(). Run it once so a freshly built editor always lays its children out.
+    if (editorComp != nullptr)
+        editorComp->resized();
     window->setResizable(true, false);
 
     if (anchor != nullptr)

@@ -1,0 +1,61 @@
+{
+  "id": "brass.eighties_synth_brass",
+  "name": "80s Synth Brass",
+  "category": "Brass and Winds",
+  "subcategory": "Synth Brass",
+  "trackType": "instrument",
+  "tags": [
+    "brass",
+    "synth",
+    "eighty",
+    "chorus"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "OB-Xf"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Lush Chorus I+II",
+      "params": {
+        "rateHz": 0.6,
+        "depth": 40,
+        "mix": 30
+      }
+    },
+    {
+      "xmlType": "airwindows_purestdrive"
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -1,
+        "Mid freq 1": 800,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2500,
+        "Mid gain 2": 2,
+        "High-pass freq": 8000,
+        "High-pass gain": 1
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -16
+    },
+    {
+      "busRole": "plate",
+      "levelDb": -20
+    }
+  ]
+}

@@ -112,7 +112,11 @@ void NormaLookAndFeel::applyPaletteToColourIds()
     setColour(juce::ComboBox::textColourId, colour(themeColors.text_primary));
     setColour(juce::ComboBox::outlineColourId, colour(themeColors.line_edge));
     setColour(juce::ComboBox::arrowColourId, colour(themeColors.text_secondary));
-    setColour(juce::PopupMenu::backgroundColourId, colour(themeColors.surface_overlay));
+    // Transparent background id: JUCE 9 decides native popup opacity from this colour
+    // (juce_PopupMenu.cpp setOpaque(lf.findColour(backgroundColourId).isOpaque())). A
+    // transparent id keeps the popup window composited, so the rounded corners in
+    // drawPopupMenuBackground show the desktop instead of white triangles.
+    setColour(juce::PopupMenu::backgroundColourId, juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f));
     setColour(juce::PopupMenu::textColourId, colour(themeColors.text_primary));
     setColour(juce::PopupMenu::headerTextColourId, colour(themeColors.text_tertiary));
     setColour(juce::PopupMenu::highlightedBackgroundColourId, colour(themeColors.accent_fill));
@@ -599,16 +603,13 @@ void NormaLookAndFeel::drawComboBox(juce::Graphics& g,
     g.setColour(colour(isButtonDown ? themeColors.surface_sunken : themeColors.surface_raised));
     g.fillRoundedRectangle(bounds, norma::core::radius::sm);
 
-    if (!isButtonDown) {
-        g.setColour(colour(themeColors.state_hover));
-        g.fillRoundedRectangle(bounds, norma::core::radius::sm);
-    }
+    const bool hovered = box.isEnabled() && box.isMouseOverOrDragging();
 
     if (isButtonDown) {
         g.setColour(colour(themeColors.state_selected));
         g.fillRoundedRectangle(bounds, norma::core::radius::sm);
-    } else if (box.isMouseOver()) {
-        g.setColour(colour(themeColors.state_selected));
+    } else if (hovered) {
+        g.setColour(colour(themeColors.state_hover));
         g.fillRoundedRectangle(bounds, norma::core::radius::sm);
     }
 
@@ -704,6 +705,9 @@ int NormaLookAndFeel::getDefaultMenuBarHeight()
 void NormaLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int height)
 {
     const auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat();
+    // Clear first: the popup peer is composited (backgroundColourId is transparent), so
+    // anything not painted here would keep stale pixels in the rounded corners.
+    g.fillAll(juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, 0.0f));
     g.setColour(colour(themeColors.surface_overlay));
     g.fillRoundedRectangle(bounds, norma::core::radius::md);
 

@@ -1,0 +1,73 @@
+{
+  "id": "syn.arp_glass_pluck",
+  "name": "Arp Glass Pluck",
+  "category": "Synthesizer",
+  "subcategory": "Arpeggiated",
+  "trackType": "instrument",
+  "tags": [
+    "arp",
+    "pluck",
+    "glass",
+    "bright"
+  ],
+  "midiFx": [
+    {
+      "xmlType": "kantusArpeggiator",
+      "params": {
+        "mode": 2,
+        "rate": 5,
+        "octaveRange": 2,
+        "gatePct": 45,
+        "swingPct": 58
+      }
+    }
+  ],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 200,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": 0.5,
+        "High-pass freq": 5000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "kantusTapeDelay",
+      "preset": "Dotted-Eighth Guitar Edge",
+      "params": {
+        "mix": 20,
+        "feedback": 30,
+        "ducking": 40
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Small Bright Room",
+      "params": {
+        "wetPct": 15,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "delay",
+      "levelDb": -18
+    }
+  ]
+}

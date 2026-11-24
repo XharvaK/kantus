@@ -1,0 +1,62 @@
+{
+  "id": "ap.studio_grand",
+  "name": "Studio Grand",
+  "category": "Acoustic Pianos",
+  "subcategory": "Studio",
+  "trackType": "instrument",
+  "tags": [
+    "piano",
+    "grand",
+    "studio",
+    "clean"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "acoustic_keys"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 65,
+        "Low-pass gain": -1,
+        "Mid freq 1": 320,
+        "Mid gain 1": -1.5,
+        "Mid freq 2": 3200,
+        "Mid gain 2": 1,
+        "High-pass freq": 11000,
+        "High-pass gain": 0.8
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -20,
+        "ratio": 0.5
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Studio Booth",
+      "params": {
+        "wetPct": 9,
+        "dryPct": 100,
+        "preDelayMs": 12
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -18
+    }
+  ]
+}

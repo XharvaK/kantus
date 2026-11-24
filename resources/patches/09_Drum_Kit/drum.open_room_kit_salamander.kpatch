@@ -1,0 +1,64 @@
+{
+  "id": "drum.open_room_kit_salamander",
+  "name": "Open Room Kit (Salamander)",
+  "category": "Drum Kit",
+  "subcategory": "Room",
+  "trackType": "instrument",
+  "tags": [
+    "drums",
+    "kit",
+    "room",
+    "open",
+    "salamander"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_drums"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 80,
+        "Low-pass gain": 1,
+        "Mid freq 1": 500,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": 1,
+        "High-pass freq": 10000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -18,
+        "ratio": 0.5,
+        "attack": 20
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Big Empty Warehouse",
+      "params": {
+        "wetPct": 30,
+        "dryPct": 90,
+        "preDelayMs": 20
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -16
+    }
+  ]
+}

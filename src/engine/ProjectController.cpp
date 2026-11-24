@@ -2543,6 +2543,7 @@ bool ProjectController::copyClips(const juce::Array<te::Clip*>& clips)
     const auto allTracks = te::getAudioTracks(*edit);
     struct SourceItem {
         te::Clip* clip = nullptr;
+        te::AudioTrack* track = nullptr;
         double startBeat = 0.0;
         int trackIndex = 0;
     };
@@ -2563,11 +2564,23 @@ bool ProjectController::copyClips(const juce::Array<te::Clip*>& clips)
 
         earliestBeat = std::min(earliestBeat, startBeat);
         minTrackIndex = std::min(minTrackIndex, safeTrackIdx);
-        valid.push_back({ clip, startBeat, safeTrackIdx });
+        valid.push_back({ clip, ownerTrack, startBeat, safeTrackIdx });
     }
 
     if (valid.empty())
         return false;
+
+    // A single clip keeps its exact start. A multi-clip section anchors on the bar that holds
+    // its earliest clip, so a snare pickup on beat 4.5 stays on 4.5 when the chorus is pasted
+    // at bar 33 instead of sliding to the bar line.
+    double anchorBeat = earliestBeat;
+
+    if (valid.size() > 1) {
+        const auto earliestTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(earliestBeat));
+        const auto barsBeats = edit->tempoSequence.toBarsAndBeats(earliestTime);
+        anchorBeat = edit->tempoSequence.toBeats(te::tempo::BarsAndBeats { .bars = barsBeats.bars }).inBeats();
+        anchorBeat = std::min(anchorBeat, earliestBeat);
+    }
 
     clipClipboard.clear();
     clipClipboard.reserve(valid.size());
@@ -2575,8 +2588,10 @@ bool ProjectController::copyClips(const juce::Array<te::Clip*>& clips)
     for (const auto& item : valid) {
         CopiedClipEntry entry;
         entry.state = item.clip->state.createCopy();
-        entry.relativeStartBeats = std::max(0.0, item.startBeat - earliestBeat);
+        entry.relativeStartBeats = item.startBeat - anchorBeat;
         entry.relativeTrackOffset = std::max(0, item.trackIndex - minTrackIndex);
+        entry.sourceTrackId = item.track != nullptr ? item.track->itemID : te::EditItemID {};
+        entry.sourceTrackOrderIndex = item.trackIndex;
         entry.isMidi = item.clip->isMidi();
         clipClipboard.push_back(std::move(entry));
     }
@@ -2616,7 +2631,6 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
 
     const double baseBeat = std::max(0.0, playheadBeat);
     const auto allTracks = te::getAudioTracks(*edit);
-    const int baseTrackIdx = allTracks.indexOf(&targetTrack);
 
     auto isCompatible = [](const te::AudioTrack& track, bool clipIsMidi) {
         if (isAuxBusTrack(track))
@@ -2624,22 +2638,60 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
         return isMidiTrack(track) == clipIsMidi;
     };
 
-    undo::beginTransaction(*edit, "Paste Clips");
+    auto findTrackById = [&allTracks](te::EditItemID id) -> te::AudioTrack* {
+        for (auto* track : allTracks)
+            if (track != nullptr && track->itemID == id)
+                return track;
+        return nullptr;
+    };
+
+    // Two or more source tracks means the clipboard holds a section, not a single-track block.
+    std::vector<te::EditItemID> distinctSourceIds;
+    for (const auto& entry : clipClipboard) {
+        if (std::find(distinctSourceIds.begin(), distinctSourceIds.end(), entry.sourceTrackId)
+            == distinctSourceIds.end())
+            distinctSourceIds.push_back(entry.sourceTrackId);
+    }
+
+    const bool isMultiTrackSection = distinctSourceIds.size() >= 2;
+
+    undo::beginTransaction(*edit, isMultiTrackSection ? "Paste Section" : "Paste Clips");
 
     for (const auto& entry : clipClipboard) {
-        te::AudioTrack* destTrack = &targetTrack;
-        if (entry.relativeTrackOffset > 0 && baseTrackIdx >= 0) {
-            const int candidateIdx = baseTrackIdx + entry.relativeTrackOffset;
-            if (candidateIdx >= 0 && candidateIdx < allTracks.size())
-                destTrack = allTracks.getUnchecked(candidateIdx);
-        }
+        te::AudioTrack* destTrack = nullptr;
 
-        if (destTrack == nullptr || !isCompatible(*destTrack, entry.isMidi)) {
+        if (isMultiTrackSection) {
+            // A section always returns to the tracks it came from, whatever the selection is.
+            destTrack = findTrackById(entry.sourceTrackId);
+
+            if (destTrack == nullptr && entry.sourceTrackOrderIndex >= 0
+                && entry.sourceTrackOrderIndex < allTracks.size())
+                destTrack = allTracks.getUnchecked(entry.sourceTrackOrderIndex);
+
+            if (destTrack == nullptr) {
+                // The source track was deleted; land on the first compatible track instead of
+                // losing the clip.
+                for (auto* candidate : allTracks) {
+                    if (candidate != nullptr && isCompatible(*candidate, entry.isMidi)) {
+                        destTrack = candidate;
+                        break;
+                    }
+                }
+            }
+        } else {
+            // A single-track copy prefers the selected track but never drops MIDI clips just
+            // because an audio track happens to be highlighted.
             if (isCompatible(targetTrack, entry.isMidi))
                 destTrack = &targetTrack;
             else
-                continue;
+                destTrack = findTrackById(entry.sourceTrackId);
+
+            if (destTrack != nullptr && !isCompatible(*destTrack, entry.isMidi))
+                destTrack = nullptr;
         }
+
+        if (destTrack == nullptr)
+            continue;
 
         const double pasteBeat = std::max(0.0, baseBeat + entry.relativeStartBeats);
         const auto pasteTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(pasteBeat));

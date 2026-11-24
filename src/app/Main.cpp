@@ -19,6 +19,10 @@
 #include "tests/CycleTakeSelfTests.h"
 #include "tests/RecordArrangeSelfTests.h"
 #include "tests/RegionSelfTests.h"
+#include "tests/StudioPolishSelfTests.h"
+#include "tests/StudioDspSelfTests.h"
+#include "tests/Phase2UiSelfTests.h"
+#include "tests/ComposerSelfTests.h"
 #include "tests/Pass1DefectSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
@@ -1007,6 +1011,18 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 11b. Region parameters behind the Region inspector
     kantus::tests::runRegionSelfTests(session, check);
+
+    // 11b-2. Phase 1 studio polish: editor layout, region mute, section arranging
+    kantus::tests::runStudioPolishSelfTests(session, check);
+
+    // 11b-3. Phase 3 studio DSP: reverb, tape delay, modulation and MIDI FX
+    kantus::tests::runStudioDspSelfTests(session, check);
+
+    // 11b-4. Phase 2 UI components: New Tracks sheet, Musical Typing, audio region editor
+    kantus::tests::runPhase2UiSelfTests(session, check);
+
+    // 11b-5. Phase 5 composer and bridge
+    kantus::tests::runComposerSelfTests(session, check);
 
     // 11c. Parity Pass 2 defect regression suite
     kantus::tests::runPass1DefectSelfTests(session, check);

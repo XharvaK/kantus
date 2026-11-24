@@ -1,0 +1,58 @@
+{
+  "id": "edrum.electro_crunch_kit",
+  "name": "Electro Crunch Kit",
+  "category": "Electronic Drum Kit",
+  "subcategory": "Electro",
+  "trackType": "instrument",
+  "tags": [
+    "drums",
+    "electro",
+    "crunch",
+    "distorted",
+    "big-beat"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_drums"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "airwindows_purestdrive"
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": 1,
+        "Mid freq 1": 800,
+        "Mid gain 1": -2,
+        "Mid freq 2": 4000,
+        "Mid gain 2": 3,
+        "High-pass freq": 10000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Drum Punch",
+      "params": {
+        "thresholdDb": -14,
+        "ratio": 0.2,
+        "attack": 5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "delay",
+      "levelDb": -20
+    }
+  ]
+}

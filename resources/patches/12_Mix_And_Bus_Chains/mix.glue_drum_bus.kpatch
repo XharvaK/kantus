@@ -1,0 +1,44 @@
+{
+  "id": "mix.glue_drum_bus",
+  "name": "Glue Drum Bus",
+  "category": "Mix and Bus Chains",
+  "subcategory": "Drum Bus",
+  "trackType": "bus",
+  "tags": [
+    "mix",
+    "bus",
+    "drums",
+    "glue",
+    "compression"
+  ],
+  "midiFx": [],
+  "audioFx": [
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -14,
+        "ratio": 0.5,
+        "attack": 30,
+        "release": 150
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 60,
+        "Low-pass gain": 1,
+        "Mid freq 1": 400,
+        "Mid gain 1": -1.5,
+        "Mid freq 2": 3500,
+        "Mid gain 2": 1,
+        "High-pass freq": 10000,
+        "High-pass gain": 0.5
+      }
+    },
+    {
+      "xmlType": "airwindows_purestconsolebuss"
+    }
+  ],
+  "sends": []
+}

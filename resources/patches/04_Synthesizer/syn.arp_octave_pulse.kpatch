@@ -1,0 +1,65 @@
+{
+  "id": "syn.arp_octave_pulse",
+  "name": "Arp Octave Pulse",
+  "category": "Synthesizer",
+  "subcategory": "Arpeggiated",
+  "trackType": "instrument",
+  "tags": [
+    "arp",
+    "octave",
+    "pulse",
+    "rhythmic"
+  ],
+  "midiFx": [
+    {
+      "xmlType": "kantusArpeggiator",
+      "params": {
+        "mode": 0,
+        "rate": 3,
+        "octaveRange": 3,
+        "gatePct": 60,
+        "swingPct": 50
+      }
+    }
+  ],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Classic Juno Chorus I",
+      "params": {
+        "rateHz": 0.7,
+        "depth": 25,
+        "mix": 20
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 150,
+        "Low-pass gain": -1,
+        "Mid freq 1": 700,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2500,
+        "Mid gain 2": 1,
+        "High-pass freq": 9000,
+        "High-pass gain": 0.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "delay",
+      "levelDb": -20
+    }
+  ]
+}

@@ -1,0 +1,952 @@
+#include "engine/PatchLibrary.h"
+
+#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/TrimProcessor.h"
+#include "engine/BuiltInPluginPresets.h"
+#include "engine/UndoScope.h"
+
+#include <algorithm>
+#include <array>
+#include <utility>
+
+namespace kantus {
+namespace {
+
+//==============================================================================
+// Starter preset mapping. Kept beside parsePatch so a bad synthPreset is rejected when the
+// file is read, not when a track is loaded.
+
+struct StarterPresetEntry {
+    const char* id;
+    const char* name;
+    int index;
+};
+
+constexpr std::array<StarterPresetEntry, 5> starterPresetTable { {
+    { "warm_tines_ep", "Warm Electric Piano", 0 },
+    { "acoustic_keys", "Acoustic Keys", 1 },
+    { "analog_pad", "Analog Synth Pad", 2 },
+    { "studio_drums", "Studio Drum Kit", 3 },
+    { "studio_bass", "Studio Electric Bass", 4 },
+} };
+
+int starterPresetIndex (const juce::String& presetId)
+{
+    for (const auto& entry : starterPresetTable)
+        if (presetId.equalsIgnoreCase (entry.id))
+            return entry.index;
+
+    return -1;
+}
+
+bool isValidTrackType (const juce::String& trackType)
+{
+    return trackType == "instrument"
+        || trackType == "audio"
+        || trackType == "bus"
+        || trackType == "master"
+        || trackType == "drummer";
+}
+
+/** prefix.slug in lower case, lower case letters, digits and underscores only. */
+bool isValidPatchId (const juce::String& id)
+{
+    const int dot = id.indexOfChar ('.');
+
+    if (dot <= 0 || dot != id.lastIndexOfChar ('.') || dot == id.length() - 1)
+        return false;
+
+    for (int i = 0; i < id.length(); ++i)
+    {
+        const auto c = id[i];
+
+        if (c == '.' || c == '_' || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+            continue;
+
+        return false;
+    }
+
+    return true;
+}
+
+/** "01_Acoustic_Pianos" becomes "Acoustic Pianos", for patches that omit their category. */
+juce::String categoryFromFolderName (const juce::String& folderName)
+{
+    auto name = folderName;
+    const int underscore = name.indexOfChar ('_');
+
+    if (underscore > 0)
+    {
+        bool prefixIsNumeric = true;
+
+        for (int i = 0; i < underscore; ++i)
+            if (! juce::CharacterFunctions::isDigit (name[i]))
+                prefixIsNumeric = false;
+
+        if (prefixIsNumeric)
+            name = name.substring (underscore + 1);
+    }
+
+    return name.replaceCharacter ('_', ' ').trim();
+}
+
+juce::String readPatchText (const juce::File& file)
+{
+    auto text = file.loadFileAsString();
+
+    if (text.startsWithChar (static_cast<juce::juce_wchar> (0xfeff)))
+        text = text.substring (1);
+
+    return text;
+}
+
+//==============================================================================
+// JSON helpers
+
+bool parseFxList (const juce::var& value,
+                  const juce::String& fieldName,
+                  std::vector<PatchFx>& out,
+                  juce::String* error)
+{
+    auto fail = [error] (const juce::String& message)
+    {
+        if (error != nullptr)
+            *error = message;
+
+        return false;
+    };
+
+    if (value.isVoid() || value.isUndefined())
+        return true;
+
+    const auto* array = value.getArray();
+
+    if (array == nullptr)
+        return fail (fieldName + " must be an array.");
+
+    int index = 0;
+
+    for (const auto& element : *array)
+    {
+        const auto itemName = fieldName + "[" + juce::String (index++) + "]";
+        auto* object = element.getDynamicObject();
+
+        if (object == nullptr)
+            return fail (itemName + " must be an object.");
+
+        PatchFx fx;
+        fx.xmlType = object->getProperty ("xmlType").toString().trim();
+        fx.preset = object->getProperty ("preset").toString().trim();
+
+        if (fx.xmlType.isEmpty())
+            return fail (itemName + " has no xmlType.");
+
+        const auto params = object->getProperty ("params");
+
+        if (! params.isVoid() && ! params.isUndefined())
+        {
+            auto* paramsObject = params.getDynamicObject();
+
+            if (paramsObject == nullptr)
+                return fail (itemName + ".params must be an object.");
+
+            const auto properties = paramsObject->getProperties();
+
+            for (const auto& property : properties)
+            {
+                if (! property.value.isDouble()
+                    && ! property.value.isInt()
+                    && ! property.value.isInt64()
+                    && ! property.value.isBool())
+                    return fail (itemName + ".params." + property.name.toString() + " must be a number.");
+
+                fx.params.emplace_back (property.name.toString(), static_cast<double> (property.value));
+            }
+        }
+
+        out.push_back (std::move (fx));
+    }
+
+    return true;
+}
+
+bool parseSendList (const juce::var& value, std::vector<PatchSend>& out, juce::String* error)
+{
+    auto fail = [error] (const juce::String& message)
+    {
+        if (error != nullptr)
+            *error = message;
+
+        return false;
+    };
+
+    if (value.isVoid() || value.isUndefined())
+        return true;
+
+    const auto* array = value.getArray();
+
+    if (array == nullptr)
+        return fail ("sends must be an array.");
+
+    int index = 0;
+
+    for (const auto& element : *array)
+    {
+        const auto itemName = "sends[" + juce::String (index++) + "]";
+        auto* object = element.getDynamicObject();
+
+        if (object == nullptr)
+            return fail (itemName + " must be an object.");
+
+        PatchSend send;
+        send.busRole = object->getProperty ("busRole").toString().trim().toLowerCase();
+
+        if (send.busRole != "room" && send.busRole != "plate" && send.busRole != "delay")
+            return fail (itemName + ".busRole must be room, plate or delay.");
+
+        if (object->hasProperty ("levelDb"))
+            send.levelDb = static_cast<double> (object->getProperty ("levelDb"));
+
+        out.push_back (send);
+    }
+
+    return true;
+}
+
+bool parseInstrument (const juce::var& value, PatchInfo& out, juce::String* error)
+{
+    auto fail = [error] (const juce::String& message)
+    {
+        if (error != nullptr)
+            *error = message;
+
+        return false;
+    };
+
+    if (value.isVoid() || value.isUndefined())
+        return true;
+
+    auto* instrument = value.getDynamicObject();
+
+    if (instrument == nullptr)
+        return fail ("instrument must be an object.");
+
+    if (auto* preferred = instrument->getProperty ("preferred").getDynamicObject())
+    {
+        out.preferredKind = preferred->getProperty ("kind").toString().trim().toLowerCase();
+        out.preferredRelPath = preferred->getProperty ("relPath").toString().trim();
+    }
+
+    auto* fallback = instrument->getProperty ("fallback").getDynamicObject();
+
+    if (fallback == nullptr)
+        return fail ("instrument.fallback is required so the patch always sounds.");
+
+    out.fallbackKind = fallback->getProperty ("kind").toString().trim();
+    out.fallbackSynthPreset = fallback->getProperty ("synthPreset").toString().trim();
+
+    if (out.fallbackSynthPreset.isEmpty())
+        return fail ("instrument.fallback has no synthPreset.");
+
+    if (starterPresetIndex (out.fallbackSynthPreset) < 0)
+        return fail ("Unknown fallback synthPreset '" + out.fallbackSynthPreset
+                     + "'. Use warm_tines_ep, acoustic_keys, analog_pad, studio_drums or studio_bass.");
+
+    return true;
+}
+
+//==============================================================================
+// Plugin lookup, kept tolerant so a patch that names an engine this build does not carry
+// still loads with the rest of its chain.
+
+juce::String normaliseXmlType (const juce::String& xmlType)
+{
+    // Tracktion calls its four band EQ "4bandEq"; patches may use the friendlier spelling.
+    if (xmlType.equalsIgnoreCase ("channelEq"))
+        return "4bandEq";
+
+    return xmlType;
+}
+
+/** True when the type is registered in this build. Probes with the plugin manager, which
+    returns null for an unknown type instead of tripping the plugin cache's debug check. */
+bool pluginTypeIsAvailable (te::Edit& edit, const juce::String& xmlType)
+{
+    return edit.engine.getPluginManager().createNewPlugin (edit, xmlType, {}) != nullptr;
+}
+
+te::Plugin::Ptr createPluginInCache (te::Edit& edit, const juce::String& xmlType)
+{
+    return edit.getPluginCache().createNewPlugin (xmlType, {});
+}
+
+te::AutomatableParameter* findParameter (te::Plugin& plugin, const juce::String& paramID)
+{
+    for (auto* parameter : plugin.getAutomatableParameters())
+        if (parameter != nullptr && parameter->paramID == paramID)
+            return parameter;
+
+    return nullptr;
+}
+
+void setParameterValue (te::AutomatableParameter& parameter, double value)
+{
+    const auto range = parameter.valueRange.getRange();
+    const auto clamped = juce::jlimit (range.getStart(), range.getEnd(), static_cast<float> (value));
+    parameter.setParameter (clamped, juce::sendNotificationSync);
+}
+
+/** Applies a BuiltInPluginPresets entry by name, then the patch's parameter overrides. */
+void applyFxSettings (te::Plugin& plugin,
+                      const juce::String& xmlType,
+                      const PatchFx& settings)
+{
+    if (settings.preset.isNotEmpty())
+    {
+        for (const auto& preset : BuiltInPluginPresets::getPresets (xmlType))
+        {
+            if (settings.preset != preset.name)
+                continue;
+
+            for (const auto& value : preset.values)
+                if (auto* parameter = findParameter (plugin, value.paramID))
+                    setParameterValue (*parameter, static_cast<double> (value.value));
+
+            break;
+        }
+    }
+
+    for (const auto& overrideValue : settings.params)
+    {
+        if (auto* parameter = findParameter (plugin, overrideValue.first))
+        {
+            setParameterValue (*parameter, overrideValue.second);
+            continue;
+        }
+
+        // "thresholdDb": -18.0 applies -18 dB to the "threshold" parameter, which the engine
+        // stores as a linear gain.
+        if (overrideValue.first.endsWithIgnoreCase ("Db"))
+            if (auto* parameter = findParameter (plugin, overrideValue.first.dropLastCharacters (2)))
+                setParameterValue (*parameter, juce::Decibels::decibelsToGain (overrideValue.second));
+    }
+}
+
+//==============================================================================
+// Track helpers
+
+bool shouldKeepPlugin (const te::Plugin& plugin)
+{
+    // Volume, meter, pre-fader Trim and an aux bus return are track plumbing, not patch
+    // content: clearing the return would leave an Aux Bus track silent.
+    return dynamic_cast<const te::VolumeAndPanPlugin*> (&plugin) != nullptr
+        || dynamic_cast<const te::LevelMeterPlugin*> (&plugin) != nullptr
+        || dynamic_cast<const TrimPlugin*> (&plugin) != nullptr
+        || dynamic_cast<const te::AuxReturnPlugin*> (&plugin) != nullptr;
+}
+
+int busIndexForRole (const juce::String& busRole)
+{
+    if (busRole == "room")
+        return 0;
+
+    if (busRole == "plate")
+        return 1;
+
+    if (busRole == "delay")
+        return 2;
+
+    return -1;
+}
+
+bool trackNameMatchesRole (const juce::String& trackName, const juce::String& busRole)
+{
+    if (busRole == "room")
+        return trackName.containsIgnoreCase ("room") || trackName.containsIgnoreCase ("hall");
+
+    if (busRole == "plate")
+        return trackName.containsIgnoreCase ("plate");
+
+    if (busRole == "delay")
+        return trackName.containsIgnoreCase ("delay") || trackName.containsIgnoreCase ("echo");
+
+    return false;
+}
+
+/** The aux bus a role points at: Bus 1..3 first, then an Aux Bus track named for the role.
+    Returns -1 when the session has no such bus. */
+int findAuxBusForRole (te::Edit& edit, const juce::String& busRole)
+{
+    const int preferredBus = busIndexForRole (busRole);
+
+    if (preferredBus < 0)
+        return -1;
+
+    int nameMatch = -1;
+
+    for (auto* track : te::getAudioTracks (edit))
+    {
+        if (track == nullptr)
+            continue;
+
+        auto* auxReturn = track->pluginList.findFirstPluginOfType<te::AuxReturnPlugin>();
+
+        if (auxReturn == nullptr)
+            continue;
+
+        const int bus = auxReturn->busNumber.get();
+
+        if (bus == preferredBus)
+            return bus;
+
+        if (nameMatch < 0 && trackNameMatchesRole (track->getName(), busRole))
+            nameMatch = bus;
+    }
+
+    return nameMatch;
+}
+
+/** Documents/Kantus/Content, matching SessionPlayerPatch::contentRoot(). */
+juce::File contentRoot()
+{
+    const auto documents = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                               .getChildFile ("Kantus")
+                               .getChildFile ("Content");
+
+    if (documents.isDirectory())
+        return documents;
+
+    return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+        .getChildFile ("Documents")
+        .getChildFile ("Kantus")
+        .getChildFile ("Content");
+}
+
+/** Loads the optional SFZ engine of a patch, if the sample pack is installed. The starter
+    preset stays audible until the bank is decoded on its worker thread. */
+void tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patch)
+{
+    if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
+        return;
+
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*> (&plugin);
+
+    if (starter == nullptr)
+        return;
+
+    const auto file = juce::File::isAbsolutePath (patch.preferredRelPath)
+                          ? juce::File (patch.preferredRelPath)
+                          : contentRoot().getChildFile (patch.preferredRelPath);
+
+    if (! file.existsAsFile())
+        return;
+
+    starter->loadSfzFileAsync (file);
+}
+
+} // namespace
+
+//==============================================================================
+// Root discovery
+
+juce::File PatchLibrary::locatePatchesRoot()
+{
+    constexpr int maxUpwardSteps = 8;
+
+    auto isUsable = [] (const juce::File& folder)
+    {
+        return folder.isDirectory();
+    };
+
+    juce::Array<juce::File> candidates;
+
+    auto addCandidate = [&candidates] (const juce::File& folder)
+    {
+        if (folder == juce::File())
+            return;
+
+        if (! candidates.contains (folder))
+            candidates.add (folder);
+    };
+
+    const auto environmentRoot = juce::SystemStats::getEnvironmentVariable ("KANTUS_RESOURCES", {}).trim();
+
+    if (environmentRoot.isNotEmpty())
+    {
+        const juce::File resourcesFolder (environmentRoot);
+
+        addCandidate (resourcesFolder.getChildFile ("patches"));
+        addCandidate (resourcesFolder.getChildFile ("resources").getChildFile ("patches"));
+        addCandidate (resourcesFolder);
+    }
+
+    const auto executableFolder = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                                      .getParentDirectory();
+
+    addCandidate (executableFolder.getChildFile ("resources").getChildFile ("patches"));
+    addCandidate (executableFolder.getChildFile ("patches"));
+
+    auto folder = executableFolder;
+
+    for (int step = 0; step < maxUpwardSteps; ++step)
+    {
+        auto parent = folder.getParentDirectory();
+
+        if (parent == folder)
+            break;
+
+        addCandidate (parent.getChildFile ("resources").getChildFile ("patches"));
+        folder = parent;
+    }
+
+    // Last resort for a build tree or a renamed executable: the working directory.
+    addCandidate (juce::File::getCurrentWorkingDirectory()
+                      .getChildFile ("resources")
+                      .getChildFile ("patches"));
+
+    for (const auto& candidate : candidates)
+        if (isUsable (candidate))
+            return candidate;
+
+    return executableFolder.getChildFile ("resources").getChildFile ("patches");
+}
+
+juce::File PatchLibrary::resourcesRoot()
+{
+    const auto patchesRoot = locatePatchesRoot();
+
+    if (patchesRoot.getFileName().equalsIgnoreCase ("patches"))
+        return patchesRoot.getParentDirectory();
+
+    return patchesRoot;
+}
+
+//==============================================================================
+// Parsing
+
+bool PatchLibrary::parsePatch (const juce::String& jsonText,
+                               const juce::File& source,
+                               PatchInfo& out,
+                               juce::String* error)
+{
+    auto fail = [error] (const juce::String& message)
+    {
+        if (error != nullptr)
+            *error = message;
+
+        return false;
+    };
+
+    auto text = jsonText;
+
+    if (text.startsWithChar (static_cast<juce::juce_wchar> (0xfeff)))
+        text = text.substring (1);
+
+    text = text.trim();
+
+    if (text.isEmpty())
+        return fail ("The patch file is empty.");
+
+    const auto parsed = juce::JSON::parse (text);
+    auto* object = parsed.getDynamicObject();
+
+    if (object == nullptr)
+        return fail ("The patch is not a JSON object.");
+
+    PatchInfo info;
+    info.sourceFile = source;
+    info.id = object->getProperty ("id").toString().trim();
+    info.name = object->getProperty ("name").toString().trim();
+    info.category = object->getProperty ("category").toString().trim();
+    info.subcategory = object->getProperty ("subcategory").toString().trim();
+    info.trackType = object->getProperty ("trackType").toString().trim().toLowerCase();
+
+    if (info.id.isEmpty())
+        return fail ("The patch has no id.");
+
+    if (! isValidPatchId (info.id))
+        return fail ("The patch id '" + info.id + "' must look like prefix.slug in lower case.");
+
+    if (info.name.isEmpty())
+        info.name = info.id;
+
+    if (info.category.isEmpty())
+        info.category = categoryFromFolderName (source.getParentDirectory().getFileName());
+
+    if (info.trackType.isEmpty())
+        info.trackType = "instrument";
+
+    if (! isValidTrackType (info.trackType))
+        return fail ("Unknown trackType '" + info.trackType + "'.");
+
+    if (const auto* tags = object->getProperty ("tags").getArray())
+        for (const auto& tag : *tags)
+        {
+            const auto text2 = tag.toString().trim();
+
+            if (text2.isNotEmpty())
+                info.tags.add (text2);
+        }
+
+    if (! parseInstrument (object->getProperty ("instrument"), info, error))
+        return false;
+
+    if (! parseFxList (object->getProperty ("midiFx"), "midiFx", info.midiFx, error))
+        return false;
+
+    if (! parseFxList (object->getProperty ("audioFx"), "audioFx", info.audioFx, error))
+        return false;
+
+    if (! parseSendList (object->getProperty ("sends"), info.sends, error))
+        return false;
+
+    out = std::move (info);
+    return true;
+}
+
+//==============================================================================
+// Cache
+
+void PatchLibrary::reload()
+{
+    std::vector<PatchInfo> loaded;
+    juce::StringArray seenIds;
+    const auto root = locatePatchesRoot();
+    juce::Array<juce::File> files;
+
+    if (root.isDirectory())
+        root.findChildFiles (files, juce::File::findFiles, true, "*.kpatch");
+
+    // Display order follows the numbered folder, then the file name.
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+    {
+        const auto folderA = a.getParentDirectory().getFileName().toLowerCase();
+        const auto folderB = b.getParentDirectory().getFileName().toLowerCase();
+
+        if (folderA != folderB)
+            return folderA < folderB;
+
+        return a.getFileName().toLowerCase() < b.getFileName().toLowerCase();
+    });
+
+    for (const auto& file : files)
+    {
+        PatchInfo info;
+        juce::String error;
+
+        if (! parsePatch (readPatchText (file), file, info, &error))
+        {
+            juce::Logger::writeToLog ("Kantus patch rejected (" + file.getFullPathName() + "): " + error);
+            continue;
+        }
+
+        if (seenIds.contains (info.id))
+        {
+            juce::Logger::writeToLog ("Kantus patch rejected (" + file.getFullPathName()
+                                      + "): duplicate id " + info.id);
+            continue;
+        }
+
+        seenIds.add (info.id);
+        loaded.push_back (std::move (info));
+    }
+
+    const juce::ScopedLock lock (cacheLock);
+    patches = std::move (loaded);
+    hasLoaded = true;
+}
+
+void PatchLibrary::ensureLoaded() const
+{
+    {
+        const juce::ScopedLock lock (cacheLock);
+
+        if (hasLoaded)
+            return;
+    }
+
+    const_cast<PatchLibrary*> (this)->reload();
+}
+
+const std::vector<PatchInfo>& PatchLibrary::allPatches()
+{
+    ensureLoaded();
+    return patches;
+}
+
+std::vector<const PatchInfo*> PatchLibrary::listPatches (const juce::String& category,
+                                                         const juce::String& query,
+                                                         const juce::String& trackType) const
+{
+    ensureLoaded();
+
+    std::vector<const PatchInfo*> results;
+    juce::StringArray words;
+    words.addTokens (query.trim().toLowerCase(), " ", "");
+    words.removeEmptyStrings();
+
+    for (const auto& patch : patches)
+    {
+        if (category.isNotEmpty() && ! patch.category.equalsIgnoreCase (category.trim()))
+            continue;
+
+        if (trackType.isNotEmpty() && ! patch.trackType.equalsIgnoreCase (trackType.trim()))
+            continue;
+
+        bool matches = true;
+
+        for (const auto& word : words)
+        {
+            bool hit = patch.name.containsIgnoreCase (word)
+                    || patch.id.containsIgnoreCase (word)
+                    || patch.category.containsIgnoreCase (word)
+                    || patch.subcategory.containsIgnoreCase (word)
+                    || patch.tags.contains (word, true);
+
+            if (! hit)
+                for (const auto& tag : patch.tags)
+                    if (tag.containsIgnoreCase (word))
+                    {
+                        hit = true;
+                        break;
+                    }
+
+            if (! hit)
+            {
+                matches = false;
+                break;
+            }
+        }
+
+        if (matches)
+            results.push_back (&patch);
+    }
+
+    return results;
+}
+
+const PatchInfo* PatchLibrary::findPatch (const juce::String& id) const
+{
+    ensureLoaded();
+
+    for (const auto& patch : patches)
+        if (patch.id.equalsIgnoreCase (id.trim()))
+            return &patch;
+
+    return nullptr;
+}
+
+std::vector<std::pair<juce::String, int>> PatchLibrary::categories() const
+{
+    ensureLoaded();
+
+    std::vector<std::pair<juce::String, int>> result;
+
+    for (const auto& patch : patches)
+    {
+        auto found = std::find_if (result.begin(), result.end(),
+                                   [&patch] (const std::pair<juce::String, int>& entry)
+                                   {
+                                       return entry.first == patch.category;
+                                   });
+
+        if (found == result.end())
+            result.emplace_back (patch.category, 1);
+        else
+            ++found->second;
+    }
+
+    return result;
+}
+
+//==============================================================================
+// Loading
+
+bool PatchLibrary::loadPatchInto (te::Edit& edit,
+                                  te::AudioTrack& track,
+                                  const PatchInfo& patch,
+                                  juce::String* error)
+{
+    auto fail = [error] (const juce::String& message)
+    {
+        if (error != nullptr)
+            *error = message;
+
+        return false;
+    };
+
+    if (! te::containsTrack (edit, track))
+        return fail ("The track is not part of this edit.");
+
+    const bool wantsInstrument = patch.fallbackSynthPreset.isNotEmpty();
+    const int presetIndex = wantsInstrument ? starterPresetIndex (patch.fallbackSynthPreset) : -1;
+
+    if (wantsInstrument && presetIndex < 0)
+        return fail ("The patch names an unknown fallback preset '"
+                     + patch.fallbackSynthPreset + "'.");
+
+    struct ResolvedFx {
+        PatchFx settings;
+        te::Plugin::Ptr plugin;
+    };
+
+    // Resolve the whole chain before the track changes, so a failure cannot leave it half built.
+    te::Plugin::Ptr instrument;
+
+    if (wantsInstrument)
+    {
+        instrument = edit.getPluginCache().createNewPlugin (StarterInstrumentPlugin::create());
+
+        if (instrument == nullptr)
+            return fail ("The starter instrument is not available in this edit.");
+    }
+
+    auto resolve = [&edit] (const std::vector<PatchFx>& source, std::vector<ResolvedFx>& out)
+    {
+        for (const auto& fx : source)
+        {
+            const auto xmlType = normaliseXmlType (fx.xmlType);
+
+            // Optional engines (sample packs, parallel DSP) may be absent in this build.
+            if (! pluginTypeIsAvailable (edit, xmlType))
+                continue;
+
+            if (auto plugin = createPluginInCache (edit, xmlType))
+            {
+                ResolvedFx resolved;
+                resolved.settings = fx;
+                resolved.settings.xmlType = xmlType;
+                resolved.plugin = std::move (plugin);
+                out.push_back (std::move (resolved));
+            }
+        }
+    };
+
+    std::vector<ResolvedFx> midiFx, audioFx;
+    resolve (patch.midiFx, midiFx);
+    resolve (patch.audioFx, audioFx);
+
+    undo::beginTransaction (edit, "Load Patch");
+
+    // The new chain goes in front of the old one and the old one is removed afterwards, so a
+    // failed insertion leaves the track as it was.
+    juce::Array<te::Plugin*> oldChain;
+
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && ! shouldKeepPlugin (*plugin))
+            oldChain.add (plugin);
+
+    juce::Array<te::Plugin*> inserted;
+    int index = 0;
+
+    auto insert = [&track, &inserted, &index] (te::Plugin::Ptr& plugin) -> te::Plugin*
+    {
+        if (plugin == nullptr)
+            return nullptr;
+
+        auto result = track.pluginList.insertPlugin (plugin->state, index);
+
+        if (result == nullptr)
+            return nullptr;
+
+        ++index;
+        inserted.add (result.get());
+        return result.get();
+    };
+
+    auto rollback = [&inserted]()
+    {
+        for (auto* plugin : inserted)
+            if (plugin != nullptr)
+                plugin->deleteFromParent();
+
+        inserted.clearQuick();
+    };
+
+    for (auto& fx : midiFx)
+        if (insert (fx.plugin) == nullptr)
+        {
+            rollback();
+            return fail ("The MIDI effect '" + fx.settings.xmlType + "' could not be inserted.");
+        }
+
+    te::Plugin* instrumentInstance = nullptr;
+
+    if (wantsInstrument)
+    {
+        instrumentInstance = insert (instrument);
+
+        if (instrumentInstance == nullptr)
+        {
+            rollback();
+            return fail ("The starter instrument could not be inserted.");
+        }
+    }
+
+    for (auto& fx : audioFx)
+        if (insert (fx.plugin) == nullptr)
+        {
+            rollback();
+            return fail ("The audio effect '" + fx.settings.xmlType + "' could not be inserted.");
+        }
+
+    for (auto* plugin : oldChain)
+        if (plugin != nullptr && track.pluginList.contains (plugin))
+            plugin->deleteFromParent();
+
+    // Settings go on after insertion so they land on the instance the list owns.
+    for (auto& fx : midiFx)
+        if (fx.plugin != nullptr && track.pluginList.contains (fx.plugin.get()))
+            applyFxSettings (*fx.plugin, fx.settings.xmlType, fx.settings);
+
+    for (auto& fx : audioFx)
+        if (fx.plugin != nullptr && track.pluginList.contains (fx.plugin.get()))
+            applyFxSettings (*fx.plugin, fx.settings.xmlType, fx.settings);
+
+    if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
+    {
+        starter->setPreset (presetIndex);
+        tryLoadPreferredInstrument (*starter, patch);
+    }
+
+    for (const auto& send : patch.sends)
+    {
+        const int bus = findAuxBusForRole (edit, send.busRole);
+
+        if (bus < 0)
+            continue;
+
+        auto* auxSend = track.getAuxSendPlugin (bus, te::AuxPosition::byBus);
+
+        if (auxSend == nullptr)
+        {
+            auto created = createPluginInCache (edit, te::AuxSendPlugin::xmlTypeName);
+            auto* createdSend = dynamic_cast<te::AuxSendPlugin*> (created.get());
+
+            if (createdSend == nullptr)
+                continue;
+
+            createdSend->busNumber = bus;
+
+            int insertAt = track.pluginList.size();
+
+            if (auto* volume = track.getVolumePlugin())
+            {
+                const int volumeIndex = track.pluginList.indexOf (volume);
+
+                if (volumeIndex >= 0)
+                    insertAt = volumeIndex + 1;
+            }
+
+            auto result = track.pluginList.insertPlugin (created->state, insertAt);
+            auxSend = dynamic_cast<te::AuxSendPlugin*> (result.get());
+        }
+
+        if (auxSend != nullptr)
+            auxSend->setGainDb (static_cast<float> (juce::jlimit (-60.0, 12.0, send.levelDb)));
+    }
+
+    return true;
+}
+
+} // namespace kantus

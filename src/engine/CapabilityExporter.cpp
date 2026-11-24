@@ -7,8 +7,10 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/LibraryCatalog.h"
+#include "engine/PatchLibrary.h"
 #include "engine/LoopbackServer.h"
 
+#include <cstdlib>
 #include <optional>
 #include <utility>
 
@@ -774,8 +776,72 @@ void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& ro
     }
 }
 
+juce::File CapabilityExporter::resourcesFolder()
+{
+    if (const char* env = std::getenv("KANTUS_RESOURCES")) {
+        const juce::File candidate(juce::String::fromUTF8(env));
+        if (candidate.isDirectory())
+            return candidate;
+    }
+
+    auto folder = juce::File::getCurrentWorkingDirectory();
+
+    for (int depth = 0; depth < 6 && folder != juce::File(); ++depth) {
+        const auto candidate = folder.getChildFile("resources");
+        if (candidate.isDirectory())
+            return candidate;
+
+        folder = folder.getParentDirectory();
+    }
+
+    folder = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+
+    for (int depth = 0; depth < 6 && folder != juce::File(); ++depth) {
+        const auto candidate = folder.getChildFile("resources");
+        if (candidate.isDirectory())
+            return candidate;
+
+        folder = folder.getParentDirectory();
+    }
+
+    return {};
+}
+
+void CapabilityExporter::seedAuthoredSheets(const juce::File& root)
+{
+    const auto resources = resourcesFolder();
+    if (resources == juce::File{} || ! root.createDirectory().wasOk())
+        return;
+
+    const auto source = resources.getChildFile("capabilities");
+    if (! source.isDirectory())
+        return;
+
+    for (const auto* folderName : { "Craft", "Playbooks", "World" }) {
+        const auto sourceFolder = source.getChildFile(folderName);
+        if (! sourceFolder.isDirectory())
+            continue;
+
+        for (const auto& entry : juce::RangedDirectoryIterator(sourceFolder, true, "*.md",
+                                                               juce::File::findFiles)) {
+            const auto file = entry.getFile();
+            const auto destination = root.getChildFile(folderName)
+                                         .getChildFile(file.getRelativePathFrom(sourceFolder));
+
+            // Authored sheets are never rewritten: a person may have edited the copy.
+            if (destination.existsAsFile())
+                continue;
+
+            destination.getParentDirectory().createDirectory();
+            destination.replaceWithText(file.loadFileAsString());
+        }
+    }
+}
+
 void CapabilityExporter::exportContent(const juce::File& root)
 {
+    seedAuthoredSheets(root);
+
     const auto folder = root.getChildFile("Content");
     if (! folder.createDirectory().wasOk())
         return;
@@ -790,6 +856,26 @@ void CapabilityExporter::exportContent(const juce::File& root)
     for (const auto& entry : catalog)
         text << "| " << cell(juce::String(entry.name)) << " | "
              << (entry.isInstrument ? "instrument" : "patch") << " |\n";
+
+    // Channel strip patches: the categories an agent browses first with library.listPatches.
+    PatchLibrary library;
+    const auto patchCategories = library.categories();
+
+    if (! patchCategories.empty()) {
+        text << "\n## Channel strip patches\n\n";
+        text << "| category | patches |\n| --- | --- |\n";
+
+        for (const auto& category : patchCategories)
+            text << "| " << cell(category.first) << " | " << category.second << " |\n";
+
+        text << "\n| patch | category | track type | engine |\n| --- | --- | --- | --- |\n";
+
+        for (const auto& patch : library.allPatches())
+            text << "| " << cell(patch.name) << " | " << cell(patch.category) << " | "
+                 << cell(patch.trackType) << " | "
+                 << cell(patch.preferredKind.isNotEmpty() ? patch.preferredKind : juce::String("native"))
+                 << " |\n";
+    }
 
     writeText(folder.getChildFile("INDEX.md"), text);
 }

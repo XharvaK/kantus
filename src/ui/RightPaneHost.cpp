@@ -37,6 +37,7 @@ juce::String paneToString(RightPaneHost::Pane pane)
         case RightPaneHost::Pane::lists: return "lists";
         case RightPaneHost::Pane::notes: return "notes";
         case RightPaneHost::Pane::files: return "files";
+        case RightPaneHost::Pane::composer: return "composer";
         case RightPaneHost::Pane::none: break;
     }
     return "none";
@@ -50,6 +51,8 @@ RightPaneHost::Pane paneFromString(const juce::String& text)
         return RightPaneHost::Pane::notes;
     if (text == "files")
         return RightPaneHost::Pane::files;
+    if (text == "composer")
+        return RightPaneHost::Pane::composer;
     return RightPaneHost::Pane::none;
 }
 
@@ -1926,12 +1929,14 @@ juce::String RightPaneHost::getRowTextForTest(int rowNumber, int columnId) const
 void RightPaneHost::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
-    g.fillAll(NormaLookAndFeel::colour(t.surface_chrome));
+    g.fillAll(NormaLookAndFeel::colour(laf.daw().pane_inspector));
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.fillRect(0, 0, panePx(norma::core::border::width), getHeight());
 
     if (!headerTitleBounds.isEmpty()) {
-        const juce::String title = (state.active == Pane::notes) ? "Notes" : "List Editors";
+        const juce::String title = state.active == Pane::notes
+                                       ? "Notes"
+                                       : (state.active == Pane::composer ? "Composer" : "List Editors");
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::heading));
         g.drawText(title, headerTitleBounds, juce::Justification::centredLeft);
@@ -1965,6 +1970,23 @@ void RightPaneHost::resized()
         listEditors->setBounds(area);
     if (notesPane != nullptr)
         notesPane->setBounds(area);
+    if (composerContent != nullptr) {
+        composerContent->setBounds(getLocalBounds());
+        composerContent->setVisible(state.active == Pane::composer);
+    }
+}
+
+void RightPaneHost::setComposerComponent(juce::Component* component)
+{
+    composerContent = component;
+
+    if (composerContent != nullptr) {
+        addChildComponent(composerContent);
+        composerContent->setVisible(state.active == Pane::composer);
+        resized();
+    }
+
+    updatePaneVisibility();
 }
 
 void RightPaneHost::updatePaneVisibility()
@@ -1973,6 +1995,8 @@ void RightPaneHost::updatePaneVisibility()
         listEditors->setVisible(state.active == Pane::lists);
     if (notesPane != nullptr)
         notesPane->setVisible(state.active == Pane::notes);
+    if (composerContent != nullptr)
+        composerContent->setVisible(state.active == Pane::composer);
 }
 
 void RightPaneHost::mouseDown(const juce::MouseEvent& event)

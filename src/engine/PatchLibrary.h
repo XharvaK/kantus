@@ -1,0 +1,144 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <mutex>
+#include <utility>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/**
+    One aux send in a channel strip patch.
+
+    busRole is "room", "plate" or "delay". The host maps them to Bus 1, Bus 2 and Bus 3,
+    which are Tracktion aux bus numbers 0, 1 and 2. A send whose bus has no Aux Bus track
+    is skipped, because the library never creates tracks.
+
+    levelDb is the send gain in dB, already gain staged for the patch.
+*/
+struct PatchSend {
+    juce::String busRole;
+    double levelDb = 0.0;
+};
+
+/**
+    One plugin in a patch chain.
+
+    xmlType is a Tracktion plugin type name. "channelEq" is accepted as an alias for the
+    stock four band EQ, whose real type name is "4bandEq".
+
+    preset names an entry that BuiltInPluginPresets holds for that xmlType, or is empty.
+    A preset name that the table does not know is skipped, so a patch still loads when an
+    optional engine is missing.
+
+    params are values in the parameter's own units, keyed by paramID, and applied after the
+    preset so they act as overrides. A key that ends in "Db" and has no exact paramID match
+    is applied to the parameter named without the suffix, converted from dB to linear gain
+    (for example "thresholdDb" -> "threshold"). Parameters that the plugin does not expose
+    are skipped.
+*/
+struct PatchFx {
+    juce::String xmlType;
+    juce::String preset;
+    std::vector<std::pair<juce::String, double>> params;
+};
+
+/**
+    One parsed .kpatch file.
+
+    trackType is "instrument", "audio", "bus", "master" or "drummer".
+    instrument is described by preferredKind/preferredRelPath (the optional engine) and
+    fallbackKind/fallbackSynthPreset (the always available starter preset). Bus, master and
+    audio patches leave those four strings empty.
+*/
+struct PatchInfo {
+    juce::String id, name, category, subcategory, trackType;
+    juce::StringArray tags;
+    juce::File sourceFile;
+    juce::String preferredKind, preferredRelPath;
+    juce::String fallbackKind, fallbackSynthPreset;
+    std::vector<PatchFx> midiFx, audioFx;
+    std::vector<PatchSend> sends;
+};
+
+/**
+    Channel strip patch library.
+
+    Patch files live in resources/patches/<category folder>/<slug>.kpatch and hold a small
+    UTF-8 JSON document:
+
+    {
+      "id": "ep.classic_suitcase_rhodes",
+      "name": "Classic Suitcase Rhodes",
+      "category": "Electric Pianos",
+      "subcategory": "Vintage Tines",
+      "trackType": "instrument",
+      "tags": ["rhodes", "ep", "warm"],
+      "midiFx": [],
+      "instrument": {
+        "preferred": { "kind": "sfz", "relPath": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz" },
+        "fallback": { "kind": "builtInPatch", "synthPreset": "warm_tines_ep" }
+      },
+      "audioFx": [
+        { "xmlType": "kantusModulation", "preset": "Suitcase Rhodes Pan Tremolo", "params": { "mix": 35.0 } }
+      ],
+      "sends": [ { "busRole": "room", "levelDb": -14.0 } ]
+    }
+
+    Fallback presets are the five StarterInstrumentPlugin presets:
+      warm_tines_ep  -> "Warm Electric Piano"  (index 0)
+      acoustic_keys  -> "Acoustic Keys"        (index 1)
+      analog_pad     -> "Analog Synth Pad"     (index 2)
+      studio_drums   -> "Studio Drum Kit"      (index 3)
+      studio_bass    -> "Studio Electric Bass" (index 4)
+
+    The instrument's preferred engine is optional. An SFZ relPath is resolved under
+    Documents/Kantus/Content and loaded when it exists; a VST3 display name is kept as a
+    browsing hint only, because creating external plugins belongs to PluginHostManager.
+    Either way the starter fallback is in place first, so a patch always sounds.
+
+    The whole class runs on the message thread. allPatches() returns a reference to the
+    cache, so do not hold it across a reload().
+*/
+class PatchLibrary final {
+public:
+    /** resources/patches: KANTUS_RESOURCES env var, then next to the executable,
+        then walking up from the executable's folder. */
+    static juce::File locatePatchesRoot();
+    static juce::File resourcesRoot();
+
+    /** Loads every *.kpatch under the root (recursive). Cached; call reload() to rescan. */
+    const std::vector<PatchInfo>& allPatches();
+    void reload();
+
+    std::vector<const PatchInfo*> listPatches (const juce::String& category,
+                                               const juce::String& query,
+                                               const juce::String& trackType) const;
+    const PatchInfo* findPatch (const juce::String& id) const;
+
+    /** Categories in display order with their patch counts. */
+    std::vector<std::pair<juce::String, int>> categories() const;
+
+    /** Applies instrument + MIDI FX + audio FX + sends to a track inside ONE undo
+        transaction. Never touches clips. Returns false and fills error on failure.
+        Clears the track's own plugin chain first (keeps VolumeAndPan, LevelMeter, Trim and
+        an aux bus return). */
+    bool loadPatchInto (te::Edit& edit, te::AudioTrack& track, const PatchInfo& patch,
+                        juce::String* error);
+
+    static bool parsePatch (const juce::String& jsonText, const juce::File& source, PatchInfo& out,
+                            juce::String* error);
+
+private:
+    void ensureLoaded() const;
+
+    mutable juce::CriticalSection cacheLock;
+    mutable std::vector<PatchInfo> patches;
+    mutable bool hasLoaded = false;
+};
+
+} // namespace kantus

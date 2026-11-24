@@ -1,0 +1,44 @@
+{
+  "id": "mix.warm_tape_mix_bus",
+  "name": "Warm Tape Mix Bus",
+  "category": "Mix and Bus Chains",
+  "subcategory": "Mix Bus",
+  "trackType": "bus",
+  "tags": [
+    "mix",
+    "bus",
+    "tape",
+    "warm",
+    "glue"
+  ],
+  "midiFx": [],
+  "audioFx": [
+    {
+      "xmlType": "airwindows_totape5"
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -16,
+        "ratio": 0.5,
+        "attack": 30,
+        "release": 150
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 80,
+        "Low-pass gain": 0.5,
+        "Mid freq 1": 300,
+        "Mid gain 1": -1,
+        "Mid freq 2": 3000,
+        "Mid gain 2": 0.5,
+        "High-pass freq": 10000,
+        "High-pass gain": 0.5
+      }
+    }
+  ],
+  "sends": []
+}

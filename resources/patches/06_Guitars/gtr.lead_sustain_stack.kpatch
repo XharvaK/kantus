@@ -1,0 +1,70 @@
+{
+  "id": "gtr.lead_sustain_stack",
+  "name": "Lead Sustain Stack",
+  "category": "Guitars",
+  "subcategory": "Lead",
+  "trackType": "instrument",
+  "tags": [
+    "guitar",
+    "lead",
+    "sustain",
+    "stack",
+    "drive"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Guitars/ElectricClean/ElectricClean.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "airwindows_purestdrive"
+    },
+    {
+      "xmlType": "kantusTapeDelay",
+      "preset": "Country Slapback",
+      "params": {
+        "mix": 20,
+        "feedback": 20
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 300,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": 0,
+        "Mid freq 2": 2000,
+        "Mid gain 2": 2,
+        "High-pass freq": 6000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -20,
+        "ratio": 0.5,
+        "attack": 15
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "delay",
+      "levelDb": -18
+    },
+    {
+      "busRole": "room",
+      "levelDb": -20
+    }
+  ]
+}

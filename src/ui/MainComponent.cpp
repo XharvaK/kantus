@@ -20,6 +20,7 @@
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
@@ -32,6 +33,8 @@
 #include "engine/UndoScope.h"
 #include "ui/EssentialsWindow.h"
 #include "ui/BounceDialog.h"
+#include "ui/ComposerComponent.h"
+#include "engine/AgentBridgeClient.h"
 #include "ui/ChordEditorWindow.h"
 #include "ui/CommandPaletteOverlay.h"
 #include "ui/GainStagingWindow.h"
@@ -1182,6 +1185,24 @@ void MainComponent::updateAgentPill()
         return;
     }
 
+    // The bridge reaches the entity living on mint; the local loopback agent is the fallback.
+    const juce::String bridgeName = agentBridge != nullptr ? agentBridge->getEntityName() : juce::String();
+    const bool bridgeConnected = agentBridge != nullptr && agentBridge->isConnected();
+
+    if (bridgeConnected)
+    {
+        agentPillBtn.setEnabled(true);
+        const bool writable = composerView != nullptr
+                              && composerView->getMode() == ComposerComponent::Mode::readWrite;
+        agentPillBtn.setButtonText(bridgeName + (writable ? ": Read and Write" : ": Read Only"));
+        agentPillBtn.setTooltip(bridgeName + " is connected through the studio bridge. "
+                                + (writable ? "It can change this project."
+                                            : "It can read this project only."));
+        agentPillBtn.setColour(juce::TextButton::textColourOffId,
+                               NormaLookAndFeel::colour(laf.theme().accent_text));
+        return;
+    }
+
     agentPillBtn.setEnabled(true);
     const bool writeGranted = loopbackServer->hasWriteGrant();
     const bool attached = writeGranted
@@ -1210,12 +1231,22 @@ void MainComponent::showAgentPillMenu()
     menu.addItem(1, "Read Only", loopbackServer != nullptr, ! writeGranted);
     menu.addItem(2, "Allow Write", attached && ! writeGranted, writeGranted);
     menu.addSeparator();
+    menu.addItem(4, "Open Composer (Alt+C)", true, isComposerPaneOpen());
+    menu.addSeparator();
     menu.addItem(3, "Revoke and Stop", loopbackServer != nullptr);
 
     juce::Component::SafePointer<MainComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&agentPillBtn),
                        [safeThis](int result) {
-                           if (safeThis == nullptr || result == 0 || safeThis->loopbackServer == nullptr)
+                           if (safeThis == nullptr || result == 0)
+                               return;
+
+                           if (result == 4) {
+                               safeThis->toggleComposerPane();
+                               return;
+                           }
+
+                           if (safeThis->loopbackServer == nullptr)
                                return;
 
                            if (result == 1)
@@ -1695,6 +1726,11 @@ void MainComponent::setupCommands()
         selectTrack(tracks.indexOf(track));
     };
 
+    bind("kantus.track.new", [this] { arrangeView->requestNewTracks(); });
+    bind("kantus.track.duplicate", [this] {
+        arrangeView->duplicateSelectedTrackSettings();
+        refreshAfterCommand();
+    });
     bind("kantus.track.newAudio", [this, selectNewTrack] {
         auto& edit = session.getEdit();
         edit.getUndoManager().beginNewTransaction("Add Audio Track");
@@ -2343,6 +2379,7 @@ void MainComponent::setupCommands()
          {},
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
     bind("kantus.view.customizeControlBar", [this] { showCustomizeControlBar(); });
+    bind("kantus.view.composer", [this] { toggleComposerPane(); });
     bind("kantus.view.toggleLists",
          [this] { toggleRightPane(); },
          {},
@@ -2915,6 +2952,7 @@ void MainComponent::setupSubViews()
     arrangeView = std::make_unique<ArrangeTimelineComponent>(edit, controller, laf);
     arrangeView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     arrangeView->onNotice = [this](const juce::String& message) { showNotice(message); };
+    arrangeView->onNewTracksRequested = [this] { openNewTracksSheet(); };
     arrangeView->onTrackSelected = [this](int trackIdx) {
         selectTrack(trackIdx);
     };
@@ -2987,6 +3025,61 @@ void MainComponent::setupSubViews()
     addAndMakeVisible(*arrangeView);
 
     rightPane = std::make_unique<RightPaneHost>(edit, controller, laf);
+
+    agentBridge = std::make_unique<AgentBridgeClient>();
+    composerView = std::make_unique<ComposerComponent>(*agentBridge, laf);
+    composerView->onCloseRequested = [this] { closeComposerPane(); };
+    composerView->onModeChanged = [this](ComposerComponent::Mode mode) {
+        noteComposerMode(static_cast<int>(mode));
+    };
+    composerView->onEntityPillClicked = [this](const juce::String& target) {
+        if (arrangeView != nullptr)
+            arrangeView->highlightTargetForAgent(target);
+    };
+    composerView->onUndoPassRequested = [this] { session.getEdit().getUndoManager().undo(); };
+    composerView->onToggleAbRequested = [this] { showSnapshotMenu(); };
+    composerView->onLoopChangedBarsRequested = [this] {
+        if (arrangeView != nullptr)
+            arrangeView->setCycleToSelection();
+    };
+    rightPane->setComposerComponent(composerView.get());
+
+    agentBridge->setToolHandler([this](const juce::String& op, const juce::var& args) {
+        // Kantus is the authority: a remote packet never writes while the pane is in RO or STOP.
+        const bool readOnlyOp = op.startsWith("state.")
+                                || op.startsWith("session.")
+                                || op.startsWith("analysis.")
+                                || op.startsWith("kantus_cap")
+                                || op.startsWith("player.inspect")
+                                || op.startsWith("player.list")
+                                || op == "library.listPatches"
+                                || op.startsWith("plugin.list")
+                                || op == "region.read"
+                                || op.startsWith("midi.list")
+                                || op.startsWith("chord.list")
+                                || op.startsWith("marker.list")
+                                || op.startsWith("comment.list")
+                                || op.startsWith("automation.get")
+                                || op == "snapshot.list"
+                                || op == "render.status"
+                                || op == "ui.screenshot"
+                                || op == "ui.clearHighlight";
+
+        if (! readOnlyOp && composerView != nullptr
+            && composerView->getMode() != ComposerComponent::Mode::readWrite) {
+            auto refusal = juce::var(new juce::DynamicObject());
+            refusal.getDynamicObject()->setProperty("status", "rejected.mode");
+            refusal.getDynamicObject()->setProperty("message", "The studio is in read only mode.");
+            return refusal;
+        }
+
+        CommandService service(session);
+        return service.execute(op, args, "agent").toVar();
+    });
+
+    if (const auto config = AgentBridgeConfig::load(); config.enabled)
+        agentBridge->connect(config);
+
     rightPane->onNotice = [this](const juce::String& message) { showNotice(message); };
     rightPane->getSelectedClips = [this] {
         return arrangeView != nullptr ? arrangeView->getSelectedClipsSnapshot()
@@ -4183,6 +4276,254 @@ void MainComponent::openPluginEditor(te::Plugin& plugin)
 
     if (!pluginEditorWindows.openPluginEditorWindow(plugin, laf, shortcutListener))
         showNotice(plugin.getName() + " has no editor window.");
+}
+
+void MainComponent::openNewTracksSheet()
+{
+    NewTracksOptions options;
+
+    options.playerRoleNames = { "Drummer", "Bass Player", "Keyboard Player",
+                                "Full Rhythm Section" };
+    options.playerRoleIds = { "drummer", "bass", "keys", "section" };
+
+    if (const auto styles = PlayerController::describeStyles("drummer");
+        auto* object = styles.getDynamicObject()) {
+        if (auto* list = object->getProperty("styles").getArray()) {
+            for (const auto& entry : *list) {
+                auto* style = entry.getDynamicObject();
+                if (style == nullptr)
+                    continue;
+
+                options.genreNames.add(style->getProperty("name").toString());
+                options.genreIds.add(style->getProperty("id").toString());
+            }
+        }
+    }
+
+    options.patchNames.add("None");
+    options.patchIds.add({});
+
+    PatchLibrary library;
+    for (const auto* patch : library.listPatches({}, {}, "instrument")) {
+        if (patch == nullptr)
+            continue;
+
+        options.patchNames.add(patch->category + juce::String::fromUTF8(" \xc2\xb7 ") + patch->name);
+        options.patchIds.add(patch->id);
+    }
+
+    options.inputNames = { "Input 1 (Mono)", "Input 2 (Mono)", "Input 1+2 (Stereo)" };
+    options.busEffectNames = { "Empty", "Studio Room Reverb", "Vocal Plate Reverb",
+                               "Stereo Tape Delay" };
+    options.busEffectIds = { {}, "room", "plate", "delay" };
+
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+
+    NewTracksDialog::launch(this, laf, std::move(options),
+                            [safeThis](const NewTracksRequest& request) {
+                                if (safeThis != nullptr)
+                                    safeThis->applyNewTracksRequest(request);
+                            });
+}
+
+void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+
+    const int existing = te::getAudioTracks(edit).size();
+
+    auto loadPatchOn = [this](te::AudioTrack& track, const juce::String& patchId) {
+        if (patchId.isEmpty())
+            return;
+
+        PatchLibrary library;
+        const auto* patch = library.findPatch(patchId);
+        juce::String error;
+
+        if (patch != nullptr && ! library.loadPatchInto(session.getEdit(), track, *patch, &error)
+            && error.isNotEmpty())
+            showNotice(error);
+    };
+
+    auto makeInstrumentTrack = [&](const juce::String& name, const juce::String& patchId) {
+        auto* track = controller.addMidiTrack(name);
+        if (track == nullptr)
+            return track;
+
+        if (patchId.isNotEmpty()) {
+            loadPatchOn(*track, patchId);
+        } else {
+            session.getPluginHostManager().insertBuiltInOnTrack(*track,
+                                                               StarterInstrumentPlugin::xmlTypeName, 0);
+        }
+
+        return track;
+    };
+
+    switch (request.kind) {
+        case NewTracksRequest::Kind::instrument: {
+            const int count = juce::jlimit(1, 16, request.trackCount);
+
+            for (int i = 0; i < count; ++i) {
+                const auto name = "Inst " + juce::String(existing + i + 1);
+                if (auto* track = makeInstrumentTrack(name, request.patchId))
+                    selectTrack(te::getAudioTracks(edit).indexOf(track));
+            }
+
+            if (request.openLibraryPane && ! showLibrary)
+                toggleLibraryPane();
+            break;
+        }
+
+        case NewTracksRequest::Kind::audio: {
+            auto* track = controller.addAudioTrack("Audio " + juce::String(existing + 1));
+
+            if (track != nullptr) {
+                if (request.recordEnable)
+                    controller.setTrackArmed(*track, true);
+                if (request.inputMonitoring)
+                    controller.setTrackMonitoring(*track, true);
+
+                if (auto* device = session.getJuceDeviceManager().getCurrentAudioDevice()) {
+                    controller.setTrackInputRouting(*track, device->getName(),
+                                                    juce::jmax(0, request.inputChannel - 1),
+                                                    request.stereoInput);
+                }
+
+                loadPatchOn(*track, request.audioPatchId == "dry" ? juce::String() : request.audioPatchId);
+                selectTrack(te::getAudioTracks(edit).indexOf(track));
+            }
+            break;
+        }
+
+        case NewTracksRequest::Kind::bus: {
+            const int bus = controller.allocateNextAuxBusNumber();
+            auto* track = controller.addAuxBusTrack("Bus " + juce::String(bus + 1), bus);
+
+            if (track != nullptr) {
+                if (request.busEffect == "room" || request.busEffect == "plate") {
+                    session.getPluginHostManager().insertBuiltInOnTrack(*track,
+                                                                        "kantusStudioReverb", 0);
+                } else if (request.busEffect == "delay") {
+                    session.getPluginHostManager().insertBuiltInOnTrack(*track,
+                                                                        "kantusTapeDelay", 0);
+                }
+
+                selectTrack(te::getAudioTracks(edit).indexOf(track));
+            }
+            break;
+        }
+
+        case NewTracksRequest::Kind::sessionPlayer: {
+            // A full rhythm section plays Drums, Bass and Keys as one band. The bass and keys
+            // follow the drummer through the player's own follow chain.
+            const bool section = request.playerRole == "section";
+            const juce::StringArray roles = section
+                                                ? juce::StringArray { "drummer", "bass", "keys" }
+                                                : juce::StringArray { request.playerRole };
+
+            std::vector<te::AudioTrack*> created;
+
+            for (const auto& role : roles) {
+                if (role.isEmpty())
+                    continue;
+
+                const auto label = role.substring(0, 1).toUpperCase() + role.substring(1);
+                auto* track = makeInstrumentTrack(label + " " + juce::String(existing + 1), {});
+                if (track == nullptr)
+                    continue;
+
+                PlayerController::InsertOptions insert;
+                insert.type = role;
+                insert.bars = juce::jlimit(4, 8, request.regionBars);
+                insert.startBeat = 0.0;
+                insert.label = "Insert " + label;
+
+                auto params = juce::var(new juce::DynamicObject());
+                if (request.styleId.isNotEmpty())
+                    params.getDynamicObject()->setProperty("style", request.styleId);
+                insert.params = params;
+
+                juce::String error;
+                if (PlayerController::insertRegion(*track, insert, &error) == nullptr
+                    && error.isNotEmpty()) {
+                    showNotice(error);
+                    continue;
+                }
+
+                created.push_back(track);
+                loadPatchOn(*track, request.patchId);
+            }
+
+            if (request.loopWithCycle && ! created.empty()) {
+                const double endBeat = juce::jlimit(4, 8, request.regionBars) * 4.0;
+                CycleController::setRange(edit, nullptr, 0.0, endBeat, true);
+            }
+
+            if (! created.empty()) {
+                selectTrack(te::getAudioTracks(edit).indexOf(created.front()));
+
+                if (request.openSessionPlayerEditor)
+                    openPlayerEditor();
+            }
+            break;
+        }
+    }
+
+    refreshAfterCommand();
+}
+
+void MainComponent::noteComposerMode(int mode)
+{
+    // Kantus owns the authority state. A remote packet never writes while the pane is in
+    // read only or stopped, and the transport stops if the agent started it.
+    if (mode == static_cast<int>(ComposerComponent::Mode::stopped)) {
+        auto& transport = session.getEdit().getTransport();
+
+        if (transport.isPlaying()) {
+            transport.stop(false, false);
+            transport.setPosition(te::TimePosition::fromSeconds(0.0));
+        }
+    }
+}
+
+void MainComponent::closeComposerPane()
+{
+    if (rightPane == nullptr)
+        return;
+
+    rightPane->closePane();
+    updatePaneButtonStates();
+    resized();
+    repaint();
+}
+
+bool MainComponent::isComposerPaneOpen() const
+{
+    return rightPane != nullptr && rightPane->getActivePane() == RightPaneHost::Pane::composer;
+}
+
+void MainComponent::toggleComposerPane()
+{
+    if (rightPane == nullptr)
+        return;
+
+    if (rightPane->getActivePane() == RightPaneHost::Pane::composer) {
+        rightPane->closePane();
+    } else {
+        if (rightPane->getPaneWidth() < RightPaneHost::State::kComposerDefaultWidth)
+            rightPane->setPaneWidth(RightPaneHost::State::kComposerDefaultWidth);
+
+        rightPane->openPane(RightPaneHost::Pane::composer);
+
+        if (composerView != nullptr)
+            composerView->focusInput();
+    }
+
+    updatePaneButtonStates();
+    resized();
+    repaint();
 }
 
 void MainComponent::openPlayerEditor()
@@ -7697,6 +8038,29 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             commandPalette->open();
             commandPalette->setQueryForTest({});
         }
+    } else if (mode == "composer") {
+        // Screenshot demo: the composer pane in RW with one short exchange and a tool group.
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        if (rightPane != nullptr)
+            rightPane->openPane(RightPaneHost::Pane::composer);
+
+        if (composerView != nullptr) {
+            composerView->setMode(ComposerComponent::Mode::readWrite, false);
+            composerView->appendUserMessageForTest("Give me a warm bassline for bars 1 to 8.");
+            composerView->beginToolGroupForTest({ "player.inspectRegion", "library.listPatches",
+                                                  "library.loadPatch", "midi.addNotes" });
+            composerView->endToolGroupForTest();
+            composerView->appendAgentMessageForTest(
+                "Loaded Fingered Studio P-Bass on a new sketch track and wrote two bars of root and fifth "
+                "pocket with space on beat 3. Try it under the Drummer loop, and I can flip to the walking "
+                "turnaround take whenever you want.");
+        }
+
+        resized();
     } else if (mode == "markers") {
         showLibrary = false;
         showInspector = true;

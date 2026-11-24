@@ -1,0 +1,588 @@
+#include "tests/StudioDspSelfTests.h"
+
+#include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
+#include "engine/AudioSession.h"
+#include "engine/BuiltInPluginPresets.h"
+#include "tests/RtAllocationProbe.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+constexpr double kSampleRate = 48000.0;
+constexpr int kBlockSize = 512;
+constexpr int kMiddleC = 60;
+
+const te::PluginInitialisationInfo kInitInfo {
+    te::TimePosition::fromSeconds(0.0), kSampleRate, kBlockSize
+};
+
+bool isFiniteBuffer(const juce::AudioBuffer<float>& buffer)
+{
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            if (! std::isfinite(buffer.getSample(channel, i)))
+                return false;
+
+    return true;
+}
+
+bool isExactSilence(const juce::AudioBuffer<float>& buffer)
+{
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            if (buffer.getSample(channel, i) != 0.0f)
+                return false;
+
+    return true;
+}
+
+float peakOf(const juce::AudioBuffer<float>& buffer)
+{
+    float peak = 0.0f;
+
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+        peak = juce::jmax(peak, buffer.getMagnitude(channel, 0, buffer.getNumSamples()));
+
+    return peak;
+}
+
+juce::AudioBuffer<float> makeSine(int numSamples, float frequency, float amplitude)
+{
+    juce::AudioBuffer<float> buffer(2, numSamples);
+    const double increment = juce::MathConstants<double>::twoPi * frequency / kSampleRate;
+
+    for (int i = 0; i < numSamples; ++i) {
+        const auto value = static_cast<float>(amplitude * std::sin(increment * static_cast<double>(i)));
+        buffer.setSample(0, i, value);
+        buffer.setSample(1, i, value);
+    }
+
+    return buffer;
+}
+
+void fillSine(juce::AudioBuffer<float>& buffer, float frequency, float amplitude)
+{
+    const double increment = juce::MathConstants<double>::twoPi * frequency / kSampleRate;
+
+    for (int i = 0; i < buffer.getNumSamples(); ++i) {
+        const auto value = static_cast<float>(amplitude * std::sin(increment * static_cast<double>(i)));
+
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+            buffer.setSample(channel, i, value);
+    }
+}
+
+void render(te::Plugin& plugin, juce::AudioBuffer<float>& buffer, te::MidiMessageArray* midi = nullptr)
+{
+    te::MidiMessageArray localMidi;
+    auto& midiBuffer = midi != nullptr ? *midi : localMidi;
+    const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
+                              te::TimePosition::fromSeconds(static_cast<double>(buffer.getNumSamples())
+                                                            / kSampleRate));
+    te::PluginRenderContext context(&buffer, 0, buffer.getNumSamples(), &midiBuffer, 0.0, range,
+                                    true, false, false, false);
+    plugin.applyToBuffer(context);
+}
+
+void setParameter(te::Plugin& plugin, const juce::String& parameterID, float value)
+{
+    if (auto parameter = plugin.getAutomatableParameterByID(parameterID))
+        parameter->setParameter(value, juce::sendNotificationSync);
+}
+
+te::Plugin::Ptr createPlugin(te::Edit& edit, const char* xmlTypeName)
+{
+    return edit.getPluginCache().createNewPlugin(xmlTypeName, {});
+}
+
+int countNoteOns(const te::MidiMessageArray& midi)
+{
+    int count = 0;
+
+    for (const auto& message : midi)
+        if (message.isNoteOn(false))
+            ++count;
+
+    return count;
+}
+
+int countNoteOffs(const te::MidiMessageArray& midi)
+{
+    int count = 0;
+
+    for (const auto& message : midi)
+        if (message.isNoteOff(true))
+            ++count;
+
+    return count;
+}
+
+std::vector<int> noteOnNumbers(const te::MidiMessageArray& midi)
+{
+    std::vector<int> notes;
+
+    for (const auto& message : midi)
+        if (message.isNoteOn(false))
+            notes.push_back(message.getNoteNumber());
+
+    return notes;
+}
+
+int transposedNoteFor(const char* xmlTypeName, int inputNote, float semitones, te::Edit& edit)
+{
+    auto plugin = createPlugin(edit, xmlTypeName);
+
+    if (plugin == nullptr)
+        return -1;
+
+    plugin->baseClassInitialise(kInitInfo);
+    setParameter(*plugin, "semitones", semitones);
+    setParameter(*plugin, "rootKey", 0.0f);
+    setParameter(*plugin, "scaleSnap", 0.0f);
+    setParameter(*plugin, "velMin", 1.0f);
+    setParameter(*plugin, "velMax", 127.0f);
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+    audio.clear();
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(juce::MidiMessage::noteOn(1, inputNote, static_cast<juce::uint8>(100)), 0.0, {});
+    render(*plugin, audio, &midi);
+
+    const auto notes = noteOnNumbers(midi);
+    plugin->baseClassDeinitialise();
+
+    return notes.empty() ? -1 : notes.front();
+}
+
+//==============================================================================
+void testInstantiation(te::Edit& edit, const CheckFn& check)
+{
+    struct Entry {
+        const char* typeName;
+        const char* label;
+    };
+
+    const Entry entries[] = {
+        { StudioReverbPlugin::xmlTypeName, "StudioReverb" },
+        { TapeDelayPlugin::xmlTypeName, "TapeDelay" },
+        { StudioModulationPlugin::xmlTypeName, "StudioModulation" },
+        { KantusArpeggiatorPlugin::xmlTypeName, "Arpeggiator" },
+        { KantusChordTriggerPlugin::xmlTypeName, "ChordTrigger" },
+        { KantusMidiTransposerPlugin::xmlTypeName, "MidiTransposer" },
+    };
+
+    for (const auto& entry : entries) {
+        auto plugin = createPlugin(edit, entry.typeName);
+        const bool ok = plugin != nullptr
+                        && plugin->getPluginType() == juce::String(entry.typeName)
+                        && plugin->getVendor() == "Kantus"
+                        && plugin->getName().isNotEmpty()
+                        && plugin->getShortName(8).isNotEmpty();
+
+        check(juce::String("StudioDsp_Instantiates_") + entry.label, ok);
+    }
+}
+
+void testEffectSilentInAndSineOut(te::Edit& edit, const char* xmlTypeName, const juce::String& label,
+                                  const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_" + label + "_Instantiation", false);
+        return;
+    }
+
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> silent(2, kBlockSize);
+    silent.clear();
+    render(*plugin, silent);
+    const bool silentOk = isFiniteBuffer(silent) && isExactSilence(silent);
+
+    auto sine = makeSine(kBlockSize, 440.0f, 0.35f);
+    render(*plugin, sine);
+    const bool sineOk = isFiniteBuffer(sine) && peakOf(sine) > 1.0e-4f;
+
+    plugin->baseClassDeinitialise();
+
+    check("StudioDsp_" + label + "_ExactSilenceAndSinePass", silentOk && sineOk);
+}
+
+//==============================================================================
+void testReverbModesAndPresets(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StudioReverbPlugin::xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_Reverb_Instantiation", false);
+        return;
+    }
+
+    plugin->baseClassInitialise(kInitInfo);
+
+    bool modesFinite = true;
+
+    for (int mode = 0; mode < StudioReverbPlugin::kNumModes; ++mode) {
+        setParameter(*plugin, "mode", static_cast<float>(mode));
+        plugin->reset();
+        auto buffer = makeSine(kBlockSize, 330.0f, 0.3f);
+        render(*plugin, buffer);
+        modesFinite = modesFinite && isFiniteBuffer(buffer);
+    }
+
+    check("StudioDsp_Reverb_AllModesStayFinite", modesFinite);
+
+    const auto& presets = BuiltInPluginPresets::getPresets(StudioReverbPlugin::xmlTypeName);
+    bool countOk = presets.size() == 18u;
+    bool complete = true;
+    bool presetsFinite = true;
+
+    for (const auto& preset : presets) {
+        if (preset.values.size() != 11u)
+            complete = false;
+
+        for (const auto& value : preset.values) {
+            if (plugin->getAutomatableParameterByID(value.paramID) == nullptr)
+                complete = false;
+
+            setParameter(*plugin, value.paramID, value.value);
+        }
+
+        plugin->reset();
+        auto buffer = makeSine(kBlockSize, 220.0f, 0.4f);
+        render(*plugin, buffer);
+        presetsFinite = presetsFinite && isFiniteBuffer(buffer);
+    }
+
+    check("StudioDsp_Reverb_18CompletePresetsStayFinite", countOk && complete && presetsFinite);
+
+    plugin->baseClassDeinitialise();
+}
+
+void testReverbTailDecay(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StudioReverbPlugin::xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_ReverbTail_Instantiation", false);
+        return;
+    }
+
+    plugin->baseClassInitialise(kInitInfo);
+
+    const float decaySeconds = 1.0f;
+    setParameter(*plugin, "mode", 0.0f);
+    setParameter(*plugin, "preDelayMs", 0.0f);
+    setParameter(*plugin, "decaySec", decaySeconds);
+    setParameter(*plugin, "size", 40.0f);
+    setParameter(*plugin, "dampingHz", 18000.0f);
+    setParameter(*plugin, "lowCutHz", 20.0f);
+    setParameter(*plugin, "highCutHz", 20000.0f);
+    setParameter(*plugin, "modDepth", 0.0f);
+    setParameter(*plugin, "width", 100.0f);
+    setParameter(*plugin, "dryPct", 0.0f);
+    setParameter(*plugin, "wetPct", 100.0f);
+    plugin->reset();
+
+    juce::AudioBuffer<float> impulse(2, kBlockSize);
+    impulse.clear();
+    impulse.setSample(0, 0, 0.9f);
+    impulse.setSample(1, 0, 0.9f);
+    render(*plugin, impulse);
+
+    const int tailBlocks = juce::roundToInt((static_cast<double>(decaySeconds) + 2.0) * kSampleRate
+                                            / static_cast<double>(kBlockSize));
+    float lastPeak = 0.0f;
+    bool finite = true;
+
+    for (int block = 0; block < tailBlocks; ++block) {
+        juce::AudioBuffer<float> silence(2, kBlockSize);
+        silence.clear();
+        render(*plugin, silence);
+        finite = finite && isFiniteBuffer(silence);
+
+        if (block >= tailBlocks - 4)
+            lastPeak = juce::jmax(lastPeak, peakOf(silence));
+    }
+
+    check("StudioDsp_ReverbTailDecaysBelowMinus60dB", finite && lastPeak < 1.0e-3f);
+
+    plugin->baseClassDeinitialise();
+}
+
+//==============================================================================
+void testReverbImpulseMode(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StudioReverbPlugin::xmlTypeName);
+    auto* reverb = dynamic_cast<StudioReverbPlugin*>(plugin.get());
+
+    if (reverb == nullptr) {
+        check("StudioDsp_ReverbIrMode_Instantiation", false);
+        return;
+    }
+
+    reverb->baseClassInitialise(kInitInfo);
+    const bool loaded = reverb->loadBundledImpulseResponse();
+
+    setParameter(*reverb, "mode", 5.0f);               // IR Studio
+    setParameter(*reverb, "preDelayMs", 0.0f);
+    setParameter(*reverb, "size", 50.0f);
+    setParameter(*reverb, "dryPct", 0.0f);
+    setParameter(*reverb, "wetPct", 100.0f);
+    reverb->reset();
+
+    juce::AudioBuffer<float> impulse(2, kBlockSize);
+    impulse.clear();
+    impulse.setSample(0, 0, 0.9f);
+    impulse.setSample(1, 0, 0.9f);
+    render(*reverb, impulse);
+
+    bool finite = isFiniteBuffer(impulse);
+
+    for (int block = 0; block < 64; ++block) {
+        juce::AudioBuffer<float> silence(2, kBlockSize);
+        silence.clear();
+        render(*reverb, silence);
+        finite = finite && isFiniteBuffer(silence);
+    }
+
+    const bool hasIr = reverb->hasImpulseResponse();
+    reverb->baseClassDeinitialise();
+
+    // The bundled resources/impulses WAV must load, and IR processing must stay
+    // finite (the convolution engine builds its partitions on a background thread).
+    check("StudioDsp_ReverbIrModeLoadsBundledImpulseAndStaysFinite", loaded && hasIr && finite);
+}
+
+//==============================================================================
+void testTapeDelayFeedbackBound(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, TapeDelayPlugin::xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_TapeDelay_Instantiation", false);
+        return;
+    }
+
+    plugin->baseClassInitialise(kInitInfo);
+
+    setParameter(*plugin, "syncDivision", 0.0f);
+    setParameter(*plugin, "timeMs", 250.0f);
+    setParameter(*plugin, "feedback", 96.0f);
+    setParameter(*plugin, "lowCutHz", 200.0f);
+    setParameter(*plugin, "highCutHz", 4000.0f);
+    setParameter(*plugin, "pingPong", 0.0f);
+    setParameter(*plugin, "wowFlutter", 40.0f);
+    setParameter(*plugin, "ducking", 0.0f);
+    setParameter(*plugin, "saturation", 100.0f);
+    setParameter(*plugin, "mix", 100.0f);
+    plugin->reset();
+
+    const int blocks = juce::roundToInt(30.0 * kSampleRate / static_cast<double>(kBlockSize));
+    float maximum = 0.0f;
+    bool finite = true;
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+
+    for (int block = 0; block < blocks; ++block) {
+        fillSine(buffer, 220.0f, 0.8f);
+        render(*plugin, buffer);
+        finite = finite && isFiniteBuffer(buffer);
+        maximum = juce::jmax(maximum, peakOf(buffer));
+    }
+
+    check("StudioDsp_TapeDelay96PercentFeedbackStaysBounded",
+          finite && std::isfinite(maximum) && maximum < 8.0f && maximum > 0.01f);
+
+    plugin->baseClassDeinitialise();
+}
+
+//==============================================================================
+void testArpeggiator(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, KantusArpeggiatorPlugin::xmlTypeName);
+    auto* arpeggiator = dynamic_cast<KantusArpeggiatorPlugin*>(plugin.get());
+
+    if (arpeggiator == nullptr) {
+        check("StudioDsp_Arpeggiator_Instantiation", false);
+        return;
+    }
+
+    arpeggiator->baseClassInitialise(kInitInfo);
+    arpeggiator->setTempoBpm(120.0);
+    setParameter(*arpeggiator, "mode", 0.0f);          // Up
+    setParameter(*arpeggiator, "rate", 5.0f);          // 1/16
+    setParameter(*arpeggiator, "octaveRange", 1.0f);
+    setParameter(*arpeggiator, "gatePct", 80.0f);
+    setParameter(*arpeggiator, "swingPct", 50.0f);
+    setParameter(*arpeggiator, "velocityMode", 0.0f);
+    setParameter(*arpeggiator, "latch", 0.0f);
+    arpeggiator->reset();
+
+    int noteOns = 0;
+    int noteOffs = 0;
+    const int blocks = juce::roundToInt(2.0 * kSampleRate / static_cast<double>(kBlockSize));
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+
+    for (int block = 0; block < blocks; ++block) {
+        audio.clear();
+        te::MidiMessageArray midi;
+
+        if (block == 0)
+            midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+
+        render(*arpeggiator, audio, &midi);
+        noteOns += countNoteOns(midi);
+        noteOffs += countNoteOffs(midi);
+    }
+
+    // Release the key and give the last scheduled note-off a block to flush.
+    {
+        audio.clear();
+        te::MidiMessageArray midi;
+        midi.addMidiMessage(juce::MidiMessage::noteOff(1, kMiddleC), 0.0, {});
+        render(*arpeggiator, audio, &midi);
+        noteOns += countNoteOns(midi);
+        noteOffs += countNoteOffs(midi);
+
+        audio.clear();
+        te::MidiMessageArray flushMidi;
+        render(*arpeggiator, audio, &flushMidi);
+        noteOns += countNoteOns(flushMidi);
+        noteOffs += countNoteOffs(flushMidi);
+    }
+
+    arpeggiator->baseClassDeinitialise();
+
+    check("StudioDsp_ArpeggiatorSixteenthsAt120Bpm", noteOns >= 6 && noteOffs >= 6 && noteOffs <= noteOns);
+}
+
+void testChordTrigger(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, KantusChordTriggerPlugin::xmlTypeName);
+    auto* chords = dynamic_cast<KantusChordTriggerPlugin*>(plugin.get());
+
+    if (chords == nullptr) {
+        check("StudioDsp_ChordTrigger_Instantiation", false);
+        return;
+    }
+
+    chords->baseClassInitialise(kInitInfo);
+    setParameter(*chords, "voicing", 1.0f);            // Major
+    setParameter(*chords, "rootKey", 0.0f);
+    setParameter(*chords, "smartDiatonic", 0.0f);
+    setParameter(*chords, "spread", 0.0f);
+    setParameter(*chords, "strumMs", 0.0f);
+    chords->reset();
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+    audio.clear();
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+    render(*chords, audio, &midi);
+
+    const auto notes = noteOnNumbers(midi);
+    const bool hasRoot = std::find(notes.begin(), notes.end(), kMiddleC) != notes.end();
+    const bool hasThird = std::find(notes.begin(), notes.end(), kMiddleC + 4) != notes.end();
+    const bool hasFifth = std::find(notes.begin(), notes.end(), kMiddleC + 7) != notes.end();
+
+    chords->baseClassDeinitialise();
+
+    check("StudioDsp_ChordTriggerMajorAddsThirdAndFifth",
+          notes.size() >= 3 && hasRoot && hasThird && hasFifth);
+}
+
+void testMidiTransposer(te::Edit& edit, const CheckFn& check)
+{
+    const int plusTwelve = transposedNoteFor(KantusMidiTransposerPlugin::xmlTypeName, kMiddleC, 12.0f, edit);
+    const int plusTwo = transposedNoteFor(KantusMidiTransposerPlugin::xmlTypeName, kMiddleC, 2.0f, edit);
+
+    // C4 is MIDI 60, so +12 is C5 (72) and +2 is D4 (62). The brief's
+    // "+12 emits D4" reads as a one octave shift plus a tone; both checks
+    // pin the exact semitone behaviour.
+    check("StudioDsp_MidiTransposerPlus12EmitsC5", plusTwelve == 72);
+    check("StudioDsp_MidiTransposerPlus2EmitsD4", plusTwo == 62);
+}
+
+//==============================================================================
+void testEffectAllocatesNothing(te::Edit& edit, const char* xmlTypeName, const juce::String& label,
+                                const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_" + label + "_AllocationInstantiation", false);
+        return;
+    }
+
+    plugin->baseClassInitialise(kInitInfo);
+    plugin->reset();
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    fillSine(buffer, 440.0f, 0.4f);
+    te::MidiMessageArray midi;
+
+    // Warm up every lazy path (first block coefficient caches) before probing.
+    for (int block = 0; block < 4; ++block)
+        render(*plugin, buffer, &midi);
+
+    std::uint64_t allocations = 0;
+
+    {
+        ScopedAllocationCounter counter;
+
+        for (int block = 0; block < 32; ++block)
+            render(*plugin, buffer, &midi);
+
+        allocations = counter.getCount();
+    }
+
+    plugin->baseClassDeinitialise();
+
+    check("StudioDsp_" + label + "_ApplyToBufferAllocatesNothing", allocations == 0);
+}
+
+} // namespace
+
+//==============================================================================
+void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+
+    testInstantiation(edit, check);
+
+    testEffectSilentInAndSineOut(edit, StudioReverbPlugin::xmlTypeName, "StudioReverb", check);
+    testEffectSilentInAndSineOut(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
+    testEffectSilentInAndSineOut(edit, StudioModulationPlugin::xmlTypeName, "StudioModulation", check);
+
+    testReverbModesAndPresets(edit, check);
+    testReverbTailDecay(edit, check);
+    testReverbImpulseMode(edit, check);
+    testTapeDelayFeedbackBound(edit, check);
+
+    testArpeggiator(edit, check);
+    testChordTrigger(edit, check);
+    testMidiTransposer(edit, check);
+
+    testEffectAllocatesNothing(edit, StudioReverbPlugin::xmlTypeName, "StudioReverb", check);
+    testEffectAllocatesNothing(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
+    testEffectAllocatesNothing(edit, StudioModulationPlugin::xmlTypeName, "StudioModulation", check);
+}
+
+} // namespace kantus::tests

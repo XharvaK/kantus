@@ -1,0 +1,63 @@
+{
+  "id": "edrum.lo_fi_dust_beat_kit",
+  "name": "Lo-Fi Dust Beat Kit",
+  "category": "Electronic Drum Kit",
+  "subcategory": "Lo-Fi",
+  "trackType": "instrument",
+  "tags": [
+    "drums",
+    "lofi",
+    "dust",
+    "tape",
+    "hazy"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "studio_drums"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "airwindows_tapedust"
+    },
+    {
+      "xmlType": "lowpass",
+      "params": {
+        "frequency": 5500
+      }
+    },
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Tape Flutter Chorus",
+      "params": {
+        "depth": 25,
+        "mix": 22
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 200,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2000,
+        "Mid gain 2": -2,
+        "High-pass freq": 7000,
+        "High-pass gain": -1
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -22
+    }
+  ]
+}

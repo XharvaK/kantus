@@ -1,0 +1,53 @@
+{
+  "id": "vox.pop_crisp_vocal",
+  "name": "Pop Crisp Vocal",
+  "category": "Voice",
+  "subcategory": "Pop",
+  "trackType": "audio",
+  "tags": [
+    "vocal",
+    "pop",
+    "crisp",
+    "bright",
+    "lead"
+  ],
+  "midiFx": [],
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 200,
+        "Low-pass gain": -2,
+        "Mid freq 1": 800,
+        "Mid gain 1": -2,
+        "Mid freq 2": 4000,
+        "Mid gain 2": 2,
+        "High-pass freq": 12000,
+        "High-pass gain": 2
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Vocal Level",
+      "params": {
+        "thresholdDb": -18,
+        "ratio": 0.25,
+        "attack": 10,
+        "release": 100
+      }
+    },
+    {
+      "xmlType": "airwindows_purestair"
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "plate",
+      "levelDb": -14
+    },
+    {
+      "busRole": "delay",
+      "levelDb": -22
+    }
+  ]
+}

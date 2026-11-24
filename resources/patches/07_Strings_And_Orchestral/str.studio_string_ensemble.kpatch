@@ -1,0 +1,54 @@
+{
+  "id": "str.studio_string_ensemble",
+  "name": "Studio String Ensemble",
+  "category": "Strings and Orchestral",
+  "subcategory": "Ensemble",
+  "trackType": "instrument",
+  "tags": [
+    "strings",
+    "ensemble",
+    "studio",
+    "warm"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Strings/VSCO2/VSCO2-Strings-Ensemble.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 120,
+        "Low-pass gain": -1,
+        "Mid freq 1": 500,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2500,
+        "Mid gain 2": 0.5,
+        "High-pass freq": 6000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Chamber Strings",
+      "params": {
+        "wetPct": 22,
+        "dryPct": 95,
+        "decaySec": 3.2
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -16
+    }
+  ]
+}

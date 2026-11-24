@@ -1,0 +1,66 @@
+{
+  "id": "syn.fm_bell_lead",
+  "name": "FM Bell Lead",
+  "category": "Synthesizer",
+  "subcategory": "Leads",
+  "trackType": "instrument",
+  "tags": [
+    "lead",
+    "fm",
+    "bell",
+    "digital"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Dexed"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Lush Chorus I+II",
+      "params": {
+        "rateHz": 0.3,
+        "depth": 25,
+        "mix": 20
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 300,
+        "Low-pass gain": -2,
+        "Mid freq 1": 600,
+        "Mid gain 1": -2,
+        "Mid freq 2": 4000,
+        "Mid gain 2": 1.5,
+        "High-pass freq": 11000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Small Bright Room",
+      "params": {
+        "wetPct": 12,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "plate",
+      "levelDb": -18
+    },
+    {
+      "busRole": "delay",
+      "levelDb": -22
+    }
+  ]
+}

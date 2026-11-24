@@ -358,8 +358,14 @@ public:
 private:
     struct CopiedClipEntry {
         juce::ValueTree state;
+        /** Start relative to the copy anchor. Multi-clip copies anchor on the bar that holds
+            the earliest clip, so an in-bar pickup keeps its exact beat position. */
         double relativeStartBeats = 0.0;
         int relativeTrackOffset = 0;
+        /** The track the clip was copied from, so a multi-track section pastes back onto the
+            same tracks no matter which track is selected when Paste runs. */
+        te::EditItemID sourceTrackId;
+        int sourceTrackOrderIndex = 0;
         bool isMidi = false;
     };
 

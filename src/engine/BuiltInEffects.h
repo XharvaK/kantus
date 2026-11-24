@@ -21,6 +21,12 @@ const std::vector<BuiltInEffectInfo>& stockEffects();
 /** A curated Airwindows subset with clean display names. */
 const std::vector<BuiltInEffectInfo>& airwindowsEffects();
 
+/** Kantus studio effects: reverb, tape delay and modulation. */
+const std::vector<BuiltInEffectInfo>& kantusEffects();
+
+/** Kantus MIDI effects: arpeggiator, chord trigger and transposer. */
+const std::vector<BuiltInEffectInfo>& kantusMidiEffects();
+
 /** Resolves an id from either list. Returns nullptr for an unknown id. */
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName);
 

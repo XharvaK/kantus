@@ -554,6 +554,15 @@ juce::Path makeKantusIconPath(KantusIcon icon, juce::Rectangle<float> bounds)
             p.addEllipse(x + w * 0.42f, y + h * 0.80f, w * 0.16f, h * 0.16f);
             break;
         }
+
+        case KantusIcon::duplicate: {
+            // Two offset frames: the selected track and its copy.
+            p.addRoundedRectangle(x + w * 0.14f, y + h * 0.14f, w * 0.50f, h * 0.50f,
+                                  w * 0.08f, w * 0.08f);
+            p.addRoundedRectangle(x + w * 0.34f, y + h * 0.34f, w * 0.52f, h * 0.52f,
+                                  w * 0.08f, w * 0.08f);
+            break;
+        }
     }
 
     return p;

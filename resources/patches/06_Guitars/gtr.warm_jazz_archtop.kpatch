@@ -1,0 +1,63 @@
+{
+  "id": "gtr.warm_jazz_archtop",
+  "name": "Warm Jazz Archtop",
+  "category": "Guitars",
+  "subcategory": "Jazz",
+  "trackType": "instrument",
+  "tags": [
+    "guitar",
+    "jazz",
+    "archtop",
+    "warm",
+    "round"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Guitars/ElectricClean/ElectricClean.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": 1,
+        "Mid freq 1": 500,
+        "Mid gain 1": -2,
+        "Mid freq 2": 2000,
+        "Mid gain 2": -1,
+        "High-pass freq": 8000,
+        "High-pass gain": -1
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -24,
+        "ratio": 0.5,
+        "attack": 30
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Intimate Wood Chamber",
+      "params": {
+        "wetPct": 12,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -18
+    }
+  ]
+}

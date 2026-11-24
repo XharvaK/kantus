@@ -1280,7 +1280,7 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
             "kantus.compose"
         };
 
-        bool toolsOk = names.size() == 18;
+        bool toolsOk = names.size() == 19;
 
         for (const auto& requiredName : required)
             toolsOk = toolsOk && names.contains(requiredName);

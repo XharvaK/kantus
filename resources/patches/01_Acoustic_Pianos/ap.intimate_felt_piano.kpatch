@@ -1,0 +1,64 @@
+{
+  "id": "ap.intimate_felt_piano",
+  "name": "Intimate Felt Piano",
+  "category": "Acoustic Pianos",
+  "subcategory": "Character",
+  "trackType": "instrument",
+  "tags": [
+    "piano",
+    "felt",
+    "soft",
+    "intimate"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/AcousticPianos/FeltPiano/FeltPiano.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "acoustic_keys"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 120,
+        "Low-pass gain": -3,
+        "Mid freq 1": 420,
+        "Mid gain 1": -2,
+        "Mid freq 2": 2200,
+        "Mid gain 2": -1,
+        "High-pass freq": 9000,
+        "High-pass gain": -2.5
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -24,
+        "ratio": 0.5,
+        "attack": 40
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Intimate Wood Chamber",
+      "params": {
+        "wetPct": 18,
+        "dryPct": 100,
+        "size": 35,
+        "highCutHz": 8000
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -22
+    }
+  ]
+}

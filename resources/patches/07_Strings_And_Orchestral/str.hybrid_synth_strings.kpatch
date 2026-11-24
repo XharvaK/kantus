@@ -1,0 +1,66 @@
+{
+  "id": "str.hybrid_synth_strings",
+  "name": "Hybrid Synth-Strings",
+  "category": "Strings and Orchestral",
+  "subcategory": "Hybrid",
+  "trackType": "instrument",
+  "tags": [
+    "strings",
+    "hybrid",
+    "synth",
+    "modern"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "vst3",
+      "relPath": "Surge XT"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Ensemble Strings Wide",
+      "params": {
+        "rateHz": 0.4,
+        "depth": 20,
+        "mix": 30
+      }
+    },
+    {
+      "xmlType": "airwindows_purestwarm"
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 100,
+        "Low-pass gain": -1,
+        "Mid freq 1": 600,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2000,
+        "Mid gain 2": 1,
+        "High-pass freq": 9000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Shimmer Air Pad",
+      "params": {
+        "wetPct": 30,
+        "dryPct": 90,
+        "decaySec": 5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -18
+    }
+  ]
+}

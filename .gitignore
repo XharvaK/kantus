@@ -7,3 +7,4 @@ third_party/
 .DS_Store
 sidecar/stem-engine/.venv/
 __pycache__/
+build-*/

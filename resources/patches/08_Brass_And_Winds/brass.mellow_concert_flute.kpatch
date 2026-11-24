@@ -1,0 +1,57 @@
+{
+  "id": "brass.mellow_concert_flute",
+  "name": "Mellow Concert Flute",
+  "category": "Brass and Winds",
+  "subcategory": "Flute",
+  "trackType": "instrument",
+  "tags": [
+    "flute",
+    "wind",
+    "mellow",
+    "solo"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/Winds/VSCO2/VSCO2-Concert-Flute.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "analog_pad"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 300,
+        "Low-pass gain": -2,
+        "Mid freq 1": 900,
+        "Mid gain 1": -1,
+        "Mid freq 2": 2000,
+        "Mid gain 2": 1,
+        "High-pass freq": 8000,
+        "High-pass gain": 1
+      }
+    },
+    {
+      "xmlType": "kantusStudioReverb",
+      "preset": "Studio Booth",
+      "params": {
+        "wetPct": 12,
+        "dryPct": 100
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -20
+    },
+    {
+      "busRole": "delay",
+      "levelDb": -24
+    }
+  ]
+}

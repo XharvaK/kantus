@@ -373,7 +373,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
                                                  + juce::String(juce::Time::currentTimeMillis()));
     tempDir.createDirectory();
 
-    // 1. initialize answers with the fixed contract; tools/list publishes the 15
+    // 1. initialize answers with the fixed contract; tools/list publishes the 19
     //    compact domain tools, each schema requires op and only names ops that
     //    exist in the registry.
     {
@@ -393,7 +393,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
 
         const auto toolsVar = toolsOf(session);
         const auto* tools = toolsVar.getArray();
-        bool toolsOk = tools != nullptr && tools->size() == 18;
+        bool toolsOk = tools != nullptr && tools->size() == 19;
 
         if (tools != nullptr)
         {
@@ -625,7 +625,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
     {
         const auto toolsVar = toolsOf(session);
         const auto* tools = toolsVar.getArray();
-        bool ok = tools != nullptr && tools->size() == 18;
+        bool ok = tools != nullptr && tools->size() == 19;
 
         if (tools != nullptr)
         {
@@ -727,7 +727,7 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
                                 && property(property(result, "serverInfo"), "name").toString()
                                        .isNotEmpty();
             } else if (id == 2) {
-                sawTools = property(property(response, "result"), "tools").size() == 18;
+                sawTools = property(property(response, "result"), "tools").size() == 19;
             } else if (id == 3) {
                 const auto envelope = envelopeOf(response);
                 sawTrack = property(envelope, "status").toString() == "applied_verified"

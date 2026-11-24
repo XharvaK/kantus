@@ -1,0 +1,69 @@
+{
+  "id": "ep.neo_soul_tremolo_keys",
+  "name": "Neo-Soul Tremolo Keys",
+  "category": "Electric Pianos",
+  "subcategory": "Neo-Soul",
+  "trackType": "instrument",
+  "tags": [
+    "neo-soul",
+    "rhodes",
+    "tremolo",
+    "keys"
+  ],
+  "midiFx": [],
+  "instrument": {
+    "preferred": {
+      "kind": "sfz",
+      "relPath": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz"
+    },
+    "fallback": {
+      "kind": "builtInPatch",
+      "synthPreset": "warm_tines_ep"
+    }
+  },
+  "audioFx": [
+    {
+      "xmlType": "kantusModulation",
+      "preset": "Suitcase Rhodes Pan Tremolo",
+      "params": {
+        "mode": 3,
+        "rateHz": 3.4,
+        "depth": 35,
+        "stereoPhase": 90,
+        "mix": 28
+      }
+    },
+    {
+      "xmlType": "compressor",
+      "preset": "Glue",
+      "params": {
+        "thresholdDb": -22,
+        "ratio": 0.5,
+        "attack": 25
+      }
+    },
+    {
+      "xmlType": "4bandEq",
+      "params": {
+        "Low-pass freq": 70,
+        "Low-pass gain": -1,
+        "Mid freq 1": 250,
+        "Mid gain 1": -2,
+        "Mid freq 2": 5000,
+        "Mid gain 2": 1,
+        "High-pass freq": 10000,
+        "High-pass gain": 0.5
+      }
+    }
+  ],
+  "sends": [
+    {
+      "busRole": "room",
+      "levelDb": -15
+    },
+    {
+      "busRole": "delay",
+      "levelDb": -24
+    }
+  ]
+}

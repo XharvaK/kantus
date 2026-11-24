@@ -86,8 +86,9 @@ using CapabilityCache = std::map<juce::String, CapabilityCacheEntry>;
       BuiltIn/<xmlTypeName>.md       Tracktion and Kantus built-in effects and their presets
       Content/INDEX.md               the Library patch catalog
 
-    Overview.md, Playbooks/ and Craft/ are authored by people. Nothing here creates, overwrites or
-    deletes them.
+    Overview.md, Playbooks/ and Craft/ are authored by people. seedAuthoredSheets copies the
+    authored World/, Craft/ and Playbooks/ sheets from resources/capabilities when a copy is
+    missing, and never overwrites an existing file.
 */
 class CapabilityExporter final {
 public:
@@ -161,6 +162,13 @@ public:
 
     /** Writes Content/INDEX.md from the Library patch catalog. */
     static void exportContent(const juce::File& root);
+
+    /** Finds resources/ beside the executable or by walking up; honours KANTUS_RESOURCES. */
+    static juce::File resourcesFolder();
+
+    /** Copies authored World/, Craft/ and Playbooks/ sheets from resources/capabilities into root.
+        A file that already exists is never overwritten, so user edits survive. */
+    static void seedAuthoredSheets(const juce::File& root);
 
     /** Writes INDEX.md. A plugin is listed only when its folder exists under VST3/. */
     static void rebuildIndex(const juce::File& root, const std::vector<PluginCapability>& all);

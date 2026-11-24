@@ -175,10 +175,13 @@ std::vector<MenuDefinition> buildMainMenu()
     } });
 
     menus.push_back({ "Track", {
+        command("kantus.track.new"),
+        separator(),
         command("kantus.track.newAudio"),
         command("kantus.track.newMidi"),
         command("kantus.track.newQuickSampler"),
         command("kantus.track.newAuxBus"),
+        command("kantus.track.duplicate"),
         separator(),
         command("kantus.player.insertDrummer"),
         command("kantus.player.insertBass"),
@@ -270,6 +273,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.toggleMixer"),
         command("kantus.view.togglePianoRoll"),
         command("kantus.view.toggleLists"),
+        command("kantus.view.composer"),
         command("kantus.view.customizeControlBar"),
         separator(),
         command("kantus.view.automation"),
