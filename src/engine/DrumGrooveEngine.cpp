@@ -1,12 +1,14 @@
 #include "engine/DrumGrooveEngine.h"
 
 #include "engine/DrumMap.h"
+#include "engine/GrooveStats.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -64,6 +66,22 @@ bool keepsSparseKick (double inBar) noexcept
         || std::abs (inBar - 1.5) < 1.0e-3 || std::abs (inBar - 3.5) < 1.0e-3;
 }
 
+/** A-05: how strongly a followed kick on a 16th slot pulls a new kick in. The ands of 2
+    and 4 are softer than the four downbeats. UNVERIFIED tuning, the Owner A/B decides. */
+double kickOnsetWeight (int slotInBar) noexcept
+{
+    if (slotInBar == 0)
+        return 1.0;
+
+    if (slotInBar == 4 || slotInBar == 12)
+        return 0.8;
+
+    if (slotInBar == 8)
+        return 0.7;
+
+    return 0.55;
+}
+
 juce::String lowerTrimmed (const juce::String& text)
 {
     return text.trim().toLowerCase();
@@ -87,7 +105,10 @@ constexpr StyleFamilies kStyleFamilies[] =
     { "hiphop",      { "hiphop", nullptr, nullptr, nullptr } },
     { "jazz",        { "jazz", nullptr, nullptr, nullptr } },
     { "latin",       { "latin", "afrocuban", nullptr, nullptr } },
-    { "afrobeat",    { "afrobeat", "highlife", nullptr, nullptr } },
+    { "afrobeat",    { "afrobeat", "highlife", "funk", nullptr } },
+    { "electronic",  { "dance", "hiphop", nullptr, nullptr } },
+    { "gospel",      { "gospel", "soul", "funk", nullptr } },
+    { "blues",       { "blues", "neworleans", "jazz", "rock" } },
     { "reggae",      { "reggae", nullptr, nullptr, nullptr } },
     { "neworleans",  { "neworleans", nullptr, nullptr, nullptr } },
     { "punk",        { "punk", "rock", nullptr, nullptr } },
@@ -561,6 +582,7 @@ struct Hit
     int openness = 0;
     bool fill = false;      // articulation "fill"
     bool fixed = false;     // placed by a fill landing or a crash, never removed by a later pass
+    bool conformed = false; // placed or snapped by the follow kick conform
     bool dead = false;
 };
 
@@ -600,6 +622,9 @@ public:
     int performanceBpm = 120;
     double busyRank = 0.5;
     double velRank = 0.5;
+    double followStrength = 0.0;
+    int familyIndex = -1;                 // the corpus family of the chosen performance
+    const GrooveStats* stats = nullptr;   // measured tables, for conform velocities
     std::vector<int> familyStyles;
 
     // Outputs of the rendering.
@@ -656,6 +681,36 @@ public:
         const auto ranks = percentileRanks (busy);
         const int chunks = (bars + spanBars - 1) / spanBars;
 
+        // A-05: the followed kick slots (16ths inside the bar) the phrase choice leans toward.
+        std::set<int> followedSlots;
+
+        for (const auto& onset : context.followRhythm)
+            if (onset.kick > 0.3f)
+                followedSlots.insert (((static_cast<int> (std::llround (onset.gridBeat * 4.0)) % 16) + 16) % 16);
+
+        auto jaccardOf = [this, &phrases, &followedSlots] (int phraseIndex)
+        {
+            if (followedSlots.empty())
+                return 0.0;
+
+            const auto& phrase = phrases[static_cast<size_t> (phraseIndex)];
+            const GrooveEvent* events = library.phraseEvents (phrase);
+            std::set<int> slots;
+
+            for (int e = 0; events != nullptr && e < phrase.eventCount; ++e)
+                if (events[e].piece == GroovePiece::kick)
+                    slots.insert (((static_cast<int> (std::llround (events[e].tick / 120.0)) % 16) + 16) % 16);
+
+            int intersection = 0;
+
+            for (int slot : slots)
+                if (followedSlots.count (slot) > 0)
+                    ++intersection;
+
+            const int unionCount = static_cast<int> (slots.size() + followedSlots.size()) - intersection;
+            return unionCount > 0 ? static_cast<double> (intersection) / static_cast<double> (unionCount) : 0.0;
+        };
+
         double bestScore = 0.0;
         bool haveBest = false;
         std::vector<int> bestRun;
@@ -679,6 +734,7 @@ public:
             {
                 const size_t position = cycle[static_cast<size_t> (chunk) % cycle.size()];
                 fit += 0.3 + 1.0 - std::abs (ranks[position] - complexity);
+                fit += 2.0 * followStrength * jaccardOf (playable[position]);
             }
 
             const double score = fit + 0.2 * players::unit (seed, u32 (static_cast<int> (s)), players::tag ("start"));
@@ -800,9 +856,126 @@ public:
         }
     }
 
-    void applyFills()
+    /** A-05: keep the corpus groove and bend the kicks toward the followed track.
+        1. A corpus kick within one sixteenth of a followed onset snaps to it with
+           probability followStrength.
+        2. A strong followed onset (slots 0, 4, 8 and 12, or the and of 2 and 4) with no
+           corpus kick nearby gains one with probability followStrength * w(slot), at a
+           table velocity.
+        3. A corpus kick on e or a with no followed onset nearby is dropped with
+           probability 0.5 * followStrength. */
+    void conformKicks()
     {
-        if (fillAmount <= 0.0)
+        if (followStrength <= 0.0 || context.followRhythm.empty())
+            return;
+
+        std::vector<const RhythmOnset*> followed;
+
+        for (const auto& onset : context.followRhythm)
+            if (onset.kick > 0.3f)
+                followed.push_back (&onset);
+
+        if (followed.empty())
+            return;
+
+        constexpr double tolerance = 0.26;   // one sixteenth plus a little
+
+        auto nearest = [&followed] (double beat) -> const RhythmOnset*
+        {
+            const RhythmOnset* best = nullptr;
+            double bestDistance = tolerance;
+
+            for (const auto* onset : followed)
+            {
+                const double distance = std::abs (onset->gridBeat - beat);
+
+                if (distance <= bestDistance)
+                {
+                    best = onset;
+                    bestDistance = distance;
+                }
+            }
+
+            return best;
+        };
+
+        for (auto& hit : hits)
+        {
+            if (hit.dead || hit.piece != GroovePiece::kick || hit.fill || hit.fixed)
+                continue;
+
+            if (const auto* onset = nearest (hit.grid))
+                if (players::unit (seed, u32 (hit.bar), u32 (hit.tick), players::tag ("conformSnap")) < followStrength)
+                {
+                    hit.beat = juce::jmax (0.0, hit.beat + onset->gridBeat - hit.grid);
+                    hit.grid = onset->gridBeat;
+                    hit.conformed = true;
+                }
+        }
+
+        for (const auto* onset : followed)
+        {
+            const double inBar = onset->gridBeat - std::floor (onset->gridBeat / kBarBeats) * kBarBeats;
+            const int slotInBar = ((static_cast<int> (std::llround (inBar * 4.0)) % 16) + 16) % 16;
+            const bool strong = slotInBar == 0 || slotInBar == 4 || slotInBar == 8 || slotInBar == 12
+                                || std::abs (inBar - 1.5) < 0.02 || std::abs (inBar - 3.5) < 0.02;
+
+            if (! strong)
+                continue;
+
+            bool have = false;
+
+            for (const auto& hit : hits)
+                if (! hit.dead && hit.piece == GroovePiece::kick
+                    && std::abs (hit.grid - onset->gridBeat) <= tolerance)
+                {
+                    have = true;
+                    break;
+                }
+
+            if (have)
+                continue;
+
+            const int bar = static_cast<int> (std::floor (onset->gridBeat / kBarBeats + 1.0e-9));
+
+            if (bar < 0 || bar >= bars)
+                continue;
+
+            const double weight = kickOnsetWeight (slotInBar);
+
+            if (players::unit (seed, u32 (bar), u32 (slotInBar), players::tag ("conformAdd"))
+                >= followStrength * weight)
+                continue;
+
+            Hit hit;
+            hit.piece = GroovePiece::kick;
+            hit.bar = bar;
+            hit.grid = onset->gridBeat;
+            hit.beat = placeBeat (onset->gridBeat, 0.0, kStraightSwingRatio, false);
+            hit.velocity = conformVelocity (bar, slotInBar);
+            hit.conformed = true;
+            hits.push_back (hit);
+        }
+
+        for (auto& hit : hits)
+        {
+            if (hit.dead || hit.piece != GroovePiece::kick || hit.fill || hit.fixed || hit.conformed)
+                continue;
+
+            const double inBar = hit.grid - std::floor (hit.grid / kBarBeats) * kBarBeats;
+            const double frac = inBar - std::floor (inBar);
+            const bool eOrA = std::abs (frac - 0.25) < 1.0e-3 || std::abs (frac - 0.75) < 1.0e-3;
+
+            if (! eOrA || nearest (hit.grid) != nullptr)
+                continue;
+
+            if (players::unit (seed, u32 (hit.bar), u32 (hit.tick), players::tag ("conformDrop")) < 0.5 * followStrength)
+                hit.dead = true;
+        }
+    }
+
+    void applyFills()
+    {        if (fillAmount <= 0.0)
             return;
 
         for (int bar = 0; bar < bars; ++bar)
@@ -1084,8 +1257,24 @@ private:
         return juce::jmax (0.0, base + players::msToBeats (ms, realBpm));
     }
 
-    int performedVelocity (int raw, double mean, double ix) const
+    /** Velocity of a conformed kick: the family's own table at the slot when the tables are
+        built, else the intensity shaped nominal. */
+    int conformVelocity (int bar, int slot) const
     {
+        const int barIndex = juce::jlimit (0, juce::jmax (0, bars - 1), bar);
+        const double ix = ixBar[static_cast<std::size_t> (barIndex)];
+
+        if (stats != nullptr && stats->isBuilt() && familyIndex >= 0)
+        {
+            const double u = players::unit (seed, u32 (bar), u32 (slot), players::tag ("conformVel"));
+            return juce::jlimit (1, 127, static_cast<int> (std::lround (
+                stats->sampleVelocity (familyIndex, GroovePiece::kick, slot, u, ix, dynamics))));
+        }
+
+        return 100 + static_cast<int> (std::lround (18.0 * ix));
+    }
+
+    int performedVelocity (int raw, double mean, double ix) const    {
         const double shaped = mean + (raw - mean) * (0.7 + 0.6 * dynamics);
         return static_cast<int> (std::lround (shaped))
              + static_cast<int> (std::lround ((ix - velRank) * 30.0));
@@ -1477,10 +1666,16 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.busyRank = pick.busyRank;
     renderer.velRank = pick.velRank;
     renderer.familyStyles = familyStyles;
+    renderer.followStrength = juce::jlimit (0.0, 1.0, request.followStrength);
+    renderer.familyIndex = pick.familyIndex >= 0 && pick.familyIndex < static_cast<int> (familyStyles.size())
+                               ? familyStyles[static_cast<std::size_t> (pick.familyIndex)]
+                               : -1;
+    renderer.stats = &GrooveStats::shared();
     renderer.prepareBars();
 
     const auto run = renderer.chooseRun (playablePhrases (library, pick.performance));
     renderer.renderGrooves (run);
+    renderer.conformKicks();
     renderer.applyFills();
     renderer.applyCrashes();
     renderer.cutAtRegionEnd();

@@ -55,6 +55,7 @@ struct DrummerRequest
     bool swingSixteenths = false;
     double fills = 0.0;               // 0..1 Fill Amount
     double fillComplexity = 0.5;
+    double followStrength = 0.75;     // 0..1 how hard the kicks bend toward a followed track
     juce::uint32 seed = 1;
     bool halfTime = false;
     bool doubleTime = false;

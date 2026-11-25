@@ -367,13 +367,14 @@ void checkServes (const CheckFn& check, const GrooveLibrary& library)
     for (const char* style : { "rock", "funk", "jazz", "hiphop", "latin", "ballad" })
         ok = ok && DrumGrooveEngine::canServe (makeRequest (style, 8), context, library);
 
-    ok = ok && ! DrumGrooveEngine::canServe (makeRequest ("electronic", 8), context, library);
+    // A-04: electronic has a corpus row now (dance 1.0, hiphop 0.5), so the corpus serves it.
+    ok = ok && DrumGrooveEngine::canServe (makeRequest ("electronic", 8), context, library);
 
     auto threeFour = context;
     threeFour.pocket.beatsPerBar = 3;
     ok = ok && ! DrumGrooveEngine::canServe (makeRequest ("rock", 8), threeFour, library);
 
-    check ("DrumGroove_ServesAcousticFourFourOnly", ok);
+    check ("DrumGroove_ServesFourFourCorpusStyles", ok);
 }
 
 void checkDeterminism (const CheckFn& check, const GrooveLibrary& library)
@@ -1054,6 +1055,55 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
     }
 
     check ("Audit32 3.6 swung onsets snap to the straight grid", ok);
+
+    // A-05 (R20 DR2, T2): following keeps the corpus groove and bends the kicks toward it.
+    {
+        auto request = makeRequest ("rock", 4);
+        request.followStrength = 1.0;
+
+        auto context = makeContext (4, 100.0);
+        context.hasFollowTrack = true;
+
+        for (int bar = 0; bar < 4; ++bar)
+            for (double beat : { 0.0, 1.0, 2.0, 3.0 })
+            {
+                RhythmOnset onset;
+                onset.beat = bar * 4.0 + beat;
+                onset.gridBeat = onset.beat;
+                onset.velocity = 110;
+                onset.kick = 1.0f;
+                context.followRhythm.push_back (onset);
+            }
+
+        auto matchRate = [&context] (const std::vector<DrumNote>& notes)
+        {
+            if (context.followRhythm.empty())
+                return 0.0;
+
+            int matched = 0;
+
+            for (const auto& onset : context.followRhythm)
+                for (const auto& note : notes)
+                    if (note.pitch == 36 && std::abs (note.startBeats - onset.gridBeat) < 0.13)
+                    {
+                        ++matched;
+                        break;
+                    }
+
+            return static_cast<double> (matched) / static_cast<double> (context.followRhythm.size());
+        };
+
+        DrumGrooveChoice choice;
+        const auto followed = renderWith (request, context, {}, &choice);
+        const double on = matchRate (followed);
+
+        request.followStrength = 0.0;
+        const auto plain = renderWith (request, context);
+        const double off = matchRate (plain);
+
+        check ("DrumGroove_FollowBendsKicks (" + juce::String (on, 3) + " vs " + juce::String (off, 3) + ")",
+               choice.served && choice.sourceId.isNotEmpty() && on > off + 0.2 && on >= 0.75);
+    }
 }
 
 } // namespace

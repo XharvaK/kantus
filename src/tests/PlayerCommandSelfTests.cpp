@@ -964,6 +964,25 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_InspectWarnsAboutStyleFallback", warned);
     }
 
+    // A-05 (R20 DR2, T2): following with engine auto keeps the corpus take instead of
+    // switching the Drummer to the rules player.
+    {
+        const auto guideTrack = createMidiTrack(service, "Players Follow Guide");
+        insertPlayerRegion(service, "bass", guideTrack, 501, 2, objectOf({ { "seed", 5 }, { "followTrackId", "" } }));
+
+        const auto drummerTrack = createMidiTrack(service, "Players Follow Groove");
+        const auto drummer = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", drummerTrack }, { "bar", 501 }, { "bars", 2 },
+                                                        { "style", "rock" }, { "seed", 5 },
+                                                        { "params", objectOf({ { "engine", "auto" },
+                                                                               { "followTrackId", guideTrack } }) } }));
+        const auto clipId = vget(drummer.readback, "clipId").toString();
+        const auto source = vget(vget(inspectOf(service, clipId), "inspect"), "source").toString();
+        const auto followId = vget(vget(inspectOf(service, clipId), "inspect"), "followTrackId").toString();
+
+        check("Players_FollowKeepsTheCorpusGroove", clipId.isNotEmpty() && followId == guideTrack && source == "groove");
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {

@@ -438,11 +438,9 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     const auto engine = getKey(recipe, "engine", "rules").toString();
     std::vector<DrumNote> notes;
 
-    // When Drummer explicitly follows another track, route through DrummerGenerator
-    // unless caller forced "groove" engine explicitly.
-    const bool drummerFollowActive = !context.followRhythm.empty() && engine == "auto";
-
-    if (engine != "rules" && !drummerFollowActive) {
+    // A-05 (R20 DR2): no auto to rules switch. Auto tries the corpus first for every style
+    // the library covers, following or not, and only the explicit "rules" engine skips it.
+    if (engine != "rules") {
         const auto& library = GrooveLibrary::shared();
         juce::String reason;
         if (library.isLoaded() && DrumGrooveEngine::canServe(request, context, library, &reason)) {
@@ -463,6 +461,21 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     if (out.source.isEmpty()) {
         notes = DrummerGenerator::generate(request, context);
         out.source = "rules";
+
+        // A-04: the why text names the rules profile, its own or the rock fall back.
+        if (out.choice.getDynamicObject() == nullptr)
+            out.choice = makeObject();
+
+        const bool dedicated = DrummerGenerator::hasDedicatedProfile(request.style);
+        setKey(out.choice, "served", false);
+        setKey(out.choice, "rulesProfile", dedicated ? request.style.trim().toLowerCase() : juce::String("rock"));
+
+        auto reason = getKey(out.choice, "reason").toString();
+        if (reason.isEmpty())
+            reason = "the corpus cannot serve " + request.style;
+        reason += dedicated ? "; the rules profile for " + request.style + " plays it"
+                            : "; the rock rules profile plays it";
+        setKey(out.choice, "reason", reason);
     }
 
     for (const auto& note : notes)
@@ -1791,6 +1804,9 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
                 warnings.add("rules player used although the corpus serves " + style);
             else if (lastSource == "rules" && ! corpusStyle)
                 warnings.add("style " + style + " is programmed, the rules player owns it");
+
+            if (! DrummerGenerator::hasDedicatedProfile(style))
+                warnings.add("style " + style + " falls back to the rock rules profile");
 
             if (hasKey(recipe, "engine") && getKey(recipe, "engine").toString() == "rules" && corpusStyle)
                 warnings.add("engine is pinned to rules, the corpus take is muted");

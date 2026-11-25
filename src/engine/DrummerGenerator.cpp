@@ -110,6 +110,8 @@ struct StyleProfile
     bool offbeatHatsOnly = false;
     bool allowSixteenthHats = true;
     bool weightedGhosts = false;       // rock and funk weight the ghosts by 16th position
+    bool tripletFills = false;         // shuffle and jazz fills use the 1/12 beat grid
+    bool fallback = false;             // true when the style has no profile and rock answered
 
     int kickVelocity = 110;
     int snareVelocity = 104;
@@ -202,6 +204,7 @@ StyleProfile makeJazz()
     s.hatAccents = { 0.0, 2.0 };
     s.ridePattern = true;
     s.allowSixteenthHats = false;
+    s.tripletFills = true;
     s.kickVelocity = 58;
     s.snareVelocity = 96;
     s.rideAccentVelocity = 82;
@@ -281,6 +284,165 @@ StyleProfile makeElectronic()
     return s;
 }
 
+StyleProfile makeGospel()
+{
+    // Gospel: 16th hats, heavy ghost snares, a kick that pushes the and of 2 and the 4.
+    StyleProfile s;
+    s.id = "gospel";
+    s.kick = { 0.0, 2.5 };
+    s.kickVariation = { 0.0, 1.75, 2.5, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.75 };
+    s.ghostSlots = offBeatSixteenths();
+    s.hatAccents = { 0.0, 1.5, 2.0, 3.5 };
+    s.hatSubdivision = 4;
+    s.weightedGhosts = true;
+    s.kickVelocity = 112;
+    s.snareVelocity = 104;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 60;
+    s.accentGap = 72.0;
+    s.ghostBase = 0.50;
+    s.compChance = 0.45;
+    s.openHatChance = 0.30;
+    s.velocityCorrelation = 0.5;
+    return s;
+}
+
+StyleProfile makeBlues()
+{
+    // Blues shuffle: even 8th hats here, the band swing bends them into the shuffle.
+    StyleProfile s;
+    s.id = "blues";
+    s.kick = { 0.0, 2.0 };
+    s.kickVariation = { 0.0, 1.5, 2.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.5 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.hatSubdivision = 2;
+    s.allowSixteenthHats = false;
+    s.tripletFills = true;
+    s.kickVelocity = 106;
+    s.snareVelocity = 100;
+    s.hatAccentVelocity = 86;
+    s.hatNormalVelocity = 66;
+    s.accentGap = 70.0;
+    s.ghostBase = 0.35;
+    s.compChance = 0.6;
+    s.openHatChance = 0.15;
+    s.velocityCorrelation = 0.6;
+    return s;
+}
+
+StyleProfile makeSoul()
+{
+    StyleProfile s;
+    s.id = "soul";
+    s.kick = { 0.0, 1.5, 2.5 };
+    s.kickVariation = { 0.0, 2.0, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.25 };
+    s.ghostSlots = offBeatSixteenths();
+    s.hatAccents = { 0.0, 2.0 };
+    s.kickVelocity = 104;
+    s.snareVelocity = 100;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 62;
+    s.accentGap = 66.0;
+    s.ghostBase = 0.40;
+    s.compChance = 0.4;
+    s.openHatChance = 0.35;
+    s.velocityCorrelation = 0.5;
+    return s;
+}
+
+StyleProfile makeHipHop()
+{
+    StyleProfile s;
+    s.id = "hiphop";
+    s.kick = { 0.0, 2.5 };
+    s.kickVariation = { 0.0, 1.5, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.0, 2.0 };
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 112;
+    s.snareVelocity = 104;
+    s.hatAccentVelocity = 86;
+    s.hatNormalVelocity = 62;
+    s.accentGap = 60.0;
+    s.ghostBase = 0.30;
+    s.openHatChance = 0.20;
+    s.velocityCorrelation = 0.3;
+    return s;
+}
+
+StyleProfile makeLatin()
+{
+    // Afrocuban: the tumbao kick, clave comps and offbeat hat accents.
+    StyleProfile s;
+    s.id = "latin";
+    s.kick = { 0.0, 2.5 };
+    s.kickVariation = { 0.0, 1.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 1.5, 3.5 };
+    s.ghostSlots = { 1.25, 2.25, 3.25 };
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 104;
+    s.snareVelocity = 98;
+    s.hatAccentVelocity = 80;
+    s.hatNormalVelocity = 62;
+    s.accentGap = 64.0;
+    s.ghostBase = 0.40;
+    s.compChance = 0.6;
+    s.openHatChance = 0.20;
+    s.velocityCorrelation = 0.4;
+    return s;
+}
+
+StyleProfile makeReggae()
+{
+    // One drop: the snare lands on beat 3, the hats push the offbeats.
+    StyleProfile s;
+    s.id = "reggae";
+    s.kick = { 0.0, 2.0 };
+    s.snare = { 3.0 };
+    s.ghostSlots = { 1.5, 3.5 };
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 108;
+    s.snareVelocity = 96;
+    s.hatAccentVelocity = 86;
+    s.hatNormalVelocity = 60;
+    s.accentGap = 60.0;
+    s.ghostBase = 0.15;
+    s.openHatChance = 0.10;
+    s.velocityCorrelation = 0.2;
+    return s;
+}
+
+StyleProfile makeCountry()
+{
+    StyleProfile s;
+    s.id = "country";
+    s.kick = { 0.0, 2.0 };
+    s.kickVariation = { 0.0, 1.5, 2.5 };
+    s.snare = { 1.0, 3.0 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.0, 1.0, 2.0, 3.0 };
+    s.kickVelocity = 104;
+    s.snareVelocity = 98;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 64;
+    s.accentGap = 64.0;
+    s.ghostBase = 0.30;
+    s.openHatChance = 0.20;
+    s.velocityCorrelation = 0.5;
+    return s;
+}
+
 StyleProfile styleProfileFor (const juce::String& styleName)
 {
     const auto id = styleName.trim().toLowerCase();
@@ -291,7 +453,18 @@ StyleProfile styleProfileFor (const juce::String& styleName)
     if (id == "ballad")     return makeBallad();
     if (id == "punk")       return makePunk();
     if (id == "electronic") return makeElectronic();
-    return makeRock();
+    if (id == "gospel")     return makeGospel();
+    if (id == "blues")      return makeBlues();
+    if (id == "soul")       return makeSoul();
+    if (id == "hiphop")     return makeHipHop();
+    if (id == "latin")      return makeLatin();
+    if (id == "reggae")     return makeReggae();
+    if (id == "country")    return makeCountry();
+    if (id == "rock")       return makeRock();
+
+    auto fallback = makeRock();
+    fallback.fallback = true;
+    return fallback;
 }
 
 // ---------------------------------------------------------------------------
@@ -1268,6 +1441,7 @@ DrummerRequest normalised (const DrummerRequest& input)
     r.swing = clamp01 (r.swing);
     r.fills = clamp01 (r.fills);
     r.fillComplexity = clamp01 (r.fillComplexity);
+    r.followStrength = clamp01 (r.followStrength);
 
     auto clampNote = [] (int value, int fallback)
     {
@@ -1480,7 +1654,9 @@ bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
 {
     const auto id = style.trim().toLowerCase();
     return id == "rock" || id == "pop" || id == "funk" || id == "jazz" || id == "ballad"
-           || id == "punk" || id == "electronic";
+           || id == "punk" || id == "electronic" || id == "gospel" || id == "blues"
+           || id == "soul" || id == "hiphop" || id == "latin" || id == "reggae"
+           || id == "country";
 }
 
 juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
@@ -1502,6 +1678,7 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("swingSixteenths", request.swingSixteenths);
     object->setProperty ("fills", request.fills);
     object->setProperty ("fillComplexity", request.fillComplexity);
+    object->setProperty ("followStrength", request.followStrength);
     object->setProperty ("seed", static_cast<juce::int64> (request.seed));
     object->setProperty ("halfTime", request.halfTime);
     object->setProperty ("doubleTime", request.doubleTime);
@@ -1599,6 +1776,7 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.swingSixteenths = readBool ("swingSixteenths", request.swingSixteenths);
     request.fills = readDouble ("fills", request.fills);
     request.fillComplexity = readDouble ("fillComplexity", request.fillComplexity);
+    request.followStrength = readDouble ("followStrength", request.followStrength);
     request.seed = static_cast<juce::uint32> (readInt64 ("seed", static_cast<juce::int64> (request.seed)));
     request.halfTime = readBool ("halfTime", request.halfTime);
     request.doubleTime = readBool ("doubleTime", request.doubleTime);
