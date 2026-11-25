@@ -417,7 +417,20 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                         if (node.getProperty ("type").toString() == "drummer"
                             && clipStartBeat (*midi) <= start + 1.0e-6 && clipEndBeat (*midi) > start)
                         {
-                            context.pocket.swing = juce::jlimit (0.0, 1.0, static_cast<double> (node.getProperty ("swing", 0.0)));
+                            // A-07 (R20 B5): a corpus take publishes the swing it was played
+                            // at, so a swung take keeps its swing on a straight band. A take
+                            // from the rules player publishes only the recipe swing.
+                            const double recipeSwing = juce::jlimit (0.0, 1.0, static_cast<double> (node.getProperty ("swing", 0.0)));
+                            double published = recipeSwing;
+
+                            if (node.getProperty ("lastSource").toString() == "groove"
+                                && node.hasProperty ("measuredSwing"))
+                            {
+                                const double ratio = static_cast<double> (node.getProperty ("measuredSwing"));
+                                published = juce::jlimit (0.0, 1.0, (ratio - 0.5) * 6.0);
+                            }
+
+                            context.pocket.swing = published;
                             context.pocket.swingSixteenths = static_cast<bool> (node.getProperty ("swingSixteenths", false));
                         }
                     }

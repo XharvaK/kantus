@@ -1104,6 +1104,121 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
         check ("DrumGroove_FollowBendsKicks (" + juce::String (on, 3) + " vs " + juce::String (off, 3) + ")",
                choice.served && choice.sourceId.isNotEmpty() && on > off + 0.2 && on >= 0.75);
     }
+
+    // A-06 (R20 DR6, T4): closed hats stay closed, the CC4 closes them before the note, and
+    // Hat Openness moves the open and semi share without touching the accents.
+    {
+        auto request = makeRequest ("rock", 8);
+        request.hatOpenness = 0.5;
+        const auto notes = renderWith (request, makeContext (8, 100.0));
+
+        int closed = 0;
+        int labelledOpen = 0;
+
+        for (const auto& note : notes) {
+            if (note.pitch != 42)
+                continue;
+            ++closed;
+
+            if (note.articulation == "open")
+                ++labelledOpen;
+        }
+
+        std::vector<DrumNote> cc4;
+        for (const auto& note : notes)
+            if (note.pitch == 4)
+                cc4.push_back (note);
+
+        bool closedCc4Ok = closed > 0;
+
+        for (const auto& note : notes) {
+            if (note.pitch != 42 || note.articulation == "open" || note.articulation == "semi")
+                continue;
+
+            int value = -1;
+            for (const auto& cc : cc4) {
+                if (cc.startBeats <= note.startBeats - 1.0e-9)
+                    value = cc.velocity;
+                else
+                    break;
+            }
+            closedCc4Ok = closedCc4Ok && value >= 100;
+        }
+
+        const double share = closed > 0 ? static_cast<double> (labelledOpen) / closed : 1.0;
+        check ("DrumGroove_ClosedHatsStayClosed (" + juce::String (share, 3) + ")",
+               closed >= 8 && share <= 0.15 && closedCc4Ok);
+
+        auto open = makeRequest ("rock", 8);
+        open.hatOpenness = 1.0;
+        auto shut = makeRequest ("rock", 8);
+        shut.hatOpenness = 0.0;
+
+        auto countOpenish = [] (const std::vector<DrumNote>& list)
+        {
+            int n = 0;
+            for (const auto& note : list)
+                if (note.articulation == "open" || note.articulation == "semi")
+                    ++n;
+            return n;
+        };
+
+        const int openCount = countOpenish (renderWith (open, makeContext (8, 100.0)));
+        const int shutCount = countOpenish (renderWith (shut, makeContext (8, 100.0)));
+        check ("DrumGroove_HatOpennessMovesTheOpenShare (" + juce::String (openCount) + " vs "
+                   + juce::String (shutCount) + ")",
+               openCount > shutCount);
+
+        // A-06: ballads close the pedal on 2 and 4.
+        auto ballad = makeRequest ("ballad", 4);
+        const auto balladNotes = renderWith (ballad, makeContext (4, 80.0));
+        int pedalOnBackbeats = 0;
+
+        for (const auto& note : balladNotes) {
+            if (note.pitch != 44)
+                continue;
+
+            const double inBar = note.startBeats - std::floor (note.startBeats / 4.0) * 4.0;
+
+            if (std::abs (inBar - 1.0) < 0.06 || std::abs (inBar - 3.0) < 0.06)
+                ++pedalOnBackbeats;
+        }
+
+        check ("DrumGroove_BalladPedalChickOnTwoAndFour", pedalOnBackbeats >= 3);
+    }
+
+    // A-07 (R20 B5, Owner Q6 a, T5): a swung take keeps its swing when the band does not swing.
+    {
+        auto request = makeRequest ("blues", 8);
+        request.bpm = 72.0;
+        DrumGrooveOptions options;
+        options.drummer = 5;
+
+        auto context = makeContext (8, 72.0);
+        context.pocket.swing = 0.0;
+
+        DrumGrooveChoice choice;
+        const auto notes = renderWith (request, context, options, &choice);
+
+        double sum = 0.0;
+        int count = 0;
+
+        for (const auto& note : notes) {
+            if (note.pitch == 4)
+                continue;
+
+            const double frac = note.startBeats - std::floor (note.startBeats + 1.0e-9);
+
+            if (frac >= 0.45 && frac < 0.72) {
+                sum += frac;
+                ++count;
+            }
+        }
+
+        const double ratio = count > 0 ? sum / static_cast<double> (count) : 0.5;
+        check ("DrumGroove_SwungTakeKeepsItsSwing (" + juce::String (ratio, 3) + ")",
+               choice.served && count >= 8 && ratio >= 0.55);
+    }
 }
 
 } // namespace

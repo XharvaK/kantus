@@ -24,10 +24,18 @@ constexpr int kLandingCeilingTick = 1800;
 constexpr int kDrumChannel = 10;
 constexpr double kWindowMs = 15.0;
 constexpr double kMaxOffsetMs = 45.0;
-constexpr int kSemiOpenness = 115;
-constexpr int kOpennessJump = 40;
+constexpr int kSemiOpenness = 80;      // the o' value of a semi open hat (band 24..96)
+constexpr int kOpennessJump = 12;
 constexpr int kCc4Closed = 110;
 constexpr int kCc4Pitch = 4;
+
+// A-06 (R20 DR6): openness is normalised per performance. o' = 255 * (o - oRest - 8) / (255 - oRest - 8).
+// A closed hat is labelled open at or above kOpenLabelOpen, and semi from kOpenLabelOpen up to
+// kOpenLabelSemi. Both are UNVERIFIED A/B values: tune them against the taken kit samples.
+constexpr int kOpenLabelOpen = 24;
+constexpr int kOpenLabelSemi = 96;
+constexpr int kOpennessRestPad = 8;
+constexpr double kCc4LeadMs = 5.0;
 
 // Measured swing: the mean position of the off-eighth onsets inside their beat, as a
 // fraction of the beat. Even eighths sit at 0.5, a triplet feel at two thirds. A
@@ -215,16 +223,33 @@ double baseLengthOf (GroovePiece piece) noexcept
     return 0.2;
 }
 
-/** Hi-hat openness on the 0..255 scale. Open hats are never closed. */
-int normalisedOpenness (GroovePiece piece, int openness) noexcept
+/** Hi-hat openness on the 0..255 scale after the per performance normalisation of A-06.
+    Closed hats compare against the take's own resting openness, so a kit that sits at 40
+    reads as closed rather than half open. */
+int normalisedOpenness (GroovePiece piece, int openness, int rest) noexcept
 {
-    if (piece == GroovePiece::hatClosed)
-        return juce::jlimit (0, 255, openness);
+    if (piece != GroovePiece::hatClosed && piece != GroovePiece::hatOpen)
+        return 0;
 
-    if (piece == GroovePiece::hatOpen)
-        return openness > 0 ? juce::jlimit (0, 255, openness) : 255;
+    const int raw = piece == GroovePiece::hatOpen ? (openness > 0 ? juce::jlimit (0, 255, openness) : 255)
+                                                 : juce::jlimit (0, 255, openness);
+    const double denominator = 255.0 - static_cast<double> (rest) - kOpennessRestPad;
 
-    return 0;
+    if (denominator <= 0.0)
+        return raw > rest ? 255 : 0;
+
+    return juce::jlimit (0, 255, static_cast<int> (std::lround (
+        (static_cast<double> (raw) - static_cast<double> (rest) - kOpennessRestPad)
+            * 255.0 / denominator)));
+}
+
+/** A-06 labels: 0 closed, 1 semi, 2 open, from the normalised openness o'. */
+int opennessLabel (int normalised) noexcept
+{
+    if (normalised >= kOpenLabelSemi)
+        return 2;
+
+    return normalised >= kOpenLabelOpen ? 1 : 0;
 }
 
 //==============================================================================
@@ -292,11 +317,32 @@ std::vector<int> playablePhrases (const GrooveLibrary& library, int performance)
     return out;
 }
 
+/** A-06: median openness of a performance's closed hats, the oRest of the take. */
+int closedHatRestOpenness (const GrooveLibrary& library, int performance)
+{
+    std::vector<int> values;
+
+    for (int index : playablePhrases (library, performance))
+    {
+        const auto& phrase = library.phrases()[static_cast<std::size_t> (index)];
+        const GrooveEvent* events = library.phraseEvents (phrase);
+
+        for (int e = 0; events != nullptr && e < phrase.eventCount; ++e)
+            if (events[e].piece == GroovePiece::hatClosed)
+                values.push_back (static_cast<int> (events[e].openness));
+    }
+
+    if (values.empty())
+        return 0;
+
+    std::sort (values.begin(), values.end());
+    return values[values.size() / 2];
+}
+
 /** Mean position of the off-eighth onsets of a performance's playable phrases, as a
     fraction of the beat: 0.5 for even eighths, about two thirds for a triplet feel.
     Falls back to even eighths when the phrases hold no off-eighth. */
-double measuredSwingRatio (const GrooveLibrary& library, int performance)
-{
+double measuredSwingRatio (const GrooveLibrary& library, int performance){
     const auto& phrases = library.phrases();
     double sum = 0.0;
     int count = 0;
@@ -625,6 +671,7 @@ public:
     double followStrength = 0.0;
     int familyIndex = -1;                 // the corpus family of the chosen performance
     const GrooveStats* stats = nullptr;   // measured tables, for conform velocities
+    int restOpenness = 0;                 // A-06: the take's resting closed hat openness
     std::vector<int> familyStyles;
 
     // Outputs of the rendering.
@@ -813,14 +860,26 @@ public:
                     continue;
 
                 GroovePiece piece = event.piece;
-                int openness = normalisedOpenness (event.piece, event.openness);
+                int openness = normalisedOpenness (event.piece, event.openness, restOpenness);
 
                 if (piece == GroovePiece::hatClosed && liftBar[b])
                 {
-                    if (players::unit (seed, u32 (sectionOfBar[b]), players::tag ("liftHat")) < 0.5)
+                    const double liftChance = juce::jlimit (0.0, 1.0, 0.5 + 0.4 * (request.hatOpenness - 0.5));
+
+                    if (players::unit (seed, u32 (sectionOfBar[b]), players::tag ("liftHat")) < liftChance)
                         openness = kSemiOpenness;
                     else
                         piece = GroovePiece::ride;
+                }
+
+                // A-06: Hat Openness shifts the per bar probability of semi and open hats.
+                if (piece == GroovePiece::hatClosed && ! thinBar[b])
+                {
+                    const double openBias = juce::jlimit (-0.5, 0.5, request.hatOpenness - 0.5);
+                    const double semiChance = juce::jlimit (0.0, 0.5, 0.10 + 0.4 * openBias);
+
+                    if (players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("hatSemi")) < semiChance)
+                        openness = kSemiOpenness;
                 }
 
                 int velocity = performedVelocity (event.velocity, phrase.meanVelocity, ix);
@@ -1160,15 +1219,26 @@ public:
 
         notes.push_back (controllerNote (0.0, kCc4Closed));
 
-        int lastSent = 0;
+        // A-06: a CC4 goes out for a change of at least 12, five milliseconds before the hat,
+        // and a closed value always follows an open hat.
+        int lastSent = kCc4Closed;
+        bool openPending = false;
+        const double leadBeats = kCc4LeadMs * realBpm / 60000.0;
 
         for (const auto& entry : hatOpenness)
         {
-            if (std::abs (entry.second - lastSent) > kOpennessJump)
+            const int value = controllerFor (entry.second);
+            const int label = opennessLabel (entry.second);
+            const bool changed = std::abs (value - lastSent) >= kOpennessJump;
+            const bool closesAfterOpen = openPending && label == 0;
+
+            if (changed || closesAfterOpen)
             {
-                notes.push_back (controllerNote (entry.first, controllerFor (entry.second)));
-                lastSent = entry.second;
+                notes.push_back (controllerNote (juce::jmax (0.0, entry.first - leadBeats), value));
+                lastSent = value;
             }
+
+            openPending = label != 0;
         }
 
         std::stable_sort (notes.begin(), notes.end(), [] (const DrumNote& a, const DrumNote& b)
@@ -1230,9 +1300,12 @@ private:
     /** Moves the source off-eighth (sourceRatio of a beat) to the band's swing position.
         Downbeats stay put and both halves of the beat scale in proportion, so a swung
         performance is remapped to the band instead of being swung a second time. A
-        straight source keeps its own microtiming and takes the band warp directly. */
+        straight source keeps its own microtiming and takes the band warp directly.
+        With no band swing a swung take keeps its own swing (A-07, R20 B5). */
     double warpSwing (double beat, double sourceRatio) const
     {
+        const double bandSwing = juce::jlimit (0.0, 1.0, context.pocket.swing);
+
         if (context.pocket.swingSixteenths)
         {
             // A triplet source is already swung; shaping it again would swing it twice.
@@ -1245,7 +1318,24 @@ private:
         if (sourceRatio < kSwungSwingRatio)
             return context.swungBeat (beat);
 
+        // A swung take on a straight band keeps the swing it was played at.
+        if (bandSwing <= 0.0)
+            return swingWarp (beat, juce::jlimit (0.5, kTripletSwingRatio, sourceRatio));
+
         return context.swungBeat (unwarpSwing (beat, sourceRatio));
+    }
+
+    /** Straight grid to a swung grid at ratio: the off-eighth of each beat lands on ratio. */
+    static double swingWarp (double beat, double ratio) noexcept
+    {
+        const double pairStart = std::floor (beat + 1.0e-9);
+        const double inPair = beat - pairStart;
+        const double split = juce::jlimit (0.5, 0.75, ratio);
+
+        if (inPair < 0.5)
+            return pairStart + inPair * (split / 0.5);
+
+        return pairStart + split + (inPair - 0.5) * ((1.0 - split) / 0.5);
     }
 
     /** Timing transform shared by grooves, fills and landings. sourceRatio is the
@@ -1425,7 +1515,7 @@ private:
             hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
             hit.beat = placeBeat (hit.grid, point.offsetMs, fillSwingRatio, isSnarePiece (event.piece));
             hit.velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar));
-            hit.openness = normalisedOpenness (event.piece, event.openness);
+            hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
             hit.fill = true;
             hits.push_back (hit);
         }
@@ -1452,7 +1542,7 @@ private:
                 hit.grid = nextStart;
                 hit.beat = placeBeat (nextStart, 0.0, kStraightSwingRatio, isSnarePiece (event.piece));
                 hit.velocity = velocity;
-                hit.openness = normalisedOpenness (event.piece, event.openness);
+                hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
                 hit.fill = ! isCrashPiece (event.piece);
                 hit.fixed = true;
                 hits.push_back (hit);
@@ -1486,8 +1576,19 @@ private:
         if (isCrashPiece (hit.piece))
             return "crash";
 
-        if (hit.piece == GroovePiece::hatOpen || (hit.piece == GroovePiece::hatClosed && hit.openness > 0))
-            return "open";
+        if (hit.piece == GroovePiece::hatOpen)
+            return opennessLabel (hit.openness) >= 2 ? "open" : (opennessLabel (hit.openness) == 1 ? "semi" : "open");
+
+        if (hit.piece == GroovePiece::hatClosed)
+        {
+            const int label = opennessLabel (hit.openness);
+
+            if (label >= 2)
+                return "open";
+
+            if (label == 1)
+                return "semi";
+        }
 
         if (hit.piece == GroovePiece::snare && hit.velocity < 50)
             return "ghost";
@@ -1666,6 +1767,8 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.busyRank = pick.busyRank;
     renderer.velRank = pick.velRank;
     renderer.familyStyles = familyStyles;
+    renderer.stats = &GrooveStats::shared();
+    renderer.restOpenness = closedHatRestOpenness (library, pick.performance);
     renderer.followStrength = juce::jlimit (0.0, 1.0, request.followStrength);
     renderer.familyIndex = pick.familyIndex >= 0 && pick.familyIndex < static_cast<int> (familyStyles.size())
                                ? familyStyles[static_cast<std::size_t> (pick.familyIndex)]

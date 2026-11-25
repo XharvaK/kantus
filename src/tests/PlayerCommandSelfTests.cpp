@@ -983,6 +983,43 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_FollowKeepsTheCorpusGroove", clipId.isNotEmpty() && followId == guideTrack && source == "groove");
     }
 
+    // A-07 (R20 B5, Owner Q6 a, T5): a swung Drummer publishes measuredSwing, and its
+    // followers read it unless they lock their own swing.
+    {
+        const auto drummerTrack = createMidiTrack(service, "Players Published Swing");
+        const auto drummer = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", drummerTrack }, { "bar", 511 }, { "bars", 4 },
+                                                        { "style", "jazz" }, { "seed", 9 }, { "swing", 0.0 },
+                                                        { "params", objectOf({ { "engine", "groove" },
+                                                                               { "drummer", 1 } }) } }));
+        const auto drummerId = vget(drummer.readback, "clipId").toString();
+        const double measured = numberOf(vget(vget(inspectOf(service, drummerId), "recipe"), "measuredSwing"));
+
+        const auto bassTrack = createMidiTrack(service, "Players Published Swing Bass");
+        const auto bass = insertPlayerRegion(service, "bass", bassTrack, 511, 4,
+                                             objectOf({ { "seed", 9 }, { "followTrackId", drummerTrack },
+                                                        { "swing", 0.0 } }));
+        const auto bassBand = vget(vget(inspectOf(service, vget(bass, "clipId").toString()), "inspect"), "band");
+        const double bandSwing = numberOf(vget(bassBand, "swing"));
+
+        const auto drummerInspect = vget(inspectOf(service, drummerId), "inspect");
+        const auto choice = vget(drummerInspect, "grooveChoice");
+        const auto sourceId = vget(choice, "sourceId").toString();
+        const int chosenDrummer = static_cast<int>(numberOf(vget(choice, "drummer")));
+
+        const auto locked = insertPlayerRegion(service, "bass", bassTrack, 513, 4,
+                                               objectOf({ { "seed", 10 }, { "followTrackId", drummerTrack },
+                                                          { "swing", 0.0 }, { "swingLock", true } }));
+        const auto lockedBand = vget(vget(inspectOf(service, vget(locked, "clipId").toString()), "inspect"), "band");
+        const double lockedSwing = numberOf(vget(lockedBand, "swing"));
+
+        const double expected = juce::jlimit(0.0, 1.0, (measured - 0.5) * 6.0);
+        check("Players_FollowersReadPublishedSwing (" + juce::String (measured, 3) + ", "
+                  + juce::String (bandSwing, 3) + ", " + juce::String (lockedSwing, 3) + ", "
+                  + sourceId + ", drummer " + juce::String (chosenDrummer) + ")",
+              measured >= 0.55 && std::abs(bandSwing - expected) < 0.05 && lockedSwing < 0.05);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {

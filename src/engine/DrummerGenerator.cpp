@@ -793,6 +793,14 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 if (style.offbeatHatsOnly && ! isOffbeatEighth (position))
                     continue;
 
+                // A-06: a ballad closes the pedal on 2 and 4 instead of a stick hat.
+                if (style.id == "ballad" && (sameGrid (position, 1.0) || sameGrid (position, 3.0)))
+                {
+                    add (DrumPiece::hatPedal, request.pedalHatNote, barStart + position, 0.15,
+                         style.hatNormalVelocity + 4, "pedal", false);
+                    continue;
+                }
+
                 const bool accent = containsPosition (style.hatAccents, position);
                 const bool lastStep = position + hatStep >= barLength - kEpsilon;
                 const bool openCandidate = style.offbeatHatsOnly ? isOffbeatEighth (position) : lastStep;
@@ -1347,10 +1355,14 @@ void applyPieceMask (const std::vector<RawHit>& hits, std::vector<bool>& removed
 std::vector<DrumNote> materialise (const std::vector<RawHit>& hits,
                                    const std::vector<bool>& removed,
                                    double limitBeats,
-                                   const DrumMap& map)
+                                   const DrumMap& map,
+                                   double bpm)
 {
     std::vector<DrumNote> notes;
     notes.reserve (hits.size() + 16);
+
+    // A-06: a hi-hat controller move goes out five milliseconds before the note it shapes.
+    const double leadBeats = 5.0 * juce::jmax (20.0, bpm) / 60000.0;
 
     auto addController = [&notes] (double beat, int value)
     {
@@ -1395,14 +1407,14 @@ std::vector<DrumNote> materialise (const std::vector<RawHit>& hits,
 
         if (hit.piece == DrumPiece::hatOpen)
         {
-            addController (hit.beat, map.cc4Value (1.0));
+            addController (juce::jmax (0.0, hit.beat - leadBeats), map.cc4Value (1.0));
 
             const auto next = std::upper_bound (closedBeats.begin(), closedBeats.end(), hit.beat + 1e-9);
 
             if (next != closedBeats.end())
-                addController (*next, map.cc4Value (0.0));
+                addController (juce::jmax (0.0, *next - leadBeats), map.cc4Value (0.0));
             else if (hit.beat + hit.length < limitBeats - 1e-9)
-                addController (hit.beat + hit.length, map.cc4Value (0.0));
+                addController (juce::jmax (0.0, hit.beat + hit.length - leadBeats), map.cc4Value (0.0));
         }
     }
 
@@ -1442,6 +1454,7 @@ DrummerRequest normalised (const DrummerRequest& input)
     r.fills = clamp01 (r.fills);
     r.fillComplexity = clamp01 (r.fillComplexity);
     r.followStrength = clamp01 (r.followStrength);
+    r.hatOpenness = clamp01 (r.hatOpenness);
 
     auto clampNote = [] (int value, int fallback)
     {
@@ -1591,7 +1604,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     applyLimbWindow (hits, removed, bpm);
     applyPieceMask (hits, removed, request, map);
 
-    return materialise (hits, removed, limitBeats, map);
+    return materialise (hits, removed, limitBeats, map, bpm);
 }
 
 juce::String DrummerGenerator::notesToCanonicalText (const std::vector<DrumNote>& notes)
@@ -1679,6 +1692,7 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("fills", request.fills);
     object->setProperty ("fillComplexity", request.fillComplexity);
     object->setProperty ("followStrength", request.followStrength);
+    object->setProperty ("hatOpenness", request.hatOpenness);
     object->setProperty ("seed", static_cast<juce::int64> (request.seed));
     object->setProperty ("halfTime", request.halfTime);
     object->setProperty ("doubleTime", request.doubleTime);
@@ -1777,6 +1791,7 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.fills = readDouble ("fills", request.fills);
     request.fillComplexity = readDouble ("fillComplexity", request.fillComplexity);
     request.followStrength = readDouble ("followStrength", request.followStrength);
+    request.hatOpenness = readDouble ("hatOpenness", request.hatOpenness);
     request.seed = static_cast<juce::uint32> (readInt64 ("seed", static_cast<juce::int64> (request.seed)));
     request.halfTime = readBool ("halfTime", request.halfTime);
     request.doubleTime = readBool ("doubleTime", request.doubleTime);

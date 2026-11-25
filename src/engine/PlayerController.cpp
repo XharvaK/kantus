@@ -411,6 +411,29 @@ juce::String fillBarsText(const std::vector<PlayerEvent>& events, double beatsPe
     return bars.joinIntoString(",");
 }
 
+/** A-07: the mean position of the off-eighth onsets inside their beat, as a fraction of
+    the beat. 0.5 is even eighths, two thirds a triplet. Used as the drummer's measuredSwing
+    receipt, which its followers read. */
+double measuredSwingOfEvents (const std::vector<PlayerEvent>& events)
+{
+    double sum = 0.0;
+    int count = 0;
+
+    for (const auto& event : events) {
+        if (event.kind != PlayerEvent::Kind::note)
+            continue;
+
+        const double frac = event.startBeats - std::floor (event.startBeats + 1.0e-9);
+
+        if (frac >= 0.45 && frac < 0.72) {
+            sum += frac;
+            ++count;
+        }
+    }
+
+    return count > 0 ? sum / static_cast<double>(count) : 0.5;
+}
+
 Generated generateEvents(const juce::String& type, const juce::var& recipe, const BandContext& context, int bars){
     Generated out;
 
@@ -1097,6 +1120,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     if (type == "drummer") {
         node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
         node.setProperty("lastFillBars", fillBarsText(generated.events, beatsPerBarAt(edit, start)), um);
+        node.setProperty("measuredSwing", measuredSwingOfEvents(generated.events), um);
     }
 
     const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);

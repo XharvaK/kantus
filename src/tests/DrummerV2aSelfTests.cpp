@@ -483,8 +483,11 @@ void runDrummerV2aSelfTests (const CheckFn& check)
 
                 bool preceded = false;
 
+                // A-06: the controller goes out five milliseconds before the hat, so the
+                // value sits in the 0.02 beat window up to the note.
                 for (const auto& c : cc)
-                    if (std::abs (c.startBeats - open.startBeats) < 1e-9 && c.velocity <= 20)
+                    if (c.startBeats <= open.startBeats + 1e-9
+                        && c.startBeats >= open.startBeats - 0.02 && c.velocity <= 20)
                         preceded = true;
 
                 ok = ok && preceded;
@@ -503,7 +506,8 @@ void runDrummerV2aSelfTests (const CheckFn& check)
                     bool closedValue = false;
 
                     for (const auto& c : cc)
-                        if (std::abs (c.startBeats - nextClosed->startBeats) < 1e-9 && c.velocity >= 90)
+                        if (c.startBeats <= nextClosed->startBeats + 1e-9
+                            && c.startBeats >= nextClosed->startBeats - 0.02 && c.velocity >= 90)
                             closedValue = true;
 
                     ok = ok && closedValue;
