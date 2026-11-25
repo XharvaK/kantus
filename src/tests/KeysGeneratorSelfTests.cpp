@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <set>
+#include <utility>
 #include <vector>
 
 namespace kantus::tests {
@@ -794,6 +795,125 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
             }
 
         check ("Audit32 3.8 keys describeParams reports strum range -1..1", found && correct);
+    }
+
+    // C-01 R20 K8 (T7): no pedal down interval may cover two different chords' pitch class
+    // sets. A push, an approach or a fill push that already voices the next chord must be
+    // played with the pedal up, so the lift leads the earliest of them.
+    {
+        const auto pcOf = [] (int value) { return ((value % 12) + 12) % 12; };
+
+        const auto notePcsIn = [&] (const std::vector<PlayerEvent>& events, double from, double to)
+        {
+            std::vector<int> pcs;
+
+            for (const auto& e : events)
+            {
+                if (! e.isNote() || e.startBeats < from - 1.0e-9 || e.startBeats >= to - 1.0e-9)
+                    continue;
+
+                if (e.articulation == "fill" || e.articulation == "approach")
+                    continue;
+
+                pcs.push_back (pcOf (e.pitch));
+            }
+
+            std::sort (pcs.begin(), pcs.end());
+            pcs.erase (std::unique (pcs.begin(), pcs.end()), pcs.end());
+            return pcs;
+        };
+
+        std::vector<std::vector<ChordSpan>> grids;
+        grids.push_back ({ makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                           makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
+                           makeChord (8.0, 12.0, 5, { 0, 4, 7 }, "F"),
+                           makeChord (12.0, 16.0, 7, { 0, 4, 7 }, "G") });
+        grids.push_back ({ makeChord (0.0, 2.0, 0, { 0, 4, 7 }, "C"),
+                           makeChord (2.0, 4.0, 9, { 0, 3, 7 }, "Am"),
+                           makeChord (4.0, 6.0, 5, { 0, 4, 7 }, "F"),
+                           makeChord (6.0, 8.0, 7, { 0, 4, 7 }, "G") });
+        grids.push_back ({ makeChord (0.0, 8.0, 0, { 0, 4, 7 }, "C"),
+                           makeChord (8.0, 16.0, 9, { 0, 3, 7 }, "Am"),
+                           makeChord (16.0, 24.0, 5, { 0, 4, 7 }, "F"),
+                           makeChord (24.0, 32.0, 7, { 0, 4, 7 }, "G") });
+
+        juce::String failure;
+        int intervals = 0;
+
+        for (const auto& grid : grids)
+        {
+            const double length = grid.back().endBeat;
+            const auto context = makeContext (length, grid);
+
+            for (const auto& style : KeysGenerator::styleIds())
+                for (double cx : { 0.25, 0.6, 0.95 })
+                    for (double fills : { 0.0, 1.0 })
+                        for (std::uint32_t seed = 1; seed <= 3; ++seed)
+                        {
+                            auto request = KeysGenerator::defaultsForStyle (style);
+                            request.seed = seed;
+                            request.bars = static_cast<int> (length / 4.0);
+                            request.complexity = cx;
+                            request.fills = fills;
+                            request.sustainPedal = 1;   // the pedal is off by default in most styles
+
+                            const auto events = KeysGenerator::generate (request, context);
+                            std::vector<PlayerEvent> pedal;
+
+                            for (const auto& e : events)
+                                if (e.kind == PlayerEvent::Kind::controller && e.pitch == 64)
+                                    pedal.push_back (e);
+
+                            std::vector<std::pair<double, double>> spans;
+                            double down = -1.0;
+
+                            for (const auto& e : pedal)
+                            {
+                                if (e.value == 127 && down < 0.0)
+                                {
+                                    down = e.startBeats;
+                                }
+                                else if (e.value == 0 && down >= 0.0)
+                                {
+                                    spans.push_back ({ down, e.startBeats });
+                                    down = -1.0;
+                                }
+                            }
+
+                            if (down >= 0.0)
+                                spans.push_back ({ down, length });
+
+                            for (const auto& span : spans)
+                            {
+                                const auto pcs = notePcsIn (events, span.first, span.second);
+
+                                if (pcs.empty())
+                                    continue;
+
+                                ++intervals;
+                                bool fits = false;
+
+                                for (const auto& chord : grid)
+                                {
+                                    const auto chordPcs = chord.pitchClasses();
+                                    bool all = true;
+
+                                    for (int pc : pcs)
+                                        if (std::find (chordPcs.begin(), chordPcs.end(), pc) == chordPcs.end())
+                                            all = false;
+
+                                    fits = fits || all;
+                                }
+
+                                if (! fits && failure.isEmpty())
+                                    failure = juce::String (style) + " seed " + juce::String (static_cast<int> (seed))
+                                              + " beats " + juce::String (span.first, 3) + " to " + juce::String (span.second, 3);
+                            }
+                        }
+        }
+
+        check ("Keys_PedalNeverCoversTwoChords: every pedal down interval holds one chord (" + failure + ")",
+               failure.isEmpty() && intervals > 0);
     }
 }
 
