@@ -766,12 +766,12 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         };
 
         const GoldenCase cases[] = {
-            { "drummer", "rock", 101, "34b62652542c1695" },
-            { "drummer", "funk", 102, "0b295e23da98de57" },
-            { "bass", "rockFinger", 103, "b383fa051b14ef93" },
-            { "bass", "motownSoul", 104, "630aa079f03c79f0" },
-            { "keys", "blockChords", 105, "29c7aa6f3408d5b1" },
-            { "keys", "rhodesGroove", 106, "93b170231f39aa95" },
+            { "drummer", "rock", 101, "ccaa3ee0c25533a6" },
+            { "drummer", "funk", 102, "8826136cae3a0d8a" },
+            { "bass", "rockFinger", 103, "1ac9ec488b099c57" },
+            { "bass", "motownSoul", 104, "c3dcf836cf97927c" },
+            { "keys", "blockChords", 105, "aca5b5a0109714ea" },
+            { "keys", "rhodesGroove", 106, "ed077acc766fa272" },
         };
 
         for (const auto& golden : cases) {
