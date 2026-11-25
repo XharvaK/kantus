@@ -39,6 +39,15 @@ double unit (std::uint32_t seed, std::uint32_t a, std::uint32_t b = 0, std::uint
 /** Approximately standard normal (sum of four uniforms, scaled), clamped to +/-3. */
 double normal (std::uint32_t seed, std::uint32_t a, std::uint32_t b = 0, std::uint32_t c = 0) noexcept;
 
+/** The white and pink timing residuals of R20 S2, keyed by absolute sixteenth.
+
+    white is a plain normal draw. pink sums one draw per octave over K = 6 octaves
+    (floor(t16 / 2^k)), scaled by 1 / sqrt(K), so it keeps long memory: its lag one
+    autocorrelation is about 5/6, while white is near 0. Same inputs give the same value.
+*/
+double white (std::uint32_t seed, std::uint32_t tagValue, std::int64_t t16) noexcept;
+double pink (std::uint32_t seed, std::uint32_t tagValue, std::int64_t t16) noexcept;
+
 /** Independent sub-seed for one facet of a player (pattern, pitch, timing...). */
 std::uint32_t stream (std::uint32_t seed, std::uint32_t facet) noexcept;
 
@@ -55,6 +64,15 @@ inline double msToBeats (double ms, double bpm) noexcept { return ms * bpm / 600
 inline double beatsToMs (double beats, double bpm) noexcept { return beats * 60000.0 / bpm; }
 
 } // namespace players
+
+//==============================================================================
+/** Timing residual standard deviations in milliseconds (R20 S2), humanize is 0..1.
+    The snare residual is clamped to [-4 ms, +10 ms] after scaling. */
+double sigmaKickMs (double humanize) noexcept;
+double sigmaSnareMs (double humanize) noexcept;
+double sigmaHatMs (double humanize) noexcept;
+double sigmaBassMs (double humanize) noexcept;
+double sigmaKeysMs (double humanize) noexcept;
 
 //==============================================================================
 /** One output event from a melodic Session Player (Bass, Keys).
@@ -291,6 +309,12 @@ struct BandContext
 
     /** Final performed beat: swing, then pocket, feel and extra milliseconds. */
     double performedBeat (double straightBeat, double extraMs, bool usePocket = true) const noexcept;
+
+    /** Coordinate keyed pink plus white timing residual in milliseconds for one piece
+        ("kick", "snare", "hat", "bass" or "keys") at an absolute sixteenth. The weights are
+        0.6 white and 0.8 pink (UNVERIFIED tuning, the Owner A/B decides); the snare residual
+        is clamped to [-4 ms, +10 ms]. Nothing calls this yet, so the players are unchanged. */
+    double residualMs (const juce::String& piece, std::int64_t t16) const noexcept;
 
     //==========================================================================
     // Follow track

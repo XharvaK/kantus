@@ -804,6 +804,43 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         }
     }
 
+    // 18. Z8: every new recipe key accepts its documented range and rejects out of range.
+    {
+        auto validDrummer = objectOf({
+            { "variation", 0.4 }, { "hatOpenness", 0.7 }, { "percussion", "shaker" },
+            { "tempoMode", "auto" }, { "kickComplexity", 0.5 }, { "snareComplexity", -1 },
+            { "hatComplexity", 0.2 }, { "percComplexity", 0.0 },
+            { "pattern.kickSnare", "2.1.2.1" }, { "pattern.hats", "1.1.1.1" },
+            { "pattern.cymbals", "" }, { "pattern.toms", "." }, { "pattern.percussion", "2" },
+            { "slideMode", "overlap" }, { "slideRange", 7 }, { "pickupHits", true },
+            { "lockMode", "kickOnly" }, { "lhStyle", "broken" }, { "rhMode", "fixedInversion" },
+            { "movement", 0.6 },
+            { "lfo.sync", "beats" }, { "lfo.shape", "triangle" }, { "lfo.depth", 0.5 },
+            { "lfo.rate", 2.0 }, { "lfo.cc", 74 }, { "lfo.targets", "cc+velocity" },
+            { "pump.amount", 0.3 }, { "pump.shape", 2.0 },
+            { "fillSeed", 1234 }, { "takeSeeds", "11,12,13" }, { "brushMode", "taps" }
+        });
+
+        const bool accepts = SessionPlayerPatch::validateParams("drummer", validDrummer).isEmpty()
+                             && SessionPlayerPatch::validateParams("bass",
+                                    objectOf({ { "slideMode", "pitchBend" }, { "slideRange", 12 },
+                                               { "lockMode", "auto" }, { "pickupHits", false } })).isEmpty()
+                             && SessionPlayerPatch::validateParams("keys",
+                                    objectOf({ { "lhStyle", "followRightHand" }, { "rhMode", "commonTone" },
+                                               { "movement", 0.2 } })).isEmpty();
+        const bool rejects = SessionPlayerPatch::validateParams("drummer", objectOf({ { "variation", 1.5 } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("drummer", objectOf({ { "kickComplexity", -2 } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("drummer", objectOf({ { "percussion", "cowbell" } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("bass", objectOf({ { "slideRange", 30 } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("bass", objectOf({ { "slideMode", "fretless" } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("keys", objectOf({ { "rhMode", "greedy" } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("drummer", objectOf({ { "pattern.hats", "2x2" } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("drummer", objectOf({ { "lfo.cc", 128 } })).isNotEmpty()
+                             && SessionPlayerPatch::validateParams("drummer", objectOf({ { "takeSeeds", "1,2,3,4,5,6,7,8,9" } })).isNotEmpty();
+        check("Players_RecipeKeysAcceptDocumentedRanges", accepts);
+        check("Players_RecipeKeysRejectOutOfRange", rejects);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {

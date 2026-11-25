@@ -43,6 +43,16 @@ double normal (std::uint32_t seed, std::uint32_t a, std::uint32_t b, std::uint32
     return juce::jlimit (-3.0, 3.0, (sum - 2.0) * 1.7320508075688772);
 }
 
+double white (std::uint32_t seed, std::uint32_t tagValue, std::int64_t t16) noexcept
+{
+    return normal (seed, tagValue, static_cast<std::uint32_t> (t16));
+}
+
+double pink (std::uint32_t seed, std::uint32_t tagValue, std::int64_t t16) noexcept
+{
+    return white (seed, tagValue, t16); // Red: no long memory yet
+}
+
 std::uint32_t stream (std::uint32_t seed, std::uint32_t facet) noexcept
 {
     return hash (seed, facet, 0x5eedU, 0x0f1cU);
@@ -65,6 +75,18 @@ int stepIndex (double beat, int stepsPerBeat) noexcept
 }
 
 } // namespace players
+
+//==============================================================================
+double sigmaKickMs (double) noexcept { return 0.0; }    // Red stubs
+double sigmaSnareMs (double) noexcept { return 0.0; }
+double sigmaHatMs (double) noexcept { return 0.0; }
+double sigmaBassMs (double) noexcept { return 0.0; }
+double sigmaKeysMs (double) noexcept { return 0.0; }
+
+double BandContext::residualMs (const juce::String&, std::int64_t) const noexcept
+{
+    return 0.0; // Red: nothing keyed yet
+}
 
 //==============================================================================
 juce::String playerEventsToCanonicalText (const std::vector<PlayerEvent>& events)

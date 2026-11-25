@@ -1,5 +1,6 @@
 #include "tests/DrummerSelfTests.h"
 
+#include "engine/BandContext.h"
 #include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
 
@@ -715,6 +716,95 @@ void runDrummerSelfTests (const CheckFn& check)
 
         check ("DrumMap_SameMidiPlaysAvlAnd808",
                sameRoles && sameNumbers && avlKeepsChina && eightDropsChina);
+    }
+
+    // Plan 22 Z8: the shared pink and white timing residuals and the piece sigmas.
+    {
+        auto lagOne = [] (const std::vector<double>& values)
+        {
+            if (values.size() < 3)
+                return 0.0;
+
+            double mean = 0.0;
+            for (double value : values)
+                mean += value;
+            mean /= static_cast<double> (values.size());
+
+            double numerator = 0.0;
+            double denominator = 0.0;
+
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                const double centred = values[i] - mean;
+                denominator += centred * centred;
+                if (i > 0)
+                    numerator += centred * (values[i - 1] - mean);
+            }
+
+            return denominator > 0.0 ? numerator / denominator : 0.0;
+        };
+
+        std::vector<double> pinkValues;
+        std::vector<double> whiteValues;
+
+        for (std::int64_t t = 0; t < 4096; ++t) {
+            pinkValues.push_back (players::pink (7u, players::tag ("p"), t));
+            whiteValues.push_back (players::white (7u, players::tag ("w"), t));
+        }
+
+        const double pinkLag = lagOne (pinkValues);
+        const double whiteLag = lagOne (whiteValues);
+
+        check ("BandContext_PinkKeepsLongMemoryWhiteDoesNot",
+               pinkLag > 0.5 && std::abs (whiteLag) <= 0.1);
+        check ("BandContext_ResidualDrawsAreDeterministic",
+               players::pink (9u, 11u, 12345) == players::pink (9u, 11u, 12345)
+                   && players::white (9u, 11u, 12345) == players::white (9u, 11u, 12345));
+    }
+
+    {
+        const double h = 0.5;
+        const double expectedKick = 1.0 + 5.0 * std::pow (h, 1.5);
+        const double expectedSnare = 0.8 + 4.0 * std::pow (h, 1.5);
+        const double expectedBass = 1.0 + 4.0 * std::pow (h, 1.5);
+        const double expectedKeys = 1.0 + 3.0 * std::pow (h, 1.5);
+
+        check ("BandContext_PieceSigmasMatchR20S2",
+               std::abs (sigmaKickMs (h) - expectedKick) < 1.0e-9
+                   && std::abs (sigmaSnareMs (h) - expectedSnare) < 1.0e-9
+                   && std::abs (sigmaHatMs (h) - 0.7 * expectedKick) < 1.0e-9
+                   && std::abs (sigmaBassMs (h) - expectedBass) < 1.0e-9
+                   && std::abs (sigmaKeysMs (h) - expectedKeys) < 1.0e-9);
+    }
+
+    {
+        BandContext context;
+        context.pocket.bandSeed = 17u;
+        context.pocket.humanize = 1.0;
+
+        bool snareClamped = true;
+        double kickPeak = 0.0;
+        std::vector<double> kickValues;
+        std::vector<double> snareValues;
+
+        for (std::int64_t t = 0; t < 4096; ++t) {
+            const double kick = context.residualMs ("kick", t);
+            const double snare = context.residualMs ("snare", t);
+            kickValues.push_back (kick);
+            snareValues.push_back (snare);
+            kickPeak = juce::jmax (kickPeak, std::abs (kick));
+            snareClamped = snareClamped && snare >= -4.0 && snare <= 10.0;
+        }
+
+        bool pieceSpecific = false;
+
+        for (std::size_t i = 0; i < kickValues.size(); ++i)
+            if (kickValues[i] != snareValues[i]) {
+                pieceSpecific = true;
+                break;
+            }
+
+        check ("BandContext_SnareResidualIsClamped", snareClamped && kickPeak > 10.0);
+        check ("BandContext_ResidualIsPieceSpecific", pieceSpecific);
     }
 }
 
