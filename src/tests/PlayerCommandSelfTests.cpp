@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -630,6 +631,164 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                   && drummerClip->getSequence().getNumNotes() > 0
                   && keysClip->getSequence().getNumNotes() > 0
                   && overlapCount(drummerClip) == 0 && overlapCount(keysClip) == 0);
+    }
+
+    // 15. Upgrade all: a version 2 region reports version 3 and upgradedFrom 2, keeps its notes,
+    //     and one undo restores the version 2 region.
+    {
+        const auto trackId = createMidiTrack(service, "Players Upgrade All");
+        const auto inserted = insertPlayerRegion(service, "bass", trackId, 431, 2,
+                                                 objectOf({ { "seed", 61 } }));
+        const auto clipId = vget(inserted, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+        juce::String hashBefore;
+
+        if (clip != nullptr) {
+            auto node = clip->state.getChildWithName(PlayerController::playerNode());
+            node.setProperty("generatorVersion", 2, nullptr);
+            node.setProperty("generatorRevision", 0, nullptr);
+            node.removeProperty("upgradedFrom", nullptr);
+            hashBefore = eventsHashOf(service, clipId);
+        }
+
+        const auto dry = service.execute("player.upgradeAll", juce::var(), {}, std::nullopt, true);
+        const auto versionAfterDry = numberOf(vget(vget(inspectOf(service, clipId), "recipe"),
+                                                   "generatorVersion"));
+        const bool dryOk = dry.status == "applied"
+                           && numberOf(vget(dry.readback, "count")) == 1
+                           && versionAfterDry == 2
+                           && eventsHashOf(service, clipId) == hashBefore;
+
+        const auto real = service.execute("player.upgradeAll", juce::var());
+        const auto recipe = vget(inspectOf(service, clipId), "recipe");
+        const bool upgraded = real.status == "applied_verified"
+                              && numberOf(vget(real.readback, "count")) == 1
+                              && numberOf(vget(recipe, "generatorVersion")) == 3
+                              && numberOf(vget(recipe, "generatorRevision")) >= 1
+                              && numberOf(vget(recipe, "upgradedFrom")) == 2
+                              && eventsHashOf(service, clipId) == hashBefore;
+
+        service.execute("history.undo", juce::var());
+        const auto undoneRecipe = vget(inspectOf(service, clipId), "recipe");
+        const bool undone = numberOf(vget(undoneRecipe, "generatorVersion")) == 2
+                            && eventsHashOf(service, clipId) == hashBefore;
+
+        check("Players_UpgradeAllDryRunChangesNothing", dryOk);
+        check("Players_UpgradeAllReportsVersionAndUpgradedFrom", upgraded);
+        check("Players_UpgradeAllKeepsNotesAndOneUndoRestores", undone);
+    }
+
+    // 16. Opening a project with a version 2 region upgrades it on load, in one undo step.
+    {
+        auto projectEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto tracks = te::getAudioTracks(*projectEdit);
+        te::MidiClip* region = nullptr;
+
+        if (! tracks.isEmpty()) {
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 2;
+            options.params = objectOf({ { "style", "rock" }, { "engine", "rules" }, { "seed", 71 } });
+            region = PlayerController::insertRegion(*tracks.getFirst(), options);
+        }
+
+        juce::String hashBefore;
+        const auto regionId = region != nullptr ? region->itemID.toString() : juce::String();
+
+        if (region != nullptr) {
+            auto node = region->state.getChildWithName(PlayerController::playerNode());
+            node.setProperty("generatorVersion", 2, nullptr);
+            node.setProperty("generatorRevision", 0, nullptr);
+            node.removeProperty("upgradedFrom", nullptr);
+            hashBefore = vget(PlayerController::inspect(*region), "eventsHash").toString();
+        }
+
+        const auto bundle = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-players-open-" + juce::Uuid().toString());
+
+        ProjectController projectController(session.getEngine(), *projectEdit);
+        const bool saved = region != nullptr && projectController.saveProjectBundle(bundle);
+        auto loaded = saved ? projectController.loadProjectBundle(bundle) : nullptr;
+
+        te::MidiClip* loadedRegion = nullptr;
+
+        if (loaded != nullptr) {
+            projectController.setEdit(*loaded);
+
+            for (auto* track : te::getAudioTracks(*loaded))
+                for (auto* clip : track->getClips())
+                    if (clip->itemID.toString() == regionId)
+                        loadedRegion = dynamic_cast<te::MidiClip*>(clip);
+        }
+
+        const auto loadedRecipe = loadedRegion != nullptr
+                                      ? vget(PlayerController::inspect(*loadedRegion), "recipe")
+                                      : juce::var();
+        const bool opened = loadedRegion != nullptr
+                            && numberOf(vget(loadedRecipe, "generatorVersion")) == 3
+                            && numberOf(vget(loadedRecipe, "generatorRevision")) >= 1
+                            && numberOf(vget(loadedRecipe, "upgradedFrom")) == 2
+                            && vget(PlayerController::inspect(*loadedRegion), "eventsHash").toString() == hashBefore;
+
+        bool undone = false;
+
+        if (loaded != nullptr && loadedRegion != nullptr) {
+            loaded->getUndoManager().undo();
+            const auto undoneRecipe = vget(PlayerController::inspect(*loadedRegion), "recipe");
+            undone = numberOf(vget(undoneRecipe, "generatorVersion")) == 2
+                     && vget(PlayerController::inspect(*loadedRegion), "eventsHash").toString() == hashBefore;
+        }
+
+        bundle.deleteRecursively();
+        check("Players_ProjectOpenUpgradesV2Region", opened);
+        check("Players_ProjectOpenUpgradeIsOneUndo", undone);
+    }
+
+    // 17. The T12 baseline: fixed recipes give fixed event hashes. Phase 1 rebaselines these
+    //     in a dedicated commit when the generators change on purpose.
+    {
+        struct GoldenCase {
+            const char* type;
+            const char* style;
+            int seed;
+            const char* expected;
+        };
+
+        const GoldenCase cases[] = {
+            { "drummer", "rock", 101, "" },
+            { "drummer", "funk", 102, "" },
+            { "bass", "rockFinger", 103, "" },
+            { "bass", "motownSoul", 104, "" },
+            { "keys", "blockChords", 105, "" },
+            { "keys", "rhodesGroove", 106, "" },
+        };
+
+        for (const auto& golden : cases) {
+            auto goldenEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+            auto goldenTracks = te::getAudioTracks(*goldenEdit);
+            te::MidiClip* goldenClip = nullptr;
+
+            if (! goldenTracks.isEmpty()) {
+                PlayerController::InsertOptions options;
+                options.type = golden.type;
+                options.startBeat = 0.0;
+                options.bars = 2;
+                options.params = objectOf({ { "style", golden.style }, { "seed", golden.seed },
+                                            { "followTrackId", "" } });
+                if (juce::String(golden.type) == "drummer")
+                    vset(options.params, "engine", "rules");
+                goldenClip = PlayerController::insertRegion(*goldenTracks.getFirst(), options);
+            }
+
+            const auto hash = goldenClip != nullptr
+                                  ? vget(PlayerController::inspect(*goldenClip), "eventsHash").toString()
+                                  : juce::String();
+            const bool ok = hash.isNotEmpty() && hash == golden.expected;
+            check(juce::String("Players_T12Golden ") + golden.type + " " + golden.style
+                      + " actual " + hash,
+                  ok);
+        }
     }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls
