@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
 #include <set>
 #include <vector>
 
@@ -572,6 +573,83 @@ void testEffectAllocatesNothing(te::Edit& edit, const char* xmlTypeName, const j
     check("StudioDsp_" + label + "_ApplyToBufferAllocatesNothing", allocations == 0);
 }
 
+//==============================================================================
+// D-03: once the parameter smoothing has settled, the Studio Filter cutoff and
+// its tan are a block constant, and the tanh drive denominator is shared by both
+// channels. The Studio Drive tube shaper must hoist tanh(bias) and tanh(gain).
+void testStudioFilterSteadyStateOps(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StudioFilterPlugin::xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_FilterCutoffTanCached", false);
+        check("StudioDsp_FilterDriveTanhCached", false);
+        return;
+    }
+
+    // Set before initialise so reset seeds the smoothers at the target value and
+    // the steady state block starts with a settled cutoff and drive.
+    setParameter(*plugin, "cutoffHz", 800.0f);
+    setParameter(*plugin, "resonance", 30.0f);
+    setParameter(*plugin, "drive", 25.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    fillSine(buffer, 440.0f, 0.4f);
+    render(*plugin, buffer);
+
+    dspOpCounters().reset();
+    fillSine(buffer, 440.0f, 0.4f);
+    render(*plugin, buffer);
+
+    const auto tanCalls = dspOpCounters().tanCalls.load(std::memory_order_relaxed);
+    const auto tanhCalls = dspOpCounters().tanhCalls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    std::cout << "StudioDsp: filter tan calls in a settled " << kBlockSize
+              << " sample block: " << tanCalls << " (limit 1), tanh calls: "
+              << tanhCalls << " (limit " << 2u * static_cast<std::uint64_t>(kBlockSize) + 4u << ")\n";
+    std::cout.flush();
+
+    check("StudioDsp_FilterCutoffTanCached", tanCalls <= 1u);
+    check("StudioDsp_FilterDriveTanhCached",
+          tanhCalls <= 2u * static_cast<std::uint64_t>(kBlockSize) + 4u);
+}
+
+void testStudioDriveTubeTanhConstants(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StudioDrivePlugin::xmlTypeName);
+
+    if (plugin == nullptr) {
+        check("StudioDsp_DriveTubeTanhHoisted", false);
+        return;
+    }
+
+    setParameter(*plugin, "mode", 0.0f);   // Tube
+    setParameter(*plugin, "drive", 28.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    fillSine(buffer, 440.0f, 0.4f);
+    render(*plugin, buffer);
+
+    dspOpCounters().reset();
+    fillSine(buffer, 440.0f, 0.4f);
+    render(*plugin, buffer);
+
+    const auto tanhCalls = dspOpCounters().tanhCalls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    // The two shaped tanh calls per sample stay; tanh(bias) and tanh(gain) move
+    // to one computation per block.
+    const auto allowed = 2u * static_cast<std::uint64_t>(kBlockSize) + 8u;
+    std::cout << "StudioDsp: drive tube tanh calls in a " << kBlockSize
+              << " sample block: " << tanhCalls << " (limit " << allowed << ")\n";
+    std::cout.flush();
+
+    check("StudioDsp_DriveTubeTanhHoisted", tanhCalls <= allowed);
+}
+
 } // namespace
 
 //==============================================================================
@@ -597,6 +675,10 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
     testEffectAllocatesNothing(edit, StudioReverbPlugin::xmlTypeName, "StudioReverb", check);
     testEffectAllocatesNothing(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
     testEffectAllocatesNothing(edit, StudioModulationPlugin::xmlTypeName, "StudioModulation", check);
+
+    // D-03: settled Studio Filter and Studio Drive op counts.
+    testStudioFilterSteadyStateOps(edit, check);
+    testStudioDriveTubeTanhConstants(edit, check);
 
     //==============================================================================
     // Pass 3 coverage: 16 native editors, muted Test Oscillator, Kantus Synth,

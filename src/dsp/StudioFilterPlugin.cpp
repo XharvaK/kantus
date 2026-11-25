@@ -1,6 +1,7 @@
 #include "dsp/StudioFilterPlugin.h"
 
 #include "engine/Profiling.h"
+#include "tests/RtAllocationProbe.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -183,6 +184,7 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         smoothedDrive += alpha * (targetDrive - smoothedDrive);
         smoothedMix += alpha * (targetMix - smoothedMix);
 
+        tests::countTanCall();
         const float g = std::tan(kPi * std::clamp(smoothedCutoffHz, kMinCutoffHz, sr * 0.45f) / sr);
         // k = 1/Q; map 0..100% resonance smoothly from Q=0.6 (butterworth-ish) to Q=14.
         const float q = 0.6f + smoothedResonance * smoothedResonance * 13.4f;
@@ -191,8 +193,12 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         const float in0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
         float wet0 = in0;
-        if (smoothedDrive > 1.0e-4f && in0 != 0.0f)
-            wet0 = std::tanh(wet0 * driveGain) / std::tanh(driveGain);
+        if (smoothedDrive > 1.0e-4f && in0 != 0.0f) {
+            tests::countTanhCall();
+            const float shaped0 = std::tanh(wet0 * driveGain);
+            tests::countTanhCall();
+            wet0 = shaped0 / std::tanh(driveGain);
+        }
         wet0 = processStage(stages[0][0], wet0, g, k, mode);
         if (is24Db)
             wet0 = processStage(stages[0][1], wet0, g, k * 0.85f, mode);
@@ -202,8 +208,12 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         if (ch1 != nullptr) {
             const float in1 = std::isfinite(ch1[i]) ? ch1[i] : 0.0f;
             float wet1 = in1;
-            if (smoothedDrive > 1.0e-4f && in1 != 0.0f)
-                wet1 = std::tanh(wet1 * driveGain) / std::tanh(driveGain);
+            if (smoothedDrive > 1.0e-4f && in1 != 0.0f) {
+                tests::countTanhCall();
+                const float shaped1 = std::tanh(wet1 * driveGain);
+                tests::countTanhCall();
+                wet1 = shaped1 / std::tanh(driveGain);
+            }
             wet1 = processStage(stages[1][0], wet1, g, k, mode);
             if (is24Db)
                 wet1 = processStage(stages[1][1], wet1, g, k * 0.85f, mode);

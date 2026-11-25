@@ -1,6 +1,7 @@
 #include "dsp/StudioDrivePlugin.h"
 
 #include "engine/Profiling.h"
+#include "tests/RtAllocationProbe.h"
 #include <algorithm>
 #include <cmath>
 
@@ -124,7 +125,9 @@ float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x) noex
             // Warm asymmetric triode saturation
             const float gain = 1.0f + d * 7.5f;
             const float bias = 0.14f * d;
+            tests::countTanhCall();
             const float shaped = std::tanh(x * gain + bias) - std::tanh(bias);
+            tests::countTanhCall();
             const float norm = std::tanh(gain);
             return norm > 1.0e-4f ? std::clamp(shaped / norm, -1.2f, 1.2f) : x;
         }
