@@ -428,6 +428,56 @@ bool isJazzOrSoul (const juce::String& styleId)
     return styleId == "rhodesGroove" || styleId == "gospelSoul" || styleId == "jazzComp";
 }
 
+//==============================================================================
+/** UNVERIFIED low interval limits (R20 K2).
+
+    The lowest MIDI note the lower voice of an adjacent pair may take for each simple
+    interval, from 1 (minor 2nd) to 11 (major 7th). A unison and compound intervals
+    (12 semitones and wider) are free. These values are arranging practice, not measured
+    on the corpus: tune this one table and rerun the Keys tests.
+*/
+struct LowIntervalLimit
+{
+    int semitones;
+    int lowestLowerNote;
+};
+
+constexpr std::array<LowIntervalLimit, 11> kLowIntervalLimits {{
+    { 1, 52 },   // m2
+    { 2, 51 },   // M2
+    { 3, 48 },   // m3
+    { 4, 46 },   // M3
+    { 5, 46 },   // P4
+    { 6, 47 },   // TT
+    { 7, 34 },   // P5
+    { 8, 43 },   // m6
+    { 9, 41 },   // M6
+    { 10, 41 },  // m7
+    { 11, 41 }   // M7
+}};
+
+int lowestAllowedLowerNote (int semitones) noexcept
+{
+    if (semitones < 1 || semitones > 11)
+        return 0;
+
+    for (const auto& limit : kLowIntervalLimits)
+        if (limit.semitones == semitones)
+            return limit.lowestLowerNote;
+
+    return 0;
+}
+
+bool hasLowIntervalViolation (const std::vector<int>& notes) noexcept
+{
+    for (std::size_t i = 1; i < notes.size(); ++i)
+        if (notes[i - 1] < lowestAllowedLowerNote (notes[i] - notes[i - 1]))
+            return true;
+
+    return false;
+}
+
+//==============================================================================
 /** Chord intervals to voice: priority choice, then octave doubling of the top tones. */
 std::vector<int> chooseIntervals (const ChordSpan& chord, const juce::String& styleId, double extensions,
                                   bool rootless, int voices)
@@ -553,7 +603,9 @@ double voiceMove (const std::vector<int>& previous, const std::vector<int>& note
     return total;
 }
 
-/** Best close, rotated or drop 2 voicing of the intervals, nearest the target centre and the previous voicing. */
+/** Best close, rotated or drop 2 voicing of the intervals, nearest the target centre and the previous voicing.
+    A candidate that breaks a low interval limit is only used when no clean candidate exists;
+    enforceLowIntervalLimits then repairs it. */
 std::vector<int> chooseVoicing (const std::vector<int>& intervals, int rootPc, int targetCentre,
                                 const std::vector<int>& previous, bool centreOnly)
 {
@@ -607,7 +659,7 @@ std::vector<int> chooseVoicing (const std::vector<int>& intervals, int rootPc, i
         const double centre = mean + base;
         const bool tooClose = static_cast<int> (notes.size()) >= 2 && notes[1] - notes[0] < 3 && notes[0] < 55;
         const bool outOfRange = notes.front() < 48 || notes.back() > 96;
-        const bool valid = ! tooClose && ! outOfRange;
+        const bool valid = ! tooClose && ! outOfRange && ! hasLowIntervalViolation (notes);
 
         double cost = 0.5 * std::abs (centre - targetCentre);
 
@@ -644,6 +696,79 @@ std::vector<int> chooseVoicing (const std::vector<int>& intervals, int rootPc, i
     }
 
     return best;
+}
+
+/** Moves one voice up an octave when it stays in range and does not double a pitch. */
+bool raiseOctave (std::vector<int>& notes, std::size_t index)
+{
+    const int moved = notes[index] + 12;
+
+    if (moved > 96)
+        return false;
+
+    for (std::size_t i = 0; i < notes.size(); ++i)
+        if (i != index && notes[i] == moved)
+            return false;
+
+    notes[index] = moved;
+    std::sort (notes.begin(), notes.end());
+    return true;
+}
+
+/** Moves one voice down an octave when it stays in range and does not double a pitch. */
+bool lowerOctave (std::vector<int>& notes, std::size_t index)
+{
+    const int moved = notes[index] - 12;
+
+    if (moved < 48)
+        return false;
+
+    for (std::size_t i = 0; i < notes.size(); ++i)
+        if (i != index && notes[i] == moved)
+            return false;
+
+    notes[index] = moved;
+    std::sort (notes.begin(), notes.end());
+    return true;
+}
+
+/** R20 K2 after the greedy voicing: every adjacent pair obeys the low interval limit.
+    The top note stays where an inner voice can move instead; a pitch is dropped only
+    when no octave move is in range. */
+void enforceLowIntervalLimits (std::vector<int>& notes)
+{
+    if (notes.empty())
+        return;
+
+    for (int guard = 0; guard < 32; ++guard)
+    {
+        bool changed = false;
+
+        for (std::size_t i = 1; i < notes.size(); ++i)
+        {
+            if (notes[i - 1] >= lowestAllowedLowerNote (notes[i] - notes[i - 1]))
+                continue;
+
+            const bool topInvolved = i + 1 == notes.size();
+
+            if (topInvolved ? lowerOctave (notes, i - 1) : raiseOctave (notes, i))
+                changed = true;
+            else if (! topInvolved && lowerOctave (notes, i - 1))
+                changed = true;
+            else if (topInvolved && raiseOctave (notes, i))
+                changed = true;
+            else
+            {
+                notes.erase (notes.begin() + static_cast<std::vector<int>::difference_type> (i - 1));
+                changed = true;
+            }
+
+            break;
+        }
+
+        if (! changed)
+            break;
+    }
 }
 
 } // namespace
@@ -864,6 +989,7 @@ void Engine::computeVoicings()
         const bool centreOnly = previous.empty() || newSection;
 
         previous = chooseVoicing (intervals, chord.rootPc, target, previous, centreOnly);
+        enforceLowIntervalLimits (previous);
         voicings.push_back (previous);
     }
 }
