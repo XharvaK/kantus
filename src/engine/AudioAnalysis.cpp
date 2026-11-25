@@ -8,6 +8,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -309,7 +310,7 @@ LoudnessMetrics SignalAnalyzer::finish()
     if (impl == nullptr)
         return result;
 
-    const double totalSamples = static_cast<double>(juce::jmax<juce::int64>(1, impl->frames) * impl->channels);
+    const double totalSamples = static_cast<double>(std::max<juce::int64>(1, impl->frames) * impl->channels);
 
     if (impl->stereoState != nullptr) {
         double integrated = kSilenceDb;
@@ -374,7 +375,7 @@ LoudnessMetrics SignalAnalyzer::finish()
             result.monoLossDb = safeLufs(monoIntegrated) - result.integratedLufs;
     }
 
-    const double windowCount = static_cast<double>(juce::jmax<juce::int64>(1, impl->fftWindows));
+    const double windowCount = static_cast<double>(std::max<juce::int64>(1, impl->fftWindows));
     for (int band = 0; band < kNumSpectrumBands; ++band)
         result.spectrumDb[static_cast<size_t>(band)] =
             powerToDb(impl->bandPower[static_cast<size_t>(band)] / windowCount);
@@ -477,7 +478,7 @@ FileMeasurement measureFile(const juce::File& file, const std::function<void(flo
 
     juce::int64 position = 0;
     while (position < reader->lengthInSamples) {
-        const int toRead = static_cast<int>(juce::jmin<juce::int64>(kChunk, reader->lengthInSamples - position));
+        const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, reader->lengthInSamples - position));
         if (toRead <= 0)
             break;
 

@@ -85,7 +85,8 @@ public:
         std::function<void()> onInstallCompleted;
     };
 
-    explicit EssentialsWindow(const Options& options = {});
+    EssentialsWindow();
+    explicit EssentialsWindow(const Options& options);
     ~EssentialsWindow() override;
 
     void paint(juce::Graphics& g) override;

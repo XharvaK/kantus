@@ -3,6 +3,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -148,7 +149,7 @@ std::vector<FlexController::Transient> FlexController::detectTransients(const te
 
     juce::int64 position = 0;
     while (position < reader->lengthInSamples) {
-        const int wanted = static_cast<int>(juce::jmin<juce::int64>(blockSize, reader->lengthInSamples - position));
+        const int wanted = static_cast<int>(std::min<juce::int64>(blockSize, reader->lengthInSamples - position));
         if (wanted <= 0)
             break;
 

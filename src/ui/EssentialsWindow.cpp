@@ -454,6 +454,8 @@ struct EssentialsWindow::PackRow final : public juce::Component {
 };
 
 //==============================================================================
+EssentialsWindow::EssentialsWindow() : EssentialsWindow(Options{}) {}
+
 EssentialsWindow::EssentialsWindow(const Options& options)
     : vst3Root(options.vst3Root),
       openLinks(options.openLinks),

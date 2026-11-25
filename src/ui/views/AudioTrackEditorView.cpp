@@ -269,10 +269,10 @@ void AudioTrackEditorView::rebuildPeaks()
 
     // The scan is capped so a long region still opens at once: each column needs a few samples
     // only, so the stride keeps the total work bounded.
-    const auto stride = juce::jmax<juce::int64>(1, numSamples / 2000000);
+    const auto stride = std::max<juce::int64>(1, numSamples / 2000000);
 
     for (juce::int64 offset = 0; offset < numSamples; offset += kChunk) {
-        const int toRead = static_cast<int>(juce::jmin<juce::int64>(kChunk, numSamples - offset));
+        const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, numSamples - offset));
         block.clear();
         reader->read(&block, 0, toRead, startSample + offset, true, true);
 
