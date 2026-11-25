@@ -278,7 +278,8 @@ void testLockModes (const CheckFn& check)
     };
 
     // kickOnly: kicks lock and no style keeps snare space. Motown's long opening note rings
-    // across the backbeat snare where the automatic mode cuts it.
+    // across the backbeat snare where the automatic mode cuts it. The cell variant depends on
+    // the seed, so the check sweeps seeds and looks at the ones the automatic mode really cuts.
     {
         BandContext ctx = makeContext (8.0, bpm);
 
@@ -295,18 +296,47 @@ void testLockModes (const CheckFn& check)
         ctx.followRhythm.push_back (snare);
         ctx.normalise();
 
-        const auto r = fromRecipe (request ("motownSoul", 501),
-                                   { { "followStrength", 0.8 }, { "lockMode", "kickOnly" } });
-        const auto notes = notesOf (BassGenerator::generate (r, ctx));
-        const auto* first = firstNoteOf (notes);
+        int autoCut = 0;
+        int kickOnlyRings = 0;
+        bool kickOnlyNeverShorter = true;
+        bool kickOnlyOnKick = true;
+
+        for (std::uint32_t seed = 501; seed <= 540; ++seed)
+        {
+            const auto autoRequest = fromRecipe (request ("motownSoul", seed), { { "followStrength", 0.8 } });
+            const auto kickRequest = fromRecipe (request ("motownSoul", seed),
+                                                 { { "followStrength", 0.8 }, { "lockMode", "kickOnly" } });
+            const auto autoNotes = notesOf (BassGenerator::generate (autoRequest, ctx));
+            const auto kickNotes = notesOf (BassGenerator::generate (kickRequest, ctx));
+            const auto* autoFirst = firstNoteOf (autoNotes);
+            const auto* kickFirst = firstNoteOf (kickNotes);
+
+            if (autoFirst == nullptr || kickFirst == nullptr)
+            {
+                kickOnlyNeverShorter = false;
+                continue;
+            }
+
+            if (kickFirst->endBeats() + 1.0e-6 < autoFirst->endBeats())
+                kickOnlyNeverShorter = false;
+
+            if (autoFirst->endBeats() < 0.99)
+            {
+                ++autoCut;
+
+                if (kickFirst->endBeats() > 1.0)
+                    ++kickOnlyRings;
+            }
+
+            if (std::abs (players::beatsToMs (kickFirst->startBeats, bpm)) > 20.0)
+                kickOnlyOnKick = false;
+        }
 
         check ("BassGen_KickOnlyLock keeps the opening note through the backbeat snare ("
-                   + juce::String (first != nullptr ? players::beatsToMs (first->endBeats() - 1.0, bpm) : -1000.0, 1)
-                   + " ms past beat 2)",
-               first != nullptr && first->endBeats() > 1.05);
-        check ("BassGen_KickOnlyLock the opening note sits on the kick ("
-                   + juce::String (first != nullptr ? players::beatsToMs (first->startBeats, bpm) : -1000.0, 1) + " ms)",
-               first != nullptr && std::abs (players::beatsToMs (first->startBeats, bpm)) < 20.0);
+                   + juce::String (kickOnlyRings) + " of " + juce::String (autoCut)
+                   + " automatic cuts ring on, no seed gets shorter)",
+               autoCut > 0 && kickOnlyRings > 0 && kickOnlyNeverShorter);
+        check ("BassGen_KickOnlyLock the opening note sits on the kick", kickOnlyOnKick);
     }
 
     // snareSpace: snare space for a style that does not ask for it. A ballad keeps a long

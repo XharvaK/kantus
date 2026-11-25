@@ -53,6 +53,14 @@ struct BassRequest
     double fillComplexity = 0.5;
     bool followChords = true;     // false plays the key tonic everywhere
     double followStrength = 0.75; // how hard the line locks to followed kicks
+
+    /** Lock mode (R20 BA5):
+        auto        kicks lock and snare space stays where the style asks for it (the old behaviour)
+        kickOnly    kicks lock, never snare space
+        snareSpace  kicks lock and snare space applies to every style
+        off         no kick lock and no snare space
+    */
+    juce::String lockMode = "auto";
     double feel = 0.0;            // -1..1, added to the band feel
     double humanize = 0.5;        // 0..1, 0.5 is a good player
     juce::uint32 seed = 1;
@@ -86,7 +94,10 @@ struct BassRequest
        adds a small shared residual (BA1) so bass and kick breathe together,
        adds anchors on strong kicks it would have missed, never re-triggers on
        kick doubles closer than 160 ms (rebound rule), and in funk and soul ends
-       notes just before snare backbeats so the snare speaks.
+       notes just before snare backbeats so the snare speaks. In funk it also
+       never starts one on a backbeat the cell leaves empty. lockMode picks the
+       rules: auto keeps the style's own snare space, kickOnly drops it,
+       snareSpace applies it everywhere and off locks nothing.
 
     5. Performance. Velocity follows the metric hierarchy, intensity and section
        energy; timing follows the band pocket (swing warp, shared drift or the

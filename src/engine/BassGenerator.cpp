@@ -851,6 +851,22 @@ std::vector<int> computeAnchors (const std::vector<ChordSpan>& spans, int low, i
 //==============================================================================
 // Band lock: follow the drummer's kicks (section 9)
 
+/** True when gridBeat carries a followed snare on an odd beat of the bar, the backbeat. */
+bool backbeatSnareAt (const Plan& p, double gridBeat) noexcept
+{
+    const double inBar = std::fmod (gridBeat, static_cast<double> (p.beatsPerBar));
+    const int beatIndex = static_cast<int> (std::llround (inBar));
+
+    if (std::abs (inBar - beatIndex) > 1.0e-3 || beatIndex % 2 != 1)
+        return false;
+
+    for (const auto& onset : p.ctx.followRhythm)
+        if (onset.snare > 0.6f && std::abs (onset.gridBeat - gridBeat) < 1.0e-3)
+            return true;
+
+    return false;
+}
+
 void applyBandLock (const Plan& p, std::vector<Note>& notes)
 {
     const auto& r = p.request;
@@ -956,6 +972,27 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
 
     notes.erase (std::remove_if (notes.begin(), notes.end(), [] (const Note& n) { return n.deleted; }),
                  notes.end());
+
+    // R20 BA5: in funk a backbeat snare speaks alone unless the cell asks for a hit there, so a
+    // note the lock added on one is never kept. Cell notes are untouched; kickOnly and off opt out.
+    if (anyStyleIs (*p.style, { "funkSlap" }) && r.lockMode != "kickOnly" && r.lockMode != "off")
+    {
+        for (auto& n : notes)
+        {
+            if (! n.kickAdded || ! backbeatSnareAt (p, n.straight))
+                continue;
+
+            const int bar = barOfBeat (p, n.straight);
+            const int step = barStepOf (p, n.straight);
+            const char cellRole = p.grid[static_cast<std::size_t> (bar * p.stepsPerBar + step)].role;
+
+            if (cellRole == '.' || cellRole == '-')
+                n.deleted = true;
+        }
+
+        notes.erase (std::remove_if (notes.begin(), notes.end(), [] (const Note& n) { return n.deleted; }),
+                     notes.end());
+    }
 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
@@ -1494,8 +1531,12 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         ends[i] = juce::jmax (notes[i].performed, juce::jmin (ends[i], limit));
     }
 
-    // Snare space: notes sounding across a backbeat snare end 12 ms before it.
-    if (p.style->snareSpace && ! p.ctx.followRhythm.empty() && p.request.followStrength > 0.0)
+    // Snare space: notes sounding across a backbeat snare end 12 ms before it (R20 BA5: the
+    // lock mode decides, so every style can ask for it and kickOnly can drop it).
+    const bool snareSpace = p.request.lockMode == "snareSpace"
+                            || (p.request.lockMode == "auto" && p.style->snareSpace);
+
+    if (snareSpace && ! p.ctx.followRhythm.empty() && p.request.followStrength > 0.0)
     {
         for (const auto& onset : p.ctx.followRhythm)
         {
@@ -1783,6 +1824,10 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
 
     r.slideRange = juce::jlimit (0, 24, r.slideRange);
 
+    if (r.lockMode != "auto" && r.lockMode != "kickOnly"
+        && r.lockMode != "snareSpace" && r.lockMode != "off")
+        r.lockMode = "auto";
+
     return r;
 }
 
@@ -1932,6 +1977,7 @@ juce::var BassGenerator::requestToVar (const BassRequest& request)
     o->setProperty ("fillComplexity", request.fillComplexity);
     o->setProperty ("followChords", request.followChords);
     o->setProperty ("followStrength", request.followStrength);
+    o->setProperty ("lockMode", request.lockMode);
     o->setProperty ("feel", request.feel);
     o->setProperty ("humanize", request.humanize);
     o->setProperty ("seed", static_cast<juce::int64> (request.seed));
@@ -1986,6 +2032,11 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (slideMode.isString())
         r.slideMode = slideMode.toString();
 
+    const auto lockMode = value.getProperty (juce::Identifier ("lockMode"), juce::var());
+
+    if (lockMode.isString())
+        r.lockMode = lockMode.toString();
+
     r.followChords = readBool (value, "followChords", r.followChords);
     r.emitKeyswitches = readBool (value, "emitKeyswitches", r.emitKeyswitches);
 
@@ -2027,7 +2078,9 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     buildGrid (p);
 
     std::vector<Note> notes = p.style->walking ? walkingNotes (p) : notesFromGrid (p);
-    applyBandLock (p, notes);
+
+    if (p.request.lockMode != "off")
+        applyBandLock (p, notes);
 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
