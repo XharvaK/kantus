@@ -941,6 +941,98 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         check ("Keys_PedalNeverCoversTwoChords: every pedal down interval holds one chord (" + failure + ")",
                failure.isEmpty() && intervals > 0);
     }
+
+    // C-02 R20 K2: every adjacent pair of a keys voicing obeys the low interval limit
+    // table, not just the bottom two notes. The low register, four or five voices and
+    // full extensions are where the old greedy voicing breaks the table.
+    {
+        static const std::array<std::pair<int, int>, 11> limits {{
+            { 1, 52 }, { 2, 51 }, { 3, 48 }, { 4, 46 }, { 5, 46 }, { 6, 47 },
+            { 7, 34 }, { 8, 43 }, { 9, 41 }, { 10, 41 }, { 11, 41 }
+        }};
+
+        const auto limitFor = [] (int semitones)
+        {
+            if (semitones < 1 || semitones > 11)
+                return 0;
+
+            for (const auto& limit : limits)
+                if (limit.first == semitones)
+                    return limit.second;
+
+            return 0;
+        };
+
+        juce::String failure;
+        int voicings = 0;
+
+        for (const auto& style : KeysGenerator::styleIds())
+            for (int key = 0; key < 12; ++key)
+                for (std::uint32_t seed = 1; seed <= 2; ++seed)
+                    for (int position : { 55, 62 })
+                        for (int voices : { 0, 4, 5 })
+                            for (double intensity : { 0.0, 1.0 })
+                                for (bool bandBass : { false, true })
+                                {
+                                    auto context = makeContext (12.0,
+                                        { makeChord (0.0, 4.0, (2 + key) % 12, { 0, 3, 7, 10 }, "ii7"),
+                                          makeChord (4.0, 8.0, (7 + key) % 12, { 0, 4, 7, 10 }, "V7"),
+                                          makeChord (8.0, 12.0, key, { 0, 4, 7, 11 }, "Imaj7") });
+                                    context.bandHasBass = bandBass;
+                                    context.normalise();
+
+                                    auto request = KeysGenerator::defaultsForStyle (style);
+                                    request.seed = seed;
+                                    request.bars = 3;
+                                    request.fills = 0.0;
+                                    request.humanize = 0.35;
+                                    request.strum = 0.0;
+                                    request.rightPosition = position;
+                                    request.rightVoices = voices;
+                                    request.intensity = intensity;
+                                    request.extensions = 1.0;
+
+                                    const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+
+                                    for (int bar = 0; bar < 3; ++bar)
+                                    {
+                                        const auto voicing = sortedPitches (right, bar * 4.0, 0.05);
+
+                                        if (voicing.size() < 2)
+                                            continue;
+
+                                        ++voicings;
+
+                                        if (failure.isNotEmpty())
+                                            continue;
+
+                                        for (std::size_t i = 1; i < voicing.size(); ++i)
+                                        {
+                                            const int semitones = voicing[i] - voicing[i - 1];
+                                            const int lowest = limitFor (semitones);
+
+                                            if (voicing[i - 1] >= lowest)
+                                                continue;
+
+                                            failure = juce::String (style) + " key " + juce::String (key)
+                                                    + " seed " + juce::String (static_cast<int> (seed))
+                                                    + " position " + juce::String (position)
+                                                    + " voices " + juce::String (voices)
+                                                    + " intensity " + juce::String (intensity, 2)
+                                                    + " bass " + juce::String (bandBass ? 1 : 0)
+                                                    + " bar " + juce::String (bar) + ": "
+                                                    + juce::String (voicing[i - 1]) + " to " + juce::String (voicing[i])
+                                                    + " is " + juce::String (semitones)
+                                                    + " semitones, lower note needs " + juce::String (lowest);
+                                            break;
+                                        }
+                                    }
+                                }
+
+        check ("Keys_LowIntervalLimitsEveryPair: zero violations over ii V I in 12 keys (" + failure + ")",
+               failure.isEmpty() && voicings > 0);
+    }
+
 }
 
 } // namespace kantus::tests
