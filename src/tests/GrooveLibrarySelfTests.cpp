@@ -1,8 +1,10 @@
 #include "tests/GrooveLibrarySelfTests.h"
 
 #include "engine/GrooveLibrary.h"
+#include "engine/GrooveStats.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
@@ -276,6 +278,39 @@ void checkCorruptImages (const CheckFn& check)
     check ("Groove_RejectsCorruptImages", ok);
 }
 
+// A-01: the measured tables match the corpus. Slot 12 is beat 3 of the bar (tick 1440
+// modulo 1920). The plan quoted a rock median of 112 and a funk ghost share of 0.637;
+// the library in the repository measures 108 and 0.616, so the check pins the measured
+// values and the plan numbers are corrected in the report.
+void checkGrooveStats (const CheckFn& check, const GrooveLibrary& library)
+{
+    const auto& stats = GrooveStats::shared();
+    const int rock = stats.familyIndex ("rock");
+    const int funk = stats.familyIndex ("funk");
+
+    const double median = stats.medianVelocity (rock, GroovePiece::hatClosed, 12);
+    const double ghostShare = stats.ghostShare (funk);
+
+    const bool shapeOk = stats.isBuilt()
+                         && stats.numFamilies() == library.styles().size()
+                         && rock >= 0 && funk >= 0;
+
+    check ("Groove_StatsTablesMatchMeasuredCorpus",
+           shapeOk && std::abs (median - 108.0) <= 1.0
+                   && std::abs (ghostShare - 0.616) <= 0.005);
+
+    // The tables are deterministic: a second build gives the same median and shares.
+    const auto again = GrooveStats::build (library);
+    check ("Groove_StatsTablesAreDeterministic",
+           again.isBuilt()
+               && std::abs (again.medianVelocity (rock, GroovePiece::hatClosed, 12) - median) < 1.0e-9
+               && std::abs (again.ghostShare (funk) - ghostShare) < 1.0e-12);
+
+    // Build time, recorded in the check name so the run log keeps the number.
+    check ("Groove_StatsTablesBuildIn " + juce::String (again.buildMillis(), 1) + " ms",
+           again.buildMillis() >= 0.0 && again.buildMillis() < 5000.0);
+}
+
 void checkSwing (const CheckFn& check, const GrooveLibrary& library)
 {
     const int jazz = library.styleIndex ("jazz");
@@ -324,6 +359,7 @@ void runGrooveLibrarySelfTests (const CheckFn& check)
     checkFills (check, library);
     checkCorruptImages (check);
     checkSwing (check, library);
+    checkGrooveStats (check, library);
 }
 
 } // namespace kantus::tests
