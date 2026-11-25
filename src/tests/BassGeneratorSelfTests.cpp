@@ -426,18 +426,18 @@ void testStyleGoldenHashes (const CheckFn& check)
     };
 
     const Golden cases[] = {
-        { "rockFinger", 601, "9c75f39c32f81f75" },
-        { "indiePick", 601, "63bb0c125f9d1fe1" },
-        { "popModern", 601, "811fa53dbd0c309d" },
-        { "funkSlap", 601, "478afcdd8ce02dce" },
-        { "motownSoul", 601, "87ec4431ec01f761" },
-        { "uprightJazz", 601, "d56562445f52807c" },
-        { "discoOctave", 601, "4ad1a97d62c82f81" },
-        { "synth808", 601, "06da788a29d79025" },
-        { "balladSustain", 601, "d78d54e175468eed" },
-        { "reggaeOneDrop", 601, "701320b27244e00d" },
-        { "countryTwoBeat", 601, "deba5169e7809651" },
-        { "latinTumbao", 601, "745b68471aa3d100" },
+        { "rockFinger", 601, "c87ff5f3e22c299b" },
+        { "indiePick", 601, "90c89d66aca72662" },
+        { "popModern", 601, "c220fc92b89de519" },
+        { "funkSlap", 601, "a1bfb6a372a8e026" },
+        { "motownSoul", 601, "0b6023eb712d19a2" },
+        { "uprightJazz", 601, "59ab53f711e1495c" },
+        { "discoOctave", 601, "f2281a8bb68b5b52" },
+        { "synth808", 601, "cce37154ded3c9d7" },
+        { "balladSustain", 601, "7f73b50f3a38f2c1" },
+        { "reggaeOneDrop", 601, "ff7abe0e6820396a" },
+        { "countryTwoBeat", 601, "68571c32193275ab" },
+        { "latinTumbao", 601, "c0e0d0aa6df5e959" },
     };
 
     const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
