@@ -444,6 +444,7 @@ void StarterInstrumentPlugin::TptSvf::process(float input,
     const float safeCutoff = std::clamp(cutoffHz, 25.0f, safeSr * 0.40f);
     const float safeQ = std::clamp(q, 0.35f, 8.0f);
 
+    tests::countTanCall();
     const float g = std::tan(kPiFloat * (safeCutoff / safeSr));
     const float k = 1.0f / safeQ;
     const float a1 = 1.0f / (1.0f + g * (g + k));
@@ -3449,7 +3450,10 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (lfoPhase >= 1.0)
                 lfoPhase -= 1.0;
 
-            const float lfoSin = static_cast<float>(std::sin(lfoPhase * kTwoPi));
+            const float lfoSin = [&] {
+                tests::countLfoSinCall();
+                return static_cast<float>(std::sin(lfoPhase * kTwoPi));
+            }();
             const float effectiveVibMod = modWheelSmoothed + (lfoTarget == 1 ? effLfoDepth * 0.85f : 0.0f);
             const float tremoloLfo = static_cast<float>(std::sin(lfoPhase * kTwoPi * (lfoTarget == 2 ? 1.0 : 0.72)));
             const float pitchBendRatio = (std::abs(pitchBendSmoothed) > 1.0e-5f)
@@ -3477,6 +3481,10 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 }
                 if (effDrive > 0.005f) {
                     const float driveGain = 1.0f + effDrive * 4.5f;
+                    tests::countTanhCall(); // tanh of the left transfer argument
+                    tests::countTanhCall(); // tanh of the left drive normaliser
+                    tests::countTanhCall(); // tanh of the right transfer argument
+                    tests::countTanhCall(); // tanh of the right drive normaliser
                     sumL = std::tanh(sumL * driveGain) / std::tanh(driveGain);
                     sumR = std::tanh(sumR * driveGain) / std::tanh(driveGain);
                 }

@@ -61,6 +61,7 @@ void DspOpCounters::reset() noexcept
     tanCalls.store(0u, std::memory_order_relaxed);
     tanhCalls.store(0u, std::memory_order_relaxed);
     sinCalls.store(0u, std::memory_order_relaxed);
+    lfoSinCalls.store(0u, std::memory_order_relaxed);
     log10Calls.store(0u, std::memory_order_relaxed);
     voiceSamples.store(0u, std::memory_order_relaxed);
     spectrumRingWrites.store(0u, std::memory_order_relaxed);

@@ -124,6 +124,125 @@ void testSynthPowCallsPerBlock(te::Edit& edit, const CheckFn& check)
     check("PerfDsp_Synth_Pow_Per_Block", powCalls > 0u && powCalls <= kAllowed);
 }
 
+// D-02: the voice bus filter must not retune when its cutoff is constant, the
+// drive stage must not call tanh on a per-block constant once per sample, and the
+// LFO sine must not run when every consumer multiplies it by zero.
+void testSynthFilterTanCalls(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+
+    if (starter == nullptr) {
+        check("PerfDsp_Synth_Filter_Tan_Per_Block", false);
+        return;
+    }
+
+    // Drum kick: its voice path has no filter of its own, so every tan call comes
+    // from the master filter, whose cutoff is constant here.
+    starter->setPreset(3);
+    setParameter(*plugin, "cutoffHz", 800.0f);
+    setParameter(*plugin, "resonance", 0.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(juce::MidiMessage::noteOn(1, 36, static_cast<juce::uint8>(100)), 0.0, {});
+
+    buffer.clear();
+    renderBlock(*plugin, buffer, &midi, 0);
+
+    dspOpCounters().reset();
+    buffer.clear();
+    te::MidiMessageArray none;
+    renderBlock(*plugin, buffer, &none, kBlockSize);
+
+    const auto tanCalls = dspOpCounters().tanCalls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    std::cout << "PerfDsp: synth tan calls in a steady state block of " << kBlockSize
+              << " samples: " << tanCalls << " (limit 2)\n";
+    std::cout.flush();
+
+    check("PerfDsp_Synth_Filter_Tan_Per_Block", tanCalls <= 2u && tanCalls > 0u);
+}
+
+void testSynthDriveTanhCalls(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+
+    if (starter == nullptr) {
+        check("PerfDsp_Synth_Drive_Tanh_Per_Block", false);
+        return;
+    }
+
+    starter->setPreset(0);
+    setParameter(*plugin, "drive", 50.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)), 0.0, {});
+
+    buffer.clear();
+    renderBlock(*plugin, buffer, &midi, 0);
+
+    dspOpCounters().reset();
+    buffer.clear();
+    te::MidiMessageArray none;
+    renderBlock(*plugin, buffer, &none, kBlockSize);
+
+    const auto tanhCalls = dspOpCounters().tanhCalls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    // Two tanh per sample for the left and right transfer curves are legitimate.
+    const auto allowed = 2u * static_cast<std::uint64_t>(kBlockSize);
+    std::cout << "PerfDsp: synth drive tanh calls in a steady state block of " << kBlockSize
+              << " samples: " << tanhCalls << " (limit " << allowed << ")\n";
+    std::cout.flush();
+
+    check("PerfDsp_Synth_Drive_Tanh_Per_Block", tanhCalls <= allowed);
+}
+
+void testSynthLfoSineSkipped(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+
+    if (starter == nullptr) {
+        check("PerfDsp_Synth_Lfo_Sin_Skipped", false);
+        return;
+    }
+
+    // Electric piano with no LFO depth and no mod wheel: every vibrato consumer
+    // multiplies the sine by zero, so it must not run.
+    starter->setPreset(0);
+    setParameter(*plugin, "lfoDepth", 0.0f);
+    setParameter(*plugin, "lfoTarget", 0.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)), 0.0, {});
+
+    buffer.clear();
+    renderBlock(*plugin, buffer, &midi, 0);
+
+    dspOpCounters().reset();
+    buffer.clear();
+    te::MidiMessageArray none;
+    renderBlock(*plugin, buffer, &none, kBlockSize);
+
+    const auto lfoSinCalls = dspOpCounters().lfoSinCalls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    std::cout << "PerfDsp: LFO sine calls in a steady state block of " << kBlockSize
+              << " samples with a zero depth: " << lfoSinCalls << " (limit 0)\n";
+    std::cout.flush();
+
+    check("PerfDsp_Synth_Lfo_Sin_Skipped", lfoSinCalls == 0u);
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -135,6 +254,9 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
 
     auto& edit = session.getEdit();
     testSynthPowCallsPerBlock(edit, check);
+    testSynthFilterTanCalls(edit, check);
+    testSynthDriveTanhCalls(edit, check);
+    testSynthLfoSineSkipped(edit, check);
 }
 
 } // namespace kantus::tests

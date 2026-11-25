@@ -41,6 +41,7 @@ struct DspOpCounters {
     std::atomic<std::uint64_t> tanCalls { 0 };
     std::atomic<std::uint64_t> tanhCalls { 0 };
     std::atomic<std::uint64_t> sinCalls { 0 };
+    std::atomic<std::uint64_t> lfoSinCalls { 0 };
     std::atomic<std::uint64_t> log10Calls { 0 };
     std::atomic<std::uint64_t> voiceSamples { 0 };
     std::atomic<std::uint64_t> spectrumRingWrites { 0 };
@@ -55,6 +56,7 @@ inline void countPowCall() noexcept { dspOpCounters().powCalls.fetch_add(1u, std
 inline void countTanCall() noexcept { dspOpCounters().tanCalls.fetch_add(1u, std::memory_order_relaxed); }
 inline void countTanhCall() noexcept { dspOpCounters().tanhCalls.fetch_add(1u, std::memory_order_relaxed); }
 inline void countSinCall() noexcept { dspOpCounters().sinCalls.fetch_add(1u, std::memory_order_relaxed); }
+inline void countLfoSinCall() noexcept { dspOpCounters().lfoSinCalls.fetch_add(1u, std::memory_order_relaxed); }
 inline void countLog10Call() noexcept { dspOpCounters().log10Calls.fetch_add(1u, std::memory_order_relaxed); }
 inline void countVoiceSample() noexcept { dspOpCounters().voiceSamples.fetch_add(1u, std::memory_order_relaxed); }
 inline void countSpectrumRingWrites(std::uint64_t n) noexcept { dspOpCounters().spectrumRingWrites.fetch_add(n, std::memory_order_relaxed); }
