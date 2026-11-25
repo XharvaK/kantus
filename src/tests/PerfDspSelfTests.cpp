@@ -150,6 +150,7 @@ void testSynthFilterTanCalls(te::Edit& edit, const CheckFn& check)
 
     buffer.clear();
     renderBlock(*plugin, buffer, &midi, 0);
+    const auto warmUpTanCalls = dspOpCounters().tanCalls.load(std::memory_order_relaxed);
 
     dspOpCounters().reset();
     buffer.clear();
@@ -159,11 +160,12 @@ void testSynthFilterTanCalls(te::Edit& edit, const CheckFn& check)
     const auto tanCalls = dspOpCounters().tanCalls.load(std::memory_order_relaxed);
     plugin->baseClassDeinitialise();
 
-    std::cout << "PerfDsp: synth tan calls in a steady state block of " << kBlockSize
-              << " samples: " << tanCalls << " (limit 2)\n";
+    std::cout << "PerfDsp: synth tan calls in the first block: " << warmUpTanCalls
+              << ", in a steady state block of " << kBlockSize << " samples: " << tanCalls
+              << " (limit 2, and the first block must show the probe works)\n";
     std::cout.flush();
 
-    check("PerfDsp_Synth_Filter_Tan_Per_Block", tanCalls <= 2u && tanCalls > 0u);
+    check("PerfDsp_Synth_Filter_Tan_Per_Block", warmUpTanCalls > 0u && tanCalls <= 2u);
 }
 
 void testSynthDriveTanhCalls(te::Edit& edit, const CheckFn& check)

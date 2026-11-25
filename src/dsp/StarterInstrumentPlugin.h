@@ -186,10 +186,24 @@ private:
         {
             ic1eq = 0.0f;
             ic2eq = 0.0f;
+            coefficientsValid = false;
         }
 
         void process(float input, float cutoffHz, float q, float sr,
                      float& outLow, float& outBand, float& outHigh) noexcept;
+
+    private:
+        // The coefficients depend only on the cutoff, the q and the sample rate, so
+        // they are recomputed only when one of those changes bit for bit. A voice
+        // filter with a static cutoff then costs no tan at all.
+        float cachedCutoff = 0.0f;
+        float cachedQ = 0.0f;
+        float cachedSr = 0.0f;
+        float cachedK = 0.0f;
+        float cachedA1 = 0.0f;
+        float cachedA2 = 0.0f;
+        float cachedA3 = 0.0f;
+        bool coefficientsValid = false;
     };
 
     struct SfzRegion {

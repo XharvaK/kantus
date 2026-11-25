@@ -444,12 +444,30 @@ void StarterInstrumentPlugin::TptSvf::process(float input,
     const float safeCutoff = std::clamp(cutoffHz, 25.0f, safeSr * 0.40f);
     const float safeQ = std::clamp(q, 0.35f, 8.0f);
 
-    tests::countTanCall();
-    const float g = std::tan(kPiFloat * (safeCutoff / safeSr));
-    const float k = 1.0f / safeQ;
-    const float a1 = 1.0f / (1.0f + g * (g + k));
-    const float a2 = g * a1;
-    const float a3 = g * a2;
+    if (!coefficientsValid
+        || safeCutoff != cachedCutoff
+        || safeQ != cachedQ
+        || safeSr != cachedSr) {
+        tests::countTanCall();
+        const float g = std::tan(kPiFloat * (safeCutoff / safeSr));
+        const float k = 1.0f / safeQ;
+        const float a1 = 1.0f / (1.0f + g * (g + k));
+        const float a2 = g * a1;
+        const float a3 = g * a2;
+        cachedK = k;
+        cachedA1 = a1;
+        cachedA2 = a2;
+        cachedA3 = a3;
+        cachedCutoff = safeCutoff;
+        cachedQ = safeQ;
+        cachedSr = safeSr;
+        coefficientsValid = true;
+    }
+
+    const float k = cachedK;
+    const float a1 = cachedA1;
+    const float a2 = cachedA2;
+    const float a3 = cachedA3;
 
     const float v3 = input - ic2eq;
     const float v1 = a1 * ic1eq + a2 * v3;
@@ -3410,6 +3428,11 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const double lfoInc = (effLfoDepth > 0.005f ? static_cast<double>(lfoRateHz) : 5.2) / std::max(8000.0, currentSampleRate);
     const float srF = static_cast<float>(currentSampleRate);
 
+    // Both the drive gain and the tanh that normalises it are constant for the block.
+    const float driveGain = 1.0f + effDrive * 4.5f;
+    const float driveNormaliser = std::tanh(driveGain);
+    const bool lfoDrivesFilter = (lfoTarget == 0) && (effLfoDepth != 0.0f);
+
     int cursor = 0;
     int nextEventIdx = 0;
 
@@ -3426,10 +3449,16 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                    : numSamples;
 
         bool anyVoiceActive = false;
+        bool anyFreeVibratoVoice = false;
         for (const auto& v : voices) {
             if (v.active) {
                 anyVoiceActive = true;
-                break;
+                // These modes keep a small constant vibrato term, so their pitch
+                // moves even with the mod wheel at zero.
+                if (v.mode == VoiceMode::analogPad
+                    || v.mode == VoiceMode::polySawPad
+                    || v.mode == VoiceMode::ensembleStrings)
+                    anyFreeVibratoVoice = true;
             }
         }
 
@@ -3451,6 +3480,15 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 lfoPhase -= 1.0;
 
             const float lfoSin = [&] {
+                // The sine advances the phase every sample, but is only evaluated when
+                // something multiplies it by a non zero value.
+                const float effectiveVibModProbe = modWheelSmoothed + (lfoTarget == 1 ? effLfoDepth * 0.85f : 0.0f);
+                const bool needed = anyFreeVibratoVoice
+                                    || (effectiveVibModProbe != 0.0f)
+                                    || lfoDrivesFilter;
+                if (!needed)
+                    return 0.0f;
+
                 tests::countLfoSinCall();
                 return static_cast<float>(std::sin(lfoPhase * kTwoPi));
             }();
@@ -3480,13 +3518,10 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     sumR *= trem;
                 }
                 if (effDrive > 0.005f) {
-                    const float driveGain = 1.0f + effDrive * 4.5f;
                     tests::countTanhCall(); // tanh of the left transfer argument
-                    tests::countTanhCall(); // tanh of the left drive normaliser
                     tests::countTanhCall(); // tanh of the right transfer argument
-                    tests::countTanhCall(); // tanh of the right drive normaliser
-                    sumL = std::tanh(sumL * driveGain) / std::tanh(driveGain);
-                    sumR = std::tanh(sumR * driveGain) / std::tanh(driveGain);
+                    sumL = std::tanh(sumL * driveGain) / driveNormaliser;
+                    sumR = std::tanh(sumR * driveGain) / driveNormaliser;
                 }
                 if (brightCutoff < 17900.0f || effResPct > 0.5f || filterType != 0
                     || (lfoTarget == 0 && effLfoDepth > 0.005f) || std::abs(filterEnvAmt) > 0.005f) {
