@@ -277,6 +277,14 @@ private:
         double samplePos = 0.0;
         double elapsedSeconds = 0.0;
 
+        /** midiNoteToHz(midiNote), fixed at note on so the sample loop never calls pow. */
+        double baseHz = 440.0;
+        /** midiNoteToHz(midiNote + layerBOctave * 12) for the octave that built it. */
+        double baseHzB = 440.0;
+        int baseHzBOctave = 0;
+        /** (region.sampleRate * invSr) * pow(2, semitoneShift / 12), fixed at note on. */
+        double sfzRateBase = 1.0;
+
         float envLevel = 0.0f;
         float attackRate = 0.0f;
         float decayCoeff = 0.0f;
@@ -300,6 +308,18 @@ private:
     };
 
     // Audio-thread helpers (strictly lock-free & allocation-free)
+
+    /** Parameter values that are constant for a whole block.
+
+        Every automatable parameter is read once per block in applyToBuffer and passed
+        down here. Tracktion updates the parameter value at block boundaries, so a
+        per-sample read returns what a per-block read returned. */
+    struct BlockParams {
+        int layerBMode = 0;
+        int layerBOctave = 0;
+        float layerBMix = 0.0f;
+    };
+
     void resetVoicesAudioThread() noexcept;
     void releaseAllVoicesAudioThread(bool fastRelease) noexcept;
     void handleMidiMessageAudioThread(const juce::MidiMessage& msg,
@@ -324,6 +344,7 @@ private:
     int allocateVoiceIndex() noexcept;
     void renderVoiceSample(Voice& voice,
                            const SfzBank* bank,
+                           const BlockParams& params,
                            float pitchBendRatio,
                            float modWheelAmount,
                            float vibratoSin,
@@ -384,6 +405,9 @@ private:
     // Audio-thread synthesis state
     std::array<Voice, kMaxVoices> voices {};
     double currentSampleRate = 48000.0;
+    /** 1 / currentSampleRate, so the sample loop never divides. Set in initialise,
+        which also clears every voice, so no cached voice value survives a rate change. */
+    double invSampleRate = 1.0 / 48000.0;
     std::uint64_t voiceAgeCounter = 0;
     int lastAudioPreset = 0;
     const SfzBank* lastAudioSfzBank = nullptr;

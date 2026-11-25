@@ -1,4 +1,4 @@
-#include "dsp/StarterInstrumentPlugin.h"
+﻿#include "dsp/StarterInstrumentPlugin.h"
 
 #include "engine/Profiling.h"
 #include "dsp/SoundFontLoader.h"
@@ -482,6 +482,10 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
     phase6 = 0.0;
     samplePos = 0.0;
     elapsedSeconds = 0.0;
+    baseHz = 440.0;
+    baseHzB = 440.0;
+    baseHzBOctave = 0;
+    sfzRateBase = 1.0;
     envLevel = 0.0f;
     filterEnv = 0.0f;
     sfzRegionIndex = -1;
@@ -1833,6 +1837,7 @@ te::Plugin::BusLayout StarterInstrumentPlugin::getBusses() const
 void StarterInstrumentPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     currentSampleRate = (info.sampleRate > 0.0) ? info.sampleRate : 48000.0;
+    invSampleRate = 1.0 / currentSampleRate;
     sampleRate = currentSampleRate;
     blockSizeSamples = (info.blockSizeSamples > 0) ? info.blockSizeSamples : 512;
     masterFilterL.reset();
@@ -2068,6 +2073,7 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
     v.envStage = EnvStage::attack;
     v.envLevel = std::min(prevEnv * 0.25f, 0.15f);
     v.filterEnv = 1.0f;
+    v.baseHz = midiNoteToHz(static_cast<double>(v.midiNote));
 
     const float keyPan = std::clamp(static_cast<float>(clampedNote - 60) * 0.012f, -0.35f, 0.35f);
     v.panLeft = computePanLeft(keyPan);
@@ -2396,6 +2402,14 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.age = ++voiceAgeCounter;
     v.sfzBankGen = bank->generation;
     v.sfzRegionIndex = regionIndex;
+    // The sample step is (bank rate / engine rate) times the note's shift from the
+    // region key centre, fixed for the life of the voice. The render loop only
+    // multiplies it by the pitch bend.
+    v.baseHz = 0.0;
+    const double semitoneShift = static_cast<double>(midiNote - reg.pitchKeycenter)
+                                 + static_cast<double>(reg.tuneCents) / 100.0;
+    v.sfzRateBase = (reg.sampleRate * invSampleRate)
+                    * std::pow(2.0, semitoneShift / 12.0);
     v.oneShot = reg.oneShot || reg.releaseTrigger;
     v.sfzGain = (volumeOffsetDb != 0.0f)
                     ? reg.gainLinear * juce::Decibels::decibelsToGain(volumeOffsetDb)
@@ -2442,6 +2456,7 @@ void StarterInstrumentPlugin::startElectricBassVoiceAudioThread(int midiNote, fl
     v.envStage = EnvStage::attack;
     v.envLevel = 0.0f;
     v.filterEnv = 1.0f;
+    v.baseHz = midiNoteToHz(static_cast<double>(v.midiNote));
     // 2 ms attack, then a finger-bass decay of 30 dB over 1.8 s while held, and an 80 ms release.
     v.attackRate = static_cast<float>(1.0 / std::max(1.0, 0.002 * currentSampleRate));
     v.decayCoeff = decayCoeffForDb(1.8, currentSampleRate, 30.0);
@@ -2545,6 +2560,7 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
 
 void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                                                 const SfzBank* bank,
+                                                const BlockParams& params,
                                                 float pitchBendRatio,
                                                 float modWheelAmount,
                                                 float vibratoSin,
@@ -2552,8 +2568,10 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                                                 float& outL,
                                                 float& outR) noexcept
 {
-    const double invSr = 1.0 / currentSampleRate;
+    const double invSr = invSampleRate;
     v.elapsedSeconds += invSr;
+
+    tests::countVoiceSample();
 
     // Advance ADSR envelope
     switch (v.envStage) {
@@ -2607,7 +2625,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
     switch (v.mode) {
         case VoiceMode::electricPiano: {
             const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * modWheelAmount * 0.008f);
-            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double freq = v.baseHz * static_cast<double>(pitchBendRatio) * vibratoRatio;
             const double inc = freq * invSr;
             v.phase1 += inc;
             if (v.phase1 >= 1.0)
@@ -2638,7 +2656,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::acousticKeys: {
             const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * modWheelAmount * 0.010f);
-            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double baseFreq = v.baseHz * static_cast<double>(pitchBendRatio) * vibratoRatio;
             const double inc1 = baseFreq * invSr;
             const double inc2 = (baseFreq * 1.00045) * invSr; // subtle unison string warmth
 
@@ -2683,7 +2701,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::analogPad: {
             const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * (0.002f + modWheelAmount * 0.012f));
-            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double baseFreq = v.baseHz * static_cast<double>(pitchBendRatio) * vibratoRatio;
 
             // Symmetrically detuned dual oscillators (+7 / -7 cents) + sub octave
             const double inc1 = (baseFreq * 1.00405) * invSr;
@@ -2863,7 +2881,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         case VoiceMode::electricBass: {
             // Sine fundamental with velocity scaled 2nd and 3rd harmonics and a short pluck,
             // through a low-pass whose cutoff opens with velocity and closes over about 250 ms.
-            const double inc = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * invSr;
+            const double inc = v.baseHz * static_cast<double>(pitchBendRatio) * invSr;
             v.phase1 += inc;
             if (v.phase1 >= 1.0)
                 v.phase1 -= std::floor(v.phase1);
@@ -2899,7 +2917,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::wurliReed: {
             const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * modWheelAmount * 0.008f);
-            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double freq = v.baseHz * static_cast<double>(pitchBendRatio) * vibratoRatio;
             const double inc = freq * invSr;
             v.phase1 += inc;
             if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
@@ -2924,7 +2942,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
 
         case VoiceMode::drawbarOrgan: {
-            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio);
+            const double freq = v.baseHz * static_cast<double>(pitchBendRatio);
             const double inc = freq * invSr;
             v.phase1 += inc * 0.5;   // 16'
             if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
@@ -2958,7 +2976,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
 
         case VoiceMode::funkyClav: {
-            const double freq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio);
+            const double freq = v.baseHz * static_cast<double>(pitchBendRatio);
             const double inc = freq * invSr;
             v.phase1 += inc;
             if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
@@ -2986,7 +3004,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::polySawPad: {
             const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * (0.002f + modWheelAmount * 0.010f));
-            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double baseFreq = v.baseHz * static_cast<double>(pitchBendRatio) * vibratoRatio;
             const double inc1 = (baseFreq * 1.0052) * invSr;
             const double inc2 = (baseFreq * 0.9948) * invSr;
             const double inc3 = (baseFreq * 1.0014) * invSr;
@@ -3013,7 +3031,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
 
         case VoiceMode::junoBrass: {
-            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio);
+            const double baseFreq = v.baseHz * static_cast<double>(pitchBendRatio);
             const double inc1 = (baseFreq * 1.0032) * invSr;
             const double inc2 = (baseFreq * 0.9968) * invSr;
             const double incSub = (baseFreq * 0.5) * invSr;
@@ -3042,7 +3060,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
 
         case VoiceMode::subSynthBass: {
-            const double inc = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * invSr;
+            const double inc = v.baseHz * static_cast<double>(pitchBendRatio) * invSr;
             v.phase1 += inc;
             if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
             v.phase2 += inc * 0.5;
@@ -3065,7 +3083,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         }
 
         case VoiceMode::pluckedNylon: {
-            const double inc = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * invSr;
+            const double inc = v.baseHz * static_cast<double>(pitchBendRatio) * invSr;
             v.phase1 += inc;
             if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
 
@@ -3091,7 +3109,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::ensembleStrings: {
             const double vibratoRatio = 1.0 + static_cast<double>(vibratoSin * (0.004f + modWheelAmount * 0.010f));
-            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio) * vibratoRatio;
+            const double baseFreq = v.baseHz * static_cast<double>(pitchBendRatio) * vibratoRatio;
             const double inc1 = (baseFreq * 1.0062) * invSr;
             const double inc2 = (baseFreq * 0.9938) * invSr;
             const double inc3 = baseFreq * invSr;
@@ -3119,7 +3137,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::brassSection: {
             const float scoop = static_cast<float>(1.0 - 0.025 * std::exp(-v.elapsedSeconds * 35.0));
-            const double baseFreq = midiNoteToHz(static_cast<double>(v.midiNote)) * static_cast<double>(pitchBendRatio * scoop);
+            const double baseFreq = v.baseHz * static_cast<double>(pitchBendRatio * scoop);
             const double inc1 = (baseFreq * 1.0035) * invSr;
             const double inc2 = (baseFreq * 0.9965) * invSr;
             v.phase1 += inc1; if (v.phase1 >= 1.0) v.phase1 -= std::floor(v.phase1);
@@ -3197,81 +3215,30 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             sampleL = s0 * gain * v.panLeft * 1.41421356f;
             sampleR = s1 * gain * v.panRight * 1.41421356f;
 
-            const double semitoneShift = static_cast<double>(v.midiNote - reg.pitchKeycenter)
-                                          + static_cast<double>(reg.tuneCents) / 100.0;
-            tests::countPowCall();
-            const double rate = (reg.sampleRate * invSr)
-                                * std::pow(2.0, semitoneShift / 12.0)
-                                * static_cast<double>(pitchBendRatio);
+            const double rate = v.sfzRateBase * static_cast<double>(pitchBendRatio);
             v.samplePos += std::max(0.01, rate);
             break;
         }
     }
 
-    const auto readParam = [](const te::AutomatableParameter::Ptr& p, float fallback) noexcept {
-        return p != nullptr ? p->getCurrentValue() : fallback;
-    };
-
-    const float mx = std::clamp(readParam(morphXParam, 0.0f), 0.0f, 1.0f);
-    const float my = std::clamp(readParam(morphYParam, 0.0f), 0.0f, 1.0f);
-    const auto& cells = getTransformCells();
-    const float gx = mx * 3.0f;
-    const int x0 = std::clamp(static_cast<int>(std::floor(gx)), 0, 2);
-    const int x1 = std::min(3, x0 + 1);
-    const float tx = gx - static_cast<float>(x0);
-    const float ty = my;
-    auto interpCell = [&](auto member) noexcept {
-        const float top = (cells[static_cast<std::size_t>(x0)].*member) * (1.0f - tx)
-                          + (cells[static_cast<std::size_t>(x1)].*member) * tx;
-        const float bot = (cells[static_cast<std::size_t>(x0 + 4)].*member) * (1.0f - tx)
-                          + (cells[static_cast<std::size_t>(x1 + 4)].*member) * tx;
-        return top * (1.0f - ty) + bot * ty;
-    };
-
-    const float morphCutOct = interpCell(&TransformCell::cutoffOctaves);
-    const float baseCutoffHz = std::clamp(readParam(cutoffParam, 18000.0f), 20.0f, 20000.0f);
-    tests::countPowCall();
-    const float effCutoffBase = std::clamp(baseCutoffHz * std::pow(2.0f, morphCutOct), 20.0f, 20000.0f);
-    const float effResPct = std::clamp(readParam(resonanceParam, 0.0f) + interpCell(&TransformCell::resonanceDelta), 0.0f, 100.0f);
-    const int filterType = std::clamp(juce::roundToInt(readParam(filterTypeParam, 0.0f)), 0, 2);
-    const float filterEnvAmt = std::clamp(readParam(filterEnvParam, 0.0f) * 0.01f, -1.0f, 1.0f);
-    const float effBright = std::clamp(readParam(brightnessParam, 0.0f) + interpCell(&TransformCell::brightnessDelta), -50.0f, 75.0f);
-    const float effDrive = std::clamp(readParam(driveParam, 0.0f) + interpCell(&TransformCell::driveDelta), 0.0f, 100.0f) * 0.01f;
-    const float effWidth = std::clamp(readParam(widthParam, 100.0f) + interpCell(&TransformCell::widthDelta), 0.0f, 200.0f) * 0.01f;
-    const float lfoRateHz = std::clamp(readParam(lfoRateParam, 2.2f), 0.1f, 16.0f);
-    const float effLfoDepth = std::clamp(readParam(lfoDepthParam, 0.0f) + interpCell(&TransformCell::lfoDepthDelta), 0.0f, 100.0f) * 0.01f;
-    const int lfoTarget = std::clamp(juce::roundToInt(readParam(lfoTargetParam, 0.0f)), 0, 2);
-    const int layerBMode = std::clamp(juce::roundToInt(readParam(layerBModeParam, 0.0f)), 0, 6);
-    const float effLayerBMix = std::clamp(readParam(layerBMixParam, 0.0f) + interpCell(&TransformCell::layerBMixDelta), 0.0f, 100.0f) * 0.01f;
-    const int layerBOctave = std::clamp(juce::roundToInt(readParam(layerBOctaveParam, 0.0f)), -2, 2);
-    const float effSpaceMix = std::clamp(readParam(spaceMixParam, 0.0f) + interpCell(&TransformCell::spaceMixDelta), 0.0f, 100.0f) * 0.01f;
-
-    tests::countPowCall();
-    const float brightAdjustedCutoff = std::clamp(effCutoffBase * std::pow(2.0f, effBright * 0.025f), 20.0f, 20000.0f);
-    const bool needsPostShaping = (brightAdjustedCutoff < 17900.0f)
-                                  || (effResPct > 0.5f)
-                                  || (filterType != 0)
-                                  || (std::abs(filterEnvAmt) > 0.005f)
-                                  || (effDrive > 0.005f)
-                                  || (std::abs(effWidth - 1.0f) > 0.005f)
-                                  || (effLfoDepth > 0.005f)
-                                  || (effSpaceMix > 0.005f);
-    const float filterQ = 0.55f + (effResPct * 0.01f) * 5.2f;
-
-    if (effLayerBMix > 0.001f && layerBMode > 0
+    if (params.layerBMix > 0.001f && params.layerBMode > 0
         && v.mode != VoiceMode::drumKit && v.mode != VoiceMode::sfzSample) {
-        const double incB = midiNoteToHz(static_cast<double>(v.midiNote + layerBOctave * 12))
+        if (v.baseHzBOctave != params.layerBOctave) {
+            v.baseHzB = midiNoteToHz(static_cast<double>(v.midiNote + params.layerBOctave * 12));
+            v.baseHzBOctave = params.layerBOctave;
+        }
+
+        const double incB = v.baseHzB
                             * static_cast<double>(pitchBendRatio) * invSr;
         v.phaseB += incB;
         if (v.phaseB >= 1.0)
             v.phaseB -= std::floor(v.phaseB);
-        const float bOsc = renderLayerBOsc(v.phaseB, incB, layerBMode, v.nextNoise());
-        const float bGain = v.envLevel * (0.24f + 0.76f * v.velocity) * 0.28f * effLayerBMix;
+        const float bOsc = renderLayerBOsc(v.phaseB, incB, params.layerBMode, v.nextNoise());
+        const float bGain = v.envLevel * (0.24f + 0.76f * v.velocity) * 0.28f * params.layerBMix;
         sampleL += bOsc * bGain * v.panLeft;
         sampleR += bOsc * bGain * v.panRight;
     }
 
-    juce::ignoreUnused(lfoRateHz, lfoTarget, filterEnvAmt, brightAdjustedCutoff, needsPostShaping, filterQ, effDrive, effWidth, effSpaceMix);
 
     if (std::isfinite(sampleL))
         outL += sampleL;
@@ -3376,6 +3343,9 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float lfoRateHz = std::clamp(readParam(lfoRateParam, 2.2f), 0.1f, 16.0f);
     const float effLfoDepth = std::clamp(readParam(lfoDepthParam, 0.0f) + interpCell(&TransformCell::lfoDepthDelta), 0.0f, 100.0f) * 0.01f;
     const int lfoTarget = std::clamp(juce::roundToInt(readParam(lfoTargetParam, 0.0f)), 0, 2);
+    const int layerBMode = std::clamp(juce::roundToInt(readParam(layerBModeParam, 0.0f)), 0, 6);
+    const float effLayerBMix = std::clamp(readParam(layerBMixParam, 0.0f) + interpCell(&TransformCell::layerBMixDelta), 0.0f, 100.0f) * 0.01f;
+    const int layerBOctave = std::clamp(juce::roundToInt(readParam(layerBOctaveParam, 0.0f)), -2, 2);
     const float effSpaceMix = std::clamp(readParam(spaceMixParam, 0.0f) + interpCell(&TransformCell::spaceMixDelta), 0.0f, 100.0f) * 0.01f;
 
     const float brightCutoff = std::clamp(effCutoffBase * std::pow(2.0f, effBright * 0.025f), 20.0f, 20000.0f);
@@ -3389,6 +3359,9 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                   || (effSpaceMix > 0.005f)
                                   || (spaceTailSamples > 0);
     const float filterQ = 0.55f + (effResPct * 0.01f) * 5.2f;
+
+    // Everything the voice renderer needs that is constant for the whole block.
+    const BlockParams blockParams { layerBMode, layerBOctave, effLayerBMix };
 
     struct TimedEvent {
         int sampleOffset = 0;
@@ -3492,7 +3465,7 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 if (v.active) {
                     envAccum += v.envLevel;
                     ++envCount;
-                    renderVoiceSample(v, bank, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
+                    renderVoiceSample(v, bank, blockParams, pitchBendRatio, effectiveVibMod, lfoSin, tremoloLfo, sumL, sumR);
                 }
             }
 
