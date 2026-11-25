@@ -1033,6 +1033,145 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                failure.isEmpty() && voicings > 0);
     }
 
+    // C-03 R20 K3: no keys voicing holds an avoid note: the natural 11 of a major or
+    // dominant chord, the flat 13 of a minor 7 outside an aeolian context, or a minor
+    // 9th between two voices (the flat 9 over a dominant is allowed).
+    {
+        const auto pcOfTest = [] (int value) { return ((value % 12) + 12) % 12; };
+
+        struct AvoidRule
+        {
+            int rootPc = 0;
+            bool naturalEleven = false;
+            bool flatThirteen = false;
+            bool dominant = false;
+        };
+
+        const auto ruleFor = [&] (const ChordSpan& chord)
+        {
+            AvoidRule rule;
+            rule.rootPc = pcOfTest (chord.rootPc);
+            const int third = chord.third();
+            const int seventh = chord.seventh();
+
+            if (third == 4 && seventh == 10)
+            {
+                rule.dominant = true;
+                rule.naturalEleven = ! chord.hasInterval (5);
+            }
+            else if (third == 4)
+            {
+                rule.naturalEleven = ! chord.hasInterval (6);
+            }
+            else if (third == 3 && seventh == 10)
+            {
+                // The set is ii V I in major keys, so no chord is the aeolian tonic.
+                rule.flatThirteen = true;
+            }
+
+            return rule;
+        };
+
+        juce::String failure;
+        int voicings = 0;
+
+        for (const auto& style : KeysGenerator::styleIds())
+            for (int key = 0; key < 12; ++key)
+                for (std::uint32_t seed = 1; seed <= 2; ++seed)
+                    for (int position : { 55, 62 })
+                        for (int voices : { 0, 4, 5 })
+                            for (double intensity : { 0.0, 1.0 })
+                                for (bool bandBass : { false, true })
+                                {
+                                    auto context = makeContext (12.0,
+                                        { makeChord (0.0, 4.0, (2 + key) % 12, { 0, 3, 7, 10 }, "ii7"),
+                                          makeChord (4.0, 8.0, (7 + key) % 12, { 0, 4, 7, 10 }, "V7"),
+                                          makeChord (8.0, 12.0, key, { 0, 4, 7, 11 }, "Imaj7") });
+                                    context.bandHasBass = bandBass;
+                                    context.normalise();
+
+                                    auto request = KeysGenerator::defaultsForStyle (style);
+                                    request.seed = seed;
+                                    request.bars = 3;
+                                    request.fills = 0.0;
+                                    request.humanize = 0.35;
+                                    request.strum = 0.0;
+                                    request.rightPosition = position;
+                                    request.rightVoices = voices;
+                                    request.intensity = intensity;
+                                    request.extensions = 1.0;
+
+                                    const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+
+                                    for (int bar = 0; bar < 3; ++bar)
+                                    {
+                                        const auto voicing = sortedPitches (right, bar * 4.0, 0.05);
+
+                                        if (voicing.size() < 2)
+                                            continue;
+
+                                        ++voicings;
+
+                                        if (failure.isNotEmpty())
+                                            continue;
+
+                                        const auto& chord = context.chords[static_cast<std::size_t> (bar)];
+                                        const auto rule = ruleFor (chord);
+
+                                        for (int pitch : voicing)
+                                        {
+                                            const int pc = pcOfTest (pitch);
+                                            const bool naturalEleven = rule.naturalEleven
+                                                                    && pc == pcOfTest (rule.rootPc + 5);
+                                            const bool flatThirteen = rule.flatThirteen
+                                                                   && pc == pcOfTest (rule.rootPc + 8);
+
+                                            if (! naturalEleven && ! flatThirteen)
+                                                continue;
+
+                                            failure = juce::String (style) + " key " + juce::String (key)
+                                                    + " seed " + juce::String (static_cast<int> (seed))
+                                                    + " position " + juce::String (position)
+                                                    + " voices " + juce::String (voices)
+                                                    + " intensity " + juce::String (intensity, 2)
+                                                    + " bass " + juce::String (bandBass ? 1 : 0)
+                                                    + " bar " + juce::String (bar) + ": avoid pitch class "
+                                                    + juce::String (pc);
+                                            break;
+                                        }
+
+                                        if (failure.isNotEmpty())
+                                            continue;
+
+                                        for (std::size_t i = 0; i < voicing.size() && failure.isEmpty(); ++i)
+                                            for (std::size_t j = i + 1; j < voicing.size() && failure.isEmpty(); ++j)
+                                            {
+                                                if (voicing[j] - voicing[i] != 13)
+                                                    continue;
+
+                                                const bool flatNine = rule.dominant
+                                                                   && pcOfTest (voicing[j]) == pcOfTest (rule.rootPc + 1)
+                                                                   && pcOfTest (voicing[i]) == rule.rootPc;
+
+                                                if (flatNine)
+                                                    continue;
+
+                                                failure = juce::String (style) + " key " + juce::String (key)
+                                                        + " seed " + juce::String (static_cast<int> (seed))
+                                                        + " position " + juce::String (position)
+                                                        + " voices " + juce::String (voices)
+                                                        + " intensity " + juce::String (intensity, 2)
+                                                        + " bass " + juce::String (bandBass ? 1 : 0)
+                                                        + " bar " + juce::String (bar) + ": minor 9th "
+                                                        + juce::String (voicing[i]) + " to " + juce::String (voicing[j]);
+                                            }
+                                    }
+                                }
+
+        check ("Keys_AvoidNotes: zero violations over ii V I in 12 keys (" + failure + ")",
+               failure.isEmpty() && voicings > 0);
+    }
+
 }
 
 } // namespace kantus::tests
