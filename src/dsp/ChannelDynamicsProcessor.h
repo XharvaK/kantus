@@ -94,6 +94,19 @@ public:
     /** Returns current combined compressor + limiter gain reduction in dB (>= 0.0f; e.g. 6.0f = 6 dB reduction). */
     float getGainReductionDb() const noexcept { return gainReductionDb.load(std::memory_order_relaxed); }
 
+    /** Test-only switch for the P08 tolerance test: run the pre-P08 per-sample
+        dB path so the new linear-threshold path can be compared sample by sample.
+        The application always runs the new path. */
+    void setLegacyMeteringPathForTest(bool useLegacy) noexcept
+    {
+        legacyMeteringPathForTest.store(useLegacy, std::memory_order_relaxed);
+    }
+
+    bool isLegacyMeteringPathForTest() const noexcept
+    {
+        return legacyMeteringPathForTest.load(std::memory_order_relaxed);
+    }
+
 protected:
     void valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& prop) override;
 
@@ -126,6 +139,9 @@ private:
 
     float compGrDb = 0.0f;
     float limiterEnv = 0.0f;
+
+    /** Test-only: see setLegacyMeteringPathForTest. Read once per block. */
+    std::atomic<bool> legacyMeteringPathForTest { false };
 
     bool updatingValueTree = false;
 

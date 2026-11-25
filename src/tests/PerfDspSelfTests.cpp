@@ -1,5 +1,6 @@
 #include "tests/PerfDspSelfTests.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
@@ -340,6 +341,153 @@ void testLimiterProcessAllocatesNothing(te::Edit& edit, const CheckFn& check)
     check("PerfDsp_Limiter_ProcessAllocatesNothing", allocations == 0u);
 }
 
+// D-05: the P08 tolerance item. The new linear-threshold gate and the
+// knee-skipping compressor must match the old per-sample dB path sample by
+// sample, within -120 dBFS peak, at every supported rate and block size.
+void testDynamicsToleranceAgainstLegacyPath(te::Edit& edit, const CheckFn& check)
+{
+    constexpr int kRates[] = { 44100, 48000, 96000 };
+    constexpr int kBlockSizes[] = { 64, 128, 512 };
+    constexpr int kBlocksPerRun = 16;
+
+    for (const int rate : kRates) {
+        for (const int blockSize : kBlockSizes) {
+            auto oldPtr = createPlugin(edit, ChannelDynamicsPlugin::xmlTypeName);
+            auto newPtr = createPlugin(edit, ChannelDynamicsPlugin::xmlTypeName);
+            auto* oldDyn = dynamic_cast<ChannelDynamicsPlugin*>(oldPtr.get());
+            auto* newDyn = dynamic_cast<ChannelDynamicsPlugin*>(newPtr.get());
+            const juce::String name = "PerfDsp_Dynamics_P08ResidualBelowMinus120dBFS_"
+                                      + juce::String(rate) + "_" + juce::String(blockSize);
+
+            if (oldDyn == nullptr || newDyn == nullptr) {
+                check(name, false);
+                continue;
+            }
+
+            for (auto* dynamics : { oldDyn, newDyn }) {
+                dynamics->setGateEnabled(true);
+                dynamics->setGateThresholdDb(-30.0f);
+                dynamics->setCompEnabled(true);
+                dynamics->setThresholdDb(-24.0f);
+                dynamics->setRatio(4.0f);
+                dynamics->setAttackMs(5.0f);
+                dynamics->setReleaseMs(80.0f);
+                dynamics->setMakeupDb(0.0f);
+                dynamics->setLimiterEnabled(false);
+            }
+
+            oldDyn->setLegacyMeteringPathForTest(true);
+            newDyn->setLegacyMeteringPathForTest(false);
+
+            const te::PluginInitialisationInfo info {
+                te::TimePosition::fromSeconds(0.0), static_cast<double>(rate), blockSize
+            };
+            oldPtr->baseClassInitialise(info);
+            newPtr->baseClassInitialise(info);
+
+            juce::AudioBuffer<float> oldBuffer(2, blockSize);
+            juce::AudioBuffer<float> newBuffer(2, blockSize);
+            double maxDifference = 0.0;
+            bool finite = true;
+
+            auto render = [&](te::Plugin& plugin, juce::AudioBuffer<float>& buffer, int block) {
+                te::MidiMessageArray midi;
+                const auto start = static_cast<double>(block * blockSize) / static_cast<double>(rate);
+                const te::TimeRange range(
+                    te::TimePosition::fromSeconds(start),
+                    te::TimePosition::fromSeconds(start + static_cast<double>(blockSize)
+                                                              / static_cast<double>(rate)));
+                te::PluginRenderContext context(&buffer, 0, blockSize, &midi, 0.0, range,
+                                                true, false, false, false);
+                plugin.applyToBuffer(context);
+            };
+
+            for (int block = 0; block < kBlocksPerRun; ++block) {
+                // Loud passages open the gate and drive the compressor; the quiet
+                // passages sit below both the gate close threshold and the knee.
+                const double amplitude = (block % 8 < 4) ? 0.5 : 0.0005;
+
+                for (int i = 0; i < blockSize; ++i) {
+                    const double t = static_cast<double>(block * blockSize + i)
+                                     / static_cast<double>(rate);
+                    const auto left = static_cast<float>(
+                        amplitude * std::sin(juce::MathConstants<double>::twoPi * 220.0 * t));
+                    const auto right = static_cast<float>(
+                        amplitude * 0.9 * std::sin(juce::MathConstants<double>::twoPi * 330.0 * t));
+                    oldBuffer.setSample(0, i, left);
+                    oldBuffer.setSample(1, i, right);
+                    newBuffer.setSample(0, i, left);
+                    newBuffer.setSample(1, i, right);
+                }
+
+                render(*oldPtr, oldBuffer, block);
+                render(*newPtr, newBuffer, block);
+
+                for (int channel = 0; channel < 2; ++channel) {
+                    for (int i = 0; i < blockSize; ++i) {
+                        const float a = oldBuffer.getSample(channel, i);
+                        const float b = newBuffer.getSample(channel, i);
+                        finite = finite && std::isfinite(a) && std::isfinite(b);
+                        maxDifference = std::max(maxDifference,
+                                                 static_cast<double>(std::abs(a - b)));
+                    }
+                }
+            }
+
+            oldPtr->baseClassDeinitialise();
+            newPtr->baseClassDeinitialise();
+
+            const double residualDb = maxDifference > 0.0 ? 20.0 * std::log10(maxDifference) : -200.0;
+            std::cout << "PerfDsp: dynamics P08 residual at " << rate << " Hz, block "
+                      << blockSize << ": " << residualDb << " dBFS (limit -120)\n";
+            std::cout.flush();
+
+            check(name, finite && maxDifference < 1.0e-6);
+        }
+    }
+}
+
+void testDynamicsQuietBlockSkipsLog10(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, ChannelDynamicsPlugin::xmlTypeName);
+    auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+    if (dynamics == nullptr) {
+        check("PerfDsp_Dynamics_QuietBlockSkipsLog10", false);
+        return;
+    }
+
+    dynamics->setGateEnabled(false);
+    dynamics->setCompEnabled(true);
+    dynamics->setThresholdDb(-24.0f);
+    dynamics->setRatio(4.0f);
+    dynamics->setAttackMs(5.0f);
+    dynamics->setReleaseMs(80.0f);
+    dynamics->setMakeupDb(0.0f);
+    dynamics->setLimiterEnabled(false);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+
+    for (int block = 0; block < 4; ++block) {
+        fillSine(buffer, 220.0f, 0.0005f);
+        renderBlock(*plugin, buffer, nullptr, block * kBlockSize);
+    }
+
+    dspOpCounters().reset();
+    fillSine(buffer, 220.0f, 0.0005f);
+    renderBlock(*plugin, buffer, nullptr, 4 * kBlockSize);
+
+    const auto logCalls = dspOpCounters().log10Calls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    std::cout << "PerfDsp: dynamics log10 calls in a quiet " << kBlockSize
+              << " sample block: " << logCalls << " (limit 0)\n";
+    std::cout.flush();
+
+    check("PerfDsp_Dynamics_QuietBlockSkipsLog10", logCalls == 0u);
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -358,6 +506,10 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
     // D-04: master limiter sliding minimum, meter update and audio-thread allocation.
     testLimiterSlidingWindowAndMeter(edit, check);
     testLimiterProcessAllocatesNothing(edit, check);
+
+    // D-05: P08 tolerance against the legacy per-sample dB path.
+    testDynamicsToleranceAgainstLegacyPath(edit, check);
+    testDynamicsQuietBlockSkipsLog10(edit, check);
 }
 
 } // namespace kantus::tests

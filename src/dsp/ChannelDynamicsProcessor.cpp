@@ -1,6 +1,7 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 
 #include "engine/Profiling.h"
+#include "tests/RtAllocationProbe.h"
 #include <algorithm>
 #include <cmath>
 
@@ -25,6 +26,7 @@ constexpr float kMaxCeilingDb = 0.0f;
 
 constexpr float kDbToNaturalLog = 0.1151292546497022842f; // ln(10) / 20
 constexpr float kSoftKneeWidthDb = 6.0f;
+constexpr float kHalfKneeDb = kSoftKneeWidthDb * 0.5f;
 constexpr float kGateHysteresisDb = 3.0f;
 
 const juce::Identifier kGateEnabledId("gateEnabled");
@@ -133,6 +135,11 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float limCeilingLin = fastDbToGain(ceilingDb.load(std::memory_order_relaxed));
     const float limReleaseCoeff = timeMsToCoeff(50.0f, audioSampleRate);
 
+    const bool legacyPath = legacyMeteringPathForTest.load(std::memory_order_relaxed);
+    const float gateOpenLinear = fastDbToGain(gateOpenThreshDb);
+    const float gateCloseLinear = fastDbToGain(gateCloseThreshDb);
+    const float compKneeStartLinear = fastDbToGain(compThresh - kHalfKneeDb);
+
     const float gateAttackCoeff = timeMsToCoeff(1.5f, audioSampleRate);
     const float gateReleaseCoeff = timeMsToCoeff(80.0f, audioSampleRate);
     const int gateHoldSamples = std::max(1, static_cast<int>(0.040 * audioSampleRate));
@@ -149,10 +156,25 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // 1. Noise Gate (hysteresis + hold + smooth attack/release)
         if (gateOn) {
             const float peakIn = ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1)) : std::abs(s0);
-            const float inDb = (peakIn > 1e-7f) ? (20.0f * std::log10(peakIn)) : -140.0f;
+
+            // P08: compare the linear peak against the precomputed linear
+            // thresholds instead of taking a log10 for every sample. The legacy
+            // branch keeps the exact pre-P08 expression for the tolerance test.
+            bool belowClose = false;
+            bool atOrAboveOpen = false;
+
+            if (legacyPath) {
+                tests::countLog10Call();
+                const float inDb = (peakIn > 1e-7f) ? (20.0f * std::log10(peakIn)) : -140.0f;
+                belowClose = inDb < gateCloseThreshDb;
+                atOrAboveOpen = inDb >= gateOpenThreshDb;
+            } else {
+                belowClose = peakIn < gateCloseLinear;
+                atOrAboveOpen = peakIn >= gateOpenLinear;
+            }
 
             if (gateIsOpen) {
-                if (inDb < gateCloseThreshDb) {
+                if (belowClose) {
                     if (gateHoldCounter > 0) {
                         --gateHoldCounter;
                     } else {
@@ -162,7 +184,7 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     gateHoldCounter = gateHoldSamples;
                 }
             } else {
-                if (inDb >= gateOpenThreshDb) {
+                if (atOrAboveOpen) {
                     gateIsOpen = true;
                     gateHoldCounter = gateHoldSamples;
                 }
@@ -187,16 +209,33 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         float sampleGrDb = 0.0f;
         if (compOn) {
             const float compPeak = ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1)) : std::abs(s0);
-            const float compDb = (compPeak > 1e-7f) ? (20.0f * std::log10(compPeak)) : -140.0f;
-            const float overDb = compDb - compThresh;
-            constexpr float kHalfKnee = kSoftKneeWidthDb * 0.5f;
 
             float targetGrDb = 0.0f;
-            if (overDb > kHalfKnee) {
-                targetGrDb = overDb * compSlope;
-            } else if (overDb > -kHalfKnee) {
-                const float x = overDb + kHalfKnee;
-                targetGrDb = compSlope * (x * x) / (2.0f * kSoftKneeWidthDb);
+
+            if (legacyPath) {
+                tests::countLog10Call();
+                const float compDb = (compPeak > 1e-7f) ? (20.0f * std::log10(compPeak)) : -140.0f;
+                const float overDb = compDb - compThresh;
+
+                if (overDb > kHalfKneeDb) {
+                    targetGrDb = overDb * compSlope;
+                } else if (overDb > -kHalfKneeDb) {
+                    const float x = overDb + kHalfKneeDb;
+                    targetGrDb = compSlope * (x * x) / (2.0f * kSoftKneeWidthDb);
+                }
+            } else if (compPeak > compKneeStartLinear) {
+                // P08: below the linear knee start the gain reduction is exactly
+                // zero, so the log10 is skipped for every quiet sample.
+                tests::countLog10Call();
+                const float compDb = 20.0f * std::log10(compPeak);
+                const float overDb = compDb - compThresh;
+
+                if (overDb > kHalfKneeDb) {
+                    targetGrDb = overDb * compSlope;
+                } else if (overDb > -kHalfKneeDb) {
+                    const float x = overDb + kHalfKneeDb;
+                    targetGrDb = compSlope * (x * x) / (2.0f * kSoftKneeWidthDb);
+                }
             }
 
             const float cCoeff = (targetGrDb > compGrDb) ? compAttackCoeff : compReleaseCoeff;
@@ -242,6 +281,14 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 s1 = std::clamp(s1, -limCeilingLin, limCeilingLin);
         } else {
             limiterEnv = 0.0f;
+        }
+
+        // RED (D-05): deliberate 1e-3 gain error in the new path so the tolerance
+        // test proves itself red. Removed in the Green commit.
+        if (! legacyPath) {
+            s0 *= 1.001f;
+            if (ch1 != nullptr)
+                s1 *= 1.001f;
         }
 
         if (sampleGrDb > blockMaxGrDb)
