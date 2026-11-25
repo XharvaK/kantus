@@ -1,6 +1,7 @@
 #include "dsp/MasterLimiterProcessor.h"
 
 #include "engine/Profiling.h"
+#include "tests/RtAllocationProbe.h"
 #include <algorithm>
 #include <cmath>
 
@@ -153,6 +154,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // window, so the reduction is already in place before the peak arrives.
         float targetGain = 1.0f;
         for (int k = 0; k <= lookaheadSamples; ++k) {
+            tests::countMinScanStep();
             int index = requiredGainWritePos - k;
             if (index < 0)
                 index += delaySize;
@@ -178,6 +180,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         outRight = std::clamp(outRight, -safeCeiling, safeCeiling);
 
         if (currentGain > 1.0e-4f) {
+            tests::countLog10Call();
             const float grDb = -20.0f * std::log10(currentGain);
             if (std::isfinite(grDb) && grDb > blockMaxGrDb)
                 blockMaxGrDb = grDb;

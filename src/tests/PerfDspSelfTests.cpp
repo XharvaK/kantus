@@ -1,5 +1,6 @@
 #include "tests/PerfDspSelfTests.h"
 
+#include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/Profiling.h"
@@ -69,6 +70,18 @@ juce::AudioBuffer<float> makeSine(int numSamples, float frequency, float amplitu
     }
 
     return buffer;
+}
+
+void fillSine(juce::AudioBuffer<float>& buffer, float frequency, float amplitude)
+{
+    const double increment = juce::MathConstants<double>::twoPi * frequency / kSampleRate;
+
+    for (int i = 0; i < buffer.getNumSamples(); ++i) {
+        const auto value = static_cast<float>(amplitude * std::sin(increment * static_cast<double>(i)));
+
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+            buffer.setSample(channel, i, value);
+    }
 }
 
 //==============================================================================
@@ -245,6 +258,88 @@ void testSynthLfoSineSkipped(te::Edit& edit, const CheckFn& check)
     check("PerfDsp_Synth_Lfo_Sin_Skipped", lfoSinCalls == 0u);
 }
 
+// D-04: the lookahead minimum is a sliding window, not an O(lookahead) rescan
+// per sample, and the gain-reduction meter dB is computed once per block.
+void testLimiterSlidingWindowAndMeter(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, MasterLimiterPlugin::xmlTypeName);
+    auto* limiter = dynamic_cast<MasterLimiterPlugin*>(plugin.get());
+
+    if (limiter == nullptr) {
+        check("PerfDsp_Limiter_MinScanRemoved", false);
+        check("PerfDsp_Limiter_MeterLog10OncePerBlock", false);
+        return;
+    }
+
+    limiter->setCeilingDb(-6.0f);
+    limiter->setLookaheadMs(5.0f);
+    limiter->setReleaseMs(80.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    fillSine(buffer, 220.0f, 0.9f);
+    renderBlock(*plugin, buffer, nullptr, 0);
+
+    dspOpCounters().reset();
+    fillSine(buffer, 220.0f, 0.9f);
+    renderBlock(*plugin, buffer, nullptr, kBlockSize);
+
+    const auto scanSteps = dspOpCounters().minScanSteps.load(std::memory_order_relaxed);
+    const auto logCalls = dspOpCounters().log10Calls.load(std::memory_order_relaxed);
+    plugin->baseClassDeinitialise();
+
+    std::cout << "PerfDsp: limiter min scan steps in one " << kBlockSize
+              << " sample block: " << scanSteps << " (limit 0), meter log10 calls: "
+              << logCalls << " (limit 1)\n";
+    std::cout.flush();
+
+    check("PerfDsp_Limiter_MinScanRemoved", scanSteps == 0u);
+    check("PerfDsp_Limiter_MeterLog10OncePerBlock", logCalls <= 1u);
+}
+
+void testLimiterProcessAllocatesNothing(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, MasterLimiterPlugin::xmlTypeName);
+    auto* limiter = dynamic_cast<MasterLimiterPlugin*>(plugin.get());
+
+    if (limiter == nullptr) {
+        check("PerfDsp_Limiter_ProcessAllocatesNothing", false);
+        return;
+    }
+
+    limiter->setCeilingDb(-6.0f);
+    limiter->setLookaheadMs(2.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+
+    for (int block = 0; block < 4; ++block) {
+        fillSine(buffer, 440.0f, 0.7f);
+        renderBlock(*plugin, buffer, nullptr, block * kBlockSize);
+    }
+
+    std::uint64_t allocations = 0;
+
+    {
+        ScopedAllocationCounter counter;
+
+        for (int block = 0; block < 32; ++block) {
+            fillSine(buffer, 440.0f, 0.7f);
+            renderBlock(*plugin, buffer, nullptr, (4 + block) * kBlockSize);
+        }
+
+        allocations = counter.getCount();
+    }
+
+    plugin->baseClassDeinitialise();
+
+    std::cout << "PerfDsp: limiter heap allocations over 32 processed blocks: "
+              << allocations << " (limit 0)\n";
+    std::cout.flush();
+
+    check("PerfDsp_Limiter_ProcessAllocatesNothing", allocations == 0u);
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -259,6 +354,10 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
     testSynthFilterTanCalls(edit, check);
     testSynthDriveTanhCalls(edit, check);
     testSynthLfoSineSkipped(edit, check);
+
+    // D-04: master limiter sliding minimum, meter update and audio-thread allocation.
+    testLimiterSlidingWindowAndMeter(edit, check);
+    testLimiterProcessAllocatesNothing(edit, check);
 }
 
 } // namespace kantus::tests
