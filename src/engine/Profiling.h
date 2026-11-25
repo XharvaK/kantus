@@ -8,7 +8,7 @@
 */
 
 #if defined(KANTUS_TRACY) && KANTUS_TRACY
- #include <Tracy.hpp>
+ #include <tracy/Tracy.hpp>
  #define KANTUS_ZONE(name) ZoneScopedN(name)
  #define KANTUS_FRAME_MARK() FrameMark
 #else
