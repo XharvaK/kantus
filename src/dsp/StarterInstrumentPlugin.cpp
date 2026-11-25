@@ -2,6 +2,7 @@
 
 #include "engine/Profiling.h"
 #include "dsp/SoundFontLoader.h"
+#include "tests/RtAllocationProbe.h"
 
 #include <algorithm>
 #include <cctype>
@@ -108,6 +109,7 @@ int mapMidiNoteToDrumType(int note) noexcept
 
 double midiNoteToHz(double midiNote) noexcept
 {
+    tests::countPowCall();
     return 440.0 * std::pow(2.0, (midiNote - 69.0) / 12.0);
 }
 
@@ -3197,6 +3199,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
             const double semitoneShift = static_cast<double>(v.midiNote - reg.pitchKeycenter)
                                           + static_cast<double>(reg.tuneCents) / 100.0;
+            tests::countPowCall();
             const double rate = (reg.sampleRate * invSr)
                                 * std::pow(2.0, semitoneShift / 12.0)
                                 * static_cast<double>(pitchBendRatio);
@@ -3227,6 +3230,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
     const float morphCutOct = interpCell(&TransformCell::cutoffOctaves);
     const float baseCutoffHz = std::clamp(readParam(cutoffParam, 18000.0f), 20.0f, 20000.0f);
+    tests::countPowCall();
     const float effCutoffBase = std::clamp(baseCutoffHz * std::pow(2.0f, morphCutOct), 20.0f, 20000.0f);
     const float effResPct = std::clamp(readParam(resonanceParam, 0.0f) + interpCell(&TransformCell::resonanceDelta), 0.0f, 100.0f);
     const int filterType = std::clamp(juce::roundToInt(readParam(filterTypeParam, 0.0f)), 0, 2);
@@ -3242,6 +3246,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
     const int layerBOctave = std::clamp(juce::roundToInt(readParam(layerBOctaveParam, 0.0f)), -2, 2);
     const float effSpaceMix = std::clamp(readParam(spaceMixParam, 0.0f) + interpCell(&TransformCell::spaceMixDelta), 0.0f, 100.0f) * 0.01f;
 
+    tests::countPowCall();
     const float brightAdjustedCutoff = std::clamp(effCutoffBase * std::pow(2.0f, effBright * 0.025f), 20.0f, 20000.0f);
     const bool needsPostShaping = (brightAdjustedCutoff < 17900.0f)
                                   || (effResPct > 0.5f)

@@ -55,6 +55,23 @@ ScopedAllocationCounter::~ScopedAllocationCounter() noexcept
     activeCounter = previous;
 }
 
+void DspOpCounters::reset() noexcept
+{
+    powCalls.store(0u, std::memory_order_relaxed);
+    tanCalls.store(0u, std::memory_order_relaxed);
+    tanhCalls.store(0u, std::memory_order_relaxed);
+    sinCalls.store(0u, std::memory_order_relaxed);
+    log10Calls.store(0u, std::memory_order_relaxed);
+    voiceSamples.store(0u, std::memory_order_relaxed);
+    spectrumRingWrites.store(0u, std::memory_order_relaxed);
+}
+
+DspOpCounters& dspOpCounters() noexcept
+{
+    static DspOpCounters counters;
+    return counters;
+}
+
 } // namespace kantus::tests
 
 void* operator new(std::size_t size)
