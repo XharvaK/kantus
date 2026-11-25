@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <array>
+#include <cstdint>
 #include <vector>
 
 namespace kantus {
@@ -95,6 +96,18 @@ private:
     std::vector<float> delayRight;
     std::vector<float> requiredGainHistory;
     int requiredGainWritePos = 0;
+
+    // Monotonic deque over the lookahead window of required gains. The largest
+    // element is dropped on push, so the front is always the window minimum and
+    // the shared O(lookahead) rescan per sample disappears. Both arrays are
+    // allocated in resizeForSampleRate (message thread only).
+    std::vector<float> monotonicValues;
+    std::vector<std::int64_t> monotonicIndices;
+    int monotonicCapacity = 0;
+    int monotonicHead = 0;
+    int monotonicTail = 0;
+    std::int64_t processedSamples = 0;
+
     float previousLeft = 0.0f;
     float previousRight = 0.0f;
 

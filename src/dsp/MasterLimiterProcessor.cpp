@@ -64,6 +64,11 @@ void MasterLimiterPlugin::resizeForSampleRate()
     delayLeft.assign(static_cast<std::size_t>(maxSamples), 0.0f);
     delayRight.assign(static_cast<std::size_t>(maxSamples), 0.0f);
     requiredGainHistory.assign(static_cast<std::size_t>(maxSamples), 1.0f);
+    monotonicValues.assign(static_cast<std::size_t>(maxSamples), 0.0f);
+    monotonicIndices.assign(static_cast<std::size_t>(maxSamples), 0);
+    monotonicCapacity = maxSamples;
+    monotonicHead = 0;
+    monotonicTail = 0;
     delayWritePos = 0;
     requiredGainWritePos = 0;
 }
@@ -79,6 +84,18 @@ void MasterLimiterPlugin::clearAudioState() noexcept
     previousRight = 0.0f;
     currentGain = 1.0f;
     gainReductionDb.store(0.0f, std::memory_order_relaxed);
+
+    // Before the first written sample the old scan saw the ring's initial gain
+    // of 1.0 for the whole lookahead window. One sentinel at index -1 stands in
+    // for those entries until they have all been overwritten.
+    monotonicHead = 0;
+    monotonicTail = 0;
+    processedSamples = 0;
+    if (monotonicCapacity > 1) {
+        monotonicIndices[0] = -1;
+        monotonicValues[0] = 1.0f;
+        monotonicTail = 1;
+    }
 }
 
 void MasterLimiterPlugin::reset()
@@ -105,7 +122,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const int startSample = fc.bufferStartSample;
 
     const int delaySize = static_cast<int>(delayLeft.size());
-    if (delaySize <= 4)
+    if (delaySize <= 4 || monotonicCapacity != delaySize || monotonicValues.empty())
         return;
 
     const int lookaheadSamples = juce::jlimit(
@@ -124,7 +141,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* left = buffer.getWritePointer(0, startSample);
     float* right = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
-    float blockMaxGrDb = 0.0f;
+    float blockMinGain = 1.0f;
 
     for (int i = 0; i < numSamples; ++i) {
         const float inLeft = std::isfinite(left[i]) ? left[i] : 0.0f;
@@ -152,14 +169,27 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         // The delayed output sample can see every required gain in the lookahead
         // window, so the reduction is already in place before the peak arrives.
-        float targetGain = 1.0f;
-        for (int k = 0; k <= lookaheadSamples; ++k) {
-            tests::countMinScanStep();
-            int index = requiredGainWritePos - k;
-            if (index < 0)
-                index += delaySize;
-            targetGain = std::min(targetGain, requiredGainHistory[static_cast<std::size_t>(index)]);
+        // A monotonic deque keeps the window minimum: values above the new gain
+        // can never be the minimum while a newer, smaller gain is in the window.
+        while (monotonicHead != monotonicTail) {
+            const int back = (monotonicTail + monotonicCapacity - 1) % monotonicCapacity;
+            if (monotonicValues[static_cast<std::size_t>(back)] < requiredGain)
+                break;
+            monotonicTail = back;
         }
+
+        monotonicIndices[static_cast<std::size_t>(monotonicTail)] = processedSamples;
+        monotonicValues[static_cast<std::size_t>(monotonicTail)] = requiredGain;
+        monotonicTail = (monotonicTail + 1) % monotonicCapacity;
+
+        const std::int64_t windowStart = processedSamples - lookaheadSamples;
+        while (monotonicHead != monotonicTail
+               && monotonicIndices[static_cast<std::size_t>(monotonicHead)] < windowStart)
+            monotonicHead = (monotonicHead + 1) % monotonicCapacity;
+
+        const float targetGain = monotonicHead != monotonicTail
+                                     ? monotonicValues[static_cast<std::size_t>(monotonicHead)]
+                                     : 1.0f;
 
         if (targetGain < currentGain)
             currentGain = targetGain;
@@ -179,12 +209,8 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         outLeft = std::clamp(outLeft, -safeCeiling, safeCeiling);
         outRight = std::clamp(outRight, -safeCeiling, safeCeiling);
 
-        if (currentGain > 1.0e-4f) {
-            tests::countLog10Call();
-            const float grDb = -20.0f * std::log10(currentGain);
-            if (std::isfinite(grDb) && grDb > blockMaxGrDb)
-                blockMaxGrDb = grDb;
-        }
+        if (currentGain > 1.0e-4f && currentGain < blockMinGain)
+            blockMinGain = currentGain;
 
         left[i] = (std::isfinite(outLeft) && outLeft != 0.0f) ? outLeft : 0.0f;
         if (right != nullptr)
@@ -195,6 +221,17 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         delayWritePos = (delayWritePos + 1) % delaySize;
         requiredGainWritePos = (requiredGainWritePos + 1) % delaySize;
+        ++processedSamples;
+    }
+
+    // The meter only reads the block's largest reduction; one log10 per block
+    // gives the same dB as the largest per-sample value.
+    float blockMaxGrDb = 0.0f;
+    if (blockMinGain < 1.0f) {
+        tests::countLog10Call();
+        const float grDb = -20.0f * std::log10(blockMinGain);
+        if (std::isfinite(grDb) && grDb > 0.0f)
+            blockMaxGrDb = grDb;
     }
 
     gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 60.0f), std::memory_order_relaxed);
