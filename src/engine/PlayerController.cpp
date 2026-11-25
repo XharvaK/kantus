@@ -213,6 +213,40 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "followChords", true);
     setKey(v, "chordSource", "global");
     setKey(v, "presetId", juce::String());
+
+    // Plan 22 Z8: every recipe key the later waves use, with the defaults that reproduce
+    // today's behaviour. Nothing reads them yet, except the validator and describeParams.
+    setKey(v, "variation", 0.0);                 // A2-03 makes the shipped default 0.3
+    setKey(v, "hatOpenness", 0.5);
+    setKey(v, "percussion", "off");
+    setKey(v, "tempoMode", "auto");
+    setKey(v, "kickComplexity", -1);             // -1 follows the global Complexity
+    setKey(v, "snareComplexity", -1);
+    setKey(v, "hatComplexity", -1);
+    setKey(v, "percComplexity", -1);
+    setKey(v, "pattern.kickSnare", juce::String());
+    setKey(v, "pattern.hats", juce::String());
+    setKey(v, "pattern.cymbals", juce::String());
+    setKey(v, "pattern.toms", juce::String());
+    setKey(v, "pattern.percussion", juce::String());
+    setKey(v, "slideMode", "pitchBend");
+    setKey(v, "slideRange", 2);
+    setKey(v, "pickupHits", false);
+    setKey(v, "lockMode", "auto");
+    setKey(v, "lhStyle", "followRightHand");
+    setKey(v, "rhMode", "commonTone");
+    setKey(v, "movement", 0.5);
+    setKey(v, "lfo.sync", "region");
+    setKey(v, "lfo.shape", "sine");
+    setKey(v, "lfo.depth", 0.0);
+    setKey(v, "lfo.rate", 1.0);                  // UNVERIFIED units, cycles per beat when synced
+    setKey(v, "lfo.cc", 74);
+    setKey(v, "lfo.targets", "cc");
+    setKey(v, "pump.amount", 0.0);
+    setKey(v, "pump.shape", 2.0);                // UNVERIFIED exponent range
+    setKey(v, "fillSeed", -1);                   // -1 follows the region seed
+    setKey(v, "takeSeeds", juce::String());
+    setKey(v, "brushMode", "off");
     return v;
 }
 
@@ -307,6 +341,9 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
                 return "a region cannot follow its own track";
         }
     }
+
+    if (const auto problem = PlayerController::validateParamValues(type, params); problem.isNotEmpty())
+        return problem;
 
     return {};
 }
@@ -664,6 +701,19 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
 
         if (key == "feel" || key == "strum")
             setKey(entry, "range", juce::Array<juce::var> { -1.0, 1.0 });
+        else if (key == "kickComplexity" || key == "snareComplexity"
+                 || key == "hatComplexity" || key == "percComplexity")
+            setKey(entry, "range", juce::Array<juce::var> { -1.0, 1.0 });
+        else if (key == "slideRange")
+            setKey(entry, "range", juce::Array<juce::var> { 0, 24 });
+        else if (key == "lfo.cc")
+            setKey(entry, "range", juce::Array<juce::var> { 0, 127 });
+        else if (key == "fillSeed")
+            setKey(entry, "range", juce::Array<juce::var> { -1, 2147483647 });
+        else if (key == "pump.shape")
+            setKey(entry, "range", juce::Array<juce::var> { 0.25, 8.0 });
+        else if (key == "lfo.rate")
+            setKey(entry, "range", juce::Array<juce::var> { 0.0, 20.0 });
         else if (value.isDouble() && key != "seed")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
 
@@ -677,6 +727,28 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
             setKey(entry, "values", DrumMap::ids());
         else if (key == "engine")
             setKey(entry, "values", juce::StringArray { "auto", "groove", "rules" });
+        else if (key == "percussion")
+            setKey(entry, "values", juce::StringArray { "off", "tambourine", "shaker", "claps", "auto" });
+        else if (key == "tempoMode")
+            setKey(entry, "values", juce::StringArray { "auto", "normal", "half", "double" });
+        else if (key == "slideMode")
+            setKey(entry, "values", juce::StringArray { "pitchBend", "studioBass", "overlap" });
+        else if (key == "lockMode")
+            setKey(entry, "values", juce::StringArray { "auto", "kickOnly", "snareSpace", "off" });
+        else if (key == "lhStyle")
+            setKey(entry, "values", juce::StringArray { "followRightHand", "sustainOnly",
+                                                        "rootFifthOctave", "broken" });
+        else if (key == "rhMode")
+            setKey(entry, "values", juce::StringArray { "commonTone", "fixedInversion" });
+        else if (key == "lfo.sync")
+            setKey(entry, "values", juce::StringArray { "region", "chord", "beats", "free", "random" });
+        else if (key == "lfo.shape")
+            setKey(entry, "values", juce::StringArray { "sine", "triangle", "saw", "square", "random" });
+        else if (key == "lfo.targets")
+            setKey(entry, "values", juce::StringArray { "cc", "velocity", "length", "cc+velocity",
+                                                        "cc+length", "velocity+length", "all" });
+        else if (key == "brushMode")
+            setKey(entry, "values", juce::StringArray { "off", "taps", "sweep", "auto" });
 
         params.add(entry);
     }
@@ -686,6 +758,180 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
     setKey(result, "params", params);
     setKey(result, "controlKeys", kControlKeys);
     return result;
+}
+
+juce::String PlayerController::validateParamValues(const juce::String& type, const juce::var& params)
+{
+    juce::ignoreUnused(type);
+
+    auto* object = params.getDynamicObject();
+    if (object == nullptr)
+        return {};
+
+    auto valueOf = [object](const char* name) {
+        return object->getProperty(juce::Identifier(name));
+    };
+    auto hasValue = [&valueOf](const char* name) {
+        return !valueOf(name).isVoid();
+    };
+    auto asNumber = [](const juce::var& value, double& out) {
+        if (value.isInt() || value.isInt64() || value.isDouble()) {
+            out = static_cast<double>(value);
+            return true;
+        }
+        if (value.isString()) {
+            const auto text = value.toString();
+            if (text.isNotEmpty() && text.containsOnly("0123456789.-+eE")) {
+                out = text.getDoubleValue();
+                return true;
+            }
+        }
+        return false;
+    };
+    auto inRange = [&asNumber](const juce::var& value, double low, double high) {
+        double number = 0.0;
+        return asNumber(value, number) && number >= low && number <= high;
+    };
+    auto integerInRange = [&asNumber](const juce::var& value, int low, int high) {
+        double number = 0.0;
+        if (!asNumber(value, number) || std::floor(number) != number)
+            return false;
+        return number >= static_cast<double>(low) && number <= static_cast<double>(high);
+    };
+    auto oneOf = [](const juce::var& value, std::initializer_list<const char*> options) {
+        if (!value.isString())
+            return false;
+        for (const auto* option : options)
+            if (value.toString() == option)
+                return true;
+        return false;
+    };
+    auto namesOf = [](std::initializer_list<const char*> options) {
+        juce::StringArray names;
+        for (const auto* option : options)
+            names.add(option);
+        return names.joinIntoString(", ");
+    };
+    auto rangeError = [&](const char* key, double low, double high) -> juce::String {
+        if (!hasValue(key) || inRange(valueOf(key), low, high))
+            return {};
+        return juce::String(key) + " must be between " + juce::String(low) + " and " + juce::String(high);
+    };
+    auto integerError = [&](const char* key, int low, int high) -> juce::String {
+        if (!hasValue(key) || integerInRange(valueOf(key), low, high))
+            return {};
+        return juce::String(key) + " must be a whole number between "
+               + juce::String(low) + " and " + juce::String(high);
+    };
+    auto enumError = [&](const char* key, std::initializer_list<const char*> options) -> juce::String {
+        if (!hasValue(key) || oneOf(valueOf(key), options))
+            return {};
+        return juce::String(key) + " must be one of " + namesOf(options);
+    };
+
+    if (const auto problem = rangeError("variation", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("hatOpenness", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("movement", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("pump.amount", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("pump.shape", 0.25, 8.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("lfo.depth", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("lfo.rate", 0.0, 20.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("kickComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("snareComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("hatComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("percComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("slideRange", 0, 24); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("lfo.cc", 0, 127); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("fillSeed", -1, 2147483647); problem.isNotEmpty()) return problem;
+
+    if (const auto problem = enumError("percussion", { "off", "tambourine", "shaker", "claps", "auto" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("tempoMode", { "auto", "normal", "half", "double" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("slideMode", { "pitchBend", "studioBass", "overlap" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("lockMode", { "auto", "kickOnly", "snareSpace", "off" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("lhStyle", { "followRightHand", "sustainOnly",
+                                                    "rootFifthOctave", "broken" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("rhMode", { "commonTone", "fixedInversion" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("lfo.sync", { "region", "chord", "beats", "free", "random" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("lfo.shape", { "sine", "triangle", "saw", "square", "random" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("brushMode", { "off", "taps", "sweep", "auto" });
+        problem.isNotEmpty())
+        return problem;
+
+    for (const auto* key : { "pattern.kickSnare", "pattern.hats", "pattern.cymbals",
+                             "pattern.toms", "pattern.percussion" }) {
+        if (!hasValue(key))
+            continue;
+        const auto value = valueOf(key);
+        if (!value.isString())
+            return juce::String(key) + " must be a pattern string";
+        const auto text = value.toString();
+        if (text.length() > 64 || !text.containsOnly(".12"))
+            return juce::String(key) + " must use only . 1 and 2, up to 64 steps";
+    }
+
+    if (hasValue("lfo.targets")) {
+        const auto value = valueOf("lfo.targets");
+        bool valid = value.isString();
+        if (valid) {
+            const auto text = value.toString().trim();
+            if (text == "all") {
+                valid = true;
+            } else {
+                const auto tokens = juce::StringArray::fromTokens(text, "+", "");
+                valid = !tokens.isEmpty() && tokens.size() <= 3;
+                juce::StringArray seen;
+                for (const auto& token : tokens) {
+                    const auto trimmed = token.trim();
+                    if (trimmed != "cc" && trimmed != "velocity" && trimmed != "length") {
+                        valid = false;
+                        break;
+                    }
+                    if (seen.contains(trimmed)) {
+                        valid = false;
+                        break;
+                    }
+                    seen.add(trimmed);
+                }
+            }
+        }
+        if (!valid)
+            return "lfo.targets must name cc, velocity or length, combined with +, or all";
+    }
+
+    if (hasValue("takeSeeds")) {
+        const auto value = valueOf("takeSeeds");
+        if (!value.isString())
+            return "takeSeeds must be a comma separated list of seeds";
+        const auto text = value.toString().trim();
+        if (text.isNotEmpty()) {
+            const auto tokens = juce::StringArray::fromTokens(text, ",", "");
+            if (tokens.size() > 8)
+                return "takeSeeds keeps at most 8 seeds";
+            for (const auto& token : tokens) {
+                const auto trimmed = token.trim();
+                if (trimmed.isEmpty() || !trimmed.containsOnly("0123456789"))
+                    return "takeSeeds must be comma separated whole seeds";
+            }
+        }
+    }
+
+    return {};
 }
 
 juce::var PlayerController::describeStyles(const juce::String& rawType)

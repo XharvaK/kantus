@@ -45,12 +45,20 @@ double normal (std::uint32_t seed, std::uint32_t a, std::uint32_t b, std::uint32
 
 double white (std::uint32_t seed, std::uint32_t tagValue, std::int64_t t16) noexcept
 {
-    return normal (seed, tagValue, static_cast<std::uint32_t> (t16));
+    return normal (seed, tagValue, static_cast<std::uint32_t> (juce::jmax<juce::int64> (0, t16)));
 }
 
 double pink (std::uint32_t seed, std::uint32_t tagValue, std::int64_t t16) noexcept
 {
-    return white (seed, tagValue, t16); // Red: no long memory yet
+    constexpr int kOctaves = 6;
+    const auto step = juce::jmax<juce::int64> (0, t16);
+    double sum = 0.0;
+
+    for (int k = 0; k < kOctaves; ++k)
+        sum += normal (seed, tagValue, static_cast<std::uint32_t> (k),
+                       static_cast<std::uint32_t> (step >> k));
+
+    return sum / std::sqrt (static_cast<double> (kOctaves));
 }
 
 std::uint32_t stream (std::uint32_t seed, std::uint32_t facet) noexcept
@@ -77,15 +85,71 @@ int stepIndex (double beat, int stepsPerBeat) noexcept
 } // namespace players
 
 //==============================================================================
-double sigmaKickMs (double) noexcept { return 0.0; }    // Red stubs
-double sigmaSnareMs (double) noexcept { return 0.0; }
-double sigmaHatMs (double) noexcept { return 0.0; }
-double sigmaBassMs (double) noexcept { return 0.0; }
-double sigmaKeysMs (double) noexcept { return 0.0; }
+namespace {
 
-double BandContext::residualMs (const juce::String&, std::int64_t) const noexcept
+double humanizePower (double humanize) noexcept
 {
-    return 0.0; // Red: nothing keyed yet
+    return std::pow (juce::jlimit (0.0, 1.0, humanize), 1.5);
+}
+
+} // namespace
+
+double sigmaKickMs (double humanize) noexcept
+{
+    return 1.0 + 5.0 * humanizePower (humanize);
+}
+
+double sigmaSnareMs (double humanize) noexcept
+{
+    return 0.8 + 4.0 * humanizePower (humanize);
+}
+
+double sigmaHatMs (double humanize) noexcept
+{
+    return 0.7 * sigmaKickMs (humanize);
+}
+
+double sigmaBassMs (double humanize) noexcept
+{
+    return 1.0 + 4.0 * humanizePower (humanize);
+}
+
+double sigmaKeysMs (double humanize) noexcept
+{
+    return 1.0 + 3.0 * humanizePower (humanize);
+}
+
+double BandContext::residualMs (const juce::String& piece, std::int64_t t16) const noexcept
+{
+    // Start values from R20 S2, UNVERIFIED tuning; the Owner A/B decides.
+    constexpr double whiteWeight = 0.6;
+    constexpr double pinkWeight = 0.8;
+
+    double sigma = 0.0;
+
+    if (piece == "kick")
+        sigma = sigmaKickMs (pocket.humanize);
+    else if (piece == "snare")
+        sigma = sigmaSnareMs (pocket.humanize);
+    else if (piece == "hat")
+        sigma = sigmaHatMs (pocket.humanize);
+    else if (piece == "bass")
+        sigma = sigmaBassMs (pocket.humanize);
+    else if (piece == "keys")
+        sigma = sigmaKeysMs (pocket.humanize);
+    else
+        return 0.0;
+
+    const auto pieceTag = players::tag (piece.toRawUTF8());
+    const auto pieceSeed = players::stream (pocket.bandSeed, pieceTag);
+    const double mixed = whiteWeight * players::white (pieceSeed, players::tag ("w"), t16)
+                         + pinkWeight * players::pink (pieceSeed, players::tag ("p"), t16);
+    const double residual = sigma * mixed;
+
+    if (piece == "snare")
+        return juce::jlimit (-4.0, 10.0, residual); // R20 S2: late allowed more than early
+
+    return residual;
 }
 
 //==============================================================================

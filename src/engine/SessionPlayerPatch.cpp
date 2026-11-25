@@ -437,6 +437,9 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
             return "engine must be auto, groove or rules";
     }
 
+    if (const auto valueProblem = PlayerController::validateParamValues(type, params); valueProblem.isNotEmpty())
+        return valueProblem;
+
     return {};
 }
 

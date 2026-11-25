@@ -83,6 +83,10 @@ public:
     static juce::var describeParams(const juce::String& type);
     static juce::var describeStyles(const juce::String& type);
 
+    /** Checks the value of every recipe key that has a documented range or set of values.
+        Returns an empty string when fine. Key names are checked by validateParams. */
+    static juce::String validateParamValues(const juce::String& type, const juce::var& params);
+
     /** Curated style/feel presets for drummer, bass or keys. */
     static juce::var describePresets(const juce::String& type);
     static bool applyPreset(te::MidiClip& clip, const juce::String& presetId,
