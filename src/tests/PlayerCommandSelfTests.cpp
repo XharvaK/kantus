@@ -878,7 +878,31 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_InspectReportsCorpusDigests", ok);
     }
 
-    // A-02X placeholder
+    // A-03 (Owner R20 Q2): a new region starts at Humanize 0.35 for every player, and an
+    // existing region keeps the value it was given.
+    {
+        const auto trackId = createMidiTrack(service, "Players Humanize Default");
+        const auto drummer = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", trackId }, { "bar", 481 }, { "bars", 2 },
+                                                        { "style", "rock" }, { "seed", 21 } }));
+        const auto bass = insertPlayerRegion(service, "bass", trackId, 483, 2, objectOf({ { "seed", 21 } }));
+        const auto keys = insertPlayerRegion(service, "keys", trackId, 485, 2, objectOf({ { "seed", 21 } }));
+
+        const double drummerHumanize = numberOf(vget(vget(drummer.readback, "recipe"), "humanize"));
+        const double bassHumanize = numberOf(vget(vget(bass, "recipe"), "humanize"));
+        const double keysHumanize = numberOf(vget(vget(keys, "recipe"), "humanize"));
+
+        const auto bassId = vget(bass, "clipId").toString();
+        service.execute("player.setParams", objectOf({ { "clipId", bassId },
+                                                       { "params", objectOf({ { "humanize", 0.8 } }) } }));
+        const auto kept = numberOf(vget(vget(inspectOf(service, bassId), "recipe"), "humanize"));
+
+        const bool ok = std::abs(drummerHumanize - 0.35) < 1e-9
+                        && std::abs(bassHumanize - 0.35) < 1e-9
+                        && std::abs(keysHumanize - 0.35) < 1e-9
+                        && std::abs(kept - 0.8) < 1e-9;
+        check("Players_NewRegionHumanizeDefaultsTo035", ok);
+    }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
