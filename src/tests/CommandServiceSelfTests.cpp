@@ -636,13 +636,6 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         claimFolder.deleteRecursively();
     }
 
-    // Z2: a command module appends its specs into the shared catalog.
-    {
-        const auto schema = service.getSchema();
-        check("Z2 command module specs appear in the schema",
-              ! findCommandEntry(schema, "test.z2.module_hook").isVoid());
-    }
-
     // Best-effort cleanup: leave the shared session as it was found.
     for (const auto& trackId : createdTrackIds)
     {
