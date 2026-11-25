@@ -182,14 +182,24 @@ DrummerRequest drummerRequestFrom(const juce::var& recipe)
 /** The player's own request keys with the style's defaults. */
 juce::var styleDefaults(const juce::String& type, const juce::String& style)
 {
-    if (type == "bass")
-        return BassGenerator::requestToVar(BassGenerator::defaultsForStyle(style));
-    if (type == "keys")
-        return KeysGenerator::requestToVar(KeysGenerator::defaultsForStyle(style));
+    // A-03 (Owner R20 Q2 b): a new region starts at Humanize 0.35 for every player.
+    constexpr double kDefaultHumanize = 0.35;
+
+    if (type == "bass") {
+        auto v = BassGenerator::requestToVar(BassGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
+
+    if (type == "keys") {
+        auto v = KeysGenerator::requestToVar(KeysGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
 
     DrummerRequest request;
     request.style = style;
-    request.humanize = 0.5;
+    request.humanize = kDefaultHumanize;
     request.fills = 0.35;
     auto v = drummerRequestVar(request);
     setKey(v, "drumMap", "gm");
@@ -386,8 +396,22 @@ PlayerEvent fromDrumNote(const DrumNote& note)
     return e;
 }
 
-Generated generateEvents(const juce::String& type, const juce::var& recipe, const BandContext& context, int bars)
+/** Bars that hold a fill note, as a comma separated list for the PLAYER node receipt. */
+juce::String fillBarsText(const std::vector<PlayerEvent>& events, double beatsPerBar)
 {
+    juce::StringArray bars;
+
+    for (const auto& event : events) {
+        if (event.kind != PlayerEvent::Kind::note || ! event.articulation.startsWith("fill"))
+            continue;
+        const int bar = static_cast<int>(std::floor(event.startBeats / juce::jmax(1.0, beatsPerBar) + 1.0e-9));
+        bars.addIfNotAlreadyThere(juce::String(bar));
+    }
+
+    return bars.joinIntoString(",");
+}
+
+Generated generateEvents(const juce::String& type, const juce::var& recipe, const BandContext& context, int bars){
     Generated out;
 
     if (type == "bass") {
@@ -1057,8 +1081,10 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     const auto stats = writeEvents(clip, type, recipe, generated.events, um);
 
     // Hits the kit has no pad for (after fallbacks) are dropped; the receipt says how many.
-    if (type == "drummer")
+    if (type == "drummer") {
         node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
+        node.setProperty("lastFillBars", fillBarsText(generated.events, beatsPerBarAt(edit, start)), um);
+    }
 
     const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
     clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
@@ -1654,6 +1680,122 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
         } else {
             setKey(result, "drumMap", getKey(recipe, "drumMap", "gm"));
         }
+    }
+
+    // A-02 (R20 W0 row 4): measured digests for the follow quality, the why line and the tests.
+    {
+        const int bars = juce::jmax(1, static_cast<int>(std::round(number(getKey(recipe, "bars"), 4.0))));
+        const double beatsPerBar = juce::jmax(1.0, static_cast<double>(context.pocket.beatsPerBar));
+        const double bpm = juce::jmax(20.0, context.pocket.bpm);
+        const DrumMap map = type == "drummer" ? drumMapFor(clip) : DrumMap::generalMidi();
+
+        struct PieceDigest {
+            juce::String id;
+            std::array<int, 4> bins {};
+            int count = 0;
+            double offsetSum = 0.0;
+            int offsetCount = 0;
+        };
+
+        std::vector<PieceDigest> digests;
+
+        auto digestFor = [&digests](const juce::String& id) -> PieceDigest& {
+            for (auto& digest : digests)
+                if (digest.id == id)
+                    return digest;
+            digests.push_back({});
+            digests.back().id = id;
+            return digests.back();
+        };
+
+        std::vector<int> ghostsPerBar(static_cast<std::size_t>(bars), 0);
+        std::vector<int> notesPerBar(static_cast<std::size_t>(bars), 0);
+        std::vector<double> offEighths;
+
+        for (auto* note : sequence.getNotes()) {
+            const double start = note->getStartBeat().inBeats();
+            const int velocity = note->getVelocity();
+            const int bar = juce::jlimit(0, bars - 1, static_cast<int>(std::floor(start / beatsPerBar + 1.0e-9)));
+            ++notesPerBar[static_cast<std::size_t>(bar)];
+
+            const auto pieceId = type == "drummer" ? drumPieceId(map.pieceFor(note->getNoteNumber()))
+                                                   : juce::String(note->getNoteNumber());
+            auto& digest = digestFor(pieceId);
+            ++digest.count;
+            digest.bins[velocity < 32 ? 0 : (velocity < 64 ? 1 : (velocity < 96 ? 2 : 3))]++;
+            const double grid = std::round(start * 4.0) / 4.0;
+            digest.offsetSum += (start - grid) * 60000.0 / bpm;
+            ++digest.offsetCount;
+
+            if (type == "drummer" && velocity < 50
+                && (pieceId == "snare" || pieceId == "snareRim" || pieceId == "sideStick"))
+                ++ghostsPerBar[static_cast<std::size_t>(bar)];
+
+            const double frac = start - std::floor(start + 1.0e-9);
+            if (frac >= 0.45 && frac < 0.72)
+                offEighths.push_back(frac);
+        }
+
+        juce::Array<juce::var> ghostRows;
+        for (int bar = 0; bar < bars; ++bar) {
+            auto entry = makeObject();
+            setKey(entry, "bar", bar);
+            setKey(entry, "ghosts", ghostsPerBar[static_cast<std::size_t>(bar)]);
+            setKey(entry, "notes", notesPerBar[static_cast<std::size_t>(bar)]);
+            ghostRows.add(entry);
+        }
+        setKey(result, "ghostDensityPerBar", juce::var(ghostRows));
+
+        juce::Array<juce::var> histogram;
+        juce::Array<juce::var> timings;
+        for (const auto& digest : digests) {
+            auto entry = makeObject();
+            setKey(entry, "piece", digest.id);
+            setKey(entry, "count", digest.count);
+            juce::Array<juce::var> bins;
+            for (int bin : digest.bins)
+                bins.add(bin);
+            setKey(entry, "bins", juce::var(bins));
+            histogram.add(entry);
+
+            auto timing = makeObject();
+            setKey(timing, "piece", digest.id);
+            setKey(timing, "count", digest.offsetCount);
+            setKey(timing, "meanMs", digest.offsetCount > 0 ? digest.offsetSum / digest.offsetCount : 0.0);
+            timings.add(timing);
+        }
+        setKey(result, "velocityHistogram", juce::var(histogram));
+        setKey(result, "meanTimingPerPiece", juce::var(timings));
+
+        juce::Array<juce::var> fills;
+        const auto fillBarsText = getKey(recipe, "lastFillBars").toString();
+        for (const auto& token : juce::StringArray::fromTokens(fillBarsText, ",", ""))
+            if (token.trim().isNotEmpty())
+                fills.add(token.trim().getIntValue());
+        setKey(result, "fillBars", juce::var(fills));
+
+        double swingSum = 0.0;
+        for (double value : offEighths)
+            swingSum += value;
+        setKey(result, "measuredSwing", offEighths.empty() ? 0.5 : swingSum / static_cast<double>(offEighths.size()));
+
+        juce::Array<juce::var> warnings;
+        if (type == "drummer") {
+            const auto style = getKey(recipe, "style").toString();
+            const auto lastSource = getKey(recipe, "lastSource", "rules").toString();
+            const bool corpusStyle = ! DrumGrooveEngine::familiesForStyle(style).isEmpty();
+
+            if (! GrooveLibrary::shared().isLoaded())
+                warnings.add("groove library not found, the rules player plays every style");
+            else if (lastSource == "rules" && corpusStyle)
+                warnings.add("rules player used although the corpus serves " + style);
+            else if (lastSource == "rules" && ! corpusStyle)
+                warnings.add("style " + style + " is programmed, the rules player owns it");
+
+            if (hasKey(recipe, "engine") && getKey(recipe, "engine").toString() == "rules" && corpusStyle)
+                warnings.add("engine is pinned to rules, the corpus take is muted");
+        }
+        setKey(result, "styleFallbackWarnings", juce::var(warnings));
     }
 
     setKey(result, "band", context.toVar());

@@ -50,7 +50,7 @@ struct DrummerRequest
     double ghostAmount = 0.3;         // 0..1
     double dynamics = 0.5;            // 0..1
     double feel = 0.0;                // -1..1, negative laid back, positive pushing
-    double humanize = 0.25;           // 0..1
+    double humanize = 0.35;           // 0..1, the shipped default for a new region (Owner R20 Q2 b)
     double swing = 0.0;               // 0..1
     bool swingSixteenths = false;
     double fills = 0.0;               // 0..1 Fill Amount
