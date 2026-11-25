@@ -15,6 +15,8 @@ namespace {
 constexpr double kEps = 1.0e-6;
 constexpr double kInf = std::numeric_limits<double>::max();
 constexpr int kStepsPerBeat = 4;
+/** R20 BA6: a slide travels back to the note over this window (UNVERIFIED tuning). */
+constexpr double kSlideTimeMs = 80.0;
 
 //==============================================================================
 // Small numeric and pitch helpers
@@ -1453,6 +1455,10 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
     const double regionEnd = p.regionLength;
     const double twelveMs = players::msToBeats (12.0, p.bpm);
     const double thirtyMs = players::msToBeats (30.0, p.bpm);
+    const juce::String slideMode = BassGenerator::effectiveSlideMode (p.request);
+    const bool bendSlides = slideMode == "pitchBend";
+    const bool overlapSlides = slideMode == "overlap";
+    const int slideRange = BassGenerator::slideRangeFor (p.request);
 
     notes.erase (std::remove_if (notes.begin(), notes.end(),
                                  [regionEnd] (const Note& n) { return n.performed >= regionEnd - kEps; }),
@@ -1467,13 +1473,23 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
     for (const auto& n : notes)
         ends.push_back (juce::jmin (regionEnd, n.performed + n.length));
 
-    // Monophony: a note ends 12 ms before the next one, except a legato pair which may overlap by 12 ms.
-    for (std::size_t i = 0; i < notes.size(); ++i)
+    // Monophony: a note ends 12 ms before the next one, except a legato pair which may overlap
+    // by 12 ms, and except an overlap slide, which holds the previous note 30 to 60 ms into the
+    // next one so a mono instrument's portamento glides (R20 BA6).
+    for (std::size_t i = 0; i + 1 < notes.size(); ++i)
     {
-        if (i + 1 >= notes.size())
-            continue;
-
         const auto& next = notes[i + 1];
+
+        if (overlapSlides && next.slid)
+        {
+            const double overlapMs = 30.0 + 30.0 * drawUnit (p.seed, "overlap", next.absBar,
+                                                             barStepOf (p, next.straight), "overlap");
+            ends[i] = juce::jmax (ends[i],
+                                  juce::jmin (regionEnd,
+                                              next.performed + players::msToBeats (overlapMs, p.bpm)));
+            continue;
+        }
+
         const double limit = next.legato ? next.performed + twelveMs : next.performed - twelveMs;
         ends[i] = juce::jmax (notes[i].performed, juce::jmin (ends[i], limit));
     }
@@ -1522,14 +1538,46 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
 
     std::vector<PlayerEvent> events;
     const int channel = p.request.channel;
+    bool anySlide = false;
 
-    PlayerEvent reset;
-    reset.kind = PlayerEvent::Kind::pitchBend;
-    reset.startBeats = 0.0;
-    reset.value = 8192;
-    reset.channel = channel;
-    reset.articulation = "reset";
-    events.push_back (reset);
+    for (const auto& n : kept)
+        if (n.slid)
+            anySlide = true;
+
+    if (bendSlides)
+    {
+        if (anySlide)
+        {
+            // R20 BA6: RPN 0 declares the wheel range before the first eased slide. A region
+            // with no slide leaves the instrument's range untouched.
+            auto addRpn = [&] (int controller, int controllerValue)
+            {
+                PlayerEvent e;
+                e.kind = PlayerEvent::Kind::controller;
+                e.pitch = controller;
+                e.value = controllerValue;
+                e.startBeats = 0.0;
+                e.channel = channel;
+                e.articulation = "rpn";
+                events.push_back (e);
+            };
+
+            addRpn (101, 0);       // RPN MSB 0
+            addRpn (100, 0);       // RPN LSB 0: pitch bend range
+            addRpn (6, slideRange); // data entry MSB: semitones
+            addRpn (38, 0);        // data entry LSB: cents
+            addRpn (101, 127);     // RPN null
+            addRpn (100, 127);
+        }
+
+        PlayerEvent reset;
+        reset.kind = PlayerEvent::Kind::pitchBend;
+        reset.startBeats = 0.0;
+        reset.value = 8192;
+        reset.channel = channel;
+        reset.articulation = "reset";
+        events.push_back (reset);
+    }
 
     for (std::size_t i = 0; i < kept.size(); ++i)
     {
@@ -1547,18 +1595,21 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         note.articulation = juce::String (n.articulation.c_str());
         events.push_back (note);
 
-        if (! n.slid)
+        if (! n.slid || ! bendSlides)
             continue;
 
         const double nextStart = i + 1 < kept.size() ? kept[i + 1].performed : kInf;
         const double rampStart = start - players::msToBeats (1.0, p.bpm);
-        const double rampEnd = start + players::msToBeats (80.0, p.bpm);
+        const double rampEnd = start + players::msToBeats (kSlideTimeMs, p.bpm);
         const double cut = juce::jmin (rampEnd, nextStart - players::msToBeats (1.0, p.bpm));
-        // The instrument's wheel spans two semitones either way (StarterInstrumentPlugin scales
-        // the normalised wheel by 2), so the slide starts at the signed interval and clamps to
-        // the nearest reachable bend when the interval is wider than the range.
+        // The wheel range was declared with RPN 0 above: synth styles bend a full octave,
+        // everything else the usual two semitones, or the recipe's own slideRange. The slide
+        // starts at the signed interval and clamps to the nearest reachable bend when the
+        // interval is wider than the range.
+        const double semitonesPerUnit = 8192.0 / static_cast<double> (slideRange);
         const int bend = juce::jlimit (0, 16383,
-                                       8192 + static_cast<int> (std::lround (8192.0 * n.slideSemitones / 2.0)));
+                                       8192 + static_cast<int> (std::lround (semitonesPerUnit
+                                                                             * n.slideSemitones)));
 
         PlayerEvent first;
         first.kind = PlayerEvent::Kind::pitchBend;
@@ -1575,10 +1626,15 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
             if (at >= cut - kEps)
                 break;
 
+            // Eased, not a straight line: the first eighth of the ramp already covers about a
+            // quarter of the way back to centre, so the glide settles into the note.
+            const double u = k / 8.0;
+            const double eased = 1.0 - (1.0 - u) * (1.0 - u);
+
             PlayerEvent step;
             step.kind = PlayerEvent::Kind::pitchBend;
             step.startBeats = at;
-            step.value = bend + (8192 - bend) * k / 8;
+            step.value = bend + static_cast<int> (std::lround ((8192 - bend) * eased));
             step.channel = channel;
             step.articulation = "slideIn";
             events.push_back (step);
@@ -1628,17 +1684,22 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         }
     }
 
-    auto rank = [] (PlayerEvent::Kind kind)
+    // RPN controllers go before everything at their beat, so the range is in force before the
+    // reset bend and the first note. The rest keep the old order.
+    auto rank = [] (const PlayerEvent& event)
     {
-        switch (kind)
+        if (event.kind == PlayerEvent::Kind::controller)
+            return event.articulation == "rpn" ? 0 : 4;
+
+        switch (event.kind)
         {
-            case PlayerEvent::Kind::pitchBend: return 0;
-            case PlayerEvent::Kind::keyswitch: return 1;
-            case PlayerEvent::Kind::note:      return 2;
-            case PlayerEvent::Kind::controller: return 3;
+            case PlayerEvent::Kind::pitchBend: return 1;
+            case PlayerEvent::Kind::keyswitch: return 2;
+            case PlayerEvent::Kind::note:      return 3;
+            case PlayerEvent::Kind::controller: return 4;
         }
 
-        return 4;
+        return 5;
     };
 
     std::stable_sort (events.begin(), events.end(),
@@ -1647,8 +1708,14 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
                           if (a.startBeats != b.startBeats)
                               return a.startBeats < b.startBeats;
 
-                          if (rank (a.kind) != rank (b.kind))
-                              return rank (a.kind) < rank (b.kind);
+                          const int rankA = rank (a);
+                          const int rankB = rank (b);
+
+                          if (rankA != rankB)
+                              return rankA < rankB;
+
+                          if (rankA == 0)
+                              return false;   // RPNs keep the order they were written in
 
                           return a.pitch < b.pitch;
                       });
@@ -1711,7 +1778,35 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
     r.highestNote = juce::jmax (juce::jlimit (43, 64, r.highestNote), r.lowestNote + 12);
     r.channel = juce::jlimit (1, 16, r.channel);
 
+    if (r.slideMode != "pitchBend" && r.slideMode != "studioBass" && r.slideMode != "overlap")
+        r.slideMode = "pitchBend";
+
+    r.slideRange = juce::jlimit (0, 24, r.slideRange);
+
     return r;
+}
+
+juce::String BassGenerator::effectiveSlideMode (const BassRequest& request)
+{
+    const auto r = normalised (request);
+
+    // R20 BA6: a studio bass patch can only use its slide keyswitch when the recipe says the
+    // patch has one (emitKeyswitches). Otherwise the wheel does the slide.
+    if (r.slideMode == "studioBass" && ! r.emitKeyswitches)
+        return "pitchBend";
+
+    return r.slideMode;
+}
+
+int BassGenerator::slideRangeFor (const BassRequest& request)
+{
+    const auto r = normalised (request);
+
+    if (r.slideRange > 0)
+        return juce::jlimit (1, 24, r.slideRange);
+
+    // R20 BA6: the gliding synth styles declare an octave, everything else the usual wheel.
+    return styleFor (r.style).glides ? 12 : 2;
 }
 
 BassRequest BassGenerator::defaultsForStyle (const juce::String& styleId)
@@ -1828,6 +1923,10 @@ juce::var BassGenerator::requestToVar (const BassRequest& request)
     o->setProperty ("lowestNote", request.lowestNote);
     o->setProperty ("highestNote", request.highestNote);
     o->setProperty ("slides", request.slides);
+    // The recipe keeps its documented default of 2 (the generic wheel); the request stores 0
+    // for "follow the style" and 1 or 3 to 24 when the recipe overrides it.
+    o->setProperty ("slideMode", request.slideMode);
+    o->setProperty ("slideRange", request.slideRange > 0 ? request.slideRange : 2);
     o->setProperty ("ghostsAndMutes", request.ghostsAndMutes);
     o->setProperty ("fills", request.fills);
     o->setProperty ("fillComplexity", request.fillComplexity);
@@ -1873,6 +1972,19 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (readNumber (value, "humanize", x)) r.humanize = x;
     if (readNumber (value, "seed", x)) r.seed = static_cast<juce::uint32> (static_cast<juce::int64> (x));
     if (readNumber (value, "channel", x)) r.channel = static_cast<int> (std::lround (x));
+
+    if (readNumber (value, "slideRange", x))
+    {
+        // 2 is the shipped default for every recipe and means the generic wheel, so it also
+        // asks the style for its own range (12 on the gliding synth styles).
+        const int range = static_cast<int> (std::lround (x));
+        r.slideRange = range == 2 ? 0 : range;
+    }
+
+    const auto slideMode = value.getProperty (juce::Identifier ("slideMode"), juce::var());
+
+    if (slideMode.isString())
+        r.slideMode = slideMode.toString();
 
     r.followChords = readBool (value, "followChords", r.followChords);
     r.emitKeyswitches = readBool (value, "emitKeyswitches", r.emitKeyswitches);

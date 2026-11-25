@@ -33,6 +33,21 @@ struct BassRequest
     int lowestNote = 28;          // 23..36
     int highestNote = 55;         // 43..64
     double slides = 0.3;          // pitch bend slide probability
+
+    /** How a slide is played (R20 BA6):
+        pitchBend   RPN 0 declares the wheel range, then an eased bend over the slide.
+        studioBass  the patch's own slide keyswitch, when emitKeyswitches says the patch has one;
+                    without one the generator falls back to pitchBend.
+        overlap     the previous note is held 30 to 60 ms into the next one, for a mono
+                    instrument with portamento.
+    */
+    juce::String slideMode = "pitchBend";
+
+    /** Wheel range in semitones for pitchBend slides. 0 follows the style: 12 for the gliding
+        synth styles and 2 otherwise. The recipe's default of 2 is the generic two semitone
+        wheel, so it also means "follow the style"; see slideRangeFor. */
+    int slideRange = 0;
+
     double ghostsAndMutes = 0.3;  // dead notes and muted ghosts
     double fills = 0.4;           // turnarounds at phrase ends
     double fillComplexity = 0.5;
@@ -76,8 +91,8 @@ struct BassRequest
     5. Performance. Velocity follows the metric hierarchy, intensity and section
        energy; timing follows the band pocket (swing warp, shared drift or the
        drummer's own pocket, feel) plus a small style offset. A final pass keeps
-       the line strictly monophonic (12 ms gaps) except deliberate legato pairs,
-       and every pitch bend slide returns to centre.
+       the line strictly monophonic (12 ms gaps) except deliberate legato pairs
+       and overlap slides, and every pitch bend slide returns to centre.
 */
 class BassGenerator
 {
@@ -95,6 +110,13 @@ public:
     /** General MIDI program (0 based) that suits a style on a GM SoundFont:
         32 acoustic, 33 finger, 34 pick, 36 slap, 38 synth. */
     static int gmProgramForStyle (const juce::String& styleId);
+
+    /** The slide path a request really plays. studioBass without a keyswitching patch falls
+        back to pitchBend; everything else is the request's own slideMode. */
+    static juce::String effectiveSlideMode (const BassRequest& request);
+
+    /** Wheel range in semitones a pitchBend slide declares, 1 to 24. */
+    static int slideRangeFor (const BassRequest& request);
 
     static juce::var requestToVar (const BassRequest& request);
     static BassRequest requestFromVar (const juce::var& value);
