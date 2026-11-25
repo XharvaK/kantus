@@ -841,6 +841,45 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_RecipeKeysRejectOutOfRange", rejects);
     }
 
+    // A-02 (R20 W0 row 4): the region digest carries the measured corpus facts.
+    {
+        const auto trackId = createMidiTrack(service, "Players Inspect Digests");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 471 },
+                                                         { "bars", 4 }, { "style", "rock" }, { "seed", 12 },
+                                                         { "params", objectOf({ { "engine", "rules" },
+                                                                                { "fills", 0.8 } }) } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        const auto digest = vget(inspectOf(service, clipId), "inspect");
+
+        const auto histograms = vget(digest, "velocityHistogram");
+        const auto timings = vget(digest, "meanTimingPerPiece");
+        bool histogramShape = countOf(histograms) >= 3;
+        if (auto* list = histograms.getArray())
+            for (const auto& entry : *list) {
+                const auto bins = vget(entry, "bins");
+                histogramShape = histogramShape && vget(entry, "piece").toString().isNotEmpty()
+                                 && countOf(bins) == 4;
+            }
+
+        bool timingShape = countOf(timings) >= 3;
+        if (auto* list = timings.getArray())
+            for (const auto& entry : *list)
+                timingShape = timingShape && vget(entry, "piece").toString().isNotEmpty()
+                              && std::abs(numberOf(vget(entry, "meanMs"))) <= 80.0;
+
+        const double swing = numberOf(vget(digest, "measuredSwing"));
+        const bool ok = countOf(vget(digest, "ghostDensityPerBar")) == 4
+                        && histogramShape
+                        && timingShape
+                        && countOf(vget(digest, "fillBars")) >= 1
+                        && swing >= 0.4 && swing <= 0.8
+                        && vget(digest, "styleFallbackWarnings").isArray();
+        check("Players_InspectReportsCorpusDigests", ok);
+    }
+
+    // A-02X placeholder
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
