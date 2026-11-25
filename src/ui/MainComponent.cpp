@@ -5460,6 +5460,10 @@ void MainComponent::openProjectFile(const juce::File& target)
         recent_projects::add(ui_settings::file(), target);
         refreshViewsAfterDocumentChange(true);
 
+        const auto upgradedPlayers = session.getProjectController().getLoadedPlayerUpgrades();
+        if (upgradedPlayers > 0)
+            showNotice("Session Players updated (" + juce::String(upgradedPlayers) + " regions)");
+
         const auto recovery = SessionSafety::findRecovery(target);
         if (recovery.isValid())
             promptForRecovery(recovery, nullptr);
@@ -5527,6 +5531,10 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
                     recent_projects::add(ui_settings::file(), info.projectFile);
                 safeThis->refreshViewsAfterDocumentChange(true);
                 safeThis->updateWindowTitle();
+
+                const auto upgradedPlayers = safeThis->session.getProjectController().getLoadedPlayerUpgrades();
+                if (upgradedPlayers > 0)
+                    safeThis->showNotice("Session Players updated (" + juce::String(upgradedPlayers) + " regions)");
             } else {
                 safeThis->showNotice("Could not open " + projectName + ". The current project is still open.");
             }

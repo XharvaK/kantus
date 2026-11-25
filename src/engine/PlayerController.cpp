@@ -22,6 +22,7 @@ namespace {
 const juce::Identifier kPlayerNode("PLAYER");
 const juce::Identifier kTypeProp("type");
 const juce::Identifier kVersionProp("generatorVersion");
+const juce::Identifier kRevisionProp("generatorRevision");
 const juce::Identifier kChordNode("CHORD");
 
 // DrummerRequest fields that come from the Edit or are GM constants, never from the recipe.
@@ -203,6 +204,7 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     auto v = makeObject();
     setKey(v, "type", type);
     setKey(v, "generatorVersion", PlayerController::generatorVersion);
+    setKey(v, "generatorRevision", PlayerController::kGeneratorRevision);
     setKey(v, "swing", PlayerController::defaultSwingFor(type, style, bpm));
     setKey(v, "swingSixteenths", false);
     setKey(v, "swingLock", false);
@@ -223,6 +225,7 @@ juce::StringArray allowedKeys(const juce::String& type)
                 keys.addIfNotAlreadyThere(p.name.toString());
     keys.removeString("type");
     keys.removeString("generatorVersion");
+    keys.removeString("generatorRevision");
     return keys;
 }
 
@@ -248,6 +251,7 @@ juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
     setKey(result, "humanize", juce::jlimit(0.0, 1.0, number(getKey(result, "humanize"), 0.5)));
     setKey(result, "type", type);
     setKey(result, "generatorVersion", PlayerController::generatorVersion);
+    setKey(result, "generatorRevision", PlayerController::kGeneratorRevision);
     return result;
 }
 
@@ -774,18 +778,25 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     auto node = findPlayerNode(clip);
     const auto type = playerType(clip);
 
-    // Regions written before version 2 keep their keys; they gain the band keys on first regenerate.
-    if (static_cast<int>(node.getProperty(kVersionProp, 1)) < generatorVersion) {
+    // Regions written before version 3 keep their keys; they gain the band keys on first regenerate.
+    // A revision bump only refreshes the stamp, because the recipe already has every key.
+    const int storedVersion = static_cast<int>(node.getProperty(kVersionProp, 1));
+    const int storedRevision = static_cast<int>(node.getProperty(kRevisionProp, 0));
+
+    if (storedVersion < generatorVersion) {
         const auto common = commonDefaults(type, node.getProperty("style").toString(), bpmAt(edit, clipStartBeat(clip)));
         if (auto* o = common.getDynamicObject())
             for (const auto& p : o->getProperties())
-                if (!node.hasProperty(p.name) && p.name != kVersionProp)
+                if (!node.hasProperty(p.name) && p.name != kVersionProp && p.name != kRevisionProp)
                     node.setProperty(p.name, p.value, um);
         if (type == "drummer" && !node.hasProperty("engine"))
             node.setProperty("engine", "rules", um); // keeps old regions on the rules player
         node.setProperty(kVersionProp, generatorVersion, um);
         node.setProperty(kTypeProp, type, um);
     }
+
+    if (storedVersion < generatorVersion || storedRevision < kGeneratorRevision)
+        node.setProperty(kRevisionProp, kGeneratorRevision, um);
 
     const auto recipe = nodeToVar(node);
     const double start = clipStartBeat(clip);
@@ -1403,6 +1414,60 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
     return result;
 }
 
+bool PlayerController::needsUpgrade(const te::MidiClip& clip)
+{
+    const auto node = findPlayerNode(clip);
+
+    if (!node.isValid())
+        return false;
+
+    const int storedVersion = static_cast<int>(node.getProperty(kVersionProp, 1));
+    const int storedRevision = static_cast<int>(node.getProperty(kRevisionProp, 0));
+    return storedVersion < generatorVersion || storedRevision < kGeneratorRevision;
+}
+
+int PlayerController::upgradeAll(te::Edit& edit, bool dryRun, juce::StringArray* upgradedIds)
+{
+    std::vector<te::MidiClip*> regions;
+
+    for (auto* clip : playerRegions(edit))
+        if (needsUpgrade(*clip))
+            regions.push_back(clip);
+
+    if (regions.empty())
+        return 0;
+
+    // Band order: the drummer upgrades before the players that read its notes.
+    sortBandOrder(regions);
+
+    if (!dryRun) {
+        undo::beginTransaction(edit, "Upgrade Session Players");
+        auto* um = &edit.getUndoManager();
+
+        for (auto* clip : regions) {
+            auto node = findPlayerNode(*clip);
+            const int storedVersion = static_cast<int>(node.getProperty(kVersionProp, 1));
+            const int storedRevision = static_cast<int>(node.getProperty(kRevisionProp, 0));
+
+            // The receipt says what the region was written by, for inspect and the why line.
+            node.setProperty("upgradedFrom", storedVersion, um);
+            if (storedVersion >= generatorVersion)
+                node.setProperty("upgradedFromRevision", storedRevision, um);
+
+            node.setProperty(kRevisionProp, kGeneratorRevision, um);
+            regenerate(*clip, {}, false);
+        }
+
+        undo::sealOpenTransaction(edit);
+    }
+
+    if (upgradedIds != nullptr)
+        for (auto* clip : regions)
+            upgradedIds->add(clip->itemID.toString());
+
+    return static_cast<int>(regions.size());
+}
+
 juce::var PlayerController::describeCommands()
 {
     juce::Array<juce::var> commands;
@@ -1423,6 +1488,7 @@ juce::var PlayerController::describeCommands()
     add("kantus.player.setParameter", "Change one Session Player key", "clipId, name, value");
     add("kantus.player.convertToMidi", "Remove the PLAYER block and keep the notes", "clipId");
     add("kantus.player.insertPerMarker", "Create one region per arrangement marker", "type, style");
+    add("kantus.player.upgradeAll", "Upgrade out of date Session Player regions", "dryRun");
 
     return juce::var(commands);
 }

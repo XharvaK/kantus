@@ -274,21 +274,24 @@ int KeysGenerator::gmProgramForStyle (const juce::String& styleId)
 //==============================================================================
 namespace {
 
+bool isNumberLike (const juce::var& value)
+{
+    return value.isDouble() || value.isInt() || value.isInt64() || value.isBool()
+           || (value.isString() && value.toString().isNotEmpty()
+               && value.toString().containsOnly ("0123456789.-+eE"));
+}
+
 double readDouble (const juce::var& object, const char* key, double fallback)
 {
     const auto value = object.getProperty (juce::Identifier (key), juce::var());
-
-    if (value.isDouble() || value.isInt() || value.isInt64() || value.isBool())
-        return static_cast<double> (value);
-
-    return fallback;
+    return isNumberLike (value) ? static_cast<double> (value) : fallback;
 }
 
 int readInt (const juce::var& object, const char* key, int fallback)
 {
     const auto value = object.getProperty (juce::Identifier (key), juce::var());
 
-    if (value.isDouble() || value.isInt() || value.isInt64() || value.isBool())
+    if (isNumberLike (value))
         return static_cast<int> (static_cast<juce::int64> (std::llround (static_cast<double> (value))));
 
     return fallback;
@@ -303,6 +306,14 @@ bool readBool (const juce::var& object, const char* key, bool fallback)
 
     if (value.isDouble() || value.isInt() || value.isInt64())
         return static_cast<double> (value) != 0.0;
+
+    if (value.isString()) {
+        const auto text = value.toString().trim();
+        if (text == "1" || text.equalsIgnoreCase ("true") || text.equalsIgnoreCase ("yes"))
+            return true;
+        if (text == "0" || text.equalsIgnoreCase ("false") || text.equalsIgnoreCase ("no"))
+            return false;
+    }
 
     return fallback;
 }

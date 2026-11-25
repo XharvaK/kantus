@@ -190,6 +190,8 @@ public:
     int getLoadedFormatVersion() const;
     /** Empty unless the loaded project was saved by a newer Kantus build, then it says so. */
     juce::String getLoadedFormatWarning() const;
+    /** Session Player regions that were upgraded when the project was opened, 0 when none. */
+    int getLoadedPlayerUpgrades() const;
     /** Applies the data steps from fromVersion up to kProjectFormatVersion. Called once after load. */
     static void migrateProject(te::Edit& editToMigrate, int fromVersion);
     /** Installs runtime-only bypass hooks so every save, render and export writes a
@@ -432,6 +434,7 @@ private:
     juce::ValueTree loadedFormatState;
     int loadedFormatVersion = kProjectFormatVersion;
     juce::String loadedFormatWarning;
+    int loadedPlayerUpgrades = 0;
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;

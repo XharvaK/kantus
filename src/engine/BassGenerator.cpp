@@ -1771,7 +1771,28 @@ bool readNumber (const juce::var& object, const char* key, double& out)
         return true;
     }
 
+    // A project XML round trip stores properties as text; read them back as numbers.
+    if (value.isString() && value.toString().isNotEmpty()
+        && value.toString().containsOnly ("0123456789.-+eE"))
+    {
+        out = value.toString().getDoubleValue();
+        return true;
+    }
+
     return false;
+}
+
+bool readBool (const juce::var& object, const char* key, bool fallback)
+{
+    const auto value = object.getProperty (juce::Identifier (key), juce::var());
+
+    if (value.isBool() || value.isInt() || value.isInt64() || value.isDouble())
+        return static_cast<bool> (value);
+
+    if (value.isString())
+        return static_cast<bool> (value);
+
+    return fallback;
 }
 
 } // namespace
@@ -1836,11 +1857,8 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (readNumber (value, "seed", x)) r.seed = static_cast<juce::uint32> (static_cast<juce::int64> (x));
     if (readNumber (value, "channel", x)) r.channel = static_cast<int> (std::lround (x));
 
-    const auto follow = value.getProperty (juce::Identifier ("followChords"), juce::var());
-    if (follow.isBool()) r.followChords = static_cast<bool> (follow);
-
-    const auto keys = value.getProperty (juce::Identifier ("emitKeyswitches"), juce::var());
-    if (keys.isBool()) r.emitKeyswitches = static_cast<bool> (keys);
+    r.followChords = readBool (value, "followChords", r.followChords);
+    r.emitKeyswitches = readBool (value, "emitKeyswitches", r.emitKeyswitches);
 
     return normalised (r);
 }

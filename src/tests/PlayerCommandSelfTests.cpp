@@ -1,6 +1,7 @@
 #include "tests/PlayerCommandSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/BandContextBuilder.h"
 #include "engine/CommandService.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
@@ -378,7 +379,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                                                          objectOf({ { "clipId", clip->itemID.toString() } }));
                 const auto recipe = vget(regenerated.readback, "recipe");
                 ok = regenerated.status == "applied_verified"
-                     && numberOf(vget(recipe, "generatorVersion")) == 2
+                     && numberOf(vget(recipe, "generatorVersion")) == 3
+                     && numberOf(vget(recipe, "generatorRevision")) >= 1
                      && vget(recipe, "engine").toString() == "rules"
                      && numberOf(vget(regenerated.readback, "noteCount")) > 0;
             }
@@ -722,21 +724,29 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                         loadedRegion = dynamic_cast<te::MidiClip*>(clip);
         }
 
-        const auto loadedRecipe = loadedRegion != nullptr
-                                      ? vget(PlayerController::inspect(*loadedRegion), "recipe")
-                                      : juce::var();
+        const auto loadedNode = loadedRegion != nullptr
+                                    ? loadedRegion->state.getChildWithName(PlayerController::playerNode())
+                                    : juce::ValueTree();
+        const auto loadedHash = loadedRegion != nullptr
+                                    ? vget(PlayerController::inspect(*loadedRegion), "eventsHash").toString()
+                                    : juce::String();
+        const int loadedVersion = static_cast<int>(loadedNode.getProperty("generatorVersion", 0));
+        const int loadedRevision = static_cast<int>(loadedNode.getProperty("generatorRevision", 0));
+        const int loadedFrom = static_cast<int>(loadedNode.getProperty("upgradedFrom", 0));
+        const int loadedUpgrades = projectController.getLoadedPlayerUpgrades();
         const bool opened = loadedRegion != nullptr
-                            && numberOf(vget(loadedRecipe, "generatorVersion")) == 3
-                            && numberOf(vget(loadedRecipe, "generatorRevision")) >= 1
-                            && numberOf(vget(loadedRecipe, "upgradedFrom")) == 2
-                            && vget(PlayerController::inspect(*loadedRegion), "eventsHash").toString() == hashBefore;
+                            && loadedVersion == 3
+                            && loadedRevision >= 1
+                            && loadedFrom == 2
+                            && loadedHash == hashBefore
+                            && loadedUpgrades >= 1;
 
         bool undone = false;
 
         if (loaded != nullptr && loadedRegion != nullptr) {
             loaded->getUndoManager().undo();
-            const auto undoneRecipe = vget(PlayerController::inspect(*loadedRegion), "recipe");
-            undone = numberOf(vget(undoneRecipe, "generatorVersion")) == 2
+            const auto undoneNode = loadedRegion->state.getChildWithName(PlayerController::playerNode());
+            undone = static_cast<int>(undoneNode.getProperty("generatorVersion", 0)) == 2
                      && vget(PlayerController::inspect(*loadedRegion), "eventsHash").toString() == hashBefore;
         }
 
@@ -756,16 +766,19 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         };
 
         const GoldenCase cases[] = {
-            { "drummer", "rock", 101, "" },
-            { "drummer", "funk", 102, "" },
-            { "bass", "rockFinger", 103, "" },
-            { "bass", "motownSoul", 104, "" },
-            { "keys", "blockChords", 105, "" },
-            { "keys", "rhodesGroove", 106, "" },
+            { "drummer", "rock", 101, "34b62652542c1695" },
+            { "drummer", "funk", 102, "0b295e23da98de57" },
+            { "bass", "rockFinger", 103, "b383fa051b14ef93" },
+            { "bass", "motownSoul", 104, "630aa079f03c79f0" },
+            { "keys", "blockChords", 105, "29c7aa6f3408d5b1" },
+            { "keys", "rhodesGroove", 106, "93b170231f39aa95" },
         };
 
         for (const auto& golden : cases) {
             auto goldenEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+            // A fixed band seed keeps the shared pocket drift out of the golden hash.
+            auto brain = BandContextBuilder::bandBrain(*goldenEdit, true, nullptr);
+            brain.setProperty(juce::Identifier("bandSeed"), static_cast<juce::int64>(4242), nullptr);
             auto goldenTracks = te::getAudioTracks(*goldenEdit);
             te::MidiClip* goldenClip = nullptr;
 

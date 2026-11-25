@@ -1523,13 +1523,20 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
 
     auto isNumber = [] (const juce::var& value)
     {
-        return value.isInt() || value.isInt64() || value.isDouble() || value.isBool();
+        return value.isInt() || value.isInt64() || value.isDouble() || value.isBool()
+               || (value.isString() && value.toString().isNotEmpty()
+                   && value.toString().containsOnly ("0123456789.-+eE"));
     };
 
-    auto readDouble = [object, &isNumber] (const char* key, double fallback)
+    auto asDouble = [] (const juce::var& value)
+    {
+        return value.isString() ? value.toString().getDoubleValue() : static_cast<double> (value);
+    };
+
+    auto readDouble = [object, &isNumber, &asDouble] (const char* key, double fallback)
     {
         const auto value = object->getProperty (juce::Identifier (key));
-        return isNumber (value) ? static_cast<double> (value) : fallback;
+        return isNumber (value) ? asDouble (value) : fallback;
     };
 
     auto readInt = [&readDouble] (const char* key, int fallback)
@@ -1537,7 +1544,7 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
         return juce::roundToInt (readDouble (key, static_cast<double> (fallback)));
     };
 
-    auto readInt64 = [object, &isNumber] (const char* key, juce::int64 fallback)
+    auto readInt64 = [object, &isNumber, &asDouble] (const char* key, juce::int64 fallback)
     {
         const auto value = object->getProperty (juce::Identifier (key));
 
@@ -1545,7 +1552,7 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
             return static_cast<juce::int64> (value);
 
         if (isNumber (value))
-            return static_cast<juce::int64> (static_cast<double> (value));
+            return static_cast<juce::int64> (asDouble (value));
 
         return fallback;
     };
@@ -1553,7 +1560,22 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     auto readBool = [object] (const char* key, bool fallback)
     {
         const auto value = object->getProperty (juce::Identifier (key));
-        return value.isBool() ? static_cast<bool> (value) : fallback;
+
+        if (value.isBool())
+            return static_cast<bool> (value);
+
+        if (value.isInt() || value.isInt64() || value.isDouble())
+            return static_cast<double> (value) != 0.0;
+
+        if (value.isString()) {
+            const auto text = value.toString().trim();
+            if (text == "1" || text.equalsIgnoreCase ("true"))
+                return true;
+            if (text == "0" || text.equalsIgnoreCase ("false"))
+                return false;
+        }
+
+        return fallback;
     };
 
     request.style = readString ("style", request.style);

@@ -21,7 +21,8 @@ namespace te = tracktion;
 
     Common recipe keys (every type):
         type             drummer, bass or keys
-        generatorVersion 2 for regions written by this version
+        generatorVersion 3 for regions written by this version
+        generatorRevision  the generator revision, bumped once per phase after a rebaseline
         bars, seed, feel, humanize
         swing, swingSixteenths   the region's swing; followers inherit the followed Drummer's swing
         swingLock        keep this region's own swing even when following
@@ -167,8 +168,21 @@ public:
     static juce::var describeCommands();
     static juce::var toJson(const te::MidiClip& clip);
 
+    /** True when the region was written by an older generator version or revision. */
+    static bool needsUpgrade(const te::MidiClip& clip);
+
+    /** Regenerates every out of date PLAYER region with its stored recipe and seed, in one
+        undo transaction labelled "Upgrade Session Players". With dryRun nothing changes.
+        Returns the number of regions that were (or would be) upgraded and, when upgradedIds
+        is given, their clip ids. Regions converted to MIDI carry no PLAYER node and are skipped. */
+    static int upgradeAll(te::Edit& edit, bool dryRun = false,
+                          juce::StringArray* upgradedIds = nullptr);
+
     static const juce::Identifier& playerNode();
-    static constexpr int generatorVersion = 2;
+    static constexpr int generatorVersion = 3;
+    // The orchestrator increments this once per phase, in the merge step, after the players
+    // streams of that phase have rebaselined. Streams never touch it.
+    static constexpr int kGeneratorRevision = 1;
 };
 
 } // namespace kantus

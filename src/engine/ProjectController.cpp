@@ -11,6 +11,7 @@
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
@@ -1916,7 +1917,12 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     const int storedVersion = static_cast<int>(loaded->state.getProperty(kFormatVersionProp, 0));
     migrateProject(*loaded, storedVersion);
 
+    // Session Players written by an older generator are regenerated once, in one undo step,
+    // so an old project opens with current behaviour. Regions converted to MIDI have no
+    // PLAYER node and are not touched.
     loadedFormatState = loaded->state;
+    loadedPlayerUpgrades = PlayerController::upgradeAll(*loaded);
+
     loadedFormatVersion = storedVersion;
     loadedFormatWarning = storedVersion > kProjectFormatVersion
                               ? juce::String("This project was saved by a newer Kantus (format ")
@@ -1933,6 +1939,14 @@ int ProjectController::getLoadedFormatVersion() const
         return kProjectFormatVersion;
 
     return loadedFormatVersion;
+}
+
+int ProjectController::getLoadedPlayerUpgrades() const
+{
+    if (edit == nullptr || !(edit->state == loadedFormatState))
+        return 0;
+
+    return loadedPlayerUpgrades;
 }
 
 juce::String ProjectController::getLoadedFormatWarning() const
