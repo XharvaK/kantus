@@ -468,6 +468,73 @@ int lowestAllowedLowerNote (int semitones) noexcept
     return 0;
 }
 
+//==============================================================================
+/** UNVERIFIED avoid notes (R20 K3) for one chord.
+
+    - a major chord without a sharp 11 mark avoids the natural 11;
+    - a dominant without a sus mark avoids the natural 11;
+    - a minor 7 chord avoids the flat 13 unless it is the tonic of an aeolian key;
+    - any chord avoids a minor 9th between two voices, except the flat 9 over a dominant.
+
+    The rules are the plan's, not measured. To tune, edit voicingPolicyFor and
+    isForbiddenMinorNinth and rerun the Keys tests.
+*/
+struct VoicingPolicy
+{
+    int rootPc = 0;
+    bool dominant = false;
+    bool avoidNaturalEleven = false;
+    bool avoidFlatThirteen = false;
+};
+
+VoicingPolicy voicingPolicyFor (const ChordSpan& chord, bool aeolianContext)
+{
+    VoicingPolicy policy;
+    policy.rootPc = pcOf (chord.rootPc);
+    const int third = chord.third();
+    const int seventh = chord.seventh();
+
+    if (third == 4 && seventh == 10)
+    {
+        policy.dominant = true;
+        policy.avoidNaturalEleven = ! chord.hasInterval (5);
+    }
+    else if (third == 4)
+    {
+        policy.avoidNaturalEleven = ! chord.hasInterval (6);
+    }
+    else if (third == 3 && seventh == 10)
+    {
+        policy.avoidFlatThirteen = ! aeolianContext;
+    }
+
+    return policy;
+}
+
+bool isAvoidPitchClass (const VoicingPolicy& policy, int pc) noexcept
+{
+    if (policy.avoidNaturalEleven && pc == pcOf (policy.rootPc + 5))
+        return true;
+
+    if (policy.avoidFlatThirteen && pc == pcOf (policy.rootPc + 8))
+        return true;
+
+    return false;
+}
+
+/** True for a minor 9th between two voices that the chord does not allow. The flat 9
+    over a dominant is allowed. */
+bool isForbiddenMinorNinth (int lower, int upper, const VoicingPolicy& policy) noexcept
+{
+    if (upper - lower != 13)
+        return false;
+
+    if (policy.dominant && pcOf (lower) == policy.rootPc && pcOf (upper) == pcOf (policy.rootPc + 1))
+        return false;
+
+    return true;
+}
+
 bool hasLowIntervalViolation (const std::vector<int>& notes) noexcept
 {
     for (std::size_t i = 1; i < notes.size(); ++i)
@@ -477,10 +544,19 @@ bool hasLowIntervalViolation (const std::vector<int>& notes) noexcept
     return false;
 }
 
-//==============================================================================
+bool hasForbiddenMinorNinth (const std::vector<int>& notes, const VoicingPolicy& policy) noexcept
+{
+    for (std::size_t i = 0; i < notes.size(); ++i)
+        for (std::size_t j = i + 1; j < notes.size(); ++j)
+            if (isForbiddenMinorNinth (notes[i], notes[j], policy))
+                return true;
+
+    return false;
+}
+
 /** Chord intervals to voice: priority choice, then octave doubling of the top tones. */
-std::vector<int> chooseIntervals (const ChordSpan& chord, const juce::String& styleId, double extensions,
-                                  bool rootless, int voices)
+std::vector<int> chooseIntervals (const ChordSpan& chord, const VoicingPolicy& policy,
+                                  const juce::String& styleId, double extensions, bool rootless, int voices)
 {
     std::vector<Tone> tones;
 
@@ -516,6 +592,14 @@ std::vector<int> chooseIntervals (const ChordSpan& chord, const juce::String& st
 
     // Rootless: the root goes only when there are fewer other tones than voices.
     if (! rootless || static_cast<int> (tones.size()) < voices)
+        tones.push_back ({ 0, 3 });
+
+    // R20 K3: an avoid tone never enters a voicing, even when a chord marks it.
+    tones.erase (std::remove_if (tones.begin(), tones.end(), [&] (const Tone& t)
+                                 { return isAvoidPitchClass (policy, pcOf (chord.rootPc + t.interval)); }),
+                 tones.end());
+
+    if (tones.empty())
         tones.push_back ({ 0, 3 });
 
     std::stable_sort (tones.begin(), tones.end(),
@@ -604,10 +688,11 @@ double voiceMove (const std::vector<int>& previous, const std::vector<int>& note
 }
 
 /** Best close, rotated or drop 2 voicing of the intervals, nearest the target centre and the previous voicing.
-    A candidate that breaks a low interval limit is only used when no clean candidate exists;
-    enforceLowIntervalLimits then repairs it. */
+    A candidate that breaks a low interval limit or holds an avoid note is only used when no clean candidate
+    exists; enforceVoicingRules then repairs it. */
 std::vector<int> chooseVoicing (const std::vector<int>& intervals, int rootPc, int targetCentre,
-                                const std::vector<int>& previous, bool centreOnly)
+                                const std::vector<int>& previous, bool centreOnly,
+                                const VoicingPolicy& policy)
 {
     const int n = static_cast<int> (intervals.size());
     std::vector<std::vector<int>> shapes;
@@ -659,7 +744,16 @@ std::vector<int> chooseVoicing (const std::vector<int>& intervals, int rootPc, i
         const double centre = mean + base;
         const bool tooClose = static_cast<int> (notes.size()) >= 2 && notes[1] - notes[0] < 3 && notes[0] < 55;
         const bool outOfRange = notes.front() < 48 || notes.back() > 96;
-        const bool valid = ! tooClose && ! outOfRange && ! hasLowIntervalViolation (notes);
+        bool avoidTone = false;
+
+        for (int v : notes)
+            if (isAvoidPitchClass (policy, pcOf (v)))
+                avoidTone = true;
+
+        const bool valid = ! tooClose && ! outOfRange
+                        && ! hasLowIntervalViolation (notes)
+                        && ! hasForbiddenMinorNinth (notes, policy)
+                        && ! avoidTone;
 
         double cost = 0.5 * std::abs (centre - targetCentre);
 
@@ -732,10 +826,10 @@ bool lowerOctave (std::vector<int>& notes, std::size_t index)
     return true;
 }
 
-/** R20 K2 after the greedy voicing: every adjacent pair obeys the low interval limit.
-    The top note stays where an inner voice can move instead; a pitch is dropped only
-    when no octave move is in range. */
-void enforceLowIntervalLimits (std::vector<int>& notes)
+/** R20 K2 and R20 K3 after the greedy voicing: every adjacent pair obeys the low
+    interval limit and no voice forms an avoid note. The top note stays where an inner
+    voice can move instead; a pitch is dropped only when no octave move is in range. */
+void enforceVoicingRules (std::vector<int>& notes, const VoicingPolicy& policy)
 {
     if (notes.empty())
         return;
@@ -743,6 +837,17 @@ void enforceLowIntervalLimits (std::vector<int>& notes)
     for (int guard = 0; guard < 32; ++guard)
     {
         bool changed = false;
+
+        for (std::size_t i = 0; i < notes.size() && notes.size() > 1; ++i)
+            if (isAvoidPitchClass (policy, pcOf (notes[i])))
+            {
+                notes.erase (notes.begin() + static_cast<std::vector<int>::difference_type> (i));
+                changed = true;
+                break;
+            }
+
+        if (changed)
+            continue;
 
         for (std::size_t i = 1; i < notes.size(); ++i)
         {
@@ -765,6 +870,30 @@ void enforceLowIntervalLimits (std::vector<int>& notes)
 
             break;
         }
+
+        if (changed)
+            continue;
+
+        for (std::size_t i = 0; i < notes.size() && ! changed; ++i)
+            for (std::size_t j = i + 1; j < notes.size() && ! changed; ++j)
+            {
+                if (! isForbiddenMinorNinth (notes[i], notes[j], policy))
+                    continue;
+
+                const bool topInvolved = j + 1 == notes.size();
+
+                if (topInvolved ? lowerOctave (notes, i) : raiseOctave (notes, j))
+                    changed = true;
+                else if (! topInvolved && lowerOctave (notes, i))
+                    changed = true;
+                else if (topInvolved && raiseOctave (notes, j))
+                    changed = true;
+                else
+                {
+                    notes.erase (notes.begin() + static_cast<std::vector<int>::difference_type> (i));
+                    changed = true;
+                }
+            }
 
         if (! changed)
             break;
@@ -978,7 +1107,9 @@ void Engine::computeVoicings()
         const auto ctl = controlsForBar (bar);
         const bool rootless = request.style == "jazzComp"
                            || (request.style == "rhodesGroove" && context.bandHasBass);
-        const auto intervals = chooseIntervals (chord, request.style, request.extensions, rootless,
+        const bool aeolian = context.keyIsMinor && pcOf (chord.rootPc) == context.keyRootPc;
+        const auto policy = voicingPolicyFor (chord, aeolian);
+        const auto intervals = chooseIntervals (chord, policy, request.style, request.extensions, rootless,
                                                 voiceCount (ctl.ix));
         const int target = request.rightPosition + static_cast<int> (std::lround ((ctl.ix - 0.5) * 6.0));
 
@@ -988,8 +1119,8 @@ void Engine::computeVoicings()
                              && (i == 0 || context.barOf (context.chords[i - 1].startBeat) != bar);
         const bool centreOnly = previous.empty() || newSection;
 
-        previous = chooseVoicing (intervals, chord.rootPc, target, previous, centreOnly);
-        enforceLowIntervalLimits (previous);
+        previous = chooseVoicing (intervals, chord.rootPc, target, previous, centreOnly, policy);
+        enforceVoicingRules (previous, policy);
         voicings.push_back (previous);
     }
 }
