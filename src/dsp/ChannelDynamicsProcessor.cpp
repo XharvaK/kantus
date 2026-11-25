@@ -283,14 +283,6 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             limiterEnv = 0.0f;
         }
 
-        // RED (D-05): deliberate 1e-3 gain error in the new path so the tolerance
-        // test proves itself red. Removed in the Green commit.
-        if (! legacyPath) {
-            s0 *= 1.001f;
-            if (ch1 != nullptr)
-                s1 *= 1.001f;
-        }
-
         if (sampleGrDb > blockMaxGrDb)
             blockMaxGrDb = sampleGrDb;
 
