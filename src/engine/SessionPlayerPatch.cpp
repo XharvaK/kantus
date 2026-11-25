@@ -56,11 +56,6 @@ juce::var objectCopy(const juce::var& source)
     return result;
 }
 
-juce::String lowerWithoutSeparators(const juce::String& text)
-{
-    return text.toLowerCase().removeCharacters("_ -");
-}
-
 /** Files under a folder that match a wildcard, sorted by path so every run picks the same one. */
 std::vector<juce::File> sortedFiles(const juce::File& directory, const juce::String& pattern)
 {
@@ -140,33 +135,54 @@ int builtInKeysPresetFor(int program)
     return 1;
 }
 
-/** The order the sound choice tries, from the spec of the Session Players. */
+juce::File firstExistingFile (std::initializer_list<juce::File> files)
+{
+    for (const auto& file : files)
+        if (file.existsAsFile())
+            return file;
+
+    return {};
+}
+
+/** The order the sound choice tries, from the spec of the Session Players.
+    The canonical layout is SFZ/<Category>/<Library>/<Library>.sfz. The old fetcher layout
+    (Pianos/..., Drums/...) is still tried so an existing Owner install keeps working. */
 std::vector<Candidate> candidatesFor(const juce::String& type, const juce::String& style,
                                      const juce::File& root, int gmProgram)
 {
     std::vector<Candidate> list;
-    const auto drums = root.getChildFile("Drums");
+    const auto sfzRoot = root.getChildFile("SFZ");
+    const auto drums = sfzRoot.getChildFile("Drums");
+    const auto legacyDrums = root.getChildFile("Drums");
     const auto soundFont = firstFile(root.getChildFile("GM"), "GeneralUser-GS.sf2",
                                      [](const juce::File&) { return true; });
 
     if (type == "drummer") {
         if (style == "electronic" || style == "hiphop") {
-            list.push_back(sfzCandidate(firstFile(drums.getChildFile("TR808_Fischer"), "*.sfz",
-                                                  [](const juce::File& f) {
-                                                      return f.getFileName().equalsIgnoreCase("TR808.sfz");
-                                                  }),
+            list.push_back(sfzCandidate(firstExistingFile({
+                                            drums.getChildFile("TR808_Fischer").getChildFile("TR808.sfz"),
+                                            drums.getChildFile("TR808").getChildFile("TR808.sfz"),
+                                            legacyDrums.getChildFile("TR808_Fischer").getChildFile("sfz-tr808-fischer").getChildFile("TR808.sfz")
+                                        }),
                                         "808"));
         } else {
             const bool redZeppelin = style == "rock" || style == "punk";
-            list.push_back(sfzCandidate(firstFile(drums.getChildFile("AVLDrumkits"), "*.sfz",
-                                                  [redZeppelin](const juce::File& f) {
-                                                      const auto key = lowerWithoutSeparators(f.getFullPathName());
-                                                      return key.contains(redZeppelin ? "redzeppelin" : "blackpearl");
-                                                  }),
+            list.push_back(sfzCandidate(firstExistingFile({
+                                            drums.getChildFile(redZeppelin ? "RedZeppelin" : "BlackPearl")
+                                                 .getChildFile(redZeppelin ? "RedZeppelin.sfz" : "BlackPearl.sfz"),
+                                            legacyDrums.getChildFile("AVLDrumkits")
+                                                 .getChildFile(redZeppelin ? "RED_ZEPPELIN_2023_repack" : "BLACK_PEARL_2023_repack")
+                                                 .getChildFile(redZeppelin ? "Red_Zeppelin_2023_repack.sfz" : "Black_Pearl_2023_repack.sfz")
+                                        }),
                                         "avl"));
         }
 
-        list.push_back(sfzCandidate(drums.getChildFile("SalamanderDrumkit").getChildFile("ALL.sfz"), "salamander"));
+        list.push_back(sfzCandidate(firstExistingFile({
+                                        drums.getChildFile("SalamanderDrumKit").getChildFile("SalamanderDrumKit.sfz"),
+                                        firstFile(legacyDrums.getChildFile("SalamanderDrumkit"), "*.sfz",
+                                                  [](const juce::File&) { return true; })
+                                    }),
+                                    "salamander"));
         list.push_back(sf2Candidate(soundFont, 128, 0, "gm"));
         list.push_back(builtInCandidate(3, "gm"));
         return list;
@@ -180,10 +196,19 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
 
     // keys
     if (gmProgram == 0) {
-        const auto pianos = root.getChildFile("Pianos");
+        const auto pianos = sfzRoot.getChildFile("AcousticPianos");
+        const auto legacyPianos = root.getChildFile("Pianos");
         const auto anySfz = [](const juce::File&) { return true; };
-        list.push_back(sfzCandidate(firstFile(pianos.getChildFile("SalamanderGrandPiano"), "*.sfz", anySfz), ""));
-        list.push_back(sfzCandidate(firstFile(pianos.getChildFile("SplendidGrandPiano"), "*.sfz", anySfz), ""));
+        list.push_back(sfzCandidate(firstExistingFile({
+                                        pianos.getChildFile("SalamanderGrandPiano").getChildFile("SalamanderGrandPiano-V3.sfz"),
+                                        firstFile(legacyPianos.getChildFile("SalamanderGrandPiano"), "*.sfz", anySfz)
+                                    }),
+                                    ""));
+        list.push_back(sfzCandidate(firstExistingFile({
+                                        pianos.getChildFile("SplendidGrandPiano").getChildFile("SplendidGrandPiano.sfz"),
+                                        firstFile(legacyPianos.getChildFile("SplendidGrandPiano"), "*.sfz", anySfz)
+                                    }),
+                                    ""));
     }
 
     list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));

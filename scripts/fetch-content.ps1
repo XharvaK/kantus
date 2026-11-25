@@ -35,6 +35,15 @@ $TempRoot = Join-Path ([IO.Path]::GetTempPath()) 'kantus-content'
 New-Item -ItemType Directory -Force -Path $TempRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
+# Canonical content paths written by this script, relative to the content root:
+#   SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz
+#   SFZ/AcousticPianos/SplendidGrandPiano/SplendidGrandPiano.sfz
+#   SFZ/Drums/BlackPearl/BlackPearl.sfz
+#   SFZ/Drums/RedZeppelin/RedZeppelin.sfz
+#   SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz
+#   SFZ/Drums/TR808_Fischer/TR808.sfz
+# Older installs keep resolving through resources/content-aliases.json.
+
 $script:Results = New-Object 'System.Collections.Generic.List[object]'
 
 function Add-Result {
@@ -190,17 +199,29 @@ function Invoke-ItemStep {
 # ---------------------------------------------------------------------------
 
 Invoke-ItemStep -Item 'Salamander Grand Piano (SFZ)' -Url 'https://github.com/sfzinstruments/SalamanderGrandPiano' -Action {
-    $dest = Join-Path $Root 'Pianos\SalamanderGrandPiano'
-    $marker = Join-Path $dest 'Salamander Grand Piano V3.sfz'
+    $dest = Join-Path $Root 'SFZ\AcousticPianos\SalamanderGrandPiano'
+    $marker = Join-Path $dest 'SalamanderGrandPiano-V3.sfz'
     $status = Get-ContentRepo -Url 'https://github.com/sfzinstruments/SalamanderGrandPiano.git' -Dest $dest -Marker $marker
-    @{ Status = $status; Path = $dest; Note = '16 velocity layers, FLAC, 88 keys. Clone includes .git; content is about 750 MB.' }
+    if (-not (Test-Path -LiteralPath $marker)) {
+        $old = Join-Path $dest 'Salamander Grand Piano V3.sfz'
+        if (Test-Path -LiteralPath $old) {
+            Move-Item -LiteralPath $old -Destination $marker -Force
+        }
+    }
+    @{ Status = $status; Path = $dest; Note = '16 velocity layers, FLAC, 88 keys. Clone includes .git; content is about 750 MB. Canonical file name is SalamanderGrandPiano-V3.sfz.' }
 }
 
 Invoke-ItemStep -Item 'Splendid Grand Piano (SFZ)' -Url 'https://github.com/sfzinstruments/SplendidGrandPiano' -Action {
-    $dest = Join-Path $Root 'Pianos\SplendidGrandPiano'
-    $marker = Join-Path $dest 'Splendid Grand Piano.sfz'
+    $dest = Join-Path $Root 'SFZ\AcousticPianos\SplendidGrandPiano'
+    $marker = Join-Path $dest 'SplendidGrandPiano.sfz'
     $status = Get-ContentRepo -Url 'https://github.com/sfzinstruments/SplendidGrandPiano.git' -Dest $dest -Marker $marker
-    @{ Status = $status; Path = $dest; Note = '4 velocity layers, FLAC. Clone includes .git.' }
+    if (-not (Test-Path -LiteralPath $marker)) {
+        $old = Join-Path $dest 'Splendid Grand Piano.sfz'
+        if (Test-Path -LiteralPath $old) {
+            Move-Item -LiteralPath $old -Destination $marker -Force
+        }
+    }
+    @{ Status = $status; Path = $dest; Note = '4 velocity layers, FLAC. Clone includes .git. Canonical file name is SplendidGrandPiano.sfz.' }
 }
 
 # ---------------------------------------------------------------------------
@@ -208,27 +229,41 @@ Invoke-ItemStep -Item 'Splendid Grand Piano (SFZ)' -Url 'https://github.com/sfzi
 # ---------------------------------------------------------------------------
 
 $avlKits = @(
-    @{ Zip = 'BLACK_PEARL_2023_repack.zip'; Sfz = 'BLACK_PEARL_2023_repack\Black_Pearl_2023_repack.sfz' },
-    @{ Zip = 'RED_ZEPPELIN_2023_repack.zip'; Sfz = 'RED_ZEPPELIN_2023_repack\Red_Zeppelin_2023_repack.sfz' }
+    @{ Zip = 'BLACK_PEARL_2023_repack.zip'; ZipFolder = 'BLACK_PEARL_2023_repack'; Name = 'BlackPearl'; Sfz = 'Black_Pearl_2023_repack.sfz' },
+    @{ Zip = 'RED_ZEPPELIN_2023_repack.zip'; ZipFolder = 'RED_ZEPPELIN_2023_repack'; Name = 'RedZeppelin'; Sfz = 'Red_Zeppelin_2023_repack.sfz' }
 )
 foreach ($kit in $avlKits) {
     $itemName = 'AVL Drumkit ' + [IO.Path]::GetFileNameWithoutExtension($kit.Zip)
     $itemUrl = 'https://www.bandshed.net/sounds/AVLDrumkits_SFZ/' + $kit.Zip
     $zipName = $kit.Zip
-    $sfzRel = $kit.Sfz
+    $kitFolder = $kit.ZipFolder
+    $kitName = $kit.Name
+    $kitSfz = $kit.Sfz
     Invoke-ItemStep -Item $itemName -Url $itemUrl -Action {
-        $destRoot = Join-Path $Root 'Drums\AVLDrumkits'
-        $kitDir = Join-Path $destRoot ([IO.Path]::GetFileNameWithoutExtension($zipName))
+        $destRoot = Join-Path $Root 'SFZ\Drums'
+        $kitDir = Join-Path $destRoot $kitName
         $zip = Join-Path $TempRoot $zipName
-        $marker = Join-Path $destRoot $sfzRel
+        $marker = Join-Path $kitDir ($kitName + '.sfz')
         if (Test-Path -LiteralPath $marker) {
             return @{ Status = 'skipped'; Path = $kitDir; Note = 'kit already extracted' }
         }
         Invoke-ContentDownload -Url $itemUrl -Path $zip -MinBytes 1000000 | Out-Null
-        # The zip already carries its own kit folder, so expand into the parent.
-        Expand-ZipContent -Zip $zip -Dest $destRoot -Marker $marker | Out-Null
+        Expand-ZipContent -Zip $zip -Dest $kitDir | Out-Null
+        # The zip carries its own kit folder. Move its contents up so the samples keep
+        # their paths beside the canonical SFZ file.
+        $inner = Join-Path $kitDir $kitFolder
+        if (Test-Path -LiteralPath $inner) {
+            Get-ChildItem -LiteralPath $inner -Force | ForEach-Object {
+                Move-Item -LiteralPath $_.FullName -Destination $kitDir -Force
+            }
+            Remove-Item -LiteralPath $inner -Recurse -Force
+        }
+        $oldSfz = Join-Path $kitDir $kitSfz
+        if ((Test-Path -LiteralPath $oldSfz) -and -not (Test-Path -LiteralPath $marker)) {
+            Move-Item -LiteralPath $oldSfz -Destination $marker -Force
+        }
         if (-not (Test-Path -LiteralPath $marker)) { throw ("expected SFZ missing after extract: {0}" -f $marker) }
-        @{ Status = 'fetched'; Path = $kitDir; Note = 'one of the five AVL SFZ kits' }
+        @{ Status = 'fetched'; Path = $kitDir; Note = ('one of the five AVL SFZ kits; canonical file {0}' -f (Split-Path -Leaf $marker)) }
     }
 }
 
@@ -237,35 +272,43 @@ foreach ($kit in $avlKits) {
 # ---------------------------------------------------------------------------
 
 Invoke-ItemStep -Item 'Salamander Drumkit (SFZ)' -Url 'https://archive.org/download/SalamanderDrumkit/' -Action {
-    $dest = Join-Path $Root 'Drums\SalamanderDrumkit'
+    $dest = Join-Path $Root 'SFZ\Drums\SalamanderDrumKit'
+    $marker = Join-Path $dest 'SalamanderDrumKit.sfz'
     $archive = Join-Path $TempRoot 'salamanderDrumkit.tar.bz2'
-    $existing = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.sfz' -ErrorAction SilentlyContinue)
-    if ($existing.Count -gt 0) {
-        return @{ Status = 'skipped'; Path = $dest; Note = ('kit already extracted ({0} SFZ files)' -f $existing.Count) }
+    if (Test-Path -LiteralPath $marker) {
+        return @{ Status = 'skipped'; Path = $dest; Note = 'kit already extracted' }
     }
     Invoke-ContentDownload -Url 'https://archive.org/download/SalamanderDrumkit/salamanderDrumkit.tar.bz2' -Path $archive -MinBytes 100000000 | Out-Null
     $code = Expand-TarContent -Archive $archive -Dest $dest
     $sfz = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.sfz' -ErrorAction SilentlyContinue)
     if ($sfz.Count -eq 0) { throw ("no SFZ found after extraction (tar exit {0})" -f $code) }
-    @{ Status = 'fetched'; Path = $dest; Note = ('archive.org item; {0} SFZ files' -f $sfz.Count) }
+    $all = @($sfz | Where-Object { $_.Name -ieq 'ALL.sfz' })
+    $first = if ($all.Count -gt 0) { $all[0] } else { $sfz[0] }
+    $sourceDir = Split-Path -Parent $first.FullName
+    if ($sourceDir -ne $dest) {
+        # Keep the samples beside the SFZ, then move the whole kit up to the canonical folder.
+        Get-ChildItem -LiteralPath $sourceDir -Force | ForEach-Object {
+            Move-Item -LiteralPath $_.FullName -Destination $dest -Force
+        }
+        Remove-Item -LiteralPath $sourceDir -Recurse -Force
+    }
+    $oldSfz = Join-Path $dest $first.Name
+    if ((Test-Path -LiteralPath $oldSfz) -and -not (Test-Path -LiteralPath $marker)) {
+        Move-Item -LiteralPath $oldSfz -Destination $marker -Force
+    }
+    if (-not (Test-Path -LiteralPath $marker)) { throw ("expected SFZ missing after extract: {0}" -f $marker) }
+    @{ Status = 'fetched'; Path = $dest; Note = ('archive.org item; canonical file SalamanderDrumKit.sfz from {0} SFZ files' -f $sfz.Count) }
 }
 
 # ---------------------------------------------------------------------------
 # 4. Drums: Fischer TR-808 samples and SFZ maps
 # ---------------------------------------------------------------------------
 
-Invoke-ItemStep -Item 'TR-808 Fischer samples (116 WAV)' -Url 'https://github.com/tidalcycles/sounds-tr808-fischer' -Action {
-    $dest = Join-Path $Root 'Drums\TR808_Fischer\samples-tr808-fischer'
-    $marker = Join-Path $dest 'bd8\BD0000.WAV'
-    $status = Get-ContentRepo -Url 'https://github.com/tidalcycles/sounds-tr808-fischer.git' -Dest $dest -Marker $marker
-    @{ Status = $status; Path = $dest; Note = 'Tidal sample set, 16-bit WAV' }
-}
-
-Invoke-ItemStep -Item 'TR-808 Fischer SFZ maps' -Url 'https://github.com/jlearman/sounds-tr808-fischer' -Action {
-    $dest = Join-Path $Root 'Drums\TR808_Fischer\sfz-tr808-fischer'
+Invoke-ItemStep -Item 'TR-808 Fischer samples and SFZ maps' -Url 'https://github.com/jlearman/sounds-tr808-fischer' -Action {
+    $dest = Join-Path $Root 'SFZ\Drums\TR808_Fischer'
     $marker = Join-Path $dest 'TR808.sfz'
     $status = Get-ContentRepo -Url 'https://github.com/jlearman/sounds-tr808-fischer.git' -Dest $dest -Marker $marker
-    @{ Status = $status; Path = $dest; Note = 'SFZ maps over the same WAV folders (TR808.sfz, TR808_xfades.sfz)' }
+    @{ Status = $status; Path = $dest; Note = 'The repository carries the WAV folders and the SFZ maps (TR808.sfz, TR808_xfades.sfz). Canonical file TR808.sfz.' }
 }
 
 # ---------------------------------------------------------------------------

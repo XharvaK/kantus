@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "canonical": "SFZ/AcousticPianos/FeltPiano/FeltPiano.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/AcousticPianos/IvyAudioPianoIn162/Piano-in-162.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz",
+      "legacy": [
+        "Pianos/SalamanderGrandPiano/Salamander Grand Piano V3.sfz"
+      ],
+      "fetched": true
+    },
+    {
+      "canonical": "SFZ/AcousticPianos/SplendidGrandPiano/SplendidGrandPiano.sfz",
+      "legacy": [
+        "Pianos/SplendidGrandPiano/Splendid Grand Piano.sfz"
+      ],
+      "fetched": true
+    },
+    {
+      "canonical": "SFZ/AcousticPianos/UprightTack/UprightTack.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Bass/PrecisionBass/PrecisionBass.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Bass/UprightBass/UprightBass.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Brass/VSCO2/VSCO2-Brass-Section.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Brass/VSCO2/VSCO2-Flugelhorn.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Brass/VSCO2/VSCO2-French-Horns.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Drums/BlackPearl/BlackPearl.sfz",
+      "legacy": [
+        "Drums/AVLDrumkits/BLACK_PEARL_2023_repack/Black_Pearl_2023_repack.sfz"
+      ],
+      "fetched": true
+    },
+    {
+      "canonical": "SFZ/Drums/BrushKit/BrushKit.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Drums/IndieKit/IndieKit.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Drums/RedZeppelin/RedZeppelin.sfz",
+      "legacy": [
+        "Drums/AVLDrumkits/RED_ZEPPELIN_2023_repack/Red_Zeppelin_2023_repack.sfz"
+      ],
+      "fetched": true
+    },
+    {
+      "canonical": "SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz",
+      "legacy": [
+        "Drums/SalamanderDrumkit/ALL.sfz",
+        "Drums/SalamanderDrumkit/salamanderDrumkit/ALL.sfz"
+      ],
+      "fetched": true
+    },
+    {
+      "canonical": "SFZ/Drums/TR808_Fischer/TR808.sfz",
+      "legacy": [
+        "Drums/TR808_Fischer/sfz-tr808-fischer/TR808.sfz"
+      ],
+      "fetched": true
+    },
+    {
+      "canonical": "SFZ/Drums/VintageSoul/VintageSoul.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/ElectricPianos/Wurlitzer200A/Wurlitzer200A.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-c-st.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Guitars/AcousticSteel/AcousticSteel.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Guitars/ElectricClean/ElectricClean.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Guitars/NylonGuitar/NylonGuitar.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Keys/ClavinetD6/ClavinetD6.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Organs/CathedralOrgan/CathedralOrgan.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Strings/VSCO2/VSCO2-Cello-Section.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Strings/VSCO2/VSCO2-Chamber-Strings.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Strings/VSCO2/VSCO2-Pizzicato.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Strings/VSCO2/VSCO2-Strings-Ensemble.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Winds/TenorSax/TenorSax.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    },
+    {
+      "canonical": "SFZ/Winds/VSCO2/VSCO2-Concert-Flute.sfz",
+      "legacy": [],
+      "fetched": false,
+      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+    }
+  ]
+}

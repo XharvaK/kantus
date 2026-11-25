@@ -139,7 +139,8 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
                 continue;
 
             check ("Z6 fetched alias is a fetcher target: " + alias.canonical,
-                   text.contains (alias.canonical));
+                   text.contains (alias.canonical)
+                       || text.contains (alias.canonical.replace ("/", "\\")));
         }
     }
 }

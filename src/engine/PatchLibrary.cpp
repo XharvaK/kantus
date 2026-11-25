@@ -573,45 +573,151 @@ juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patc
 //==============================================================================
 // Content layout and legacy aliases
 
+namespace {
+/** The test override is a single slot so a test can point the loader at a temp content root. */
+juce::File& testContentRoot()
+{
+    static juce::File root;
+    return root;
+}
+}
+
 juce::File PatchLibrary::contentRoot()
 {
+    if (testContentRoot().isDirectory())
+        return testContentRoot();
+
     return documentContentRoot();
 }
 
-void PatchLibrary::setContentRootForTests (const juce::File&)
+void PatchLibrary::setContentRootForTests (const juce::File& root)
 {
+    testContentRoot() = root.isDirectory() ? root : juce::File();
 }
 
 const std::vector<ContentAlias>& PatchLibrary::contentAliases()
 {
-    static const std::vector<ContentAlias> empty;
-    return empty;
+    static const std::vector<ContentAlias> table = []
+    {
+        std::vector<ContentAlias> aliases;
+
+        const auto file = resourcesRoot().getChildFile ("content-aliases.json");
+
+        if (! file.existsAsFile())
+            return aliases;
+
+        juce::var parsed;
+        const auto parseResult = juce::JSON::parse (file.loadFileAsString(), parsed);
+
+        if (parseResult.failed())
+            return aliases;
+
+        if (auto* entries = parsed.getProperty ("entries", {}).getArray())
+        {
+            for (const auto& entry : *entries)
+            {
+                ContentAlias alias;
+                alias.canonical = entry.getProperty ("canonical", {}).toString().trim();
+
+                if (alias.canonical.isEmpty())
+                    continue;
+
+                if (auto* legacy = entry.getProperty ("legacy", {}).getArray())
+                    for (const auto& item : *legacy)
+                        alias.legacy.addIfNotAlreadyThere (item.toString());
+
+                alias.fetched = static_cast<bool> (entry.getProperty ("fetched", false));
+                alias.note = entry.getProperty ("note", {}).toString();
+                aliases.push_back (std::move (alias));
+            }
+        }
+
+        return aliases;
+    }();
+
+    return table;
 }
 
-const ContentAlias* PatchLibrary::findContentAlias (const juce::String&)
+const ContentAlias* PatchLibrary::findContentAlias (const juce::String& relPath)
 {
+    for (const auto& alias : contentAliases())
+        if (alias.canonical == relPath)
+            return &alias;
+
     return nullptr;
 }
 
-juce::File PatchLibrary::resolveContentFile (const juce::String&, juce::String* note)
+juce::File PatchLibrary::resolveContentFile (const juce::String& relPath, juce::String* note)
 {
     if (note != nullptr)
-        *note = "missing file";
+        note->clear();
 
-    return {};
-}
+    const auto trimmed = relPath.trim();
 
-juce::File PatchLibrary::resolvePreferredInstrument (const PatchInfo&, juce::String* note)
-{
+    if (trimmed.isEmpty())
+        return {};
+
+    if (juce::File::isAbsolutePath (trimmed))
+    {
+        const juce::File absolute (trimmed);
+
+        if (note != nullptr)
+            *note = absolute.existsAsFile() ? "loaded " + absolute.getFullPathName()
+                                            : "missing file " + trimmed;
+
+        return absolute;
+    }
+
+    const auto root = contentRoot();
+    const auto canonical = root.getChildFile (trimmed);
+
+    if (canonical.existsAsFile())
+    {
+        if (note != nullptr)
+            *note = "loaded " + canonical.getFullPathName();
+
+        return canonical;
+    }
+
+    if (const auto* alias = findContentAlias (trimmed))
+    {
+        for (const auto& legacy : alias->legacy)
+        {
+            const auto candidate = root.getChildFile (legacy);
+
+            if (! candidate.existsAsFile())
+                continue;
+
+            if (note != nullptr)
+                *note = "loaded legacy " + candidate.getFullPathName();
+
+            return candidate;
+        }
+    }
+
     if (note != nullptr)
-        *note = "missing file";
+        *note = "missing file " + trimmed;
 
-    return {};
+    return canonical;
 }
 
-juce::String PatchLibrary::instrumentNoteFor (const juce::String&) const
+juce::File PatchLibrary::resolvePreferredInstrument (const PatchInfo& patch, juce::String* note)
 {
-    return {};
+    if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
+    {
+        if (note != nullptr)
+            note->clear();
+
+        return {};
+    }
+
+    return resolveContentFile (patch.preferredRelPath, note);
+}
+
+juce::String PatchLibrary::instrumentNoteFor (const juce::String& patchId) const
+{
+    const auto it = instrumentNotes.find (patchId);
+    return it != instrumentNotes.end() ? it->second : juce::String();
 }
 
 //==============================================================================
@@ -1074,7 +1180,9 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
     {
         starter->setPreset (presetIndex);
-        tryLoadPreferredInstrument (*starter, patch);
+        juce::String instrumentNote;
+        tryLoadPreferredInstrument (*starter, patch, &instrumentNote);
+        instrumentNotes[patch.id] = instrumentNote;
     }
 
     for (const auto& send : patch.sends)
