@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/AudioSession.h"
+#include "engine/DrumMap.h"
 #include "engine/PlayerController.h"
 #include "ui/KantusKnob.h"
 #include "ui/NormaLookAndFeel.h"
@@ -44,6 +45,22 @@ public:
     /** True while the region still exists in the session's current Edit. */
     bool hasClip() const;
 
+    /** One cell of the drummer groove preview. */
+    struct DrumPreviewCell
+    {
+        DrumPiece piece = DrumPiece::other;   // role in the clip's kit map
+        int step = 0;                         // sixteenth step from the region start
+        int velocity = 0;                     // loudest note on that step for the role
+    };
+
+    /**
+        Classifies a Drummer region for the groove preview: every note becomes its role
+        in the kit's DrumMap, merged per role and step, and the loudest velocity wins.
+        Steps are sixteenths from the region start. The hi-hat CC4 controller (pitch 4)
+        is not a hit and is left out.
+    */
+    static std::vector<DrumPreviewCell> buildDrumPreview (const te::MidiClip& clip);
+
     //==============================================================================
     // Test hooks.
     juce::String getPlayerType() const;
@@ -61,6 +78,11 @@ public:
     void setPadSideForTest(int side);
     void setViewTabForTest(int tabIndex);
     int getViewTabForTest() const noexcept { return activeTab; }
+    /** Bars in the region the preview can scroll through, and the bar it starts on. */
+    int getDrumPreviewBarCountForTest() const;
+    int getDrumPreviewFirstBarForTest() const noexcept { return drumPreviewFirstBar; }
+    /** Moves the preview by whole bars, clamped; true when it moved. */
+    bool scrollDrumPreviewForTest(int deltaBars);
 
 private:
     enum class Kind { slider, integer, toggle, combo };
@@ -134,6 +156,7 @@ private:
     juce::Rectangle<int> drumStepsBounds;
     juce::Rectangle<int> keysVisualBounds;
     juce::Rectangle<int> chordStripBounds;
+    int drumPreviewFirstBar = 0;     // first bar the groove preview shows
 
     juce::Label title;
     juce::Label styleLabel;

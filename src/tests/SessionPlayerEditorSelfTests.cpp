@@ -13,7 +13,9 @@
 #include <juce_core/juce_core.h>
 
 #include <cmath>
+#include <algorithm>
 #include <set>
+#include <vector>
 
 namespace kantus::tests {
 
@@ -349,6 +351,87 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         }
 
         check("Audit32 7.13 XY axis labels never overlap on a narrow pad", ok);
+    }
+
+    // A-09 (R20 E7, fixes B11): the drummer preview classifies through the clip's kit map,
+    // not General MIDI pitch numbers, so an 808 region's toms and rim read as their roles,
+    // and every bar of the region is reachable.
+    {
+        auto* track = projects.addMidiTrack("Editor 808 Preview");
+        te::MidiClip* clip = nullptr;
+
+        if (track != nullptr) {
+            auto params = juce::var(new juce::DynamicObject());
+            params.getDynamicObject()->setProperty(juce::Identifier("style"), juce::String("electronic"));
+            params.getDynamicObject()->setProperty(juce::Identifier("drumMap"), juce::String("808"));
+            params.getDynamicObject()->setProperty(juce::Identifier("seed"), 41);
+            params.getDynamicObject()->setProperty(juce::Identifier("fills"), 1.0);
+            params.getDynamicObject()->setProperty(juce::Identifier("followTrackId"), juce::String());
+
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 2;
+            options.params = params;
+            options.name = "808 preview test";
+            options.label = "Insert 808 preview test";
+            clip = PlayerController::insertRegion(*track, options);
+        }
+
+        bool ok = false;
+        int roleCells = 0;
+
+        if (clip != nullptr) {
+            const auto map = PlayerController::drumMapFor(*clip);
+            const auto cells = SessionPlayerEditorView::buildDrumPreview(*clip);
+
+            // What the preview must hold: one cell per step and role, with the loudest
+            // velocity of the notes on it. The CC4 controller (pitch 4) is not a hit.
+            struct Expected { int step; DrumPiece piece; int velocity; };
+            std::vector<Expected> expected;
+            auto& sequence = clip->getSequence();
+
+            for (int i = 0; i < sequence.getNumNotes(); ++i) {
+                auto* note = sequence.getNote(i);
+                if (note == nullptr || note->getNoteNumber() == 4)
+                    continue;
+
+                const int step = juce::roundToInt(note->getStartBeat().inBeats() * 4.0);
+                const auto piece = map.pieceFor(note->getNoteNumber());
+                auto found = std::find_if(expected.begin(), expected.end(), [step, piece](const Expected& e) {
+                    return e.step == step && e.piece == piece;
+                });
+
+                if (found == expected.end())
+                    expected.push_back({ step, piece, note->getVelocity() });
+                else
+                    found->velocity = std::max(found->velocity, note->getVelocity());
+            }
+
+            bool classified = ! expected.empty() && expected.size() == cells.size();
+
+            for (const auto& e : expected) {
+                const auto found = std::find_if(cells.begin(), cells.end(),
+                                                [&e](const SessionPlayerEditorView::DrumPreviewCell& c) {
+                    return c.step == e.step && c.piece == e.piece;
+                });
+                classified = classified && found != cells.end() && found->velocity == e.velocity;
+            }
+
+            for (const auto& cell : cells)
+                if (cell.piece == DrumPiece::tomLow || cell.piece == DrumPiece::tomMid
+                    || cell.piece == DrumPiece::tomHigh || cell.piece == DrumPiece::rim)
+                    ++roleCells;
+
+            SessionPlayerEditorView view(session, *clip, laf);
+            const bool twoBars = view.getDrumPreviewBarCountForTest() == 2;
+            const bool scrolled = twoBars && view.scrollDrumPreviewForTest(1)
+                                  && view.getDrumPreviewFirstBarForTest() == 1;
+
+            ok = map.getName() == "TR-808" && classified && roleCells > 0 && twoBars && scrolled;
+        }
+
+        check("PlayerEditor_808PreviewClassifiedByKit", ok);
     }
 
     // Leave the shared session as this suite found it.

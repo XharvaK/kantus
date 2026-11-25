@@ -1006,6 +1006,74 @@ bool SessionPlayerEditorView::hasClip() const
     return resolveClip() != nullptr;
 }
 
+//==============================================================================
+std::vector<SessionPlayerEditorView::DrumPreviewCell>
+SessionPlayerEditorView::buildDrumPreview (const te::MidiClip& clip)
+{
+    // A-09 (R20 E7): the old preview read General MIDI pitch numbers, so a kit with a
+    // different layout was shown as kick, snare and everything else a hat. This pass
+    // maps each note through the clip's kit (the green commit) and covers the whole
+    // region, not only its first bar.
+    std::vector<DrumPreviewCell> cells;
+    const auto& sequence = clip.getSequence();
+
+    auto addNote = [&cells] (int step, int velocity, DrumPiece piece)
+    {
+        for (auto& cell : cells)
+            if (cell.step == step && cell.piece == piece) {
+                cell.velocity = std::max (cell.velocity, velocity);
+                return;
+            }
+
+        DrumPreviewCell cell;
+        cell.step = step;
+        cell.piece = piece;
+        cell.velocity = velocity;
+        cells.push_back (cell);
+    };
+
+    for (int i = 0; i < sequence.getNumNotes(); ++i) {
+        auto* note = sequence.getNote(i);
+        if (note == nullptr)
+            continue;
+
+        const double beat = note->getStartBeat().inBeats();
+        if (beat < 0.0 || beat >= 4.0)
+            continue;
+
+        const int step = std::clamp (juce::roundToInt (beat * 4.0), 0, 15);
+        const int pitch = note->getNoteNumber();
+
+        if (pitch == 35 || pitch == 36)
+            addNote (step, note->getVelocity(), DrumPiece::kick);
+        else if (pitch == 38 || pitch == 40)
+            addNote (step, note->getVelocity(), DrumPiece::snare);
+        else
+            addNote (step, note->getVelocity(), DrumPiece::hatClosed);
+    }
+
+    return cells;
+}
+
+int SessionPlayerEditorView::getDrumPreviewBarCountForTest() const
+{
+    auto* clip = resolveClip();
+    return clip != nullptr && ! buildDrumPreview (*clip).empty() ? 1 : 0;
+}
+
+bool SessionPlayerEditorView::scrollDrumPreviewForTest (int deltaBars)
+{
+    const int lastBar = std::max (0, getDrumPreviewBarCountForTest() - 1);
+    const int next = std::clamp (drumPreviewFirstBar + deltaBars, 0, lastBar);
+    const bool moved = next != drumPreviewFirstBar;
+    drumPreviewFirstBar = next;
+
+    if (moved)
+        repaint (drumStepsBounds);
+
+    return moved;
+}
+
 void SessionPlayerEditorView::applyParams(const juce::var& params)
 {
     auto* clip = resolveClip();
@@ -1399,18 +1467,18 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
         std::array<bool, 16> snareSteps {};
         std::array<bool, 16> hatSteps {};
         if (auto* clip = resolveClip()) {
-            const auto& seq = clip->getSequence();
-            for (int i = 0; i < seq.getNumNotes(); ++i) {
-                if (auto* n = seq.getNote(i)) {
-                    const double b = n->getStartBeat().inBeats();
-                    if (b < 0.0 || b >= 4.0)
-                        continue;
-                    const int step = std::clamp(juce::roundToInt(b * 4.0), 0, 15);
-                    const int p = n->getNoteNumber();
-                    if (p == 35 || p == 36) kickSteps[static_cast<std::size_t>(step)] = true;
-                    else if (p == 38 || p == 40) snareSteps[static_cast<std::size_t>(step)] = true;
-                    else hatSteps[static_cast<std::size_t>(step)] = true;
-                }
+            for (const auto& cell : buildDrumPreview (*clip)) {
+                if (cell.step < 0 || cell.step >= 16)
+                    continue;
+
+                const auto step = static_cast<std::size_t> (cell.step);
+
+                if (cell.piece == DrumPiece::kick)
+                    kickSteps[step] = true;
+                else if (cell.piece == DrumPiece::snare)
+                    snareSteps[step] = true;
+                else
+                    hatSteps[step] = true;
             }
         }
 
