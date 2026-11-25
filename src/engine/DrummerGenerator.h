@@ -94,7 +94,11 @@ struct DrummerRequest
     Fills: four shapes (snare build, descend, kick and snare, tom groove), chosen by a
     draw keyed by absolute bar. Fills never write a note at or past the region end,
     and a fill that ends a middle phrase puts its crash on the next downbeat. Bars
-    that hold no fill are unchanged when fills change.
+    that hold no fill are unchanged when fills change. A fill swings with the band
+    when the style swings, shuffle and jazz fills sit on the triplet grid (every step
+    is a whole 1/12 of a beat), and every hand stroke carries R or L sticking: right
+    and left alternate, and a stroke a hand cannot reach inside fillHandFloorMs is
+    left out. Fill kicks are played by the foot and carry no hand.
 
     Controllers: hi-hat CC4 uses the General MIDI map's Roland polarity, with closed
     at 110 and open at 10, and the value is sent with each hat change.

@@ -480,6 +480,7 @@ struct RawHit
     int velocity = 100;
     bool swingable = true;
     bool fill = false;
+    int hand = -1;              // 0 right, 1 left, -1 foot or a piece with no hand
     juce::String articulation;
 };
 
@@ -845,14 +846,20 @@ void appendSkeleton (std::vector<RawHit>& hits,
 // Fills.
 // ---------------------------------------------------------------------------
 
-double fillStepFor (double fills, double fillComplexity) noexcept
+double fillStepFor (const StyleProfile& style, double fills, double fillComplexity) noexcept
 {
-    if (fills <= 0.33) return 0.5;
-    if (fills <= 0.66) return 0.25;
-    return fillComplexity >= 0.6 ? 0.125 : 0.25;
+    // A-08: shuffle and jazz fills sit on the triplet grid. The unit is the triplet eighth
+    // (1/3 beat), so every step below is a whole 1/12 of a beat and the busiest allowed
+    // position is the triplet sixteenth.
+    const double eighth = style.tripletFills ? (1.0 / 3.0) : 0.5;
+
+    if (fills <= 0.33) return eighth;
+    if (fills <= 0.66) return eighth * 0.5;
+    return fillComplexity >= 0.6 ? eighth * 0.25 : eighth * 0.5;
 }
 
-std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, int grooveBars, double scale)
+std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StyleProfile& style,
+                                    int grooveBars, double scale)
 {
     std::vector<FillSpan> spans;
 
@@ -860,7 +867,7 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, int grooveBar
         return spans;
 
     const double barLength = static_cast<double> (request.beatsPerBar);
-    const double step = fillStepFor (request.fills, request.fillComplexity);
+    const double step = fillStepFor (style, request.fills, request.fillComplexity);
     const double endFillBeats = 1.0 + 1.5 * request.fills;
     const double midFactor = request.fills > 0.66 ? 0.5 : 0.4;
     const bool heavy = request.fills > 0.66;
@@ -946,10 +953,16 @@ void appendFillNotes (std::vector<RawHit>& hits,
                       FillShape shape,
                       double scale)
 {
-    const double grid = shape == FillShape::tomGroove ? 0.5 * scale : span.stepOut;
+    const double grid = shape == FillShape::tomGroove
+                            ? (style.tripletFills ? scale / 3.0 : 0.5 * scale)
+                            : span.stepOut;
     const int count = std::max (1, static_cast<int> (std::floor (span.lengthOut / grid + 1e-6)));
     const int base = style.snareVelocity + intensityShift (request.intensity, 1.0);
     const juce::String shapeText (fillShapeName (shape));
+
+    // A-08: sticking alternates right and left through the fill. The floor pass after
+    // the performance pass leaves out a stroke the hand cannot reach in time.
+    int handCursor = 0;
 
     for (int i = 0; i < count; ++i)
     {
@@ -1036,9 +1049,17 @@ void appendFillNotes (std::vector<RawHit>& hits,
             hit.beat = beat;
             hit.length = grid * 0.85;
             hit.velocity = velocity;
-            hit.swingable = false;
+            hit.swingable = true;              // A-08: a fill follows the band's swing
             hit.fill = true;
-            hit.articulation = "fill." + shapeText + "." + part;
+
+            if (piece != DrumPiece::kick)
+            {
+                hit.hand = handCursor % 2;
+                ++handCursor;
+            }
+
+            hit.articulation = "fill." + shapeText + "." + part
+                               + (hit.hand == 0 ? ".R" : (hit.hand == 1 ? ".L" : ""));
             hits.push_back (hit);
         }
 
@@ -1055,7 +1076,7 @@ void appendFillNotes (std::vector<RawHit>& hits,
                 kick.beat = beat;
                 kick.length = 0.25 * scale;
                 kick.velocity = velocity;
-                kick.swingable = false;
+                kick.swingable = true;
                 kick.fill = true;
                 kick.articulation = "fill." + shapeText + ".kick";
                 hits.push_back (kick);
@@ -1161,6 +1182,49 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         if (! hit.fill && style.velocityCorrelation > 0.0 && correlatedVelocity (hit.piece))
             hit.velocity += juce::roundToInt (residual * 2.5 * humanize * style.velocityCorrelation);
     }
+}
+
+/** A-08: one hand never strikes two fill notes inside the named floor. The sticking pass
+    alternates R and L; a stroke whose hand is still inside the floor is left out, so a
+    fast fill thins to what a single hand can play instead of writing an impossible one. */
+void applyFillStickingFloor (std::vector<RawHit>& hits, double bpm)
+{
+    if (hits.empty())
+        return;
+
+    std::vector<std::size_t> order (hits.size());
+    std::iota (order.begin(), order.end(), std::size_t { 0 });
+
+    std::stable_sort (order.begin(), order.end(), [&hits] (std::size_t a, std::size_t b)
+    {
+        return hits[a].beat < hits[b].beat;
+    });
+
+    double lastBeat[2] { -1.0e12, -1.0e12 };
+    std::vector<std::size_t> dropped;
+
+    for (const auto index : order)
+    {
+        const auto& hit = hits[index];
+
+        if (! hit.fill || hit.hand < 0)
+            continue;
+
+        const double gapMs = (hit.beat - lastBeat[hit.hand]) * 60000.0 / juce::jmax (20.0, bpm);
+
+        if (gapMs + 1.0e-9 < DrummerGenerator::fillHandFloorMs)
+        {
+            dropped.push_back (index);
+            continue;
+        }
+
+        lastBeat[hit.hand] = hit.beat;
+    }
+
+    std::sort (dropped.rbegin(), dropped.rend());
+
+    for (const auto index : dropped)
+        hits.erase (hits.begin() + static_cast<std::ptrdiff_t> (index));
 }
 
 void applyReboundTaper (std::vector<RawHit>& hits, const DrummerRequest& request)
@@ -1502,7 +1566,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                                   ? context.regionLengthBeats
                                   : static_cast<double> (request.bars) * static_cast<double> (request.beatsPerBar);
     const double bpm = juce::jmax (20.0, request.bpm);
-    const auto spans = fillSpansFor (request, grooveBars, scale);
+    const auto spans = fillSpansFor (request, style, grooveBars, scale);
 
     std::vector<RawHit> hits;
     hits.reserve (static_cast<std::size_t> (grooveBars) * 40 + 16);
@@ -1591,6 +1655,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     }
 
     applyPerformanceTiming (hits, request, context, style);
+    applyFillStickingFloor (hits, bpm);
     applyReboundTaper (hits, request);
     enforceVelocityFamilies (hits, request, style);
 
