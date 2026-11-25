@@ -185,6 +185,72 @@ target_sources(Kantus
         src/engine/AgentBridgeClient.cpp
         src/engine/CommandService.h
         src/engine/CommandService.cpp
+        src/engine/commands/CommandModules.h
+        src/engine/commands/CommandSchemaHelpers.h
+        src/engine/commands/CommandSchemaHelpers.cpp
+        src/engine/commands/PlayerExtraCommands.cpp
+        src/engine/commands/LibraryCommands.cpp
+        src/engine/commands/PluginHostingCommands.cpp
+        src/engine/commands/EngineMaintenanceCommands.cpp
+        src/engine/commands/ChordIdCommands.cpp
+        src/engine/commands/WorkflowCommands.cpp
+        src/engine/commands/SmartControlCommands.cpp
+        src/engine/GrooveStats.h
+        src/engine/GrooveStats.cpp
+        src/engine/BankCache.h
+        src/engine/BankCache.cpp
+        src/engine/AirwindowsCatalog.h
+        src/engine/AirwindowsCatalog.cpp
+        src/engine/MultiOutRouting.h
+        src/engine/MultiOutRouting.cpp
+        src/ui/PluginManagerWindow.h
+        src/ui/PluginManagerWindow.cpp
+        src/engine/AutosaveWriter.h
+        src/engine/AutosaveWriter.cpp
+        src/engine/SynthPlayerGenerator.h
+        src/engine/SynthPlayerGenerator.cpp
+        src/engine/ChordDetector.h
+        src/engine/ChordDetector.cpp
+        src/engine/ProjectTemplates.h
+        src/engine/ProjectTemplates.cpp
+        src/engine/TrackStacks.h
+        src/engine/TrackStacks.cpp
+        src/engine/PatternRegion.h
+        src/engine/PatternRegion.cpp
+        src/engine/SmartTempo.h
+        src/engine/SmartTempo.cpp
+        src/ui/views/StepSequencerView.h
+        src/ui/views/StepSequencerView.cpp
+        src/engine/SmartControls.h
+        src/engine/SmartControls.cpp
+        src/ui/SmartControlsPanel.h
+        src/ui/SmartControlsPanel.cpp
+        src/ui/KeyCommandsWindow.h
+        src/ui/KeyCommandsWindow.cpp
+        src/tests/PerfDspSelfTests.h
+        src/tests/PerfDspSelfTests.cpp
+        src/tests/PerfUiSelfTests.h
+        src/tests/PerfUiSelfTests.cpp
+        src/tests/AirwindowsCatalogSelfTests.h
+        src/tests/AirwindowsCatalogSelfTests.cpp
+        src/tests/ContentHealthSelfTests.h
+        src/tests/ContentHealthSelfTests.cpp
+        src/tests/HostingSelfTests.h
+        src/tests/HostingSelfTests.cpp
+        src/tests/FreezeSelfTests.h
+        src/tests/FreezeSelfTests.cpp
+        src/tests/BandInterplaySelfTests.h
+        src/tests/BandInterplaySelfTests.cpp
+        src/tests/SynthPlayerSelfTests.h
+        src/tests/SynthPlayerSelfTests.cpp
+        src/tests/ChordIdSelfTests.h
+        src/tests/ChordIdSelfTests.cpp
+        src/tests/WorkflowSelfTests.h
+        src/tests/WorkflowSelfTests.cpp
+        src/tests/SmartControlsSelfTests.h
+        src/tests/SmartControlsSelfTests.cpp
+        src/tests/OddMeterSelfTests.h
+        src/tests/OddMeterSelfTests.cpp
         src/engine/UndoScope.h
         src/engine/UndoScope.cpp
         src/engine/PositionResolver.h

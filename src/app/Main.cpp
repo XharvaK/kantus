@@ -31,6 +31,18 @@
 #include "tests/LibrarySelfTests.h"
 #include "tests/QuickSamplerSelfTests.h"
 #include "tests/CommandServiceSelfTests.h"
+#include "tests/PerfDspSelfTests.h"
+#include "tests/PerfUiSelfTests.h"
+#include "tests/AirwindowsCatalogSelfTests.h"
+#include "tests/ContentHealthSelfTests.h"
+#include "tests/HostingSelfTests.h"
+#include "tests/FreezeSelfTests.h"
+#include "tests/BandInterplaySelfTests.h"
+#include "tests/SynthPlayerSelfTests.h"
+#include "tests/ChordIdSelfTests.h"
+#include "tests/WorkflowSelfTests.h"
+#include "tests/SmartControlsSelfTests.h"
+#include "tests/OddMeterSelfTests.h"
 #include "tests/Phase2SelfTests.h"
 #include "tests/Phase3SelfTests.h"
 #include "tests/Phase4SelfTests.h"
@@ -794,6 +806,10 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runKeysGeneratorSelfTests(check);
         kantus::tests::runPlayerCommandSelfTests(session, check);
         kantus::tests::runSessionPlayerEditorSelfTests(session, check);
+        kantus::tests::runBandInterplaySelfTests(check);
+        kantus::tests::runSynthPlayerSelfTests(check);
+        kantus::tests::runChordIdSelfTests(session, check);
+        kantus::tests::runOddMeterSelfTests(check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
                           + juce::String(failed) + " failed.");
@@ -1145,6 +1161,20 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 38. Code audit: Latch, Write and record pass identity
     kantus::tests::runAuditBatchFSelfTests(session, check);
+
+    // 39. Phase 0 scaffolding suites: filled in by the phase streams
+    kantus::tests::runPerfDspSelfTests(session, check);
+    kantus::tests::runPerfUiSelfTests(session, check);
+    kantus::tests::runAirwindowsCatalogSelfTests(session, check);
+    kantus::tests::runContentHealthSelfTests(check);
+    kantus::tests::runHostingSelfTests(session, check);
+    kantus::tests::runFreezeSelfTests(session, check);
+    kantus::tests::runBandInterplaySelfTests(check);
+    kantus::tests::runSynthPlayerSelfTests(check);
+    kantus::tests::runChordIdSelfTests(session, check);
+    kantus::tests::runWorkflowSelfTests(session, check);
+    kantus::tests::runSmartControlsSelfTests(session, check);
+    kantus::tests::runOddMeterSelfTests(check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
