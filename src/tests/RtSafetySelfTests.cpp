@@ -1,5 +1,6 @@
 #include "tests/RtSafetySelfTests.h"
 
+#include "dsp/KitPadSourcePlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
@@ -7,6 +8,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
 #include <array>
@@ -290,6 +292,105 @@ void testCallbacksEmitNoLogsOrStrings(AudioSession& session, const CheckFn& chec
     stopQuickPunchRolling(session, track);
 }
 
+// D-07 (P25 KitPad part): KitPadSourcePlugin builds its whole block of pad
+// notes from an immutable snapshot. The probe proves the render path adds no
+// heap allocation; if it fires, the fix is a capacity reservation.
+void testKitPadSourceProcessAllocatesNothing(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+
+    auto* conductor = controller.addAudioTrack("Rt Kit Conductor");
+    auto* pad = controller.addAudioTrack("Rt Kit Pad");
+    bool built = conductor != nullptr && pad != nullptr;
+
+    if (built) {
+        auto clip = conductor->insertMIDIClip(
+            "Kit Notes",
+            te::TimeRange(te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(2.0)),
+            nullptr);
+        built = clip != nullptr;
+
+        if (clip != nullptr) {
+            auto& undo = edit.getUndoManager();
+            const auto& tempo = edit.tempoSequence;
+
+            for (int i = 0; i < 64; ++i) {
+                const double start = 0.01 * static_cast<double>(i);
+                const double startBeat = tempo.toBeats(te::TimePosition::fromSeconds(start)).inBeats();
+                const double endBeat = tempo.toBeats(te::TimePosition::fromSeconds(start + 0.05)).inBeats();
+                clip->getSequence().addNote(36,
+                                            te::BeatPosition::fromBeats(startBeat),
+                                            te::BeatDuration::fromBeats(endBeat - startBeat),
+                                            100,
+                                            0,
+                                            &undo);
+            }
+        }
+    }
+
+    te::Plugin::Ptr plugin;
+    KitPadSourcePlugin* kitPad = nullptr;
+
+    if (built) {
+        plugin = edit.getPluginCache().createNewPlugin(
+            KitPadSourcePlugin::create(conductor->itemID, 36, {}));
+        kitPad = dynamic_cast<KitPadSourcePlugin*>(plugin.get());
+        built = kitPad != nullptr;
+
+        if (kitPad != nullptr)
+            pad->pluginList.insertPlugin(plugin, 0, nullptr);
+    }
+
+    if (built) {
+        // Build the immutable snapshot on the message thread before probing.
+        for (int i = 0; i < 4; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+    }
+
+    std::uint64_t allocations = 0;
+    int emittedEvents = 0;
+
+    if (built) {
+        kitPad->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), 48000.0, 512 });
+
+        te::MidiMessageArray midi;
+        midi.reserve(256);
+        juce::AudioBuffer<float> buffer(2, 512);
+        buffer.clear();
+
+        {
+            ScopedAllocationCounter counter;
+
+            for (int block = 0; block < 48; ++block) {
+                midi.clear();
+                const double start = static_cast<double>(block * 512) / 48000.0;
+                const te::TimeRange range(
+                    te::TimePosition::fromSeconds(start),
+                    te::TimePosition::fromSeconds(start + 512.0 / 48000.0));
+                te::PluginRenderContext context(&buffer, 0, 512, &midi, 0.0, range,
+                                                true, false, false, false);
+                kitPad->applyToBuffer(context);
+                emittedEvents += midi.size();
+            }
+
+            allocations = counter.getCount();
+        }
+
+        kitPad->baseClassDeinitialise();
+    }
+
+    check("Rt_KitPadSource_ProcessAllocatesNothing",
+          built && emittedEvents > 0 && allocations == 0);
+
+    if (plugin != nullptr)
+        plugin->deleteFromParent();
+    if (pad != nullptr)
+        controller.deleteTrack(*pad);
+    if (conductor != nullptr)
+        controller.deleteTrack(*conductor);
+}
+
 } // namespace
 
 void runRtSafetySelfTests(AudioSession& session, const CheckFn& check)
@@ -299,6 +400,7 @@ void runRtSafetySelfTests(AudioSession& session, const CheckFn& check)
     testConcurrentReaderDoesNotBlockAudioCallback(session, check);
     testRetrospectiveCapturesAudioWhileStopped(session, check);
     testCallbacksEmitNoLogsOrStrings(session, check);
+    testKitPadSourceProcessAllocatesNothing(session, check);
 }
 
 } // namespace kantus::tests
