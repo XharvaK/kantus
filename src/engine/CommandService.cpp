@@ -1,6 +1,7 @@
 #include "engine/CommandService.h"
 
 #include "engine/commands/CommandSchemaHelpers.h"
+#include "engine/commands/CommandModules.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
@@ -8194,6 +8195,16 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      },
                      false,
                      false });
+
+    // Stream-owned command modules. Each one appends its specs here, so routine
+    // stream work never edits this shared file.
+    appendPlayerExtraSpecs(list);
+    appendLibrarySpecs(list);
+    appendPluginHostingSpecs(list);
+    appendEngineMaintenanceSpecs(list);
+    appendChordIdSpecs(list);
+    appendWorkflowSpecs(list);
+    appendSmartControlSpecs(list);
 
     return list;
 }
