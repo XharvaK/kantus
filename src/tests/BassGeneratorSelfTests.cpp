@@ -414,6 +414,87 @@ void testLockModes (const CheckFn& check)
     }
 }
 
+// R20 W1 row 30 (B-04): fixed recipes pin every style's event hash, so a change in the
+// generator nobody asked for fails here. The hashes were recorded before plan 22 phase 1.
+void testStyleGoldenHashes (const CheckFn& check)
+{
+    struct Golden
+    {
+        const char* style;
+        std::uint32_t seed;
+        const char* hash;
+    };
+
+    const Golden cases[] = {
+        { "rockFinger", 601, "9c75f39c32f81f75" },
+        { "indiePick", 601, "63bb0c125f9d1fe1" },
+        { "popModern", 601, "811fa53dbd0c309d" },
+        { "funkSlap", 601, "478afcdd8ce02dce" },
+        { "motownSoul", 601, "87ec4431ec01f761" },
+        { "uprightJazz", 601, "d56562445f52807c" },
+        { "discoOctave", 601, "4ad1a97d62c82f81" },
+        { "synth808", 601, "06da788a29d79025" },
+        { "balladSustain", 601, "d78d54e175468eed" },
+        { "reggaeOneDrop", 601, "701320b27244e00d" },
+        { "countryTwoBeat", 601, "deba5169e7809651" },
+        { "latinTumbao", 601, "745b68471aa3d100" },
+    };
+
+    const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
+    int matched = 0;
+
+    for (const auto& golden : cases)
+    {
+        BandContext ctx = makeContext (8.0);
+        ctx.pocket.bandSeed = 4242;
+        ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                       makeChord (4.0, 8.0, 9, -1, { 0, 3, 7 }) };
+
+        for (int bar = 0; bar < 2; ++bar)
+        {
+            const double kickGrids[] = { 0.0, 1.5, 2.0, 2.75 };
+            int k = 0;
+
+            for (const double grid : kickGrids)
+            {
+                RhythmOnset kick;
+                kick.gridBeat = bar * 4.0 + grid;
+                kick.offsetMs = (k % 2 == 0 ? 6.0 : -4.0);
+                kick.beat = kick.gridBeat + players::msToBeats (kick.offsetMs, 120.0);
+                kick.kick = 1.0f;
+                ctx.followRhythm.push_back (kick);
+                ++k;
+            }
+
+            for (const double grid : { 1.0, 3.0 })
+            {
+                RhythmOnset snare;
+                snare.gridBeat = bar * 4.0 + grid;
+                snare.beat = snare.gridBeat;
+                snare.snare = 1.0f;
+                ctx.followRhythm.push_back (snare);
+            }
+        }
+
+        ctx.normalise();
+
+        BassRequest r = request (golden.style, golden.seed);
+        r.bars = 2;
+        r.humanize = 0.35;
+        r.followStrength = 0.85;
+        r.fills = 0.0;
+        const auto hash = playerEventsHash (BassGenerator::generate (r, ctx));
+        const bool ok = hash == juce::String (golden.hash);
+
+        check (juce::String ("BassGen_StyleGoldenHashes ") + golden.style + " actual " + hash, ok);
+
+        if (ok)
+            ++matched;
+    }
+
+    check ("BassGen_StyleGoldenHashes every style keeps its golden hash", matched == caseCount);
+}
+
 void testGoldenHash (const CheckFn& check)
 {
     BandContext ctx = makeContext (16.0);
@@ -1304,6 +1385,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testLockSpread (check);
     testSlideModes (check);
     testLockModes (check);
+    testStyleGoldenHashes (check);
     testGoldenHash (check);
     testSlashChord (check);
     testKickLock (check);
