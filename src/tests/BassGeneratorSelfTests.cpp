@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <set>
 #include <utility>
@@ -79,6 +80,175 @@ double ms (double milliseconds, double bpm)
 }
 
 //==============================================================================
+
+// R20 BA6: slide modes, a correct bend range and an eased slide. Every case goes through the
+// recipe path, so the test proves the recipe keys reach the generator.
+void testSlideModes (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                   makeChord (4.0, 8.0, 11, -1, { 0, 4, 7 }),
+                   makeChord (8.0, 12.0, 0, -1, { 0, 4, 7 }),
+                   makeChord (12.0, 16.0, 11, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    auto fromRecipe = [] (const BassRequest& base, std::initializer_list<std::pair<const char*, juce::var>> props)
+    {
+        auto v = BassGenerator::requestToVar (base);
+
+        if (auto* o = v.getDynamicObject())
+            for (const auto& p : props)
+                o->setProperty (juce::Identifier (p.first), p.second);
+
+        return BassGenerator::requestFromVar (v);
+    };
+
+    auto rpnOf = [] (const std::vector<PlayerEvent>& events)
+    {
+        std::vector<PlayerEvent> result;
+
+        for (const auto& e : events)
+            if (e.kind == PlayerEvent::Kind::controller && e.articulation == "rpn")
+                result.push_back (e);
+
+        return result;
+    };
+
+    auto rpnSequenceOk = [] (const std::vector<PlayerEvent>& rpn, int range)
+    {
+        const int expectedControllers[] = { 101, 100, 6, 38, 101, 100 };
+        const int expectedValues[] = { 0, 0, range, 0, 127, 127 };
+
+        if (rpn.size() != 6)
+            return false;
+
+        for (int i = 0; i < 6; ++i)
+            if (rpn[static_cast<std::size_t> (i)].pitch != expectedControllers[i]
+                || rpn[static_cast<std::size_t> (i)].value != expectedValues[i]
+                || rpn[static_cast<std::size_t> (i)].startBeats != 0.0)
+                return false;
+
+        return true;
+    };
+
+    const auto synth = fromRecipe (request ("synth808", 401), { { "slides", 1.0 } });
+    const auto synthEvents = BassGenerator::generate (synth, ctx);
+    check ("BassGen_SlideRpnSetAtRegionStart RPN 0 with a 12 semitone range at beat 0",
+           rpnSequenceOk (rpnOf (synthEvents), 12));
+
+    const auto finger = fromRecipe (request ("motownSoul", 402), { { "slides", 1.0 } });
+    check ("BassGen_SlideRpnSetAtRegionStart a fingered style declares the 2 semitone wheel",
+           rpnSequenceOk (rpnOf (BassGenerator::generate (finger, ctx)), 2));
+
+    const auto seven = fromRecipe (request ("synth808", 401), { { "slides", 1.0 }, { "slideRange", 7 } });
+    check ("BassGen_SlideRpnSetAtRegionStart slideRange overrides the declared range",
+           rpnSequenceOk (rpnOf (BassGenerator::generate (seven, ctx)), 7));
+
+    // A twelve semitone glide reaches the full scale value the emitted range implies, and the
+    // first eighth of the ramp already covers about a quarter of the way to centre.
+    int octaveSlides = 0;
+    bool reachedFullScale = true;
+    bool eased = true;
+
+    for (std::uint32_t seed = 1; seed <= 24; ++seed)
+    {
+        const auto r = fromRecipe (request ("synth808", seed), { { "slides", 1.0 }, { "fills", 0.0 } });
+        const auto events = BassGenerator::generate (r, ctx);
+        const auto notes = notesOf (events);
+        const auto bends = bendsOf (events);
+
+        for (std::size_t i = 1; i < notes.size(); ++i)
+        {
+            const auto& prev = notes[i - 1];
+            const auto& n = notes[i];
+
+            if (n.articulation != "slideIn" || prev.pitch - n.pitch != 12)
+                continue;
+
+            std::vector<const PlayerEvent*> ramp;
+
+            for (const auto& b : bends)
+                if (b.articulation == "slideIn"
+                    && b.startBeats >= n.startBeats - ms (2.0, 120.0) - 1.0e-9
+                    && b.startBeats <= n.startBeats + ms (100.0, 120.0))
+                    ramp.push_back (&b);
+
+            if (ramp.empty())
+                continue;
+
+            ++octaveSlides;
+
+            if (ramp.front()->value != 16383)
+                reachedFullScale = false;
+
+            if (ramp.size() >= 2)
+            {
+                const double span = std::abs (8192.0 - static_cast<double> (ramp.front()->value));
+
+                if (span > 0.0
+                    && std::abs (8192.0 - static_cast<double> (ramp[1]->value)) > span * 0.8)
+                    eased = false;
+            }
+        }
+    }
+
+    check ("BassGen_SlideRpnSetAtRegionStart a 12 semitone synth glide reaches the target bend value",
+           octaveSlides > 0 && reachedFullScale);
+    check ("BassGen_SlideRpnSetAtRegionStart the slide ramp is eased, not a straight line",
+           octaveSlides > 0 && eased);
+
+    // studioBass: the patch's own slide keyswitch, or a fall back to the wheel.
+    const auto studio = fromRecipe (request ("motownSoul", 403),
+                                    { { "slides", 1.0 }, { "slideMode", "studioBass" },
+                                      { "emitKeyswitches", true } });
+    const auto studioEvents = BassGenerator::generate (studio, ctx);
+
+    bool slideKeyswitch = false;
+    bool bendRamp = false;
+
+    for (const auto& e : studioEvents)
+    {
+        if (e.kind == PlayerEvent::Kind::keyswitch && e.pitch == 17)
+            slideKeyswitch = true;
+        if (e.kind == PlayerEvent::Kind::pitchBend && e.articulation == "slideIn")
+            bendRamp = true;
+    }
+
+    check ("BassGen_StudioBassSlideMode uses the patch slide keyswitch and writes no bend",
+           slideKeyswitch && ! bendRamp);
+
+    const auto fallback = fromRecipe (request ("motownSoul", 403),
+                                      { { "slides", 1.0 }, { "slideMode", "studioBass" },
+                                        { "emitKeyswitches", false } });
+    check ("BassGen_StudioBassSlideMode falls back to pitch bend without a keyswitch patch",
+           ! rpnOf (BassGenerator::generate (fallback, ctx)).empty());
+
+    // overlap: the previous note is held into the next by 30 to 60 ms.
+    const auto overlap = fromRecipe (request ("motownSoul", 404),
+                                     { { "slides", 1.0 }, { "slideMode", "overlap" } });
+    const auto overlapEvents = BassGenerator::generate (overlap, ctx);
+    const auto overlapNotes = notesOf (overlapEvents);
+
+    int overlaps = 0;
+    bool overlapInRange = true;
+
+    for (std::size_t i = 1; i < overlapNotes.size(); ++i)
+    {
+        if (overlapNotes[i].articulation != "slideIn")
+            continue;
+
+        const double overlapMs = players::beatsToMs (overlapNotes[i - 1].endBeats()
+                                                         - overlapNotes[i].startBeats,
+                                                     120.0);
+        ++overlaps;
+
+        if (overlapMs < 30.0 - 1.0e-6 || overlapMs > 60.0 + 1.0e-6)
+            overlapInRange = false;
+    }
+
+    check ("BassGen_OverlapSlideMode holds the previous note 30 to 60 ms into the slide and writes no bend",
+           bendsOf (overlapEvents).empty() && overlaps >= 3 && overlapInRange);
+}
 
 void testGoldenHash (const CheckFn& check)
 {
@@ -968,6 +1138,7 @@ void testLockSpread (const CheckFn& check)
 void runBassGeneratorSelfTests (const CheckFn& check)
 {
     testLockSpread (check);
+    testSlideModes (check);
     testGoldenHash (check);
     testSlashChord (check);
     testKickLock (check);
