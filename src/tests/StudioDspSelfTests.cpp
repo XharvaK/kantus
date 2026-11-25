@@ -1,6 +1,7 @@
 #include "tests/StudioDspSelfTests.h"
 
 #include "dsp/MidiFxPlugins.h"
+#include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
 #include "dsp/StudioFilterPlugin.h"
@@ -650,6 +651,46 @@ void testStudioDriveTubeTanhConstants(te::Edit& edit, const CheckFn& check)
     check("StudioDsp_DriveTubeTanhHoisted", tanhCalls <= allowed);
 }
 
+// D-06: the spectrum ring is a UI readout, so it must stop being written while
+// no view is reading it.
+void testChannelEqAnalyzerGate(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, ChannelEqPlugin::xmlTypeName);
+    auto* eq = dynamic_cast<ChannelEqPlugin*>(plugin.get());
+
+    if (eq == nullptr) {
+        check("StudioDsp_ChannelEq_AnalyzerOnWritesRing", false);
+        check("StudioDsp_ChannelEq_AnalyzerOffWritesNoRing", false);
+        return;
+    }
+
+    eq->setAnalyzerActive(true);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    fillSine(buffer, 440.0f, 0.3f);
+    dspOpCounters().reset();
+    render(*plugin, buffer);
+    const auto writesWhileOn = dspOpCounters().spectrumRingWrites.load(std::memory_order_relaxed);
+
+    eq->setAnalyzerActive(false);
+    dspOpCounters().reset();
+    fillSine(buffer, 440.0f, 0.3f);
+    render(*plugin, buffer);
+    const auto writesWhileOff = dspOpCounters().spectrumRingWrites.load(std::memory_order_relaxed);
+
+    plugin->baseClassDeinitialise();
+
+    std::cout << "StudioDsp: Channel EQ spectrum ring writes with the analyzer on: "
+              << writesWhileOn << ", off: " << writesWhileOff << " (expected "
+              << kBlockSize << " and 0)\n";
+    std::cout.flush();
+
+    check("StudioDsp_ChannelEq_AnalyzerOnWritesRing",
+          writesWhileOn == static_cast<std::uint64_t>(kBlockSize));
+    check("StudioDsp_ChannelEq_AnalyzerOffWritesNoRing", writesWhileOff == 0u);
+}
+
 } // namespace
 
 //==============================================================================
@@ -679,6 +720,9 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
     // D-03: settled Studio Filter and Studio Drive op counts.
     testStudioFilterSteadyStateOps(edit, check);
     testStudioDriveTubeTanhConstants(edit, check);
+
+    // D-06: Channel EQ spectrum ring follows the analyzer flag.
+    testChannelEqAnalyzerGate(edit, check);
 
     //==============================================================================
     // Pass 3 coverage: 16 native editors, muted Test Oscillator, Kantus Synth,

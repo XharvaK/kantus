@@ -1,6 +1,7 @@
 #include "dsp/ChannelEqProcessor.h"
 
 #include "engine/Profiling.h"
+#include "tests/RtAllocationProbe.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -315,6 +316,7 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     }
 
     spectrumWritePos.store(pos, std::memory_order_release);
+    tests::countSpectrumRingWrites(static_cast<std::uint64_t>(numSamples));
 }
 
 ChannelEqPlugin::Band ChannelEqPlugin::getBand(int index) const

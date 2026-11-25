@@ -77,6 +77,20 @@ public:
     /** Lock-free readout of numBins log-spaced (20 Hz .. 20 kHz) spectrum magnitudes in dB. */
     void getSpectrumDb(float* outBins, int numBins) const;
 
+    /** The spectrum ring is written only while a view is reading it. The editor
+        sets this false when its spectrum is not visible; it defaults true so the
+        current editor and headless use keep their behaviour until the integration
+        request in BuiltInPluginViews.cpp is applied. */
+    void setAnalyzerActive(bool active) noexcept
+    {
+        analyzerActive.store(active, std::memory_order_relaxed);
+    }
+
+    bool isAnalyzerActive() const noexcept
+    {
+        return analyzerActive.load(std::memory_order_relaxed);
+    }
+
     static Band makeDefaultBand(int index) noexcept;
 
 protected:
@@ -114,6 +128,7 @@ private:
     // Lock-free post-EQ audio ring buffer for spectrum readout
     std::array<std::atomic<float>, kFftSize> spectrumRing;
     std::atomic<std::uint32_t> spectrumWritePos { 0 };
+    std::atomic<bool> analyzerActive { true };
     std::array<float, kFftSize> hannWindow {};
     juce::dsp::FFT fft { kFftOrder };
 
