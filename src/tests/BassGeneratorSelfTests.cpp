@@ -218,10 +218,11 @@ void testKickLock (const CheckFn& check)
             continue;
 
         ++kicks;
-        const double performed = k.beat + ms (2.0, bpm);
+        // BA1: a locked note sits on the kick plus the style pocket, within the 12 ms residual window.
+        const double performed = k.beat + ms (3.0, bpm);
 
         for (const auto& n : notes)
-            if (n.articulation != "ghost" && std::abs (n.startBeats - performed) < ms (8.0, bpm))
+            if (n.articulation != "ghost" && std::abs (n.startBeats - performed) < ms (12.0, bpm))
             {
                 ++matched;
                 break;

@@ -67,7 +67,8 @@ struct BassRequest
        [lowestNote, highestNote], so fills never change later bars.
 
     4. Band lock. With followed drum kicks (BandContext::followRhythm) the line
-       snaps nearby notes onto strong kicks and takes the kick's own timing,
+       snaps nearby notes onto strong kicks, keeps the kick's own played time and
+       adds a small shared residual (BA1) so bass and kick breathe together,
        adds anchors on strong kicks it would have missed, never re-triggers on
        kick doubles closer than 160 ms (rebound rule), and in funk and soul ends
        notes just before snare backbeats so the snare speaks.

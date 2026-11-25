@@ -1255,11 +1255,28 @@ void assignTiming (const Plan& p, std::vector<Note>& notes)
 {
     const auto& r = p.request;
 
+    // R20 BA1: a kick lock is not a fixed flam. The note keeps the kick's own played time and
+    // the style's pocket, then adds a residual that is partly the kick's own residual (rho 0.5)
+    // and partly its own, so bass and kick breathe together without being glued. The whole
+    // residual fades to nothing at Humanize 0, where T6 asks the bass to sit on the kick.
+    // The sqrt ramp is an UNVERIFIED tuning, like the sigmas themselves.
+    constexpr double rho = 0.5;
+    constexpr double residualLimitMs = 12.0;
+    const double humanize = clampUnit (r.humanize);
+    const double weight = std::sqrt (humanize);
+
     for (auto& n : notes)
     {
         if (n.locked)
         {
-            n.performed = n.kickBeat + players::msToBeats (2.0, p.bpm);
+            const double kickResidualMs = players::beatsToMs (n.kickBeat - n.straight, p.bpm);
+            const double ownMs = std::sqrt (1.0 - rho * rho) * sigmaBassMs (humanize)
+                                 * drawNormal (p.seed, "kickTiming", n.absBar,
+                                               barStepOf (p, n.straight), "kickTiming");
+            const double residualMs = weight
+                                      * juce::jlimit (-residualLimitMs, residualLimitMs,
+                                                      rho * kickResidualMs + ownMs);
+            n.performed = n.kickBeat + players::msToBeats (p.style->pocketMs + residualMs, p.bpm);
             continue;
         }
 
