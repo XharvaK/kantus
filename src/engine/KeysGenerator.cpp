@@ -147,6 +147,30 @@ bool isKnownStyle (const juce::String& styleId)
 }
 
 //==============================================================================
+/** UNVERIFIED tuning for the Keyboard Player pedal timing of R20 K8.
+
+    Every number below is a starting point, not a measured value. To tune, edit this
+    one table and rerun the Keys tests; the comment on each row says what it does.
+
+    - pedalLiftLeadMs: how long before the new harmony the pedal lifts.
+    - pedalPressGapMs: the gap between the lift and the start of the press delay
+      (the "10 ms" in "liftBeat + 10 ms + 60..100 ms").
+    - pedalPressDelayMinMs and pedalPressDelayMaxMs: the press happens this long
+      after the new harmony sounds, drawn per chord boundary. UNVERIFIED: tune by
+      ear with a Ballad Piano take.
+    - staccatoLengthScale: styles whose note length scale is at or under this value
+      are staccato and never get a pedal.
+*/
+struct KeysTuning
+{
+    static constexpr double pedalLiftLeadMs = 10.0;
+    static constexpr double pedalPressGapMs = 10.0;
+    static constexpr double pedalPressDelayMinMs = 60.0;
+    static constexpr double pedalPressDelayMaxMs = 100.0;
+    static constexpr double staccatoLengthScale = 0.5;
+};
+
+//==============================================================================
 // Small helpers
 
 double clamp01 (double v) noexcept { return juce::jlimit (0.0, 1.0, v); }
@@ -653,8 +677,10 @@ struct Engine
     std::uint32_t timingSeed;
     std::uint32_t tierSeed;
     std::uint32_t fillSeed;
+    std::uint32_t pedalSeed;
     int variantAPick;                            // 0 or 1: which stored pair plays as variant A
     std::vector<std::vector<int>> voicings;      // one per chord span, computed in chord order
+    std::map<int, std::vector<double>> anticipations;  // chord index -> hits before its change voice it
     std::vector<PlayerEvent> events;
 
     Engine (const KeysRequest& r, const BandContext& c)
@@ -668,6 +694,7 @@ struct Engine
           timingSeed (players::stream (r.seed, players::tag ("timing"))),
           tierSeed (players::stream (r.seed, players::tag ("tier"))),
           fillSeed (players::stream (r.seed, players::tag ("fill"))),
+          pedalSeed (players::stream (r.seed, players::tag ("pedal"))),
           variantAPick (players::unit (players::stream (r.seed, players::tag ("pattern")), players::tag ("variantA")) < 0.5 ? 0 : 1)
     {
     }
@@ -786,8 +813,10 @@ struct Engine
     int voiceCount (double ix) const;
     int tierFor (double cx, int group) const;
     CellPair tierCell (int tier, bool slotA) const;
+    void noteAnticipation (int chordIndex, double beat);
     void emitNotes (std::vector<Hit> hits, double beat, double length, const char* articulation, int step,
-                    std::uint32_t absBar, double ix, int extraVel, bool left, bool tieSustain);
+                    std::uint32_t absBar, double ix, int extraVel, bool left, bool tieSustain,
+                    int voicedChordIndex = -1);
     void rightHit (char ch, double beat, double writtenLen, int step, std::uint32_t absBar, double ix, bool sectionBump);
     void leftHit (char ch, double beat, double writtenLen, int step, std::uint32_t absBar, double ix, bool rootlessShell);
     void fillRun (double bs, std::uint32_t absBar, double ix, int fillStartStep, int grid);
@@ -864,14 +893,24 @@ Engine::CellPair Engine::tierCell (int tier, bool slotA) const
     return firstPair ? CellPair { t.rhA, t.lhA } : CellPair { t.rhB, t.lhB };
 }
 
+/** Records a hit that already voices a chord before its change (a push, an approach or a
+    fill push), at the beat it really sounds, so the pedal can lift before it (R20 K8). */
+void Engine::noteAnticipation (int chordIndex, double beat)
+{
+    if (chordIndex >= 0 && beat >= 0.0)
+        anticipations[chordIndex].push_back (beat);
+}
+
 void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const char* articulation, int step,
-                        std::uint32_t absBar, double ix, int extraVel, bool left, bool tieSustain)
+                        std::uint32_t absBar, double ix, int extraVel, bool left, bool tieSustain,
+                        int voicedChordIndex)
 {
     std::sort (hits.begin(), hits.end(), [] (const Hit& a, const Hit& b) { return a.pitch < b.pitch; });
 
     const int n = static_cast<int> (hits.size());
     const double humanize = request.humanize;
     const double regionLen = context.regionLengthBeats;
+    double clusterOnset = -1.0;
 
     for (int i = 0; i < n; ++i)
     {
@@ -928,6 +967,9 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
                 continue;
         }
 
+        if (clusterOnset < 0.0 || outBeat < clusterOnset)
+            clusterOnset = outBeat;
+
         const int velocity = left ? leftVelocity (ix, step, absBar, hit.voiceIndex)
                                   : rightVelocity (ix, step, absBar, hit.adjust, extraVel, hit.voiceIndex);
 
@@ -942,6 +984,9 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
         event.articulation = articulation;
         events.push_back (event);
     }
+
+    if (voicedChordIndex >= 0 && clusterOnset >= 0.0)
+        noteAnticipation (voicedChordIndex, clusterOnset);
 }
 
 void Engine::rightHit (char ch, double beat, double writtenLen, int step, std::uint32_t absBar, double ix,
@@ -1004,8 +1049,9 @@ void Engine::rightHit (char ch, double beat, double writtenLen, int step, std::u
     const double length = stab ? juce::jmin (writtenLen, 0.6 * 0.25) : writtenLen * style.lengthScale;
     const int extraVel = (stab ? 4 : 0) + (sectionBump ? 8 : 0);
     const bool tieSustain = request.style == "synthPad" && ch == 'C';
+    const int voicedChordIndex = (pushed || approach) && nextIdx != idx ? nextIdx : idx;
 
-    emitNotes (hits, beat, length, articulation, step, absBar, ix, extraVel, false, tieSustain);
+    emitNotes (hits, beat, length, articulation, step, absBar, ix, extraVel, false, tieSustain, voicedChordIndex);
 }
 
 } // namespace
@@ -1226,7 +1272,7 @@ void Engine::fillPushes (double bs, std::uint32_t absBar, double ix, int fillSta
         for (int i = 0; i < n; ++i)
             hits.push_back ({ source[static_cast<std::size_t> (i)], i, i == n - 1 ? 7 : (i == 0 ? -1 : -3) });
 
-        emitNotes (hits, beat, 0.15, "fill", s, absBar, ix, 4, false, false);
+        emitNotes (hits, beat, 0.15, "fill", s, absBar, ix, 4, false, false, nextIdx);
     }
 }
 
@@ -1243,7 +1289,7 @@ void Engine::fillApproach (double bs, std::uint32_t absBar, double ix, int fillS
     for (int i = 0; i < n; ++i)
         hits.push_back ({ current[static_cast<std::size_t> (i)], i, i == n - 1 ? 7 : (i == 0 ? -1 : -3) });
 
-    emitNotes (hits, fillBeat, 0.45, "fill", fillStartStep, absBar, ix, 0, false, false);
+    emitNotes (hits, fillBeat, 0.45, "fill", fillStartStep, absBar, ix, 0, false, false, idx);
 
     const int lastOff = ((stepsPerBar - 2) / 4) * 4 + 2;
 
@@ -1256,7 +1302,8 @@ void Engine::fillApproach (double bs, std::uint32_t absBar, double ix, int fillS
         for (int i = 0; i < m; ++i)
             approach.push_back ({ next[static_cast<std::size_t> (i)] + 1, i, i == m - 1 ? 7 : (i == 0 ? -1 : -3) });
 
-        emitNotes (approach, bs + lastOff * 0.25, 0.45, "approach", lastOff, absBar, ix, 0, false, false);
+        emitNotes (approach, bs + lastOff * 0.25, 0.45, "approach", lastOff, absBar, ix, 0, false, false,
+                   idx < last ? idx + 1 : -1);
     }
 }
 
@@ -1387,16 +1434,20 @@ void Engine::addPedal()
     if (! on)
         return;
 
+    // Staccato styles get no pedal (R20 K8): the gap between their chords is the point.
+    if (style.lengthScale <= KeysTuning::staccatoLengthScale)
+        return;
+
     const double regionLen = context.regionLengthBeats;
-    const double lift = players::msToBeats (10.0, bpm);
-    const double press = players::msToBeats (80.0, bpm);
+    const double liftLead = players::msToBeats (KeysTuning::pedalLiftLeadMs, bpm);
+    const double pressGap = players::msToBeats (KeysTuning::pedalPressGapMs, bpm);
 
     auto cc = [&] (double beat, int value)
     {
         if (beat < 0.0 || beat >= regionLen - 1.0e-9)
             return;
 
-        if (value == 127 && beat > regionLen - lift)
+        if (value == 127 && beat > regionLen - liftLead)
             return;
 
         PlayerEvent e;
@@ -1411,24 +1462,108 @@ void Engine::addPedal()
         events.push_back (e);
     };
 
-    cc (0.0, 0);
+    // The pedal follows the new harmony: the chord change, and every hit that already
+    // voices that chord before it (a push, an approach or a fill push). Each pump lifts
+    // 10 ms before the harmony sounds and presses 60 to 100 ms after it (R20 K8), so no
+    // pedal down interval ever covers two chords.
+    struct Pump
+    {
+        double at;
+        double delayUnit;
+    };
 
-    double firstRight = -1.0;
+    std::vector<Pump> pumps;
+
+    auto delayUnitFor = [&] (double beat)
+    {
+        const auto bar = static_cast<std::uint32_t> (context.regionStartBar
+                                                     + static_cast<int> (std::floor (beat / beatsPerBar)));
+        return players::unit (pedalSeed, bar, static_cast<std::uint32_t> (players::stepIndex (beat)));
+    };
+
+    double firstNote = -1.0;
 
     for (const auto& e : events)
-        if (e.isNote() && e.articulation != "left" && (firstRight < 0.0 || e.startBeats < firstRight))
-            firstRight = e.startBeats;
+        if (e.isNote() && (firstNote < 0.0 || e.startBeats < firstNote))
+            firstNote = e.startBeats;
 
-    if (firstRight >= 0.0)
-        cc (firstRight + press, 127);
-
-    for (double change : context.chordChangeBeats())
+    for (std::size_t i = 0; i < context.chords.size(); ++i)
     {
-        cc (change - lift, 0);
-        cc (change + press, 127);
+        const double change = context.chords[i].startBeat;
+
+        if (change >= regionLen - 1.0e-9)
+            break;
+
+        const auto found = anticipations.find (static_cast<int> (i));
+        bool pumped = false;
+
+        if (found != anticipations.end())
+        {
+            // Hits that already voice this chord before its change replace the change:
+            // the pedal presses after the last of them and stays down through the change.
+            for (double onset : found->second)
+            {
+                if (onset >= change - 1.0e-9)
+                    continue;
+
+                pumps.push_back ({ onset, delayUnitFor (onset) });
+                pumped = true;
+            }
+        }
+
+        if (! pumped)
+        {
+            // The chord's own first hit can sound a few milliseconds before the written
+            // change (melody lead and pocket), so the lift follows it too.
+            double at = change;
+
+            if (found != anticipations.end())
+                for (double onset : found->second)
+                    at = juce::jmin (at, onset);
+
+            pumps.push_back ({ at, delayUnitFor (at) });
+        }
     }
 
-    cc (regionLen - lift, 0);
+    std::stable_sort (pumps.begin(), pumps.end(), [] (const Pump& a, const Pump& b) { return a.at < b.at; });
+
+    // The first chord: when its first note comes later than the chord start, the pedal
+    // waits for that note instead of pressing under silence.
+    if (! pumps.empty() && pumps.front().at <= 1.0e-9 && firstNote > 1.0e-9)
+        pumps.front().at = firstNote;
+
+    std::vector<std::pair<double, int>> points;
+    points.push_back ({ 0.0, 0 });
+
+    for (const auto& pump : pumps)
+    {
+        const double liftBeat = pump.at - liftLead;
+        const double delayMs = KeysTuning::pedalPressDelayMinMs
+                             + (KeysTuning::pedalPressDelayMaxMs - KeysTuning::pedalPressDelayMinMs) * pump.delayUnit;
+        points.push_back ({ liftBeat, 0 });
+        points.push_back ({ liftBeat + liftLead + pressGap + players::msToBeats (delayMs, bpm), 127 });
+    }
+
+    points.push_back ({ regionLen - liftLead, 0 });
+
+    std::stable_sort (points.begin(), points.end(), [] (const std::pair<double, int>& a, const std::pair<double, int>& b)
+    {
+        return a.first < b.first;
+    });
+
+    int lastValue = -1;
+    double lastBeat = -1.0e9;
+
+    for (const auto& point : points)
+    {
+        // Thin repeated values: two pumps in the same breath only need one press.
+        if (point.second == lastValue && point.first - lastBeat < players::msToBeats (1.0, bpm))
+            continue;
+
+        lastValue = point.second;
+        lastBeat = point.first;
+        cc (point.first, point.second);
+    }
 }
 
 } // namespace

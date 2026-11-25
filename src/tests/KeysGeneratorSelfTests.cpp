@@ -823,6 +823,28 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
             return pcs;
         };
 
+        const auto describeNotesIn = [&] (const std::vector<PlayerEvent>& events, double from, double to)
+        {
+            juce::String text;
+            int count = 0;
+
+            for (const auto& e : events)
+            {
+                if (! e.isNote() || e.startBeats < from - 1.0e-9 || e.startBeats >= to - 1.0e-9)
+                    continue;
+
+                if (e.articulation == "fill" || e.articulation == "approach")
+                    continue;
+
+                if (++count > 14)
+                    break;
+
+                text << e.pitch << "/" << e.articulation << "@" << juce::String (e.startBeats, 3) << " ";
+            }
+
+            return text;
+        };
+
         std::vector<std::vector<ChordSpan>> grids;
         grids.push_back ({ makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
                            makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
@@ -856,6 +878,9 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                             request.complexity = cx;
                             request.fills = fills;
                             request.sustainPedal = 1;   // the pedal is off by default in most styles
+                            // Plain voicings: colour tones a recipe asks for (ninths, thirteenths)
+                            // are not part of the chord symbol, and this test is about two chords.
+                            request.extensions = 0.0;
 
                             const auto events = KeysGenerator::generate (request, context);
                             std::vector<PlayerEvent> pedal;
@@ -907,7 +932,8 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
                                 if (! fits && failure.isEmpty())
                                     failure = juce::String (style) + " seed " + juce::String (static_cast<int> (seed))
-                                              + " beats " + juce::String (span.first, 3) + " to " + juce::String (span.second, 3);
+                                              + " beats " + juce::String (span.first, 3) + " to " + juce::String (span.second, 3)
+                                              + " [" + describeNotesIn (events, span.first, span.second) + "]";
                             }
                         }
         }

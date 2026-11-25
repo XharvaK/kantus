@@ -53,8 +53,9 @@ struct KeysRequest
       is voiced as the next chord, the way pianists anticipate.
     - Touch: the top voice speaks a little louder and a few milliseconds earlier
       than the inner voices (melody lead), chords roll by Strum, left hand softer.
-    - Pedal: syncopated (legato) pedalling, lifted at each chord change and
-      pressed again about 80 ms after it, so harmonies never smear.
+    - Pedal: legato pedalling, lifted 10 ms before the new harmony sounds (the chord
+      change, or the first push that already voices it) and pressed again 60 to
+      100 ms after it, so harmonies never smear. Staccato styles get no pedal.
     - Room: with a Bass Player in the band, rootless styles drop the left hand
       and the root, and no style doubles the bass busily.
 */
