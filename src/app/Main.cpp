@@ -37,6 +37,7 @@
 #include "tests/PerfUiSelfTests.h"
 #include "tests/AirwindowsCatalogSelfTests.h"
 #include "tests/ContentHealthSelfTests.h"
+#include "tests/ContentLayoutSelfTests.h"
 #include "tests/HostingSelfTests.h"
 #include "tests/FreezeSelfTests.h"
 #include "tests/BandInterplaySelfTests.h"
@@ -785,6 +786,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     if (args.contains("--self-test-instruments")) {
         kantus::tests::runInstrumentSoundSelfTests(session, check);
+        kantus::tests::runContentLayoutSelfTests(session, check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
                           + juce::String(failed) + " failed.");
@@ -1178,6 +1180,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     kantus::tests::runPerfUiSelfTests(session, check);
     kantus::tests::runAirwindowsCatalogSelfTests(session, check);
     kantus::tests::runContentHealthSelfTests(check);
+    kantus::tests::runContentLayoutSelfTests(session, check);
     kantus::tests::runHostingSelfTests(session, check);
     kantus::tests::runFreezeSelfTests(session, check);
     kantus::tests::runBandInterplaySelfTests(check);

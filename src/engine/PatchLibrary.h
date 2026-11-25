@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <map>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -63,6 +64,22 @@ struct PatchInfo {
     juce::String fallbackKind, fallbackSynthPreset;
     std::vector<PatchFx> midiFx, audioFx;
     std::vector<PatchSend> sends;
+};
+
+/**
+    One row of the content alias table: the canonical layout path a .kpatch asks for,
+    the old fetcher layout paths that existing installs still have, and whether the
+    current fetcher writes the canonical path.
+
+    The table lives in resources/content-aliases.json. Every .kpatch preferred SFZ
+    relPath must have a row, so a new library cannot be added without saying where it
+    comes from.
+*/
+struct ContentAlias {
+    juce::String canonical;
+    juce::StringArray legacy;
+    bool fetched = false;
+    juce::String note;
 };
 
 /**
@@ -133,12 +150,40 @@ public:
     static bool parsePatch (const juce::String& jsonText, const juce::File& source, PatchInfo& out,
                             juce::String* error);
 
+    //==============================================================================
+    // Content layout and legacy aliases
+
+    /** Recursive content root: Documents/Kantus/Content, or the test override. */
+    static juce::File contentRoot();
+
+    /** Test hook. An empty or non-existent folder clears the override. */
+    static void setContentRootForTests (const juce::File& root);
+
+    /** The alias table from resources/content-aliases.json, cached after the first read. */
+    static const std::vector<ContentAlias>& contentAliases();
+
+    /** The row whose canonical path is relPath, or nullptr. */
+    static const ContentAlias* findContentAlias (const juce::String& relPath);
+
+    /** Resolves a .kpatch relPath under the content root: canonical first, then each legacy
+        path in order. Fills note with the path that matched, or with the paths tried. */
+    static juce::File resolveContentFile (const juce::String& relPath, juce::String* note = nullptr);
+
+    /** The preferred engine file of a patch, resolved through the alias table. Fills note
+        with "missing file <canonical>" when nothing was found. */
+    static juce::File resolvePreferredInstrument (const PatchInfo& patch, juce::String* note = nullptr);
+
+    /** The last instrument resolution note recorded for a patch id by loadPatchInto
+        ("loaded <path>" or "missing file <path>"), or empty before the first load. */
+    juce::String instrumentNoteFor (const juce::String& patchId) const;
+
 private:
     void ensureLoaded() const;
 
     mutable juce::CriticalSection cacheLock;
     mutable std::vector<PatchInfo> patches;
     mutable bool hasLoaded = false;
+    mutable std::map<juce::String, juce::String> instrumentNotes;
 };
 
 } // namespace kantus

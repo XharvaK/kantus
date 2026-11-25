@@ -531,7 +531,7 @@ int findAuxBusForRole (te::Edit& edit, const juce::String& busRole)
 }
 
 /** Documents/Kantus/Content, matching SessionPlayerPatch::contentRoot(). */
-juce::File contentRoot()
+juce::File documentContentRoot()
 {
     const auto documents = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                .getChildFile ("Kantus")
@@ -548,27 +548,71 @@ juce::File contentRoot()
 
 /** Loads the optional SFZ engine of a patch, if the sample pack is installed. The starter
     preset stays audible until the bank is decoded on its worker thread. */
-void tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patch)
+juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patch,
+                                       juce::String* note = nullptr)
 {
     if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
-        return;
+        return {};
 
     auto* starter = dynamic_cast<StarterInstrumentPlugin*> (&plugin);
 
     if (starter == nullptr)
-        return;
+        return {};
 
-    const auto file = juce::File::isAbsolutePath (patch.preferredRelPath)
-                          ? juce::File (patch.preferredRelPath)
-                          : contentRoot().getChildFile (patch.preferredRelPath);
+    const auto file = PatchLibrary::resolveContentFile (patch.preferredRelPath, note);
 
     if (! file.existsAsFile())
-        return;
+        return {};
 
     starter->loadSfzFileAsync (file);
+    return file;
 }
 
 } // namespace
+
+//==============================================================================
+// Content layout and legacy aliases
+
+juce::File PatchLibrary::contentRoot()
+{
+    return documentContentRoot();
+}
+
+void PatchLibrary::setContentRootForTests (const juce::File&)
+{
+}
+
+const std::vector<ContentAlias>& PatchLibrary::contentAliases()
+{
+    static const std::vector<ContentAlias> empty;
+    return empty;
+}
+
+const ContentAlias* PatchLibrary::findContentAlias (const juce::String&)
+{
+    return nullptr;
+}
+
+juce::File PatchLibrary::resolveContentFile (const juce::String&, juce::String* note)
+{
+    if (note != nullptr)
+        *note = "missing file";
+
+    return {};
+}
+
+juce::File PatchLibrary::resolvePreferredInstrument (const PatchInfo&, juce::String* note)
+{
+    if (note != nullptr)
+        *note = "missing file";
+
+    return {};
+}
+
+juce::String PatchLibrary::instrumentNoteFor (const juce::String&) const
+{
+    return {};
+}
 
 //==============================================================================
 // Root discovery

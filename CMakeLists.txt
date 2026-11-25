@@ -243,6 +243,8 @@ target_sources(Kantus
         src/tests/AirwindowsCatalogSelfTests.cpp
         src/tests/ContentHealthSelfTests.h
         src/tests/ContentHealthSelfTests.cpp
+        src/tests/ContentLayoutSelfTests.h
+        src/tests/ContentLayoutSelfTests.cpp
         src/tests/HostingSelfTests.h
         src/tests/HostingSelfTests.cpp
         src/tests/FreezeSelfTests.h
@@ -649,7 +651,7 @@ else()
 endif()
 
 if(KANTUS_TRACY)
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tracy/public/Tracy.hpp")
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tracy/public/tracy/Tracy.hpp")
         message(FATAL_ERROR
             "KANTUS_TRACY is ON but third_party/tracy is missing. "
             "Run scripts/fetch-deps.ps1 -Tracy to fetch the pinned release.")
