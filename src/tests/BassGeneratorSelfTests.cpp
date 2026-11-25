@@ -857,10 +857,116 @@ void testAudit32GlideDirection (const CheckFn& check)
            octavePairs > 0 && crossBarSlides > 0 && crossBarDescendingSlides > 0 && descendingStartsAbove);
 }
 
+// R20 BA1 (T6): a kick-locked note shares part of the kick's own timing and adds a humanized
+// residual of its own, so bass and kick breathe together instead of sitting on a fixed flam.
+// The spread grows with Humanize and is zero at 0.
+void testLockSpread (const CheckFn& check)
+{
+    constexpr double bpm = 100.0;
+    constexpr int bars = 8;
+
+    auto measure = [] (double humanize, double tempo, int barCount, double& sdMs, double& maxMs, int& pairs)
+    {
+        BandContext ctx = makeContext (barCount * 4.0, tempo);
+        ctx.pocket.humanize = humanize;
+        ctx.chords = { makeChord (0.0, barCount * 4.0, 0, -1, { 0, 4, 7 }) };
+
+        for (int bar = 0; bar < barCount; ++bar)
+        {
+            const double grids[] = { 0.0, 1.5, 2.0, 2.75 };
+            int k = 0;
+
+            for (const double g : grids)
+            {
+                RhythmOnset onset;
+                onset.gridBeat = bar * 4.0 + g;
+                onset.offsetMs = (k % 2 == 0 ? 6.0 : -4.0);
+                onset.beat = onset.gridBeat + players::msToBeats (onset.offsetMs, tempo);
+                onset.kick = 1.0f;
+                ctx.followRhythm.push_back (onset);
+                ++k;
+            }
+        }
+
+        ctx.normalise();
+
+        BassRequest r = request ("rockFinger", 301);
+        r.bars = barCount;
+        r.humanize = humanize;
+        r.followStrength = 1.0;
+        r.fills = 0.0;
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+        double sum = 0.0;
+        double sumSq = 0.0;
+        maxMs = 0.0;
+        pairs = 0;
+
+        for (const auto& n : notes)
+        {
+            if (n.articulation == "ghost")
+                continue;
+
+            const RhythmOnset* nearest = nullptr;
+            double best = 1.0e9;
+
+            for (const auto& kick : ctx.followRhythm)
+            {
+                const double d = std::abs (players::beatsToMs (n.startBeats - kick.beat, tempo));
+
+                if (d < best)
+                {
+                    best = d;
+                    nearest = &kick;
+                }
+            }
+
+            if (nearest == nullptr || best > 30.0)
+                continue;
+
+            const double diff = players::beatsToMs (n.startBeats - nearest->beat, tempo);
+            sum += diff;
+            sumSq += diff * diff;
+            maxMs = std::max (maxMs, std::abs (diff));
+            ++pairs;
+        }
+
+        if (pairs > 1)
+        {
+            const double mean = sum / static_cast<double> (pairs);
+            sdMs = std::sqrt (std::max (0.0, sumSq / static_cast<double> (pairs) - mean * mean));
+        }
+        else
+        {
+            sdMs = 0.0;
+        }
+    };
+
+    double sdHalf = 0.0;
+    double maxHalf = 0.0;
+    double sdZero = 0.0;
+    double maxZero = 0.0;
+    int half = 0;
+    int zero = 0;
+    measure (0.5, bpm, bars, sdHalf, maxHalf, half);
+    measure (0.0, bpm, bars, sdZero, maxZero, zero);
+
+    check ("BassGen_LockSpread at humanize 0.5 the bass minus kick SD is 1 to 6 ms ("
+               + juce::String (sdHalf, 2) + " ms over " + juce::String (half) + " notes)",
+           half >= 24 && sdHalf >= 1.0 && sdHalf <= 6.0);
+    check ("BassGen_LockSpread at humanize 0 the bass sits on the kick, SD under 0.5 ms ("
+               + juce::String (sdZero, 2) + " ms over " + juce::String (zero) + " notes)",
+           zero >= 24 && sdZero < 0.5);
+    check ("BassGen_LockSpread the lock residual stays under 12 ms ("
+               + juce::String (maxHalf, 2) + " and " + juce::String (maxZero, 2) + " ms)",
+           maxHalf <= 12.0 + 1.0e-6 && maxZero <= 12.0 + 1.0e-6);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
 {
+    testLockSpread (check);
     testGoldenHash (check);
     testSlashChord (check);
     testKickLock (check);
