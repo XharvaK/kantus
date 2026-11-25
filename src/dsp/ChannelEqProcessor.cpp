@@ -301,22 +301,27 @@ void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         }
     }
 
-    // Feed post-EQ mono sum into lock-free ring buffer for UI FFT readout.
-    const float* ch0 = buffer.getReadPointer(0, startSample);
-    const float* ch1 = numChannels > 1 ? buffer.getReadPointer(1, startSample) : nullptr;
+    // Feed post-EQ mono sum into lock-free ring buffer for UI FFT readout. The
+    // ring is a pure UI readout, so it is written only while a view is reading
+    // it (the Channel EQ editor clears analyzerActive when the spectrum is off
+    // screen through the integration request in BuiltInPluginViews.cpp).
+    if (analyzerActive.load(std::memory_order_relaxed)) {
+        const float* ch0 = buffer.getReadPointer(0, startSample);
+        const float* ch1 = numChannels > 1 ? buffer.getReadPointer(1, startSample) : nullptr;
 
-    std::uint32_t pos = spectrumWritePos.load(std::memory_order_relaxed);
-    constexpr std::uint32_t kMask = static_cast<std::uint32_t>(kFftSize - 1);
+        std::uint32_t pos = spectrumWritePos.load(std::memory_order_relaxed);
+        constexpr std::uint32_t kMask = static_cast<std::uint32_t>(kFftSize - 1);
 
-    for (int i = 0; i < numSamples; ++i) {
-        const float mono = ch1 != nullptr ? 0.5f * (ch0[i] + ch1[i]) : ch0[i];
-        spectrumRing[static_cast<size_t>(pos & kMask)].store(std::isfinite(mono) ? mono : 0.0f,
-                                                             std::memory_order_relaxed);
-        ++pos;
+        for (int i = 0; i < numSamples; ++i) {
+            const float mono = ch1 != nullptr ? 0.5f * (ch0[i] + ch1[i]) : ch0[i];
+            spectrumRing[static_cast<size_t>(pos & kMask)].store(std::isfinite(mono) ? mono : 0.0f,
+                                                                 std::memory_order_relaxed);
+            ++pos;
+        }
+
+        spectrumWritePos.store(pos, std::memory_order_release);
+        tests::countSpectrumRingWrites(static_cast<std::uint64_t>(numSamples));
     }
-
-    spectrumWritePos.store(pos, std::memory_order_release);
-    tests::countSpectrumRingWrites(static_cast<std::uint64_t>(numSamples));
 }
 
 ChannelEqPlugin::Band ChannelEqPlugin::getBand(int index) const
