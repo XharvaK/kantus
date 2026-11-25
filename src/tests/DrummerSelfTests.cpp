@@ -620,6 +620,116 @@ void runDrummerSelfTests (const CheckFn& check)
                sameCounts && offbeatsLate && onbeatsStill && backbeatStill);
     }
 
+    // A-08 (R20 B10, DR5 rules part): a rules fill in a swung style swings with the
+    // band, and its strokes carry sticking one hand can play. The off eighth ratio is
+    // the mean position of fill onsets in the swung second half of a beat.
+    {
+        auto request = baseRequest();
+        request.style = "jazz";
+        request.bars = 4;
+        request.swing = 0.6;
+        request.fills = 1.0;
+        request.fillComplexity = 0.5;
+        request.feel = 0.0;
+        request.humanize = 0.0;
+
+        const auto notes = DrummerGenerator::generate (request);
+
+        std::vector<std::pair<double, char>> handOnsets;
+        double offSum = 0.0;
+        int offCount = 0;
+        bool handsPresent = true;
+
+        for (const auto& note : notes)
+        {
+            if (! note.articulation.startsWith ("fill"))
+                continue;
+
+            const double frac = note.startBeats - std::floor (note.startBeats + 1e-9);
+
+            if (frac >= 0.45 && frac < 0.72)
+            {
+                offSum += frac;
+                ++offCount;
+            }
+
+            if (note.pitch == 36)
+                continue;                       // a kick is the foot and needs no hand
+
+            const bool right = note.articulation.endsWith (".R");
+            const bool left = note.articulation.endsWith (".L");
+            handsPresent = handsPresent && (right || left);
+
+            if (right || left)
+                handOnsets.emplace_back (note.startBeats, right ? 'R' : 'L');
+        }
+
+        std::sort (handOnsets.begin(), handOnsets.end());
+
+        const double offRatio = offCount > 0 ? offSum / static_cast<double> (offCount) : 0.5;
+        const double msPerBeat = 60000.0 / request.bpm;
+
+        bool gapOk = true;
+        bool alternates = true;
+        double lastBeat[2] { -1.0e9, -1.0e9 };
+
+        for (std::size_t i = 0; i < handOnsets.size(); ++i)
+        {
+            const int hand = handOnsets[i].second == 'R' ? 0 : 1;
+            const double gapMs = (handOnsets[i].first - lastBeat[hand]) * msPerBeat;
+
+            gapOk = gapOk && gapMs >= DrummerGenerator::fillHandFloorMs - 1.0e-6;
+            lastBeat[hand] = handOnsets[i].first;
+
+            // Alternation is checked inside one fill run; the next fill may start on R again.
+            if (i > 0 && handOnsets[i].first - handOnsets[i - 1].first < 0.75
+                && handOnsets[i].second == handOnsets[i - 1].second)
+                alternates = false;
+        }
+
+        check ("Drummer_SwungRulesFillsSwing (" + juce::String (offRatio, 3) + ")",
+               offCount >= 3 && offRatio >= 0.55);
+        check ("Drummer_SwungRulesFillsStick (" + juce::String (static_cast<int> (handOnsets.size())) + ")",
+               handsPresent && alternates && gapOk && handOnsets.size() >= 8);
+    }
+
+    // A-08: shuffle and jazz fills sit on the triplet grid, so in straight positions every
+    // fill onset is a whole 1/12 of a beat from the bar line. A sixteenth grid (1/8 beat)
+    // would leave every other onset half a triplet step off.
+    {
+        auto request = baseRequest();
+        request.style = "jazz";
+        request.bars = 4;
+        request.swing = 0.0;
+        request.fills = 1.0;
+        request.fillComplexity = 0.6;
+        request.humanize = 0.0;
+
+        const auto notes = DrummerGenerator::generate (request);
+
+        int fillCount = 0;
+        bool onGrid = true;
+        bool offEighthGrid = false;
+
+        for (const auto& note : notes)
+        {
+            if (! note.articulation.startsWith ("fill"))
+                continue;
+
+            ++fillCount;
+
+            const double twelfths = note.startBeats * 12.0;
+            onGrid = onGrid && std::abs (twelfths - std::round (twelfths)) < 0.15;
+
+            const double frac = note.startBeats - std::floor (note.startBeats + 1e-9);
+            const bool onEighth = std::abs (frac) < 0.03 || std::abs (frac - 0.5) < 0.03;
+            offEighthGrid = offEighthGrid || ! onEighth;
+        }
+
+        check ("Drummer_JazzFillsUseTripletGrid (" + juce::String (fillCount) + ")",
+               fillCount >= 8 && onGrid && offEighthGrid);
+    }
+
     // Unmapped roles are dropped with a warning, and controller data survives.
     {
         DrumMap sparse ("Sparse Kit");

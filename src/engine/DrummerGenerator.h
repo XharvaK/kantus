@@ -134,6 +134,15 @@ public:
     /** The canonical text described above, exposed for tracing and tests. */
     static juce::String notesToCanonicalText (const std::vector<DrumNote>& notes);
 
+    /**
+        The shortest time one hand may strike two loud fill notes.
+
+        UNVERIFIED: a first estimate for an accented single stroke, not measured on the
+        pad or against corpus fills. Tune it by ear; the value is used by the sticking
+        pass, so a fill thins itself when the tempo is faster than one hand can play.
+    */
+    static constexpr double fillHandFloorMs = 80.0;
+
     /** Accent to ghost velocity gap in MIDI velocity units for a style and Dynamics. */
     static double accentGapForStyle (const juce::String& style, double dynamics);
 
