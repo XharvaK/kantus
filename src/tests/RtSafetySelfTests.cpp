@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
 #include <thread>
 #include <vector>
 
@@ -295,6 +296,8 @@ void testCallbacksEmitNoLogsOrStrings(AudioSession& session, const CheckFn& chec
 // D-07 (P25 KitPad part): KitPadSourcePlugin builds its whole block of pad
 // notes from an immutable snapshot. The probe proves the render path adds no
 // heap allocation; if it fires, the fix is a capacity reservation.
+// Result: the first run measured zero allocations over 48 blocks, so no
+// capacity reservation was needed and the probe stays as the regression test.
 void testKitPadSourceProcessAllocatesNothing(AudioSession& session, const CheckFn& check)
 {
     auto& edit = session.getEdit();
@@ -382,6 +385,11 @@ void testKitPadSourceProcessAllocatesNothing(AudioSession& session, const CheckF
 
     check("Rt_KitPadSource_ProcessAllocatesNothing",
           built && emittedEvents > 0 && allocations == 0);
+
+    std::cout << "Rt: KitPad source emitted " << emittedEvents
+              << " events over 48 blocks with " << allocations
+              << " heap allocations (limit 0)\n";
+    std::cout.flush();
 
     if (plugin != nullptr)
         plugin->deleteFromParent();
