@@ -32,6 +32,7 @@
 #include "tests/QuickSamplerSelfTests.h"
 #include "tests/CommandServiceSelfTests.h"
 #include "tests/PerfDspSelfTests.h"
+#include "tests/RenderHashSelfTests.h"
 #include "tests/PerfUiSelfTests.h"
 #include "tests/AirwindowsCatalogSelfTests.h"
 #include "tests/ContentHealthSelfTests.h"
@@ -797,6 +798,14 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         return (failed == 0) ? 0 : 1;
     }
 
+    if (args.contains("--self-test-renderhash")) {
+        kantus::tests::runRenderHashSelfTests(session, check);
+        writeConsoleLine("---------------------------------------------------------------");
+        writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
+                          + juce::String(failed) + " failed.");
+        return (failed == 0) ? 0 : 1;
+    }
+
     if (args.contains("--self-test-players")) {
         kantus::tests::runGrooveLibrarySelfTests(check);
         kantus::tests::runDrummerSelfTests(check);
@@ -1162,7 +1171,8 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     // 38. Code audit: Latch, Write and record pass identity
     kantus::tests::runAuditBatchFSelfTests(session, check);
 
-    // 39. Phase 0 scaffolding suites: filled in by the phase streams
+    // 39. Phase 0 render-hash null tests, then the scaffolding suites
+    kantus::tests::runRenderHashSelfTests(session, check);
     kantus::tests::runPerfDspSelfTests(session, check);
     kantus::tests::runPerfUiSelfTests(session, check);
     kantus::tests::runAirwindowsCatalogSelfTests(session, check);
@@ -1208,6 +1218,7 @@ public:
                || args.contains("--self-test-instruments")
                || args.contains("--self-test-dmd")
                || args.contains("--self-test-players")
+               || args.contains("--self-test-renderhash")
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--evaluate")
@@ -1274,7 +1285,8 @@ public:
         if (args.contains("--self-test") || args.contains("--self-test-phase5")
             || args.contains("--self-test-phase6") || args.contains("--self-test-instruments")
             || args.contains("--self-test-dmd")
-            || args.contains("--self-test-players")) {
+            || args.contains("--self-test-players")
+            || args.contains("--self-test-renderhash")) {
             const int code = runHeadlessSelfTest(args);
             setApplicationReturnValue(code);
             quit();

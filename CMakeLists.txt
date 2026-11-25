@@ -227,6 +227,9 @@ target_sources(Kantus
         src/ui/SmartControlsPanel.cpp
         src/ui/KeyCommandsWindow.h
         src/ui/KeyCommandsWindow.cpp
+        src/tests/RenderHashSelfTests.h
+        src/tests/RenderHashSelfTests.cpp
+        src/tests/RenderHashGolden.inc
         src/tests/PerfDspSelfTests.h
         src/tests/PerfDspSelfTests.cpp
         src/tests/PerfUiSelfTests.h
