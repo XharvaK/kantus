@@ -6,6 +6,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -59,6 +60,9 @@ public:
     int getLoadedSf2Preset() const;
     juce::String getLoadedSf2PresetName() const;
     bool isSfzLoadInProgress() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
+    /** True while the loader thread decodes a bank or its publish is still queued.
+        This is the value the track state exposes as bankLoading. */
+    bool isBankLoading() const noexcept { return sfzLoadInProgress.load(std::memory_order_acquire); }
     juce::String getPendingBankDisplayName() const;
     float getSfzLoadProgress() const noexcept { return sfzLoadProgress.load(std::memory_order_acquire); }
     /** True when the last decode actually ran off the message thread. */
@@ -69,6 +73,12 @@ public:
     void clearSfz();
     bool isSfzLoaded() const noexcept;
     juce::File getLoadedSfzFile() const;
+
+    /** Test hooks: decoded bank sharing, process cache size and real decode count. */
+    int getLoadedBankUseCountForTest() const;
+    static std::size_t getBankCacheSizeForTest();
+    static void clearBankCacheForTest();
+    static std::uint64_t getBankDecodeCountForTest();
 
     struct SfzLoadStatus {
         bool success = false;

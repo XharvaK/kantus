@@ -1,5 +1,6 @@
 ﻿#include "dsp/StarterInstrumentPlugin.h"
 
+#include "engine/BankCache.h"
 #include "engine/Profiling.h"
 #include "dsp/SoundFontLoader.h"
 #include "tests/RtAllocationProbe.h"
@@ -65,6 +66,9 @@ constexpr double kTwoPi = 6.28318530717958647692;
 constexpr float kPiFloat = 3.14159265358979323846f;
 constexpr int kMaxEventsPerBlock = 256;
 constexpr int kMaxSfzSampleFrames = 48000 * 24;
+
+/** Counts every real bank decode, so the cache tests can prove a reload was skipped. */
+std::atomic<std::uint64_t> bankDecodeCount { 0 };
 
 enum DrumType : int {
     kDrumKick = 0,
@@ -1102,6 +1106,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                                             std::atomic<float>* progress,
                                             const std::function<bool()>& shouldCancel)
 {
+    bankDecodeCount.fetch_add(1u, std::memory_order_relaxed);
     outBank.reset();
 
     if (shouldCancel && shouldCancel()) {
@@ -1440,6 +1445,7 @@ bool StarterInstrumentPlugin::decodeSf2Bank(const juce::File& sf2File,
                                             std::atomic<float>* progress,
                                             const std::function<bool()>& shouldCancel)
 {
+    bankDecodeCount.fetch_add(1u, std::memory_order_relaxed);
     outBank.reset();
 
     if (shouldCancel && shouldCancel()) {
@@ -1770,6 +1776,27 @@ StarterInstrumentPlugin::SfzLoadStatus StarterInstrumentPlugin::getLastSfzLoadSt
 juce::String StarterInstrumentPlugin::getSfzPath() const
 {
     return sfzPathValue.get();
+}
+
+int StarterInstrumentPlugin::getLoadedBankUseCountForTest() const
+{
+    std::lock_guard<std::mutex> lock(sfzManageMutex);
+    return ownedCurrentBank != nullptr ? static_cast<int>(ownedCurrentBank.use_count()) : 0;
+}
+
+std::size_t StarterInstrumentPlugin::getBankCacheSizeForTest()
+{
+    return DecodedBankCache<SfzBank>::getInstance().size();
+}
+
+void StarterInstrumentPlugin::clearBankCacheForTest()
+{
+    DecodedBankCache<SfzBank>::getInstance().clear();
+}
+
+std::uint64_t StarterInstrumentPlugin::getBankDecodeCountForTest()
+{
+    return bankDecodeCount.load(std::memory_order_relaxed);
 }
 
 bool StarterInstrumentPlugin::isSfzMissing() const

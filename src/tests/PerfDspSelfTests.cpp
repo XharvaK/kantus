@@ -8,12 +8,14 @@
 #include "tests/RtAllocationProbe.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 
 namespace kantus::tests {
 
@@ -83,6 +85,45 @@ void fillSine(juce::AudioBuffer<float>& buffer, float frequency, float amplitude
         for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
             buffer.setSample(channel, i, value);
     }
+}
+
+/** A tiny SFZ and tone for the decoded bank cache test, under a temp root. */
+juce::File writeBankCacheTestSfz(const juce::File& folder)
+{
+    folder.createDirectory();
+
+    const auto wav = folder.getChildFile("cacheTone.wav");
+    wav.deleteFile();
+    auto output = wav.createOutputStream();
+
+    if (output == nullptr || !output->openedOk())
+        return {};
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(output));
+    juce::WavAudioFormat wavFormat;
+    const auto options = juce::AudioFormatWriterOptions()
+                             .withSampleRate(44100.0)
+                             .withNumChannels(1)
+                             .withBitsPerSample(16);
+    auto writer = wavFormat.createWriterFor(stream, options);
+
+    if (writer == nullptr)
+        return {};
+
+    juce::AudioBuffer<float> tone(1, 11025);
+
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample(0, i, static_cast<float>(0.4 * std::sin(
+            juce::MathConstants<double>::twoPi * 440.0 * static_cast<double>(i) / 44100.0)));
+
+    if (!writer->writeFromAudioSampleBuffer(tone, 0, tone.getNumSamples()))
+        return {};
+
+    writer.reset();
+
+    const auto sfz = folder.getChildFile("cacheTone.sfz");
+    sfz.replaceWithText("<region> sample=cacheTone.wav pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127\n");
+    return sfz;
 }
 
 //==============================================================================
@@ -488,6 +529,63 @@ void testDynamicsQuietBlockSkipsLog10(te::Edit& edit, const CheckFn& check)
     check("PerfDsp_Dynamics_QuietBlockSkipsLog10", logCalls == 0u);
 }
 
+// D-08: one process-wide decoded bank cache; two instances on one file share
+// the bank, and a restore of an unchanged path decodes nothing.
+void testDecodedBankCacheSharing(te::Edit& edit, const CheckFn& check)
+{
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getChildFile("KantusBankCache_"
+                                          + juce::String(juce::Time::currentTimeMillis()));
+    const auto sfz = writeBankCacheTestSfz(folder);
+    const bool wrote = sfz != juce::File();
+
+    StarterInstrumentPlugin::clearBankCacheForTest();
+    const auto decodesBefore = StarterInstrumentPlugin::getBankDecodeCountForTest();
+
+    auto pluginA = wrote ? createPlugin(edit, StarterInstrumentPlugin::xmlTypeName)
+                         : te::Plugin::Ptr {};
+    auto* a = dynamic_cast<StarterInstrumentPlugin*>(pluginA.get());
+    const bool loadedA = a != nullptr && a->loadSfzFile(sfz);
+    const int useCountA = a != nullptr ? a->getLoadedBankUseCountForTest() : 0;
+
+    auto pluginB = wrote ? createPlugin(edit, StarterInstrumentPlugin::xmlTypeName)
+                         : te::Plugin::Ptr {};
+    auto* b = dynamic_cast<StarterInstrumentPlugin*>(pluginB.get());
+    const bool loadedB = b != nullptr && b->loadSfzFile(sfz);
+    const int useCountAfterB = a != nullptr ? a->getLoadedBankUseCountForTest() : 0;
+    const auto decodesAfterLoads = StarterInstrumentPlugin::getBankDecodeCountForTest();
+    const auto cacheSize = StarterInstrumentPlugin::getBankCacheSizeForTest();
+
+    bool restoreSkippedDecode = false;
+    bool restoreKeptBank = false;
+
+    if (a != nullptr && loadedA) {
+        const auto savedState = a->state.createCopy();
+        const auto decodesBeforeRestore = StarterInstrumentPlugin::getBankDecodeCountForTest();
+        a->restorePluginStateFromValueTree(savedState);
+        restoreSkippedDecode = StarterInstrumentPlugin::getBankDecodeCountForTest() == decodesBeforeRestore;
+        restoreKeptBank = a->isSfzLoaded();
+    }
+
+    std::cout << "PerfDsp: bank cache decodes for two instances: "
+              << (decodesAfterLoads - decodesBefore) << " (target 1), use count after second load: "
+              << useCountAfterB << " (target 2), cache entries: " << cacheSize
+              << ", unchanged restore decoded again: " << (restoreSkippedDecode ? "no" : "yes") << "\n";
+    std::cout.flush();
+
+    check("PerfDsp_BankCache_TwoInstancesShareOneBank",
+          wrote && loadedA && loadedB && useCountA >= 1 && useCountAfterB >= 2
+              && decodesAfterLoads - decodesBefore == 1 && cacheSize == 1);
+    check("PerfDsp_BankCache_UnchangedRestoreSkipsDecode",
+          loadedA && restoreSkippedDecode && restoreKeptBank);
+
+    if (pluginA != nullptr)
+        pluginA->deleteFromParent();
+    if (pluginB != nullptr)
+        pluginB->deleteFromParent();
+    folder.deleteRecursively();
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -510,6 +608,9 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
     // D-05: P08 tolerance against the legacy per-sample dB path.
     testDynamicsToleranceAgainstLegacyPath(edit, check);
     testDynamicsQuietBlockSkipsLog10(edit, check);
+
+    // D-08: process-wide decoded bank cache.
+    testDecodedBankCacheSharing(edit, check);
 }
 
 } // namespace kantus::tests
