@@ -250,6 +250,140 @@ void testSlideModes (const CheckFn& check)
            bendsOf (overlapEvents).empty() && overlaps >= 3 && overlapInRange);
 }
 
+// R20 BA5: the lock mode is an option on every style, and funk leaves the backbeat empty.
+void testLockModes (const CheckFn& check)
+{
+    constexpr double bpm = 100.0;
+
+    auto fromRecipe = [] (const BassRequest& base, std::initializer_list<std::pair<const char*, juce::var>> props)
+    {
+        auto v = BassGenerator::requestToVar (base);
+
+        if (auto* o = v.getDynamicObject())
+            for (const auto& p : props)
+                o->setProperty (juce::Identifier (p.first), p.second);
+
+        return BassGenerator::requestFromVar (v);
+    };
+
+    auto firstNoteOf = [] (const std::vector<PlayerEvent>& notes)
+    {
+        const PlayerEvent* first = nullptr;
+
+        for (const auto& n : notes)
+            if (first == nullptr || n.startBeats < first->startBeats)
+                first = &n;
+
+        return first;
+    };
+
+    // kickOnly: kicks lock and no style keeps snare space. Motown's long opening note rings
+    // across the backbeat snare where the automatic mode cuts it.
+    {
+        BandContext ctx = makeContext (8.0, bpm);
+
+        RhythmOnset kick;
+        kick.gridBeat = 0.0;
+        kick.beat = 0.0;
+        kick.kick = 1.0f;
+        ctx.followRhythm.push_back (kick);
+
+        RhythmOnset snare;
+        snare.gridBeat = 1.0;
+        snare.beat = 1.0;
+        snare.snare = 1.0f;
+        ctx.followRhythm.push_back (snare);
+        ctx.normalise();
+
+        const auto r = fromRecipe (request ("motownSoul", 501),
+                                   { { "followStrength", 0.8 }, { "lockMode", "kickOnly" } });
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+        const auto* first = firstNoteOf (notes);
+
+        check ("BassGen_KickOnlyLock keeps the opening note through the backbeat snare ("
+                   + juce::String (first != nullptr ? players::beatsToMs (first->endBeats() - 1.0, bpm) : -1000.0, 1)
+                   + " ms past beat 2)",
+               first != nullptr && first->endBeats() > 1.05);
+        check ("BassGen_KickOnlyLock the opening note sits on the kick ("
+                   + juce::String (first != nullptr ? players::beatsToMs (first->startBeats, bpm) : -1000.0, 1) + " ms)",
+               first != nullptr && std::abs (players::beatsToMs (first->startBeats, bpm)) < 20.0);
+    }
+
+    // snareSpace: snare space for a style that does not ask for it. A ballad keeps a long
+    // opening note, which the forced snare space cuts before beat 2.
+    {
+        BandContext ctx = makeContext (8.0, bpm);
+
+        RhythmOnset kick;
+        kick.gridBeat = 0.0;
+        kick.beat = 0.0;
+        kick.kick = 1.0f;
+        ctx.followRhythm.push_back (kick);
+
+        RhythmOnset snare;
+        snare.gridBeat = 1.0;
+        snare.beat = 1.0;
+        snare.snare = 1.0f;
+        ctx.followRhythm.push_back (snare);
+        ctx.normalise();
+
+        const auto r = fromRecipe (request ("balladSustain", 502),
+                                   { { "followStrength", 0.8 }, { "lockMode", "snareSpace" } });
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+        const auto* first = firstNoteOf (notes);
+
+        check ("BassGen_SnareSpaceOption cuts a ballad note before the backbeat snare ("
+                   + juce::String (first != nullptr ? players::beatsToMs (1.0 - first->endBeats(), bpm) : -1000.0, 1)
+                   + " ms before beat 2)",
+               first != nullptr && first->endBeats() < 1.0);
+    }
+
+    // Funk: a backbeat snare the cell leaves empty never gets a bass onset, while the cell's
+    // own backbeat hit (step 12 of the tier 0 cell) stays.
+    {
+        BandContext ctx = makeContext (8.0, bpm);
+        ctx.chords = { makeChord (0.0, 8.0, 2, -1, { 0, 3, 7 }) };
+
+        for (int bar = 0; bar < 2; ++bar)
+            for (int beat = 0; beat < 4; ++beat)
+            {
+                RhythmOnset k;
+                k.gridBeat = bar * 4.0 + beat;
+                k.beat = k.gridBeat;
+                k.kick = 1.0f;
+                ctx.followRhythm.push_back (k);
+
+                if (beat % 2 == 1)
+                {
+                    RhythmOnset s;
+                    s.gridBeat = k.gridBeat;
+                    s.beat = k.gridBeat;
+                    s.snare = 1.0f;
+                    ctx.followRhythm.push_back (s);
+                }
+            }
+
+        ctx.normalise();
+
+        const auto r = fromRecipe (request ("funkSlap", 503),
+                                   { { "complexity", 0.1 }, { "followStrength", 1.0 }, { "fills", 0.0 } });
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+        bool onsetOnEmptyBackbeat = false;
+
+        for (const auto& n : notes)
+        {
+            const double toBackbeat = players::beatsToMs (n.startBeats - 1.0, bpm);
+
+            if (toBackbeat > -12.0 && toBackbeat < 12.0)
+                onsetOnEmptyBackbeat = true;
+        }
+
+        check ("BassGen_FunkBackbeatSpace no bass onset on a backbeat snare the cell leaves empty",
+               ! onsetOnEmptyBackbeat && ! notes.empty());
+    }
+}
+
 void testGoldenHash (const CheckFn& check)
 {
     BandContext ctx = makeContext (16.0);
@@ -1139,6 +1273,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
 {
     testLockSpread (check);
     testSlideModes (check);
+    testLockModes (check);
     testGoldenHash (check);
     testSlashChord (check);
     testKickLock (check);
