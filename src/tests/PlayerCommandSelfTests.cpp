@@ -3,7 +3,9 @@
 #include "engine/AudioSession.h"
 #include "engine/BandContextBuilder.h"
 #include "engine/CommandService.h"
+#include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/DrummerGenerator.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
@@ -902,6 +904,64 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                         && std::abs(keysHumanize - 0.35) < 1e-9
                         && std::abs(kept - 0.8) < 1e-9;
         check("Players_NewRegionHumanizeDefaultsTo035", ok);
+    }
+
+    // A-04 (R20 DR1, T1): every style is served by the corpus or by its own rules profile,
+    // with no silent fall back to the rock profile.
+    {
+        const auto styles = vget(PlayerController::describeStyles("drummer"), "styles");
+        bool styleCountOk = countOf(styles) == 16;
+        bool coverageOk = styleCountOk;
+
+        if (auto* list = styles.getArray())
+            for (const auto& entry : *list) {
+                const auto id = vget(entry, "id").toString();
+                coverageOk = coverageOk
+                             && (countOf(vget(entry, "grooveFamilies")) > 0
+                                 || DrummerGenerator::hasDedicatedProfile(id));
+            }
+
+        const bool newRows = arrayHas(DrumGrooveEngine::familiesForStyle("gospel"), "gospel")
+                             && arrayHas(DrumGrooveEngine::familiesForStyle("blues"), "neworleans")
+                             && arrayHas(DrumGrooveEngine::familiesForStyle("latin"), "afrocuban")
+                             && arrayHas(DrumGrooveEngine::familiesForStyle("afrobeat"), "highlife")
+                             && arrayHas(DrumGrooveEngine::familiesForStyle("electronic"), "dance");
+
+        const bool profiles = DrummerGenerator::hasDedicatedProfile("gospel")
+                              && DrummerGenerator::hasDedicatedProfile("blues")
+                              && DrummerGenerator::hasDedicatedProfile("soul")
+                              && DrummerGenerator::hasDedicatedProfile("hiphop")
+                              && DrummerGenerator::hasDedicatedProfile("latin")
+                              && DrummerGenerator::hasDedicatedProfile("reggae")
+                              && DrummerGenerator::hasDedicatedProfile("country")
+                              && ! DrummerGenerator::hasDedicatedProfile("polka");
+
+        check("Players_StyleCoverageHasNoSilentRockFallback", styleCountOk && coverageOk && newRows && profiles);
+    }
+
+    // A-04: a style with no profile falls back to rock, and inspect says so in the warnings.
+    {
+        const auto trackId = createMidiTrack(service, "Players Style Fallback");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 491 }, { "bars", 2 },
+                                                         { "style", "rock" }, { "seed", 31 },
+                                                         { "params", objectOf({ { "engine", "rules" } }) } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+
+        bool warned = false;
+        if (clip != nullptr) {
+            auto node = clip->state.getChildWithName(PlayerController::playerNode());
+            node.setProperty("style", "polka", nullptr);
+            service.execute("player.regenerate", objectOf({ { "clipId", clipId } }));
+
+            const auto warnings = vget(vget(inspectOf(service, clipId), "inspect"), "styleFallbackWarnings");
+            if (auto* list = warnings.getArray())
+                for (const auto& entry : *list)
+                    warned = warned || entry.toString().contains("falls back");
+        }
+
+        check("Players_InspectWarnsAboutStyleFallback", warned);
     }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls

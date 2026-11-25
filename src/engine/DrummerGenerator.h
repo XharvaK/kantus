@@ -138,6 +138,9 @@ public:
     /** Serialises the recipe to a DynamicObject based var. */
     static juce::var presetToVar (const DrummerRequest& request);
 
+    /** True when the style has its own rules profile. Unknown styles fall back to rock. */
+    static bool hasDedicatedProfile (const juce::String& style);
+
     /** Reads a recipe back, filling missing or malformed fields from the defaults. */
     static DrummerRequest presetFromVar (const juce::var& preset);
 };

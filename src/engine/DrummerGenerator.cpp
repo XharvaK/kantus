@@ -1476,6 +1476,13 @@ double DrummerGenerator::accentGapForStyle (const juce::String& style, double dy
     return profile.accentGap * (0.8 + 0.2 * clamp01 (dynamics));
 }
 
+bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
+{
+    const auto id = style.trim().toLowerCase();
+    return id == "rock" || id == "pop" || id == "funk" || id == "jazz" || id == "ballad"
+           || id == "punk" || id == "electronic";
+}
+
 juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
 {
     const auto request = normalised (rawRequest);
