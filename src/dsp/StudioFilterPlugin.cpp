@@ -121,6 +121,8 @@ void StudioFilterPlugin::reset()
     smoothedResonance = (resonanceParam != nullptr ? resonanceParam->getCurrentValue() : 18.0f) * 0.01f;
     smoothedDrive = (driveParam != nullptr ? driveParam->getCurrentValue() : 0.0f) * 0.01f;
     smoothedMix = (mixParam != nullptr ? mixParam->getCurrentValue() : 100.0f) * 0.01f;
+    tanCacheValid = false;
+    tanhDriveCacheValid = false;
 }
 
 float StudioFilterPlugin::processStage(SvfStage& stage, float input, float g, float k, int mode) noexcept
@@ -184,20 +186,31 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         smoothedDrive += alpha * (targetDrive - smoothedDrive);
         smoothedMix += alpha * (targetMix - smoothedMix);
 
-        tests::countTanCall();
-        const float g = std::tan(kPi * std::clamp(smoothedCutoffHz, kMinCutoffHz, sr * 0.45f) / sr);
+        const float cutoffForTan = std::clamp(smoothedCutoffHz, kMinCutoffHz, sr * 0.45f);
+        if (! tanCacheValid || cutoffForTan != cachedTanCutoffHz) {
+            cachedTanCutoffHz = cutoffForTan;
+            cachedTan = std::tan(kPi * cutoffForTan / sr);
+            tanCacheValid = true;
+            tests::countTanCall();
+        }
+        const float g = cachedTan;
         // k = 1/Q; map 0..100% resonance smoothly from Q=0.6 (butterworth-ish) to Q=14.
         const float q = 0.6f + smoothedResonance * smoothedResonance * 13.4f;
         const float k = 1.0f / q;
         const float driveGain = 1.0f + smoothedDrive * 3.5f;
+        if (smoothedDrive > 1.0e-4f
+            && (! tanhDriveCacheValid || driveGain != cachedTanhDriveGain)) {
+            cachedTanhDriveGain = driveGain;
+            cachedTanhDriveGainValue = std::tanh(driveGain);
+            tanhDriveCacheValid = true;
+            tests::countTanhCall();
+        }
 
         const float in0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
         float wet0 = in0;
         if (smoothedDrive > 1.0e-4f && in0 != 0.0f) {
             tests::countTanhCall();
-            const float shaped0 = std::tanh(wet0 * driveGain);
-            tests::countTanhCall();
-            wet0 = shaped0 / std::tanh(driveGain);
+            wet0 = std::tanh(wet0 * driveGain) / cachedTanhDriveGainValue;
         }
         wet0 = processStage(stages[0][0], wet0, g, k, mode);
         if (is24Db)
@@ -210,9 +223,7 @@ void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             float wet1 = in1;
             if (smoothedDrive > 1.0e-4f && in1 != 0.0f) {
                 tests::countTanhCall();
-                const float shaped1 = std::tanh(wet1 * driveGain);
-                tests::countTanhCall();
-                wet1 = shaped1 / std::tanh(driveGain);
+                wet1 = std::tanh(wet1 * driveGain) / cachedTanhDriveGainValue;
             }
             wet1 = processStage(stages[1][0], wet1, g, k, mode);
             if (is24Db)

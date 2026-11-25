@@ -93,6 +93,16 @@ private:
     float smoothedDrive = 0.0f;
     float smoothedMix = 1.0f;
 
+    // The cutoff tan and the drive stage's tanh denominator depend only on values
+    // that are constant between parameter changes. They are recomputed only when
+    // their input changes bit for bit, which keeps a static setting free of both.
+    float cachedTanCutoffHz = 0.0f;
+    float cachedTan = 0.0f;
+    bool tanCacheValid = false;
+    float cachedTanhDriveGain = 0.0f;
+    float cachedTanhDriveGainValue = 0.0f;
+    bool tanhDriveCacheValid = false;
+
     std::array<std::array<SvfStage, 2>, 2> stages {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioFilterPlugin)

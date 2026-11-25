@@ -17,6 +17,25 @@ const juce::Identifier kMixId { "mix" };
 
 constexpr float kTwoPi = 6.28318530717958647692f;
 
+/** Tube-mode constants that depend only on the block's drive amount. */
+struct TubeConstants {
+    bool active = false;
+    float gain = 1.0f;
+    float bias = 0.0f;
+    float biasTanh = 0.0f;
+    float norm = 0.0f;
+};
+
+float transferTubeSample(const TubeConstants& tube, float x) noexcept
+{
+    if (x == 0.0f)
+        return x;
+
+    tests::countTanhCall();
+    const float shaped = std::tanh(x * tube.gain + tube.bias) - tube.biasTanh;
+    return tube.norm > 1.0e-4f ? std::clamp(shaped / tube.norm, -1.2f, 1.2f) : x;
+}
+
 juce::String formatHz(float hz)
 {
     if (hz >= 1000.0f)
@@ -188,6 +207,22 @@ void StudioDrivePlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float lpAlpha = 1.0f - std::exp(-kTwoPi * toneHz / static_cast<float>(audioSampleRate));
     const float crushHoldSamples = (mode == kModeBitcrush) ? (1.0f + driveNorm * 14.0f) : 1.0f;
 
+    // In tube mode tanh(bias) and tanh(gain) are block constants. Hoisting them
+    // keeps the per-sample work to the one shaped tanh per channel.
+    TubeConstants tube;
+    tube.active = (mode == kModeTube) && driveNorm > 1.0e-5f;
+    if (tube.active) {
+        tube.gain = 1.0f + driveNorm * 7.5f;
+        tube.bias = 0.14f * driveNorm;
+        tests::countTanhCall();
+        tube.biasTanh = std::tanh(tube.bias);
+        tests::countTanhCall();
+        tube.norm = std::tanh(tube.gain);
+    }
+    auto shape = [&tube, mode, driveNorm](float x) noexcept {
+        return tube.active ? transferTubeSample(tube, x) : transferSample(mode, driveNorm, x);
+    };
+
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
     float peakAct = 0.0f;
@@ -205,14 +240,14 @@ void StudioDrivePlugin::applyToBuffer(const te::PluginRenderContext& fc)
             holdCounter += 1.0f;
             if (holdCounter >= crushHoldSamples) {
                 holdCounter -= crushHoldSamples;
-                holdSample[0] = transferSample(mode, driveNorm, w0);
-                holdSample[1] = transferSample(mode, driveNorm, w1);
+                holdSample[0] = shape(w0);
+                holdSample[1] = shape(w1);
             }
             w0 = (w0 == 0.0f) ? 0.0f : holdSample[0];
             w1 = (w1 == 0.0f) ? 0.0f : holdSample[1];
         } else {
-            w0 = transferSample(mode, driveNorm, w0);
-            w1 = transferSample(mode, driveNorm, w1);
+            w0 = shape(w0);
+            w1 = shape(w1);
         }
 
         // Remove any tiny DC offset on exact zero silence or asymmetric tube bias.
