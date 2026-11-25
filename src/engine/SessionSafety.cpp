@@ -1,5 +1,6 @@
 #include "engine/SessionSafety.h"
 
+#include "engine/Profiling.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
@@ -358,6 +359,7 @@ bool SessionSafety::autosaveDue(juce::int64 nowMs) const
 
 bool SessionSafety::runAutosave(juce::int64 nowMs)
 {
+    KANTUS_ZONE("SessionSafety runAutosave");
     if (edit == nullptr || controller == nullptr)
         return false;
 

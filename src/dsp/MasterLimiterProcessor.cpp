@@ -1,5 +1,6 @@
 #include "dsp/MasterLimiterProcessor.h"
 
+#include "engine/Profiling.h"
 #include <algorithm>
 #include <cmath>
 
@@ -86,6 +87,7 @@ void MasterLimiterPlugin::reset()
 
 void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("Master Limiter applyToBuffer");
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 

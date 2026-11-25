@@ -1,5 +1,6 @@
 #include "ui/views/ChannelStripComponent.h"
 
+#include "engine/Profiling.h"
 #include "ui/KantusKnob.h"
 #include "ui/TextFit.h"
 
@@ -1383,6 +1384,7 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
 
 void ChannelStripComponent::paint(juce::Graphics& g)
 {
+    KANTUS_ZONE("Channel strip paint");
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const auto card = getLocalBounds().toFloat();

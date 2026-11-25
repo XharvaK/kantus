@@ -1,5 +1,6 @@
 #include "engine/PlayerController.h"
 
+#include "engine/Profiling.h"
 #include "engine/BandContextBuilder.h"
 #include "engine/BassGenerator.h"
 #include "engine/ComposeEngine.h"
@@ -449,6 +450,7 @@ struct WriteStats {
 WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce::var& recipe,
                        const std::vector<PlayerEvent>& events, juce::UndoManager* um)
 {
+    KANTUS_ZONE("Player writeEvents");
     WriteStats stats;
     auto& sequence = clip.getSequence();
     sequence.removeAllNotes(um);

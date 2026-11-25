@@ -1,5 +1,6 @@
 #include "dsp/KitPadSourcePlugin.h"
 
+#include "engine/Profiling.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -347,6 +348,7 @@ void KitPadSourcePlugin::reclaimRetiredSnapshotsLocked()
 
 void KitPadSourcePlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("KitPad applyToBuffer");
     if (fc.bufferForMidiMessages == nullptr)
         return;
 

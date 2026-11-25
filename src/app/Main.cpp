@@ -2,6 +2,7 @@
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/SoundFontLoader.h"
+#include "engine/Profiling.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "app/CommandLineMain.h"
 #include "app/McpServerMain.h"
@@ -1237,6 +1238,8 @@ public:
 
     void initialise(const juce::String&) override
     {
+        KANTUS_ZONE("Startup initialise");
+
         // Keep a stack trace when a plugin or the engine crashes on shutdown.
         juce::SystemStats::setApplicationCrashHandler([](void*) {
             const auto trace = juce::SystemStats::getStackBacktrace();
@@ -1542,6 +1545,7 @@ public:
                                  kantus::paletteFor(appearance).theme.surface_chrome),
                              DocumentWindow::allButtons)
         {
+            KANTUS_ZONE("Startup main window");
             setUsingNativeTitleBar(true);
             setContentOwned(new kantus::MainComponent(session, choice), true);
             setResizable(true, true);

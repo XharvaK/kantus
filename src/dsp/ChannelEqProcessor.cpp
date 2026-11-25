@@ -1,5 +1,6 @@
 #include "dsp/ChannelEqProcessor.h"
 
+#include "engine/Profiling.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -223,6 +224,7 @@ void ChannelEqPlugin::reset()
 
 void ChannelEqPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("Channel EQ applyToBuffer");
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 

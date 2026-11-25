@@ -1,5 +1,6 @@
 #include "ui/MainComponent.h"
 
+#include "engine/Profiling.h"
 #include "ui/RecentProjects.h"
 #include "ui/UiSettingsFile.h"
 #include "ui/UndoHistoryWindow.h"
@@ -1574,6 +1575,7 @@ void MainComponent::scanVst3Plugins()
 
 void MainComponent::refreshAfterCommand()
 {
+    KANTUS_ZONE("Main refreshAfterCommand");
     if (arrangeView != nullptr)
         arrangeView->refreshFromEdit();
     if (mixerView != nullptr)

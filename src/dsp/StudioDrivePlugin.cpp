@@ -1,5 +1,6 @@
 #include "dsp/StudioDrivePlugin.h"
 
+#include "engine/Profiling.h"
 #include <algorithm>
 #include <cmath>
 
@@ -155,6 +156,7 @@ float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x) noex
 
 void StudioDrivePlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("Studio Drive applyToBuffer");
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 

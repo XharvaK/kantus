@@ -47,6 +47,11 @@ else()
 endif()
 option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" ${KANTUS_ARA_DEFAULT})
 
+# Tracy zones stay off by default. Turn the option ON to profile the block-level zones
+# declared in src/engine/Profiling.h; fetch the pinned Tracy release first with
+# scripts/fetch-deps.ps1 -Tracy.
+option(KANTUS_TRACY "Tracy zones" OFF)
+
 add_subdirectory(third_party/JUCE)
 
 if(KANTUS_ENABLE_ARA)
@@ -641,6 +646,19 @@ if(KANTUS_ENABLE_ARA)
     target_include_directories(Kantus PRIVATE "${KANTUS_ARA_SDK_DIR}")
 else()
     target_compile_definitions(Kantus PRIVATE KANTUS_ENABLE_ARA=0)
+endif()
+
+if(KANTUS_TRACY)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/tracy/public/Tracy.hpp")
+        message(FATAL_ERROR
+            "KANTUS_TRACY is ON but third_party/tracy is missing. "
+            "Run scripts/fetch-deps.ps1 -Tracy to fetch the pinned release.")
+    endif()
+    add_subdirectory(third_party/tracy)
+    target_compile_definitions(Kantus PRIVATE KANTUS_TRACY=1 TRACY_ENABLE=1)
+    target_link_libraries(Kantus PRIVATE TracyClient)
+else()
+    target_compile_definitions(Kantus PRIVATE KANTUS_TRACY=0)
 endif()
 
 target_link_libraries(Kantus

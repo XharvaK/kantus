@@ -1,5 +1,6 @@
 #include "dsp/StudioFilterPlugin.h"
 
+#include "engine/Profiling.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -148,6 +149,7 @@ float StudioFilterPlugin::processStage(SvfStage& stage, float input, float g, fl
 
 void StudioFilterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("Studio Filter applyToBuffer");
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 

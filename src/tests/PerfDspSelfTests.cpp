@@ -7,7 +7,9 @@ namespace kantus::tests {
 
 namespace {
 
-#if ! KANTUS_TRACY
+#if defined(KANTUS_TRACY) && KANTUS_TRACY
+static_assert(kantus::profiling::enabled, "KANTUS_TRACY must enable the profiling zones");
+#else
 static_assert(! kantus::profiling::enabled,
               "KANTUS_ZONE must compile out in the default build");
 #endif

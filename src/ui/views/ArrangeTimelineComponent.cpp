@@ -1,4 +1,5 @@
 #include "ui/views/ArrangeTimelineComponent.h"
+#include "engine/Profiling.h"
 #include "ui/views/ChannelStripComponent.h"
 
 #include "dsp/TrimProcessor.h"
@@ -4334,6 +4335,7 @@ void ArrangeTimelineComponent::resized()
 //==============================================================================
 void ArrangeTimelineComponent::paint(juce::Graphics& g)
 {
+    KANTUS_ZONE("Arrange paint");
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 

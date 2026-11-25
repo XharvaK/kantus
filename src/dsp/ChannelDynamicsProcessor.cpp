@@ -1,5 +1,6 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 
+#include "engine/Profiling.h"
 #include <algorithm>
 #include <cmath>
 
@@ -100,6 +101,7 @@ void ChannelDynamicsPlugin::reset()
 
 void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("Channel Dynamics applyToBuffer");
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0 || fc.destBuffer->getNumChannels() <= 0)
         return;
 

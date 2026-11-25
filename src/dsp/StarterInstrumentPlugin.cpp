@@ -1,5 +1,6 @@
 #include "dsp/StarterInstrumentPlugin.h"
 
+#include "engine/Profiling.h"
 #include "dsp/SoundFontLoader.h"
 
 #include <algorithm>
@@ -3276,6 +3277,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 //==============================================================================
 void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 {
+    KANTUS_ZONE("Kantus Synth applyToBuffer");
     juce::ScopedNoDenormals noDenormals;
 
     if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)

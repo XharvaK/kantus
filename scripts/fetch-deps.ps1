@@ -1,5 +1,7 @@
 param(
-    [switch]$Force
+    [switch]$Force,
+    # Tracy is only needed when the build is configured with -DKANTUS_TRACY=ON.
+    [switch]$Tracy
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,6 +50,15 @@ $Deps = @(
         Submodules = $true
     }
 )
+
+# Tracy is a profiling-only dependency: pinned release v0.15.0, fetched only with -Tracy.
+if ($Tracy) {
+    $Deps += @{
+        Name = "tracy"
+        Url = "https://github.com/wolfpld/tracy.git"
+        Commit = "f2a4f2529e7e71844c9e434b877770a21ecf7587"
+    }
+}
 
 function Invoke-Git {
     param([string]$Dir, [string[]]$GitArgs)
