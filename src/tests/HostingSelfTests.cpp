@@ -1238,6 +1238,45 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
               + undoLabel + ")",
           undoLabel == "Add Instrument Outputs");
 
+    // Mute one side at a time: the main render must carry bus 1 only and the return
+    // render bus 2 only. The session template's music tracks are muted so each render
+    // holds only the rack bus under test.
+    auto setTemplateMuted = [&edit] (bool mute) {
+        for (auto* t : te::getAudioTracks(edit))
+            if (t != nullptr && (t->getName().startsWith("Audio 1")
+                                 || t->getName().startsWith("Inst 1")))
+                t->setMute(mute);
+    };
+
+    auto* firstReturnTrack = findReturnTrack(edit, pluginId);
+    check("G02 the add creates the return track", firstReturnTrack != nullptr);
+
+    if (firstReturnTrack != nullptr) {
+        setTemplateMuted(true);
+
+        track->setMute(false);
+        firstReturnTrack->setMute(true);
+        pumpMessages();
+        const auto mainRender = renderEdit(edit, 0.4, directory, "G02_MainOnly.wav");
+        const double mainPeak = peakOf(mainRender);
+        check("G02 bus 1 stays on the instrument track (peak " + peakText(mainPeak)
+                  + ", want 0.05 to 0.35)",
+              mainPeak > 0.05 && mainPeak < 0.35);
+
+        track->setMute(true);
+        firstReturnTrack->setMute(false);
+        pumpMessages();
+        const auto returnOnlyRender = renderEdit(edit, 0.4, directory, "G02_ReturnOnly.wav");
+        const double returnOnlyPeak = peakOf(returnOnlyRender);
+        check("G02 bus 2 audio appears only on the return track (peak "
+                  + peakText(returnOnlyPeak) + ", want 0.35 to 0.95)",
+              returnOnlyPeak > 0.35 && returnOnlyPeak < 0.95);
+
+        track->setMute(false);
+        firstReturnTrack->setMute(false);
+        setTemplateMuted(false);
+    }
+
     edit.getUndoManager().undo();
     pumpMessages();
 
