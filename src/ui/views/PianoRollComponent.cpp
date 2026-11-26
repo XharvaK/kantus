@@ -1,5 +1,6 @@
 #include "ui/views/PianoRollComponent.h"
 
+#include "tests/PerfUiSelfTests.h"
 #include "engine/ProjectController.h"
 #include "ui/NoteNames.h"
 
@@ -1524,6 +1525,10 @@ void PianoRollComponent::resized()
 //==============================================================================
 void PianoRollComponent::paint(juce::Graphics& g)
 {
+    auto& perf = perf_ui::pianoRollCounters();
+    if (perf.enabled)
+        ++perf.paintCalls;
+
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
 
@@ -3053,11 +3058,33 @@ void PianoRollComponent::timerCallback()
     if (edit == nullptr)
         return;
 
+    auto& perf = perf_ui::pianoRollCounters();
+    if (perf.enabled)
+        ++perf.timerTicks;
+
     const double posSec = edit->getTransport().getPosition().inSeconds();
     if (std::abs(posSec - lastPaintedPlayheadSec) > 1.0e-4) {
         lastPaintedPlayheadSec = posSec;
-        repaint();
+        requestPlaybackRepaint();
     }
+}
+
+void PianoRollComponent::runPlaybackTimerTickForTest()
+{
+    timerCallback();
+}
+
+void PianoRollComponent::requestPlaybackRepaint()
+{
+    auto& perf = perf_ui::pianoRollCounters();
+    if (perf.enabled) {
+        ++perf.fullRepaints;
+        const std::int64_t area = static_cast<std::int64_t>(std::max(0, getWidth()))
+                                  * static_cast<std::int64_t>(std::max(0, getHeight()));
+        perf.repaintAreaPx += area;
+        perf.componentAreaPx += area;
+    }
+    repaint();
 }
 
 void PianoRollComponent::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)

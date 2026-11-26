@@ -4,6 +4,7 @@
 #include "engine/ProjectController.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/PianoRollComponent.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,8 +43,8 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 {
     juce::ignoreUnused(session);
 
-    // E-01 to E-02: the arrange playback timer must repaint the playhead strips only, never
-    // the whole component. The counters are the harness; the acceptance is E-02.
+    // E-02: the arrange playback timer repaints the playhead strips only, never the whole
+    // component. This also covers the E-01 counter harness that measures it.
     {
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
         ProjectController controller(session.getEngine(), *edit);
@@ -77,6 +78,45 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         const double ratio = counters.repaintAreaRatio();
         check("Perf UI E-02 arrange playback repaint area stays below 5 percent per tick",
               hasClip && counters.timerTicks == kTicks && counters.paintCalls > 0
+                  && counters.componentAreaPx > 0 && counters.fullRepaints == 0
+                  && counters.partialRepaints >= kTicks - 2 && ratio < 0.05);
+    }
+
+    // E-03: the piano roll playback timer must repaint the playhead strip only, never the
+    // whole view.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        PianoRollComponent view(*edit, laf);
+        view.setSize(1200, 700);
+        view.setProjectController(&controller);
+
+        auto* track = controller.addMidiTrack("Perf UI piano");
+        auto* clip = track != nullptr ? addPerfMidiClip(*edit, *track, 0.0, 16.0) : nullptr;
+        view.setTargetClip(clip);
+
+        auto& counters = perf_ui::pianoRollCounters();
+        counters.reset();
+        counters.enable();
+        paintComponentIntoImage(view);
+
+        auto& transport = edit->getTransport();
+        transport.setPosition(te::TimePosition::fromSeconds(0.0));
+        transport.play(false);
+
+        constexpr int kTicks = 20;
+        for (int i = 0; i < kTicks; ++i) {
+            transport.setPosition(te::TimePosition::fromSeconds(static_cast<double>(i) / 60.0));
+            view.runPlaybackTimerTickForTest();
+        }
+
+        transport.stop(false, false);
+        counters.disable();
+
+        const double ratio = counters.repaintAreaRatio();
+        check("Perf UI E-03 piano roll playback repaint area stays below 5 percent per tick",
+              clip != nullptr && counters.timerTicks == kTicks && counters.paintCalls > 0
                   && counters.componentAreaPx > 0 && counters.fullRepaints == 0
                   && counters.partialRepaints >= kTicks - 2 && ratio < 0.05);
     }

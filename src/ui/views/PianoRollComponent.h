@@ -78,6 +78,8 @@ public:
     int getContextMenuRequestCountForTest() const noexcept;
     /** Test hook: true when the note is in the current selection. */
     bool isNoteSelectedForTest(const te::MidiNote& note) const;
+    /** Test hook: runs one playback timer tick, as the message thread would (plan 22 item E-03). */
+    void runPlaybackTimerTickForTest();
 
     /** Fired whenever MIDI notes are edited, undone, or redone so Arrange previews stay in sync. */
     std::function<void()> onNotesChanged;
@@ -278,6 +280,10 @@ private:
 
     bool suppressListenerRepaint = false;
     double lastPaintedPlayheadSec = -1.0;
+
+    /** Records one playback repaint request in the perf counters and asks JUCE for it
+        (plan 22 item E-03). */
+    void requestPlaybackRepaint();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PianoRollComponent)
 };
