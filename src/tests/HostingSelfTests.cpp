@@ -1668,6 +1668,98 @@ void testSidechainHardening(const CheckFn& check, AudioSession& session, const j
     }
 }
 
+// 2H-M02: production delete paths clear sidechain routing inside the same undo step.
+void testM02DeletionHooks(const CheckFn& check, AudioSession& session)
+{
+    auto& edit = session.getEdit();
+    auto& projects = session.getProjectController();
+    auto& um = edit.getUndoManager();
+    um.clearUndoHistory();
+
+    auto countKeyBuses = [&edit] {
+        int count = 0;
+        for (auto* track : te::getAudioTracks(edit))
+            if (track != nullptr && PluginHostManager::isSidechainKeyBus(*track))
+                ++count;
+        return count;
+    };
+
+    auto findTrackNamed = [&edit] (const juce::String& name) -> te::AudioTrack* {
+        for (auto* track : te::getAudioTracks(edit))
+            if (track != nullptr && track->getName() == name)
+                return track;
+        return nullptr;
+    };
+
+    auto* keyTrack = projects.addAudioTrack("M02 Key");
+    auto* destTrack = projects.addAudioTrack("M02 Dest");
+    auto plugin = edit.getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+    bool wired = false;
+    juce::String wireError;
+    const auto pluginId = plugin != nullptr ? plugin->itemID : te::EditItemID();
+
+    if (keyTrack != nullptr && destTrack != nullptr && plugin != nullptr) {
+        destTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+        wired = PluginHostManager::setPluginSidechainSource(edit, *plugin,
+                                                            keyTrack->itemID.toString(), true,
+                                                            &wireError);
+    }
+
+    te::AudioTrack* keyBus = nullptr;
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && PluginHostManager::isSidechainKeyBus(*track))
+            keyBus = track;
+
+    check("M02 the key bus exists and is an aux bus for routing (buses "
+              + juce::String(countKeyBuses()) + ", wire '" + (wired ? "ok" : wireError) + "')",
+          wired && countKeyBuses() == 1 && keyBus != nullptr
+              && ProjectController::isAuxBusTrack(*keyBus));
+
+    CommandService service(session);
+    auto removeArgs = commands::makeObject();
+    commands::setProp(removeArgs, "pluginId", pluginId.toString());
+    const auto removed = service.execute("plugin.remove", removeArgs, {}, std::nullopt, false, true);
+    const bool gone = removed.status == "applied_verified"
+                      && te::findPluginForID(edit, pluginId) == nullptr
+                      && countKeyBuses() == 0;
+    check("M02 plugin.remove clears its key bus in the same step (status '"
+              + removed.status + "')", gone);
+
+    um.undo();
+    auto restored = te::findPluginForID(edit, pluginId);
+    const bool undoRemoveOk = restored != nullptr && countKeyBuses() == 1
+                              && PluginHostManager::getPluginSidechainSourceId(*restored)
+                                     == keyTrack->itemID.toString();
+    check("M02 undo restores the plugin and its key bus (source '"
+              + (restored != nullptr ? PluginHostManager::getPluginSidechainSourceId(*restored)
+                                     : juce::String()) + "')",
+          undoRemoveOk);
+
+    if (undoRemoveOk) {
+        const bool deleted = projects.deleteTrack(*keyTrack);
+        auto current = te::findPluginForID(edit, pluginId);
+        const bool pruned = deleted && current != nullptr
+                            && PluginHostManager::getPluginSidechainSourceId(*current).isEmpty()
+                            && countKeyBuses() == 0;
+        check("M02 deleteTrack prunes the keyed plugin and its bus", pruned);
+
+        um.undo();
+        auto back = te::findPluginForID(edit, pluginId);
+        auto* restoredKey = findTrackNamed("M02 Key");
+        const bool undoDeleteOk = restoredKey != nullptr && back != nullptr
+                                  && PluginHostManager::getPluginSidechainSourceId(*back)
+                                         == restoredKey->itemID.toString()
+                                  && countKeyBuses() == 1;
+        check("M02 undo of deleteTrack restores the key and its bus", undoDeleteOk);
+    }
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && track->getName().startsWith("M02 "))
+            projects.deleteTrack(*track);
+
+    um.clearUndoHistory();
+}
+
 // 2H-C10: the synth browser selects the Wurlitzer preset and resolves alias-mapped SFZ.
 void testKantusSynthPatchSelection(const CheckFn& check, AudioSession& session, const juce::File& directory)
 {
@@ -1908,6 +2000,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     const auto directory = makeHostingTestDirectory("Hosting");
     testAddInstrumentOutputs(check, directory);
     testSidechainHardening(check, session, directory);
+    testM02DeletionHooks(check, session);
     testStemExportKeepsSidechain(check, session, directory);
     testManagedPluginCommandsById(check, session, directory);
     testAsyncManagedPluginRescan(check, session, directory);
