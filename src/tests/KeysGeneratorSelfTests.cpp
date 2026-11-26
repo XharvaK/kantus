@@ -2097,8 +2097,8 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
     }
 
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
-    // rebaselined once, in the dedicated commit that changed the voicings for C-02 and C-03.
-    // A later change either keeps it or comes with its own Rebaseline commit.
+    // rebaselined in the dedicated C2-09 commit that brought the W4 voicings, top line, lead,
+    // meter cells and comping. A later change either keeps it or comes with its own Rebaseline.
     {
         struct Golden
         {
@@ -2107,17 +2107,17 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         };
 
         const Golden cases[] = {
-            { "blockChords", "79eb019524ec8652" },
-            { "brokenChords", "57b1b565c7508ed0" },
-            { "balladPiano", "a7aac817a294e258" },
-            { "popStabs", "eda4e6d459f2960a" },
-            { "rhodesGroove", "e3fe4d5c24f41a1b" },
-            { "gospelSoul", "ba2479069a63a0c6" },
-            { "jazzComp", "681041ca7c4c3f12" },
-            { "synthPad", "744f88848b233620" },
-            { "reggaeSkank", "0697d637be2f49b1" },
-            { "funkClav", "b35b0ac7086f7db9" },
-            { "latinMontuno", "4da85129c6bcd969" }
+            { "blockChords", "0224bc98cdebcf59" },
+            { "brokenChords", "3ca665e6c4c1e03a" },
+            { "balladPiano", "7db86485e4d73157" },
+            { "popStabs", "8d54bffbdced4608" },
+            { "rhodesGroove", "87af90a50768652e" },
+            { "gospelSoul", "071365f88d799dbe" },
+            { "jazzComp", "4b666d41d3a94ef3" },
+            { "synthPad", "15a8aed4990117b8" },
+            { "reggaeSkank", "b3ad53cdabb286d7" },
+            { "funkClav", "7c590c156917d54f" },
+            { "latinMontuno", "d1717c5c91f15679" }
         };
 
         const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
