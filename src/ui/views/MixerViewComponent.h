@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <memory>
+#include <unordered_set>
 #include <vector>
 
 namespace kantus {
@@ -105,6 +106,8 @@ private:
         the edit; the track list is cached this way (plan 22 items E-07 and E-08). */
     te::EditItemID cachedFirstAudioTrackId;
     int cachedAudioTrackCount = 0;
+    /** Tracks with a live wave input, resolved once per rebuild (plan 22 item 2H-B01). */
+    std::unordered_set<std::uint64_t> cachedWaveInputTrackIds;
     /** -1 follows the real visibility; 0 and 1 are the headless test override. */
     int meterVisibleOverride = -1;
     /** True when the track list changed while the mixer was hidden (plan 22 item E-08). */

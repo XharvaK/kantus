@@ -191,8 +191,23 @@ void MixerViewComponent::setEdit(te::Edit& newEdit)
 {
     edit = &newEdit;
     selectedTrackIndex = 0;
+
+    // Every strip must follow the new Edit before the rebuild: a reused strip otherwise
+    // keeps reading the Edit that is about to be destroyed on a project load (plan 22
+    // item 2H-B01).
+    for (auto& strip : trackStrips) {
+        if (strip != nullptr)
+            strip->setEdit(newEdit);
+    }
     if (masterStrip != nullptr)
-        masterStrip->setEdit(*edit);
+        masterStrip->setEdit(newEdit);
+
+    // The cached track ids belong to the previous Edit and are resolved again when the
+    // rebuild runs.
+    cachedFirstAudioTrackId = {};
+    cachedAudioTrackCount = 0;
+    cachedWaveInputTrackIds.clear();
+    tracksDirty = true;
     refreshTracks();
 }
 
@@ -256,6 +271,11 @@ void MixerViewComponent::setSelectedTrackIndex(int trackIndex)
 
 void MixerViewComponent::syncControlValuesFromEdit()
 {
+    // While the deferred rebuild is pending the strips still point at the previous Edit,
+    // so reading them here would touch a destroyed document (plan 22 item 2H-B01).
+    if (tracksDirty)
+        return;
+
     for (auto& strip : trackStrips) {
         if (strip != nullptr)
             strip->refreshFromTrack();
@@ -416,7 +436,9 @@ bool MixerViewComponent::metersVisible() const noexcept
     if (meterVisibleOverride >= 0)
         return meterVisibleOverride != 0;
 
-    return isVisible();
+    // isShowing() also covers a visible mixer behind a hidden pane, which has no pixels
+    // to update (plan 22 item 2H-B01).
+    return isShowing();
 }
 
 const te::Edit* MixerViewComponent::getStripEditForTest(int index) const
@@ -458,14 +480,16 @@ void MixerViewComponent::refreshTracks()
     const auto savedScrollPos = stripsViewport.getViewPosition();
 
     // Reuse the strip a track already has; create only for a new track and remove only for
-    // a track that went away (plan 22 item E-08).
-    std::unordered_map<std::uint64_t, std::unique_ptr<ChannelStripComponent>> reusable;
+    // a track that went away (plan 22 item E-08). The key can repeat when several strips
+    // have lost their track, so this is a multimap; a plain map silently dropped all but
+    // the last such strip (plan 22 item 2H-B01).
+    std::unordered_multimap<std::uint64_t, std::unique_ptr<ChannelStripComponent>> reusable;
     for (auto& existing : trackStrips) {
         if (existing == nullptr)
             continue;
         auto* existingTrack = existing->getTrack();
         const auto key = existingTrack != nullptr ? existingTrack->itemID.getRawID() : 0;
-        reusable[key] = std::move(existing);
+        reusable.emplace(key, std::move(existing));
     }
     trackStrips.clear();
 
@@ -477,6 +501,14 @@ void MixerViewComponent::refreshTracks()
     cachedFirstAudioTrackId = allTracks.isEmpty() ? te::EditItemID{}
                                                     : allTracks.getUnchecked(0)->itemID;
     cachedAudioTrackCount = allTracks.size();
+
+    // The live-input probe walks the track's inputs and its plugins, so it is resolved
+    // once per rebuild instead of once per meter tick (plan 22 item 2H-B01).
+    cachedWaveInputTrackIds.clear();
+    for (auto* track : allTracks) {
+        if (track != nullptr && hasWaveInputAssigned(*edit, *track))
+            cachedWaveInputTrackIds.insert(track->itemID.getRawID());
+    }
 
     if (selectedTrackIndex >= allTracks.size())
         selectedTrackIndex = std::max(0, allTracks.size() - 1);
@@ -618,7 +650,9 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float 
             continue;
 
         const bool isAudio = (ChannelStripComponent::classifyTrack(*track) == ChannelStripComponent::TrackKind::audio);
-        const bool receivesLiveInput = isAudio && (hasWaveInputAssigned(*edit, *track) || track == firstAudioTrack);
+        const bool receivesLiveInput = isAudio
+                                       && (cachedWaveInputTrackIds.count(track->itemID.getRawID()) > 0
+                                           || track == firstAudioTrack);
         const float peak = receivesLiveInput ? inputPeak : 0.0f;
         strip->setMeterLevels(peak, peak, 0.0f);
         if (perf.enabled)

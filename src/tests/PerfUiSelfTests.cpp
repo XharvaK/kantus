@@ -427,8 +427,12 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         const int hiddenLookups = counters.meterTrackListLookups;
 
         view.setVisible(true);
+        // No peer in a headless run, so isShowing() is false; the override states the
+        // documented "light is on screen" case (plan 22 item 2H-B01).
+        view.setMeterVisibleForTest(1);
         view.updateMeters(0.6f, 0.5f);
         const int visibleUpdates = counters.meterStripUpdates - hiddenUpdates;
+        view.setMeterVisibleForTest(-1);
         counters.disable();
 
         check("Perf UI E-07 mixer meters do no work while hidden and cache the track list",
