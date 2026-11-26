@@ -57,6 +57,7 @@ public:
 
     /** Pure waveshaper transfer curve for DSP & UI transfer plot. */
     static float transferSample(int mode, float driveNorm, float x) noexcept;
+    static float transferSample(int mode, float driveNorm, float x, float crushLevels) noexcept;
 
 private:
     te::AutomatableParameter::Ptr modeParam;

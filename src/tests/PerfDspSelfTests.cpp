@@ -720,16 +720,23 @@ void testB10MeterAnalyzerAndPow(te::Edit& edit, const CheckFn& check)
             limiterPtr->baseClassInitialise(kInitInfo);
 
             juce::AudioBuffer<float> buffer(2, kBlockSize);
-            for (int block = 0; block < 6; ++block) {
+            for (int i = 0; i < kBlockSize; ++i) {
+                const float value = (i == 0) ? 20000.0f : 0.00001f;
+                buffer.setSample(0, i, value);
+                buffer.setSample(1, i, value);
+            }
+            renderBlock(*limiterPtr, buffer, nullptr, 0);
+            // The meter reports the block that carried the transient; later blocks are
+            // silent and would overwrite it with 0 dB.
+            meterGr = limiter->getGainReductionDb();
+
+            for (int block = 1; block < 6; ++block) {
                 for (int i = 0; i < kBlockSize; ++i) {
-                    const float value = (block == 0 && i == 0) ? 20000.0f : 0.00001f;
-                    buffer.setSample(0, i, value);
-                    buffer.setSample(1, i, value);
+                    buffer.setSample(0, i, 0.00001f);
+                    buffer.setSample(1, i, 0.00001f);
                 }
                 renderBlock(*limiterPtr, buffer, nullptr, block * kBlockSize);
             }
-
-            meterGr = limiter->getGainReductionDb();
             limiterPtr->baseClassDeinitialise();
             limiterPtr->deleteFromParent();
         }
@@ -778,6 +785,7 @@ void testB10MeterAnalyzerAndPow(te::Edit& edit, const CheckFn& check)
 
     // (4) The synth dynamic cutoff skips its pow when the modulation octaves are zero.
     std::uint64_t dynPows = 0;
+    std::uint64_t activePows = 0;
     {
         auto synthPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
         auto* starter = dynamic_cast<StarterInstrumentPlugin*>(synthPtr.get());
@@ -800,16 +808,23 @@ void testB10MeterAnalyzerAndPow(te::Edit& edit, const CheckFn& check)
             renderBlock(*synthPtr, buffer, &none, kBlockSize);
             dynPows = dspOpCounters().powCalls.load(std::memory_order_relaxed);
 
+            // A modulated cutoff still takes the pow; the counter proves it is real.
+            setParameter(*synthPtr, "lfoDepth", 50.0f);
+            dspOpCounters().reset();
+            buffer.clear();
+            renderBlock(*synthPtr, buffer, &none, 2 * kBlockSize);
+            activePows = dspOpCounters().powCalls.load(std::memory_order_relaxed);
+
             synthPtr->baseClassDeinitialise();
             synthPtr->deleteFromParent();
         }
     }
 
     std::cout << "PerfDsp: synth pow calls with a static cutoff: " << dynPows
-              << " (limit 2)\n";
+              << ", with a modulated cutoff: " << activePows << "\n";
     std::cout.flush();
     check("2H-B10 the synth dynamic cutoff skips its pow at zero modulation",
-          dynPows > 0u && dynPows <= 2u);
+          dynPows == 0u && activePows > 0u);
 }
 
 } // namespace

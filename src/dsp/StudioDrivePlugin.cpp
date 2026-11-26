@@ -135,6 +135,15 @@ void StudioDrivePlugin::reset()
 
 float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x) noexcept
 {
+    // Single-sample callers (the editor curve preview) compute the level count here; the
+    // audio block hoists it out of the loop (plan 22 item 2H-B10).
+    return transferSample(mode, driveNorm, x,
+                          std::pow(2.0f, std::max(3.0f,
+                                                      16.0f - std::clamp(driveNorm, 0.0f, 1.0f) * 12.0f)));
+}
+
+float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x, float crushLevels) noexcept
+{
     const float d = std::clamp(driveNorm, 0.0f, 1.0f);
     if (d <= 1.0e-5f || x == 0.0f)
         return x;
@@ -167,11 +176,11 @@ float StudioDrivePlugin::transferSample(int mode, float driveNorm, float x) noex
         }
         case kModeBitcrush:
         default: {
-            // Quantize amplitude between 24-bit and 4-bit
-            const float bits = 16.0f - d * 12.0f;
-            const float levels = std::pow(2.0f, std::max(3.0f, bits));
+            // Quantize amplitude between 24-bit and 4-bit; the level count is a per-block
+            // constant, so the pow runs once per block, not once per sample
+            // (plan 22 item 2H-B10).
             const float driven = std::clamp(x * (1.0f + d * 1.5f), -1.0f, 1.0f);
-            return std::round(driven * levels) / levels;
+            return std::round(driven * crushLevels) / crushLevels;
         }
     }
 }
@@ -219,8 +228,15 @@ void StudioDrivePlugin::applyToBuffer(const te::PluginRenderContext& fc)
         tests::countTanhCall();
         tube.norm = std::tanh(tube.gain);
     }
-    auto shape = [&tube, mode, driveNorm](float x) noexcept {
-        return tube.active ? transferTubeSample(tube, x) : transferSample(mode, driveNorm, x);
+    // The bitcrush level count is constant for the whole block (plan 22 item 2H-B10).
+    float crushLevels = 1.0f;
+    if (mode == kModeBitcrush && ! tube.active) {
+        tests::countPowCall();
+        crushLevels = std::pow(2.0f, std::max(3.0f, 16.0f - driveNorm * 12.0f));
+    }
+
+    auto shape = [&tube, mode, driveNorm, crushLevels](float x) noexcept {
+        return tube.active ? transferTubeSample(tube, x) : transferSample(mode, driveNorm, x, crushLevels);
     };
 
     float* ch0 = buffer.getWritePointer(0, startSample);

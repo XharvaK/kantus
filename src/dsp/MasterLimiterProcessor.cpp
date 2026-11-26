@@ -63,23 +63,19 @@ void MasterLimiterPlugin::resizeForSampleRate()
     const int maxSamples = static_cast<int>(std::ceil(0.005 * audioSampleRate)) + 4;
     delayLeft.assign(static_cast<std::size_t>(maxSamples), 0.0f);
     delayRight.assign(static_cast<std::size_t>(maxSamples), 0.0f);
-    requiredGainHistory.assign(static_cast<std::size_t>(maxSamples), 1.0f);
     monotonicValues.assign(static_cast<std::size_t>(maxSamples), 0.0f);
     monotonicIndices.assign(static_cast<std::size_t>(maxSamples), 0);
     monotonicCapacity = maxSamples;
     monotonicHead = 0;
     monotonicTail = 0;
     delayWritePos = 0;
-    requiredGainWritePos = 0;
 }
 
 void MasterLimiterPlugin::clearAudioState() noexcept
 {
     std::fill(delayLeft.begin(), delayLeft.end(), 0.0f);
     std::fill(delayRight.begin(), delayRight.end(), 0.0f);
-    std::fill(requiredGainHistory.begin(), requiredGainHistory.end(), 1.0f);
     delayWritePos = 0;
-    requiredGainWritePos = 0;
     previousLeft = 0.0f;
     previousRight = 0.0f;
     currentGain = 1.0f;
@@ -162,8 +158,6 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                        ? safeCeiling / truePeak
                                        : 1.0f;
 
-        requiredGainHistory[static_cast<std::size_t>(requiredGainWritePos)] = requiredGain;
-
         delayLeft[static_cast<std::size_t>(delayWritePos)] = inLeft;
         delayRight[static_cast<std::size_t>(delayWritePos)] = inRight;
 
@@ -172,6 +166,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // A monotonic deque keeps the window minimum: values above the new gain
         // can never be the minimum while a newer, smaller gain is in the window.
         while (monotonicHead != monotonicTail) {
+            tests::countMinScanStep();
             const int back = (monotonicTail + monotonicCapacity - 1) % monotonicCapacity;
             if (monotonicValues[static_cast<std::size_t>(back)] < requiredGain)
                 break;
@@ -184,8 +179,10 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         const std::int64_t windowStart = processedSamples - lookaheadSamples;
         while (monotonicHead != monotonicTail
-               && monotonicIndices[static_cast<std::size_t>(monotonicHead)] < windowStart)
+               && monotonicIndices[static_cast<std::size_t>(monotonicHead)] < windowStart) {
+            tests::countMinScanStep();
             monotonicHead = (monotonicHead + 1) % monotonicCapacity;
+        }
 
         const float targetGain = monotonicHead != monotonicTail
                                      ? monotonicValues[static_cast<std::size_t>(monotonicHead)]
@@ -209,7 +206,9 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         outLeft = std::clamp(outLeft, -safeCeiling, safeCeiling);
         outRight = std::clamp(outRight, -safeCeiling, safeCeiling);
 
-        if (currentGain > 1.0e-4f && currentGain < blockMinGain)
+        // Any finite reduction counts: the old lower bound hid everything past 80 dB
+        // from the meter (plan 22 item 2H-B10).
+        if (currentGain > 0.0f && currentGain < blockMinGain)
             blockMinGain = currentGain;
 
         left[i] = (std::isfinite(outLeft) && outLeft != 0.0f) ? outLeft : 0.0f;
@@ -220,7 +219,6 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         previousRight = inRight;
 
         delayWritePos = (delayWritePos + 1) % delaySize;
-        requiredGainWritePos = (requiredGainWritePos + 1) % delaySize;
         ++processedSamples;
     }
 
@@ -234,7 +232,7 @@ void MasterLimiterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             blockMaxGrDb = grDb;
     }
 
-    gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 60.0f), std::memory_order_relaxed);
+    gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 100.0f), std::memory_order_relaxed);
 }
 
 float MasterLimiterPlugin::estimateTruePeak4x(const float* left, const float* right, int numSamples)

@@ -164,7 +164,9 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float* key0 = buffer.getNumChannels() >= 4 ? buffer.getReadPointer(2, startSample) : nullptr;
     const float* key1 = buffer.getNumChannels() >= 4 ? buffer.getReadPointer(3, startSample) : nullptr;
 
-    float blockMaxGrDb = 0.0f;
+    // The meter needs the block's smallest total gain; one log10 per block gives the same dB
+    // as a per-sample log of the loudest reduction (plan 22 item 2H-B10).
+    float blockMinGain = 1.0f;
 
     for (int i = 0; i < numSamples; ++i) {
         float s0 = std::isfinite(ch0[i]) ? ch0[i] : 0.0f;
@@ -232,7 +234,7 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         }
 
         // 2. Soft-Knee Stereo-Linked Compressor
-        float sampleGrDb = 0.0f;
+        float sampleGain = 1.0f;
         if (compOn) {
             const float keyPeak = key0 != nullptr
                                       ? std::max(std::isfinite(key0[i]) ? std::abs(key0[i]) : 0.0f,
@@ -278,12 +280,19 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             if (compGrDb < 1e-4f || !std::isfinite(compGrDb))
                 compGrDb = 0.0f;
 
-            const float compGain = fastDbToGain(-compGrDb) * makeupLinear;
-            s0 *= compGain;
-            if (ch1 != nullptr)
-                s1 *= compGain;
-
-            sampleGrDb += compGrDb;
+            // A zero reduction leaves the gain at unity; the exp inside fastDbToGain is
+            // skipped for every quiet sample (plan 22 item 2H-B10).
+            if (compGrDb != 0.0f) {
+                sampleGain = fastDbToGain(-compGrDb);
+                const float compGain = sampleGain * makeupLinear;
+                s0 *= compGain;
+                if (ch1 != nullptr)
+                    s1 *= compGain;
+            } else {
+                s0 *= makeupLinear;
+                if (ch1 != nullptr)
+                    s1 *= makeupLinear;
+            }
         } else {
             compGrDb = 0.0f;
         }
@@ -305,9 +314,7 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                 if (ch1 != nullptr)
                     s1 *= limGain;
 
-                const float limGrDb = 20.0f * std::log10(limiterEnv / limCeilingLin);
-                if (std::isfinite(limGrDb) && limGrDb > 0.0f)
-                    sampleGrDb += limGrDb;
+                sampleGain *= limGain;
             }
 
             // Hard safety brickwall clamp against overshoots
@@ -318,13 +325,21 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             limiterEnv = 0.0f;
         }
 
-        if (sampleGrDb > blockMaxGrDb)
-            blockMaxGrDb = sampleGrDb;
+        if (sampleGain < blockMinGain)
+            blockMinGain = sampleGain;
 
         // Avoid negative zero and guarantee finite output
         ch0[i] = (std::isfinite(s0) && s0 != 0.0f) ? s0 : 0.0f;
         if (ch1 != nullptr)
             ch1[i] = (std::isfinite(s1) && s1 != 0.0f) ? s1 : 0.0f;
+    }
+
+    float blockMaxGrDb = 0.0f;
+    if (blockMinGain < 1.0f) {
+        tests::countLog10Call();
+        const float grDb = -20.0f * std::log10(blockMinGain);
+        if (std::isfinite(grDb) && grDb > 0.0f)
+            blockMaxGrDb = grDb;
     }
 
     gainReductionDb.store(std::clamp(blockMaxGrDb, 0.0f, 60.0f), std::memory_order_relaxed);

@@ -3708,7 +3708,13 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
                     const float lfoOct = (lfoTarget == 0) ? (lfoSin * effLfoDepth * 2.5f) : 0.0f;
                     const float envOct = avgEnv * filterEnvAmt * 3.0f;
-                    const float dynCut = std::clamp(brightCutoff * std::pow(2.0f, lfoOct + envOct), 20.0f, 20000.0f);
+                    // With no modulation the pow is the identity, so a static cutoff costs
+                    // no transcendental call (plan 22 item 2H-B10).
+                    float dynCut = std::clamp(brightCutoff, 20.0f, 20000.0f);
+                    if (std::abs(lfoOct) + std::abs(envOct) > 1.0e-6f) {
+                        tests::countPowCall();
+                        dynCut = std::clamp(brightCutoff * std::pow(2.0f, lfoOct + envOct), 20.0f, 20000.0f);
+                    }
                     float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
                     float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
                     masterFilterL.process(sumL, dynCut, filterQ, srF, lpL, bpL, hpL);

@@ -64,7 +64,7 @@ public:
     /** Test hooks: the buffers are sized once per sample-rate change, never on the audio thread. */
     std::array<const float*, 3> getBufferPointersForTest() const noexcept
     {
-        return { delayLeft.data(), delayRight.data(), requiredGainHistory.data() };
+        return { delayLeft.data(), delayRight.data(), monotonicValues.data() };
     }
     std::size_t getBufferCapacityForTest() const noexcept { return delayLeft.size(); }
 
@@ -94,8 +94,6 @@ private:
 
     std::vector<float> delayLeft;
     std::vector<float> delayRight;
-    std::vector<float> requiredGainHistory;
-    int requiredGainWritePos = 0;
 
     // Monotonic deque over the lookahead window of required gains. The largest
     // element is dropped on push, so the front is always the window minimum and
