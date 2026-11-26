@@ -98,6 +98,10 @@ public:
     bool pressSplitterKeyForTest(bool upKey);
     /** True when the List Editors Add and Delete buttons take keyboard focus. */
     bool buttonsWantKeyboardFocusForTest() const;
+    /** Runs one List Editors timer pass without needing the pane to be showing; returns the
+        rows it rebuilt or repainted (plan 22 item E-10). */
+    int runListEditorTimerForTest();
+    int getListEditorRowCountForTest() const;
 
 private:
     te::Edit* edit = nullptr;

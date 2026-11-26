@@ -1,5 +1,7 @@
 #include "ui/RightPaneHost.h"
 
+#include "tests/PerfUiSelfTests.h"
+
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/TempoMapController.h"
@@ -1047,6 +1049,15 @@ private:
         if (edit == nullptr || !isShowing())
             return;
 
+        tickRows();
+    }
+
+    /** Runs one timer pass; also the headless test hook (plan 22 item E-10). */
+public:
+    int tickRows()
+    {
+        lastTimerRowsTouched = 0;
+
         auto* midi = currentMidiClip();
         const auto id = midi != nullptr ? midi->itemID : te::EditItemID{};
 
@@ -1057,7 +1068,7 @@ private:
                 closeCellEditor();
 
             refresh();
-            return;
+            return lastTimerRowsTouched;
         }
 
         // Undo, commands and the other views edit the same objects; follow them.
@@ -1072,6 +1083,7 @@ private:
             const int selected = table.getSelectedRow();
             rows = std::move(fresh);
             table.updateContent();
+            lastTimerRowsTouched = static_cast<int>(rows.size());
 
             if (selected >= 0 && selected < static_cast<int>(rows.size()))
                 table.selectRow(selected, true);
@@ -1079,6 +1091,12 @@ private:
                 table.deselectAllRows();
 
             updateButtons();
+        }
+
+        auto& perf = perf_ui::rightPaneCounters();
+        if (perf.enabled) {
+            ++perf.timerPasses;
+            perf.rowsRebuilt += lastTimerRowsTouched;
         }
 
         updatePlayheadRow();
@@ -1089,7 +1107,13 @@ private:
 
         if (changed)
             repaint();
+
+        return lastTimerRowsTouched;
     }
+
+    int getRowCountForTest() const { return static_cast<int>(rows.size()); }
+
+private:
 
     void drillIntoRegion(const ListEditorRow& row)
     {
@@ -1692,6 +1716,8 @@ private:
     te::EditItemID lastMidiClipId;
     int playheadRow = -1;
     std::vector<ListEditorRow> rows;
+    /** Rows this timer pass replaced or repainted (plan 22 item E-10). */
+    int lastTimerRowsTouched = 0;
 
     // The view's sort: position ascending until a header is clicked. Sorting never touches the edit.
     int sortColumnId = 0;
@@ -2040,6 +2066,19 @@ bool RightPaneHost::pressSplitterKeyForTest(bool upKey)
 bool RightPaneHost::buttonsWantKeyboardFocusForTest() const
 {
     return listEditors != nullptr && listEditors->buttonsWantKeyboardFocusForTest();
+}
+
+int RightPaneHost::runListEditorTimerForTest()
+{
+    if (listEditors == nullptr)
+        return 0;
+
+    return listEditors->tickRows();
+}
+
+int RightPaneHost::getListEditorRowCountForTest() const
+{
+    return listEditors != nullptr ? listEditors->getRowCountForTest() : 0;
 }
 
 void RightPaneHost::mouseUp(const juce::MouseEvent&)

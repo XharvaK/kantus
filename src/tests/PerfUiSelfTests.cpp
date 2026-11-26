@@ -500,6 +500,43 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         perfLog("E-09 end writes=" + juce::String(writes) + " steps=" + juce::String(undoSteps));
     }
 
+    // E-10: the event list updates only the rows that changed, not every row at 4 Hz.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        RightPaneHost host(*edit, controller, laf);
+        host.setSize(360, 720);
+        host.openPane(RightPaneHost::Pane::lists);
+
+        auto* track = controller.addMidiTrack("Perf list");
+        auto* clip = track != nullptr ? addPerfMidiClip(*edit, *track, 0.0, 8.0) : nullptr;
+
+        if (clip != nullptr) {
+            auto& sequence = clip->getSequence();
+            for (int i = 1; i < 8; ++i)
+                sequence.addNote(60 + i, te::BeatPosition::fromBeats(i * 0.5),
+                                 te::BeatDuration::fromBeats(0.4), 90, 0, nullptr);
+
+            host.showListEventsForClip(clip->itemID);
+        }
+
+        host.runListEditorTimerForTest();
+        const int rowCount = host.getListEditorRowCountForTest();
+
+        bool touchedOneRow = false;
+        if (clip != nullptr) {
+            auto& notes = clip->getSequence().getNotes();
+            if (!notes.isEmpty())
+                notes.getUnchecked(0)->setVelocity(52, nullptr);
+
+            touchedOneRow = host.runListEditorTimerForTest() == 1;
+        }
+
+        check("Perf UI E-10 the event list repaints only the changed row",
+              clip != nullptr && rowCount >= 8 && touchedOneRow);
+    }
+
     // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or
     // creates only the tracks it changed, and the result equals a freshly built view.
     {
