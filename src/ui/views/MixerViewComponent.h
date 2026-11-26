@@ -65,6 +65,11 @@ public:
     /** Test hook: forces the mixer to count as shown (1) or hidden (0) for meter work. -1 uses
         the real component visibility. */
     void setMeterVisibleForTest(int state) noexcept { meterVisibleOverride = state; }
+    /** Test hooks for the Edit swap and deferred rebuild (plan 22 item 2H-B01). */
+    int getStripCountForTest() const noexcept { return static_cast<int>(trackStrips.size()); }
+    const te::Edit* getStripEditForTest(int index) const;
+    bool hasCachedFirstAudioTrackForTest() const noexcept { return cachedFirstAudioTrackId.isValid(); }
+    bool isTracksDirtyForTest() const noexcept { return tracksDirty; }
 
     void updateMeters(float inputPeak, float masterPeakL, float masterPeakR);
     void updateMeters(float inputPeak, float masterPeak);

@@ -419,6 +419,14 @@ bool MixerViewComponent::metersVisible() const noexcept
     return isVisible();
 }
 
+const te::Edit* MixerViewComponent::getStripEditForTest(int index) const
+{
+    if (index < 0 || index >= static_cast<int>(trackStrips.size()) || trackStrips[static_cast<std::size_t>(index)] == nullptr)
+        return nullptr;
+
+    return trackStrips[static_cast<std::size_t>(index)]->getEditForTest();
+}
+
 void MixerViewComponent::visibilityChanged()
 {
     // A hidden mixer records its dirty state and refreshes once when shown again

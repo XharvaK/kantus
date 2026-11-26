@@ -57,6 +57,8 @@ public:
     void setTrack(te::AudioTrack* track);
     te::AudioTrack* getTrack() const noexcept { return audioTrack.get(); }
     void setEdit(te::Edit& newEdit);
+    /** Test hook: the Edit this strip reads and writes (plan 22 item 2H-B01). */
+    te::Edit* getEditForTest() const noexcept { return edit; }
     void setSelected(bool shouldBeSelected);
     bool isSelected() const noexcept { return selected; }
     bool isMaster() const noexcept { return masterStrip; }

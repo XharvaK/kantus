@@ -621,6 +621,93 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
                   && shownCreates == 1
                   && mixer.getStripStatesForTest() == freshMixer.getStripStatesForTest());
     }
+
+    // 2H-B01: every strip follows the Edit the mixer is set to, even when the new Edit
+    // carries a track with the same raw item id as the old one; a hidden swap defers the
+    // rebuild and drops the cached track id, and meter work follows isShowing().
+    {
+        auto editA = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto controllerA = std::make_unique<ProjectController>(session.getEngine(), *editA);
+        NormaLookAndFeel laf;
+
+        auto* trackA = controllerA->addAudioTrack("B01 first");
+
+        // A second Edit built from a state copy keeps the track's raw item id, which is
+        // exactly the case where a reused strip used to keep the old Edit pointer.
+        auto stateCopy = editA->state.createCopy();
+        te::Edit::Options options { session.getEngine(), stateCopy, te::ProjectItemRef{} };
+        auto editB = te::Edit::createEdit(options);
+        auto controllerB = std::make_unique<ProjectController>(session.getEngine(), *editB);
+
+        MixerViewComponent mixer(*editA, session.getPluginHostManager(), *controllerB, laf);
+        mixer.setSize(1000, 560);
+        mixer.setVisible(true);
+        mixer.refreshTracks();
+
+        bool sameRawId = false;
+        if (trackA != nullptr && editB != nullptr) {
+            for (auto* trackB : te::getAudioTracks(*editB))
+                if (trackB != nullptr && trackB->itemID == trackA->itemID)
+                    sameRawId = true;
+        }
+
+        bool followsNewEdit = false;
+        bool survivedOldEdit = false;
+
+        auto allStripsFollow = [&mixer](const te::Edit* expected) {
+            const int count = mixer.getStripCountForTest();
+            bool all = count > 0;
+            for (int i = 0; i < count; ++i)
+                all = all && mixer.getStripEditForTest(i) == expected;
+            return all;
+        };
+
+        if (editB != nullptr) {
+            mixer.setEdit(*editB);
+            mixer.syncControlValuesFromEdit();
+
+            followsNewEdit = sameRawId && mixer.getStripCountForTest() > 1
+                             && allStripsFollow(editB.get());
+
+            // The old Edit can now go away; a strip that still pointed at it would read
+            // freed memory on the next sync. The old controller must go first.
+            if (followsNewEdit) {
+                controllerA.reset();
+                editA.reset();
+                mixer.syncControlValuesFromEdit();
+                survivedOldEdit = mixer.getStripCountForTest() > 1
+                                  && allStripsFollow(editB.get());
+            }
+        }
+
+        // A hidden mixer defers the rebuild, so the previous Edit's cached track id must go.
+        bool hiddenDeferred = false;
+        if (editB != nullptr) {
+            mixer.setVisible(false);
+            mixer.setEdit(*editB);
+            hiddenDeferred = !mixer.hasCachedFirstAudioTrackForTest() && mixer.isTracksDirtyForTest();
+            mixer.setVisible(true);
+        }
+
+        // metersVisible() is isShowing(), so a visible child of a hidden parent does no
+        // meter work.
+        bool hiddenParentNotShowing = false;
+        if (editB != nullptr) {
+            juce::Component hiddenParent;
+            MixerViewComponent nested(*editB, session.getPluginHostManager(), *controllerB, laf);
+            hiddenParent.setSize(800, 500);
+            hiddenParent.addAndMakeVisible(nested);
+            nested.setSize(800, 500);
+            hiddenParent.resized();
+            hiddenParent.setVisible(false);
+            hiddenParentNotShowing = nested.isVisible() && !nested.isShowing()
+                                     && !nested.metersVisible();
+        }
+
+        check("2H-B01 a reused mixer strip follows the new Edit and the hidden swap defers the rebuild",
+              sameRawId && followsNewEdit && survivedOldEdit && hiddenDeferred
+                  && hiddenParentNotShowing);
+    }
 }
 
 } // namespace kantus::tests
