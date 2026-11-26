@@ -1183,17 +1183,17 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         };
 
         const Golden cases[] = {
-            { "blockChords", "eaf777e06634f8dc" },
-            { "brokenChords", "2f0f5dc8817382d8" },
-            { "balladPiano", "949254f5af793850" },
-            { "popStabs", "f4e5494d2c275d3e" },
-            { "rhodesGroove", "8750d103a1624b43" },
-            { "gospelSoul", "de8b2916e1b95918" },
-            { "jazzComp", "5beb9ccc274eabba" },
-            { "synthPad", "9d3455f24616397a" },
-            { "reggaeSkank", "8be9ea8e04d836a7" },
-            { "funkClav", "d093becc480287b5" },
-            { "latinMontuno", "8e6532ff503d4fe8" }
+            { "blockChords", "79eb019524ec8652" },
+            { "brokenChords", "57b1b565c7508ed0" },
+            { "balladPiano", "a7aac817a294e258" },
+            { "popStabs", "eda4e6d459f2960a" },
+            { "rhodesGroove", "e3fe4d5c24f41a1b" },
+            { "gospelSoul", "ba2479069a63a0c6" },
+            { "jazzComp", "681041ca7c4c3f12" },
+            { "synthPad", "744f88848b233620" },
+            { "reggaeSkank", "0697d637be2f49b1" },
+            { "funkClav", "b35b0ac7086f7db9" },
+            { "latinMontuno", "4da85129c6bcd969" }
         };
 
         const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
