@@ -60,8 +60,16 @@ public:
     /** Test hook: the caption and tooltip of each header and filter control, in order. */
     juce::StringArray getVisibleStringsForTests();
 
+    /** Test hook: the diffed strip order and state (plan 22 item E-08). */
+    juce::StringArray getStripStatesForTest() const;
+    /** Test hook: forces the mixer to count as shown (1) or hidden (0) for meter work. -1 uses
+        the real component visibility. */
+    void setMeterVisibleForTest(int state) noexcept { meterVisibleOverride = state; }
+
     void updateMeters(float inputPeak, float masterPeakL, float masterPeakR);
     void updateMeters(float inputPeak, float masterPeak);
+    /** True when the mixer has pixels on screen, so the meter and refresh work is needed. */
+    bool metersVisible() const noexcept;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -88,8 +96,18 @@ private:
     TrackFilter activeFilter = TrackFilter::all;
     int selectedTrackIndex = 0;
     int lastTrackCount = 0;
+    /** First audio track in the edit, resolved by refreshTracks so updateMeters never walks
+        the edit; the track list is cached this way (plan 22 items E-07 and E-08). */
+    te::EditItemID cachedFirstAudioTrackId;
+    int cachedAudioTrackCount = 0;
+    /** -1 follows the real visibility; 0 and 1 are the headless test override. */
+    int meterVisibleOverride = -1;
+    /** True when the track list changed while the mixer was hidden (plan 22 item E-08). */
+    bool tracksDirty = false;
     bool dockedTabBarVisible = false;
     int embeddedLeftInset = 0;
+
+    void visibilityChanged() override;
 
     std::function<void()> switchToPianoRollCallback;
     std::function<void()> popOutCallback;

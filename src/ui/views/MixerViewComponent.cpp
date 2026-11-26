@@ -1,5 +1,6 @@
 #include "ui/views/MixerViewComponent.h"
 
+#include "tests/PerfUiSelfTests.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 
@@ -389,10 +390,45 @@ juce::StringArray MixerViewComponent::getVisibleStringsForTests()
     return out;
 }
 
+juce::StringArray MixerViewComponent::getStripStatesForTest() const
+{
+    juce::StringArray states;
+
+    for (const auto& strip : trackStrips) {
+        if (strip == nullptr)
+            continue;
+
+        auto* track = strip->getTrack();
+        juce::String state;
+        state << (track != nullptr ? track->itemID.getRawID() : 0)
+              << "|" << (track != nullptr ? track->getName() : juce::String())
+              << "|" << (strip->isSelected() ? 1 : 0);
+        states.add(state);
+    }
+
+    return states;
+}
+
+bool MixerViewComponent::metersVisible() const noexcept
+{
+    if (meterVisibleOverride >= 0)
+        return meterVisibleOverride != 0;
+
+    return isVisible();
+}
+
+void MixerViewComponent::visibilityChanged()
+{
+}
+
 void MixerViewComponent::refreshTracks()
 {
     if (edit == nullptr || stripRack == nullptr)
         return;
+
+    auto& perf = perf_ui::mixerCounters();
+    if (perf.enabled)
+        ++perf.refreshTracksCalls;
 
     const bool auxBusesFull = ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount;
     addAuxBusBtn.setEnabled(! auxBusesFull);
@@ -420,6 +456,8 @@ void MixerViewComponent::refreshTracks()
             continue;
 
         auto strip = std::make_unique<ChannelStripComponent>(*edit, pluginHost, projectController, laf, false);
+        if (perf.enabled)
+            ++perf.stripCreates;
         strip->setTrack(track);
         strip->setSelected(selectedTrack != nullptr && track == selectedTrack);
         strip->onNotice = [this](const juce::String& message) {
@@ -494,13 +532,22 @@ void MixerViewComponent::refreshTracks()
 
 void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float masterPeakR)
 {
-    if (masterStrip != nullptr)
+    auto& perf = perf_ui::mixerCounters();
+    if (perf.enabled)
+        ++perf.meterTicks;
+
+    if (masterStrip != nullptr) {
         masterStrip->setMeterLevels(masterPeakL, masterPeakR, 0.0f);
+        if (perf.enabled)
+            ++perf.meterStripUpdates;
+    }
 
     if (edit == nullptr)
         return;
 
     const auto allTracks = te::getAudioTracks(*edit);
+    if (perf.enabled)
+        ++perf.meterTrackListLookups;
     te::AudioTrack* firstAudioTrack = allTracks.isEmpty() ? nullptr : allTracks.getUnchecked(0);
 
     for (auto& strip : trackStrips) {
@@ -515,6 +562,8 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float 
         const bool receivesLiveInput = isAudio && (hasWaveInputAssigned(*edit, *track) || track == firstAudioTrack);
         const float peak = receivesLiveInput ? inputPeak : 0.0f;
         strip->setMeterLevels(peak, peak, 0.0f);
+        if (perf.enabled)
+            ++perf.meterStripUpdates;
     }
 }
 

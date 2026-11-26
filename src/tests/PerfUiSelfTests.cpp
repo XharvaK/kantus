@@ -408,6 +408,40 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               !first.isEmpty() && measured == 0 && hits == 100 && wrote && paintCacheOk);
     }
 
+    // E-07: the mixer meters do no work while the mixer is hidden, and the meter tick does
+    // not walk the edit for its track list.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        MixerViewComponent view(*edit, session.getPluginHostManager(), controller, laf);
+        view.setSize(1200, 500);
+
+        controller.addAudioTrack("Perf mix 1");
+        controller.addAudioTrack("Perf mix 2");
+        view.refreshTracks();
+        view.setVisible(false);
+
+        auto& counters = perf_ui::mixerCounters();
+        counters.reset();
+        counters.enable();
+
+        for (int i = 0; i < 10; ++i)
+            view.updateMeters(0.5f, 0.5f);
+
+        const int hiddenUpdates = counters.meterStripUpdates;
+        const int hiddenLookups = counters.meterTrackListLookups;
+
+        view.setVisible(true);
+        view.updateMeters(0.6f, 0.5f);
+        const int visibleUpdates = counters.meterStripUpdates - hiddenUpdates;
+        counters.disable();
+
+        check("Perf UI E-07 mixer meters do no work while hidden and cache the track list",
+              hiddenUpdates == 0 && hiddenLookups == 0 && visibleUpdates > 0);
+        perfLog("E-07 end");
+    }
+
     }
 }
 
