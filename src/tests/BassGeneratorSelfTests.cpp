@@ -2077,6 +2077,87 @@ void testMeterAwareCells (const CheckFn& check)
     }
 }
 
+// R20 B5: the bass uses the swing the band publishes. A swung drummer fixture measures 2/3 on
+// its off eighths and the bass must land within 0.02 of it. The recipe swing applies only when
+// the context publishes none.
+void testPublishedSwing (const CheckFn& check)
+{
+    auto measuredSwingOf = [] (const std::vector<PlayerEvent>& notes)
+    {
+        double sum = 0.0;
+        int count = 0;
+
+        for (const auto& n : notes)
+        {
+            const double fraction = n.startBeats - std::floor (n.startBeats + 1.0e-9);
+
+            if (fraction >= 0.45 && fraction < 0.72)
+            {
+                sum += fraction;
+                ++count;
+            }
+        }
+
+        return count > 0 ? sum / static_cast<double> (count) : 0.5;
+    };
+
+    const double drummerRatio = 2.0 / 3.0;
+
+    BandContext swung = makeContext (16.0, 100.0);
+    swung.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+    swung.pocket.swing = (drummerRatio - 0.5) * 6.0;   // what A-07 publishes
+
+    for (int bar = 0; bar < 4; ++bar)
+    {
+        for (int beat = 0; beat < 4; ++beat)
+        {
+            RhythmOnset kick;
+            kick.gridBeat = bar * 4.0 + beat;
+            kick.beat = kick.gridBeat;
+            kick.kick = 1.0f;
+            swung.followRhythm.push_back (kick);
+
+            RhythmOnset hat;
+            hat.gridBeat = bar * 4.0 + beat + 0.5;
+            hat.beat = hat.gridBeat + (drummerRatio - 0.5);
+            hat.offsetMs = players::beatsToMs (drummerRatio - 0.5, 100.0);
+            hat.hat = 1.0f;
+            swung.followRhythm.push_back (hat);
+        }
+    }
+
+    swung.normalise();
+
+    BassRequest r = request ("rockFinger", 71);
+    r.humanize = 0.0;
+    r.fills = 0.0;
+    r.followStrength = 0.0;   // grid time, so the swing warp is what moves the off eighths
+    const double bassSwing = measuredSwingOf (notesOf (BassGenerator::generate (r, swung)));
+
+    check ("BassGen_PublishedSwing the bass off eighths match the drummer ("
+               + juce::String (bassSwing, 3) + " vs " + juce::String (drummerRatio, 3) + ")",
+           std::abs (bassSwing - drummerRatio) <= 0.02);
+
+    BandContext plain = makeContext (16.0, 100.0);
+    plain.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+    plain.normalise();
+
+    BassRequest recipe = r;
+    recipe.swing = 0.5;
+    const double recipeSwing = measuredSwingOf (notesOf (BassGenerator::generate (recipe, plain)));
+    check ("BassGen_PublishedSwing the recipe swing applies when the context publishes none ("
+               + juce::String (recipeSwing, 3) + " vs " + juce::String (0.5 + 0.5 / 6.0, 3) + ")",
+           std::abs (recipeSwing - (0.5 + 0.5 / 6.0)) <= 0.02);
+
+    BassRequest both = r;
+    both.swing = 0.2;
+    const double publishedWins = measuredSwingOf (notesOf (BassGenerator::generate (both, swung)));
+    check ("BassGen_PublishedSwing the published swing wins over the recipe swing ("
+               + juce::String (publishedWins, 3) + ")",
+           std::abs (publishedWins - drummerRatio) <= 0.02);
+}
+
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -2104,6 +2185,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testVocabularyAndVariation (check);
     testPhraseArcPickupsAndDeadVelocities (check);
     testMeterAwareCells (check);
+    testPublishedSwing (check);
 }
 
 } // namespace kantus::tests
