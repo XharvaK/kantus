@@ -3,8 +3,10 @@
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/CommandService.h"
+#include "engine/ExportController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/commands/CommandSchemaHelpers.h"
 #include "tests/RtAllocationProbe.h"
 #include "ui/PluginManagerWindow.h"
 #include "ui/views/ChannelStripComponent.h"
@@ -14,6 +16,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <optional>
 #include <vector>
 
 namespace kantus::tests {
@@ -972,12 +975,340 @@ void testBuiltInRegistrationCount(const CheckFn& check, AudioSession& session)
 
 } // namespace
 
+//==============================================================================
+// G-02: multi-output instrument hosting. The test instrument and its render helpers sit
+// in their own anonymous namespace so the older suites keep their own helpers.
+namespace {
+
+namespace te = tracktion;
+
+// A built-in, in-process instrument with a main stereo bus and one extra stereo bus.
+// Bus 1 plays 440 Hz at 0.2 and bus 2 plays 880 Hz at 0.6, so a peak reading tells the
+// two buses apart without a spectrum.
+class MultiOutTestInstrument final : public te::Plugin
+{
+public:
+    static const char* xmlTypeName;
+
+    explicit MultiOutTestInstrument(te::PluginCreationInfo info)
+        : te::Plugin(info)
+    {
+    }
+
+    ~MultiOutTestInstrument() override
+    {
+        notifyListenersOfDeletion();
+    }
+
+    juce::String getName() const override { return "Multi Out Test Instrument"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "MultiOutTest"; }
+    juce::String getVendor() override { return "Kantus Tests"; }
+    juce::String getSelectableDescription() override { return "Kantus multi-out test instrument"; }
+
+    bool isSynth() override { return true; }
+    bool takesMidiInput() override { return true; }
+    bool takesAudioInput() override { return false; }
+    bool producesAudioWhenNoAudioInput() override { return true; }
+    int getNumOutputChannelsGivenInputs(int) override { return 2; }
+
+    BusLayout getBusses() const override
+    {
+        BusLayout layout;
+        layout.outputs.push_back(te::ChannelConfiguration::stereo());
+        layout.outputs.push_back(te::ChannelConfiguration::stereo());
+        return layout;
+    }
+
+    void getChannelNames(juce::StringArray* ins, juce::StringArray* outs) override
+    {
+        if (ins != nullptr)
+            ins->clear();
+
+        if (outs != nullptr) {
+            outs->clear();
+            outs->add("Main Left");
+            outs->add("Main Right");
+            outs->add("Bus 2 Left");
+            outs->add("Bus 2 Right");
+        }
+    }
+
+    void initialise(const te::PluginInitialisationInfo& info) override
+    {
+        sampleRate = info.sampleRate >= 8000.0 ? info.sampleRate : 48000.0;
+        reset();
+    }
+
+    void deinitialise() override { reset(); }
+    void reset() override { phaseMain = 0.0; phaseBus2 = 0.0; }
+
+    void applyToBuffer(const te::PluginRenderContext& fc) override
+    {
+        if (fc.destBuffer == nullptr || fc.bufferNumSamples <= 0)
+            return;
+
+        auto& buffer = *fc.destBuffer;
+
+        // Outside a rack the engine caps the buffer to the main bus; the extra bus only
+        // exists once the instrument is wrapped.
+        if (buffer.getNumChannels() < 4)
+            return;
+
+        const int start = fc.bufferStartSample;
+        const int numSamples = fc.bufferNumSamples;
+        const double twoPi = juce::MathConstants<double>::twoPi;
+        const double incMain = twoPi * 440.0 / sampleRate;
+        const double incBus2 = twoPi * 880.0 / sampleRate;
+
+        for (int i = 0; i < numSamples; ++i) {
+            const auto main = static_cast<float>(0.2 * std::sin(phaseMain));
+            const auto bus2 = static_cast<float>(0.6 * std::sin(phaseBus2));
+            buffer.setSample(0, start + i, main);
+            buffer.setSample(1, start + i, main);
+            buffer.setSample(2, start + i, bus2);
+            buffer.setSample(3, start + i, bus2);
+            phaseMain += incMain;
+            phaseBus2 += incBus2;
+
+            if (phaseMain >= twoPi)
+                phaseMain -= twoPi;
+            if (phaseBus2 >= twoPi)
+                phaseBus2 -= twoPi;
+        }
+    }
+
+private:
+    double sampleRate = 48000.0;
+    double phaseMain = 0.0;
+    double phaseBus2 = 0.0;
+};
+
+const char* MultiOutTestInstrument::xmlTypeName = "kantusMultiOutTest";
+
+void pumpMessages()
+{
+    for (int i = 0; i < 3; ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+}
+
+std::optional<juce::File> renderEdit(te::Edit& edit, double seconds,
+                                     const juce::File& directory, const juce::String& name)
+{
+    ExportController exporter(edit);
+    ExportSettings settings;
+    settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                   te::TimePosition::fromSeconds(seconds));
+
+    const auto file = directory.getChildFile(name);
+    file.deleteFile();
+    const auto outcome = exporter.exportTo(file, settings);
+
+    if (! outcome.success || ! file.existsAsFile())
+        return std::nullopt;
+
+    return file;
+}
+
+double peakOf(const std::optional<juce::File>& file)
+{
+    if (! file.has_value())
+        return -1.0;
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(*file));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return -1.0;
+
+    const int numChannels = juce::jmax(1, static_cast<int>(reader->numChannels));
+    constexpr int blockSize = 4096;
+    juce::AudioBuffer<float> buffer(numChannels, blockSize);
+    double peak = 0.0;
+    juce::int64 position = 0;
+
+    while (position < reader->lengthInSamples) {
+        const auto remaining = reader->lengthInSamples - position;
+        const int count = static_cast<int>(juce::jmin<juce::int64>(blockSize, remaining));
+        reader->read(&buffer, 0, count, position, true, true);
+
+        for (int channel = 0; channel < numChannels; ++channel)
+            peak = juce::jmax(peak, static_cast<double>(buffer.getMagnitude(channel, 0, count)));
+
+        position += count;
+    }
+
+    return peak;
+}
+
+juce::String peakText(double peak)
+{
+    return peak < 0.0 ? juce::String("no render") : juce::String(peak, 3);
+}
+
+int countRackInstances(const te::AudioTrack& track)
+{
+    int count = 0;
+
+    for (auto* plugin : track.pluginList)
+        if (dynamic_cast<te::RackInstance*>(plugin) != nullptr)
+            ++count;
+
+    return count;
+}
+
+int countReturnTracks(const te::Edit& edit, const juce::String& sourceId)
+{
+    int count = 0;
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track != nullptr && track->state.getProperty("kantusMultiOutSource").toString() == sourceId
+            && track->state.hasProperty("kantusMultiOutBus")) {
+            ++count;
+        }
+    }
+
+    return count;
+}
+
+te::AudioTrack* findReturnTrack(const te::Edit& edit, const juce::String& sourceId)
+{
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track != nullptr && track->state.getProperty("kantusMultiOutSource").toString() == sourceId
+            && track->state.hasProperty("kantusMultiOutBus")) {
+            return track;
+        }
+    }
+
+    return nullptr;
+}
+
+// G-02: add and remove instrument outputs.
+void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
+{
+    AudioSession hostSession(false);
+    hostSession.getEngine().getPluginManager().createBuiltInType<MultiOutTestInstrument>();
+
+    auto& edit = hostSession.getEdit();
+    auto& projects = hostSession.getProjectController();
+    auto* track = projects.addMidiTrack("G02 Instrument");
+    check("G02 the test instrument track is built", track != nullptr);
+
+    if (track == nullptr)
+        return;
+
+    auto plugin = hostSession.getPluginHostManager().insertBuiltInOnTrack(
+        *track, MultiOutTestInstrument::xmlTypeName);
+    check("G02 the two-bus test instrument is inserted", plugin != nullptr);
+
+    if (plugin == nullptr)
+        return;
+
+    plugin->initialiseFully();
+    const auto pluginId = plugin->itemID.toString();
+    pumpMessages();
+
+    CommandService service(hostSession);
+    auto addArgs = commands::makeObject();
+    commands::setProp(addArgs, "pluginId", pluginId);
+    const auto added = service.execute("plugin.outputs.add", addArgs);
+    const bool addOk = added.status == "applied" || added.status == "applied_verified";
+    check("G02 kantus.plugin.outputs.add wraps the instrument and adds a return (status "
+              + added.status
+              + (added.errorMessage.isNotEmpty() ? ": " + added.errorMessage : juce::String())
+              + ")",
+          addOk);
+
+    if (! addOk)
+        return;
+
+    check("G02 the instrument is inside a rack and one return track exists (rack instances "
+              + juce::String(countRackInstances(*track)) + ", returns "
+              + juce::String(countReturnTracks(edit, pluginId)) + ")",
+          countRackInstances(*track) == 1 && countReturnTracks(edit, pluginId) == 1);
+
+    const auto undoLabel = edit.getUndoManager().getUndoDescription();
+    check("G02 the whole add is one undo step labelled Add Instrument Outputs (label: "
+              + undoLabel + ")",
+          undoLabel == "Add Instrument Outputs");
+
+    edit.getUndoManager().undo();
+    pumpMessages();
+
+    auto restored = te::findPluginForID(edit, te::EditItemID::fromString(pluginId));
+    const bool rackGone = countRackInstances(*track) == 0;
+    const int tracksAfterUndo = te::getAudioTracks(edit).size();
+    check("G02 one undo restores the original routing (plugin back: "
+              + juce::String(restored != nullptr ? "yes" : "no") + ", rack gone: " + juce::String(rackGone ? "yes" : "no")
+              + ", tracks: " + juce::String(tracksAfterUndo) + ")",
+          restored != nullptr && restored->getPluginType() == MultiOutTestInstrument::xmlTypeName
+              && rackGone && tracksAfterUndo == 1 && countReturnTracks(edit, pluginId) == 0);
+
+    edit.getUndoManager().redo();
+    pumpMessages();
+
+    auto* returnTrack = findReturnTrack(edit, pluginId);
+    check("G02 redo brings the rack and the return track back",
+          countRackInstances(*track) == 1 && returnTrack != nullptr);
+
+    if (returnTrack == nullptr)
+        return;
+
+    // Mute one side at a time: the main render must carry bus 1 only and the return
+    // render bus 2 only.
+    track->setMute(false);
+    returnTrack->setMute(true);
+    pumpMessages();
+    const auto mainRender = renderEdit(edit, 0.4, directory, "G02_MainOnly.wav");
+    const double mainPeak = peakOf(mainRender);
+    check("G02 bus 1 stays on the instrument track (peak " + peakText(mainPeak)
+              + ", want 0.05 to 0.35)",
+          mainPeak > 0.05 && mainPeak < 0.35);
+
+    track->setMute(true);
+    returnTrack->setMute(false);
+    pumpMessages();
+    const auto returnRender = renderEdit(edit, 0.4, directory, "G02_ReturnOnly.wav");
+    const double returnPeak = peakOf(returnRender);
+    check("G02 bus 2 audio appears only on the return track (peak " + peakText(returnPeak)
+              + ", want 0.35 to 0.95)",
+          returnPeak > 0.35 && returnPeak < 0.95);
+
+    track->setMute(false);
+    returnTrack->setMute(false);
+
+    auto removeArgs = commands::makeObject();
+    commands::setProp(removeArgs, "pluginId", pluginId);
+    const auto removed = service.execute("plugin.outputs.remove", removeArgs);
+    const bool removeOk = removed.status == "applied" || removed.status == "applied_verified";
+    check("G02 kantus.plugin.outputs.remove unwraps the instrument (status " + removed.status + ")",
+          removeOk);
+
+    if (! removeOk)
+        return;
+
+    auto restoredAfterRemove = te::findPluginForID(edit, te::EditItemID::fromString(pluginId));
+    check("G02 remove restores the plugin and deletes the return track",
+          countRackInstances(*track) == 0 && te::getAudioTracks(edit).size() == 1
+              && restoredAfterRemove != nullptr
+              && restoredAfterRemove->getPluginType() == MultiOutTestInstrument::xmlTypeName);
+
+    edit.getUndoManager().undo();
+    pumpMessages();
+    check("G02 undo of remove brings the rack and the return track back",
+          countRackInstances(*track) == 1 && countReturnTracks(edit, pluginId) == 1);
+}
+
+} // namespace
+
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
 {
     if (! check)
         return;
 
     const auto directory = makeHostingTestDirectory("Hosting");
+    testAddInstrumentOutputs(check, directory);
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
