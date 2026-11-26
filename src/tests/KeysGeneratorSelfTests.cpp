@@ -2096,6 +2096,42 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                count >= 8 && std::abs (ratio - 0.6) <= 0.02);
     }
 
+    // 2H-A02: the left hand styles that follow the right hand or hold a chord sustain to the
+    // next hit or chord change, so a left note is a held chord, not a 16th stub.
+    {
+        const auto context = cMajorContext (8.0);
+        bool ok = true;
+        juce::String detail;
+
+        for (const char* style : { "synthPad", "balladPiano", "blockChords" })
+        {
+            for (const char* leftStyle : { "followRightHand", "sustainOnly" })
+            {
+                auto request = KeysGenerator::defaultsForStyle (style);
+                request.bars = 2;
+                request.seed = 21;
+                request.leftHand = true;
+                request.rightHand = true;
+                request.leftVoicing = "auto";
+                request.lhStyle = leftStyle;
+                request.fills = 0.0;
+                request.humanize = 0.0;
+                request.strum = 0.0;
+
+                const auto left = leftNotesOf (KeysGenerator::generate (request, context));
+                double longest = 0.0;
+
+                for (const auto& note : left)
+                    longest = std::max (longest, note.lengthBeats);
+
+                ok = ok && ! left.empty() && longest > 0.5;
+                detail << style << "/" << leftStyle << " " << juce::String (longest, 2) << "; ";
+            }
+        }
+
+        check ("Keys_LeftHandStylesSustainPastHalfABeat (" + detail + ")", ok);
+    }
+
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
     // rebaselined in the dedicated C2-09 commit that brought the W4 voicings, top line, lead,
     // meter cells and comping. A later change either keeps it or comes with its own Rebaseline.

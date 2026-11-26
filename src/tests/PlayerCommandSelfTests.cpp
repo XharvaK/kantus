@@ -1257,6 +1257,31 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                   && velocitiesFollowCurve);
     }
 
+    // 2H-A02: a new Keys region ships with the left hand style auto, which keeps the style's
+    // own left hand pattern, and auto is a value the recipe accepts and stores.
+    {
+        const auto trackId = createMidiTrack(service, "Players A02 Left Style Auto");
+        const auto inserted = insertPlayerRegion(service, "keys", trackId, 611, 2, objectOf({}));
+        const auto clipId = vget(inserted, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+        bool stored = false;
+        bool accepted = false;
+        bool kept = false;
+        juce::String error;
+
+        if (clip != nullptr) {
+            stored = vget(PlayerController::getRecipe(*clip), "lhStyle").toString() == "auto";
+            accepted = PlayerController::validateParamValues("keys", objectOf({ { "lhStyle", "auto" } })).isEmpty();
+            kept = PlayerController::setParams(*clip, objectOf({ { "lhStyle", "auto" } }), &error)
+                   && vget(PlayerController::getRecipe(*clip), "lhStyle").toString() == "auto";
+        }
+
+        check("Players_KeysLeftHandStyleDefaultsToAuto (stored " + juce::String(stored ? 1 : 0)
+                  + " accepted " + juce::String(accepted ? 1 : 0) + " kept " + juce::String(kept ? 1 : 0)
+                  + " " + error + ")",
+              stored && accepted && kept);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
