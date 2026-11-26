@@ -2315,6 +2315,93 @@ void testHardening (const CheckFn& check)
     }
 }
 
+// 2H-A07: walking reads the bar's own beat count in every meter and the chord at each
+// walking beat, so a two beat chord change uses the new chord on beat 3.
+void testWalkingMeters (const CheckFn& check)
+{
+    struct MeterCase
+    {
+        int numerator;
+        double beatUnit;
+        double barBeats;
+        const char* name;
+    };
+
+    const MeterCase meters[] = { { 3, 1.0, 3.0, "3/4" }, { 5, 1.0, 5.0, "5/4" }, { 6, 0.5, 3.0, "6/8" } };
+    bool metersOk = true;
+    juce::String detail;
+
+    for (const auto& meter : meters)
+    {
+        BandContext ctx = makeContext (meter.barBeats * 4.0);
+        ctx.pocket.beatsPerBar = meter.numerator;
+        ctx.pocket.beatUnit = meter.beatUnit;
+        ctx.pocket.humanize = 0.0;
+        ctx.chords = { makeChord (0.0, ctx.regionLengthBeats, 0, -1, { 0, 4, 7, 10 }) };
+        ctx.normalise();
+
+        auto r = request ("uprightJazz", 91);
+        r.bars = 4;
+        r.fills = 0.0;
+        r.complexity = 0.6;
+        r.humanize = 0.0;
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+
+        int fullBars = 0;
+        const int beats = static_cast<int> (std::lround (meter.barBeats));
+
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            const double from = static_cast<double> (bar) * meter.barBeats;
+            int covered = 0;
+
+            for (int beat = 0; beat < beats; ++beat)
+                for (const auto& n : notes)
+                    if (std::abs (n.startBeats - (from + static_cast<double> (beat))) < ms (30.0, 120.0))
+                    {
+                        ++covered;
+                        break;
+                    }
+
+            if (covered == beats)
+                ++fullBars;
+        }
+
+        metersOk = metersOk && fullBars == 4;
+        detail << meter.name << " " << fullBars << "/4; ";
+    }
+
+    BandContext pairs = makeContext (16.0);
+    pairs.pocket.humanize = 0.0;
+    pairs.chords = { makeChord (0.0, 2.0, 2, -1, { 0, 3, 7, 10 }),
+                     makeChord (2.0, 4.0, 7, -1, { 0, 4, 7, 10 }),
+                     makeChord (4.0, 6.0, 2, -1, { 0, 3, 7, 10 }),
+                     makeChord (6.0, 8.0, 7, -1, { 0, 4, 7, 10 }),
+                     makeChord (8.0, 10.0, 2, -1, { 0, 3, 7, 10 }),
+                     makeChord (10.0, 12.0, 7, -1, { 0, 4, 7, 10 }),
+                     makeChord (12.0, 14.0, 2, -1, { 0, 3, 7, 10 }),
+                     makeChord (14.0, 16.0, 7, -1, { 0, 4, 7, 10 }) };
+    pairs.normalise();
+
+    auto walk = request ("uprightJazz", 93);
+    walk.bars = 4;
+    walk.fills = 0.0;
+    walk.complexity = 0.6;
+    walk.humanize = 0.0;
+
+    const auto pairNotes = notesOf (BassGenerator::generate (walk, pairs));
+    bool g7OnBeatThree = false;
+
+    for (const auto& n : pairNotes)
+        if (std::abs (std::fmod (n.startBeats, 4.0) - 2.0) < 0.06
+            && (pcOf (n.pitch) == 7 || pcOf (n.pitch) == 11))
+            g7OnBeatThree = true;
+
+    check ("BassGen_WalkingFollowsTheBarAndTheChord (" + detail + " G7 on beat 3 "
+               + juce::String (g7OnBeatThree ? 1 : 0) + ")",
+           metersOk && g7OnBeatThree);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -2344,6 +2431,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testMeterAwareCells (check);
     testPublishedSwing (check);
     testHardening (check);
+    testWalkingMeters (check);
 }
 
 } // namespace kantus::tests
