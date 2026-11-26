@@ -772,9 +772,11 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // C2-09 (R20 W4): the keys hashes moved after the W4 voicings, top line, melody
             // lead, muted left hand root, meter cells and drum-follow comping.
             // B2-07 (R20 W3): the bass hashes moved after BA2 target planning, BA3 Walking 2.0,
-            // BA4 vocabulary and BA8 meter cells. The drummer T12 hashes did not move again.
-            { "drummer", "rock", 101, "66176251dee60bb8" },
-            { "drummer", "funk", 102, "dae4ebed6ae8ad60" },
+            // BA4 vocabulary and BA8 meter cells.
+            // A2-07 (R20 W2): the drummer hashes moved after A2-01 ghost target and A2-02
+            // measured rules velocities, the S3 lean and the S2 residual.
+            { "drummer", "rock", 101, "e76e4be62d22ef30" },
+            { "drummer", "funk", 102, "5e227d88b9b175b6" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
             { "bass", "motownSoul", 104, "28099aeeff95a002" },
             { "keys", "blockChords", 105, "52e99aa3e44b53cb" },
