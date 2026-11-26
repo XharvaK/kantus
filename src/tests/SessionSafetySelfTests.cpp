@@ -7,6 +7,7 @@
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
 #include "engine/UndoScope.h"
+#include "engine/UserSettingsStore.h"
 
 #include <cmath>
 #include <vector>
@@ -864,6 +865,55 @@ void runSessionSafetySelfTests(AudioSession& session,
                   + " stayedDeleted=" + juce::String(static_cast<int>(stayedDeleted))
                   + " shutdownMs=" + juce::String(shutdownMs, 1),
               saved && queued && stayedDeleted && shutdownMs < 100.0);
+    }
+
+    // 2H-B11: audioThreads persist in the settings store and reload in a fresh session, and
+    // a live playback context is rebuilt when the count changes.
+    {
+        const auto settingsFile = UserSettingsStore::getDefaultFile();
+        const auto backupText = settingsFile.existsAsFile() ? settingsFile.loadFileAsString()
+                                                             : juce::String();
+
+        struct SettingsRestore {
+            juce::File file;
+            juce::String text;
+            ~SettingsRestore()
+            {
+                if (text.isEmpty())
+                    file.deleteFile();
+                else
+                    file.replaceWithText(text);
+            }
+        } restore { settingsFile, backupText };
+
+        const int original = session.getAudioThreadCountSetting();
+        session.setAudioThreadCount(4);
+
+        auto audioChild = UserSettingsStore::readChildCopy(settingsFile, "AUDIO");
+        const bool persisted = audioChild != nullptr
+                               && audioChild->getIntAttribute("audioThreads", -1) == 4;
+
+        int reloaded = -1;
+        {
+            AudioSession fresh(false);
+            reloaded = fresh.getAudioThreadCountSetting();
+        }
+        session.getEngine().getTemporaryFileManager().getTempDirectory().createDirectory();
+
+        edit.getTransport().ensureContextAllocated();
+        auto* beforeContext = edit.getTransport().getCurrentPlaybackContext();
+        session.setAudioThreadCount(3);
+        auto* afterContext = edit.getTransport().getCurrentPlaybackContext();
+        const bool rebuilt = beforeContext != nullptr && afterContext != nullptr
+                             && beforeContext != afterContext;
+
+        session.setAudioThreadCount(original);
+
+        check("2H-B11 audioThreads persist, reload and rebuild a live playback context"
+                  " persisted=" + juce::String(static_cast<int>(persisted))
+                  + " reloaded=" + juce::String(reloaded)
+                  + " rebuilt=" + juce::String(static_cast<int>(rebuilt)),
+              persisted && reloaded == 4 && rebuilt);
     }
 }
 
