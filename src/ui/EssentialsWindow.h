@@ -55,7 +55,7 @@ juce::File userVst3Root();
 /** Default sampled sound content root: %USERPROFILE%\Documents\Kantus\Content. */
 juce::File defaultSoundContentRoot();
 
-/** The eleven Essentials entries, in plan order. Static storage; the reference stays valid. */
+/** The Essentials entries, in plan order. Static storage; the reference stays valid. */
 const std::vector<EssentialsItem>& essentialsItems();
 
 /** Curated CC0/permissive sound content and impulse packs. */

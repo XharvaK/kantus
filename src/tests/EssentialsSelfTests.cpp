@@ -46,8 +46,10 @@ const std::set<juce::String>& officialHosts()
         "vital.audio",
         "asb2m10.github.io",
         "decentsamples.com",
-        "labs.spitfireaudio.com",
-        "valhalladsp.com"
+        "valhalladsp.com",
+        "plogue.com",
+        "u-he.com",
+        "powerdrumkit.com"
     };
 
     return hosts;
@@ -62,10 +64,13 @@ void testListMatchesPlan(const CheckFn& check)
         "Dexed",
         "OB-Xf",
         "Shortcircuit XT",
+        "Odin 2",
         "Neural Amp Modeler",
-        "Vital",
+        "Vital Basic",
         "Decent Sampler",
-        "Spitfire LABS",
+        "sforzando",
+        "Tyrell N6",
+        "MT Power Drum Kit 2",
         "Valhalla Supermassive"
     };
 
@@ -107,7 +112,7 @@ void testDetectionFindsInstalledVst3(const CheckFn& check, const juce::File& tes
     surgeBundle.getChildFile("Contents").getChildFile("x86_64-win").createDirectory();
 
     const auto* surge = findItem("Surge XT");
-    const auto* vital = findItem("Vital");
+    const auto* vital = findItem("Vital Basic");
     const auto* nam = findItem("Neural Amp Modeler");
 
     bool ok = surge != nullptr && vital != nullptr && nam != nullptr;
@@ -156,7 +161,7 @@ void testWindowBuildsHeadless(const CheckFn& check, const juce::File& testRoot)
 
     check("Essentials_WindowBuildsHeadless",
           itemCount == static_cast<int>(essentialsItems().size())
-              && itemCount == 9
+              && itemCount == 12
               && firstSize
               && secondSize
               && window.getVst3Root() == root
