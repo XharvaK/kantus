@@ -571,6 +571,26 @@ bool renderTrackToFile(te::Edit& edit,
     params.canRenderInMono = false;
     params.checkNodesForAudio = false;
 
+    // Per-track analysis still needs the sidechain sources and key buses that feed it.
+    juce::Array<te::EditItemID> stemIds;
+
+    for (auto* track : tracks)
+        if (track != nullptr)
+            stemIds.add(track->itemID);
+
+    const auto sourceIds = te::findStemSourceTracks(edit, stemIds);
+
+    if (! sourceIds.isEmpty()) {
+        auto withSources = tracks;
+
+        for (const auto& id : sourceIds)
+            if (auto* source = te::findTrackForID(edit, id))
+                withSources.addIfNotAlreadyThere(source);
+
+        params.tracksToDo = te::toBitSet(withSources);
+        params.tracksToProcessWhileMuted = sourceIds;
+    }
+
     dest.deleteFile();
 
     try {

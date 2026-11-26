@@ -528,6 +528,28 @@ bool ExportController::renderRange(const te::TimeRange& range,
     params.canRenderInMono = false;
     params.checkNodesForAudio = false;
 
+    // A stem still needs the tracks that feed it: sidechain sources, their pre-fader key
+    // buses and multi-out source tracks. They render muted, so they are in the graph but
+    // never heard in the stem.
+    juce::Array<te::EditItemID> stemIds;
+
+    for (auto* track : tracks)
+        if (track != nullptr)
+            stemIds.add(track->itemID);
+
+    const auto sourceIds = te::findStemSourceTracks(edit, stemIds);
+
+    if (! sourceIds.isEmpty()) {
+        auto withSources = tracks;
+
+        for (const auto& id : sourceIds)
+            if (auto* source = te::findTrackForID(edit, id))
+                withSources.addIfNotAlreadyThere(source);
+
+        params.tracksToDo = te::toBitSet(withSources);
+        params.tracksToProcessWhileMuted = sourceIds;
+    }
+
     destination.deleteFile();
     bool cancelled = false;
     juce::String taskError;
