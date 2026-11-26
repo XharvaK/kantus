@@ -110,6 +110,18 @@ const std::vector<BuiltInEffectInfo>& allNativeEffects()
     return buildCombinedCatalog();
 }
 
+const std::vector<BuiltInEffectInfo>& tracktionEffects()
+{
+    static const std::vector<BuiltInEffectInfo> none;
+    return none;
+}
+
+const std::vector<BuiltInEffectInfo>& effectPickerCatalog()
+{
+    static const std::vector<BuiltInEffectInfo> none;
+    return none;
+}
+
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
 {
     for (const auto& effect : allNativeEffects())

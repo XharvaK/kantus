@@ -28,6 +28,15 @@ const std::vector<BuiltInEffectInfo>& kantusMidiEffects();
 /** Combined 16-plugin native audio + MIDI effect suite. */
 const std::vector<BuiltInEffectInfo>& allNativeEffects();
 
+/** The four Tracktion built-in effects exposed under the Tracktion group (plan 22, F-06).
+    Tracktion Reverb, Delay, Compressor and Equaliser stay out: Studio Reverb, Tape Delay,
+    Channel Dynamics and Channel EQ cover them. */
+const std::vector<BuiltInEffectInfo>& tracktionEffects();
+
+/** Everything the effect picker offers: the native suite, the Tracktion group and the
+    approved Airwindows rows. Unapproved Airwindows rows never appear here. */
+const std::vector<BuiltInEffectInfo>& effectPickerCatalog();
+
 /** Resolves an id from the native audio/MIDI catalog. Returns nullptr for unknown ids. */
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName);
 
