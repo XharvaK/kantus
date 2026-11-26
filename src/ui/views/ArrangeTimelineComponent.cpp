@@ -3634,17 +3634,19 @@ void ArrangeTimelineComponent::updateCatchButtonTooltip()
 
 void ArrangeTimelineComponent::updateSnapButtonLabel()
 {
+    const juce::String prefix = snapLabelCompact ? juce::String() : juce::String("Snap: ");
+
     switch (snapDivision) {
-        case SnapDivision::smart: snapBtn.setButtonText("Snap: Smart"); break;
-        case SnapDivision::bar: snapBtn.setButtonText("Snap: Bar"); break;
-        case SnapDivision::beat: snapBtn.setButtonText("Snap: Beat"); break;
-        case SnapDivision::eighth: snapBtn.setButtonText("Snap: 1/8"); break;
-        case SnapDivision::sixteenth: snapBtn.setButtonText("Snap: 1/16"); break;
-        case SnapDivision::thirtySecond: snapBtn.setButtonText("Snap: 1/32"); break;
-        case SnapDivision::eighthTriplet: snapBtn.setButtonText("Snap: 1/8T"); break;
-        case SnapDivision::sixteenthTriplet: snapBtn.setButtonText("Snap: 1/16T"); break;
-        case SnapDivision::ticks: snapBtn.setButtonText("Snap: Ticks"); break;
-        case SnapDivision::off: snapBtn.setButtonText("Snap: Off"); break;
+        case SnapDivision::smart: snapBtn.setButtonText(prefix + "Smart"); break;
+        case SnapDivision::bar: snapBtn.setButtonText(prefix + "Bar"); break;
+        case SnapDivision::beat: snapBtn.setButtonText(prefix + "Beat"); break;
+        case SnapDivision::eighth: snapBtn.setButtonText(prefix + "1/8"); break;
+        case SnapDivision::sixteenth: snapBtn.setButtonText(prefix + "1/16"); break;
+        case SnapDivision::thirtySecond: snapBtn.setButtonText(prefix + "1/32"); break;
+        case SnapDivision::eighthTriplet: snapBtn.setButtonText(prefix + "1/8T"); break;
+        case SnapDivision::sixteenthTriplet: snapBtn.setButtonText(prefix + "1/16T"); break;
+        case SnapDivision::ticks: snapBtn.setButtonText(prefix + "Ticks"); break;
+        case SnapDivision::off: snapBtn.setButtonText(prefix + "Off"); break;
     }
 }
 
@@ -4390,23 +4392,53 @@ void ArrangeTimelineComponent::resized()
         toolbarRight.removeFromLeft(gap4);
     };
 
-    placeRight(catchBtn, px(kSpace24));
+    // The snap menu and the Cmd/Ctrl tool pair must keep at least their compact sizes at
+    // every pane width; when the right side is tight the optional catch toggle steps aside
+    // (plan 22 item 2H-B09).
+    const int toolW = ctrlSm * 2 + gap4;
+    const int compactSnapW = juce::jmax(px(kSpace24 + kSpace6),
+                                        MenuComboButton::widthFor(laf, "1/16T"));
+    const bool tightToolbar = toolbarRight.getWidth() < compactSnapW + gap4 + toolW
+                                                             + px(kSpace24) + gap4;
 
-    // Each menu is sized from its longest label so a mode change never truncates it.
-    const int snapW = juce::jmax(px(112.0f), MenuComboButton::widthFor(laf, "Snap: 1/16T"));
-    auto snapArea = toolbarRight.removeFromRight(snapW);
-    snapBtn.setBounds(snapArea.withSizeKeepingCentre(snapW, ctrlSm));
+    catchBtn.setVisible(! tightToolbar);
+    if (! tightToolbar)
+        placeRight(catchBtn, px(kSpace24));
+
+    // Reserve the tool pair from the right first; the snap menu then takes what is left,
+    // with a compact label when the pane is narrow.
+    const int preferredSnapW = juce::jmax(px(112.0f), MenuComboButton::widthFor(laf, "Snap: 1/16T"));
+    const bool compactSnap = toolbarRight.getWidth() - gap4 - toolW < preferredSnapW;
+
+    if (snapLabelCompact != compactSnap) {
+        snapLabelCompact = compactSnap;
+        updateSnapButtonLabel();
+    }
+
+    const int currentSnapW = juce::jmax(px(kSpace24 + kSpace6),
+                                        MenuComboButton::widthFor(laf, snapBtn.getButtonText()));
+    const int snapAvailable = juce::jmax(0, toolbarRight.getWidth() - gap4 - toolW);
+    const int snapPreferred = compactSnap ? compactSnapW : preferredSnapW;
+    const int snapW = juce::jlimit(ctrlSm, preferredSnapW,
+                                   juce::jmin(snapPreferred, juce::jmax(ctrlSm, snapAvailable)));
+
+    auto snapArea = toolbarRight.removeFromRight(juce::jmin(snapW, juce::jmax(0, toolbarRight.getWidth())));
+    snapBtn.setBounds(snapArea.withSizeKeepingCentre(snapArea.getWidth(), ctrlSm));
     toolbarRight.removeFromRight(gap4);
 
-    // The Cmd/Ctrl tool pair is centred in the space the transport controls leave.
-    const int toolW = ctrlSm * 2 + gap4;
-    auto toolArea = toolbarRight.withSizeKeepingCentre(juce::jmin(toolW, toolbarRight.getWidth()), ctrlSm);
-    if (primaryToolBtn != nullptr) {
-        primaryToolBtn->setBounds(toolArea.removeFromLeft(ctrlSm));
-        toolArea.removeFromLeft(gap4);
-    }
+    auto toolSlot = toolbarRight.removeFromRight(juce::jmin(toolW, juce::jmax(0, toolbarRight.getWidth())));
+    const int pairW = juce::jmin(toolW, toolSlot.getWidth());
+    const int singleW = juce::jmax(1, (pairW - gap4) / 2);
+    auto toolArea = toolSlot.withWidth(pairW)
+                        .withX(toolSlot.getX() + (toolSlot.getWidth() - pairW) / 2)
+                        .withY(toolSlot.getY())
+                        .withHeight(ctrlSm);
+
+    if (primaryToolBtn != nullptr)
+        primaryToolBtn->setBounds(toolArea.removeFromLeft(juce::jmin(singleW, toolArea.getWidth())));
+    toolArea.removeFromLeft(juce::jmin(gap4, toolArea.getWidth()));
     if (secondaryToolBtn != nullptr)
-        secondaryToolBtn->setBounds(toolArea.removeFromLeft(ctrlSm));
+        secondaryToolBtn->setBounds(toolArea.removeFromLeft(juce::jmin(singleW, toolArea.getWidth())));
 
     dragModeBtn.setBounds({});
 
@@ -5877,7 +5909,11 @@ void ArrangeTimelineComponent::prewarmTakeThumbnailsSync()
                 continue;
             for (const auto& tk : folder.takes) {
                 auto* thumb = getOrCreateThumbnail(tk.audioFile);
-                if (thumb == nullptr || thumb->isFullyLoaded())
+                if (thumb == nullptr)
+                    continue;
+                // Only a thumbnail that has a length and finished loading skips the read;
+                // a reset-but-empty thumbnail must be filled (plan 22 item 2H-B09).
+                if (thumb->getTotalLength() > 0.0 && thumb->isFullyLoaded())
                     continue;
                 if (auto reader = std::unique_ptr<juce::AudioFormatReader>(
                         formatManager.createReaderFor(tk.audioFile))) {

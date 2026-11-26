@@ -143,6 +143,18 @@ juce::String sizeText(const juce::Rectangle<int>& r)
     return juce::String(r.getWidth()) + " x " + juce::String(r.getHeight());
 }
 
+/** The alert fixture embeds one stock juce::AlertWindow. Its message label and OK button use
+    the platform look and feel, not Norma, so the colour-id contrast rule and the icon
+    tooltip rule do not describe it (plan 22 item 2H-B09). */
+bool isInsideStockDialog(const juce::Component& c, const juce::Component& root)
+{
+    for (const auto* p = &c; p != nullptr && p != &root; p = p->getParentComponent())
+        if (dynamic_cast<const juce::AlertWindow*>(p) != nullptr)
+            return true;
+
+    return false;
+}
+
 //==============================================================================
 // Contrast helpers
 
@@ -305,6 +317,9 @@ private:
 
     void checkContrast(juce::Component& c)
     {
+        if (isInsideStockDialog(c, root))
+            return;
+
         juce::Colour foreground;
         juce::Font font { juce::FontOptions() };
 
@@ -341,6 +356,9 @@ private:
 
     void checkTooltip(juce::Component& c)
     {
+        if (isInsideStockDialog(c, root))
+            return;
+
         auto* button = dynamic_cast<juce::Button*>(&c);
         if (button == nullptr)
             return;

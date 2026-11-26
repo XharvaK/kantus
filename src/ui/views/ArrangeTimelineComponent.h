@@ -871,6 +871,9 @@ private:
     float lastPaintedPlayheadX = -1.0f;
     float lastRequestedPlayheadX = -1.0f;
     bool hasPaintedPlayhead = false;
+    // Each menu is sized from its longest label, and the snap menu uses a compact label
+    // when the toolbar right side narrows (plan 22 item 2H-B09).
+    bool snapLabelCompact = false;
     bool hasRequestedPlayhead = false;
     juce::Rectangle<int> lastPlayheadRepaintArea;
 
