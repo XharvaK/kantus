@@ -495,6 +495,60 @@ juce::Array<juce::PluginDescription> PluginHostManager::getAvailableInstruments(
     return instruments;
 }
 
+std::vector<PluginHostManager::ManagedPlugin> PluginHostManager::getManagedPlugins(bool includeHidden) const
+{
+    std::vector<ManagedPlugin> entries;
+    juce::Array<juce::PluginDescription> descriptions;
+    PluginScanWorker::Blacklist blacklist;
+
+    {
+        const juce::ScopedLock sl(listLock);
+        descriptions = cachedPluginList.getTypes();
+        blacklist = activeBlacklist;
+    }
+
+    for (const auto& description : descriptions) {
+        ManagedPlugin entry;
+        entry.id = description.createIdentifierString();
+        entry.name = description.name;
+        entry.vendor = description.manufacturerName;
+        entry.category = description.category;
+        entry.fileOrIdentifier = description.fileOrIdentifier;
+        entry.format = description.pluginFormatName;
+        entry.isInstrument = description.isInstrument;
+        entry.enabled = ! blacklist.contains(juce::File(description.fileOrIdentifier));
+
+        if (includeHidden || ! entry.hidden)
+            entries.push_back(std::move(entry));
+    }
+
+    for (const auto& path : blacklist.files) {
+        bool hasDescription = false;
+
+        for (const auto& description : descriptions)
+            if (description.fileOrIdentifier == path)
+                hasDescription = true;
+
+        if (hasDescription)
+            continue;
+
+        ManagedPlugin entry;
+        entry.id = "file:" + path;
+        entry.name = juce::File(path).getFileNameWithoutExtension();
+        entry.fileOrIdentifier = path;
+        entry.format = "VST3";
+        entry.enabled = false;        entries.push_back(std::move(entry));
+    }
+
+    std::sort(entries.begin(), entries.end(), [](const ManagedPlugin& a, const ManagedPlugin& b) {
+        if (a.enabled != b.enabled)
+            return a.enabled;
+        return a.name.compareIgnoreCase(b.name) < 0;
+    });
+
+    return entries;
+}
+
 te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
                                                      const juce::PluginDescription& description,
                                                      int insertIndex)

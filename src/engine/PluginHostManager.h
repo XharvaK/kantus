@@ -73,6 +73,31 @@ public:
     /** Thread-safe list of cached/scanned VST3 instrument descriptions. */
     juce::Array<juce::PluginDescription> getAvailableInstruments() const;
 
+    /** One row for the plugin manager: a scanned VST3 type or a blacklisted file.
+
+        latencySamples is kLatencyNotMeasured when the capability cache has no value for
+        the plugin; callers show "Not measured" rather than inventing zero. disabledReason
+        is filled only when enabled is false, from the scan blacklist.
+    */
+    struct ManagedPlugin {
+        juce::String id;              /**< Description identifier, or "file:<path>" for a blacklist-only file. */
+        juce::String name;
+        juce::String vendor;
+        juce::String category;
+        juce::String fileOrIdentifier;
+        juce::String format;          /**< "VST3". */
+        bool isInstrument = false;
+        bool enabled = true;
+        bool hidden = false;
+        juce::String disabledReason;
+        int latencySamples = -1;
+    };
+
+    static constexpr int kLatencyNotMeasured = -1;
+
+    /** The scanned VST3 list for the plugin manager. Message thread only. */
+    std::vector<ManagedPlugin> getManagedPlugins(bool includeHidden) const;
+
     /** Inserts a VST3 plugin on the track. insertIndex == -1 places instruments at slot 0 and FX pre-fader. */
     te::Plugin::Ptr insertVst3OnTrack(te::AudioTrack& track,
                                       const juce::PluginDescription& description,
