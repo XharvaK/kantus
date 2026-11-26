@@ -769,13 +769,15 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
         const GoldenCase cases[] = {
             // A-10 (R20 W1 row 30): rebaselined after A-08 swung rules fills and sticking.
-            // The other four T12 hashes did not move.
+            // C2-09 (R20 W4): the keys hashes moved after the W4 voicings, top line, melody
+            // lead, muted left hand root, meter cells and drum-follow comping. The drummer
+            // and bass T12 hashes did not move in Phase 2.
             { "drummer", "rock", 101, "66176251dee60bb8" },
             { "drummer", "funk", 102, "dae4ebed6ae8ad60" },
             { "bass", "rockFinger", 103, "1ac9ec488b099c57" },
             { "bass", "motownSoul", 104, "c3dcf836cf97927c" },
-            { "keys", "blockChords", 105, "aca5b5a0109714ea" },
-            { "keys", "rhodesGroove", 106, "ed077acc766fa272" },
+            { "keys", "blockChords", 105, "52e99aa3e44b53cb" },
+            { "keys", "rhodesGroove", 106, "62dea0a148f9bb1e" },
         };
 
         for (const auto& golden : cases) {
