@@ -689,6 +689,51 @@ void runSessionSafetySelfTests(AudioSession& session,
                                + " skipped=" + juce::String(static_cast<int>(skippedAfter))),
               saved && probe != nullptr && queued && drained && copyExists && skippedAfter);
     }
+
+    //==============================================================================
+    // H-02 (R21 P26): sealing an undo transaction must not wait for the wall clock.
+    {
+        um.clearUndoHistory();
+        safety.setUndoHistoryDepth(1000);
+
+        juce::ValueTree scratch("H02_SCRATCH");
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+
+        for (int i = 0; i < 100; ++i) {
+            um.beginNewTransaction("H02 Seal Step " + juce::String(i + 1));
+            scratch.setProperty("value", i, &um);
+            undo::sealOpenTransaction(edit);
+        }
+
+        const auto elapsedMs = juce::Time::getMillisecondCounterHiRes() - started;
+        const int sealedSteps = SessionSafety::getUndoTransactionCount(edit);
+
+        check("H-02 a hundred sealed transactions stay under 10 ms (measured "
+                  + juce::String(elapsedMs, 2) + " ms)",
+              sealedSteps == 100 && elapsedMs < 10.0);
+
+        // Sealing must not rename or merge the steps that are already in the history.
+        um.clearUndoHistory();
+        um.beginNewTransaction("H02 Label");
+        scratch.setProperty("value", 7, &um);
+        undo::sealOpenTransaction(edit);
+        um.beginNewTransaction("H02 Next");
+        scratch.setProperty("value", 8, &um);
+
+        const auto descriptions = um.getUndoDescriptions();
+        const bool labelsKept = descriptions.size() == 2
+                                && descriptions.contains("H02 Label")
+                                && descriptions.contains("H02 Next");
+
+        check("H-02 sealing keeps the undo labels unchanged"
+                  + (labelsKept ? juce::String()
+                                : juce::String(" size=") + juce::String(descriptions.size())),
+              labelsKept);
+
+        um.clearUndoHistory();
+        safety.setUndoHistoryDepth(SessionSafety::kUndoHistoryDepth);
+        safety.markClean();
+    }
 }
 
 } // namespace kantus::tests
