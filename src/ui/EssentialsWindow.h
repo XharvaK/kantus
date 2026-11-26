@@ -2,6 +2,8 @@
 
 #include "ui/NormaLookAndFeel.h"
 
+#include "engine/PatchLibrary.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cstdint>
@@ -131,12 +133,23 @@ public:
     juce::String getInstallButtonTextForTest() const { return installButton.getButtonText(); }
     juce::String getRowActionTextForTest(int index) const;
 
+    //==============================================================================
+    // Content health test hooks (plan 22, F-03). The window stays constructible headlessly.
+
+    void showHealthTabForTest();
+    void applyContentHealthForTest(const ContentHealthReport& report);
+    int getHealthRowCountForTest() const noexcept { return static_cast<int>(healthRows.size()); }
+    juce::String getHealthRowStatusForTest(int index) const;
+
 private:
     struct Row;
     struct PackRow;
-    enum class ActiveTab { plugins = 0, soundPacks = 1 };
+    struct HealthRow;
+    enum class ActiveTab { plugins = 0, soundPacks = 1, health = 2 };
 
-    void setActiveTab(ActiveTab tab);
+    void setActiveTab(ActiveTab tab, bool refreshHealth = true);
+    void refreshContentHealth(bool force);
+    void applyContentHealth(ContentHealthReport report);
     void timerCallback() override;
     void openItemUrl(const juce::String& url);
     juce::String installConfirmationMessage() const;
@@ -162,11 +175,15 @@ private:
     juce::Label statusLabel;
     juce::TextButton pluginsTabBtn { "Plugins (VST3)" };
     juce::TextButton soundPacksTabBtn { "Sound Packs & IRs" };
+    juce::TextButton healthTabBtn { "Library Health" };
     juce::TextButton installButton { "Run install script" };
     juce::Viewport viewport;
     juce::Component listContent;
     std::vector<std::unique_ptr<Row>> rows;
     std::vector<std::unique_ptr<PackRow>> packRows;
+    std::vector<std::unique_ptr<HealthRow>> healthRows;
+    ContentHealthReport healthReport;
+    std::unique_ptr<juce::Thread> healthThread;
     std::unique_ptr<juce::ChildProcess> scriptProcess;
     StatusToken statusToken = &norma::kantus::ThemeColors::text_tertiary;
     int installedCount = 0;

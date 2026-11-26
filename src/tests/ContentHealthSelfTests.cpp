@@ -3,6 +3,10 @@
 #include "engine/CommandService.h"
 #include "engine/PatchLibrary.h"
 
+#include "ui/EssentialsWindow.h"
+
+#include <memory>
+
 namespace kantus::tests {
 
 namespace {
@@ -124,6 +128,61 @@ void runContentHealthSelfTests (const CheckFn& check)
     // 5. The read command is registered.
     check ("F-03 library.health is a read command",
            isReadCommand ("library.health") && isReadCommand ("kantus.library.health"));
+
+    // 6. The Essentials window paints ready and fallback rows with Norma tokens. The
+    //    snapshot is written outside the repository for the detail pass check.
+    {
+        EssentialsWindow::Options options;
+        options.vst3Root = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                               .getChildFile ("kantus-health-vst3-" + juce::Uuid().toString());
+        options.openLinks = false;
+        options.openScript = false;
+
+        EssentialsWindow window (options);
+        window.setSize (760, 620);
+
+        ContentHealthReport report;
+        ContentHealthRow ready;
+        ready.patchId = "ap.studio_grand";
+        ready.patchName = "Studio Grand";
+        ready.category = "Acoustic Pianos";
+        ready.engine = "sfz";
+        ready.status = "ready";
+        ready.detail = "loaded SalamanderGrandPiano-V3.sfz";
+
+        ContentHealthRow fallback = ready;
+        fallback.patchId = "ap.intimate_felt_piano";
+        fallback.patchName = "Intimate Felt Piano";
+        fallback.engine = "none";
+        fallback.status = "fallback";
+        fallback.detail = "preferred none: no verified free SFZ source yet";
+
+        report.rows = { ready, fallback };
+        report.readyCount = 1;
+        report.fallbackCount = 1;
+        report.generatedAtMs = juce::Time::currentTimeMillis();
+
+        window.applyContentHealthForTest (report);
+        window.showHealthTabForTest();
+
+        const auto image = window.createComponentSnapshot (window.getLocalBounds(), false, 1.0f);
+        const auto png = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                             .getChildFile ("kantus-f03-health-view.png");
+
+        bool wrote = false;
+        {
+            std::unique_ptr<juce::FileOutputStream> stream (png.createOutputStream());
+            juce::PNGImageFormat format;
+            wrote = stream != nullptr && format.writeImageToStream (image, *stream);
+        }
+
+        check ("F-03 the Essentials window shows ready and fallback rows with a checked screenshot",
+               window.getHealthRowCountForTest() == 2
+                   && window.getHealthRowStatusForTest (0) == "ready"
+                   && window.getHealthRowStatusForTest (1) == "fallback"
+                   && image.getWidth() == 760 && image.getHeight() == 620
+                   && wrote && png.existsAsFile() && png.getSize() > 1000);
+    }
 }
 
 } // namespace kantus::tests

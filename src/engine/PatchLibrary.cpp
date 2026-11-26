@@ -249,6 +249,7 @@ bool parseInstrument (const juce::var& value, PatchInfo& out, juce::String* erro
     {
         out.preferredKind = preferred->getProperty ("kind").toString().trim().toLowerCase();
         out.preferredRelPath = preferred->getProperty ("relPath").toString().trim();
+        out.preferredNoneReason = preferred->getProperty ("reason").toString().trim();
     }
 
     auto* fallback = instrument->getProperty ("fallback").getDynamicObject();
@@ -720,14 +721,76 @@ juce::String PatchLibrary::instrumentNoteFor (const juce::String& patchId) const
     return it != instrumentNotes.end() ? it->second : juce::String();
 }
 
-ContentHealthReport PatchLibrary::scanContentHealth()
-{
-    return {};
-}
-
 juce::int64 PatchLibrary::contentHealthStamp()
 {
-    return 0;
+    juce::int64 stamp = 0;
+
+    auto consider = [&stamp] (const juce::File& file)
+    {
+        if (file.exists())
+            stamp = juce::jmax (stamp, file.getLastModificationTime().toMilliseconds());
+    };
+
+    consider (contentRoot());
+    consider (resourcesRoot().getChildFile ("content-aliases.json"));
+    consider (locatePatchesRoot());
+
+    return stamp;
+}
+
+ContentHealthReport PatchLibrary::scanContentHealth()
+{
+    ContentHealthReport report;
+    report.rootStamp = contentHealthStamp();
+    report.generatedAtMs = juce::Time::currentTimeMillis();
+
+    PatchLibrary library;
+
+    for (const auto& patch : library.allPatches())
+    {
+        if (patch.preferredKind != "sfz" && patch.preferredKind != "none")
+            continue;
+
+        ContentHealthRow row;
+        row.patchId = patch.id;
+        row.patchName = patch.name;
+        row.category = patch.category;
+        row.engine = patch.preferredKind;
+        row.relativePath = patch.preferredRelPath;
+
+        if (patch.preferredKind == "none")
+        {
+            row.status = "fallback";
+            row.detail = patch.preferredNoneReason.isNotEmpty()
+                             ? "preferred none: " + patch.preferredNoneReason
+                             : "preferred none: the built-in voice is the intended engine";
+        }
+        else
+        {
+            juce::String note;
+            const auto file = resolvePreferredInstrument (patch, &note);
+
+            if (file.existsAsFile())
+            {
+                row.status = "ready";
+                row.detail = note.isNotEmpty() ? note : "loaded " + file.getFullPathName();
+            }
+            else
+            {
+                row.status = "fallback";
+                row.detail = note.isNotEmpty() ? note : "missing file " + patch.preferredRelPath;
+            }
+        }
+
+        if (row.status == "ready")
+            ++report.readyCount;
+        else
+            ++report.fallbackCount;
+
+        report.rows.push_back (std::move (row));
+    }
+
+    return report;
 }
 
 //==============================================================================

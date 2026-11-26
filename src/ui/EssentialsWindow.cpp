@@ -454,6 +454,76 @@ struct EssentialsWindow::PackRow final : public juce::Component {
 };
 
 //==============================================================================
+/** One content health row: the patch, its engine state and the reason. */
+struct EssentialsWindow::HealthRow final : public juce::Component
+{
+    HealthRow (const ContentHealthRow& rowToShow, const NormaLookAndFeel& lookAndFeel)
+        : row (rowToShow), laf (lookAndFeel) {}
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+
+        g.fillAll (NormaLookAndFeel::colour (t.surface_base));
+        g.setColour (NormaLookAndFeel::colour (t.line_divider));
+        g.fillRect (0, getHeight() - 1, getWidth(), 1);
+
+        auto area = getLocalBounds().reduced (px (norma::core::space::s16),
+                                             px (norma::core::space::s8));
+        auto stateArea = area.removeFromRight (px (norma::core::space::s48 + norma::core::space::s32));
+        area.removeFromRight (px (norma::core::space::s12));
+
+        g.setColour (NormaLookAndFeel::colour (t.text_primary));
+        g.setFont (laf.makeFont (norma::core::text::strong));
+        g.drawText (row.patchName,
+                    area.removeFromTop (px (norma::core::text::strong.lineHeight)),
+                    juce::Justification::centredLeft, true);
+
+        g.setColour (NormaLookAndFeel::colour (t.text_tertiary));
+        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.drawText (row.category + ", " + row.detail, area, juce::Justification::centredLeft, true);
+
+        g.setColour (NormaLookAndFeel::colour (row.status == "ready" ? t.status_done
+                                                                     : t.status_working));
+        g.setFont (laf.makeFont (norma::core::text::meta));
+        g.drawText (row.status == "ready" ? "READY" : "FALLBACK", stateArea,
+                    juce::Justification::centredRight, false);
+    }
+
+    ContentHealthRow row;
+    const NormaLookAndFeel& laf;
+};
+
+namespace {
+
+/** Scans the content root on a worker thread and hands the report back on the message thread. */
+class HealthScanThread final : public juce::Thread
+{
+public:
+    explicit HealthScanThread (std::function<void (ContentHealthReport)> onDone)
+        : juce::Thread ("Kantus content health"), callback (std::move (onDone)) {}
+
+    void run() override
+    {
+        auto report = PatchLibrary::scanContentHealth();
+
+        if (threadShouldExit())
+            return;
+
+        juce::MessageManager::callAsync ([done = callback, report = std::move (report)]() mutable
+        {
+            if (done != nullptr)
+                done (std::move (report));
+        });
+    }
+
+private:
+    std::function<void (ContentHealthReport)> callback;
+};
+
+} // namespace
+
+//==============================================================================
 EssentialsWindow::EssentialsWindow() : EssentialsWindow(Options{}) {}
 
 EssentialsWindow::EssentialsWindow(const Options& options)
@@ -481,12 +551,16 @@ EssentialsWindow::EssentialsWindow(const Options& options)
 
     pluginsTabBtn.setClickingTogglesState(true);
     soundPacksTabBtn.setClickingTogglesState(true);
+    healthTabBtn.setClickingTogglesState(true);
     pluginsTabBtn.setConnectedEdges(juce::Button::ConnectedOnRight);
-    soundPacksTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    soundPacksTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    healthTabBtn.setConnectedEdges(juce::Button::ConnectedOnLeft);
     pluginsTabBtn.onClick = [this] { setActiveTab(ActiveTab::plugins); };
     soundPacksTabBtn.onClick = [this] { setActiveTab(ActiveTab::soundPacks); };
+    healthTabBtn.onClick = [this] { setActiveTab(ActiveTab::health); };
     addAndMakeVisible(pluginsTabBtn);
     addAndMakeVisible(soundPacksTabBtn);
+    addAndMakeVisible(healthTabBtn);
 
     installButton.setButtonText("Install Missing");
     installButton.setTooltip("Download and install missing items without UAC prompts.");
@@ -534,6 +608,12 @@ EssentialsWindow::~EssentialsWindow()
 {
     stopTimer();
 
+    if (healthThread != nullptr)
+    {
+        healthThread->stopThread(2000);
+        healthThread.reset();
+    }
+
     // An installer that is still copying is left alone: the child runs in its own
     // process and finishes on its own. Killing it could leave a half copied bundle.
     scriptProcess.reset();
@@ -544,19 +624,30 @@ EssentialsWindow::~EssentialsWindow()
     setLookAndFeel(nullptr);
 }
 
-void EssentialsWindow::setActiveTab(ActiveTab tab)
+void EssentialsWindow::setActiveTab(ActiveTab tab, bool refreshHealth)
 {
     activeTab = tab;
     const bool showPlugins = (activeTab == ActiveTab::plugins);
+    const bool showPacks = (activeTab == ActiveTab::soundPacks);
+    const bool showHealth = (activeTab == ActiveTab::health);
+
     pluginsTabBtn.setToggleState(showPlugins, juce::dontSendNotification);
-    soundPacksTabBtn.setToggleState(!showPlugins, juce::dontSendNotification);
+    soundPacksTabBtn.setToggleState(showPacks, juce::dontSendNotification);
+    healthTabBtn.setToggleState(showHealth, juce::dontSendNotification);
 
     for (auto& row : rows)
         row->setVisible(showPlugins);
     for (auto& pack : packRows)
-        pack->setVisible(!showPlugins);
+        pack->setVisible(showPacks);
+    for (auto& row : healthRows)
+        row->setVisible(showHealth);
 
-    installButton.setButtonText(showPlugins ? "Install Free Plugins" : "Download Sound Packs");
+    installButton.setButtonText(showPlugins ? "Install Free Plugins"
+                                            : (showPacks ? "Download Sound Packs" : "Rescan Library"));
+
+    if (showHealth && refreshHealth)
+        refreshContentHealth(false);
+
     updateHeaderStatus();
     resized();
     repaint();
@@ -599,6 +690,7 @@ void EssentialsWindow::resized()
     const int tabW = px(norma::core::space::s48 * 2 + norma::core::space::s32);
     pluginsTabBtn.setBounds(tabRow.removeFromLeft(tabW));
     soundPacksTabBtn.setBounds(tabRow.removeFromLeft(tabW));
+    healthTabBtn.setBounds(tabRow.removeFromLeft(tabW));
 
     area.removeFromTop(px(norma::core::space::s12));
 
@@ -613,10 +705,14 @@ void EssentialsWindow::resized()
         listContent.setSize(contentWidth, rowHeight() * static_cast<int>(rows.size()));
         for (std::size_t i = 0; i < rows.size(); ++i)
             rows[i]->setBounds(0, rowHeight() * static_cast<int>(i), contentWidth, rowHeight());
-    } else {
+    } else if (activeTab == ActiveTab::soundPacks) {
         listContent.setSize(contentWidth, rowHeight() * static_cast<int>(packRows.size()));
         for (std::size_t i = 0; i < packRows.size(); ++i)
             packRows[i]->setBounds(0, rowHeight() * static_cast<int>(i), contentWidth, rowHeight());
+    } else {
+        listContent.setSize(contentWidth, rowHeight() * static_cast<int>(healthRows.size()));
+        for (std::size_t i = 0; i < healthRows.size(); ++i)
+            healthRows[i]->setBounds(0, rowHeight() * static_cast<int>(i), contentWidth, rowHeight());
     }
 }
 
@@ -662,6 +758,20 @@ void EssentialsWindow::refreshInstalledStates()
 
 void EssentialsWindow::updateHeaderStatus()
 {
+    if (activeTab == ActiveTab::health) {
+        if (healthRows.empty()) {
+            setStatus("Scanning the content root in the background.",
+                      &norma::kantus::ThemeColors::status_working);
+        } else {
+            setStatus(juce::String(healthReport.readyCount) + " ready, "
+                          + juce::String(healthReport.fallbackCount)
+                          + " on the built-in voice. Content root: "
+                          + PatchLibrary::contentRoot().getFullPathName(),
+                      &norma::kantus::ThemeColors::text_tertiary);
+        }
+        return;
+    }
+
     if (activeTab == ActiveTab::soundPacks) {
         const int totalPacks = static_cast<int>(packRows.size());
         setStatus(juce::String(installedPacksCount) + " of " + juce::String(totalPacks)
@@ -782,6 +892,11 @@ void EssentialsWindow::runInstallScript()
 {
     if (isScriptRunning()) {
         setStatus("The installer is already running.", &norma::kantus::ThemeColors::status_working);
+        return;
+    }
+
+    if (activeTab == ActiveTab::health) {
+        refreshContentHealth(true);
         return;
     }
 
@@ -922,6 +1037,7 @@ void EssentialsWindow::timerCallback()
     scriptProcess.reset();
 
     refreshInstalledStates();
+    refreshContentHealth(true);
     installButton.setEnabled(true);
 
     if (exitCode == 0) {
@@ -941,6 +1057,79 @@ void EssentialsWindow::timerCallback()
                       + ". Check the install root and try again.",
                   &norma::kantus::ThemeColors::status_failed);
     }
+}
+
+//==============================================================================
+// Content health (plan 22, F-03)
+
+void EssentialsWindow::refreshContentHealth(bool force)
+{
+    if (healthThread != nullptr)
+        return;
+
+    const auto stamp = PatchLibrary::contentHealthStamp();
+
+    if (! force && healthReport.rootStamp == stamp && ! healthRows.empty())
+        return;
+
+    juce::Component::SafePointer<EssentialsWindow> safeThis(this);
+
+    healthThread = std::make_unique<HealthScanThread>([safeThis](ContentHealthReport report) {
+        if (safeThis != nullptr)
+            safeThis->applyContentHealth(std::move(report));
+    });
+
+    healthThread->startThread();
+}
+
+void EssentialsWindow::applyContentHealth(ContentHealthReport report)
+{
+    if (healthThread != nullptr)
+    {
+        healthThread->stopThread(1000);
+        healthThread.reset();
+    }
+
+    for (auto& row : healthRows)
+        listContent.removeChildComponent(row.get());
+
+    healthRows.clear();
+    healthReport = std::move(report);
+
+    const bool showHealth = (activeTab == ActiveTab::health);
+
+    for (const auto& source : healthReport.rows)
+    {
+        auto row = std::make_unique<HealthRow>(source, *laf);
+        row->setVisible(showHealth);
+        listContent.addAndMakeVisible(*row);
+        healthRows.push_back(std::move(row));
+    }
+
+    if (showHealth)
+    {
+        resized();
+        updateHeaderStatus();
+        repaint();
+    }
+}
+
+void EssentialsWindow::showHealthTabForTest()
+{
+    setActiveTab(ActiveTab::health, false);
+}
+
+void EssentialsWindow::applyContentHealthForTest(const ContentHealthReport& report)
+{
+    applyContentHealth(report);
+}
+
+juce::String EssentialsWindow::getHealthRowStatusForTest(int index) const
+{
+    if (! juce::isPositiveAndBelow(index, static_cast<int>(healthReport.rows.size())))
+        return {};
+
+    return healthReport.rows[static_cast<std::size_t>(index)].status;
 }
 
 } // namespace kantus
