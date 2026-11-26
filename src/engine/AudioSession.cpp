@@ -1701,6 +1701,24 @@ void AudioSession::toggleLowLatencyMode()
     notifySessionMutated();
 }
 
+void AudioSession::setAudioThreadCount(int count)
+{
+    audioThreadsOverride.store(count <= 0 ? 0 : juce::jlimit(1, 256, count), std::memory_order_relaxed);
+    notifySessionMutated();
+}
+
+int AudioSession::getAudioThreadCountSetting() const noexcept
+{
+    return audioThreadsOverride.load(std::memory_order_relaxed);
+}
+
+int AudioSession::getAudioThreadCount() const noexcept
+{
+    const int wanted = audioThreadsOverride.load(std::memory_order_relaxed);
+    const int allCpus = juce::jmax(1, juce::SystemStats::getNumCpus());
+    return wanted > 0 ? juce::jmin(wanted, allCpus) : allCpus;
+}
+
 bool AudioSession::reEnableLegacyLowLatencyPlugins()
 {
     if (edit == nullptr || !legacyLowLatencyNotice.shouldShow())

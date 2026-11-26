@@ -203,9 +203,17 @@ public:
     bool isCountInEnabled() const;
     bool isLowLatencyEnabled() const noexcept { return lowLatencyEnabled.load(std::memory_order_relaxed); }
 
+    /** Audio worker threads for the Tracktion node player. 0 means every CPU, which is the
+        default and today's behaviour. The value is read when a playback context is built, so
+        a change applies at the next playback start. */
+    void setAudioThreadCount(int count);
+    /** The requested value, 0 when every CPU is used. */
+    int getAudioThreadCountSetting() const noexcept;
+    /** The count the engine behaviour reports: every CPU when no override is set. */
+    int getAudioThreadCount() const noexcept;
+
     /** A one-time migration notice for projects saved with Low Latency bypasses. */
-    const LowLatencyMigration::Notice& getLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice; }
-    bool hasLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice.shouldShow(); }
+    const LowLatencyMigration::Notice& getLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice; }    bool hasLegacyLowLatencyNotice() const noexcept { return legacyLowLatencyNotice.shouldShow(); }
     /** Re-enables every plugin in the migration notice as one undo step and marks the project fixed. */
     bool reEnableLegacyLowLatencyPlugins();
     /** Keeps the current plugin states and remembers that the notice was handled. */
@@ -400,6 +408,8 @@ private:
     juce::String makeUndoSignature() const;
 
     bool shutdownPrepared = false;
+    // Declared before the engine so it outlives the engine behaviour that reads it.
+    std::atomic<int> audioThreadsOverride { 0 };
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<PluginHostManager> pluginHost;

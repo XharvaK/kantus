@@ -734,6 +734,33 @@ void runSessionSafetySelfTests(AudioSession& session,
         safety.setUndoHistoryDepth(SessionSafety::kUndoHistoryDepth);
         safety.markClean();
     }
+
+    //==============================================================================
+    // H-03 (R21 P21): the audio thread count is a setting, and the default keeps every CPU.
+    {
+        auto& engine = session.getEngine();
+        const int allCpus = juce::jmax(1, juce::SystemStats::getNumCpus());
+        const bool defaultAll = engine.getEngineBehaviour().getNumberOfCPUsToUseForAudio() == allCpus
+                                && session.getAudioThreadCountSetting() == 0
+                                && session.getAudioThreadCount() == allCpus;
+
+        session.setAudioThreadCount(4);
+        const bool honoured = engine.getEngineBehaviour().getNumberOfCPUsToUseForAudio() == 4
+                              && session.getAudioThreadCount() == 4;
+
+        session.setAudioThreadCount(0);
+        const bool restored = engine.getEngineBehaviour().getNumberOfCPUsToUseForAudio() == allCpus
+                              && session.getAudioThreadCountSetting() == 0;
+
+        check("H-03 the audio thread count setting reaches the engine behaviour"
+                  + (defaultAll && honoured && restored
+                         ? juce::String()
+                         : juce::String(" cpus=") + juce::String(allCpus)
+                               + " default=" + juce::String(static_cast<int>(defaultAll))
+                               + " honoured=" + juce::String(static_cast<int>(honoured))
+                               + " restored=" + juce::String(static_cast<int>(restored))),
+              defaultAll && honoured && restored);
+    }
 }
 
 } // namespace kantus::tests
