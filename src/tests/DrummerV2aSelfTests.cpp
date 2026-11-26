@@ -2,7 +2,7 @@
 
 #include "engine/BandContext.h"
 #include "engine/DrumMap.h"
-#include "engine/DrummerGenerator.h"
+#include "engine/DrummerGenerator.h"`r`n#include "engine/GrooveStats.h"`r`n#include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -570,6 +570,58 @@ void runDrummerV2aSelfTests (const CheckFn& check)
         }
 
         check ("DrummerV2a_CrashNeverPastRegionEnd", ok);
+    }
+
+    // A2-05 (R20 DR7, Owner Q13 a): a three layer SFZ kit. The calibration sends the corpus
+    // q10 of the snare to the middle of the lowest layer and its q90 to the middle of the top
+    // layer, so a soft ghost plays the soft sample and a backbeat the loud one.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-kit-calibration-" + juce::Uuid().toString());
+        folder.createDirectory();
+        const auto sfz = folder.getChildFile("TestKit.sfz");
+        const juce::String text =
+            "<group> key=38 lovel=1 hivel=40 sample=snare_soft.wav\n"
+            "<region> key=38 lovel=41 hivel=90 sample=snare_mid.wav\n"
+            "<region> key=38 lovel=91 hivel=127 sample=snare_hard.wav\n"
+            "<group> key=36 lovel=1 hivel=60 sample=kick_soft.wav\n"
+            "<region> key=36 lovel=61 hivel=127 sample=kick_hard.wav\n"
+            "<group> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
+            "<region> key=42 lovel=65 hivel=127 sample=hat_hard.wav\n";
+        sfz.replaceWithText(text);
+
+        const auto layers = SessionPlayerPatch::parseSfzLayers(sfz);
+        SessionPlayerPatch::calibrateKitFromSfz("gm", sfz);
+        const auto& curves = SessionPlayerPatch::pieceCurvesFor("gm");
+        const auto snareCurve = curves[static_cast<std::size_t>(DrumPiece::snare)];
+
+        const auto& stats = GrooveStats::shared();
+        const int funk = stats.familyIndex("funk");
+        const int softQ10 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 4, 0.10))) : 0;
+        const int loudQ90 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 4, 0.90))) : 0;
+
+        bool layerShape = layers.size() == 7;
+
+        for (const auto& layer : layers)
+            layerShape = layerShape && layer.lovel <= layer.hivel;
+
+        const int ghostPlayed = snareCurve.map(softQ10);
+        const int backbeatPlayed = snareCurve.map(loudQ90);
+        const bool ghostLow = ghostPlayed >= 1 && ghostPlayed <= 40;
+        const bool backbeatHigh = backbeatPlayed >= 91 && backbeatPlayed <= 127;
+
+        // A kit with no SFZ keeps the map curve untouched.
+        const auto& none = SessionPlayerPatch::pieceCurvesFor("vst3-without-sfz");
+        bool empty = true;
+
+        for (const auto& curve : none)
+            empty = empty && curve.points.empty();
+
+        folder.deleteRecursively();
+        check("DrummerV2a_SfzKitCalibrationPutsGhostsLowAndBackbeatsHigh (q10 " + juce::String(softQ10)
+                  + " -> " + juce::String(ghostPlayed) + ", q90 " + juce::String(loudQ90) + " -> "
+                  + juce::String(backbeatPlayed) + ")",
+              layerShape && funk >= 0 && snareCurve.points.size() >= 3 && ghostLow && backbeatHigh && empty);
     }
 
     // 7. Moeller hat contour, mean beat versus e/a hats, and the rebound taper.
