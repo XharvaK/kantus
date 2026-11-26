@@ -1727,6 +1727,7 @@ struct WalkingBarPlan
     int beatTwo = 0;
     int beatThree = 0;
     int beatFour = 0;
+    std::vector<int> line;           // 2H-A07: one pitch per bar beat, any meter
     int firstPitch = 0;              // enclosure first note at beat 4
     int targetNext = 0;              // beat 1 of the next bar
     ApproachType approach = ApproachType::none;
@@ -1855,17 +1856,26 @@ std::vector<WalkingBarPlan> planWalking (const Plan& p)
         w.twoFeel = ! chorus && energy < kBassPlanTuning.twoFeelEnergy
                     && p.bars[static_cast<std::size_t> (b)].cx < kBassPlanTuning.twoFeelComplexity;
 
+        const int barBeats = juce::jmax (1, static_cast<int> (std::lround (p.barLength)));
+
+        if (barBeats != 4)
+            w.twoFeel = false;
+
+        // 2H-A07: beat 3 is heard against the chord sounding at beat 3, so a two beat chord
+        // change like | Dm7 G7 | uses the G7 tones, not the chord at the bar start.
+        const ChordSpan& beatThreeChord = p.ctx.chordAt (barStart + 2.0);
+
         const int direction = w.targetNext >= w.beatOne ? 1 : -1;
         const int midpoint = (w.beatOne + w.targetNext) / 2;
         int best = 0;
         int bestDistance = std::numeric_limits<int>::max();
 
-        for (const int interval : { chord.third(), chord.fifth(), chord.seventh() })
+        for (const int interval : { beatThreeChord.third(), beatThreeChord.fifth(), beatThreeChord.seventh() })
         {
             if (interval < 0)
                 continue;
 
-            const int candidate = closestPitch (pcOf (chord.rootPc + interval),
+            const int candidate = closestPitch (pcOf (beatThreeChord.rootPc + interval),
                                                 midpoint + direction * 2, low, high);
 
             // Beat 2 is a passing tone strictly between beats 1 and 3, so beat 3 must be at
@@ -1886,7 +1896,8 @@ std::vector<WalkingBarPlan> planWalking (const Plan& p)
 
         if (w.beatThree == 0)
         {
-            int candidate = closestPitch (pcOf (chord.rootPc + chord.fifth()), w.beatOne + direction * 3, low, high);
+            int candidate = closestPitch (pcOf (beatThreeChord.rootPc + beatThreeChord.fifth()),
+                                          w.beatOne + direction * 3, low, high);
 
             if (candidate == w.beatOne)
                 candidate = intoRange (w.beatOne + direction * 3, low, high);
@@ -1915,10 +1926,66 @@ std::vector<WalkingBarPlan> planWalking (const Plan& p)
                 w.beatFour = intoRange (w.targetNext - 1, low, high);
         }
 
+        // 2H-A07: one pitch per beat of this bar in its own meter. A four beat bar keeps the
+        // curated two feel and enclosure; every other meter walks its own beats and ends on
+        // the approach into the next target.
+        if (barBeats == 4)
+        {
+            w.line = { w.beatOne, w.beatTwo, w.beatThree, w.beatFour };
+        }
+        else
+        {
+            w.line.assign (static_cast<std::size_t> (barBeats), w.beatOne);
+            int previousPitch = w.beatOne;
+            const int walkDirection = w.targetNext >= w.beatOne ? 1 : -1;
+
+            for (int i = 1; i + 1 < barBeats; ++i)
+            {
+                const auto& at = p.ctx.chordAt (barStart + static_cast<double> (i));
+                int picked = 0;
+                int pickedDistance = std::numeric_limits<int>::max();
+
+                for (const int interval : { at.third(), at.fifth(), at.seventh() })
+                {
+                    if (interval < 0)
+                        continue;
+
+                    const int candidate = closestPitch (pcOf (at.rootPc + interval),
+                                                        previousPitch + walkDirection * 2, low, high);
+
+                    if (candidate == previousPitch)
+                        continue;
+
+                    const int distance = std::abs (candidate - previousPitch);
+
+                    if (distance < pickedDistance)
+                    {
+                        pickedDistance = distance;
+                        picked = candidate;
+                    }
+                }
+
+                if (picked == 0)
+                    picked = intoRange (previousPitch + walkDirection, low, high);
+
+                w.line[static_cast<std::size_t> (i)] = picked;
+                previousPitch = picked;
+            }
+
+            if (barBeats > 1)
+            {
+                const int approachReference = w.line[static_cast<std::size_t> (barBeats - 2)];
+                w.beatFour = approachPitchFor (w.approach, w.targetNext, approachReference, nextChord,
+                                               low, high,
+                                               drawUnit (p.seed, "walkApproachSide", absBar, 3, "side2"));
+                w.line[static_cast<std::size_t> (barBeats - 1)] = w.beatFour;
+            }
+        }
+
         if (w.firstPitch != 0)
             w.firstPitch = 0;
 
-        if (w.approach == ApproachType::enclosure)
+        if (barBeats == 4 && w.approach == ApproachType::enclosure)
             w.firstPitch = enclosureFirstPitch (w.targetNext, reference, nextChord, low, high,
                                                 drawUnit (p.seed, "walkEnclosure", absBar, 3, "enclosure"));
 
@@ -1991,6 +2058,21 @@ std::vector<Note> walkingNotes (const Plan& p)
 
             notes.push_back (walkingNote (p, beat, pitch, length, articulation, absBar));
         };
+
+        // 2H-A07: a bar that is not four beats walks its own beat count, one note per beat.
+        const int lineBeats = static_cast<int> (w.line.size());
+
+        if (lineBeats != 4 && lineBeats > 0)
+        {
+            for (int i = 0; i < lineBeats; ++i)
+            {
+                const char* articulation = i == 0 ? "root"
+                                              : (i == lineBeats - 1 ? "approach" : "passing");
+                add (barStart + static_cast<double> (i), w.line[static_cast<std::size_t> (i)], 1.0, articulation);
+            }
+
+            continue;
+        }
 
         if (w.twoFeel)
         {
