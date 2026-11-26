@@ -61,6 +61,7 @@ struct PatchInfo {
     juce::StringArray tags;
     juce::File sourceFile;
     juce::String preferredKind, preferredRelPath;
+    juce::String preferredNoneReason;
     juce::String fallbackKind, fallbackSynthPreset;
     std::vector<PatchFx> midiFx, audioFx;
     std::vector<PatchSend> sends;
@@ -80,6 +81,29 @@ struct ContentAlias {
     juce::StringArray legacy;
     bool fetched = false;
     juce::String note;
+};
+
+/**
+    One row of the content health scan: whether the engine a .kpatch prefers is present, or
+    the built-in fallback is in use and why.
+*/
+struct ContentHealthRow {
+    juce::String patchId;
+    juce::String patchName;
+    juce::String category;
+    juce::String engine;       // "sfz" or "none"
+    juce::String status;       // "ready" or "fallback"
+    juce::String relativePath;
+    juce::String detail;       // the resolution note, or the none reason
+};
+
+/** The content health scan. Rows follow the patch library order. */
+struct ContentHealthReport {
+    std::vector<ContentHealthRow> rows;
+    int readyCount = 0;
+    int fallbackCount = 0;
+    juce::int64 rootStamp = 0;  // content root, alias table and patch root mtimes
+    juce::int64 generatedAtMs = 0;
 };
 
 /**
@@ -176,6 +200,17 @@ public:
     /** The last instrument resolution note recorded for a patch id by loadPatchInto
         ("loaded <path>" or "missing file <path>"), or empty before the first load. */
     juce::String instrumentNoteFor (const juce::String& patchId) const;
+
+    //==============================================================================
+    // Content health (plan 22, F-03)
+
+    /** Scans every patch with a content engine (sfz or none). It runs file IO only and never
+        touches an Edit, so it is safe on a background thread. */
+    static ContentHealthReport scanContentHealth();
+
+    /** A stamp that changes when the content root, the alias table or the patch root changes.
+        A cached report is stale when its stamp differs. */
+    static juce::int64 contentHealthStamp();
 
 private:
     void ensureLoaded() const;

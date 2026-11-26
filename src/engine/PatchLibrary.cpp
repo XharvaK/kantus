@@ -720,6 +720,16 @@ juce::String PatchLibrary::instrumentNoteFor (const juce::String& patchId) const
     return it != instrumentNotes.end() ? it->second : juce::String();
 }
 
+ContentHealthReport PatchLibrary::scanContentHealth()
+{
+    return {};
+}
+
+juce::int64 PatchLibrary::contentHealthStamp()
+{
+    return 0;
+}
+
 //==============================================================================
 // Root discovery
 
