@@ -1131,6 +1131,54 @@ void runDrummerSelfTests (const CheckFn& check)
                    + juce::String (onMean, 2) + " ms on beat)",
                lateCount >= 12 && onCount >= 8 && lateMean - onMean >= 2.0);
     }
+
+    // 2H-A05: sparse slots, a ride slot and an empty ghost family never sample a zero
+    // quantile and clamp it to velocity 1. A followed sixteenth before the bar line asks the
+    // corpus for a kick slot it usually leaves empty.
+    {
+        int lowest = 127;
+        juce::String detail;
+
+        for (const char* style : { "rock", "jazz" })
+        {
+            for (std::uint32_t seed = 1; seed <= 4; ++seed)
+            {
+                auto request = baseRequest();
+                request.style = style;
+                request.bars = 8;
+                request.seed = seed;
+                request.fills = 0.0;
+                request.complexity = 0.7;
+                request.ghostAmount = 0.0;
+                request.humanize = 0.25;
+
+                BandContext context;
+                context.regionLengthBeats = 32.0;
+                context.pocket.bpm = request.bpm;
+                context.pocket.beatsPerBar = 4;
+                context.pocket.humanize = request.humanize;
+                context.pocket.bandSeed = 4242;
+
+                RhythmOnset onset;
+                onset.beat = 3.75;
+                onset.gridBeat = 3.75;
+                onset.offsetMs = 0.0;
+                onset.kick = 1.0f;
+                onset.velocity = 100;
+                context.followRhythm.push_back (onset);
+
+                for (const auto& note : DrummerGenerator::generate (request, context))
+                    if (note.pitch != 4)
+                        lowest = juce::jmin (lowest, note.velocity);
+
+                detail << style << "/" << juce::String (static_cast<int> (seed)) << " ";
+            }
+        }
+
+        check ("Drummer_SparseSlotsNeverClampToVelocityOne (lowest " + juce::String (lowest)
+                   + ", " + detail + ")",
+               lowest >= 15);
+    }
 }
 
 } // namespace kantus::tests
