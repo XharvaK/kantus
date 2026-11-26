@@ -247,7 +247,7 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "slideRange", 2);
     setKey(v, "pickupHits", false);
     setKey(v, "lockMode", "auto");
-    setKey(v, "lhStyle", "followRightHand");
+    setKey(v, "lhStyle", "auto");
     setKey(v, "rhMode", "commonTone");
     setKey(v, "movement", 0.5);
     setKey(v, "lfo.sync", "region");
@@ -850,7 +850,7 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
         else if (key == "lockMode")
             setKey(entry, "values", juce::StringArray { "auto", "kickOnly", "snareSpace", "off" });
         else if (key == "lhStyle")
-            setKey(entry, "values", juce::StringArray { "followRightHand", "sustainOnly",
+            setKey(entry, "values", juce::StringArray { "auto", "followRightHand", "sustainOnly",
                                                         "rootFifthOctave", "broken" });
         else if (key == "rhMode")
             setKey(entry, "values", juce::StringArray { "commonTone", "fixedInversion" });
@@ -970,7 +970,7 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = enumError("lockMode", { "auto", "kickOnly", "snareSpace", "off" });
         problem.isNotEmpty())
         return problem;
-    if (const auto problem = enumError("lhStyle", { "followRightHand", "sustainOnly",
+    if (const auto problem = enumError("lhStyle", { "auto", "followRightHand", "sustainOnly",
                                                     "rootFifthOctave", "broken" });
         problem.isNotEmpty())
         return problem;

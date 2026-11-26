@@ -2137,6 +2137,50 @@ void applyFollowWeights (std::string& cell, const BandContext& context, double b
     }
 }
 
+/** 2H-A02: holds each left hand hit up to the next hit or chord change, so the left hand
+    plays a sustained chord instead of a single 16th. Only '.' steps become '-', so a hit
+    that already owns a written sustain keeps it. */
+void sustainLeftHits (std::string& cell, const BandContext& context, double barStartBeat, int stepsPerBar)
+{
+    if (cell.empty() || stepsPerBar <= 0)
+        return;
+
+    const double barEndBeat = barStartBeat + static_cast<double> (stepsPerBar) * 0.25;
+    std::vector<int> boundaries;
+
+    for (const auto& chord : context.chords)
+        if (chord.startBeat > barStartBeat + 1.0e-6 && chord.startBeat < barEndBeat - 1.0e-6)
+            boundaries.push_back (static_cast<int> (std::lround ((chord.startBeat - barStartBeat) * 4.0)));
+
+    std::sort (boundaries.begin(), boundaries.end());
+
+    for (int s = 0; s < stepsPerBar; ++s)
+    {
+        if (! isLeftHitChar (cell[static_cast<std::size_t> (s)]))
+            continue;
+
+        int end = stepsPerBar;
+
+        for (int boundary : boundaries)
+            if (boundary > s)
+            {
+                end = juce::jmin (end, boundary);
+                break;
+            }
+
+        for (int k = s + 1; k < end; ++k)
+            if (isCellHitChar (cell[static_cast<std::size_t> (k)]))
+            {
+                end = k;
+                break;
+            }
+
+        for (int k = s + 1; k < end; ++k)
+            if (cell[static_cast<std::size_t> (k)] == '.')
+                cell[static_cast<std::size_t> (k)] = '-';
+    }
+}
+
 } // namespace
 
 namespace {
@@ -2465,6 +2509,7 @@ void Engine::generateBar (int bar)
                         if (isRightHitChar (rhBar[static_cast<std::size_t> (s)]))
                             follow[static_cast<std::size_t> (s)] = 'R';
 
+                    sustainLeftHits (follow, context, bs, stepsPerBar);
                     lhBar = follow;
                 }
             }
@@ -2483,6 +2528,7 @@ void Engine::generateBar (int bar)
                         only[static_cast<std::size_t> (step)] = followChar;
                 }
 
+                sustainLeftHits (only, context, bs, stepsPerBar);
                 lhBar = only;
             }
             else if (request.lhStyle == "rootFifthOctave")
