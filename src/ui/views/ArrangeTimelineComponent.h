@@ -147,6 +147,9 @@ public:
     /** Test hooks for the header widget diff (plan 22 item E-08). */
     int getHeaderWidgetCountForTest() const noexcept { return headerWidgets.size(); }
     juce::StringArray getHeaderWidgetStatesForTest() const;
+    /** Test hooks for the throttled live drag (plan 22 item 2H-B08). */
+    bool isClipDragWritePendingForTest() const noexcept { return clipDragWritePending; }
+    int getClipDragFlushCountForTest() const noexcept { return clipDragTimerFlushes; }
 
     /** Ruler strip geometry and Autopunch hit testing, exposed for checks. */
     juce::Rectangle<int> getCycleStripBounds() const noexcept;
@@ -874,6 +877,10 @@ private:
     // Live clip drag throttle (plan 22 item E-09).
     double lastClipDragWriteMs = 0.0;
     bool clipDragWritePending = false;
+    /** Pending drag position that the playback timer writes once the interval elapsed. */
+    juce::Point<int> pendingClipDragPos;
+    juce::ModifierKeys pendingClipDragMods;
+    int clipDragTimerFlushes = 0;
 
     // Marquee range selection state (tracked by EditItemID + multi-track index span)
     bool hasMarqueeRange = false;

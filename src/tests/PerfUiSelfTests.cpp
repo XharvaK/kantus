@@ -832,6 +832,88 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               keyRowHiddenCompact && sameFaderBudget && keyRowVisibleFull
                   && !meterArea.isEmpty() && !parentPainted && childPaints > 0);
     }
+
+    // 2H-B08: the playhead never paints into the header column, a paused drag flushes on
+    // the timer tick, and a header that became a bus disables record and input.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(900, 560);
+
+        auto* track = controller.addMidiTrack("B08 track");
+        auto* clip = track != nullptr ? addPerfMidiClip(*edit, *track, 4.0, 4.0) : nullptr;
+        view.refreshFromEdit();
+
+        const auto timeline = view.getTimelineCanvasBounds();
+        const int rulerH = view.getRulerHeightForTest();
+        const juce::Rectangle<int> leftOfTimeline(0,
+                                                  std::max(0, timeline.getY() - rulerH),
+                                                  std::max(0, timeline.getX() - 1),
+                                                  rulerH + std::min(160, timeline.getHeight()));
+
+        edit->getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+        const auto atZero = renderComponent(view);
+        edit->getTransport().setPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(4.0)));
+        const auto atFour = renderComponent(view);
+        const bool noGhostCap = ! leftOfTimeline.isEmpty()
+                                && imagesEqualInRect(atZero, atFour, leftOfTimeline);
+
+        // A live drag that pauses between moves leaves the model unwritten until the timer
+        // tick flushes the pending position.
+        const int trackIndex = track != nullptr ? te::getAudioTracks(*edit).indexOf(track) : -1;
+        const auto clipRect = (clip != nullptr && trackIndex >= 0)
+                                  ? view.getClipBoundsInCanvas(*clip, trackIndex)
+                                  : juce::Rectangle<int>{};
+        bool pendingSeen = false;
+        bool flushedOnTick = false;
+        if (! clipRect.isEmpty()) {
+            const auto down = clipRect.getCentre();
+            view.mouseDown(makePerfMouseEvent(view, down, down));
+            for (int i = 1; i <= 3; ++i)
+                view.mouseDrag(makePerfMouseEvent(view, down + juce::Point<int>(i * 3, 0), down));
+
+            pendingSeen = view.isClipDragWritePendingForTest();
+            juce::Thread::sleep(90);
+            view.runPlaybackTimerTickForTest();
+            flushedOnTick = ! view.isClipDragWritePendingForTest()
+                            && view.getClipDragFlushCountForTest() > 0;
+            view.mouseUp(makePerfMouseEvent(view, down + juce::Point<int>(9, 0), down));
+        }
+
+        // A track that received an AuxReturn plugin is a bus, so a reused header must
+        // disable record and input monitoring.
+        auto* busTrack = controller.addAudioTrack("B08 bus");
+        view.refreshFromEdit();
+
+        const auto busKey = juce::String(busTrack != nullptr ? busTrack->itemID.getRawID() : 0) + "|track";
+        bool enabledAsAudio = false;
+        for (const auto& state : view.getHeaderWidgetStatesForTest())
+            if (state.contains(busKey))
+                enabledAsAudio = state.contains("|re1") && state.contains("|ie1");
+
+        if (busTrack != nullptr) {
+            auto pluginState = te::createValueTree(te::IDs::PLUGIN, te::IDs::type,
+                                                   te::AuxReturnPlugin::xmlTypeName);
+            busTrack->pluginList.insertPlugin(pluginState, 0);
+        }
+
+        view.refreshFromEdit();
+
+        bool disabledAsBus = false;
+        for (const auto& state : view.getHeaderWidgetStatesForTest())
+            if (state.contains(busKey))
+                disabledAsBus = state.contains("|re0") && state.contains("|ie0");
+
+        check("2H-B08 the playhead stays in the timeline, a paused drag flushes and a bus header disables record"
+                  " ghostCap=" + juce::String(static_cast<int>(noGhostCap))
+                  + " pending=" + juce::String(static_cast<int>(pendingSeen))
+                  + " flushed=" + juce::String(static_cast<int>(flushedOnTick))
+                  + " enabledAsAudio=" + juce::String(static_cast<int>(enabledAsAudio))
+                  + " disabledAsBus=" + juce::String(static_cast<int>(disabledAsBus)),
+              noGhostCap && pendingSeen && flushedOnTick && enabledAsAudio && disabledAsBus);
+    }
 }
 
 } // namespace kantus::tests

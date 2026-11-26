@@ -4478,6 +4478,14 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
                                + (isAutopunchStripVisible() ? kPunchStripH : 0.0f);
 
     if (playheadX >= leftEdge && playheadX <= rightEdge) {
+        // The cap is wider than the line, so clip it to the timeline canvas; otherwise the
+        // playhead at beat 0 paints a ghost cap into the header column (plan 22 item 2H-B08).
+        juce::Graphics::ScopedSaveState playheadState(g);
+        g.reduceClipRegion(juce::Rectangle<int>(timelineBounds.getX(),
+                                                juce::roundToInt(lowerBandTop),
+                                                timelineBounds.getWidth(),
+                                                timelineBounds.getBottom() - juce::roundToInt(lowerBandTop)));
+
         g.setColour(NormaLookAndFeel::colour(d.playhead));
         g.fillRect(playheadX - kFocusW * 0.5f,
                    lowerBandTop,
@@ -9496,6 +9504,8 @@ juce::StringArray ArrangeTimelineComponent::getHeaderWidgetStatesForTest() const
               << "|e" << (w->discloseBtn != nullptr && w->discloseBtn->isExpanded() ? 1 : 0)
               << "|rv" << (w->recordBtn.isVisible() ? 1 : 0)
               << "|iv" << (w->monitorBtn.isVisible() ? 1 : 0)
+              << "|re" << (w->recordBtn.isEnabled() ? 1 : 0)
+              << "|ie" << (w->monitorBtn.isEnabled() ? 1 : 0)
               << "|fv" << (w->flattenBtn.isVisible() ? 1 : 0)
               << "|dv" << (w->discloseBtn != nullptr && w->discloseBtn->isVisible() ? 1 : 0);
         states.add(state);
