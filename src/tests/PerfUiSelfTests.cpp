@@ -75,10 +75,10 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         counters.disable();
 
         const double ratio = counters.repaintAreaRatio();
-        check("Perf UI E-01 arrange counters count ticks, paints and the full repaint area",
+        check("Perf UI E-02 arrange playback repaint area stays below 5 percent per tick",
               hasClip && counters.timerTicks == kTicks && counters.paintCalls > 0
-                  && counters.fullRepaints == kTicks && counters.componentAreaPx > 0
-                  && ratio > 0.95 && ratio <= 1.0);
+                  && counters.componentAreaPx > 0 && counters.fullRepaints == 0
+                  && counters.partialRepaints >= kTicks - 2 && ratio < 0.05);
     }
 }
 
