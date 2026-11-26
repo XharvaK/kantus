@@ -73,6 +73,10 @@ constexpr float kRadiusSm = norma::core::radius::sm;
 constexpr float kBorderW = norma::core::border::width;
 constexpr float kFocusW = norma::core::focus::width;
 
+// Live clip drag writes the model at most 15 times a second; mouse up always writes the
+// final position (plan 22 item E-09).
+constexpr double kClipDragWriteIntervalMs = 1000.0 / 15.0;
+
 constexpr float kHeaderColW = kSpace48 * 6.0f + kSpace8;
 // Minimum hit target (Norma: 24 px). Drawn sizes stay smaller where the design calls for them.
 constexpr float kHitTargetMin = kSpace24;
@@ -8289,6 +8293,127 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     repaint();
 }
 
+
+void ArrangeTimelineComponent::applyClipMoveDrag(juce::Point<int> pos,
+                                                const juce::ModifierKeys& mods,
+                                                bool force)
+{
+    if (!dragDidMove || initialClipStates.empty())
+        return;
+
+    // Alt+Drag duplicates selected clips in place under one undo transaction on first movement
+    if (dragIsAltDuplicate && !altDuplicateCreated) {
+        edit->getUndoManager().beginNewTransaction("Duplicate Regions");
+        dragTransactionOpened = true;
+        altDuplicateCreated = true;
+
+        std::vector<te::EditItemID> newSelection;
+        newSelection.reserve(initialClipStates.size());
+        for (auto& st : initialClipStates) {
+            if (auto* orig = te::findClipForID(*edit, st.clipId)) {
+                if (auto dup = te::duplicateClip(*orig)) {
+                    if (st.clipId == activeClipId)
+                        activeClipId = dup->itemID;
+                    st.clipId = dup->itemID;
+                    newSelection.push_back(dup->itemID);
+                }
+            }
+        }
+        if (!newSelection.empty())
+            selectedClipIds = std::move(newSelection);
+    } else if (!dragTransactionOpened) {
+        edit->getUndoManager().beginNewTransaction("Move Regions");
+        dragTransactionOpened = true;
+        auto& dragPerf = perf_ui::arrangeCounters();
+        if (dragPerf.enabled)
+            ++dragPerf.dragUndoSteps;
+    }
+
+    // Live drag writes the model at most 15 times a second; mouse up forces the final
+    // position into the same undo transaction (plan 22 item E-09).
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    if (!force && (nowMs - lastClipDragWriteMs) < kClipDragWriteIntervalMs) {
+        clipDragWritePending = true;
+        repaint();
+        return;
+    }
+
+    lastClipDragWriteMs = nowMs;
+    clipDragWritePending = false;
+
+    // Signed delta snapper: allows dragging freely left AND right!
+    double minInitStartB = std::numeric_limits<double>::max();
+    int anchorTrackIdx = -1;
+    for (const auto& st : initialClipStates) {
+        minInitStartB = std::min(minInitStartB, st.startBeat);
+        if (st.clipId == activeClipId)
+            anchorTrackIdx = st.audioTrackIndex;
+    }
+    if (anchorTrackIdx < 0)
+        anchorTrackIdx = initialClipStates.front().audioTrackIndex;
+
+    const bool ignoreSnap = mods.isShiftDown();
+    const double rawBeat = xToBeat(static_cast<float>(pos.x));
+    const double rawDeltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
+    const double clampedDeltaB = std::max(rawDeltaB, -minInitStartB);
+
+    const auto* hoverRow = findRowAtTimelineY(pos.y);
+    const int hoverAudioIdx = (hoverRow != nullptr && hoverRow->kind == RowKind::audioTrack)
+                                  ? hoverRow->audioTrackIndex
+                                  : -1;
+    const auto audioTracks = te::getAudioTracks(*edit);
+    const bool hasValidTrackMove = (hoverAudioIdx >= 0 && anchorTrackIdx >= 0 && !audioTracks.isEmpty());
+    int trackDelta = hasValidTrackMove ? (hoverAudioIdx - anchorTrackIdx) : 0;
+
+    if (trackDelta != 0) {
+        int firstIdx = initialClipStates.front().audioTrackIndex;
+        bool multiTrack = false;
+        bool sawMidi = false;
+        bool sawAudio = false;
+        bool sawPlayer = false;
+        for (const auto& st : initialClipStates) {
+            if (st.audioTrackIndex != firstIdx)
+                multiTrack = true;
+            if (auto* c = te::findClipForID(*edit, st.clipId)) {
+                if (auto* midi = dynamic_cast<te::MidiClip*>(c)) {
+                    if (PlayerController::isPlayerRegion(*midi))
+                        sawPlayer = true;
+                    else
+                        sawMidi = true;
+                } else {
+                    sawAudio = true;
+                }
+            }
+        }
+        const int kindsPresent = (sawAudio ? 1 : 0) + (sawMidi ? 1 : 0) + (sawPlayer ? 1 : 0);
+        if (multiTrack && (kindsPresent > 1 || std::abs(pos.y - dragStartPos.y) < px(norma::core::space::s12 + norma::core::space::s2)))
+            trackDelta = 0;
+    }
+
+    for (const auto& st : initialClipStates) {
+        auto* clip = te::findClipForID(*edit, st.clipId);
+        if (clip == nullptr)
+            continue;
+
+        const double targetStartB = std::max(0.0, st.startBeat + clampedDeltaB);
+        clip->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetStartB)), false, true);
+        {
+            auto& dragPerf = perf_ui::arrangeCounters();
+            if (dragPerf.enabled)
+                ++dragPerf.dragModelWrites;
+        }
+
+        if (hasValidTrackMove && st.audioTrackIndex >= 0) {
+            const int dstIdx = std::clamp(st.audioTrackIndex + trackDelta, 0, audioTracks.size() - 1);
+            if (auto* dstTrack = audioTracks.getUnchecked(dstIdx)) {
+                if (clip->getTrack() != dstTrack && canClipMoveToTrack(*clip, *dstTrack))
+                    clip->moveTo(*dstTrack);
+            }
+        }
+    }
+
+    repaint();
+}
 void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 {
     if (edit == nullptr || dragMode == DragMode::none)
@@ -8387,110 +8512,9 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
-        case DragMode::moveClips: {
-            if (!dragDidMove || initialClipStates.empty())
-                break;
-
-            // Alt+Drag duplicates selected clips in place under one undo transaction on first movement
-            if (dragIsAltDuplicate && !altDuplicateCreated) {
-                edit->getUndoManager().beginNewTransaction("Duplicate Regions");
-                dragTransactionOpened = true;
-                altDuplicateCreated = true;
-
-                std::vector<te::EditItemID> newSelection;
-                newSelection.reserve(initialClipStates.size());
-                for (auto& st : initialClipStates) {
-                    if (auto* orig = te::findClipForID(*edit, st.clipId)) {
-                        if (auto dup = te::duplicateClip(*orig)) {
-                            if (st.clipId == activeClipId)
-                                activeClipId = dup->itemID;
-                            st.clipId = dup->itemID;
-                            newSelection.push_back(dup->itemID);
-                        }
-                    }
-                }
-                if (!newSelection.empty())
-                    selectedClipIds = std::move(newSelection);
-            } else if (!dragTransactionOpened) {
-                edit->getUndoManager().beginNewTransaction("Move Regions");
-                dragTransactionOpened = true;
-                auto& dragPerf = perf_ui::arrangeCounters();
-                if (dragPerf.enabled)
-                    ++dragPerf.dragUndoSteps;
-            }
-
-            // Signed delta snapper: allows dragging freely left AND right!
-            double minInitStartB = std::numeric_limits<double>::max();
-            int anchorTrackIdx = -1;
-            for (const auto& st : initialClipStates) {
-                minInitStartB = std::min(minInitStartB, st.startBeat);
-                if (st.clipId == activeClipId)
-                    anchorTrackIdx = st.audioTrackIndex;
-            }
-            if (anchorTrackIdx < 0)
-                anchorTrackIdx = initialClipStates.front().audioTrackIndex;
-
-            const double rawDeltaB = snapDeltaBeats(rawBeat - dragStartBeat, ignoreSnap);
-            const double clampedDeltaB = std::max(rawDeltaB, -minInitStartB);
-
-            const auto* hoverRow = findRowAtTimelineY(pos.y);
-            const int hoverAudioIdx = (hoverRow != nullptr && hoverRow->kind == RowKind::audioTrack)
-                                          ? hoverRow->audioTrackIndex
-                                          : -1;
-            const auto audioTracks = te::getAudioTracks(*edit);
-            const bool hasValidTrackMove = (hoverAudioIdx >= 0 && anchorTrackIdx >= 0 && !audioTracks.isEmpty());
-            int trackDelta = hasValidTrackMove ? (hoverAudioIdx - anchorTrackIdx) : 0;
-
-            if (trackDelta != 0) {
-                int firstIdx = initialClipStates.front().audioTrackIndex;
-                bool multiTrack = false;
-                bool sawMidi = false;
-                bool sawAudio = false;
-                bool sawPlayer = false;
-                for (const auto& st : initialClipStates) {
-                    if (st.audioTrackIndex != firstIdx)
-                        multiTrack = true;
-                    if (auto* c = te::findClipForID(*edit, st.clipId)) {
-                        if (auto* midi = dynamic_cast<te::MidiClip*>(c)) {
-                            if (PlayerController::isPlayerRegion(*midi))
-                                sawPlayer = true;
-                            else
-                                sawMidi = true;
-                        } else {
-                            sawAudio = true;
-                        }
-                    }
-                }
-                const int kindsPresent = (sawAudio ? 1 : 0) + (sawMidi ? 1 : 0) + (sawPlayer ? 1 : 0);
-                if (multiTrack && (kindsPresent > 1 || std::abs(pos.y - dragStartPos.y) < px(norma::core::space::s12 + norma::core::space::s2)))
-                    trackDelta = 0;
-            }
-
-            for (const auto& st : initialClipStates) {
-                auto* clip = te::findClipForID(*edit, st.clipId);
-                if (clip == nullptr)
-                    continue;
-
-                const double targetStartB = std::max(0.0, st.startBeat + clampedDeltaB);
-                clip->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetStartB)), false, true);
-                {
-                    auto& dragPerf = perf_ui::arrangeCounters();
-                    if (dragPerf.enabled)
-                        ++dragPerf.dragModelWrites;
-                }
-
-                if (hasValidTrackMove && st.audioTrackIndex >= 0) {
-                    const int dstIdx = std::clamp(st.audioTrackIndex + trackDelta, 0, audioTracks.size() - 1);
-                    if (auto* dstTrack = audioTracks.getUnchecked(dstIdx)) {
-                        if (clip->getTrack() != dstTrack && canClipMoveToTrack(*clip, *dstTrack))
-                            clip->moveTo(*dstTrack);
-                    }
-                }
-            }
-            repaint();
-            break;
-        }
-        case DragMode::trimLeft: {
+        case DragMode::moveClips:
+            applyClipMoveDrag(pos, event.mods, false);
+            break;        case DragMode::trimLeft: {
             if (initialClipStates.empty())
                 break;
             if (!dragTransactionOpened) {
@@ -8777,6 +8801,11 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
         dragMode = DragMode::none;
         return;
     }
+
+    // The throttled live drag always writes its very last position on mouse up, inside the
+    // same undo transaction (plan 22 item E-09).
+    if (dragMode == DragMode::moveClips && dragDidMove)
+        applyClipMoveDrag(event.getPosition(), event.mods, true);
 
     const DragMode finishedMode = dragMode;
     const bool didMove = dragDidMove;

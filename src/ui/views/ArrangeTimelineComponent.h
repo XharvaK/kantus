@@ -684,6 +684,10 @@ private:
     te::VolumeAndPanPlugin* getTrackVolumePlugin(te::Track& track) const;
     void updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods);
 
+    /** Moves every clip of the active drag to the pointer; `force` writes the final position
+        on mouse up regardless of the live-drag throttle (plan 22 item E-09). */
+    void applyClipMoveDrag(juce::Point<int> pos, const juce::ModifierKeys& mods, bool force);
+
     /** Records one playback repaint request in the perf counters and asks JUCE for it
         (plan 22 item E-01). */
     void requestPlaybackRepaint();
@@ -866,6 +870,10 @@ private:
     bool hasPaintedPlayhead = false;
     bool hasRequestedPlayhead = false;
     juce::Rectangle<int> lastPlayheadRepaintArea;
+
+    // Live clip drag throttle (plan 22 item E-09).
+    double lastClipDragWriteMs = 0.0;
+    bool clipDragWritePending = false;
 
     // Marquee range selection state (tracked by EditItemID + multi-track index span)
     bool hasMarqueeRange = false;

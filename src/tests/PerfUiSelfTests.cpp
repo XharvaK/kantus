@@ -448,8 +448,10 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         auto* clip = track != nullptr ? addPerfMidiClip(*edit, *track, 0.0, 8.0) : nullptr;
         view.refreshFromEdit();
 
-        const auto clipRect = clip != nullptr ? view.getClipBoundsInCanvas(*clip, 0)
-                                              : juce::Rectangle<int>{};
+        const int trackIndex = track != nullptr ? te::getAudioTracks(*edit).indexOf(track) : -1;
+        const auto clipRect = (clip != nullptr && trackIndex >= 0)
+                                  ? view.getClipBoundsInCanvas(*clip, trackIndex)
+                                  : juce::Rectangle<int>{};
         const auto clipId = clip != nullptr ? clip->itemID : te::EditItemID{};
         int writes = 0;
         int undoSteps = 0;
