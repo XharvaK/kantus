@@ -260,7 +260,6 @@ private:
     struct SfzBank {
         enum class Kind { sfz, sf2 };
 
-        std::uint32_t generation = 0;
         Kind kind = Kind::sfz;
         int sf2PresetIndex = -1;
         juce::String presetName;
@@ -393,6 +392,8 @@ private:
                             std::function<void(bool)> callback);
     bool recordBankFailure(const juce::File& file, bool isSf2, int presetIndex,
                            const juce::String& message);
+    void publishBankFromCache(const juce::File& file, bool isSf2,
+                              std::shared_ptr<const SfzBank> bank);
     void publishSfzBank(std::shared_ptr<SfzBank> newBank);
     void reclaimRetiredSfzBanks();
     void scheduleRetiredBankReclaim();
@@ -406,6 +407,9 @@ private:
     std::atomic<bool> sfzActive { false };
     std::atomic<const SfzBank*> activeSfzBank { nullptr };
     std::atomic<std::uint32_t> sfzGeneration { 0 };
+    /** Per-instance publication generation. Banks can be shared through the cache,
+        so the bank object cannot carry a generation that another instance bumps. */
+    std::atomic<std::uint32_t> publishedBankGeneration { 0 };
     std::atomic<int> audioInFlight { 0 };
     std::atomic<bool> panicRequested { false };
     std::atomic<int> liveVoiceCount { 0 };

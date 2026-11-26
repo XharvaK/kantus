@@ -1558,6 +1558,14 @@ bool StarterInstrumentPlugin::loadBankSync(const juce::File& file, bool isSf2, i
     // A synchronous load supersedes any async decode still running.
     sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel);
 
+    const BankCacheKey cacheKey = makeBankCacheKey(file, isSf2 ? presetIndex : -1, false);
+    auto& cache = DecodedBankCache<SfzBank>::getInstance();
+
+    if (auto cached = cache.find(cacheKey)) {
+        publishBankFromCache(file, isSf2, std::move(cached));
+        return true;
+    }
+
     std::shared_ptr<SfzBank> newBank;
     juce::String error;
     const bool decoded = isSf2
@@ -1567,6 +1575,7 @@ bool StarterInstrumentPlugin::loadBankSync(const juce::File& file, bool isSf2, i
     if (! decoded)
         return recordBankFailure(file, isSf2, presetIndex, error);
 
+    cache.store(cacheKey, newBank);
     {
         std::lock_guard<std::mutex> lock(sfzManageMutex);
         lastSfzError.clear();
@@ -1581,6 +1590,29 @@ bool StarterInstrumentPlugin::loadBankSync(const juce::File& file, bool isSf2, i
     sfzPathValue = file.getFullPathName();
     changed();
     return true;
+}
+
+void StarterInstrumentPlugin::publishBankFromCache(const juce::File& file, bool isSf2,
+                                                   std::shared_ptr<const SfzBank> bank)
+{
+    // Cached banks are created as non-const SfzBank objects; the cache only hands
+    // them out as const so no caller can change shared state.
+    std::shared_ptr<SfzBank> shared = std::const_pointer_cast<SfzBank>(std::move(bank));
+    const int loadedPreset = shared != nullptr ? shared->sf2PresetIndex : -1;
+
+    {
+        std::lock_guard<std::mutex> lock(sfzManageMutex);
+        lastSfzError.clear();
+        sfzMissing = false;
+    }
+
+    publishSfzBank(std::move(shared));
+    sfzActive.store(true, std::memory_order_seq_cst);
+    state.setProperty(kSfzMissingProp, false, nullptr);
+    state.setProperty(kSampleBankKindProp, isSf2 ? "sf2" : "sfz", nullptr);
+    state.setProperty(kSf2PresetIndexProp, isSf2 ? loadedPreset : -1, nullptr);
+    sfzPathValue = file.getFullPathName();
+    changed();
 }
 
 bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool isSf2,
@@ -1598,6 +1630,22 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
     if (sfzLoadThread.joinable())
         sfzLoadThread.join();
 
+    const BankCacheKey cacheKey = makeBankCacheKey(file, isSf2 ? presetIndex : -1, false);
+    auto& cache = DecodedBankCache<SfzBank>::getInstance();
+
+    if (auto cached = cache.find(cacheKey)) {
+        {
+            std::lock_guard<std::mutex> lock(sfzManageMutex);
+            pendingBankDisplayName.clear();
+        }
+        publishBankFromCache(file, isSf2, std::move(cached));
+        sfzLoadProgress.store(1.0f, std::memory_order_release);
+        sfzLoadInProgress.store(false, std::memory_order_release);
+        if (callback)
+            callback(true);
+        return true;
+    }
+
     sfzLoadInProgress.store(true, std::memory_order_release);
     sfzLoadProgress.store(0.0f, std::memory_order_release);
     sfzDecodeOffMessageThread.store(false, std::memory_order_release);
@@ -1610,7 +1658,8 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
 
     try {
         sfzLoadThread = std::thread([this, file, isSf2, presetIndex,
-                                     callback = std::move(callback), alive, requestId]() mutable {
+                                     callback = std::move(callback), alive, requestId,
+                                     cacheKey]() mutable {
             sfzDecodeOffMessageThread.store(true, std::memory_order_release);
 
             auto shouldCancel = [this, alive, requestId]() -> bool {
@@ -1626,7 +1675,7 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
 
             auto publish = [this, file, isSf2, presetIndex, error, decoded,
                             bank = std::move(bank), callback = std::move(callback),
-                            alive, requestId]() mutable {
+                            alive, requestId, cacheKey]() mutable {
                 if (!alive->load(std::memory_order_acquire))
                     return;
 
@@ -1640,6 +1689,7 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                             pendingBankDisplayName.clear();
                         }
                         const int loadedPreset = bank != nullptr ? bank->sf2PresetIndex : -1;
+                        DecodedBankCache<SfzBank>::getInstance().store(cacheKey, bank);
                         publishSfzBank(std::move(bank));
                         sfzActive.store(true, std::memory_order_seq_cst);
                         state.setProperty(kSfzMissingProp, false, nullptr);
@@ -1819,11 +1869,8 @@ void StarterInstrumentPlugin::publishSfzBank(std::shared_ptr<SfzBank> newBank)
     std::lock_guard<std::mutex> lock(sfzManageMutex);
 
     const std::uint32_t nextGen = sfzGeneration.fetch_add(1u, std::memory_order_acq_rel) + 1u;
-    const SfzBank* rawPtr = nullptr;
-    if (newBank != nullptr) {
-        newBank->generation = nextGen;
-        rawPtr = newBank.get();
-    }
+    publishedBankGeneration.store(nextGen, std::memory_order_release);
+    const SfzBank* rawPtr = newBank != nullptr ? newBank.get() : nullptr;
 
     if (ownedCurrentBank != nullptr)
         retiredBanks.push_back(std::move(ownedCurrentBank));
@@ -1944,16 +1991,30 @@ void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueT
         const juce::String kind = v.getProperty(kSampleBankKindProp).toString();
         const bool isSf2 = kind == "sf2"
                            || (kind.isEmpty() && path.endsWithIgnoreCase(".sf2"));
-        sfzPathValue = path;
+        const int presetIndex = static_cast<int>(v.getProperty(kSf2PresetIndexProp, isSf2 ? 0 : -1));
 
-        if (path.isNotEmpty() && juce::File(path).existsAsFile()) {
-            if (isSf2)
-                loadSf2File(juce::File(path),
-                            static_cast<int>(v.getProperty(kSf2PresetIndexProp, 0)));
-            else
-                loadSfzFile(juce::File(path));
-        } else {
-            sfzActive.store(false, std::memory_order_release);
+        const juce::String currentPath = sfzPathValue.get();
+        const juce::String currentKind = state.getProperty(kSampleBankKindProp).toString();
+        const int currentPreset = static_cast<int>(state.getProperty(kSf2PresetIndexProp, -1));
+        const bool sameBank = path.isNotEmpty()
+                              && path == currentPath
+                              && kind == currentKind
+                              && (! isSf2 || presetIndex == currentPreset);
+
+        // A/B snapshots and project reloads reach this with the same bank request.
+        // The loaded bank (or the load already in progress) is kept instead of
+        // decoding the file again.
+        if (! sameBank) {
+            sfzPathValue = path;
+
+            if (path.isNotEmpty() && juce::File(path).existsAsFile()) {
+                if (isSf2)
+                    loadSf2File(juce::File(path), presetIndex);
+                else
+                    loadSfzFile(juce::File(path));
+            } else {
+                sfzActive.store(false, std::memory_order_release);
+            }
         }
     }
 }
@@ -2392,9 +2453,11 @@ void StarterInstrumentPlugin::chokeSfzGroupAudioThread(int group, std::uint64_t 
 {
     // A voice whose region has off_by equal to this group fades out. The fade time comes from
     // the voice's own off_mode (fast 5 ms, normal 40 ms). Nothing is hard stopped.
+    const auto bankGeneration = publishedBankGeneration.load(std::memory_order_acquire);
+
     for (auto& v : voices) {
         if (!v.active || v.mode != VoiceMode::sfzSample || v.age > maxAge
-            || v.sfzBankGen != bank->generation)
+            || v.sfzBankGen != bankGeneration)
             continue;
 
         if (v.sfzRegionIndex < 0 || v.sfzRegionIndex >= static_cast<int>(bank->regions.size()))
@@ -2446,7 +2509,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.midiNote = midiNote;
     v.velocity = clampedVel;
     v.age = ++voiceAgeCounter;
-    v.sfzBankGen = bank->generation;
+    v.sfzBankGen = publishedBankGeneration.load(std::memory_order_acquire);
     v.sfzRegionIndex = regionIndex;
     // The sample step is (bank rate / engine rate) times the note's shift from the
     // region key centre, fixed for the life of the voice. The render loop only
@@ -2616,6 +2679,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 {
     const double invSr = invSampleRate;
     v.elapsedSeconds += invSr;
+    const auto bankGeneration = publishedBankGeneration.load(std::memory_order_acquire);
 
     tests::countVoiceSample();
 
@@ -3210,7 +3274,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::sfzSample: {
             if (bank == nullptr
-                || v.sfzBankGen != bank->generation
+                || v.sfzBankGen != bankGeneration
                 || v.sfzRegionIndex < 0
                 || v.sfzRegionIndex >= static_cast<int>(bank->regions.size())) {
                 deactivateVoice(v);
