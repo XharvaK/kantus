@@ -567,6 +567,48 @@ void checkGhosts (const CheckFn& check, const GrooveLibrary& library)
     check ("DrumGroove_GhostAmountThinsOnlyGhosts", noGhosts && same && ! a.empty());
 }
 
+/** A2-03 (R20 DR4, Owner Q7 a, T14): Phrase Variation raises the number of distinct phrases
+    and never plays one phrase three chunks in a row. */
+void checkVariation (const CheckFn& check, const GrooveLibrary& library)
+{
+    if (missing (library, "DrumGroove_PhraseVariationRaisesTheDistinctCount", check))
+        return;
+
+    auto request = makeRequest ("rock", 16);
+    request.fills = 0.0;
+
+    auto phrasesAt = [&request, &library] (double variation)
+    {
+        request.variation = variation;
+        DrumGrooveChoice choice;
+        renderWith (request, makeContext (16, 100.0), {}, &choice);
+        return choice.phraseIndices;
+    };
+
+    const auto plain = phrasesAt (0.0);
+    const auto varied = phrasesAt (0.7);
+
+    auto distinct = [] (const std::vector<int>& indices)
+    {
+        std::set<int> unique (indices.begin(), indices.end());
+        return static_cast<int> (unique.size());
+    };
+
+    bool noTriple = true;
+
+    for (std::size_t i = 2; i < varied.size(); ++i)
+        if (varied[i] == varied[i - 1] && varied[i - 1] == varied[i - 2])
+            noTriple = false;
+
+    const int plainCount = distinct (plain);
+    const int variedCount = distinct (varied);
+
+    check ("DrumGroove_PhraseVariationRaisesTheDistinctCount (" + juce::String (plainCount) + " vs "
+               + juce::String (variedCount) + " phrases over " + juce::String (static_cast<int> (varied.size()))
+               + " chunks)",
+           plain.size() >= 8 && varied.size() == plain.size() && variedCount > plainCount && noTriple);
+}
+
 /** A2-01 (R20 DR3, T3): Ghost Amount adds ghosts as well as removing them, following the
     target function from the take's own ghost count and the family's 90th percentile. */
 void checkGhostTarget (const CheckFn& check, const GrooveLibrary& library)
@@ -1296,6 +1338,7 @@ void runDrumGrooveEngineSelfTests (const CheckFn& check)
     checkSteering (check, library);
     checkGhosts (check, library);
     checkGhostTarget (check, library);
+    checkVariation (check, library);
     checkFills (check, library);
     checkBackbeat (check, library);
     checkFourLimbs (check, library);

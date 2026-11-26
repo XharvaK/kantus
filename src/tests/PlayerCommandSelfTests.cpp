@@ -850,6 +850,32 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_RecipeKeysRejectOutOfRange", rejects);
     }
 
+    // A2-03 (R20 DR4, Owner Q7 a): a new Drummer region ships with Phrase Variation 0.3, and
+    // an existing region keeps the value stored in its recipe.
+    {
+        const auto trackId = createMidiTrack(service, "Players Variation Default");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 472 },
+                                                         { "bars", 8 }, { "style", "rock" }, { "seed", 13 } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        auto* clip = midiClipById(*service.edit(), clipId);
+        const double shipped = clip != nullptr
+                                   ? numberOf(vget(PlayerController::getRecipe(*clip), "variation")) : -1.0;
+
+        bool kept = false;
+        bool movedNotes = false;
+
+        if (clip != nullptr) {
+            const auto before = vget(PlayerController::inspect(*clip), "eventsHash").toString();
+            auto params = objectOf({ { "variation", 0.9 } });
+            kept = PlayerController::setParams(*clip, params, nullptr, "Test Variation");
+            const auto after = vget(PlayerController::inspect(*clip), "eventsHash").toString();
+            movedNotes = after != before;
+        }
+
+        check("Players_VariationShipsAtPointThreeAndIsWired", std::abs(shipped - 0.3) < 1e-9 && kept && movedNotes);
+    }
+
     // A-02 (R20 W0 row 4): the region digest carries the measured corpus facts.
     {
         const auto trackId = createMidiTrack(service, "Players Inspect Digests");
