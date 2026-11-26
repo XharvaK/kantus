@@ -140,6 +140,9 @@ public:
     juce::Rectangle<int> getChordLaneBounds() const noexcept;
     juce::Rectangle<int> getTrackLaneBounds(int audioTrackIndex) const noexcept;
 
+    /** Test hook: runs one playback timer tick, as the message thread would (plan 22 item E-01). */
+    void runPlaybackTimerTickForTest();
+
     /** Ruler strip geometry and Autopunch hit testing, exposed for checks. */
     juce::Rectangle<int> getCycleStripBounds() const noexcept;
     juce::Rectangle<int> getPunchStripBounds() const noexcept;
@@ -671,6 +674,10 @@ private:
     juce::AudioThumbnail* getOrCreateThumbnail(const juce::File& file);
     te::VolumeAndPanPlugin* getTrackVolumePlugin(te::Track& track) const;
     void updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods);
+
+    /** Records one playback repaint request in the perf counters and asks JUCE for it
+        (plan 22 item E-01). */
+    void requestPlaybackRepaint();
 
     // Header host mouse forwarding
     void selectHeaderRow(const DisplayRow& row);

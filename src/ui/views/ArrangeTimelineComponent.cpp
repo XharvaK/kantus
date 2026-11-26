@@ -1,4 +1,7 @@
 #include "ui/views/ArrangeTimelineComponent.h"
+
+#include "tests/PerfUiSelfTests.h"
+
 #include "engine/Profiling.h"
 #include "ui/views/ChannelStripComponent.h"
 
@@ -4336,6 +4339,10 @@ void ArrangeTimelineComponent::resized()
 void ArrangeTimelineComponent::paint(juce::Graphics& g)
 {
     KANTUS_ZONE("Arrange paint");
+    auto& perf = perf_ui::arrangeCounters();
+    if (perf.enabled)
+        ++perf.paintCalls;
+
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
@@ -9220,6 +9227,10 @@ void ArrangeTimelineComponent::timerCallback()
     if (edit == nullptr)
         return;
 
+    auto& perf = perf_ui::arrangeCounters();
+    if (perf.enabled)
+        ++perf.timerTicks;
+
     bool needsRepaint = false;
     bool needsHeaderRepaint = false;
 
@@ -9306,7 +9317,25 @@ void ArrangeTimelineComponent::timerCallback()
     if (needsHeaderRepaint)
         headerHost.repaint();
     if (needsRepaint)
-        repaint();
+        requestPlaybackRepaint();
+}
+
+void ArrangeTimelineComponent::runPlaybackTimerTickForTest()
+{
+    timerCallback();
+}
+
+void ArrangeTimelineComponent::requestPlaybackRepaint()
+{
+    auto& perf = perf_ui::arrangeCounters();
+    if (perf.enabled) {
+        ++perf.fullRepaints;
+        const std::int64_t area = static_cast<std::int64_t>(std::max(0, getWidth()))
+                                  * static_cast<std::int64_t>(std::max(0, getHeight()));
+        perf.repaintAreaPx += area;
+        perf.componentAreaPx += area;
+    }
+    repaint();
 }
 
 CycleStripModel::Geometry ArrangeTimelineComponent::makeCycleStripGeometry() const noexcept
