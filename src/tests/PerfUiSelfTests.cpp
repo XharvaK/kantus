@@ -249,6 +249,16 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         check("Perf UI E-04 a meter tick does not run the strip paint and the EQ path is cached",
               eq != nullptr && firstPaintBuilds > 0 && secondPaintBuilds == 0
                   && counters.meterTicks == 1 && counters.stripRepaintsForMeter == 0);
+
+        // The child painters must produce exactly the pixels the strip paint produced before.
+        strip.setMeterLevels(0.75f, 0.6f, 4.0f);
+        const auto withMeterChildren = renderComponent(strip);
+        strip.setMeterChildrenVisibleForTest(false);
+        const auto withoutMeterChildren = renderComponent(strip);
+        strip.setMeterChildrenVisibleForTest(true);
+
+        check("Perf UI E-04 meter child pixels equal the strip paint pixel for pixel",
+              imagesEqual(withMeterChildren, withoutMeterChildren));
     }
 }
 

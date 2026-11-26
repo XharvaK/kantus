@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 
 namespace kantus {
 
@@ -273,6 +274,40 @@ private:
 };
 
 //==============================================================================
+// The stereo meter and the gain reduction bar paint themselves, so a meter tick repaints
+// only these children and never the strip card, its slots or its text (plan 22 item E-04).
+// The child draws in the strip's own coordinates, so the pixels are exactly the ones the
+// strip paint produced before.
+class ChannelStripComponent::MeterChild final : public juce::Component {
+public:
+    MeterChild(ChannelStripComponent& ownerRef, bool gainReductionRef)
+        : owner(ownerRef), gainReduction(gainReductionRef)
+    {
+        // Clicks and hover belong to the strip, which owns the meter reset and the tooltip.
+        setInterceptsMouseClicks(false, false);
+        setWantsKeyboardFocus(false);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        auto& perf = perf_ui::channelStripCounters();
+        if (perf.enabled)
+            ++perf.meterChildPaints;
+
+        juce::Graphics::ScopedSaveState state(g);
+        g.setOrigin(-getX(), -getY());
+        if (gainReduction)
+            owner.paintGainReductionBar(g);
+        else
+            owner.paintStereoMeter(g);
+    }
+
+private:
+    ChannelStripComponent& owner;
+    bool gainReduction = false;
+};
+
+//==============================================================================
 // ChannelStripComponent
 //==============================================================================
 
@@ -473,6 +508,11 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
         addAndMakeVisible(*fxFocusStops[i]);
         fxFocusStops[i]->setExplicitFocusOrder(2 + slotIdx);
     }
+
+    meterWellChild = std::make_unique<MeterChild>(*this, false);
+    grBarChild = std::make_unique<MeterChild>(*this, true);
+    addChildComponent(*meterWellChild);
+    addChildComponent(*grBarChild);
 
     refreshFromTrack();
 }
@@ -713,7 +753,10 @@ void ChannelStripComponent::resetMeterClip()
     peakHoldR = 0.0f;
     peakHoldTicksL = 0;
     peakHoldTicksR = 0;
-    repaint(layout.stereoMeterRect);
+    if (meterWellChild != nullptr)
+        meterWellChild->repaint();
+    else
+        repaint(layout.stereoMeterRect);
 }
 
 void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainReductionDb)
@@ -788,8 +831,18 @@ void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainR
     if (changed) {
         auto& perf = perf_ui::channelStripCounters();
         if (perf.enabled)
-            ++perf.stripRepaintsForMeter;
-        repaint(layout.stereoMeterRect.getUnion(layout.grBarRect));
+            ++perf.meterChildRepaints;
+
+        // The wells are children now, so a meter tick repaints them alone (plan 22 item E-04).
+        if (meterWellChild != nullptr) {
+            meterWellChild->repaint();
+            if (grBarChild != nullptr)
+                grBarChild->repaint();
+        } else {
+            if (perf.enabled)
+                ++perf.stripRepaintsForMeter;
+            repaint(layout.stereoMeterRect.getUnion(layout.grBarRect));
+        }
     }
 }
 
@@ -1267,6 +1320,16 @@ void ChannelStripComponent::resized()
     panSlider.setBounds(layout.panSliderRect);
     volumeSlider.setBounds(layout.faderRect);
 
+    // The meter wells are children now; a tick repaints them alone (plan 22 item E-04).
+    if (meterWellChild != nullptr) {
+        meterWellChild->setBounds(layout.stereoMeterRect);
+        meterWellChild->setVisible(!layout.stereoMeterRect.isEmpty());
+    }
+    if (grBarChild != nullptr) {
+        grBarChild->setBounds(layout.grBarRect);
+        grBarChild->setVisible(!layout.grBarRect.isEmpty());
+    }
+
     if (nameFocusStop != nullptr) {
         nameFocusStop->setBounds(getNameEditorBounds());
         nameFocusStop->setVisible(!masterStrip);
@@ -1387,6 +1450,9 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
             setMouseCursor(isClickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
         }
         repaint();
+        // The meter well's border follows the hover state, so its child repaints too.
+        if (meterWellChild != nullptr)
+            meterWellChild->repaint();
     }
 }
 
@@ -1504,39 +1570,30 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         if (auto* eq = findChannelEq()) {
             const bool eqActive = eq->isEnabled();
-            auto& eqPerf = perf_ui::channelStripCounters();
-            if (eqPerf.enabled)
-                ++eqPerf.eqPathBuilds;
-            const int steps = std::max(24, layout.eqRect.getWidth() / 2);
-            const float padX = norma::core::space::s4;
-            const float plotW = std::max(1.0f, eqF.getWidth() - padX * 2.0f);
-            const float plotHalfH = std::max(1.0f, (eqF.getHeight() - norma::core::space::s6) * 0.5f);
-            const float midY = eqF.getCentreY();
+            const auto signature = eqThumbnailSignature(*eq);
 
-            juce::Path curve;
-            juce::Path fill;
-            for (int i = 0; i <= steps; ++i) {
-                const float frac = static_cast<float>(i) / static_cast<float>(steps);
-                const float hz = kMinEqFreqHz * std::pow(kMaxEqFreqHz / kMinEqFreqHz, frac);
-                const float db = eqActive ? std::clamp(eq->evaluateMagnitudeDb(hz), -kThumbEqRangeDb, kThumbEqRangeDb) : 0.0f;
-                const float x = eqF.getX() + padX + frac * plotW;
-                const float y = midY - (db / kThumbEqRangeDb) * plotHalfH;
-                if (i == 0) {
-                    curve.startNewSubPath(x, y);
-                    fill.startNewSubPath(x, midY);
-                    fill.lineTo(x, y);
-                } else {
-                    curve.lineTo(x, y);
-                    fill.lineTo(x, y);
-                }
+            // The curve depends only on the band values, the plugin's enabled state and the
+            // thumbnail rectangle, so an unchanged EQ repaints without any frequency maths
+            // (plan 22 item E-04).
+            if (!eqThumbnailCache.valid
+                || eqThumbnailCache.signature != signature
+                || eqThumbnailCache.rect != layout.eqRect
+                || eqThumbnailCache.active != eqActive) {
+                buildEqThumbnailPaths(*eq, eqActive);
+                eqThumbnailCache.signature = signature;
+                eqThumbnailCache.rect = layout.eqRect;
+                eqThumbnailCache.active = eqActive;
+                eqThumbnailCache.valid = true;
+
+                auto& eqPerf = perf_ui::channelStripCounters();
+                if (eqPerf.enabled)
+                    ++eqPerf.eqPathBuilds;
             }
-            fill.lineTo(eqF.getRight() - padX, midY);
-            fill.closeSubPath();
 
             g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_fill : t.text_disabled).withAlpha(0.24f));
-            g.fillPath(fill);
+            g.fillPath(eqThumbnailCache.fill);
             g.setColour(NormaLookAndFeel::colour(eqActive ? t.accent_text : t.text_disabled));
-            g.strokePath(curve, juce::PathStrokeType(norma::core::focus::width));
+            g.strokePath(eqThumbnailCache.curve, juce::PathStrokeType(norma::core::focus::width));
 
             if (!eqActive) {
                 g.setColour(NormaLookAndFeel::colour(t.text_secondary));
@@ -1947,6 +2004,32 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         }
     }
 
+    // The two meter wells paint as child components, so a meter tick repaints only them
+    // (plan 22 item E-04). With no child (a zero-size layout) they are drawn here.
+    if (meterWellChild == nullptr || !meterWellChild->isVisible())
+        paintStereoMeter(g);
+    if (grBarChild == nullptr || !grBarChild->isVisible())
+        paintGainReductionBar(g);
+    // Bottom tabular dB readout
+    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
+    g.setFont(laf.makeFont(norma::core::text::meta, true));
+    g.drawFittedText(formatFaderDb(static_cast<float>(volumeSlider.getValue())),
+                     layout.dbRect, juce::Justification::centred, 1);
+}
+
+void ChannelStripComponent::setMeterChildrenVisibleForTest(bool visible)
+{
+    if (meterWellChild != nullptr)
+        meterWellChild->setVisible(visible);
+    if (grBarChild != nullptr)
+        grBarChild->setVisible(visible);
+}
+
+void ChannelStripComponent::paintStereoMeter(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
+
     // Stereo Peak Meter Well (Click-to-reset CLIP cap + segmented bands + decaying peak-hold ticks)
     if (!layout.stereoMeterRect.isEmpty()) {
         const auto wellF = layout.stereoMeterRect.toFloat();
@@ -2033,6 +2116,12 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             paintSegmentedChannel(barRegion.getX() + chW + chGap, meterPeakR, peakHoldR);
         }
     }
+}
+
+void ChannelStripComponent::paintGainReductionBar(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    const auto& d = laf.daw();
 
     // Slim Gain Reduction Bar (top-down amber indicator)
     if (!layout.grBarRect.isEmpty()) {
@@ -2050,12 +2139,71 @@ void ChannelStripComponent::paint(juce::Graphics& g)
             g.fillRect(inner.withHeight(inner.getHeight() * grNorm));
         }
     }
+}
+std::uint64_t ChannelStripComponent::eqThumbnailSignature(const ChannelEqPlugin& eq)
+{
+    // FNV-1a over the plugin's band values and its enabled state. The plugin has no public
+    // revision counter, so the signature is derived from the values it publishes; the
+    // integration request asks for a revision counter on ChannelEqPlugin.
+    std::uint64_t hash = 1469598103934665603ull;
+    auto mix = [&hash](std::uint32_t bits) {
+        hash ^= bits;
+        hash *= 1099511628211ull;
+    };
+    auto mixFloat = [&mix](float value) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &value, sizeof(bits));
+        mix(bits);
+    };
 
-    // Bottom tabular dB readout
-    g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-    g.setFont(laf.makeFont(norma::core::text::meta, true));
-    g.drawFittedText(formatFaderDb(static_cast<float>(volumeSlider.getValue())),
-                     layout.dbRect, juce::Justification::centred, 1);
+    mix(eq.isEnabled() ? 1u : 0u);
+
+    for (int i = 0; i < ChannelEqPlugin::numBands; ++i) {
+        const auto band = eq.getBand(i);
+        mix(band.enabled ? 1u : 0u);
+        mix(static_cast<std::uint32_t>(band.type));
+        mixFloat(band.freqHz);
+        mixFloat(band.gainDb);
+        mixFloat(band.q);
+    }
+
+    return hash;
+}
+
+void ChannelStripComponent::buildEqThumbnailPaths(const ChannelEqPlugin& eq, bool active)
+{
+    const auto eqF = layout.eqRect.toFloat();
+    const int steps = std::max(24, layout.eqRect.getWidth() / 2);
+    const float padX = norma::core::space::s4;
+    const float plotW = std::max(1.0f, eqF.getWidth() - padX * 2.0f);
+    const float plotHalfH = std::max(1.0f, (eqF.getHeight() - norma::core::space::s6) * 0.5f);
+    const float midY = eqF.getCentreY();
+
+    juce::Path curve;
+    juce::Path fill;
+
+    for (int i = 0; i <= steps; ++i) {
+        const float frac = static_cast<float>(i) / static_cast<float>(steps);
+        const float hz = kMinEqFreqHz * std::pow(kMaxEqFreqHz / kMinEqFreqHz, frac);
+        const float db = active ? std::clamp(eq.evaluateMagnitudeDb(hz), -kThumbEqRangeDb, kThumbEqRangeDb) : 0.0f;
+        const float x = eqF.getX() + padX + frac * plotW;
+        const float y = midY - (db / kThumbEqRangeDb) * plotHalfH;
+
+        if (i == 0) {
+            curve.startNewSubPath(x, y);
+            fill.startNewSubPath(x, midY);
+            fill.lineTo(x, y);
+        } else {
+            curve.lineTo(x, y);
+            fill.lineTo(x, y);
+        }
+    }
+
+    fill.lineTo(eqF.getRight() - padX, midY);
+    fill.closeSubPath();
+
+    eqThumbnailCache.curve = std::move(curve);
+    eqThumbnailCache.fill = std::move(fill);
 }
 
 void ChannelStripComponent::mouseMove(const juce::MouseEvent& event)

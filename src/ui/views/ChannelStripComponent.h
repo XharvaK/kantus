@@ -7,6 +7,7 @@
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -121,6 +122,8 @@ public:
     /** Headless tests: Search FX counts its requests here instead of opening a call-out. */
     void setDialogsSuppressedForTest(bool suppressed) noexcept { dialogsSuppressed = suppressed; }
     int getSuppressedSearchFxCountForTest() const noexcept { return suppressedSearchFxCount; }
+    /** Test hook: hides the meter children, so paint() draws the wells as it did before. */
+    void setMeterChildrenVisibleForTest(bool visible);
 
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
@@ -145,6 +148,10 @@ public:
 
 private:
     static constexpr int kMaxVisibleFxSlots = 4;
+
+    /** The stereo peak meter and the gain reduction bar paint as child components, so a
+        meter tick never runs the whole strip paint (plan 22 item E-04). */
+    class MeterChild;
 
     enum class HoverZone {
         none,
@@ -299,6 +306,28 @@ private:
 
     juce::WeakReference<te::LevelMeasurer> attachedMeasurer;
     te::LevelMeasurer::Client measurerClient;
+
+    /** Child painters for the two meter wells (plan 22 item E-04). */
+    std::unique_ptr<MeterChild> meterWellChild;
+    std::unique_ptr<MeterChild> grBarChild;
+    /** Meter well and gain reduction bar draw code, shared by paint() and the child painters. */
+    void paintStereoMeter(juce::Graphics& g);
+    void paintGainReductionBar(juce::Graphics& g);
+
+    /** The cached EQ thumbnail curves. The key is a signature of the band atomics and the
+        enabled state plus the thumbnail rectangle, so a repaint with an unchanged EQ
+        rebuilds nothing (plan 22 item E-04). */
+    struct EqThumbnailCache {
+        std::uint64_t signature = 0;
+        juce::Rectangle<int> rect;
+        bool active = false;
+        bool valid = false;
+        juce::Path curve;
+        juce::Path fill;
+    };
+    EqThumbnailCache eqThumbnailCache;
+    static std::uint64_t eqThumbnailSignature(const ChannelEqPlugin& eq);
+    void buildEqThumbnailPaths(const ChannelEqPlugin& eq, bool active);
 
     std::unique_ptr<SemanticToggleButton> recordBtn;
     std::unique_ptr<SemanticToggleButton> monitorBtn;
