@@ -165,6 +165,9 @@ public:
         alignment, chord tone share, ghosts, slides, pedal and the band context summary. */
     static juce::var inspect(const te::MidiClip& clip);
 
+    /** 2H-A09 test hook: the fill span receipt JSON for one event list at a bar length. */
+    static juce::var fillSpansOfForTest(const std::vector<PlayerEvent>& events, double beatsPerBar);
+
     /** The default swing for a style at a tempo: jazz family styles swing harder at slow
         tempos and flatten towards even eighths at fast ones (Friberg and Sundstrom 2002). */
     static double defaultSwingFor(const juce::String& type, const juce::String& style, double bpm);

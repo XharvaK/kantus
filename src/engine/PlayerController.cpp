@@ -750,6 +750,11 @@ const juce::Identifier& PlayerController::playerNode()
     return kPlayerNode;
 }
 
+juce::var PlayerController::fillSpansOfForTest(const std::vector<PlayerEvent>& events, double beatsPerBar)
+{
+    return fillSpansOf(events, beatsPerBar);
+}
+
 bool PlayerController::isPlayerRegion(const te::MidiClip& clip)
 {
     return isKnownType(playerType(clip));

@@ -1486,6 +1486,22 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
 
 } // namespace
 
+// 2H-A09: a fixed landing kick never doubles the kick the groove already plays on beat 1.
+void checkAuditHardening (const CheckFn& check)
+{
+    auto request = makeRequest ("rock", 4);
+    auto context = makeContext (4, 100.0);
+    context.previousRegionEndedWithFill = true;
+    const auto notes = renderWith (request, context);
+    int beatOneKicks = 0;
+
+    for (const auto& note : notes)
+        if (note.pitch == 36 && note.startBeats < 0.02)
+            ++beatOneKicks;
+
+    check ("DrumGroove_OneBeatOneKick (" + juce::String (beatOneKicks) + ")", beatOneKicks == 1);
+}
+
 void runDrumGrooveEngineSelfTests (const CheckFn& check)
 {
     const auto& library = GrooveLibrary::shared();
@@ -1511,6 +1527,7 @@ void runDrumGrooveEngineSelfTests (const CheckFn& check)
     checkAudit32SnareOnlyJazzIsNeverChosen (check, library);
     checkAudit32FillChoiceVaries (check, library);
     checkAudit32SwungOnsetsSnapToTheStraightGrid (check);
+    checkAuditHardening (check);
 }
 
 } // namespace kantus::tests

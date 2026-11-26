@@ -1282,6 +1282,55 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
               stored && accepted && kept);
     }
 
+    // 2H-A09: a written drummer region never holds two notes of the same pitch that overlap.
+    {
+        const auto trackId = createMidiTrack(service, "Players A09 No Overlap");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 621 }, { "bars", 8 },
+                                                         { "style", "rock" }, { "seed", 19 },
+                                                         { "params", objectOf({ { "engine", "groove" },
+                                                                                { "fills", 1.0 },
+                                                                                { "humanize", 1.0 },
+                                                                                { "followTrackId", juce::String() } }) } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+        bool noOverlap = clip != nullptr;
+        juce::String detail;
+
+        if (clip != nullptr) {
+            auto& sequence = clip->getSequence();
+
+            for (int i = 0; i < sequence.getNumNotes() && noOverlap; ++i) {
+                auto* a = sequence.getNote(i);
+
+                if (a == nullptr)
+                    continue;
+
+                const int pitch = a->getNoteNumber();
+                const double aStart = a->getStartBeat().inBeats();
+                const double aEnd = aStart + a->getLengthBeats().inBeats();
+
+                for (int j = 0; j < sequence.getNumNotes(); ++j) {
+                    auto* b = sequence.getNote(j);
+
+                    if (b == nullptr || j == i || b->getNoteNumber() != pitch)
+                        continue;
+
+                    const double bStart = b->getStartBeat().inBeats();
+
+                    if (bStart > aStart + 1.0e-9 && bStart < aEnd - 0.001) {
+                        noOverlap = false;
+                        detail = juce::String(pitch) + " " + juce::String(aStart, 3) + ".."
+                                 + juce::String(aEnd, 3) + " vs " + juce::String(bStart, 3);
+                        break;
+                    }
+                }
+            }
+        }
+
+        check("Players_NoOverlappingSamePitchNotes (" + detail + ")", noOverlap);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {

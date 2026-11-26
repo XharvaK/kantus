@@ -4,6 +4,7 @@
 #include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveStats.h"
+#include "engine/PlayerController.h"
 
 #include <algorithm>
 #include <cmath>
@@ -193,6 +194,221 @@ juce::String fnv1aHex (const juce::String& text)
 }
 
 } // namespace
+
+// 2H-A09: the rules engine wires Hat Openness, Follow Strength and Phrase Variation, keeps
+// ghost velocities under the accent family, plays the Reggae one drop on beat 2, keeps the
+// electronic style inside its tight timing, serialises the piece mask and reports fill spans
+// in one pass.
+void checkHardening (const CheckFn& check)
+{
+    // A one drop snare lands on beat 2, not beat 3.
+    {
+        auto request = baseRequest();
+        request.style = "reggae";
+        request.bars = 4;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        int snares = 0;
+        bool onTwo = true;
+
+        for (const auto& note : DrummerGenerator::generate (request))
+            if (note.pitch == 38 && note.articulation == "accent")
+            {
+                ++snares;
+                const double inBar = note.startBeats - std::floor (note.startBeats / 4.0) * 4.0;
+
+                if (std::abs (inBar - 2.0) > 0.06)
+                    onTwo = false;
+            }
+
+        check ("Drummer_ReggaeOneDropLandsOnBeatTwo (" + juce::String (snares) + ")", onTwo && snares > 0);
+    }
+
+    // Hat Openness moves the open hat share.
+    {
+        auto open = baseRequest();
+        open.style = "rock";
+        open.bars = 8;
+        open.fills = 0.0;
+        open.hatOpenness = 1.0;
+        open.seed = 5;
+        auto shut = open;
+        shut.hatOpenness = 0.0;
+
+        auto openCount = [] (const std::vector<DrumNote>& notes)
+        {
+            int n = 0;
+
+            for (const auto& note : notes)
+                if (note.pitch == 46)
+                    ++n;
+
+            return n;
+        };
+
+        const int openHats = openCount (DrummerGenerator::generate (open));
+        const int shutHats = openCount (DrummerGenerator::generate (shut));
+        check ("Drummer_HatOpennessMovesTheOpenShare (" + juce::String (openHats) + " vs "
+                   + juce::String (shutHats) + ")",
+               shutHats == 0 && openHats > shutHats);
+    }
+
+    // Follow Strength gates the follow alignment.
+    {
+        BandContext context;
+        context.regionLengthBeats = 8.0;
+        context.pocket.bpm = 120.0;
+        context.pocket.beatsPerBar = 4;
+        context.pocket.humanize = 0.25;
+
+        RhythmOnset onset;
+        onset.beat = 3.5;
+        onset.gridBeat = 3.5;
+        onset.offsetMs = 0.0;
+        onset.kick = 1.0f;
+        onset.velocity = 100;
+        context.followRhythm.push_back (onset);
+        context.normalise();
+
+        auto request = baseRequest();
+        request.style = "rock";
+        request.bars = 2;
+        request.fills = 0.0;
+        request.complexity = 0.5;
+        auto quiet = request;
+        quiet.followStrength = 0.0;
+
+        auto kicksAtOnset = [&onset] (const std::vector<DrumNote>& notes)
+        {
+            int n = 0;
+
+            for (const auto& note : notes)
+                if (note.pitch == 36 && std::abs (note.startBeats - onset.gridBeat) < 0.03)
+                    ++n;
+
+            return n;
+        };
+
+        const int none = kicksAtOnset (DrummerGenerator::generate (quiet, context));
+        const int full = kicksAtOnset (DrummerGenerator::generate (request, context));
+        check ("Drummer_FollowStrengthGatesTheFollowOnsets (" + juce::String (none) + " vs "
+                   + juce::String (full) + ")",
+               none == 0 && full > 0);
+    }
+
+    // Phrase Variation changes the rules output.
+    {
+        auto plain = baseRequest();
+        plain.style = "rock";
+        plain.bars = 8;
+        plain.fills = 0.0;
+        plain.variation = 0.0;
+        plain.seed = 6;
+        plain.humanize = 0.0;
+        auto varied = plain;
+        varied.variation = 1.0;
+
+        check ("Drummer_VariationChangesTheRulesPhrase",
+               DrummerGenerator::notesToCanonicalText (DrummerGenerator::generate (plain))
+                   != DrummerGenerator::notesToCanonicalText (DrummerGenerator::generate (varied)));
+    }
+
+    // Ghosts stay under the accent family at full intensity.
+    {
+        auto hot = baseRequest();
+        hot.style = "funk";
+        hot.bars = 8;
+        hot.fills = 0.0;
+        hot.intensity = 1.0;
+        hot.ghostAmount = 0.8;
+        hot.seed = 8;
+        int loudestGhost = 0;
+
+        for (const auto& note : DrummerGenerator::generate (hot))
+            if (note.pitch == 38 && note.articulation == "ghost")
+                loudestGhost = juce::jmax (loudestGhost, note.velocity);
+
+        check ("Drummer_GhostsStayUnderFiftyAtFullIntensity (" + juce::String (loudestGhost) + ")",
+               loudestGhost > 0 && loudestGhost < 50);
+    }
+
+    // The electronic style keeps its programmed timing tight at full humanize.
+    {
+        auto elec = baseRequest();
+        elec.style = "electronic";
+        elec.bars = 8;
+        elec.fills = 0.0;
+        elec.humanize = 1.0;
+        elec.seed = 3;
+        std::vector<double> deviations;
+        const double msPerBeat = 60000.0 / elec.bpm;
+
+        for (const auto& note : DrummerGenerator::generate (elec))
+            if (note.pitch == 42)
+            {
+                const double grid = std::round (note.startBeats * 4.0) / 4.0;
+                deviations.push_back ((note.startBeats - grid) * msPerBeat);
+            }
+
+        double lowest = 1.0e9;
+        double highest = -1.0e9;
+        double mean = 0.0;
+
+        for (double deviation : deviations)
+        {
+            lowest = juce::jmin (lowest, deviation);
+            highest = juce::jmax (highest, deviation);
+            mean += deviation;
+        }
+
+        mean = deviations.empty() ? 0.0 : mean / static_cast<double> (deviations.size());
+        double variance = 0.0;
+
+        for (double deviation : deviations)
+            variance += (deviation - mean) * (deviation - mean);
+
+        variance = deviations.size() > 1 ? variance / static_cast<double> (deviations.size() - 1) : 0.0;
+        const double spread = deviations.empty() ? 0.0 : highest - lowest;
+
+        check ("Drummer_ElectronicTimingStaysTight (" + juce::String (spread, 2) + " ms spread, "
+                   + juce::String (std::sqrt (variance), 2) + " ms sd)",
+               deviations.size() >= 16 && spread <= 4.0);
+    }
+
+    // The piece mask survives the recipe round trip.
+    {
+        auto masked = baseRequest();
+        masked.pieceMask = 0xffffffffu & ~(1u << static_cast<unsigned int> (DrumPiece::hatClosed));
+        const auto parsed = DrummerGenerator::presetFromVar (DrummerGenerator::presetToVar (masked));
+
+        check ("Drummer_PieceMaskSurvivesTheRecipe", parsed.pieceMask == masked.pieceMask);
+    }
+
+    // The fill span receipt is one pass, so 64 bars stay far under a millisecond.
+    {
+        std::vector<PlayerEvent> events;
+
+        for (int bar = 0; bar < 64; ++bar)
+        {
+            PlayerEvent event;
+            event.kind = PlayerEvent::Kind::note;
+            event.pitch = 38;
+            event.startBeats = bar * 4.0 + 3.0;
+            event.lengthBeats = 0.25;
+            event.articulation = "fill.descend";
+            events.push_back (event);
+        }
+
+        const double started = juce::Time::getMillisecondCounterHiRes();
+        const auto spans = PlayerController::fillSpansOfForTest (events, 4.0);
+        const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - started;
+        const int spanCount = spans.getArray() != nullptr ? spans.getArray()->size() : 0;
+
+        check ("Drummer_FillSpansOfRunsInOnePass (" + juce::String (elapsedMs, 3) + " ms, "
+                   + juce::String (spanCount) + " spans)",
+               spanCount == 64 && elapsedMs < 1.0);
+    }
+}
 
 void runDrummerSelfTests (const CheckFn& check)
 {
@@ -1179,6 +1395,8 @@ void runDrummerSelfTests (const CheckFn& check)
                    + ", " + detail + ")",
                lowest >= 15);
     }
+
+    checkHardening (check);
 }
 
 } // namespace kantus::tests
