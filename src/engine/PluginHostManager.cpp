@@ -39,6 +39,12 @@ juce::File getAppDataKantusDir()
         .getChildFile("Kantus");
 }
 
+/** Stable settings key for a plugin path. Windows file paths compare case-insensitively. */
+juce::String settingsKeyForFile(const juce::File& file)
+{
+    return file.getFullPathName().toLowerCase();
+}
+
 bool hasDescriptionsFor(const juce::KnownPluginList& list, const juce::File& file)
 {
     for (const auto& description : list.getTypes()) {
@@ -228,6 +234,10 @@ public:
                         buildCapabilityEntry(fingerprint, result.descriptions, harvest);
                 }
             } else if (result.crashed || result.timedOut) {
+                const auto reason = result.timedOut
+                                        ? juce::String("Timed out while scanning")
+                                        : juce::String("Crashed while scanning");
+                owner.recordBlacklistReason(file, reason);
                 blacklist.add(file);
                 blacklistChanged = true;
                 capabilityCache.erase(file.getFullPathName());
@@ -358,6 +368,8 @@ PluginHostManager::PluginHostManager(te::Engine& eng,
         const juce::ScopedLock sl(listLock);
         activeBlacklist = std::move(initialBlacklist);
     }
+    loadBlacklistReasonsFromDisk();
+    loadHiddenFilesFromDisk();
     loadCacheFromDisk();
 }
 
@@ -467,7 +479,8 @@ juce::Array<juce::PluginDescription> PluginHostManager::getAvailableEffects() co
     {
         const juce::ScopedLock sl(listLock);
         for (const auto& desc : cachedPluginList.getTypes()) {
-            if (!desc.isInstrument && !isDescriptionBlacklistedLocked(desc))
+            if (!desc.isInstrument && !isDescriptionBlacklistedLocked(desc)
+                && !isDescriptionHiddenLocked(desc))
                 effects.add(desc);
         }
     }
@@ -484,7 +497,8 @@ juce::Array<juce::PluginDescription> PluginHostManager::getAvailableInstruments(
     {
         const juce::ScopedLock sl(listLock);
         for (const auto& desc : cachedPluginList.getTypes()) {
-            if (desc.isInstrument && !isDescriptionBlacklistedLocked(desc))
+            if (desc.isInstrument && !isDescriptionBlacklistedLocked(desc)
+                && !isDescriptionHiddenLocked(desc))
                 instruments.add(desc);
         }
     }
@@ -500,12 +514,44 @@ std::vector<PluginHostManager::ManagedPlugin> PluginHostManager::getManagedPlugi
     std::vector<ManagedPlugin> entries;
     juce::Array<juce::PluginDescription> descriptions;
     PluginScanWorker::Blacklist blacklist;
+    juce::StringArray hidden;
+    std::map<juce::String, juce::String> reasons;
 
     {
         const juce::ScopedLock sl(listLock);
         descriptions = cachedPluginList.getTypes();
         blacklist = activeBlacklist;
+        hidden = hiddenPluginFiles;
+        reasons = blacklistReasons;
     }
+
+    // Latency comes from the stage 2 capability cache. No cached value means not measured,
+    // never zero.
+    std::map<juce::String, int> latencyByUid;
+    std::map<juce::String, int> latencyByPath;
+    {
+        const auto cache = CapabilityExporter::loadCache(activeCapabilityCacheFile());
+
+        for (const auto& cached : cache) {
+            int firstLatency = kLatencyNotMeasured;
+
+            for (const auto& capability : cached.second.capabilities) {
+                latencyByUid[capability.uid] = capability.latencySamples;
+
+                if (firstLatency == kLatencyNotMeasured)
+                    firstLatency = capability.latencySamples;
+            }
+
+            latencyByPath[cached.first.toLowerCase()] = firstLatency;
+        }
+    }
+
+    auto reasonFor = [&reasons](const juce::String& path) {
+        const auto key = juce::File(path).getFullPathName().toLowerCase();
+        const auto found = reasons.find(key);
+        return found != reasons.end() ? found->second
+                                      : juce::String("Blacklisted after a scan failure");
+    };
 
     for (const auto& description : descriptions) {
         ManagedPlugin entry;
@@ -517,27 +563,58 @@ std::vector<PluginHostManager::ManagedPlugin> PluginHostManager::getManagedPlugi
         entry.format = description.pluginFormatName;
         entry.isInstrument = description.isInstrument;
         entry.enabled = ! blacklist.contains(juce::File(description.fileOrIdentifier));
+        entry.hidden = hidden.contains(settingsKeyForFile(juce::File(description.fileOrIdentifier)));
+
+        if (! entry.enabled)
+            entry.disabledReason = reasonFor(description.fileOrIdentifier);
+
+        const auto uid = CapabilityExporter::uidFor(description);
+        const auto byUid = latencyByUid.find(uid);
+
+        if (byUid != latencyByUid.end()) {
+            entry.latencySamples = byUid->second;
+        } else {
+            const auto byPath = latencyByPath.find(description.fileOrIdentifier.toLowerCase());
+
+            if (byPath != latencyByPath.end())
+                entry.latencySamples = byPath->second;
+        }
 
         if (includeHidden || ! entry.hidden)
             entries.push_back(std::move(entry));
     }
 
     for (const auto& path : blacklist.files) {
+        const juce::File file(path);
+        const auto fullPath = file.getFullPathName();
         bool hasDescription = false;
 
-        for (const auto& description : descriptions)
-            if (description.fileOrIdentifier == path)
+        for (const auto& description : descriptions) {
+            if (juce::File(description.fileOrIdentifier) == file) {
                 hasDescription = true;
+                break;
+            }
+        }
 
         if (hasDescription)
             continue;
 
         ManagedPlugin entry;
-        entry.id = "file:" + path;
-        entry.name = juce::File(path).getFileNameWithoutExtension();
-        entry.fileOrIdentifier = path;
+        entry.id = "file:" + fullPath;
+        entry.name = file.getFileNameWithoutExtension();
+        entry.fileOrIdentifier = fullPath;
         entry.format = "VST3";
-        entry.enabled = false;        entries.push_back(std::move(entry));
+        entry.enabled = false;
+        entry.hidden = hidden.contains(settingsKeyForFile(file));
+        entry.disabledReason = reasonFor(fullPath);
+
+        const auto byPath = latencyByPath.find(fullPath.toLowerCase());
+
+        if (byPath != latencyByPath.end())
+            entry.latencySamples = byPath->second;
+
+        if (includeHidden || ! entry.hidden)
+            entries.push_back(std::move(entry));
     }
 
     std::sort(entries.begin(), entries.end(), [](const ManagedPlugin& a, const ManagedPlugin& b) {
@@ -547,6 +624,113 @@ std::vector<PluginHostManager::ManagedPlugin> PluginHostManager::getManagedPlugi
     });
 
     return entries;
+}
+
+bool PluginHostManager::setManagedPluginEnabled(const juce::String& filePath, juce::String* error)
+{
+    if (filePath.isEmpty()) {
+        if (error != nullptr)
+            *error = "No plugin file was named.";
+        return false;
+    }
+
+    const juce::File file(filePath);
+    const auto key = settingsKeyForFile(file);
+    PluginScanWorker::Blacklist copy;
+
+    {
+        const juce::ScopedLock sl(listLock);
+        activeBlacklist.remove(file);
+        blacklistReasons.erase(key);
+        hiddenPluginFiles.removeString(key);
+        copy = activeBlacklist;
+    }
+
+    saveBlacklistToDisk(copy);
+    saveHiddenFilesToDisk();
+    return true;
+}
+
+bool PluginHostManager::setManagedPluginHidden(const juce::String& filePath, bool hidden)
+{
+    if (filePath.isEmpty())
+        return false;
+
+    const auto key = settingsKeyForFile(juce::File(filePath));
+
+    {
+        const juce::ScopedLock sl(listLock);
+
+        if (hidden) {
+            if (! hiddenPluginFiles.contains(key))
+                hiddenPluginFiles.add(key);
+        } else {
+            hiddenPluginFiles.removeString(key);
+        }
+    }
+
+    saveHiddenFilesToDisk();
+    return true;
+}
+
+int PluginHostManager::rescanManagedPlugin(const juce::String& filePath, juce::String* error)
+{
+    const juce::File file(filePath);
+
+    if (! file.exists()) {
+        if (error != nullptr)
+            *error = "No plugin file at that path.";
+        return -1;
+    }
+
+    const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+    PluginScanWorker worker(executable, 15000);
+    const auto result = worker.scanFile(file);
+
+    if (! result.ok) {
+        juce::String reason;
+
+        if (result.timedOut)
+            reason = "Timed out while scanning";
+        else if (result.crashed)
+            reason = "Crashed while scanning";
+        else if (result.error.isNotEmpty())
+            reason = result.error;
+        else
+            reason = "The scanner could not read the plugin.";
+
+        blacklistPluginFile(file, reason);
+
+        if (error != nullptr)
+            *error = reason;
+
+        return -1;
+    }
+
+    juce::Array<juce::PluginDescription> descriptions;
+    juce::KnownPluginList listCopy;
+    PluginScanWorker::Blacklist blacklistCopy;
+
+    {
+        const juce::ScopedLock sl(listLock);
+        scan_detail::removeDescriptionsForFile(cachedPluginList, file);
+
+        for (const auto& description : result.descriptions)
+            cachedPluginList.addType(description);
+
+        activeBlacklist.remove(file);
+        blacklistReasons.erase(settingsKeyForFile(file));
+        descriptions = cachedPluginList.getTypes();
+        blacklistCopy = activeBlacklist;
+
+        if (auto xml = cachedPluginList.createXml())
+            listCopy.recreateFromXml(*xml);
+    }
+
+    saveCacheToDisk(listCopy);
+    saveBlacklistToDisk(blacklistCopy);
+    syncDescriptionsToEngine(descriptions);
+    return result.descriptions.size();
 }
 
 te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
@@ -934,6 +1118,101 @@ void PluginHostManager::saveBlacklistToDisk(const PluginScanWorker::Blacklist& b
         [&blacklist](juce::XmlElement& child) {
             child.setAttribute("json", juce::JSON::toString(blacklist.toVar(), true));
         });
+
+    saveBlacklistReasonsToDisk();
+}
+
+void PluginHostManager::loadBlacklistReasonsFromDisk()
+{
+    auto child = UserSettingsStore::readChildCopy(activeSettingsFile(), "vst3ScanBlacklistReasons");
+
+    if (child == nullptr)
+        return;
+
+    auto parsed = juce::JSON::parse(child->getStringAttribute("json"));
+    auto* object = parsed.getDynamicObject();
+
+    if (object == nullptr)
+        return;
+
+    const juce::ScopedLock sl(listLock);
+    blacklistReasons.clear();
+
+    for (const auto& property : object->getProperties())
+        blacklistReasons[property.name.toString()] = property.value.toString();
+}
+
+void PluginHostManager::loadHiddenFilesFromDisk()
+{
+    auto child = UserSettingsStore::readChildCopy(activeSettingsFile(), "vst3HiddenFiles");
+
+    if (child == nullptr)
+        return;
+
+    auto parsed = juce::JSON::parse(child->getStringAttribute("json"));
+    auto* array = parsed.getArray();
+
+    if (array == nullptr)
+        return;
+
+    const juce::ScopedLock sl(listLock);
+    hiddenPluginFiles.clear();
+
+    for (const auto& value : *array)
+        hiddenPluginFiles.addIfNotAlreadyThere(value.toString().toLowerCase());
+}
+
+void PluginHostManager::saveBlacklistReasonsToDisk() const
+{
+    juce::var reasonsVar(new juce::DynamicObject());
+
+    {
+        const juce::ScopedLock sl(listLock);
+        auto* object = reasonsVar.getDynamicObject();
+
+        for (const auto& reason : blacklistReasons)
+            object->setProperty(reason.first, reason.second);
+    }
+
+    UserSettingsStore::updateChild(
+        activeSettingsFile(),
+        "vst3ScanBlacklistReasons",
+        [&reasonsVar](juce::XmlElement& child) {
+            child.setAttribute("json", juce::JSON::toString(reasonsVar, true));
+        });
+}
+
+void PluginHostManager::saveHiddenFilesToDisk() const
+{
+    juce::Array<juce::var> hidden;
+
+    {
+        const juce::ScopedLock sl(listLock);
+
+        for (const auto& path : hiddenPluginFiles)
+            hidden.add(path);
+    }
+
+    const auto json = juce::JSON::toString(juce::var(hidden), true);
+
+    UserSettingsStore::updateChild(
+        activeSettingsFile(),
+        "vst3HiddenFiles",
+        [&json](juce::XmlElement& child) {
+            child.setAttribute("json", json);
+        });
+}
+
+void PluginHostManager::recordBlacklistReason(const juce::File& file, const juce::String& reason)
+{
+    const juce::ScopedLock sl(listLock);
+    blacklistReasons[settingsKeyForFile(file)] = reason;
+}
+
+juce::String PluginHostManager::blacklistReasonForFileLocked(const juce::File& file) const
+{
+    const auto found = blacklistReasons.find(settingsKeyForFile(file));
+    return found != blacklistReasons.end() ? found->second : juce::String();
 }
 
 bool PluginHostManager::isDescriptionBlacklistedLocked(const juce::PluginDescription& description) const
@@ -961,6 +1240,11 @@ bool PluginHostManager::isFileBlacklisted(const juce::File& file) const
 
 void PluginHostManager::blacklistPluginFile(const juce::File& file)
 {
+    blacklistPluginFile(file, "Blacklisted after a scan failure");
+}
+
+void PluginHostManager::blacklistPluginFile(const juce::File& file, const juce::String& reason)
+{
     if (file == juce::File{})
         return;
 
@@ -968,6 +1252,9 @@ void PluginHostManager::blacklistPluginFile(const juce::File& file)
     {
         const juce::ScopedLock sl(listLock);
         activeBlacklist.add(file);
+        blacklistReasons[settingsKeyForFile(file)] = reason.isNotEmpty()
+                                                        ? reason
+                                                        : juce::String("Blacklisted after a scan failure");
         purgeBlacklistedEntriesLocked();
         copy = activeBlacklist;
     }
@@ -978,6 +1265,12 @@ void PluginHostManager::blacklistPluginFile(const juce::File& file)
         if (desc.fileOrIdentifier.isNotEmpty() && juce::File(desc.fileOrIdentifier) == file)
             engineList.removeType(desc);
     }
+}
+
+bool PluginHostManager::isDescriptionHiddenLocked(const juce::PluginDescription& description) const
+{
+    return description.fileOrIdentifier.isNotEmpty()
+           && hiddenPluginFiles.contains(settingsKeyForFile(juce::File(description.fileOrIdentifier)));
 }
 
 void PluginHostManager::loadCacheFromDisk()

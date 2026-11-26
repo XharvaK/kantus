@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -97,6 +98,19 @@ public:
 
     /** The scanned VST3 list for the plugin manager. Message thread only. */
     std::vector<ManagedPlugin> getManagedPlugins(bool includeHidden) const;
+
+    /** Clears a plugin's blacklist entry, failure reason and hidden flag, so a scan can
+        bring it back. Does not rescan; the caller decides whether to. */
+    bool setManagedPluginEnabled(const juce::String& filePath, juce::String* error);
+
+    /** Hides or shows a plugin in the browser lists. Hidden plugins stay available to
+        commands that insert by id. */
+    bool setManagedPluginHidden(const juce::String& filePath, bool hidden);
+
+    /** Rescans one plugin file on the calling thread. Returns the number of types found,
+        or -1 with a reason in error. A successful scan clears a blacklist entry; a crash
+        or timeout blacklists the file with the captured reason. */
+    int rescanManagedPlugin(const juce::String& filePath, juce::String* error);
 
     /** Inserts a VST3 plugin on the track. insertIndex == -1 places instruments at slot 0 and FX pre-fader. */
     te::Plugin::Ptr insertVst3OnTrack(te::AudioTrack& track,
@@ -200,6 +214,9 @@ public:
     bool isFileBlacklisted(const juce::File& file) const;
     void blacklistPluginFile(const juce::File& file);
 
+    /** Blacklists a file and records why, for the plugin manager. */
+    void blacklistPluginFile(const juce::File& file, const juce::String& reason);
+
 private:
     class ScannerThread;
 
@@ -217,7 +234,14 @@ private:
     void scheduleBuiltInCapabilityDocs(int attempt);
     PluginScanWorker::Blacklist loadBlacklistFromDisk() const;
     void saveBlacklistToDisk(const PluginScanWorker::Blacklist& blacklist) const;
+    void loadBlacklistReasonsFromDisk();
+    void loadHiddenFilesFromDisk();
+    void saveBlacklistReasonsToDisk() const;
+    void saveHiddenFilesToDisk() const;
+    void recordBlacklistReason(const juce::File& file, const juce::String& reason);
     bool isDescriptionBlacklistedLocked(const juce::PluginDescription& description) const;
+    bool isDescriptionHiddenLocked(const juce::PluginDescription& description) const;
+    juce::String blacklistReasonForFileLocked(const juce::File& file) const;
     void purgeBlacklistedEntriesLocked();
     void loadCacheFromDisk();
     void saveCacheToDisk(const juce::KnownPluginList& listToSave) const;
@@ -234,6 +258,8 @@ private:
     mutable juce::CriticalSection listLock;
     juce::KnownPluginList cachedPluginList;
     PluginScanWorker::Blacklist activeBlacklist;
+    std::map<juce::String, juce::String> blacklistReasons;
+    juce::StringArray hiddenPluginFiles;
 
     std::atomic<bool> scanning { false };
     std::atomic<bool> builtInCapabilityDocsWritten { false };
