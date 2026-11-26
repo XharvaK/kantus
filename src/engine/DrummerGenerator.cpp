@@ -406,11 +406,11 @@ StyleProfile makeLatin()
 
 StyleProfile makeReggae()
 {
-    // One drop: the snare lands on beat 3, the hats push the offbeats.
+    // One drop: the snare lands on beat 2, the hats push the offbeats.
     StyleProfile s;
     s.id = "reggae";
     s.kick = { 0.0, 2.0 };
-    s.snare = { 3.0 };
+    s.snare = { 2.0 };
     s.ghostSlots = { 1.5, 3.5 };
     s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
     s.allowSixteenthHats = false;
@@ -667,12 +667,17 @@ void appendSkeleton (std::vector<RawHit>& hits,
 
         // Follow Track alignment: when the Drummer follows another track's rhythm,
         // lock kick placements onto quantized onsets from context.followRhythm.
-        if (! context.followRhythm.empty())
+        if (! context.followRhythm.empty() && request.followStrength > 0.0)
         {
             std::vector<double> followed;
             for (const auto& onset : context.followRhythm)
             {
-                const double rel = onset.gridBeat - barStart;
+                // 2H-A09: only a real kick steers the pattern, and the followed grid is in
+                // output beats, so it is divided back into the groove bar's own beats.
+                if (onset.kick <= 0.3f)
+                    continue;
+
+                const double rel = (onset.gridBeat - barStart) / juce::jmax (0.25, scale);
                 if (rel < -0.125 || rel >= barLength - 0.125)
                     continue;
                 const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
@@ -792,7 +797,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 const bool lastStep = position + hatStep >= barLength - kEpsilon;
                 const bool openCandidate = style.offbeatHatsOnly ? isOffbeatEighth (position) : lastStep;
                 const int slot = slotTickOf (position);
-                const double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity);
+                // 2H-A09: Hat Openness scales the open hat share; 0.5 keeps the old amount.
+                const double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity)
+                                          * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0);
                 const bool open = openCandidate
                                   && players::unit (openStream, absBar, static_cast<std::uint32_t> (slot)) < openChance;
 
@@ -918,7 +925,8 @@ void applyGhostTarget (std::vector<RawHit>& hits,
     const double barLength = static_cast<double> (request.beatsPerBar);
     const double scale = timeScaleFor (request);
     const double baseChance = clamp01 (style.ghostBase * (0.55 + 0.9 * request.complexity)
-                                       * (0.8 + 0.4 * request.intensity));
+                                       * (0.8 + 0.4 * request.intensity)
+                                       * (1.0 + 0.6 * clamp01 (request.variation)));
     const double amount = clamp01 (request.ghostAmount);
     const double g90 = family >= 0 ? stats.ghostCountQuantile (family, 0.9) : 0.0;
     const int ghostVelocity = juce::jlimit (kSoftGhostFloor, kSoftGhostCeiling,
@@ -1000,7 +1008,8 @@ void applyGhostTarget (std::vector<RawHit>& hits,
             hit.pitch = kSnarePitch;
             hit.beat = (static_cast<double> (candidate.bar) * barLength + candidate.position) * scale;
             hit.length = 0.16 * scale;
-            hit.velocity = ghostVelocity;
+        // 2H-A09: the ghost family never reaches the accent band, even at full Intensity.
+        hit.velocity = juce::jlimit (kSoftGhostFloor, 49, ghostVelocity);
             hit.swingable = true;
             hit.articulation = "ghost";
             hits.push_back (hit);
@@ -1445,10 +1454,12 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         // pink, scaled by the measured sigma of the piece and keyed by the absolute sixteenth.
         // kResidualScale keeps the band that the S2 sigma adds on top of the shared drift
         // inside the Phase 1 humanize acceptance window (UNVERIFIED tuning, Owner A/B).
+        // 2H-A09: the style's humanize scale also scales this residual, so a programmed
+        // style stays tight at full Humanize.
         constexpr double kResidualScale = 0.85;
         const auto t16 = static_cast<std::int64_t> (absBar) * 16
                          + static_cast<std::int64_t> (std::llround (inBar * 4.0));
-        const double pieceResidualMs = kResidualScale * ownScale
+        const double pieceResidualMs = kResidualScale * ownScale * style.humanizeScale
                                        * context.residualMs (residualPieceId (hit.piece), t16);
         const double residual = hatWithSnare
             ? 0.8 * kResidualScale * context.residualMs ("snare", t16) + 0.4 * pieceResidualMs
@@ -1692,14 +1703,15 @@ void applyLimbWindow (std::vector<RawHit>& hits, std::vector<bool>& removed, dou
 }
 
 void applyPieceMask (const std::vector<RawHit>& hits, std::vector<bool>& removed,
-                     const DrummerRequest& request, const DrumMap& map)
+                     const DrummerRequest& request)
 {
     for (std::size_t i = 0; i < hits.size(); ++i)
     {
         if (removed[i])
             continue;
 
-        const auto bit = static_cast<unsigned int> (map.pieceFor (hits[i].pitch));
+        // 2H-A09: the hit knows its piece, so a pitch the map does not name cannot mask it.
+        const auto bit = static_cast<unsigned int> (hits[i].piece);
 
         if (((request.pieceMask >> bit) & 1u) == 0u)
             removed[i] = true;
@@ -1963,7 +1975,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
 
     applyCrashAndTomRule (hits, removed, bpm);
     applyLimbWindow (hits, removed, bpm);
-    applyPieceMask (hits, removed, request, map);
+    applyPieceMask (hits, removed, request);
 
     return materialise (hits, removed, limitBeats, map, bpm);
 }
@@ -2055,6 +2067,7 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("followStrength", request.followStrength);
     object->setProperty ("variation", request.variation);
     object->setProperty ("hatOpenness", request.hatOpenness);
+    object->setProperty ("pieceMask", static_cast<juce::int64> (request.pieceMask));
     object->setProperty ("seed", static_cast<juce::int64> (request.seed));
     object->setProperty ("halfTime", request.halfTime);
     object->setProperty ("doubleTime", request.doubleTime);
@@ -2155,6 +2168,7 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.followStrength = readDouble ("followStrength", request.followStrength);
     request.variation = readDouble ("variation", request.variation);
     request.hatOpenness = readDouble ("hatOpenness", request.hatOpenness);
+    request.pieceMask = static_cast<juce::uint32> (readInt64 ("pieceMask", static_cast<juce::int64> (request.pieceMask)));
     request.seed = static_cast<juce::uint32> (readInt64 ("seed", static_cast<juce::int64> (request.seed)));
     request.halfTime = readBool ("halfTime", request.halfTime);
     request.doubleTime = readBool ("doubleTime", request.doubleTime);

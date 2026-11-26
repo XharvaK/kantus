@@ -1900,6 +1900,19 @@ private:
         hit.openness = openness;
         hit.fill = fill;
         hit.fixed = true;
+
+        // 2H-A09: a fixed kick never doubles a kick the groove already plays on the same grid,
+        // so a fill landing keeps one beat one kick.
+        if (piece == GroovePiece::kick)
+            for (auto& existing : hits)
+                if (! existing.dead && existing.piece == GroovePiece::kick
+                    && std::abs (existing.grid - grid) < 0.01)
+                {
+                    hit.velocity = juce::jmax (hit.velocity, existing.velocity);
+                    existing = hit;
+                    return;
+                }
+
         hits.push_back (hit);
     }
 

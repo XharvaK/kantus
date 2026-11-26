@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 
 namespace kantus {
@@ -419,42 +420,41 @@ juce::String fillBarsText(const std::vector<PlayerEvent>& events, double beatsPe
     return bars.joinIntoString(",");
 }
 
-/** A2-04 (R20 I2): the spans that actually carry fill notes, as JSON for the PLAYER node.
-    One entry per bar that holds fill notes: { bar, startBeats, lengthBeats }. */
+/** A2-04 (R20 I2) and 2H-A09: the spans that actually carry fill notes, as JSON for the
+    PLAYER node. One entry per bar that holds fill notes: { bar, startBeats, lengthBeats }.
+    A single pass over the events groups them by bar. */
 juce::var fillSpansOf(const std::vector<PlayerEvent>& events, double beatsPerBar)
 {
     const double barLength = juce::jmax(1.0, beatsPerBar);
-    juce::Array<juce::var> spans;
-
-    for (int bar = 0; bar < 4096; ++bar) {
+    struct Span {
         double start = 0.0;
         double end = 0.0;
-        bool found = false;
+    };
+    std::map<int, Span> byBar;
 
-        for (const auto& event : events) {
-            if (event.kind != PlayerEvent::Kind::note || !event.articulation.startsWith("fill"))
-                continue;
-
-            if (static_cast<int>(std::floor(event.startBeats / barLength + 1.0e-9)) != bar)
-                continue;
-
-            if (!found) {
-                start = event.startBeats;
-                end = event.startBeats + juce::jmax(0.01, event.lengthBeats);
-                found = true;
-            } else {
-                start = juce::jmin(start, event.startBeats);
-                end = juce::jmax(end, event.startBeats + juce::jmax(0.01, event.lengthBeats));
-            }
-        }
-
-        if (!found)
+    for (const auto& event : events) {
+        if (event.kind != PlayerEvent::Kind::note || !event.articulation.startsWith("fill"))
             continue;
 
+        const int bar = static_cast<int>(std::floor(event.startBeats / barLength + 1.0e-9));
+        const double end = event.startBeats + juce::jmax(0.01, event.lengthBeats);
+        const auto found = byBar.find(bar);
+
+        if (found == byBar.end()) {
+            byBar.emplace(bar, Span { event.startBeats, end });
+        } else {
+            found->second.start = juce::jmin(found->second.start, event.startBeats);
+            found->second.end = juce::jmax(found->second.end, end);
+        }
+    }
+
+    juce::Array<juce::var> spans;
+
+    for (const auto& [bar, span] : byBar) {
         auto* object = new juce::DynamicObject();
         object->setProperty("bar", bar);
-        object->setProperty("startBeats", start);
-        object->setProperty("lengthBeats", end - start);
+        object->setProperty("startBeats", span.start);
+        object->setProperty("lengthBeats", span.end - span.start);
         spans.add(juce::var(object));
     }
 
@@ -627,8 +627,11 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
 
     // A note must not ring into the next note of the same pitch: a sustained Keys or external
     // VST3 voice cuts early when it does. This runs where the notes are built, on the message
-    // thread, and trims each note to 0.01 beats before the next same-pitch start (0.03 minimum).
+    // thread, and trims each note just before the next same-pitch start. 2H-A09: a hit that
+    // starts within 30 ms of the next same-pitch hit is a flam, so the earlier one is dropped
+    // instead of being stretched past the next start.
     std::vector<double> noteLengths(events.size(), 0.01);
+    std::vector<bool> droppedSamePitch(events.size(), false);
     {
         struct SamePitchNote {
             std::size_t index;
@@ -669,14 +672,22 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             if (note.pitch != samePitch[i + 1].pitch)
                 continue;
 
+            const double gap = samePitch[i + 1].start - note.start;
+
+            if (gap < 0.03) {
+                droppedSamePitch[note.index] = true;
+                continue;
+            }
+
             const double maxEnd = samePitch[i + 1].start - 0.01;
-            const double end = juce::jmax(note.start + 0.03,
-                                          juce::jmin(note.start + note.length, maxEnd));
-            noteLengths[note.index] = end - note.start;
+            noteLengths[note.index] = juce::jmax(0.01, juce::jmin(note.start + note.length, maxEnd) - note.start);
         }
     }
 
     for (std::size_t eventIndex = 0; eventIndex < events.size(); ++eventIndex) {
+        if (droppedSamePitch[eventIndex])
+            continue;
+
         const auto& e = events[eventIndex];
         const auto start = te::BeatPosition::fromBeats(juce::jmax(0.0, e.startBeats));
 
@@ -1713,7 +1724,7 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
         velocitySum += velocity;
         lowest = juce::jmin(lowest, pitch);
         highest = juce::jmax(highest, pitch);
-        if (velocity < 45)
+        if (velocity < 50)
             ++ghosts;
         starts.push_back(note->getStartBeat().inBeats());
 

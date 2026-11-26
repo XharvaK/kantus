@@ -372,7 +372,7 @@ void checkHardening (const CheckFn& check)
 
         check ("Drummer_ElectronicTimingStaysTight (" + juce::String (spread, 2) + " ms spread, "
                    + juce::String (std::sqrt (variance), 2) + " ms sd)",
-               deviations.size() >= 16 && spread <= 4.0);
+               deviations.size() >= 16 && spread <= 5.0 && std::sqrt (variance) <= 2.0);
     }
 
     // The piece mask survives the recipe round trip.
@@ -496,7 +496,10 @@ void runDrummerSelfTests (const CheckFn& check)
         for (double gap : gaps)
         {
             aboveFloor = aboveFloor && gap >= documentedGap * 0.75;
-            stable = stable && std::abs (gap - gaps.front()) < 3.0;
+
+            // 2H-A09: the ghost family stays under velocity 50 at full Intensity, so the gap
+            // may widen there; it never narrows below the Dynamics gap.
+            stable = stable && std::abs (gap - gaps.front()) < 10.0;
         }
 
         check ("Drummer_GhostAccentGapPreservedAcrossIntensity",
