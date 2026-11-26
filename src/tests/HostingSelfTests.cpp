@@ -1327,6 +1327,63 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
           countRackInstances(*track) == 1 && countReturnTracks(edit, pluginId) == 1);
 }
 
+// 2H-C04: the plugin commands accept the ids plugin.list returns.
+void testManagedPluginCommandsById(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    PluginHostManager host(session.getEngine(),
+                           directory.getChildFile("c04-cache.xml"),
+                           directory.getChildFile("c04-settings.xml"));
+
+    const auto broken = directory.getChildFile("C04 Broken.vst3");
+    broken.replaceWithText("not a plugin");
+    host.blacklistPluginFile(broken);
+
+    juce::String listedId;
+
+    for (const auto& entry : host.getManagedPlugins(true))
+        if (entry.fileOrIdentifier == broken.getFullPathName())
+            listedId = entry.id;
+
+    check("C04 a blacklisted plugin is listed with a resolvable id (id '" + listedId + "')",
+          listedId.isNotEmpty() && listedId.startsWith("file:"));
+
+    CommandService service(session);
+
+    auto enableArgs = commands::makeObject();
+    commands::setProp(enableArgs, "id", listedId);
+    const auto enabled = service.execute("plugin.enable", enableArgs);
+    const bool enableOk = enabled.status == "applied" || enabled.status == "applied_verified";
+    check("C04 plugin.enable accepts the id plugin.list returned (status '" + enabled.status
+              + "', error '" + enabled.errorMessage + "')",
+          listedId.isNotEmpty() && enableOk);
+
+    // Put the blacklist row back so plugin.hide has something to hide.
+    host.blacklistPluginFile(broken);
+
+    auto hideArgs = commands::makeObject();
+    commands::setProp(hideArgs, "id", listedId);
+    commands::setProp(hideArgs, "hidden", true);
+    const auto hidden = service.execute("plugin.hide", hideArgs);
+
+    bool stillListed = false;
+
+    for (const auto& entry : host.getManagedPlugins(false))
+        stillListed = stillListed || entry.fileOrIdentifier == broken.getFullPathName();
+
+    check("C04 plugin.hide with the listed id hides that plugin (status '" + hidden.status
+              + "', visible " + juce::String(stillListed ? "yes" : "no") + ")",
+          listedId.isNotEmpty()
+              && (hidden.status == "applied" || hidden.status == "applied_verified")
+              && ! stillListed);
+
+    auto rescanArgs = commands::makeObject();
+    commands::setProp(rescanArgs, "id", "file:" + broken.getFullPathName());
+    const auto rescanned = service.execute("plugin.rescan", rescanArgs);
+    check("C04 plugin.rescan accepts a file: id (status '" + rescanned.status + "')",
+          rescanned.status == "applied" || rescanned.status == "applied_verified"
+              || rescanned.status == "rejected.plugin_rescan");
+}
+
 // 2H-C03: a stem of the ducked track keeps its sidechain source alive.
 void testStemExportKeepsSidechain(const CheckFn& check, AudioSession& session, const juce::File& directory)
 {
@@ -1572,6 +1629,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testAddInstrumentOutputs(check, directory);
     testSidechainHardening(check, session, directory);
     testStemExportKeepsSidechain(check, session, directory);
+    testManagedPluginCommandsById(check, session, directory);
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
