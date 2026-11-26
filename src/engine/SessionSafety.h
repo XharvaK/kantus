@@ -7,12 +7,14 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 namespace kantus {
 
 namespace te = tracktion;
 
 class ProjectController;
+class AutosaveWriter;
 
 /**
     Stable ids for the session and project safety commands.
@@ -83,6 +85,7 @@ public:
 
     static constexpr double kDefaultAutosaveIntervalSeconds = 60.0;
     static constexpr int kUndoHistoryDepth = 100;
+    static constexpr int kDefaultAutosaveWaitTimeoutMs = 5000;
     static constexpr const char* kAutosaveFolderName = "Autosave";
     static constexpr const char* kUntitledProjectName = "Untitled";
 
@@ -163,8 +166,25 @@ public:
         autosave and the configured interval has elapsed. */
     bool autosaveDue(juce::int64 nowMs) const;
 
-    /** Writes the autosave copy when autosaveDue(). Returns true when a copy was written. */
+    /** Writes the autosave copy now, on the calling thread, when autosaveDue(). While the
+        transport plays or records it writes nothing and only marks the save as pending.
+        Returns true when a copy was written. */
     bool runAutosave(juce::int64 nowMs);
+
+    /** Queues the autosave copy on the background writer when autosaveDue(). While the
+        transport plays or records it queues nothing and only marks the save as pending.
+        The first call after the stop writes the pending copy once, even when the interval
+        has not elapsed again. Returns true when a write was queued. */
+    bool requestAutosave(juce::int64 nowMs);
+
+    /** Waits until a queued background autosave write finished. True when idle. */
+    bool waitForAutosaveWrite(int timeoutMs = kDefaultAutosaveWaitTimeoutMs);
+
+    /** True while an autosave write is queued or running. */
+    bool hasPendingAutosaveWrite() const;
+
+    /** True when a save was skipped during playback or recording and still waits for the stop. */
+    bool isAutosavePendingAfterTransport() const noexcept { return pendingAfterPlayback; }
 
     juce::int64 getLastAutosaveTimeMs() const noexcept { return lastAutosaveMs; }
 
@@ -212,17 +232,28 @@ private:
     /** Cheap, synchronous fingerprint of the undo history position. */
     juce::String makeChangeSignature() const;
 
+    /** Shared body of runAutosave and requestAutosave. onBackgroundThread queues on the writer. */
+    bool writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread);
+
+    /** Takes the finished background result, and lets a failed write retry at the next tick. */
+    void pollAutosaveWriter();
+
     ProjectController* controller = nullptr;
     te::Edit* edit = nullptr;
     Settings settings;
     juce::File projectFile;
+    // Declared after controller and before the counters it serves. Its worker never reads
+    // the Edit, so it may finish during shutdown.
+    std::unique_ptr<AutosaveWriter> autosaveWriter;
 
     std::uint64_t revision = 0;
     juce::String savedSignature;
     juce::String autosavedSignature;
+    juce::String lastQueuedAutosaveSignature;
     juce::int64 lastAutosaveMs = 0;
     bool attached = false;
     bool forceDirty = false;
+    bool pendingAfterPlayback = false;
 
     JUCE_LEAK_DETECTOR(SessionSafety)
 };

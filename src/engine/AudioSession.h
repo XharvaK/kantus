@@ -487,6 +487,9 @@ private:
     mutable std::atomic<float> lastMasterPeakR { 0.0f };
 
     std::atomic<bool> lowLatencyEnabled { false };
+    // The plugins the host bypassed for Low Latency Mode. A save patches these ids in its
+    // snapshot so the file records the enabled value the project owns.
+    std::vector<te::EditItemID> lowLatencyBypassedPluginIds;
     LowLatencyMigration::Notice legacyLowLatencyNotice;
     juce::String lastUndoSignature;
     // Playback as last reported to the automation controller (Latch holds and Write passes).

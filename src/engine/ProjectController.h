@@ -207,6 +207,13 @@ public:
                              std::function<void()> releaseRender);
     /** Called after a durable but non-undoable change, so the session revision moves. */
     void setDurableStateChangeCallback(std::function<void()> callback);
+    /** Installs the plugins a runtime-only mode has bypassed (Low Latency Mode), so a save
+        records the enabled flag the project owns without touching the live graph. Returns
+        the list fresh; called on the message thread while a snapshot is taken. */
+    void setRuntimeBypassedPluginIdsProvider(std::function<std::vector<te::EditItemID>()> provider);
+    /** Installs a waiter that returns once a queued background autosave write finished, so a
+        manual save never writes while the writer holds the same state. Message thread only. */
+    void setPendingAutosaveWaiter(std::function<void()> waiter);
     /** Writes a bundle to disk. markSaved == false is the autosave path: the edit's
         changed status and the clip references stay untouched. */
     bool writeProjectBundle(const juce::File& bundleDir, bool markSaved);
@@ -214,6 +221,14 @@ public:
     bool writeEditFile(const juce::File& editFile, bool markSaved);
     /** Writes edit.state to targetFile through temp file, flush and rename. */
     bool writeEditStateAtomically(const juce::File& targetFile);
+    /** Message thread: makes an autosave target ready and returns the state file to write.
+        A bundle target gets its folder and a copy of the audio assets (names preserved);
+        a plain edit file is used as is. The live clip references are never repointed. */
+    juce::File prepareAutosaveTarget(const juce::File& target);
+    /** Message thread: flushes plugin state (third-party getStateInformation runs here),
+        copies the edit state and patches runtime-only bypass flags in the copy. The live
+        edit is not restructured and no plugin is enabled or disabled on the audio graph. */
+    std::unique_ptr<juce::XmlElement> createSaveSnapshotXml();
     std::unique_ptr<te::Edit> loadProjectBundle(const juce::File& bundleDir);
     bool exportWav(const juce::File& outWav, std::optional<te::TimeRange> range = std::nullopt);
 
@@ -453,6 +468,10 @@ private:
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;
+    std::function<std::vector<te::EditItemID>()> runtimeBypassedPluginIdsProvider;
+    std::function<void()> pendingAutosaveWaiter;
+    /** Sets the enabled flag on one plugin node of a snapshot copy. True when it was found. */
+    static bool forcePluginEnabledInSnapshot(juce::ValueTree& snapshot, te::EditItemID pluginId);
     std::function<bool()> tryClaimRender;
     std::function<void()> releaseRenderClaim;
     bool exportClaimedRender = false;

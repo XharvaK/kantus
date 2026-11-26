@@ -1,5 +1,6 @@
 #include "tests/SessionSafetySelfTests.h"
 
+#include "engine/AutosaveWriter.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
@@ -628,6 +629,65 @@ void runSessionSafetySelfTests(AudioSession& session,
                                      + " copy=" + juce::String(static_cast<int>(copyExists))
                                      + " ref=" + juce::String(static_cast<int>(wroteReference))),
               wrote && sameBytes);
+    }
+
+    //==============================================================================
+    // H-01: the background writer keeps one write in flight and the newest request wins.
+    {
+        AutosaveWriter writer;
+        const auto target = testRoot.getChildFile("H01Writer.txt");
+
+        juce::XmlElement first("KANTUS_TEST");
+        first.setAttribute("value", "first");
+        const bool queuedFirst = writer.requestSave(target, std::make_unique<juce::XmlElement>(first));
+
+        juce::XmlElement second("KANTUS_TEST");
+        second.setAttribute("value", "second");
+        const bool queuedSecond = writer.requestSave(target, std::make_unique<juce::XmlElement>(second));
+
+        const bool drained = writer.waitForIdle(5000);
+        const auto text = readFileText(target);
+        const bool newestWins = text.contains("second") && ! text.contains("first");
+        const int writes = writer.getCompletedWriteCount();
+
+        check("H-01 the autosave writer coalesces requests and the newest state wins"
+                  + (queuedFirst && queuedSecond && drained && newestWins && writes >= 1 && writes <= 2
+                         ? juce::String()
+                         : juce::String(" q1=") + juce::String(static_cast<int>(queuedFirst))
+                               + " q2=" + juce::String(static_cast<int>(queuedSecond))
+                               + " idle=" + juce::String(static_cast<int>(drained))
+                               + " writes=" + juce::String(writes)
+                               + " text=" + text),
+              queuedFirst && queuedSecond && drained && newestWins && writes >= 1 && writes <= 2);
+    }
+
+    //==============================================================================
+    // H-01: requestAutosave queues the copy on the writer and the next tick is skipped.
+    {
+        const auto projectFile = testRoot.getChildFile("H01Queued.tracktionedit");
+        const bool saved = controller.writeEditFile(projectFile, true);
+        safety.setProjectFile(projectFile);
+        safety.markClean();
+        safety.setAutosaveIntervalSeconds(60.0);
+
+        auto* probe = controller.addAudioTrack("H01 Queued Probe");
+        const auto stateFile = SessionSafety::getAutosaveStateFile(safety.getAutosaveFile());
+        stateFile.deleteFile();
+
+        const auto now = juce::Time::currentTimeMillis();
+        const bool queued = safety.requestAutosave(now + 61000);
+        const bool drained = safety.waitForAutosaveWrite(5000);
+        const bool copyExists = stateFile.existsAsFile();
+        const bool skippedAfter = ! safety.autosaveDue(now + 70000);
+
+        check("H-01 a queued autosave lands on the writer and is not repeated"
+                  + (saved && probe != nullptr && queued && drained && copyExists && skippedAfter
+                         ? juce::String()
+                         : juce::String(" queued=") + juce::String(static_cast<int>(queued))
+                               + " drained=" + juce::String(static_cast<int>(drained))
+                               + " copy=" + juce::String(static_cast<int>(copyExists))
+                               + " skipped=" + juce::String(static_cast<int>(skippedAfter))),
+              saved && probe != nullptr && queued && drained && copyExists && skippedAfter);
     }
 }
 

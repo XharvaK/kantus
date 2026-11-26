@@ -1,5 +1,6 @@
 #include "engine/SessionSafety.h"
 
+#include "engine/AutosaveWriter.h"
 #include "engine/Profiling.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
@@ -54,9 +55,15 @@ juce::File getProjectTimestampFile(const juce::File& projectFile)
 
 //==============================================================================
 SessionSafety::SessionSafety(ProjectController& controllerToUse, te::Edit& editToWatch)
-    : controller(&controllerToUse)
+    : controller(&controllerToUse),
+      autosaveWriter(std::make_unique<AutosaveWriter>())
 {
     lastAutosaveMs = juce::Time::currentTimeMillis();
+
+    // A manual save waits for a queued copy, so the two writers never interleave.
+    if (controller != nullptr)
+        controller->setPendingAutosaveWaiter([this] { waitForAutosaveWrite(); });
+
     setEdit(editToWatch);
     markClean();
 }
@@ -64,6 +71,15 @@ SessionSafety::SessionSafety(ProjectController& controllerToUse, te::Edit& editT
 SessionSafety::~SessionSafety()
 {
     detachFromEdit();
+
+    if (controller != nullptr)
+        controller->setPendingAutosaveWaiter({});
+
+    if (autosaveWriter != nullptr) {
+        // A queued copy still lands on disk before the writer goes away.
+        autosaveWriter->waitForIdle(kDefaultAutosaveWaitTimeoutMs);
+        autosaveWriter.reset();
+    }
 }
 
 void SessionSafety::setEdit(te::Edit& newEdit)
@@ -73,6 +89,7 @@ void SessionSafety::setEdit(te::Edit& newEdit)
     attachToEdit();
     applyUndoHistoryLimit(newEdit, settings.undoHistoryActions);
     forceDirty = false;
+    pendingAfterPlayback = false;
     savedSignature = makeChangeSignature();
     autosavedSignature = savedSignature;
     lastAutosaveMs = juce::Time::currentTimeMillis();
@@ -151,6 +168,7 @@ void SessionSafety::setProjectFile(const juce::File& file)
         return;
 
     projectFile = file;
+    pendingAfterPlayback = false;
     lastAutosaveMs = juce::Time::currentTimeMillis();
 }
 
@@ -258,6 +276,7 @@ void SessionSafety::markClean()
     }
 
     forceDirty = false;
+    pendingAfterPlayback = false;
     savedSignature = makeChangeSignature();
     autosavedSignature = savedSignature;
     lastAutosaveMs = juce::Time::currentTimeMillis();
@@ -290,6 +309,7 @@ void SessionSafety::discardUnsavedChanges()
 {
     deleteAutosave();
     forceDirty = false;
+    pendingAfterPlayback = false;
 
     if (edit != nullptr) {
         edit->getUndoManager().dispatchPendingMessages();
@@ -360,15 +380,40 @@ bool SessionSafety::autosaveDue(juce::int64 nowMs) const
 bool SessionSafety::runAutosave(juce::int64 nowMs)
 {
     KANTUS_ZONE("SessionSafety runAutosave");
+    return writeAutosaveCopy(nowMs, false);
+}
+
+bool SessionSafety::requestAutosave(juce::int64 nowMs)
+{
+    return writeAutosaveCopy(nowMs, true);
+}
+
+bool SessionSafety::writeAutosaveCopy(juce::int64 nowMs, bool onBackgroundThread)
+{
     if (edit == nullptr || controller == nullptr)
         return false;
 
-    // Never snapshot while recording: the take file is still being written, so the
-    // copy would contain a truncated asset.
-    if (edit->getTransport().isRecording())
-        return false;
+    pollAutosaveWriter();
 
-    if (!autosaveDue(nowMs))
+    if (! settings.autosaveEnabled) {
+        pendingAfterPlayback = false;
+        return false;
+    }
+
+    // Never snapshot while recording (the take file is still being written, so the copy
+    // would contain a truncated asset) and never while the transport plays (the copy is not
+    // needed for recovery and the snapshot would compete with playback). The due save is
+    // remembered and written once after the stop.
+    if (edit->getTransport().isRecording() || edit->getTransport().isPlaying()) {
+        if (autosaveDue(nowMs))
+            pendingAfterPlayback = true;
+
+        return false;
+    }
+
+    const bool saveWasPending = pendingAfterPlayback;
+
+    if (! saveWasPending && ! autosaveDue(nowMs))
         return false;
 
     const auto target = getAutosaveFile();
@@ -381,17 +426,64 @@ bool SessionSafety::runAutosave(juce::int64 nowMs)
 
     // Schedule the next attempt before writing so a failure cannot retry on every tick.
     lastAutosaveMs = nowMs;
+    pendingAfterPlayback = false;
 
-    const bool ok = isPlainEditProject(target)
-                        ? controller->writeEditFile(target, false)
-                        : controller->writeProjectBundle(target, false);
+    const auto stateFile = controller->prepareAutosaveTarget(target);
+    if (stateFile == juce::File{})
+        return false;
 
-    if (!ok)
+    auto snapshot = controller->createSaveSnapshotXml();
+    if (snapshot == nullptr)
+        return false;
+
+    if (onBackgroundThread) {
+        if (autosaveWriter == nullptr || ! autosaveWriter->requestSave(stateFile, std::move(snapshot)))
+            return false;
+
+        autosavedSignature = signature;
+        lastQueuedAutosaveSignature = signature;
+        ++revision;
+        return true;
+    }
+
+    if (! writeXmlAtomically(stateFile, *snapshot))
         return false;
 
     autosavedSignature = signature;
     ++revision;
     return true;
+}
+
+bool SessionSafety::waitForAutosaveWrite(int timeoutMs)
+{
+    if (autosaveWriter == nullptr)
+        return true;
+
+    const bool idleNow = autosaveWriter->waitForIdle(timeoutMs);
+    pollAutosaveWriter();
+    return idleNow;
+}
+
+bool SessionSafety::hasPendingAutosaveWrite() const
+{
+    return autosaveWriter != nullptr && autosaveWriter->isBusy();
+}
+
+void SessionSafety::pollAutosaveWriter()
+{
+    if (autosaveWriter == nullptr || ! autosaveWriter->hasFinishedResult())
+        return;
+
+    const auto result = autosaveWriter->takeFinishedResult();
+    if (result.ok)
+        return;
+
+    // A failed background write must not claim the state is saved: let the next due tick
+    // retry, but only while the failure still belongs to the current queued state.
+    if (autosavedSignature == lastQueuedAutosaveSignature) {
+        autosavedSignature = {};
+        ++revision;
+    }
 }
 
 //==============================================================================
@@ -586,6 +678,8 @@ juce::var SessionSafety::toJson() const
     obj->setProperty("autosaveFile", autosave.getFullPathName());
     obj->setProperty("autosaveExists", autosaveState.existsAsFile());
     obj->setProperty("autosaveDue", autosaveDue(juce::Time::currentTimeMillis()));
+    obj->setProperty("autosavePendingAfterTransport", pendingAfterPlayback);
+    obj->setProperty("autosaveWriteInFlight", hasPendingAutosaveWrite());
     obj->setProperty("lastAutosaveTimeMs", static_cast<juce::int64>(lastAutosaveMs));
     obj->setProperty("stateRevision", static_cast<juce::int64>(revision));
     obj->setProperty("undoHistoryDepth", settings.undoHistoryActions);

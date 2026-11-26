@@ -308,6 +308,9 @@ AudioSession::AudioSession(bool openHardwareDevices)
     projectController->setRenderClaimHooks(
         [this] { return tryClaimRender(); },
         [this] { releaseRenderClaim(); });
+    projectController->setRuntimeBypassedPluginIdsProvider([this] {
+        return lowLatencyBypassedPluginIds;
+    });
     projectController->setDurableStateChangeCallback([this] {
         stateRevision.fetch_add(1, std::memory_order_acq_rel);
         listeners.call([](Listener& l) { l.onSessionMutated(); });
@@ -868,8 +871,10 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
 
     detachMasterLevelClient();
 
-    if (pluginHost != nullptr && edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed))
+    if (pluginHost != nullptr && edit != nullptr && lowLatencyEnabled.load(std::memory_order_relaxed)) {
         pluginHost->setLowLatencyMode(*edit, false);
+        lowLatencyBypassedPluginIds.clear();
+    }
 
     detachUndoRevisionListener();
 
@@ -897,6 +902,7 @@ void AudioSession::replaceEdit(std::unique_ptr<te::Edit> newEdit)
     edit = std::move(newEdit);
     edit->getTransport().addListener(this);
     lowLatencyEnabled.store(false, std::memory_order_relaxed);
+    lowLatencyBypassedPluginIds.clear();
     legacyLowLatencyNotice = LowLatencyMigration::scan(*edit);
     attachUndoRevisionListener();
 
@@ -1669,8 +1675,29 @@ void AudioSession::toggleLowLatencyMode()
     // manager. The real freeze lands in M2 on EditRenderer with a background job.
     const bool next = !lowLatencyEnabled.load(std::memory_order_relaxed);
     lowLatencyEnabled.store(next, std::memory_order_relaxed);
-    if (pluginHost != nullptr && edit != nullptr)
-        pluginHost->setLowLatencyMode(*edit, next);
+
+    if (pluginHost != nullptr && edit != nullptr) {
+        if (next) {
+            // Record exactly the plugins the host is about to bypass: enabled before the
+            // call and disabled right after it, whatever its latency threshold is. A save
+            // patches these ids in its snapshot instead of toggling the live graph.
+            juce::Array<te::EditItemID> enabledBefore;
+            for (auto* plugin : te::getAllPlugins(*edit, false))
+                if (plugin != nullptr && plugin->isEnabled())
+                    enabledBefore.add(plugin->itemID);
+
+            pluginHost->setLowLatencyMode(*edit, true);
+
+            lowLatencyBypassedPluginIds.clear();
+            for (auto* plugin : te::getAllPlugins(*edit, false))
+                if (plugin != nullptr && ! plugin->isEnabled() && enabledBefore.contains(plugin->itemID))
+                    lowLatencyBypassedPluginIds.push_back(plugin->itemID);
+        } else {
+            pluginHost->setLowLatencyMode(*edit, false);
+            lowLatencyBypassedPluginIds.clear();
+        }
+    }
+
     notifySessionMutated();
 }
 

@@ -1678,10 +1678,94 @@ void ProjectController::setDurableStateChangeCallback(std::function<void()> call
     durableStateChangeCallback = std::move(callback);
 }
 
+void ProjectController::setRuntimeBypassedPluginIdsProvider(
+    std::function<std::vector<te::EditItemID>()> provider)
+{
+    runtimeBypassedPluginIdsProvider = std::move(provider);
+}
+
+void ProjectController::setPendingAutosaveWaiter(std::function<void()> waiter)
+{
+    pendingAutosaveWaiter = std::move(waiter);
+}
+
+bool ProjectController::forcePluginEnabledInSnapshot(juce::ValueTree& snapshot, te::EditItemID pluginId)
+{
+    if (snapshot.hasType(te::IDs::PLUGIN) && te::EditItemID::fromID(snapshot) == pluginId) {
+        // The runtime bypass only changed the live graph. The snapshot records the enabled
+        // flag the project owns, exactly as a save after suspending the bypass would.
+        snapshot.setProperty(te::IDs::enabled, true, nullptr);
+        return true;
+    }
+
+    for (auto child : snapshot)
+        if (forcePluginEnabledInSnapshot(child, pluginId))
+            return true;
+
+    return false;
+}
+
+juce::File ProjectController::prepareAutosaveTarget(const juce::File& target)
+{
+    if (edit == nullptr || target == juce::File{})
+        return {};
+
+    // A plain edit file needs no folder or assets next to it.
+    if (target.hasFileExtension("tracktionedit"))
+        return target;
+
+    if (! target.exists() && ! target.createDirectory().wasOk())
+        return {};
+
+    const juce::File audioDir = target.getChildFile("Audio");
+    if (! audioDir.exists() && ! audioDir.createDirectory().wasOk())
+        return {};
+
+    const juce::File stateFile = target.getChildFile("project.tracktionedit");
+    if (! stateFile.existsAsFile() && ! stateFile.create().wasOk())
+        return {};
+
+    // The copy keeps the file names, so relative clip paths resolve inside the copy
+    // without touching the live references. Assets land before the state file is written.
+    const juce::File previousEditFile = edit->editFileRetriever ? edit->editFileRetriever() : juce::File{};
+    if (! bundleAudioAssets(target, false, previousEditFile))
+        return {};
+
+    return stateFile;
+}
+
+std::unique_ptr<juce::XmlElement> ProjectController::createSaveSnapshotXml()
+{
+    if (edit == nullptr)
+        return {};
+
+    // Same document markers a save writes. They are not runtime bypass flags and do not
+    // touch the audio graph.
+    LowLatencyMigration::markFixed(*edit);
+    edit->state.setProperty(kFormatVersionProp, kProjectFormatVersion, nullptr);
+
+    // Third-party getStateInformation runs here, on the message thread. Only the finished
+    // snapshot leaves this thread.
+    edit->flushState();
+
+    auto snapshot = edit->state.createCopy();
+
+    if (runtimeBypassedPluginIdsProvider != nullptr) {
+        for (auto pluginId : runtimeBypassedPluginIdsProvider())
+            forcePluginEnabledInSnapshot(snapshot, pluginId);
+    }
+
+    return snapshot.createXml();
+}
+
 bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool markSaved)
 {
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
+
+    // A manual save never races a queued background autosave copy.
+    if (pendingAutosaveWaiter)
+        pendingAutosaveWaiter();
 
     if (suspendRuntimeBypass)
         suspendRuntimeBypass();
@@ -1873,12 +1957,7 @@ bool ProjectController::writeEditStateAtomically(const juce::File& targetFile)
         suspendRuntimeBypass();
     ScopedRuntimeBypassGuard bypassGuard(resumeRuntimeBypass);
 
-    LowLatencyMigration::markFixed(*edit);
-    // Like the migration marker, the format version is written without an undo step.
-    edit->state.setProperty(kFormatVersionProp, kProjectFormatVersion, nullptr);
-    edit->flushState();
-
-    const auto xml = edit->state.createXml();
+    const auto xml = createSaveSnapshotXml();
     if (xml == nullptr)
         return false;
 
@@ -1889,6 +1968,10 @@ bool ProjectController::writeEditFile(const juce::File& editFile, bool markSaved
 {
     if (edit == nullptr || editFile == juce::File{} || editFile.isDirectory())
         return false;
+
+    // A manual save never races a queued background autosave copy.
+    if (pendingAutosaveWaiter)
+        pendingAutosaveWaiter();
 
     if (!writeEditStateAtomically(editFile))
         return false;
