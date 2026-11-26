@@ -1,4 +1,4 @@
-﻿#include "tests/HostingSelfTests.h"
+#include "tests/HostingSelfTests.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "engine/AudioAnalysis.h"

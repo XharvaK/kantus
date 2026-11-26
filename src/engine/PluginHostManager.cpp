@@ -1,4 +1,4 @@
-﻿#include "engine/PluginHostManager.h"
+#include "engine/PluginHostManager.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
