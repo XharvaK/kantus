@@ -42,7 +42,7 @@ int fallbackSynthPresetToIndex(const juce::String& slug) noexcept
     if (slug == "analog_pad") return 2;
     if (slug == "studio_drums") return 3;
     if (slug == "studio_bass") return 4;
-    if (slug == "wurli_reed") return 5;
+    if (slug == "wurli_reed_ep") return 5;
     if (slug == "drawbar_organ") return 6;
     if (slug == "funky_clav") return 7;
     if (slug == "poly_saw_pad") return 8;
@@ -409,22 +409,19 @@ void KantusSynthEditorView::rebuildSoundCatalog()
         entry.kind = SoundEntry::Kind::patchFile;
         entry.title = info->name;
         entry.category = "Patch Library";
-        entry.subtitle = info->category + " · " + info->subcategory;
+        entry.subtitle = info->category + juce::String::fromUTF8(" \xc2\xb7 ") + info->subcategory;
         entry.patchId = info->id;
         entry.nativeIndex = fallbackSynthPresetToIndex(info->fallbackSynthPreset);
-        if (info->preferredRelPath.isNotEmpty()) {
-            const auto contentRoot = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                                         .getChildFile("Kantus").getChildFile("Content");
-            const auto f = contentRoot.getChildFile(info->preferredRelPath);
+        if (info->preferredKind == "sfz" && info->preferredRelPath.isNotEmpty()) {
+            const auto f = PatchLibrary::resolvePreferredInstrument(*info);
             if (f.existsAsFile())
                 entry.bankFile = f;
         }
         allSounds.push_back(std::move(entry));
     }
 
-    // Discovered SFZ / SF2 banks under Documents/Kantus/Content
-    const auto contentRoot = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                                 .getChildFile("Kantus").getChildFile("Content");
+    // Discovered SFZ / SF2 banks under the content root
+    const auto contentRoot = PatchLibrary::contentRoot();
     if (contentRoot.isDirectory()) {
         const auto files = contentRoot.findChildFiles(juce::File::findFiles, true, "*.sfz;*.sf2");
         const int cap = std::min(128, files.size());
