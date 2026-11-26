@@ -105,9 +105,11 @@ struct BassApproachPlan
        the groove with a second variant so an eight bar phrase reads A A A' B.
        A player who repeats with intent sounds human; random per bar does not.
 
-    2. Groove cells. Each style owns one bar rhythm cells in three complexity
+    2. Groove cells. Each style owns six bar rhythm cells in three complexity
        tiers. A cell step names a role, not a pitch: anchor, octave, fifth, third,
-       seventh, approach, passing, dead note, next chord anticipation.
+       seventh, approach, passing, dead note, next chord anticipation. A cell
+       carries its own resolution and length, so a 3/4, 6/8, 12/8 or 5/4 bar reads
+       it in its own meter instead of wrapping a 4/4 cell (R20 BA8).
 
     3. Harmony. Roles resolve against the chord at the note, with the slash bass
        as anchor. A note that starts within half a beat before a chord change and
@@ -126,10 +128,16 @@ struct BassApproachPlan
        snareSpace applies it everywhere and off locks nothing.
 
     5. Performance. Velocity follows the metric hierarchy, intensity and section
-       energy; timing follows the band pocket (swing warp, shared drift or the
-       drummer's own pocket, feel) plus a small style offset. A final pass keeps
-       the line strictly monophonic (12 ms gaps) except deliberate legato pairs
-       and overlap slides, and every pitch bend slide returns to centre.
+       energy, plus the R20 BA7 phrase arc and the per-style dead note table.
+       Timing follows the band pocket (swing warp, shared drift or the drummer's
+       own pocket, feel) plus a small style offset. A final pass keeps the line
+       strictly monophonic (12 ms gaps) except deliberate legato pairs and overlap
+       slides, and every pitch bend slide returns to centre.
+
+    6. Targets. R20 BA2 and BA3: every chord change gets a target T and a weighted
+       approach into it, the walking style plans target notes before its
+       trajectory, variation mutates non-anchor notes only (R20 BA4), and pickup
+       hits are optional. The plan is readable through planApproaches.
 */
 class BassGenerator
 {

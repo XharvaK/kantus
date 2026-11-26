@@ -1,8 +1,9 @@
-#include "engine/BassGenerator.h"
+﻿#include "engine/BassGenerator.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <limits>
 #include <string>
@@ -103,6 +104,22 @@ enum FillShape
     arpDown
 };
 
+/** R20 BA8: a groove cell carries its own resolution and length, so it is never indexed with
+    s % 16. The curated cells are written as one 4/4 bar at four steps per beat (sixteen
+    sixteenths); the meter mapping in cellRoleAt reads them for every bar length. */
+struct GrooveCell
+{
+    GrooveCell() = default;
+    GrooveCell (const char* text)
+        : steps (text), length (static_cast<int> (std::strlen (text)))
+    {
+    }
+
+    std::string steps;
+    int stepsPerBeat = 4;
+    int length = 16;
+};
+
 struct StyleSpec
 {
     const char* id;
@@ -114,9 +131,9 @@ struct StyleSpec
     bool snareSpace;
     bool glides;
     bool walking;
-    std::vector<std::string> tier0;
-    std::vector<std::string> tier1;
-    std::vector<std::string> tier2;
+    std::vector<GrooveCell> tier0;
+    std::vector<GrooveCell> tier1;
+    std::vector<GrooveCell> tier2;
     std::string turn;
     std::vector<FillShape> fills;
 };
@@ -127,45 +144,60 @@ const std::vector<StyleSpec>& styleTable()
         { "rockFinger", "Rock Finger",
           "Eighth-note finger picking that locks to the kick. Rock and hard rock.",
           33, 3.0, 0.55, false, false, false,
-          { "R-------R-------", "R-------R---R---" },
-          { "R-R-R-R-R-R-R-R-", "R-R-R-R-R-R-5-O-", "R---R-R-R---R-R-" },
-          { "R-RxR-R-R-RxR-5-", "R-R-O-R-R-R-5-A-", "R--RR-R-R--RR-A-" },
+          { "R-------R-------", "R-------R---R---", "R-----------R---",
+            "R-------R-----R-", "R---------------", "R---R---R-------" },
+          { "R-R-R-R-R-R-R-R-", "R-R-R-R-R-R-5-O-", "R---R-R-R---R-R-",
+            "R-R-R-R-R-R-R-5-", "R-R-R---R-R-R---", "R-R-R-R-R---R-R-" },
+          { "R-RxR-R-R-RxR-5-", "R-R-O-R-R-R-5-A-", "R--RR-R-R--RR-A-",
+            "R-RO-R-R-R-RO-R-", "R-R-R-R-R-R-R-5-", "R-R-R-O-R-RxR-A-" },
           "R-R-R-R-R-S-S-A-",
           { walkUp, octavePickup } },
 
         { "indiePick", "Indie Pick",
           "Picked eighths with a light touch and octave lifts. Indie and alt rock.",
           34, 1.0, 0.35, false, false, false,
-          { "R---R---R---R---", "R-------R---R---" },
-          { "R-R-R-R-R-R-R-R-", "R-R-R-R-O-R-R-R-" },
-          { "RRR-RRR-RRR-R-O-", "R-RRR-RRR-RRO-R-" },
+          { "R---R---R---R---", "R-------R---R---", "R---------------",
+            "R-------R-------", "R---R-------R---", "R-----------R---" },
+          { "R-R-R-R-R-R-R-R-", "R-R-R-R-O-R-R-R-", "R-R-R-R-R---R-R-",
+            "R-R-R-R-R-R-O-R-", "R-R-R---R-R-R-O-", "R-R-R-R-R-R-R-5-" },
+          { "RRR-RRR-RRR-R-O-", "R-RRR-RRR-RRO-R-", "RRR-R-R-RRR-R-A-",
+            "R-R-RRR-R-R-R-O-", "R-RRR-R-R-RRR-5-", "RR-RRR-RR-RRR-A-" },
           "R-R-R-R-O-O-S-A-",
           { walkUp, octavePickup } },
 
         { "popModern", "Modern Pop",
           "Round roots and octaves with long notes and a few lifts. Radio pop.",
           33, 2.0, 0.75, false, false, false,
-          { "R-----R-----R---", "R---------------" },
-          { "R-----R-----R-R-", "R-----R---R-R---" },
-          { "R--R--R-R--R--5-", "R-----RxR---O-A-" },
+          { "R-----R-----R---", "R---------------", "R---------R-----",
+            "R-----R---------", "R-------------R-", "R-------R-------" },
+          { "R-----R-----R-R-", "R-----R---R-R---", "R-----R-----R---",
+            "R---R-----R---R-", "R-----R-R-----R-", "R-----R-----R-O-" },
+          { "R--R--R-R--R--5-", "R-----RxR---O-A-", "R--R--R---R-R-5-",
+            "R-R---R-R---R-A-", "R--R--R-R--R--O-", "R-----R-R-O-R-5-" },
           "R-----R---S-S-A-",
           { walkUp, chromaticRun } },
 
         { "funkSlap", "Funk Slap",
           "Slapped and popped funk with dead notes and space for the snare. Funk.",
           36, 0.0, 0.30, true, false, false,
-          { "R-...x.R..R.O...", "R-.....R.R..O..." },
-          { "R-.xO.xRx.R.O.xR", "R-.R..xOR-.xO.R." },
-          { "R-xRO.xRxR.xO.xA", "RxRxO-xRR.xRO-xA" },
+          { "R-...x.R..R.O...", "R-.....R.R..O...", "R-...x.R..R.....",
+            "R-.......R..O...", "R-...x.....R.O..", "R-...x.R..R..O.." },
+          { "R-.xO.xRx.R.O.xR", "R-.R..xOR-.xO.R.", "R-.xO.xRxR..O.xR",
+            "Rx..x.RxR-.xO.R.", "R-.xO.xOR-.R..xR", "R-.xR.xRx.R.O.xR" },
+          { "R-xRO.xRxR.xO.xA", "RxRxO-xRR.xRO-xA", "R-xRO.xRxR-xO.NA",
+            "Rx.RxO-xRR-xO.RA", "R-xR-xORxRx.O-xA", "RxRxO.xR-xRxO-xA" },
           "R-.xO.xRS.S.S.A.",
           { walkUp, chromaticRun, funkPush } },
 
         { "motownSoul", "Motown Soul",
           "Melodic soul line with thirds, fifths and sevenths. Motown and Stax.",
           33, 2.0, 0.70, true, false, false,
-          { "R-----R-5-------", "R-------R-----R-" },
-          { "R-----3-5-----A-", "R--R--5-R--3--A-" },
-          { "R-.R3-5-RxS-3-A-", "R--35-RO-7-5-A--" },
+          { "R-----R-5-------", "R-------R-----R-", "R-----R-------5-",
+            "R---------R-----", "R-----R-----R---", "R-------R-5-----" },
+          { "R-----3-5-----A-", "R-----5-R--3--A-", "R-----3---5---A-",
+            "R-----5---R---A-", "R-----5-R---3-A-", "R-----3-R--5--A-" },
+          { "R-.R3-5-RxS-3-A-", "R--35-RO-7-5-A--", "R-.R3-5-R-7-3-A-",
+            "R--R3-5-RxS-5-A-", "R-.R3-RO-5-3-A--", "R--35-RxS-3-5-A-" },
           "R-3-5-O-7-5-3-A-",
           { walkUp, chromaticRun, arpDown } },
 
@@ -179,54 +211,72 @@ const std::vector<StyleSpec>& styleTable()
         { "discoOctave", "Disco Octave",
           "Driving octave-jumping eighths with a push. Disco and dance.",
           33, 0.0, 0.25, false, false, false,
-          { "R---O---R---O---", "R-O-R-O-R-O-R-O-" },
-          { "R-O-R-O-R-O-R-O-", "RRO-R-O-RRO-R-O-" },
-          { "RRO-RRO-RRO-R-OA", "R-OxR-OxR-OxR-O5" },
+          { "R---O---R---O---", "R-O-R-O-R-O-R-O-", "R---O---R---O--O",
+            "R---O---R-O-R---", "R-O-----R---O---", "R---O-O-R---O---" },
+          { "R-O-R-O-R-O-R-O-", "RRO-R-O-RRO-R-O-", "R-O-R-O-RRO-R-O-",
+            "R-ORO-R-R-O-RRO-", "R-O-RRO-R-O-R-O-", "R-O-R-O-R-O-RRO-" },
+          { "RRO-RRO-RRO-R-OA", "R-OxR-OxR-OxR-O5", "RRO-R-OxRRO-R-OA",
+            "R-OxRRO-R-OxR-O5", "RRO-xR-O-RRO-x-O", "R-OxR-O-RRO-x-OA" },
           "R-O-R-O-R-O-S-A-",
           { walkUp, octavePickup, funkPush } },
 
         { "synth808", "808 Sub",
           "Long glided sub bass with octave hits. Hip hop and electronic.",
           38, 0.0, 0.95, false, true, false,
-          { "R---------------", "R-------R-------" },
-          { "R-------R-----R-", "R-----R-------R-" },
-          { "R-----R-O--R--R-", "R--R--R-----O-R-" },
+          { "R---------------", "R-------R-------", "R-----------R---",
+            "R-------R-----R-", "R-----R---------", "R-------------R-" },
+          { "R-------R-----R-", "R-----R-------R-", "R-------R--R----",
+            "R-----R-----R---", "R---R-------R---", "R-------R-O-----" },
+          { "R-----R-O--R--R-", "R--R--R-----O-R-", "R-----R-O--R-O--",
+            "R--R--R-O---R-R-", "R-O---R-----R-R-", "R--R--R-O--R--O-" },
           "R-----R---R-O-R-",
           { octavePickup } },
 
         { "balladSustain", "Ballad",
           "Long sustained roots and fifths with soft approaches. Slow songs.",
           33, 4.0, 0.95, false, false, false,
-          { "R---------------", "R-------5-------" },
-          { "R-------R-----S-", "R-----5-R-------" },
-          { "R-----5-R---3-A-", "R-------5---S-A-" },
+          { "R---------------", "R-------5-------", "R-----------5---",
+            "R-------R-------", "R---------5-----", "R---------------" },
+          { "R-------R-----S-", "R-----5-R-------", "R-------5---S---",
+            "R-----R-------S-", "R-------R---3---", "R-----5-----S---" },
+          { "R-----5-R---3-A-", "R-------5---S-A-", "R-----5-R---3-S-",
+            "R---5---R---3-A-", "R-----5---S---A-", "R-----5-R-3---A-" },
           "R-------5-S-S-A-",
           { walkUp, arpDown } },
 
         { "reggaeOneDrop", "Reggae One Drop",
           "Laid-back one drop with the line landing late on beat three. Reggae.",
           33, 8.0, 0.60, false, false, false,
-          { "R-----..5-----..", "R-------........" },
-          { "R--3--..5-R-....", "..R-3-5-..R---.." },
-          { "R-.R3.5.-.O-5-3-", "..R-R-3-5-..A-.." },
+          { "R-----..5-----..", "R-------........", "R-------5-------",
+            "R---..--5-----..", "R-------....5...", "R-----..5-------" },
+          { "R--3--..5-R-....", "..R-3-5-..R---..", "R-----.5-R--3...",
+            "..R---5-.R---5..", "R--3--..5---R...", "..R-3---..R---5." },
+          { "R-.R3.5.-.O-5-3-", "..R-R-3-5-..A-..", "R-.R3-5.-.O-3-A-",
+            "..R-3.5-.R-R-A..", "R-.R3.5.-.O-5-A-", "..R-R-3.5-.5-A.." },
           "R-.3-.5-O-7-5-A-",
           { walkUp, arpDown } },
 
         { "countryTwoBeat", "Country Two-Beat",
           "Simple root and fifth two beat walk with pedal notes. Country and folk.",
           33, 1.0, 0.50, false, false, false,
-          { "R-------F-------", "R-------5-------" },
-          { "R---F---R---F---", "R---5---R---F---" },
-          { "R---F---R---F-S-", "R---F---R-S-S-A-" },
+          { "R-------F-------", "R-------5-------", "R---F---R-------",
+            "R-------F---R---", "R---5---F-------", "R-------F-----F-" },
+          { "R---F---R---F---", "R---5---R---F---", "R---F---R---5---",
+            "R---F---5---F---", "R---F---R---F-5-", "R---5---R---F---" },
+          { "R---F---R---F-S-", "R---F---R-S-S-A-", "R---F---R---F-3-",
+            "R---F---5---S-A-", "R---F---R---3-A-", "R---5---R---F-S-" },
           "R---F---R-S-S-A-",
           { walkUp, octavePickup } },
 
         { "latinTumbao", "Latin Tumbao",
           "Syncopated tumbao with anticipated notes ahead of the chord. Latin.",
           32, -2.0, 0.80, false, false, false,
-          { "R-----5-----N---", "R-------R-------" },
-          { "......5-----N---", "......5-----N-5-" },
-          { "..R-..5-..R-N-5-", "R-..R-5-..R-N---" },
+          { "R-----5-----N---", "R-------R-------", "R-----5-----R---",
+            "R---------5-N---", "R-----5-------N-", "R-------5---N---" },
+          { "......5-----N---", "......5-----N-5-", "..R...5-----N---",
+            "......5---R-N-5-", "..R...5-----N-5-", "......5--R--N---" },
+          { "..R-..5-..R-N-5-", "R-..R-5-..R-N---", "..R-..5-R.R-N-5-",
+            "R-..R-5-..R-5-N-", "..R-R-5-..R-N-5-", "R-..R-5-R..N-5-A" },
           "......5---S-A---",
           { walkUp, chromaticRun } },
     };
@@ -250,6 +300,114 @@ bool isKnownStyle (const juce::String& id) noexcept
             return true;
 
     return false;
+}
+
+bool anyStyleIs (const StyleSpec& style, std::initializer_list<const char*> ids) noexcept
+{
+    for (const char* id : ids)
+        if (std::string (style.id) == id)
+            return true;
+
+    return false;
+}
+
+//==============================================================================
+// R20 BA2 and BA3 planning weights: one named table.
+//
+// Every value here is UNVERIFIED. Report 20 gives them as starting points, to be tuned by A/B
+// against the owner's takes; they are not measured from a corpus. Change them here only.
+
+struct BassPlanTuning
+{
+    /** The five report columns: rock, motown, funk, jazz, country.
+        Order: chromatic below, chromatic above, scale step, dominant (T+7 or T-5),
+        octave (T+12 or T-12), enclosure. Each row sums to 1. */
+    double approachWeights[5][6] = {
+        { 0.15, 0.05, 0.30, 0.30, 0.20, 0.00 },   // rock
+        { 0.30, 0.10, 0.25, 0.20, 0.10, 0.05 },   // motown
+        { 0.25, 0.15, 0.15, 0.15, 0.20, 0.10 },   // funk
+        { 0.30, 0.20, 0.15, 0.15, 0.00, 0.20 },   // jazz
+        { 0.10, 0.00, 0.40, 0.40, 0.10, 0.00 }    // country
+    };
+
+    /** BA2 target: below this Melody the target is always the root, above it the draw below. */
+    double targetMelodyFloor = 0.6;
+    double targetWeights[3] = { 0.55, 0.225, 0.225 };  // root, third, fifth
+
+    /** BA3 beat 1 chord tones, nearest to the trajectory: root, third, fifth. */
+    double beatOneWeights[3] = { 0.70, 0.20, 0.10 };
+
+    /** BA3 register pressure: this close to either end of the range, the line prefers to
+        move away from the edge. */
+    int registerMargin = 3;
+
+    /** BA3 two feel: below both thresholds the bar plays half notes. */
+    double twoFeelEnergy = 0.45;
+    double twoFeelComplexity = 0.5;
+
+    /** BA3 triplet skip pickup chance, multiplied by Complexity. */
+    double skipPickupChance = 0.30;
+
+    /** BA4 mutation chance per bar per kind, multiplied by Variation. */
+    double mutationChance = 0.15;
+
+    /** BA7 phrase arc depth in velocity units. */
+    double phraseArcDepth = 4.0;
+
+    /** BA7 dead note velocity per style: base plus a uniform spread, clamped 1..127. */
+    struct DeadVelocity { const char* style; double base; double spread; };
+    DeadVelocity deadVelocity[12] = {
+        { "rockFinger", 24.0, 14.0 },
+        { "indiePick", 22.0, 12.0 },
+        { "popModern", 20.0, 10.0 },
+        { "funkSlap", 24.0, 18.0 },
+        { "motownSoul", 18.0, 12.0 },
+        { "uprightJazz", 14.0, 10.0 },
+        { "discoOctave", 22.0, 12.0 },
+        { "synth808", 20.0, 8.0 },
+        { "balladSustain", 16.0, 8.0 },
+        { "reggaeOneDrop", 16.0, 8.0 },
+        { "countryTwoBeat", 20.0, 10.0 },
+        { "latinTumbao", 20.0, 12.0 }
+    };
+};
+
+const BassPlanTuning kBassPlanTuning {};
+
+/** The report column a style reads. Styles without their own column use the nearest one. */
+int approachColumnFor (const StyleSpec& style) noexcept
+{
+    if (anyStyleIs (style, { "rockFinger", "indiePick" }))
+        return 0;
+
+    if (anyStyleIs (style, { "motownSoul", "popModern", "balladSustain", "reggaeOneDrop" }))
+        return 1;
+
+    if (anyStyleIs (style, { "funkSlap", "discoOctave", "synth808", "latinTumbao" }))
+        return 2;
+
+    if (anyStyleIs (style, { "uprightJazz" }))
+        return 3;
+
+    return 4;
+}
+
+double deadVelocityBaseFor (const StyleSpec& style) noexcept
+{
+    for (const auto& row : kBassPlanTuning.deadVelocity)
+        if (std::string (style.id) == row.style)
+            return row.base;
+
+    return 22.0;
+}
+
+double deadVelocitySpreadFor (const StyleSpec& style) noexcept
+{
+    for (const auto& row : kBassPlanTuning.deadVelocity)
+        if (std::string (style.id) == row.style)
+            return row.spread;
+
+    return 12.0;
 }
 
 /** Scale used by passing notes: dorian for minor chords, mixolydian for a dominant
@@ -278,27 +436,6 @@ bool inScale (const ChordSpan& chord, int pc) noexcept
             return true;
 
     return false;
-}
-
-/** Tones an upright walk steps through: root, third, fifth, sixth and the seventh
-    (minor over a dominant or minor chord, major over a plain major chord). */
-bool isWalkingTone (const ChordSpan& chord, int pc) noexcept
-{
-    const int relative = pcOf (pc - chord.rootPc);
-    const int third = chord.third();
-    const int fifth = chord.fifth();
-    const int seventh = chord.seventh();
-
-    if (relative == 0 || relative == fifth || relative == 9)
-        return true;
-
-    if (third >= 0 && relative == third)
-        return true;
-
-    if (seventh >= 0)
-        return relative == seventh;
-
-    return relative == (third == 4 ? 11 : 10);
 }
 
 //==============================================================================
@@ -431,7 +568,7 @@ struct BarPlan
     int fillBeats = 0;
     int fillStep = 2;                 // subdivision in 16ths
     FillShape fillShape = walkUp;
-    std::string cell;
+    GrooveCell cell;
 };
 
 struct GridCell
@@ -477,13 +614,18 @@ struct Plan
     std::uint32_t seed = 1;
     double regionLength = 16.0;
     double bpm = 120.0;
-    int beatsPerBar = 4;
-    int stepsPerBar = 16;
+    int beatsPerBar = 4;              // the context numerator, for section reads
+    double barLength = 4.0;           // quarter note beats in one bar (R20 BA8)
+    int barSteps = 16;                // sixteenth steps in one bar
+    int stepsPerBar = 16;             // the grid, the same as barSteps
     int totalSteps = 64;
     int numBars = 4;
+    bool compoundMeter = false;       // 6/8, 9/8, 12/8: dotted quarter pulses of six steps
+    bool meterSkeleton = false;       // odd meters: a role skeleton per pulse (R20 BA8)
     std::vector<BarPlan> bars;
     std::vector<GridCell> grid;
     std::vector<int> anchors;         // one per chord span, parallel to ctx.chords
+    std::vector<BassApproachPlan> approaches;  // R20 BA2 and BA3, one entry per target
 };
 
 int absBarOf (const Plan& p, int bar) noexcept
@@ -491,15 +633,42 @@ int absBarOf (const Plan& p, int bar) noexcept
     return p.ctx.regionStartBar + bar;
 }
 
+/** R20 BA8: the bar length in quarter note beats. An x/8 meter counts eighths in the context,
+    so a 6/8 bar is three quarter beats and twelve sixteenth steps. */
+double barLengthOf (const BandContext& ctx) noexcept
+{
+    const double unit = ctx.pocket.beatUnit > 0.0 ? juce::jlimit (0.25, 1.0, ctx.pocket.beatUnit) : 1.0;
+    return ctx.beatsPerBar() * unit;
+}
+
+/** 6/8, 9/8 and 12/8: pulses of a dotted quarter, six sixteenth steps each. */
+bool isCompoundMeterOf (const BandContext& ctx) noexcept
+{
+    const double unit = ctx.pocket.beatUnit > 0.0 ? ctx.pocket.beatUnit : 1.0;
+    return unit < 0.999 && ctx.pocket.beatsPerBar >= 6 && ctx.pocket.beatsPerBar % 3 == 0;
+}
+
+double barStartOf (const Plan& p, int bar) noexcept
+{
+    return static_cast<double> (bar) * p.barLength;
+}
+
 int barOfBeat (const Plan& p, double beat) noexcept
 {
-    return juce::jmax (0, static_cast<int> (std::floor ((beat + 1.0e-6) / p.beatsPerBar)));
+    return juce::jmax (0, static_cast<int> (std::floor ((beat + 1.0e-6) / p.barLength)));
 }
 
 int barStepOf (const Plan& p, double beat) noexcept
 {
     const int step = static_cast<int> (std::llround (beat * kStepsPerBeat));
-    return ((step % p.stepsPerBar) + p.stepsPerBar) % p.stepsPerBar;
+    return ((step % p.barSteps) + p.barSteps) % p.barSteps;
+}
+
+/** The context bar a bar of this plan belongs to. They differ only in x/8 meters, where this
+    plan counts a bar of three quarter beats and the band context counts the numerator. */
+int contextBarOf (const Plan& p, int bar) noexcept
+{
+    return p.ctx.barOf (barStartOf (p, bar) + 1.0e-3);
 }
 
 void planBars (Plan& p)
@@ -513,9 +682,10 @@ void planBars (Plan& p)
     {
         auto& bp = p.bars[static_cast<std::size_t> (b)];
         const int absBar = absBarOf (p, b);
-        const double barBeat = p.ctx.barStart (b);
+        const double barBeat = barStartOf (p, b);
         const double energy = p.ctx.energyAt (barBeat + 0.01);
         const auto* section = p.ctx.sectionAt (barBeat + 0.01);
+        const int contextBar = contextBarOf (p, b);
 
         bp.cx = clampUnit (r.complexity + (energy - 0.5) * 0.35);
         bp.ix = clampUnit (r.intensity + (energy - 0.5) * 0.50);
@@ -537,7 +707,7 @@ void planBars (Plan& p)
         }
 
         bp.tier = tier;
-        bp.turn = (b % 4 == 3) || p.ctx.isTransitionBar (b);
+        bp.turn = (b % 4 == 3) || p.ctx.isTransitionBar (contextBar);
         bp.fillBar = bp.turn && r.fills > 0.15
                      && drawUnit (p.seed, "fill", absBar, 0, "fill") < 0.35 + 0.65 * r.fills;
 
@@ -546,7 +716,7 @@ void planBars (Plan& p)
 
         if (bp.turn)
         {
-            bp.cell = style.turn;
+            bp.cell = GrooveCell (style.turn.c_str());
         }
         else
         {
@@ -564,7 +734,8 @@ void planBars (Plan& p)
             const int pick = juce::jlimit (0, n - 1,
                                            static_cast<int> (drawUnit (p.seed, "fillShape", absBar, 0, "shape") * n));
             bp.fillShape = style.fills[static_cast<std::size_t> (pick)];
-            bp.fillBeats = juce::jmin (p.beatsPerBar, r.fills < 0.45 ? 1 : 2);
+            bp.fillBeats = juce::jmin (juce::jmax (1, static_cast<int> (std::lround (p.barLength))),
+                                       r.fills < 0.45 ? 1 : 2);
             bp.pickup = r.fills >= 0.8;
             bp.fillStep = (r.fillComplexity < 0.5 && bp.fillShape != funkPush) ? 2 : 1;
         }
@@ -573,6 +744,82 @@ void planBars (Plan& p)
 
 //==============================================================================
 // Groove grid
+
+/** The cell character at one of its own steps, wrapping only when a longer bar deliberately
+    cycles the cell's beats (never a hidden 16 step modulo). */
+char cellAt (const GrooveCell& cell, int step) noexcept
+{
+    if (cell.length <= 0 || cell.steps.empty())
+        return '.';
+
+    const int wrapped = ((step % cell.length) + cell.length) % cell.length;
+    return cell.steps[static_cast<std::size_t> (wrapped)];
+}
+
+/** R20 BA8: one bar step of a cell in any meter. 4/4 and shorter simple meters read the cell
+    as written. Compound meters stretch one cell beat over each dotted-quarter pulse. Longer
+    simple meters cycle the cell's beats, and the caller adds the pulse skeleton. */
+char cellRoleAt (const Plan& p, const GrooveCell& cell, int step) noexcept
+{
+    if (step < 0 || step >= p.barSteps)
+        return '.';
+
+    // The cell's own resolution: four steps per beat is the sixteenth grid, a cell written at
+    // another resolution is read in proportion.
+    const int resolution = cell.stepsPerBeat > 0 ? cell.stepsPerBeat : kStepsPerBeat;
+    const auto cellStep = [resolution] (int barStep)
+    {
+        return barStep * resolution / kStepsPerBeat;
+    };
+
+    if (p.compoundMeter)
+    {
+        const int pulse = step / 6;
+        const int inPulse = step % 6;
+        return cellAt (cell, cellStep (pulse * 4 + (inPulse * 4) / 6));
+    }
+
+    if (p.barSteps <= 16)
+        return cellAt (cell, cellStep (step));
+
+    const int pulse = step / kStepsPerBeat;
+    const int inPulse = step % kStepsPerBeat;
+    return cellAt (cell, cellStep ((pulse % 4) * kStepsPerBeat + inPulse));
+}
+
+/** R20 BA8: the bar-level skeleton. Compound meters anchor every dotted-quarter pulse (root,
+    fifth, root, fifth). Odd meters put the root on 1, the fifth on the secondary strong pulse
+    and an approach on the last pulse. The skeleton owns those pulses; the cell keeps the rest. */
+char meterSkeletonRole (const Plan& p, int step, char role) noexcept
+{
+    if (step == 0)
+        return role == '.' || role == '-' ? 'R' : role;
+
+    if (p.compoundMeter)
+    {
+        if (step % 6 != 0)
+            return role;
+
+        return (step / 6) % 2 == 0 ? 'R' : '5';
+    }
+
+    if (! p.meterSkeleton)
+        return role;
+
+    if (step % kStepsPerBeat != 0)
+        return role;
+
+    const int pulses = juce::jmax (1, static_cast<int> (std::ceil (p.barLength - 1.0e-6)));
+    const int pulse = step / kStepsPerBeat;
+
+    if (pulse == (pulses + 1) / 2)
+        return '5';
+
+    if (pulse == pulses - 1)
+        return 'A';
+
+    return role;
+}
 
 char melodyRole (const Plan& p, char role, int absBar, int step, int tier) noexcept
 {
@@ -592,7 +839,7 @@ char melodyRole (const Plan& p, char role, int absBar, int step, int tier) noexc
     if (melody < 0.4)
     {
         if (role == '3' || role == '7' || role == 'A' || role == 'S')
-            return step == 8 ? '5' : 'R';
+            return step == p.barSteps / 2 ? '5' : 'R';
 
         return role;
     }
@@ -605,7 +852,7 @@ char melodyRole (const Plan& p, char role, int absBar, int step, int tier) noexc
         return role;
     }
 
-    if (melody >= 0.8 && tier == 2 && role == 'R' && (step == 6 || step == 14)
+    if (melody >= 0.8 && tier == 2 && role == 'R' && step % 8 == 6
         && drawUnit (p.seed, "riff", absBar, step, "riff") < 0.25)
         return drawUnit (p.seed, "riff", absBar, step, "riffPick") < 0.5 ? '3' : '5';
 
@@ -619,15 +866,16 @@ void writeCells (Plan& p)
         const auto& bp = p.bars[static_cast<std::size_t> (b)];
         const int absBar = absBarOf (p, b);
 
-        for (int s = 0; s < p.stepsPerBar; ++s)
+        for (int s = 0; s < p.barSteps; ++s)
         {
-            const int g = b * p.stepsPerBar + s;
+            const int g = b * p.barSteps + s;
 
             if (g >= p.totalSteps)
                 break;
 
-            char role = bp.cell[static_cast<std::size_t> (s % 16)];
+            char role = cellRoleAt (p, bp.cell, s);
             role = melodyRole (p, role, absBar, s, bp.tier);
+            role = meterSkeletonRole (p, s, role);
 
             if (role == 'R' && s > 0 && s % 4 == 2
                 && drawUnit (p.seed, "octavePop", absBar, s, "octavePop") < p.request.octaves * 0.5)
@@ -743,6 +991,38 @@ void addGhostExtras (Plan& p)
     }
 }
 
+/** R20 BA7: optional pickup hits into beats 2 and 4, on an empty eighth before each. */
+void addPickupHits (Plan& p)
+{
+    if (! p.request.pickupHits)
+        return;
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const int absBar = absBarOf (p, b);
+        const int base = b * p.stepsPerBar;
+
+        for (int beat = 1; beat < static_cast<int> (std::lround (p.barLength)); beat += 2)
+        {
+            const int targetStep = beat * kStepsPerBeat;
+            const int pickupStep = targetStep - 2;
+
+            if (pickupStep < 2 || pickupStep >= p.stepsPerBar)
+                continue;
+
+            const char current = p.grid[static_cast<std::size_t> (base + pickupStep)].role;
+
+            if (current != '.' && current != '-')
+                continue;
+
+            GridCell cell;
+            cell.role = 'S';
+            cell.pickup = true;
+            p.grid[static_cast<std::size_t> (base + pickupStep)] = cell;
+        }
+    }
+}
+
 void buildGrid (Plan& p)
 {
     p.grid.assign (static_cast<std::size_t> (p.totalSteps + p.stepsPerBar + 16), GridCell());
@@ -757,6 +1037,7 @@ void buildGrid (Plan& p)
             writeFill (p, b);
 
     addGhostExtras (p);
+    addPickupHits (p);
 }
 
 /** Turns the grid into note starts. Written length runs to the next step that is not a sustain. */
@@ -793,15 +1074,6 @@ std::vector<Note> notesFromGrid (const Plan& p)
 
 //==============================================================================
 // Pass 1: anchors. One register per chord span, chosen before any draw.
-
-bool anyStyleIs (const StyleSpec& style, std::initializer_list<const char*> ids) noexcept
-{
-    for (const char* id : ids)
-        if (std::string (style.id) == id)
-            return true;
-
-    return false;
-}
 
 int spanIndexAt (const std::vector<ChordSpan>& spans, double beat) noexcept
 {
@@ -847,6 +1119,321 @@ std::vector<int> computeAnchors (const std::vector<ChordSpan>& spans, int low, i
 
     return anchors;
 }
+//==============================================================================
+// R20 BA2: target-note planning. For every chord change the line picks a target T and the
+// approach that resolves into it. The plan is drawn before any note exists, so the generator,
+// the receipt and the tests all read the same values.
+
+enum class ApproachType
+{
+    chromaticBelow = 0,
+    chromaticAbove,
+    scaleStep,
+    dominant,
+    octave,
+    enclosure,
+    none
+};
+
+const char* approachTypeId (ApproachType type) noexcept
+{
+    switch (type)
+    {
+        case ApproachType::chromaticBelow: return "chromaticBelow";
+        case ApproachType::chromaticAbove: return "chromaticAbove";
+        case ApproachType::scaleStep:      return "scaleStep";
+        case ApproachType::dominant:       return "dominant";
+        case ApproachType::octave:         return "octave";
+        case ApproachType::enclosure:      return "enclosure";
+        case ApproachType::none:           break;
+    }
+
+    return "none";
+}
+
+/** One draw from the style's BA2 column, by cumulative weight. */
+ApproachType drawApproachType (const Plan& p, int absBar, int changeIndex) noexcept
+{
+    const auto& row = kBassPlanTuning.approachWeights[approachColumnFor (*p.style)];
+    const double u = drawUnit (p.seed, "approachType", absBar, changeIndex, "approachType");
+    double cumulative = 0.0;
+
+    for (int i = 0; i < 6; ++i)
+    {
+        cumulative += row[i];
+
+        if (u < cumulative)
+            return static_cast<ApproachType> (i);
+    }
+
+    return ApproachType::none;
+}
+
+/** The root below the Melody floor, then root, third or fifth by the BA2 weights, placed
+    nearest the line. A slash chord always targets its slash bass. */
+int drawTargetPitch (const Plan& p, const ChordSpan& chord, int anchor, int reference, int absBar,
+                     int changeIndex) noexcept
+{
+    if (p.request.melody < kBassPlanTuning.targetMelodyFloor || chord.bassPc >= 0)
+        return anchor;
+
+    const double u = drawUnit (p.seed, "target", absBar, changeIndex, "target");
+    const double root = kBassPlanTuning.targetWeights[0];
+    const double third = kBassPlanTuning.targetWeights[1];
+    int pc = chord.rootPc;
+
+    if (u >= root && u < root + third)
+        pc = pcOf (chord.rootPc + (chord.third() < 0 ? chord.fifth() : chord.third()));
+    else if (u >= root + third)
+        pc = pcOf (chord.rootPc + chord.fifth());
+
+    return closestPitch (pc, reference, p.request.lowestNote, p.request.highestNote);
+}
+
+/** A scale tone one step from the target, on the side nearest the line. */
+int diatonicNeighbour (int target, int reference, const ChordSpan& chord, int low, int high) noexcept
+{
+    int best = 0;
+    int bestDistance = std::numeric_limits<int>::max();
+
+    for (int side : { -1, 1 })
+    {
+        for (int step = 1; step <= 2; ++step)
+        {
+            const int candidate = target + side * step;
+
+            if (! inScale (chord, pcOf (candidate)))
+                continue;
+
+            const int distance = std::abs (candidate - reference);
+
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+    }
+
+    if (best == 0)
+        best = target - 1;
+
+    return intoRange (best, low, high);
+}
+
+int approachPitchFor (ApproachType type, int target, int reference, const ChordSpan& chord,
+                      int low, int high, double sideDraw) noexcept
+{
+    switch (type)
+    {
+        case ApproachType::chromaticBelow:
+            return intoRange (target - 1, low, high);
+
+        case ApproachType::chromaticAbove:
+            return intoRange (target + 1, low, high);
+
+        case ApproachType::scaleStep:
+        {
+            const int diatonic = diatonicNeighbour (target, reference, chord, low, high);
+
+            // Into a chord root a whole tone step becomes the leading tone below it: the
+            // classic walk-in, and a semitone resolution instead of a whole tone.
+            if (std::abs (diatonic - target) == 2 && pcOf (target) == chord.anchorPc())
+                return intoRange (target - 1, low, high);
+
+            return diatonic;
+        }
+
+        case ApproachType::dominant:
+            return closestPitch (pcOf (target + 7), reference, low, high);
+
+        case ApproachType::octave:
+        {
+            const int up = target + 12;
+            const int down = target - 12;
+            const bool upFits = up <= high;
+            const bool downFits = down >= low;
+
+            if (upFits && (! downFits || std::abs (up - reference) <= std::abs (down - reference)))
+                return up;
+
+            return downFits ? down : target;
+        }
+
+        case ApproachType::enclosure:
+            return intoRange (target - 1, low, high);
+
+        case ApproachType::none:
+            break;
+    }
+
+    (void) chord;
+    (void) sideDraw;
+    return target;
+}
+
+/** The first note of an enclosure: a chromatic step above, or a scale step above. */
+int enclosureFirstPitch (int target, int reference, const ChordSpan& chord, int low, int high,
+                         double draw) noexcept
+{
+    int above = target + 1;
+
+    if (draw < 0.5)
+    {
+        for (int step = 1; step <= 2; ++step)
+        {
+            if (inScale (chord, pcOf (target + step)))
+            {
+                above = target + step;
+                break;
+            }
+        }
+    }
+
+    (void) reference;
+    return intoRange (above, low, high);
+}
+
+void planWalkingTargets (Plan& p);
+
+/** Fills p.approaches: one entry per chord change for the cell styles, one per bar for the
+    walking style. Pure: no note is placed here. */
+void planTargets (Plan& p)
+{
+    p.approaches.clear();
+
+    if (p.style->walking)
+    {
+        planWalkingTargets (p);
+        return;
+    }
+
+    const auto& spans = p.ctx.chords;
+    const int count = static_cast<int> (spans.size());
+    const int low = p.request.lowestNote;
+    const int high = p.request.highestNote;
+    int reference = p.anchors.empty() ? low + 7 : p.anchors.front();
+
+    for (int i = 1; i < count; ++i)
+    {
+        const double changeBeat = spans[static_cast<std::size_t> (i)].startBeat;
+
+        if (changeBeat <= kEps || changeBeat >= p.regionLength - kEps)
+            continue;
+
+        const ChordSpan& chord = spans[static_cast<std::size_t> (i)];
+        const int absBar = absBarOf (p, barOfBeat (p, changeBeat));
+
+        BassApproachPlan plan;
+        plan.changeBeat = changeBeat;
+        plan.targetPitch = drawTargetPitch (p, chord, p.anchors[static_cast<std::size_t> (i)],
+                                            reference, absBar, i);
+
+        ApproachType type = ApproachType::none;
+
+        if (p.request.melody >= 0.4)
+            type = drawApproachType (p, absBar, i);
+
+        plan.kind = approachTypeId (type);
+        plan.approachPitch = approachPitchFor (type, plan.targetPitch, reference, chord, low, high,
+                                               drawUnit (p.seed, "approachSide", absBar, i, "side"));
+
+        if (type == ApproachType::enclosure)
+            plan.firstPitch = enclosureFirstPitch (plan.targetPitch, reference, chord, low, high,
+                                                   drawUnit (p.seed, "enclosure", absBar, i, "enclosure"));
+
+        p.approaches.push_back (plan);
+        reference = plan.targetPitch;
+    }
+}
+
+/** Applies the BA2 plan to resolved notes: the change note lands on T, and the last note of
+    the beat before it becomes the planned approach. A note that rings across the change is an
+    anticipation and is left alone. */
+void applyTargets (const Plan& p, std::vector<Note>& notes)
+{
+    for (const auto& plan : p.approaches)
+    {
+        const double change = plan.changeBeat;
+        bool anyInWindow = false;
+        Note* slot = nullptr;
+        Note* changeNote = nullptr;
+
+        for (auto& n : notes)
+        {
+            if (n.deleted || n.fill || n.dead)
+                continue;
+
+            if (changeNote == nullptr && std::abs (n.straight - change) <= kEps)
+                changeNote = &n;
+
+            if (n.straight < change - 1.0 + kEps || n.straight >= change - kEps)
+                continue;
+
+            anyInWindow = true;
+
+            if (n.straight + n.rawLength <= change + kEps)
+                slot = &n;
+        }
+
+        if (changeNote != nullptr)
+            changeNote->pitch = plan.targetPitch;
+
+        if (slot != nullptr)
+        {
+            slot->pitch = plan.approachPitch;
+            slot->approach = true;
+
+            if (plan.firstPitch != 0)
+            {
+                const double firstBeat = slot->straight - 0.25;
+
+                if (firstBeat > change - 1.0 - kEps)
+                {
+                    Note enclosure;
+                    enclosure.straight = firstBeat;
+                    enclosure.rawLength = 0.25;
+                    enclosure.role = 'A';
+                    enclosure.absBar = slot->absBar;
+                    enclosure.approach = true;
+                    enclosure.pitch = plan.firstPitch;
+                    notes.push_back (enclosure);
+                }
+            }
+
+            continue;
+        }
+
+        if (anyInWindow)
+            continue;
+
+        // Nothing in the last beat: add the approach itself, on the last eighth.
+        Note added;
+        added.straight = change - 0.5;
+        added.rawLength = 0.5;
+        added.role = 'A';
+        added.absBar = absBarOf (p, barOfBeat (p, change));
+        added.approach = true;
+        added.pitch = plan.approachPitch;
+
+        if (plan.firstPitch != 0)
+        {
+            added.straight = change - 0.25;
+            added.rawLength = 0.25;
+
+            Note first = added;
+            first.straight = change - 0.5;
+            first.pitch = plan.firstPitch;
+            notes.push_back (first);
+        }
+
+        notes.push_back (added);
+    }
+
+    std::stable_sort (notes.begin(), notes.end(),
+                      [] (const Note& a, const Note& b) { return a.straight < b.straight; });
+}
+
 
 //==============================================================================
 // Band lock: follow the drummer's kicks (section 9)
@@ -854,7 +1441,7 @@ std::vector<int> computeAnchors (const std::vector<ChordSpan>& spans, int low, i
 /** True when gridBeat carries a followed snare on an odd beat of the bar, the backbeat. */
 bool backbeatSnareAt (const Plan& p, double gridBeat) noexcept
 {
-    const double inBar = std::fmod (gridBeat, static_cast<double> (p.beatsPerBar));
+    const double inBar = std::fmod (gridBeat, p.barLength);
     const int beatIndex = static_cast<int> (std::llround (inBar));
 
     if (std::abs (inBar - beatIndex) > 1.0e-3 || beatIndex % 2 != 1)
@@ -1107,7 +1694,248 @@ void resolvePitches (const Plan& p, std::vector<Note>& notes)
 }
 
 //==============================================================================
-// uprightJazz walking generator (section 6). Replaces the cells for that style.
+// R20 BA3: Walking 2.0. Targets first, then the trajectory between them.
+//
+// beat 1 is a chord tone (root, third or fifth) nearest the trajectory, and the root on a
+// chord change. beat 3 is a chord tone (third, fifth or seventh) moving toward the next
+// beat 1. beat 2 is a passing tone between the two, chromatic when the gap is two semitones.
+// beat 4 is the BA2 jazz column approach into the next beat 1. Two feel (half notes) at low
+// energy and complexity, with a triplet skip pickup at 0.3 x Complexity; four feel otherwise.
+
+struct WalkingBarPlan
+{
+    int beatOne = 0;
+    int beatTwo = 0;
+    int beatThree = 0;
+    int beatFour = 0;
+    int firstPitch = 0;              // enclosure first note at beat 4
+    int targetNext = 0;              // beat 1 of the next bar
+    ApproachType approach = ApproachType::none;
+    bool twoFeel = false;
+    bool skipPickup = false;
+    int skipFirst = 0;
+    int skipSecond = 0;
+};
+
+/** A scale tone strictly between from and to, else the chromatic step. */
+int passingBetween (int from, int to, const ChordSpan& chord, int low, int high) noexcept
+{
+    const int span = std::abs (to - from);
+
+    if (span < 1)
+        return from;
+
+    const int direction = to > from ? 1 : -1;
+
+    for (int distance = 1; distance < span; ++distance)
+    {
+        const int candidate = from + direction * distance;
+
+        if (candidate >= low && candidate <= high && inScale (chord, pcOf (candidate)))
+            return candidate;
+    }
+
+    return juce::jlimit (low, high, from + direction);
+}
+
+std::vector<WalkingBarPlan> planWalking (const Plan& p)
+{
+    const auto& spans = p.ctx.chords;
+    const int low = p.request.lowestNote;
+    const int high = p.request.highestNote;
+    std::vector<WalkingBarPlan> plan (static_cast<std::size_t> (p.numBars));
+
+    if (spans.empty())
+        return plan;
+
+    const double spanEnd = spans.back().endBeat - kEps;
+    int direction = 1;
+    int previous = p.anchors.empty() ? low + 7 : p.anchors.front();
+
+    // Pass 1: beat 1 of every bar, so beat 4 can approach the next one.
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        auto& w = plan[static_cast<std::size_t> (b)];
+        const double barStart = barStartOf (p, b);
+        const int index = spanIndexAt (spans, juce::jmin (barStart, spanEnd));
+        const ChordSpan& chord = spans[static_cast<std::size_t> (index)];
+        const int absBar = absBarOf (p, b);
+        const bool changeHere = b == 0 || p.ctx.chordChangesAt (barStart, 0.01);
+
+        if (previous <= low + kBassPlanTuning.registerMargin)
+            direction = 1;
+        else if (previous >= high - kBassPlanTuning.registerMargin)
+            direction = -1;
+
+        if (changeHere)
+        {
+            w.beatOne = p.anchors[static_cast<std::size_t> (index)];
+        }
+        else
+        {
+            const double u = drawUnit (p.seed, "walkBeatOne", absBar, 0, "walkBeatOne");
+            const auto& weights = kBassPlanTuning.beatOneWeights;
+            const int thirdPc = chord.third() < 0 ? chord.fifth() : chord.third();
+            int pc = chord.rootPc;
+
+            if (u >= weights[0] && u < weights[0] + weights[1])
+                pc = pcOf (chord.rootPc + thirdPc);
+            else if (u >= weights[0] + weights[1])
+                pc = pcOf (chord.rootPc + chord.fifth());
+
+            w.beatOne = closestPitch (pc, previous + direction * 2, low, high);
+
+            if (w.beatOne == previous)
+            {
+                // Never repeat: take the nearest other chord tone in the direction of travel.
+                int alternative = 0;
+                int alternativeDistance = std::numeric_limits<int>::max();
+
+                for (const int tonePc : chord.pitchClasses())
+                {
+                    const int candidate = closestPitch (tonePc, previous + direction * 3, low, high);
+
+                    if (candidate == previous)
+                        continue;
+
+                    const int distance = std::abs (candidate - previous);
+
+                    if (distance < alternativeDistance)
+                    {
+                        alternativeDistance = distance;
+                        alternative = candidate;
+                    }
+                }
+
+                if (alternative != 0)
+                    w.beatOne = alternative;
+            }
+        }
+
+        previous = w.beatOne;
+    }
+
+    // Pass 2: the beats between the targets.
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        auto& w = plan[static_cast<std::size_t> (b)];
+        const double barStart = barStartOf (p, b);
+        const int index = spanIndexAt (spans, juce::jmin (barStart, spanEnd));
+        const int nextIndex = spanIndexAt (spans, juce::jmin (barStart + p.barLength, spanEnd));
+        const ChordSpan& chord = spans[static_cast<std::size_t> (index)];
+        const ChordSpan& nextChord = spans[static_cast<std::size_t> (nextIndex)];
+        const int absBar = absBarOf (p, b);
+        w.targetNext = b + 1 < p.numBars ? plan[static_cast<std::size_t> (b + 1)].beatOne
+                                         : p.anchors[static_cast<std::size_t> (nextIndex)];
+
+        const double energy = p.ctx.energyAt (barStart + 0.01);
+        const auto* section = p.ctx.sectionAt (barStart + 0.01);
+        const bool chorus = section != nullptr
+                            && (section->role == SectionRole::chorus
+                                || section->role == SectionRole::postChorus);
+        w.twoFeel = ! chorus && energy < kBassPlanTuning.twoFeelEnergy
+                    && p.bars[static_cast<std::size_t> (b)].cx < kBassPlanTuning.twoFeelComplexity;
+
+        const int direction = w.targetNext >= w.beatOne ? 1 : -1;
+        const int midpoint = (w.beatOne + w.targetNext) / 2;
+        int best = 0;
+        int bestDistance = std::numeric_limits<int>::max();
+
+        for (const int interval : { chord.third(), chord.fifth(), chord.seventh() })
+        {
+            if (interval < 0)
+                continue;
+
+            const int candidate = closestPitch (pcOf (chord.rootPc + interval),
+                                                midpoint + direction * 2, low, high);
+
+            // Beat 2 is a passing tone strictly between beats 1 and 3, so beat 3 must be at
+            // least two semitones away from beat 1.
+            if (candidate == w.beatOne || std::abs (candidate - w.beatOne) < 2)
+                continue;
+
+            const int distance = std::abs (candidate - midpoint);
+
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+
+        w.beatThree = best;
+
+        if (w.beatThree == 0)
+        {
+            int candidate = closestPitch (pcOf (chord.rootPc + chord.fifth()), w.beatOne + direction * 3, low, high);
+
+            if (candidate == w.beatOne)
+                candidate = intoRange (w.beatOne + direction * 3, low, high);
+
+            w.beatThree = candidate;
+        }
+
+        w.beatTwo = passingBetween (w.beatOne, w.beatThree, chord, low, high);
+
+        if (w.beatTwo == w.beatOne)
+            w.beatTwo = juce::jlimit (low, high, w.beatOne + direction);
+
+        const int reference = w.beatThree;
+        const double side = drawUnit (p.seed, "walkApproachSide", absBar, 3, "side");
+        w.approach = drawApproachType (p, absBar, 3);
+        w.beatFour = approachPitchFor (w.approach, w.targetNext, reference, nextChord, low, high, side);
+
+        // Never repeat: an approach that landed on beat 3 moves to the other side of the target.
+        if (w.beatFour == w.beatThree)
+        {
+            const int down = intoRange (w.targetNext - 5, low, high);
+            const int up = intoRange (w.targetNext + 7, low, high);
+            w.beatFour = down != w.beatThree ? down : up;
+
+            if (w.beatFour == w.beatThree)
+                w.beatFour = intoRange (w.targetNext - 1, low, high);
+        }
+
+        if (w.firstPitch != 0)
+            w.firstPitch = 0;
+
+        if (w.approach == ApproachType::enclosure)
+            w.firstPitch = enclosureFirstPitch (w.targetNext, reference, nextChord, low, high,
+                                                drawUnit (p.seed, "walkEnclosure", absBar, 3, "enclosure"));
+
+        if (w.twoFeel)
+        {
+            w.skipPickup = drawUnit (p.seed, "walkSkip", absBar, 0, "walkSkip")
+                           < kBassPlanTuning.skipPickupChance * p.request.complexity;
+
+            if (w.skipPickup)
+            {
+                const int skipDirection = w.targetNext >= w.beatThree ? -1 : 1;
+                w.skipFirst = intoRange (w.targetNext + skipDirection * 3, low, high);
+                w.skipSecond = intoRange (w.targetNext + skipDirection, low, high);
+            }
+        }
+    }
+
+    return plan;
+}
+
+void planWalkingTargets (Plan& p)
+{
+    const auto plan = planWalking (p);
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const auto& w = plan[static_cast<std::size_t> (b)];
+        BassApproachPlan entry;
+        entry.changeBeat = barStartOf (p, b + 1);
+        entry.targetPitch = w.targetNext;
+        entry.approachPitch = w.beatFour;
+        entry.firstPitch = w.firstPitch;
+        entry.kind = approachTypeId (w.approach);
+        p.approaches.push_back (entry);
+    }
+}
 
 Note walkingNote (const Plan& p, double straight, int pitch, double beats, const char* articulation, int absBar)
 {
@@ -1119,172 +1947,197 @@ Note walkingNote (const Plan& p, double straight, int pitch, double beats, const
     n.articulation = articulation;
     n.dead = std::string (articulation) == "ghost";
     n.absBar = absBar;
+    n.approach = std::string (articulation) == "approach";
+    n.passing = std::string (articulation) == "passing";
     (void) p;
     return n;
 }
 
 std::vector<Note> walkingNotes (const Plan& p)
 {
+    const auto plan = planWalking (p);
     std::vector<Note> notes;
-    const auto& spans = p.ctx.chords;
-    const int low = p.request.lowestNote;
-    const int high = p.request.highestNote;
-    const int count = static_cast<int> (spans.size());
-    int previous = p.anchors.empty() ? low + 7 : p.anchors.front();
-    int direction = 1;
 
     for (int b = 0; b < p.numBars; ++b)
     {
-        const auto& bp = p.bars[static_cast<std::size_t> (b)];
+        const auto& w = plan[static_cast<std::size_t> (b)];
+        const double barStart = barStartOf (p, b);
+        const double barEnd = barStart + p.barLength;
         const int absBar = absBarOf (p, b);
-        const double barStart = p.ctx.barStart (b);
-        const double nextBarStart = barStart + p.beatsPerBar;
-        const int nextBarIndex = spanIndexAt (spans, juce::jmin (nextBarStart, spans.back().endBeat - kEps));
-        const int nextBarAnchor = p.anchors[static_cast<std::size_t> (nextBarIndex)];
-        const bool nextBarChange = p.ctx.chordChangesAt (nextBarStart, 0.01);
 
-        // Tier 0: half notes on beats 1 and 3.
-        if (bp.tier == 0)
+        auto add = [&] (double beat, int pitch, double length, const char* articulation)
         {
-            for (int k = 0; k < p.beatsPerBar; k += 2)
+            if (beat < -kEps || beat >= p.regionLength - kEps)
+                return;
+
+            notes.push_back (walkingNote (p, beat, pitch, length, articulation, absBar));
+        };
+
+        if (w.twoFeel)
+        {
+            add (barStart, w.beatOne, 2.0, "root");
+            add (barStart + 2.0, w.beatThree, 2.0, "passing");
+
+            if (w.skipPickup)
             {
-                const double t = barStart + k;
-
-                if (t >= p.regionLength - kEps)
-                    break;
-
-                const int index = spanIndexAt (spans, t);
-                const ChordSpan& chord = spans[static_cast<std::size_t> (index)];
-                const int anchor = p.anchors[static_cast<std::size_t> (index)];
-                int pitch = anchor;
-                const char* articulation = "root";
-
-                if (k == 2)
-                {
-                    if (nextBarChange && drawUnit (p.seed, "walk", absBar, k, "halfApproach") < 0.5)
-                    {
-                        pitch = approachPitch (nextBarAnchor, previous, ApproachKind::chromatic,
-                                               drawUnit (p.seed, "walk", absBar, k, "side"), low, high);
-                        articulation = "approach";
-                    }
-                    else if (p.request.melody < 0.3)
-                    {
-                        pitch = anchor;
-                    }
-                    else
-                    {
-                        pitch = closestPitch (pcOf (chord.rootPc + chord.fifth()), previous, low, high);
-                    }
-                }
-
-                Note n = walkingNote (p, t, pitch, 2.0, articulation, absBar);
-                n.approach = std::string (articulation) == "approach";
-                notes.push_back (n);
-                previous = pitch;
+                add (barEnd - 2.0 / 3.0, w.skipFirst, 1.0 / 3.0, "passing");
+                add (barEnd - 1.0 / 3.0, w.skipSecond, 1.0 / 3.0, "approach");
             }
 
             continue;
         }
 
-        // Tiers 1 and 2: one note per beat.
-        for (int k = 0; k < p.beatsPerBar; ++k)
+        add (barStart, w.beatOne, 1.0, "root");
+        add (barStart + 1.0, w.beatTwo, 1.0, "passing");
+        add (barStart + 2.0, w.beatThree, 1.0, "passing");
+
+        if (w.firstPitch != 0)
         {
-            const double t = barStart + k;
-
-            if (t >= p.regionLength - kEps)
-                break;
-
-            const int index = spanIndexAt (spans, t);
-            const ChordSpan& chord = spans[static_cast<std::size_t> (index)];
-            const int anchor = p.anchors[static_cast<std::size_t> (index)];
-            const bool nextChangeOnBeat = index + 1 < count
-                                          && std::abs (spans[static_cast<std::size_t> (index)].endBeat - (t + 1.0)) < kEps;
-
-            // Triplet rake before beat 3 (tier 2 only).
-            if (bp.tier == 2 && k == 2 && drawUnit (p.seed, "rake", absBar, 0, "rake") < 0.18
-                && drawUnit (p.seed, "rake", absBar, 0, "rakeSide") < 0.5)
-                notes.push_back (walkingNote (p, t - 1.0 / 3.0, previous, 0.08, "ghost", absBar));
-
-            if (std::abs (chord.startBeat - t) < kEps)
-            {
-                notes.push_back (walkingNote (p, t, anchor, 1.0, "root", absBar));
-                previous = anchor;
-                direction = 1;
-                continue;
-            }
-
-            if (nextChangeOnBeat)
-            {
-                const int nextAnchor = p.anchors[static_cast<std::size_t> (index + 1)];
-                const double choice = drawUnit (p.seed, "walk", absBar, k, "approachKind");
-                int pitch = nextAnchor;
-
-                if (choice < 0.45)
-                    pitch = intoRange (nextAnchor - 1, low, high);
-                else if (choice < 0.80)
-                    pitch = intoRange (nextAnchor + 1, low, high);
-                else
-                    pitch = closestPitch (pcOf (nextAnchor + 7), previous, low, high);
-
-                notes.push_back (walkingNote (p, t, pitch, 1.0, "approach", absBar));
-                previous = pitch;
-                continue;
-            }
-
-            // Middle beats walk chord and scale tones in one direction. The direction only turns
-            // at either edge of the octave above the chord root, so a static chord walks by step
-            // instead of ping-ponging between the root and its neighbour.
-            const int windowTop = juce::jmin (anchor + 12, high);
-
-            if (previous <= anchor)
-                direction = 1;
-            else if (previous >= windowTop)
-                direction = -1;
-
-            int pitch = previous + direction;
-
-            for (int distance = 1; distance <= 12; ++distance)
-            {
-                const int candidate = previous + direction * distance;
-
-                if (candidate < low || candidate > high)
-                    break;
-
-                if (isWalkingTone (chord, pcOf (candidate)))
-                {
-                    pitch = candidate;
-                    break;
-                }
-            }
-
-            pitch = juce::jlimit (low, high, pitch);
-
-            if (pitch == previous)
-                pitch = intoRange (previous + direction * 2, low, high);
-
-            if (bp.tier == 2 && k == p.beatsPerBar - 1
-                && drawUnit (p.seed, "walk", absBar, k, "skip") < 0.12)
-            {
-                const int skipTarget = nextBarAnchor;
-                const int first = intoRange (skipTarget - 2, low, high);
-                const int second = intoRange (skipTarget - 1, low, high);
-                notes.push_back (walkingNote (p, t, first, 0.5, "passing", absBar));
-                notes.push_back (walkingNote (p, t + 0.5, second, 0.5, "approach", absBar));
-                previous = second;
-                continue;
-            }
-
-            notes.push_back (walkingNote (p, t, pitch, 1.0, "passing", absBar));
-            previous = pitch;
+            add (barStart + 3.0, w.firstPitch, 0.5, "approach");
+            add (barStart + 3.5, w.beatFour, 0.5, "approach");
         }
-
-        // Triplet rake before beat 1 of the next bar (tier 2 only).
-        if (bp.tier == 2 && drawUnit (p.seed, "rake", absBar, 1, "rake") < 0.18
-            && drawUnit (p.seed, "rake", absBar, 1, "rakeSide") >= 0.5)
-            notes.push_back (walkingNote (p, nextBarStart - 1.0 / 3.0, previous, 0.08, "ghost", absBar));
+        else
+        {
+            add (barStart + 3.0, w.beatFour, 1.0, "approach");
+        }
     }
 
     return notes;
+}
+
+
+/** R20 BA4: deterministic per-bar mutations of the curated cells. Each of the four kinds is
+    drawn at 0.15 x Variation per bar. Anchors (beat 1 and kick-locked notes) never mutate. */
+void applyMutations (const Plan& p, std::vector<Note>& notes)
+{
+    const double chance = kBassPlanTuning.mutationChance * clampUnit (p.request.variation);
+
+    if (chance <= 0.0 || p.style->walking)
+        return;
+
+    const int low = p.request.lowestNote;
+    const int high = p.request.highestNote;
+
+    auto isAnchor = [&p] (const Note& n, double barStart)
+    {
+        return n.locked || std::abs (n.straight - barStart) < 0.01;
+    };
+
+    auto occupied = [&notes] (double beat)
+    {
+        for (const auto& n : notes)
+            if (! n.deleted && std::abs (n.straight - beat) < 0.05)
+                return true;
+
+        return false;
+    };
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const int absBar = absBarOf (p, b);
+        const double barStart = barStartOf (p, b);
+        const double barEnd = barStart + p.barLength;
+
+        std::vector<Note*> candidates;
+
+        for (auto& n : notes)
+            if (! n.deleted && ! n.fill && ! n.dead && ! isAnchor (n, barStart)
+                && n.straight >= barStart - kEps && n.straight < barEnd - kEps)
+                candidates.push_back (&n);
+
+        // 1. Displace a non-anchor note by a 16th.
+        if (! candidates.empty()
+            && drawUnit (p.seed, "mutate", absBar, 0, "displace") < chance)
+        {
+            Note* note = candidates[static_cast<std::size_t> (
+                drawUnit (p.seed, "mutatePick", absBar, 0, "displacePick") * static_cast<double> (candidates.size()))];
+            const double side = drawUnit (p.seed, "mutateSide", absBar, 0, "displaceSide") < 0.5 ? -0.25 : 0.25;
+            const double moved = note->straight + side;
+
+            if (moved > barStart + 0.26 && moved < barEnd - 0.26 && ! occupied (moved))
+                note->straight = moved;
+        }
+
+        // 2. Octave-swap a non-root note.
+        std::vector<Note*> swappable;
+
+        for (auto* n : candidates)
+            if (pcOf (n->pitch) != p.ctx.chordAt (n->straight).anchorPc())
+                swappable.push_back (n);
+
+        if (! swappable.empty()
+            && drawUnit (p.seed, "mutate", absBar, 1, "octave") < chance)
+        {
+            Note* note = swappable[static_cast<std::size_t> (
+                drawUnit (p.seed, "mutatePick", absBar, 1, "octavePick") * static_cast<double> (swappable.size()))];
+            const int up = note->pitch + 12;
+            const int down = note->pitch - 12;
+            const bool upFits = up <= high;
+            const bool downFits = down >= low;
+
+            if (upFits || downFits)
+                note->pitch = upFits ? up : down;
+        }
+
+        // 3. Tie over a bar line: the last note of the bar is held across the line when the
+        // next bar starts on the same pitch class. The anchor itself is never touched.
+        if (drawUnit (p.seed, "mutate", absBar, 3, "tie") < chance)
+        {
+            const Note* nextAnchor = nullptr;
+
+            for (const auto& n : notes)
+                if (! n.deleted && std::abs (n.straight - barEnd) < 0.05)
+                    nextAnchor = &n;
+
+            Note* last = nullptr;
+
+            for (auto* n : candidates)
+                if (last == nullptr || n->straight > last->straight)
+                    last = n;
+
+            if (last != nullptr && nextAnchor != nullptr
+                && pcOf (last->pitch) == pcOf (nextAnchor->pitch))
+                last->rawLength += 0.5;
+        }
+
+        // 4. Insert a dead note into a gap of more than two 16ths.
+        if (drawUnit (p.seed, "mutate", absBar, 2, "dead") < chance)
+        {
+            std::vector<double> onsets;
+
+            for (const auto& n : notes)
+                if (! n.deleted && ! n.dead && n.straight >= barStart - kEps && n.straight < barEnd - kEps)
+                    onsets.push_back (n.straight);
+
+            std::sort (onsets.begin(), onsets.end());
+            onsets.push_back (barEnd);
+
+            for (std::size_t i = 0; i + 1 < onsets.size(); ++i)
+            {
+                if (onsets[i + 1] - onsets[i] <= 0.5 + kEps)
+                    continue;
+
+                int pitch = p.anchors.empty() ? low : p.anchors.front();
+
+                for (const auto& n : notes)
+                    if (! n.deleted && std::abs (n.straight - onsets[i]) < 0.05)
+                        pitch = n.pitch;
+
+                Note dead;
+                dead.straight = onsets[i] + 0.25;
+                dead.rawLength = 0.25;
+                dead.role = 'x';
+                dead.dead = true;
+                dead.absBar = absBar;
+                dead.pitch = pitch;
+                notes.push_back (dead);
+                break;
+            }
+        }
+    }
+
+    std::stable_sort (notes.begin(), notes.end(),
+                      [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
 
 //==============================================================================
@@ -1329,6 +2182,8 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
 {
     const auto& r = p.request;
     const double spread = 0.45 + 0.55 * r.dynamics;
+    const double deadBase = deadVelocityBaseFor (*p.style);
+    const double deadSpread = deadVelocitySpreadFor (*p.style);
     int lastBar = -1;
 
     for (auto& n : notes)
@@ -1340,15 +2195,18 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
 
         if (n.dead)
         {
-            n.velocity = 22 + static_cast<int> (std::floor (drawUnit (p.seed, "ghostVel", n.absBar, step, "ghostVel") * 17.0));
+            // R20 BA7: the dead note velocity comes from the style's own table.
+            n.velocity = juce::jlimit (1, 127, static_cast<int> (std::floor (deadBase
+                                + drawUnit (p.seed, "ghostVel", n.absBar, step, "ghostVel") * deadSpread)));
             continue;
         }
 
         double accent = 0.0;
+        const int barSteps = p.barSteps;
 
         if (step == 0) accent += 10.0;
-        else if (step == 8) accent += 4.0;
-        else if (step == 4 || step == 12) accent += 1.0;
+        else if (step == barSteps / 2) accent += 4.0;
+        else if (step == barSteps / 4 || step == (3 * barSteps) / 4) accent += 1.0;
 
         if (step % 2 == 1) accent -= 9.0;
         else if (step % 4 == 2) accent -= 5.0;
@@ -1358,7 +2216,14 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
         if (n.locked) velocity += 3.0;
         if (n.approach) velocity -= 4.0;
         if (n.passing) velocity -= 3.0;
+        if (n.pickup) velocity -= 6.0;
         if (bar % 4 == 3) velocity += 2.0;
+
+        // R20 BA7: the phrase arc, v += 4 x sin(pi x positionInPhrase), over four bar phrases.
+        const double positionInPhrase = (static_cast<double> (bar % 4)
+                                         + static_cast<double> (step) / static_cast<double> (juce::jmax (1, barSteps))) / 4.0;
+        velocity += kBassPlanTuning.phraseArcDepth
+                    * std::sin (juce::MathConstants<double>::pi * positionInPhrase);
 
         velocity += std::round (drawNormal (p.seed, "velocity", n.absBar, step, "velocity") * (2.0 + 4.0 * r.humanize));
 
@@ -1367,7 +2232,7 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
             if (bar == 0 && p.ctx.previousRegionEndedWithFill)
                 velocity += 10.0;
 
-            if (p.ctx.isSectionStartBar (bar))
+            if (p.ctx.isSectionStartBar (contextBarOf (p, bar)))
                 velocity += 8.0;
         }
 
@@ -1543,7 +2408,7 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
             if (onset.snare <= 0.6f)
                 continue;
 
-            const double inBar = std::fmod (onset.gridBeat, static_cast<double> (p.beatsPerBar));
+            const double inBar = std::fmod (onset.gridBeat, p.barLength);
             const int beatIndex = static_cast<int> (std::llround (inBar));
 
             if (std::abs (inBar - beatIndex) > 1.0e-3 || beatIndex % 2 != 1)
@@ -1561,7 +2426,7 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         if (! notes[i].fill)
             continue;
 
-        const double barEnd = (barOfBeat (p, notes[i].performed) + 1) * static_cast<double> (p.beatsPerBar);
+        const double barEnd = barStartOf (p, barOfBeat (p, notes[i].performed) + 1);
         ends[i] = juce::jmin (ends[i], barEnd - players::msToBeats (25.0, p.bpm));
     }
 
@@ -1796,9 +2661,9 @@ int BassGenerator::gmProgramForStyle (const juce::String& styleId)
 
 int BassGenerator::grooveCellCount (const juce::String& styleId, int tier)
 {
-    (void) styleId;
-    (void) tier;
-    return 0;
+    const auto& style = styleFor (styleId);
+    const auto& list = tier <= 0 ? style.tier0 : (tier == 1 ? style.tier1 : style.tier2);
+    return static_cast<int> (list.size());
 }
 
 BassRequest BassGenerator::normalised (const BassRequest& request)
@@ -2058,20 +2923,18 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     return normalised (r);
 }
 
-std::vector<BassApproachPlan> BassGenerator::planApproaches (const BassRequest& request,
-                                                               const BandContext& context)
-{
-    (void) request;
-    (void) context;
-    return {};
-}
-
 std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, const BandContext& contextIn)
 {
     Plan p;
     p.request = normalised (requestIn);
     p.ctx = contextIn;
     p.ctx.normalise();
+
+    // R20 B5: the bass follows the swing the band publishes. The recipe's own swing applies
+    // only when the context carries none; a region's swing lock is resolved by the builder,
+    // which always puts that region's swing into the context, so the lock is never overridden.
+    if (p.ctx.pocket.swing <= 0.0 && p.request.swing > 0.0)
+        p.ctx.pocket.swing = clampUnit (p.request.swing);
 
     if (! p.request.followChords)
         p.ctx.chords = { p.ctx.tonicChord (0.0, p.ctx.regionLengthBeats) };
@@ -2090,14 +2953,19 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
 
     p.bpm = juce::jmax (20.0, p.ctx.pocket.bpm);
     p.beatsPerBar = juce::jmax (1, p.ctx.pocket.beatsPerBar);
-    p.stepsPerBar = p.beatsPerBar * kStepsPerBeat;
+    p.barLength = barLengthOf (p.ctx);
+    p.barSteps = juce::jmax (1, static_cast<int> (std::llround (p.barLength * kStepsPerBeat)));
+    p.stepsPerBar = p.barSteps;
     p.totalSteps = juce::jmax (1, static_cast<int> (std::ceil (p.regionLength * kStepsPerBeat - 1.0e-6)));
-    p.numBars = p.ctx.numBars();
+    p.numBars = juce::jmax (1, static_cast<int> (std::ceil (p.regionLength / p.barLength - 1.0e-6)));
+    p.compoundMeter = isCompoundMeterOf (p.ctx);
+    p.meterSkeleton = ! p.compoundMeter && p.barSteps > 16;
     p.seed = p.request.seed;
     p.style = &styleFor (p.request.style);
 
     p.anchors = computeAnchors (p.ctx.chords, p.request.lowestNote, p.request.highestNote);
     planBars (p);
+    planTargets (p);
     buildGrid (p);
 
     std::vector<Note> notes = p.style->walking ? walkingNotes (p) : notesFromGrid (p);
@@ -2108,6 +2976,11 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
     resolvePitches (p, notes);
+
+    if (! p.style->walking)
+        applyTargets (p, notes);
+
+    applyMutations (p, notes);
     assignTiming (p, notes);
     assignVelocity (p, notes);
     assignArticulations (notes);
@@ -2118,4 +2991,45 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     return finishEvents (p, notes);
 }
 
+std::vector<BassApproachPlan> BassGenerator::planApproaches (const BassRequest& requestIn,
+                                                            const BandContext& contextIn)
+{
+    Plan p;
+    p.request = normalised (requestIn);
+    p.ctx = contextIn;
+    p.ctx.normalise();
+
+    if (! p.request.followChords)
+        p.ctx.chords = { p.ctx.tonicChord (0.0, p.ctx.regionLengthBeats) };
+
+    p.ctx.normalise();
+
+    if (p.request.followChords && p.ctx.hasNextChord)
+        p.ctx.chords.push_back (p.ctx.nextChord);
+
+    p.regionLength = p.ctx.regionLengthBeats;
+
+    if (p.regionLength <= kEps)
+        return {};
+
+    p.bpm = juce::jmax (20.0, p.ctx.pocket.bpm);
+    p.beatsPerBar = juce::jmax (1, p.ctx.pocket.beatsPerBar);
+    p.barLength = barLengthOf (p.ctx);
+    p.barSteps = juce::jmax (1, static_cast<int> (std::llround (p.barLength * kStepsPerBeat)));
+    p.stepsPerBar = p.barSteps;
+    p.totalSteps = juce::jmax (1, static_cast<int> (std::ceil (p.regionLength * kStepsPerBeat - 1.0e-6)));
+    p.numBars = juce::jmax (1, static_cast<int> (std::ceil (p.regionLength / p.barLength - 1.0e-6)));
+    p.compoundMeter = isCompoundMeterOf (p.ctx);
+    p.meterSkeleton = ! p.compoundMeter && p.barSteps > 16;
+    p.seed = p.request.seed;
+    p.style = &styleFor (p.request.style);
+
+    p.anchors = computeAnchors (p.ctx.chords, p.request.lowestNote, p.request.highestNote);
+    planBars (p);
+    planTargets (p);
+
+    return p.approaches;
+}
+
 } // namespace kantus
+
