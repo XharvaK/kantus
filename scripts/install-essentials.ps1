@@ -207,6 +207,61 @@ $Items = @(
         Detail = 'Official product page, free download.'
     },
     @{
+        Id = 'bbcso-discover'
+        Name = 'BBC Symphony Orchestra Discover'
+        Role = 'Tier 2, free orchestral section library (Spitfire account)'
+        Kind = 'guided'
+        Page = 'https://www.spitfireaudio.com/products/bbc-symphony-orchestra-discover'
+        Hints = @('BBC Symphony Orchestra*.vst3')
+        Provider = 'guided'
+        Releases = 'https://www.spitfireaudio.com/products/bbc-symphony-orchestra-discover'
+        Detail = 'Free with a Spitfire Audio account. Replaces Spitfire LABS in the pack.'
+    },
+    @{
+        Id = 'sinefactory'
+        Name = 'SINEfactory'
+        Role = 'Tier 2, free SINE player instruments (Orchestral Tools account)'
+        Kind = 'guided'
+        Page = 'https://www.orchestraltools.com/sinefactory'
+        Hints = @('SINEfactory*.vst3')
+        Provider = 'guided'
+        Releases = 'https://www.orchestraltools.com/sinefactory'
+        Detail = 'Free with an Orchestral Tools account.'
+    },
+    @{
+        Id = 'komplete-start'
+        Name = 'Komplete Start'
+        Role = 'Tier 2, free Komplete bundle (Native Instruments account)'
+        Kind = 'guided'
+        Page = 'https://www.native-instruments.com/products/komplete-start'
+        Hints = @('Kontakt*.vst3')
+        Provider = 'guided'
+        Releases = 'https://www.native-instruments.com/products/komplete-start'
+        Detail = 'Free with a Native Instruments account. Installs Kontakt and the free instruments.'
+    },
+    @{
+        Id = 'halion-sonic-7'
+        Name = 'HALion Sonic 7'
+        Role = 'Tier 2, free sample player (Steinberg ID)'
+        Kind = 'guided'
+        Page = 'https://www.steinberg.net/vst-instruments/halion/'
+        Hints = @('HALion Sonic*.vst3')
+        Provider = 'guided'
+        Releases = 'https://www.steinberg.net/vst-instruments/halion/'
+        Detail = 'Free with a Steinberg ID. HALion Sonic 7 SE is the free tier.'
+    },
+    @{
+        Id = 'tal-noisemaker'
+        Name = 'TAL-NoiseMaker'
+        Role = 'Tier 2, virtual analog synth, legacy v4.7.0'
+        Kind = 'guided'
+        Page = 'https://tal-software.com/products/tal-noisemaker'
+        Hints = @('TAL-NoiseMaker*.vst3')
+        Provider = 'guided'
+        Releases = 'https://tal-software.com/products/tal-noisemaker'
+        Detail = 'Free download. The page still offers the legacy v4.7.0 under Older version (checked 26 Nov 2026).'
+    },
+    @{
         Id = 'valhalla-supermassive'
         Name = 'Valhalla Supermassive'
         Role = 'Tier 2, expansive ambient reverbs and space delays'

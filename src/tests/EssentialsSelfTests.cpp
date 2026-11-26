@@ -49,7 +49,12 @@ const std::set<juce::String>& officialHosts()
         "valhalladsp.com",
         "plogue.com",
         "u-he.com",
-        "powerdrumkit.com"
+        "powerdrumkit.com",
+        "spitfireaudio.com",
+        "orchestraltools.com",
+        "native-instruments.com",
+        "steinberg.net",
+        "tal-software.com"
     };
 
     return hosts;
@@ -71,6 +76,11 @@ void testListMatchesPlan(const CheckFn& check)
         "sforzando",
         "Tyrell N6",
         "MT Power Drum Kit 2",
+        "BBC Symphony Orchestra Discover",
+        "SINEfactory",
+        "Komplete Start",
+        "HALion Sonic 7",
+        "TAL-NoiseMaker",
         "Valhalla Supermassive"
     };
 
@@ -161,7 +171,7 @@ void testWindowBuildsHeadless(const CheckFn& check, const juce::File& testRoot)
 
     check("Essentials_WindowBuildsHeadless",
           itemCount == static_cast<int>(essentialsItems().size())
-              && itemCount == 12
+              && itemCount == 17
               && firstSize
               && secondSize
               && window.getVst3Root() == root
