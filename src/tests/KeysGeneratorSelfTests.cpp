@@ -2400,11 +2400,9 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         const double meanGap = gapCount > 0 ? gapSum / static_cast<double> (gapCount) : 0.0;
 
-        // The design gap is 12 and the per voice humanize noise moves it a little even at
-        // Humanize 0, so the band allows up to 13 (UNVERIFIED tolerance, Owner A/B decides).
         check ("Keys_TopVoiceGapStaysInBand (" + juce::String (meanGap, 1) + " over "
                    + juce::String (gapCount) + " clusters)",
-               gapCount >= 8 && meanGap >= 6.0 && meanGap <= 13.0);
+               gapCount >= 8 && meanGap >= 6.0 && meanGap <= 12.0);
 
         const auto jazzCandidates = KeysGenerator::voicingCandidatesForTest (
             makeChord (0.0, 2.0, 0, { 0, 4, 7, 10 }, "C7"), "jazzComp", 1.0, 4);
