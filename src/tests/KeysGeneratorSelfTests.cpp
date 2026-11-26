@@ -3,6 +3,8 @@
 #include "engine/ComposeEngine.h"
 #include "engine/KeysGenerator.h"
 #include "engine/PlayerController.h"
+#include "engine/BassGenerator.h"
+#include "engine/DrummerGenerator.h"
 
 #include <algorithm>
 #include <cmath>
@@ -114,11 +116,13 @@ int pitchClassOf (int value) noexcept
     return ((value % 12) + 12) % 12;
 }
 
-/** A single chord over a region in any meter. */
+/** A single chord over a region in any meter. The region length is the quarter note bar
+    length, so 6/8 holds 3 beats per bar and 12/8 holds 6. */
 BandContext meterContext (int beatsPerBar, double beatUnit, int bars)
 {
     BandContext context;
-    context.regionLengthBeats = static_cast<double> (juce::jmax (1, beatsPerBar) * juce::jmax (1, bars));
+    const double barBeats = static_cast<double> (juce::jmax (1, beatsPerBar)) * juce::jmax (0.25, beatUnit);
+    context.regionLengthBeats = barBeats * static_cast<double> (juce::jmax (1, bars));
     context.pocket.bpm = 100.0;
     context.pocket.beatsPerBar = juce::jmax (1, beatsPerBar);
     context.pocket.beatUnit = beatUnit;
@@ -1791,20 +1795,21 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
     {
         struct MeterCase
         {
-            int beatsPerBar;
+            int numerator;
             double beatUnit;
+            double barBeats;
             int stepsPerBar;
             const char* name;
         };
 
-        const MeterCase meters[] = { { 3, 1.0, 12, "3/4" }, { 6, 0.5, 24, "6/8" },
-                                     { 12, 0.5, 48, "12/8" }, { 5, 1.0, 20, "5/4" } };
+        const MeterCase meters[] = { { 3, 1.0, 3.0, 12, "3/4" }, { 6, 0.5, 3.0, 12, "6/8" },
+                                     { 12, 0.5, 6.0, 24, "12/8" }, { 5, 1.0, 5.0, 20, "5/4" } };
         juce::String failure;
         int barsChecked = 0;
 
         for (const auto& meter : meters)
         {
-            const auto context = meterContext (meter.beatsPerBar, meter.beatUnit, 4);
+            const auto context = meterContext (meter.numerator, meter.beatUnit, 4);
             auto request = KeysGenerator::defaultsForStyle ("blockChords");
             request.seed = 5;
             request.bars = 4;
@@ -1818,19 +1823,16 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
             for (int bar = 0; bar < 4 && failure.isEmpty(); ++bar)
             {
-                const double barStartBeat = bar * meter.beatsPerBar;
+                const double barStartBeat = bar * meter.barBeats;
                 int rightHits = 0;
                 bool wrapped = false;
 
                 for (const auto& n : right)
-                    if (n.startBeats >= barStartBeat - 1.0e-6 && n.startBeats < barStartBeat + meter.beatsPerBar - 1.0e-6)
+                    if (n.startBeats >= barStartBeat - 1.0e-6 && n.startBeats < barStartBeat + meter.barBeats - 1.0e-6)
                     {
                         const int step = static_cast<int> (std::floor ((n.startBeats - barStartBeat) * 4.0 + 1.0e-6));
 
                         if (step < 0 || step >= meter.stepsPerBar)
-                            wrapped = true;
-
-                        if (meter.stepsPerBar > 16 && (step == 16 || step == 32))
                             wrapped = true;
 
                         ++rightHits;
@@ -1877,6 +1879,143 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         check ("Keys_MeterAgnosticCells: " + juce::String (barsChecked)
                    + " bars stay inside their meter (" + failure + ")",
                failure.isEmpty() && barsChecked == 16);
+    }
+
+    // 2H-A03: Drummer, Bass and Keys read one quarter note bar length. 6/8 is 3 beats and 12
+    // sixteenth steps, 12/8 is 6 beats, and a 5/4 bar pads its extra beat instead of
+    // stretching the cell's anchors onto 5, 10 and 15.
+    {
+        const auto shared = meterContext (6, 0.5, 4);
+        const bool meterOk = std::abs (shared.beatsPerBar() - 3.0) < 1.0e-9
+                             && std::abs (meterContext (12, 0.5, 4).beatsPerBar() - 6.0) < 1.0e-9
+                             && std::abs (meterContext (5, 1.0, 4).beatsPerBar() - 5.0) < 1.0e-9;
+
+        auto drumRequest = DrummerRequest();
+        drumRequest.style = "rock";
+        drumRequest.bars = 4;
+        drumRequest.beatsPerBar = static_cast<int> (std::lround (shared.beatsPerBar()));
+        drumRequest.seed = 7;
+        drumRequest.fills = 0.0;
+        drumRequest.humanize = 0.0;
+        const auto drums = DrummerGenerator::generate (drumRequest, shared);
+
+        auto bassRequest = BassGenerator::defaultsForStyle ("rockFinger");
+        bassRequest.bars = 4;
+        bassRequest.seed = 7;
+        bassRequest.fills = 0.0;
+        bassRequest.humanize = 0.0;
+        const auto bass = BassGenerator::generate (bassRequest, shared);
+
+        auto keysRequest = KeysGenerator::defaultsForStyle ("blockChords");
+        keysRequest.bars = 4;
+        keysRequest.seed = 7;
+        keysRequest.fills = 0.0;
+        keysRequest.humanize = 0.0;
+        const auto keys = KeysGenerator::generate (keysRequest, shared);
+
+        std::vector<double> drumStarts;
+        std::vector<double> bassStarts;
+        std::vector<double> keyStarts;
+
+        for (const auto& n : drums)
+            if (n.pitch != 4)
+                drumStarts.push_back (n.startBeats);
+
+        for (const auto& n : notesOf (bass))
+            bassStarts.push_back (n.startBeats);
+
+        for (const auto& n : rightNotesOf (keys))
+            keyStarts.push_back (n.startBeats);
+
+        auto barsCovered = [] (const std::vector<double>& starts, double barBeats)
+        {
+            int covered = 0;
+
+            for (int bar = 0; bar < 4; ++bar)
+            {
+                const double from = static_cast<double> (bar) * barBeats;
+
+                for (double start : starts)
+                    if (start >= from - 1.0e-6 && start < from + barBeats - 1.0e-6)
+                    {
+                        ++covered;
+                        break;
+                    }
+            }
+
+            return covered;
+        };
+
+        auto insideRegion = [] (const std::vector<double>& starts)
+        {
+            for (double start : starts)
+                if (start < -1.0e-6 || start >= 12.0 - 1.0e-6)
+                    return false;
+
+            return true;
+        };
+
+        const bool barsOk = barsCovered (drumStarts, 3.0) == 4
+                            && barsCovered (bassStarts, 3.0) == 4
+                            && barsCovered (keyStarts, 3.0) == 4;
+        const bool regionOk = insideRegion (drumStarts) && insideRegion (bassStarts) && insideRegion (keyStarts);
+
+        auto doubledRetriggers = [] (const std::vector<PlayerEvent>& events)
+        {
+            auto sorted = notesOf (events);
+            std::sort (sorted.begin(), sorted.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
+            {
+                return a.startBeats < b.startBeats;
+            });
+
+            int doubled = 0;
+
+            for (std::size_t i = 1; i < sorted.size(); ++i)
+                if (sorted[i].pitch == sorted[i - 1].pitch
+                    && sorted[i].startBeats - sorted[i - 1].startBeats < 0.25 + 1.0e-6)
+                    ++doubled;
+
+            return doubled;
+        };
+
+        auto compoundBass = BassGenerator::defaultsForStyle ("rockFinger");
+        compoundBass.bars = 2;
+        compoundBass.seed = 9;
+        compoundBass.fills = 0.0;
+        compoundBass.humanize = 0.0;
+        auto twelveEightBass = compoundBass;
+        const int doubled68 = doubledRetriggers (BassGenerator::generate (compoundBass, meterContext (6, 0.5, 2)));
+        const int doubled128 = doubledRetriggers (BassGenerator::generate (twelveEightBass, meterContext (12, 0.5, 2)));
+
+        auto anchorRequest = KeysGenerator::defaultsForStyle ("blockChords");
+        anchorRequest.complexity = 0.0;
+        anchorRequest.bars = 2;
+        anchorRequest.seed = 5;
+        anchorRequest.fills = 0.0;
+        anchorRequest.humanize = 0.0;
+        anchorRequest.strum = 0.0;
+        const auto anchorNotes = rightNotesOf (KeysGenerator::generate (anchorRequest, meterContext (5, 1.0, 2)));
+        bool anchorsOnBeat = ! anchorNotes.empty();
+        bool fifthBeatAnchored = false;
+
+        for (const auto& n : anchorNotes)
+        {
+            const int step = static_cast<int> (std::llround (n.startBeats * 4.0)) % 20;
+
+            if (step == 5 || step == 10 || step == 15)
+                anchorsOnBeat = false;
+
+            if (step == 16)
+                fifthBeatAnchored = true;
+        }
+
+        check ("Keys_QuarterNoteBarLengthSharedByAllPlayers (meter " + juce::String (meterOk ? 1 : 0)
+                   + " bars " + juce::String (barsOk ? 1 : 0) + " region " + juce::String (regionOk ? 1 : 0)
+                   + " doubled68 " + juce::String (doubled68) + " doubled128 " + juce::String (doubled128)
+                   + " anchors " + juce::String (anchorsOnBeat ? 1 : 0)
+                   + " fifth " + juce::String (fifthBeatAnchored ? 1 : 0) + ")",
+               meterOk && barsOk && regionOk && doubled68 == 0 && doubled128 == 0
+                   && anchorsOnBeat && fifthBeatAnchored);
     }
 
     // C2-07 R20 K6 part 1: rhodes and neo soul keep off the snare backbeat when following
