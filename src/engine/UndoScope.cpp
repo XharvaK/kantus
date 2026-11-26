@@ -43,16 +43,20 @@ void sealOpenTransaction(te::Edit& edit)
     auto& undoManager = edit.getUndoManager();
 
     if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0) {
+        // Close the open transaction, so the next action starts a new undo step. Nothing
+        // waits for the wall clock here: the history position signature reads the open
+        // transaction state, which clears with this call and returns after an undo, so a
+        // new action is a different position even when it lands in the same millisecond
+        // with the same label at the history cap. A monotonic seal serial cannot replace
+        // the clock tick, because it cannot return to its earlier value after an undo,
+        // which the saved position needs.
         undoManager.beginNewTransaction(undoManager.getCurrentTransactionName());
-
-        // The history position signature tells transactions apart by their millisecond time.
-        // Wait until the clock actually moves, so an action right after a save always gets a
-        // different stamp from the saved transaction, even on a coarse system clock.
-        const auto sealedAt = juce::Time::getCurrentTime();
-
-        while (juce::Time::getCurrentTime() == sealedAt)
-            juce::Thread::sleep(1);
     }
+}
+
+bool hasOpenTransaction(const juce::UndoManager& undoManager) noexcept
+{
+    return undoManager.getNumActionsInCurrentTransaction() > 0;
 }
 
 juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager)

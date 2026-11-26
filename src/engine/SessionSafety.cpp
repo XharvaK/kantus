@@ -233,6 +233,14 @@ juce::String SessionSafety::makeChangeSignature() const
     // transaction carries the same label as an earlier one and at the history cap.
     auto signature = undo::makeHistoryPositionSignature(edit->getUndoManager());
 
+    // The history signature cannot see the difference between the sealed position and a
+    // fresh action that landed in the same millisecond with the same label at the cap:
+    // both show the same labels and time. The open transaction can: an action opens one
+    // and undo or a seal closes it, so the marker returns with the position and sealing
+    // never waits for the wall clock.
+    if (edit->getUndoManager().canUndo() && undo::hasOpenTransaction(edit->getUndoManager()))
+        signature << "|open";
+
     // markEdited() declares a durable change that may leave the undo history untouched.
     // Folding the flag into the signature lets autosaveDue see that state too.
     if (forceDirty)

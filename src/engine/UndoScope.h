@@ -42,8 +42,12 @@ void beginTransaction(tracktion::engine::Edit& edit, const juce::String& label);
 void beginBatchTransaction(tracktion::engine::Edit& edit, const juce::String& label);
 
 /** Ends the open transaction when it holds actions and no batch is running, so the next change
-    starts a new undo step. Keeps a batch's transaction intact. */
+    starts a new undo step. Keeps a batch's transaction intact. Does not wait for the clock. */
 void sealOpenTransaction(tracktion::engine::Edit& edit);
+
+/** True while actions have been performed in a transaction that undo would revert at once.
+    False right after a seal and after undo or redo, which both close the open transaction. */
+bool hasOpenTransaction(const juce::UndoManager& undoManager) noexcept;
 
 /** Identifies the current position in an undo history by the label and creation time of the
     transaction that Undo would revert, plus the recent history labels. Two different positions
