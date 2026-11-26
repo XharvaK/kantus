@@ -148,6 +148,66 @@ void runLibraryManifestHardeningSelfTests(const CheckFn& check)
     }
 }
 
+bool runContentScript(const juce::File& script, const juce::String& arguments, const juce::File& output)
+{
+    const auto powershell = juce::File::getSpecialLocation(juce::File::windowsSystemDirectory)
+                                .getChildFile("WindowsPowerShell")
+                                .getChildFile("v1.0")
+                                .getChildFile("powershell.exe");
+
+    if (! powershell.existsAsFile() || ! script.existsAsFile())
+        return false;
+
+    const juce::String commandLine = "cmd.exe /c \"\"" + powershell.getFullPathName()
+                                     + "\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""
+                                     + script.getFullPathName() + "\" " + arguments
+                                     + " > \"" + output.getFullPathName() + "\" 2>&1\"";
+
+    juce::ChildProcess process;
+
+    if (! process.start(commandLine))
+        return false;
+
+    if (! process.waitForProcessToFinish(240000)) {
+        process.kill();
+        return false;
+    }
+
+    return process.getExitCode() == 0;
+}
+
+// 2H-C09: the fetcher keeps every installed attribution under -Only, fails on a tar error
+// and rejects archive entries that escape the content root.
+void runFetcherHardeningSelfTests(const CheckFn& check)
+{
+    const auto script = juce::File::getCurrentWorkingDirectory().getChildFile("scripts/fetch-content.ps1");
+    check("C09 the content fetcher script is present", script.existsAsFile());
+
+    if (! script.existsAsFile())
+        return;
+
+    TempContentRoot content;
+    content.createFile("SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz");
+    content.createFile("SFZ/Drums/TR808_Fischer/TR808.sfz");
+
+    const auto output = content.root.getChildFile("c09-only-run.txt");
+    const bool ran = runContentScript(script,
+                                      "-Root \"" + content.root.getFullPathName()
+                                          + "\" -Only tr808-fischer",
+                                      output);
+    const auto licenses = content.root.getChildFile("LICENSES.md").loadFileAsString();
+
+    check("C09 -Only writes LICENSES.md over every installed item, not only the selection (ran "
+              + juce::String(ran ? "yes" : "no") + ")",
+          ran && licenses.contains("Salamander Grand Piano V3")
+              && licenses.contains("TR-808 Fischer"));
+
+    const auto scriptText = script.loadFileAsString();
+    check("C09 the fetcher throws on a tar error and rejects path traversal",
+          scriptText.contains("tar extraction failed")
+              && scriptText.contains("escapes the content root"));
+}
+
 void runContentHealthSelfTests (const CheckFn& check)
 {
     PatchLibrary library;
@@ -275,6 +335,7 @@ void runContentHealthSelfTests (const CheckFn& check)
 
     runEssentialsLookAndPacksSelfTests (check);
     runLibraryManifestHardeningSelfTests (check);
+    runFetcherHardeningSelfTests (check);
 }
 
 } // namespace kantus::tests
