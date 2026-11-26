@@ -1533,6 +1533,211 @@ void testTargetApproachPlanning (const CheckFn& check)
            changeNotes >= 2 && approachNotes >= 1 && wrongPitch == 0);
 }
 
+// R20 BA3: Walking 2.0. Target first, then the trajectory, with the BA2 jazz column into the
+// next beat 1, two feel at low energy and a triplet skip pickup.
+void testWalkingTwoPointOh (const CheckFn& check)
+{
+    auto makeWalkContext = [] (double energy, SectionRole role)
+    {
+        BandContext ctx = makeContext (32.0);
+        ctx.sections = { SectionSpan { "Part", role, 0.0, 32.0, energy } };
+        ctx.chords = { makeChord (0.0, 8.0, 0, -1, { 0, 4, 7, 11 }),
+                       makeChord (8.0, 16.0, 5, -1, { 0, 4, 7, 10 }),
+                       makeChord (16.0, 24.0, 7, -1, { 0, 4, 7, 10 }),
+                       makeChord (24.0, 32.0, 0, -1, { 0, 4, 7, 11 }) };
+        ctx.normalise();
+        return ctx;
+    };
+
+    const auto four = makeWalkContext (0.6, SectionRole::verse);
+
+    BassRequest r = request ("uprightJazz", 91);
+    r.complexity = 0.6;
+    r.fills = 0.0;
+    const auto notes = notesOf (BassGenerator::generate (r, four));
+
+    auto noteAt = [&notes] (double beat) -> const PlayerEvent*
+    {
+        for (const auto& n : notes)
+            if (std::abs (n.startBeats - beat) < 0.06)
+                return &n;
+
+        return nullptr;
+    };
+
+    int barsChecked = 0;
+    int passingOk = 0;
+    int thirdOk = 0;
+    int fourthChecked = 0;
+    int fourthOk = 0;
+    int noRepeatOk = 0;
+    int beatOneChordTone = 0;
+    int beatOneCount = 0;
+
+    for (int bar = 0; bar < 8; ++bar)
+    {
+        const double base = bar * 4.0;
+        const auto* one = noteAt (base);
+        const auto* two = noteAt (base + 1.0);
+        const auto* three = noteAt (base + 2.0);
+        const auto* fourNote = noteAt (base + 3.0);
+        const auto* nextOne = noteAt (base + 4.0);
+
+        if (one != nullptr)
+        {
+            ++beatOneCount;
+            const auto tones = four.chordAt (base).pitchClasses();
+
+            if (std::find (tones.begin(), tones.end(), pcOf (one->pitch)) != tones.end())
+                ++beatOneChordTone;
+        }
+
+        if (one == nullptr || two == nullptr || three == nullptr || fourNote == nullptr)
+            continue;
+
+        ++barsChecked;
+
+        const int low = std::min (one->pitch, three->pitch);
+        const int high = std::max (one->pitch, three->pitch);
+        const bool between = two->pitch > low && two->pitch < high;
+        const bool chromaticPair = std::abs (three->pitch - one->pitch) == 2
+                                   && std::abs (two->pitch - one->pitch) == 1;
+
+        if (between || chromaticPair)
+            ++passingOk;
+
+        const auto& chord = four.chordAt (base + 2.0);
+        const int relative = pcOf (three->pitch - chord.rootPc);
+        const int third = chord.third();
+        const int fifth = chord.fifth();
+        const int seventh = chord.seventh();
+
+        if ((third >= 0 && relative == third) || relative == fifth
+            || (seventh >= 0 && relative == seventh))
+            ++thirdOk;
+
+        if (nextOne != nullptr)
+        {
+            ++fourthChecked;
+            const int interval = std::abs (fourNote->pitch - nextOne->pitch);
+
+            if (interval == 1 || interval == 2 || interval == 5 || interval == 7)
+                ++fourthOk;
+
+            if (one->pitch != two->pitch && two->pitch != three->pitch
+                && three->pitch != fourNote->pitch && fourNote->pitch != nextOne->pitch)
+                ++noRepeatOk;
+        }
+    }
+
+    check ("BassGen_WalkingTwoPointOh four feel has one note per beat in eight bars ("
+               + juce::String (barsChecked) + ")", barsChecked >= 7);
+    check ("BassGen_WalkingTwoPointOh every beat 1 is a chord tone ("
+               + juce::String (beatOneChordTone) + " of " + juce::String (beatOneCount) + ")",
+           beatOneCount >= 7 && beatOneChordTone == beatOneCount);
+    check ("BassGen_WalkingTwoPointOh beat 2 is a passing tone between beats 1 and 3 ("
+               + juce::String (passingOk) + " of " + juce::String (barsChecked) + ")",
+           barsChecked >= 7 && passingOk == barsChecked);
+    check ("BassGen_WalkingTwoPointOh beat 3 is a third, fifth or seventh ("
+               + juce::String (thirdOk) + " of " + juce::String (barsChecked) + ")",
+           barsChecked >= 7 && thirdOk == barsChecked);
+    check ("BassGen_WalkingTwoPointOh beat 4 resolves within two semitones or a fifth ("
+               + juce::String (fourthOk) + " of " + juce::String (fourthChecked) + ")",
+           fourthChecked >= 7 && fourthOk * 10 >= fourthChecked * 9);
+    check ("BassGen_WalkingTwoPointOh no repeated pitch on consecutive beats ("
+               + juce::String (noRepeatOk) + " of " + juce::String (fourthChecked) + ")",
+           fourthChecked >= 7 && noRepeatOk == fourthChecked);
+
+    // Two feel at low energy: two half notes in the first three beats of every bar.
+    struct FeelCount
+    {
+        int bars = 0;
+        int barsWithTwo = 0;
+        juce::String counts;
+    };
+
+    auto countInFirstThreeBeats = [] (const std::vector<PlayerEvent>& events)
+    {
+        FeelCount result;
+
+        for (int bar = 0; bar < 8; ++bar)
+        {
+            const double base = bar * 4.0;
+            int count = 0;
+
+            for (int beat = 0; beat < 4; ++beat)
+            {
+                bool present = false;
+
+                for (const auto& n : events)
+                    if (std::abs (n.startBeats - (base + beat)) < 0.12)
+                        present = true;
+
+                if (present && beat < 3)
+                    ++count;
+            }
+
+            ++result.bars;
+            result.counts += juce::String (count);
+
+            if (count == 2)
+                ++result.barsWithTwo;
+        }
+
+        return result;
+    };
+
+    const auto two = makeWalkContext (0.2, SectionRole::verse);
+    BassRequest low = request ("uprightJazz", 92);
+    low.complexity = 0.6;
+    low.fills = 0.0;
+    const auto twoFeel = countInFirstThreeBeats (notesOf (BassGenerator::generate (low, two)));
+    check ("BassGen_WalkingTwoPointOh two feel at low energy has half notes ("
+               + juce::String (twoFeel.barsWithTwo) + " of " + juce::String (twoFeel.bars)
+               + " bars, counts " + twoFeel.counts + ")",
+           twoFeel.barsWithTwo >= 6);
+
+    const auto fourFeel = countInFirstThreeBeats (notes);
+    check ("BassGen_WalkingTwoPointOh four feel at higher energy keeps one note per beat ("
+               + juce::String (fourFeel.barsWithTwo) + " of " + juce::String (fourFeel.bars)
+               + " bars, counts " + fourFeel.counts + ")",
+           fourFeel.bars >= 8 && fourFeel.barsWithTwo == 0);
+
+    const auto chorus = makeWalkContext (0.2, SectionRole::chorus);
+    const auto chorusFeel = countInFirstThreeBeats (notesOf (BassGenerator::generate (low, chorus)));
+    check ("BassGen_WalkingTwoPointOh a chorus at the same energy plays four feel ("
+               + juce::String (chorusFeel.barsWithTwo) + " of " + juce::String (chorusFeel.bars)
+               + " bars, counts " + chorusFeel.counts + ")",
+           chorusFeel.bars >= 8 && chorusFeel.barsWithTwo == 0);
+
+    // The triplet skip pickup appears at 0.3 x Complexity.
+    int pickupBars = 0;
+
+    for (std::uint32_t seed = 1; seed <= 24; ++seed)
+    {
+        BassRequest skip = request ("uprightJazz", seed);
+        skip.complexity = 0.45;
+        skip.fills = 0.0;
+        const auto events = notesOf (BassGenerator::generate (skip, two));
+
+        for (int bar = 0; bar < 8; ++bar)
+        {
+            const double from = bar * 4.0 + 3.05;
+            int inLastBeat = 0;
+
+            for (const auto& n : events)
+                if (n.startBeats >= from && n.startBeats < from + 0.9)
+                    ++inLastBeat;
+
+            if (inLastBeat >= 2)
+                ++pickupBars;
+        }
+    }
+
+    check ("BassGen_WalkingTwoPointOh the triplet skip pickup appears at low energy ("
+               + juce::String (pickupBars) + " bars over 24 seeds)", pickupBars >= 6);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -1556,6 +1761,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testAudit32StaticChordWalk (check);
     testAudit32GlideDirection (check);
     testTargetApproachPlanning (check);
+    testWalkingTwoPointOh (check);
 }
 
 } // namespace kantus::tests
