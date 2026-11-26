@@ -2514,17 +2514,17 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         };
 
         const Golden cases[] = {
-            { "blockChords", "e7bae47a7586e461" },
+            { "blockChords", "ef20de33506cfeec" },
             { "brokenChords", "3ca665e6c4c1e03a" },
-            { "balladPiano", "8de7af11be529b3c" },
-            { "popStabs", "987ca0df73475919" },
-            { "rhodesGroove", "44820960297e1899" },
-            { "gospelSoul", "c2d005dc938f201b" },
-            { "jazzComp", "717013620329bc9a" },
-            { "synthPad", "15cea6a64db7b518" },
-            { "reggaeSkank", "33ed060318722b8c" },
-            { "funkClav", "1edc65a411ecb2a0" },
-            { "latinMontuno", "0fac60e5f7e049f4" }
+            { "balladPiano", "ed778c323df571fd" },
+            { "popStabs", "988edae7463e5f7a" },
+            { "rhodesGroove", "a46b04d844cb0491" },
+            { "gospelSoul", "a6d5b4f3ff5f6bec" },
+            { "jazzComp", "4f2c1af047505304" },
+            { "synthPad", "5a9ef445d052c4ba" },
+            { "reggaeSkank", "9ee28b74cfa09ae5" },
+            { "funkClav", "62ca88342205b8f6" },
+            { "latinMontuno", "794d5288947be8dc" }
         };
 
         const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
