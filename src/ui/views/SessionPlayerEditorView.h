@@ -135,6 +135,7 @@ private:
                        bool signedVal = false, bool ms = false);
     void syncMainControls(const juce::var& recipe);
     void updateComponentVisibility();
+    void updateTitleText();
 
     int drumPreviewBarCount() const;
     bool scrollDrumPreviewByBar(int deltaBars);
@@ -166,6 +167,7 @@ private:
     juce::Rectangle<int> chordStripBounds;
     int drumPreviewFirstBar = 0;     // first bar the groove preview shows
 
+    juce::String titleFullText;
     juce::Label title;
     juce::Label styleLabel;
     juce::ComboBox styleBox;

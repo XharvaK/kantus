@@ -463,8 +463,10 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     setWantsKeyboardFocus(true);
 
     playerDisplayName = propertyOf(PlayerController::describeParams(playerType), "displayName").toString();
-    title.setText(playerDisplayName + ": " + clipToUse.getName(), juce::dontSendNotification);
+    titleFullText = playerDisplayName + ": " + clipToUse.getName();
+    title.setText(titleFullText, juce::dontSendNotification);
     title.setFont(laf.makeFont(norma::core::text::heading));
+    title.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(title);
 
     styleLabel.setText("Style", juce::dontSendNotification);
@@ -1293,14 +1295,16 @@ void SessionPlayerEditorView::refreshFromClip()
     setControlsEnabled(editable);
 
     if (clip == nullptr || !PlayerController::isPlayerRegion(*clip)) {
-        title.setText(playerDisplayName + " (region missing)", juce::dontSendNotification);
+        titleFullText = playerDisplayName + " (region missing)";
+        updateTitleText();
         repaint();
         return;
     }
 
     updatingTopControls = true;
     const auto recipe = PlayerController::getRecipe(*clip);
-    title.setText(playerDisplayName + ": " + clip->getName(), juce::dontSendNotification);
+    titleFullText = playerDisplayName + ": " + clip->getName();
+    updateTitleText();
 
     const auto styleId = propertyOf(recipe, "style").toString();
     int styleIndex = -1;
@@ -1699,6 +1703,17 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
     }
 }
 
+void SessionPlayerEditorView::updateTitleText()
+{
+    const auto font = title.getFont();
+    const auto width = static_cast<float>(std::max(0, title.getWidth()
+                                                       - title.getBorderSize().getLeftAndRight()));
+    const bool cut = text_fit::isCut(titleFullText, font, width);
+    title.setText(cut ? text_fit::endEllipsis(titleFullText, font, width) : titleFullText,
+                  juce::dontSendNotification);
+    title.setTooltip(cut ? titleFullText : juce::String());
+}
+
 void SessionPlayerEditorView::resized()
 {
     const int margin = px(norma::core::space::s12);
@@ -1735,6 +1750,7 @@ void SessionPlayerEditorView::resized()
 
     const int titleW = std::min(px(norma::core::space::s48 * 3.6f), std::max(80, hdr.getWidth() / 2));
     title.setBounds(hdr.removeFromLeft(titleW));
+    updateTitleText();
     hdr.removeFromLeft(gap6);
     styleLabel.setBounds(hdr.removeFromLeft(px(norma::core::space::s48)));
     styleBox.setBounds(hdr.withSizeKeepingCentre(std::max(60, hdr.getWidth()), ctrlSm));
