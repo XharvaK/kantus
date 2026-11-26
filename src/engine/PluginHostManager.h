@@ -271,6 +271,10 @@ public:
     /** Blacklists a file and records why, for the plugin manager. */
     void blacklistPluginFile(const juce::File& file, const juce::String& reason);
 
+    /** Resolves a plugin.list row id to the plugin file. Accepts the identifier string,
+        "file:<path>" and a raw path. Returns an empty File when nothing matches. */
+    juce::File resolveManagedPluginFile(const juce::String& id) const;
+
 private:
     class ScannerThread;
 

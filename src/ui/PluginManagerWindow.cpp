@@ -161,7 +161,10 @@ PluginManagerWindow::Columns PluginManagerWindow::getColumns(int width) const
     columns.actions = actionWidth() * 3 + actionGap() * 2;
     columns.latency = px(norma::core::space::s48 * 1.7f);
 
-    const int remaining = juce::jmax(0, width - columns.actions - columns.latency);
+    // Rows paint inside an s8 inset on both sides, so the text columns must fit that
+    // inner width or the status column overflows by the inset.
+    const int innerWidth = juce::jmax(0, width - px(norma::core::space::s8) * 2);
+    const int remaining = juce::jmax(0, innerWidth - columns.actions - columns.latency);
     columns.name = remaining * 36 / 100;
     columns.vendor = remaining * 22 / 100;
     columns.category = remaining * 18 / 100;
@@ -216,9 +219,8 @@ void PluginManagerWindow::rescanAll()
         if (safeThis == nullptr)
             return;
 
-        safeThis->rescanAllButton.setEnabled(true);
-
         if (complete) {
+            safeThis->rescanAllButton.setEnabled(true);
             safeThis->useTestEntries = false;
             safeThis->setStatus("Scan finished: " + juce::String(count)
                                 + (count == 1 ? " plugin." : " plugins."));
@@ -347,10 +349,15 @@ void PluginManagerWindow::paint(juce::Graphics& g)
             const bool isHovered = row == hoverRow;
             const bool isSelected = row == selectedRow;
 
-            g.setColour(NormaLookAndFeel::colour(isSelected ? theme.state_selected
-                                                            : (isHovered ? theme.state_hover
-                                                                         : theme.surface_chrome)));
+            g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
             g.fillRect(rowBounds);
+
+            if (isSelected || isHovered) {
+                g.setColour(NormaLookAndFeel::colour(isSelected ? theme.state_selected
+                                                                : theme.state_hover));
+                g.fillRect(rowBounds);
+            }
+
             g.setColour(NormaLookAndFeel::colour(theme.line_divider));
             g.fillRect(rowBounds.getX(), rowBounds.getBottom() - px(norma::core::border::width),
                        rowBounds.getWidth(), px(norma::core::border::width));
@@ -449,8 +456,7 @@ void PluginManagerWindow::paint(juce::Graphics& g)
                   + juce::String(disabledCount) + " disabled";
 
         if (hiddenCount > 0)
-            summary += ", " + juce::String(hiddenCount)
-                       + (hiddenCount == 1 ? " hidden." : " hidden.");
+            summary += ", " + juce::String(hiddenCount) + " hidden.";
     }
 
     g.drawText(summary, statusArea, juce::Justification::centredLeft, true);

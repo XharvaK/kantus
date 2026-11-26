@@ -83,12 +83,14 @@ CommandResult handlePluginManagerEnable(CommandService& service, const juce::var
     if (id.isEmpty())
         return badArgsResult("id is required", "id");
 
-    if (! juce::File(id).exists())
-        return rejectedResult("rejected.not_found", "No plugin file at that path.");
+    const auto file = host.resolveManagedPluginFile(id);
+
+    if (! file.exists())
+        return rejectedResult("rejected.not_found", "No plugin file matches that id.");
 
     juce::String error;
 
-    if (! host.setManagedPluginEnabled(id, &error))
+    if (! host.setManagedPluginEnabled(file.getFullPathName(), &error))
         return rejectedResult("rejected.plugin_enable",
                               error.isNotEmpty() ? error : juce::String("The plugin could not be re-enabled."));
 
@@ -119,7 +121,8 @@ CommandResult handlePluginManagerRescan(CommandService& service, const juce::var
     }
 
     juce::String error;
-    const int typesFound = host.rescanManagedPlugin(id, &error);
+    const auto file = host.resolveManagedPluginFile(id);
+    const int typesFound = host.rescanManagedPlugin(file.getFullPathName(), &error);
 
     if (typesFound < 0)
         return rejectedResult("rejected.plugin_rescan",
@@ -144,9 +147,13 @@ CommandResult handlePluginManagerHide(CommandService& service, const juce::var& 
         return badArgsResult("hidden is required", "hidden");
 
     const bool hidden = static_cast<bool>(argValue(args, "hidden"));
+    const auto file = host.resolveManagedPluginFile(id);
 
-    if (! host.setManagedPluginHidden(id, hidden))
-        return rejectedResult("rejected.plugin_hide", "No plugin file at that path.");
+    if (! file.exists())
+        return rejectedResult("rejected.not_found", "No plugin file matches that id.");
+
+    if (! host.setManagedPluginHidden(file.getFullPathName(), hidden))
+        return rejectedResult("rejected.plugin_hide", "The plugin could not be hidden.");
 
     auto readback = makeObject();
     setProp(readback, "id", id);

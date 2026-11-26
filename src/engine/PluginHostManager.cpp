@@ -960,6 +960,40 @@ void PluginHostManager::setPluginEnabledWithoutUndo(te::Plugin& plugin, bool ena
     plugin.state.setProperty(te::IDs::enabled, enabled || !plugin.canBeDisabled(), nullptr);
 }
 
+juce::File PluginHostManager::resolveManagedPluginFile(const juce::String& id) const
+{
+    const auto trimmed = id.trim();
+
+    if (trimmed.isEmpty())
+        return {};
+
+    if (trimmed.startsWithIgnoreCase("file:")) {
+        const juce::File file(trimmed.substring(5).trim());
+        return file.exists() ? file : juce::File();
+    }
+
+    const juce::File direct(trimmed);
+
+    if (direct.exists())
+        return direct;
+
+    juce::Array<juce::PluginDescription> descriptions;
+    {
+        const juce::ScopedLock sl(listLock);
+        descriptions = cachedPluginList.getTypes();
+    }
+
+    for (const auto& description : descriptions) {
+        if (description.createIdentifierString() != trimmed)
+            continue;
+
+        const juce::File file(description.fileOrIdentifier);
+        return file.exists() ? file : juce::File();
+    }
+
+    return {};
+}
+
 //==============================================================================
 // Sidechain input routing (plan 22 Stream G)
 

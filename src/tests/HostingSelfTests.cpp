@@ -1330,13 +1330,23 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
 // 2H-C04: the plugin commands accept the ids plugin.list returns.
 void testManagedPluginCommandsById(const CheckFn& check, AudioSession& session, const juce::File& directory)
 {
-    PluginHostManager host(session.getEngine(),
-                           directory.getChildFile("c04-cache.xml"),
-                           directory.getChildFile("c04-settings.xml"));
+    // The commands drive the session's host, so this test inspects the same instance.
+    auto& host = session.getPluginHostManager();
 
     const auto broken = directory.getChildFile("C04 Broken.vst3");
     broken.replaceWithText("not a plugin");
     host.blacklistPluginFile(broken);
+
+    struct HostCleanup {
+        PluginHostManager& target;
+        juce::File file;
+
+        ~HostCleanup()
+        {
+            target.setManagedPluginHidden(file.getFullPathName(), false);
+            target.setManagedPluginEnabled(file.getFullPathName(), nullptr);
+        }
+    } cleanup { host, broken };
 
     juce::String listedId;
 
