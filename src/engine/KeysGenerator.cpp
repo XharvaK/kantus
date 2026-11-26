@@ -1395,7 +1395,7 @@ struct Engine
           context (c),
           style (styleFor (r.style)),
           beatsPerBar (c.beatsPerBar()),
-          stepsPerBar (juce::jmax (1, c.pocket.beatsPerBar) * 4),
+          stepsPerBar (juce::jmax (1, static_cast<int> (std::lround (c.beatsPerBar() * 4.0)))),
           bpm (juce::jmax (20.0, c.pocket.bpm)),
           velocitySeed (players::stream (r.seed, players::tag ("velocity"))),
           timingSeed (players::stream (r.seed, players::tag ("timing"))),
@@ -2059,6 +2059,17 @@ std::string fitCellToBar (const char* cell, int stepsPerBar)
 
     if (steps == 16)
         return source;
+
+    // 2H-A03: a 5/4 bar keeps the 4/4 cell as written and pads one extra beat with the
+    // downbeat cell, so the anchors stay on beats instead of stretching onto 5, 10 and 15.
+    if (steps == 20)
+    {
+        for (int s = 0; s < 16 && s < static_cast<int> (source.size()); ++s)
+            out[static_cast<std::size_t> (s)] = source[static_cast<std::size_t> (s)];
+
+        out[16] = source.front();
+        return out;
+    }
 
     if (steps < 16)
     {

@@ -60,10 +60,14 @@ double clipEndBeat(const te::Clip& clip)
     return clip.edit.tempoSequence.toBeats(clip.getPosition().getEnd()).inBeats();
 }
 
-int beatsPerBarAt(const te::Edit& edit, double beat)
+// 2H-A03: the bar length in quarter note beats, the same measure BandContext::beatsPerBar()
+// reports, so a 6/8 bar is three beats and a 12/8 bar is six.
+double beatsPerBarAt(const te::Edit& edit, double beat)
 {
     const auto& signature = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(juce::jmax(0.0, beat)));
-    return juce::jmax(1, static_cast<int>(signature.numerator.get()));
+    const int numerator = juce::jmax(1, static_cast<int>(signature.numerator.get()));
+    const int denominator = juce::jmax(1, static_cast<int>(signature.denominator.get()));
+    return static_cast<double>(numerator) * 4.0 / static_cast<double>(denominator);
 }
 
 double bpmAt(const te::Edit& edit, double beat)
@@ -501,7 +505,7 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
 
     auto request = drummerRequestFrom(recipe);
     request.bars = bars;
-    request.beatsPerBar = context.pocket.beatsPerBar;
+    request.beatsPerBar = juce::jmax(1, static_cast<int>(std::lround(context.beatsPerBar())));
     request.bpm = context.pocket.bpm;
 
     // A2-06 (R20 DR11): tempoMode auto resolves half or double time from the measured family
@@ -1422,7 +1426,7 @@ int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& sel
         if (length <= 0.0)
             length = i + 1 < markers.size() ? markers[i + 1].startBeat - marker.startBeat : 0.0;
 
-        const int bpb = beatsPerBarAt(edit, marker.startBeat);
+        const double bpb = beatsPerBarAt(edit, marker.startBeat);
         const int bars = length > 0.0 ? juce::jmax(1, static_cast<int>(std::lround(length / bpb)))
                                       : juce::jmax(1, static_cast<int>(number(getKey(shared, "bars"), 4.0)));
 

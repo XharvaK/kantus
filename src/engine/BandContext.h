@@ -232,7 +232,13 @@ struct BandContext
     //==========================================================================
     // Meter helpers
 
-    double beatsPerBar() const noexcept { return static_cast<double> (juce::jmax (1, pocket.beatsPerBar)); }
+    /** The bar length in quarter note beats: numerator * 4 / denominator, so a 6/8 bar is
+        3 beats and a 12/8 bar is 6. Every player reads the same length. */
+    double beatsPerBar() const noexcept
+    {
+        const double unit = pocket.beatUnit > 0.0 ? pocket.beatUnit : 1.0;
+        return static_cast<double> (juce::jmax (1, pocket.beatsPerBar)) * unit;
+    }
     int numBars() const noexcept;
     int barOf (double beat) const noexcept;
     double barStart (int bar) const noexcept { return bar * beatsPerBar(); }

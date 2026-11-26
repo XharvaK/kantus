@@ -633,12 +633,12 @@ int absBarOf (const Plan& p, int bar) noexcept
     return p.ctx.regionStartBar + bar;
 }
 
-/** R20 BA8: the bar length in quarter note beats. An x/8 meter counts eighths in the context,
-    so a 6/8 bar is three quarter beats and twelve sixteenth steps. */
+/** R20 BA8 and 2H-A03: the bar length in quarter note beats, the same length the band
+    context and the other players read. An x/8 meter counts eighths in the context, so a 6/8
+    bar is three quarter beats and twelve sixteenth steps. */
 double barLengthOf (const BandContext& ctx) noexcept
 {
-    const double unit = ctx.pocket.beatUnit > 0.0 ? juce::jlimit (0.25, 1.0, ctx.pocket.beatUnit) : 1.0;
-    return ctx.beatsPerBar() * unit;
+    return juce::jmax (0.25, ctx.beatsPerBar());
 }
 
 /** 6/8, 9/8 and 12/8: pulses of a dotted quarter, six sixteenth steps each. */
@@ -776,7 +776,14 @@ char cellRoleAt (const Plan& p, const GrooveCell& cell, int step) noexcept
     {
         const int pulse = step / 6;
         const int inPulse = step % 6;
-        return cellAt (cell, cellStep (pulse * 4 + (inPulse * 4) / 6));
+        const char role = cellAt (cell, cellStep (pulse * 4 + (inPulse * 4) / 6));
+
+        // 2H-A03: (inPulse * 4) / 6 repeats cell positions 0 and 2 one sixteenth later.
+        // The second hit is a sustain, not a retrigger of the note just played.
+        if ((inPulse == 1 || inPulse == 4) && role != '.' && role != '-')
+            return '-';
+
+        return role;
     }
 
     if (p.barSteps <= 16)
