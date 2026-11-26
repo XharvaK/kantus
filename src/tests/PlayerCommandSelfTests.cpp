@@ -776,8 +776,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // BA4 vocabulary and BA8 meter cells.
             // A2-07 (R20 W2): the drummer hashes moved after A2-01 ghost target and A2-02
             // measured rules velocities, the S3 lean and the S2 residual.
-            { "drummer", "rock", 101, "e76e4be62d22ef30" },
-            { "drummer", "funk", 102, "5e227d88b9b175b6" },
+            { "drummer", "rock", 101, "6906186f4e92c0fd" },
+            { "drummer", "funk", 102, "99fcabedd1fd0377" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
             { "bass", "motownSoul", 104, "28099aeeff95a002" },
             { "keys", "blockChords", 105, "52e99aa3e44b53cb" },
