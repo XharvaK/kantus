@@ -1874,6 +1874,100 @@ void testVocabularyAndVariation (const CheckFn& check)
                + " bar starts)" + anchorDetail, anchorsSame && anchorsChecked == 16);
 }
 
+// R20 BA7: the phrase arc, optional pickup hits on 2 and 4, and the per-style dead note table.
+void testPhraseArcPickupsAndDeadVelocities (const CheckFn& check)
+{
+    BandContext longCtx = makeContext (64.0);
+    longCtx.chords = { makeChord (0.0, 64.0, 0, -1, { 0, 4, 7 }) };
+    longCtx.normalise();
+
+    BassRequest r = request ("rockFinger", 88);
+    r.complexity = 0.45;
+    r.humanize = 0.0;
+    r.fills = 0.0;
+    const auto notes = notesOf (BassGenerator::generate (r, longCtx));
+
+    double positionSum[4] = { 0.0, 0.0, 0.0, 0.0 };
+    int positionCount[4] = { 0, 0, 0, 0 };
+
+    for (const auto& n : notes)
+    {
+        const int bar = static_cast<int> (std::floor (n.startBeats / 4.0 + 1.0e-6));
+
+        if (bar < 0)
+            continue;
+
+        const int position = bar % 4;
+        positionSum[position] += n.velocity;
+        ++positionCount[position];
+    }
+
+    double positionMean[4] = { 0.0, 0.0, 0.0, 0.0 };
+
+    for (int i = 0; i < 4; ++i)
+        positionMean[i] = positionCount[i] > 0 ? positionSum[i] / static_cast<double> (positionCount[i]) : 0.0;
+
+    check ("BassGen_PhraseArc the arc peaks in the middle of the phrase ("
+               + juce::String (positionMean[0], 2) + ", " + juce::String (positionMean[1], 2) + ", "
+               + juce::String (positionMean[2], 2) + ", " + juce::String (positionMean[3], 2) + ")",
+           positionMean[1] > positionMean[0] + 1.2
+               && positionMean[2] > positionMean[0] + 1.2);
+
+    BandContext shortCtx = makeContext (16.0);
+    shortCtx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+    shortCtx.normalise();
+
+    auto pickupOnsets = [&shortCtx] (bool on)
+    {
+        BassRequest p = request ("balladSustain", 12);
+        p.fills = 0.0;
+        p.humanize = 0.0;
+        p.pickupHits = on;
+        int count = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (p, shortCtx)))
+        {
+            const double inBar = std::fmod (n.startBeats, 4.0);
+
+            // Pickups land on the eighth before beats 2 and 4, at 0.5 and 2.5 of the bar.
+            if (std::abs (inBar - 0.5) < 0.06 || std::abs (inBar - 2.5) < 0.06)
+                ++count;
+        }
+
+        return count;
+    };
+
+    const int pickupsOn = pickupOnsets (true);
+    const int pickupsOff = pickupOnsets (false);
+    check ("BassGen_PickupHits pickup hits land before 2 and 4 (" + juce::String (pickupsOn)
+               + " on, " + juce::String (pickupsOff) + " off)",
+           pickupsOn >= 6 && pickupsOn > pickupsOff);
+
+    auto deadVelocity = [&shortCtx] (const char* style)
+    {
+        BassRequest d = request (style, 55);
+        d.ghostsAndMutes = 1.0;
+        d.fills = 0.0;
+        double sum = 0.0;
+        int count = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (d, shortCtx)))
+            if (n.articulation == "ghost")
+            {
+                sum += n.velocity;
+                ++count;
+            }
+
+        return count > 0 ? sum / static_cast<double> (count) : 0.0;
+    };
+
+    const double funkDead = deadVelocity ("funkSlap");
+    const double balladDead = deadVelocity ("balladSustain");
+    check ("BassGen_DeadNoteVelocityTable funk dead notes are louder than ballad ones ("
+               + juce::String (funkDead, 1) + " vs " + juce::String (balladDead, 1) + ")",
+           funkDead > balladDead + 4.0);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -1899,6 +1993,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testTargetApproachPlanning (check);
     testWalkingTwoPointOh (check);
     testVocabularyAndVariation (check);
+    testPhraseArcPickupsAndDeadVelocities (check);
 }
 
 } // namespace kantus::tests
