@@ -1,9 +1,12 @@
 #include "tests/PerfUiSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "dsp/ChannelEqProcessor.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/ChannelStripComponent.h"
 #include "ui/views/PianoRollComponent.h"
 
 #include <algorithm>
@@ -207,6 +210,45 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Perf UI E-03 piano roll strip repaint equals a full paint pixel for pixel",
               stripPaintsIdentical);
+    }
+
+    // E-04: a meter tick must not run the whole strip paint, and the EQ thumbnail path is
+    // cached until the EQ or the width changes.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        ChannelStripComponent strip(*edit, session.getPluginHostManager(), controller, laf, false);
+
+        auto* track = controller.addAudioTrack("Perf strip");
+        strip.setTrack(track);
+        strip.setSize(180, 640);
+
+        auto eqPtr = track != nullptr
+                         ? session.getPluginHostManager().insertBuiltInOnTrack(
+                               *track, ChannelEqPlugin::xmlTypeName)
+                         : te::Plugin::Ptr{};
+        auto* eq = dynamic_cast<ChannelEqPlugin*>(eqPtr.get());
+        if (eq != nullptr)
+            eq->setEnabled(true);
+
+        strip.refreshFromTrack();
+
+        auto& counters = perf_ui::channelStripCounters();
+        counters.reset();
+        counters.enable();
+
+        paintComponentIntoImage(strip);
+        const int firstPaintBuilds = counters.eqPathBuilds;
+        paintComponentIntoImage(strip);
+        const int secondPaintBuilds = counters.eqPathBuilds - firstPaintBuilds;
+
+        counters.stripRepaintsForMeter = 0;
+        strip.setMeterLevels(0.5f, 0.4f, 0.0f);
+
+        check("Perf UI E-04 a meter tick does not run the strip paint and the EQ path is cached",
+              eq != nullptr && firstPaintBuilds > 0 && secondPaintBuilds == 0
+                  && counters.meterTicks == 1 && counters.stripRepaintsForMeter == 0);
     }
 }
 

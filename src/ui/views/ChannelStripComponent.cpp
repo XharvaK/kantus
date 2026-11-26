@@ -1,5 +1,6 @@
 #include "ui/views/ChannelStripComponent.h"
 
+#include "tests/PerfUiSelfTests.h"
 #include "engine/Profiling.h"
 #include "ui/KantusKnob.h"
 #include "ui/TextFit.h"
@@ -717,6 +718,10 @@ void ChannelStripComponent::resetMeterClip()
 
 void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainReductionDb)
 {
+    auto& perf = perf_ui::channelStripCounters();
+    if (perf.enabled)
+        ++perf.meterTicks;
+
     const float rawL = std::max(0.0f, peakL);
     const float rawR = std::max(0.0f, peakR);
     float liveL = std::clamp(rawL, 0.0f, 1.0f);
@@ -781,6 +786,9 @@ void ChannelStripComponent::setMeterLevels(float peakL, float peakR, float gainR
     meterGainReductionDb = liveGr;
 
     if (changed) {
+        auto& perf = perf_ui::channelStripCounters();
+        if (perf.enabled)
+            ++perf.stripRepaintsForMeter;
         repaint(layout.stereoMeterRect.getUnion(layout.grBarRect));
     }
 }
@@ -1385,6 +1393,10 @@ void ChannelStripComponent::updateHoverZone(juce::Point<int> pos)
 void ChannelStripComponent::paint(juce::Graphics& g)
 {
     KANTUS_ZONE("Channel strip paint");
+    auto& perf = perf_ui::channelStripCounters();
+    if (perf.enabled)
+        ++perf.paintCalls;
+
     const auto& t = laf.theme();
     const auto& d = laf.daw();
     const auto card = getLocalBounds().toFloat();
@@ -1492,6 +1504,9 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
         if (auto* eq = findChannelEq()) {
             const bool eqActive = eq->isEnabled();
+            auto& eqPerf = perf_ui::channelStripCounters();
+            if (eqPerf.enabled)
+                ++eqPerf.eqPathBuilds;
             const int steps = std::max(24, layout.eqRect.getWidth() / 2);
             const float padX = norma::core::space::s4;
             const float plotW = std::max(1.0f, eqF.getWidth() - padX * 2.0f);
