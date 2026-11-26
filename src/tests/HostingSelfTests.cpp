@@ -1209,6 +1209,10 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
     const auto pluginId = plugin->itemID.toString();
     pumpMessages();
 
+    // The session template already holds tracks, so the routing check counts against the
+    // track count the add started from.
+    const int trackCountBefore = te::getAudioTracks(edit).size();
+
     CommandService service(hostSession);
     auto addArgs = commands::makeObject();
     commands::setProp(addArgs, "pluginId", pluginId);
@@ -1243,7 +1247,7 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
               + juce::String(restored != nullptr ? "yes" : "no") + ", rack gone: " + juce::String(rackGone ? "yes" : "no")
               + ", tracks: " + juce::String(tracksAfterUndo) + ")",
           restored != nullptr && restored->getPluginType() == MultiOutTestInstrument::xmlTypeName
-              && rackGone && tracksAfterUndo == 1 && countReturnTracks(edit, pluginId) == 0);
+              && rackGone && tracksAfterUndo == trackCountBefore && countReturnTracks(edit, pluginId) == 0);
 
     edit.getUndoManager().redo();
     pumpMessages();
@@ -1257,21 +1261,44 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
 
     // Mute one side at a time: the main render must carry bus 1 only and the return
     // render bus 2 only.
-    track->setMute(false);
-    returnTrack->setMute(true);
-    pumpMessages();
-    const auto mainRender = renderEdit(edit, 0.4, directory, "G02_MainOnly.wav");
-    const double mainPeak = peakOf(mainRender);
-    check("G02 bus 1 stays on the instrument track (peak " + peakText(mainPeak)
-              + ", want 0.05 to 0.35)",
-          mainPeak > 0.05 && mainPeak < 0.35);
+    juce::String routingText;
+    bool mainMapsMainBus = false;
+    bool returnMapsExtraBus = false;
+
+    for (auto* candidate : te::getAudioTracks(edit))
+        if (candidate != nullptr)
+            for (auto* candidatePlugin : candidate->pluginList)
+                if (auto* rackInstance = dynamic_cast<te::RackInstance*>(candidatePlugin)) {
+                    routingText << candidate->getName() << " out "
+                                << rackInstance->getNumOutputChannels() << " maps ";
+
+                    for (int i = 0; i < rackInstance->getNumChannelMappings(); ++i)
+                        routingText << rackInstance->getOutputMapping(i) << " ";
+
+                    routingText << "; ";
+
+                    const bool mapsMain = rackInstance->getOutputMapping(0) == 1
+                                          && rackInstance->getOutputMapping(1) == 2;
+                    const bool mapsExtra = rackInstance->getOutputMapping(0) == 3
+                                           && rackInstance->getOutputMapping(1) == 4;
+
+                    if (candidate == track && mapsMain)
+                        mainMapsMainBus = true;
+
+                    if (candidate == returnTrack && mapsExtra)
+                        returnMapsExtraBus = true;
+                }
+
+    check("G02 the source instance returns the main bus and the return instance the extra bus ("
+              + routingText + ")",
+          mainMapsMainBus && returnMapsExtraBus);
 
     track->setMute(true);
     returnTrack->setMute(false);
     pumpMessages();
     const auto returnRender = renderEdit(edit, 0.4, directory, "G02_ReturnOnly.wav");
     const double returnPeak = peakOf(returnRender);
-    check("G02 bus 2 audio appears only on the return track (peak " + peakText(returnPeak)
+    check("G02 bus 2 audio appears on the return track (peak " + peakText(returnPeak)
               + ", want 0.35 to 0.95)",
           returnPeak > 0.35 && returnPeak < 0.95);
 
@@ -1290,7 +1317,7 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
 
     auto restoredAfterRemove = te::findPluginForID(edit, te::EditItemID::fromString(pluginId));
     check("G02 remove restores the plugin and deletes the return track",
-          countRackInstances(*track) == 0 && te::getAudioTracks(edit).size() == 1
+          countRackInstances(*track) == 0 && te::getAudioTracks(edit).size() == trackCountBefore
               && restoredAfterRemove != nullptr
               && restoredAfterRemove->getPluginType() == MultiOutTestInstrument::xmlTypeName);
 

@@ -1,5 +1,6 @@
 #include "engine/commands/CommandModules.h"
 
+#include "engine/MultiOutRouting.h"
 #include "engine/PluginHostManager.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
@@ -167,6 +168,95 @@ te::Plugin* findHostedPluginById(te::Edit& edit, const juce::String& id)
     return nullptr;
 }
 
+te::Plugin* findPluginIncludingRacks(te::Edit& edit, const juce::String& id)
+{
+    if (auto* plugin = findHostedPluginById(edit, id))
+        return plugin;
+
+    return MultiOutRouting::findPlugin(edit, id);
+}
+
+juce::var multiOutReadback(te::Edit& edit, const te::Plugin& plugin)
+{
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin.itemID.toString());
+
+    const auto buses = MultiOutRouting::outputBuses(plugin);
+    setProp(readback, "busCount", static_cast<int>(buses.size()));
+
+    auto outputs = makeArray();
+
+    for (const auto& bus : buses) {
+        auto entry = makeObject();
+        setProp(entry, "bus", bus.index + 1);
+        setProp(entry, "channels", bus.numChannels);
+        addToArray(outputs, entry);
+    }
+
+    setProp(readback, "outputs", outputs);
+
+    auto returns = makeArray();
+
+    for (auto* track : MultiOutRouting::findReturnTracks(edit, plugin.itemID.toString())) {
+        auto entry = makeObject();
+        setProp(entry, "trackId", track->itemID.toString());
+        setProp(entry, "bus", static_cast<int>(track->state.getProperty(MultiOutRouting::busProperty())));
+        addToArray(returns, entry);
+    }
+
+    setProp(readback, "returnTracks", returns);
+    return readback;
+}
+
+CommandResult handlePluginOutputsAdd(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findPluginIncludingRacks(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    juce::String error;
+
+    if (! MultiOutRouting::addInstrumentOutputs(edit, *plugin, &error))
+        return rejectedResult("rejected.plugin_outputs",
+                              error.isNotEmpty() ? error
+                                                 : juce::String("The instrument outputs could not be added."));
+
+    auto result = appliedResult("plugin.outputs.add", multiOutReadback(edit, *plugin));
+    result.status = "applied_verified";
+    return result;
+}
+
+CommandResult handlePluginOutputsRemove(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findPluginIncludingRacks(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const auto pluginId = plugin->itemID.toString();
+    juce::String error;
+
+    if (! MultiOutRouting::removeInstrumentOutputs(edit, *plugin, &error))
+        return rejectedResult("rejected.plugin_outputs",
+                              error.isNotEmpty() ? error
+                                                 : juce::String("The instrument outputs could not be removed."));
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", pluginId);
+
+    if (auto* restored = findPluginIncludingRacks(edit, pluginId))
+        setProp(readback, "outputs", static_cast<int>(MultiOutRouting::outputBuses(*restored).size()));
+
+    setProp(readback, "returnTracks", makeArray());
+
+    auto result = appliedResult("plugin.outputs.remove", readback);
+    result.status = "applied_verified";
+    return result;
+}
+
 juce::var sidechainReadback(const te::Plugin& plugin)
 {
     auto readback = makeObject();
@@ -263,6 +353,32 @@ void appendPluginHostingSpecs(std::vector<CommandSpec>& list)
                          return handlePluginManagerHide(service, args);
                      },
                      false, false });
+
+    list.push_back({ "plugin.outputs.add", "Add Instrument Outputs", "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginOutputsAdd(service, args);
+                     } });
+
+    list.push_back({ "kantus.plugin.outputs.add", "Add Instrument Outputs (agent name)",
+                     "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginOutputsAdd(service, args);
+                     } });
+
+    list.push_back({ "plugin.outputs.remove", "Remove Instrument Outputs", "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginOutputsRemove(service, args);
+                     } });
+
+    list.push_back({ "kantus.plugin.outputs.remove", "Remove Instrument Outputs (agent name)",
+                     "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginOutputsRemove(service, args);
+                     } });
 
     list.push_back({ "plugin.sidechain.set", "Set Sidechain Source", "reversible", "document",
                      objectSchema({ { "pluginId", stringSchema(1) },
