@@ -4422,24 +4422,25 @@ void ArrangeTimelineComponent::paint(juce::Graphics& g)
     paintTopToolbarAndRuler(g);
     paintTimelineCanvas(g);
 
-    if (edit != nullptr)
+    if (edit != nullptr) {
         paintCommentPins(g);
 
-    if (edit != nullptr && te::getAudioTracks(*edit).isEmpty() && !timelineBounds.isEmpty()) {
-        auto empty = timelineBounds.reduced(px(kSpace32)).withSizeKeepingCentre(
-            std::min(timelineBounds.getWidth() - px(kSpace32 * 2.0f), px(kSpace48 * 6.0f)),
-            px(kSpace48 + kSpace16));
-        g.setColour(NormaLookAndFeel::colour(t.text_primary));
-        g.setFont(laf.makeFont(norma::core::text::heading));
-        g.drawFittedText("No tracks yet",
-                         empty.removeFromTop(px(norma::core::font::lineHeight::lg)),
-                         juce::Justification::centred, 1);
-        empty.removeFromTop(px(kSpace4));
-        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
-        g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawFittedText("Add an audio or MIDI track from the Track menu.",
-                         empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
-                         juce::Justification::centredTop, 2);
+        if (te::getAudioTracks(*edit).isEmpty() && !timelineBounds.isEmpty()) {
+            auto empty = timelineBounds.reduced(px(kSpace32)).withSizeKeepingCentre(
+                std::min(timelineBounds.getWidth() - px(kSpace32 * 2.0f), px(kSpace48 * 6.0f)),
+                px(kSpace48 + kSpace16));
+            g.setColour(NormaLookAndFeel::colour(t.text_primary));
+            g.setFont(laf.makeFont(norma::core::text::heading));
+            g.drawFittedText("No tracks yet",
+                             empty.removeFromTop(px(norma::core::font::lineHeight::lg)),
+                             juce::Justification::centred, 1);
+            empty.removeFromTop(px(kSpace4));
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::body));
+            g.drawFittedText("Add an audio or MIDI track from the Track menu.",
+                             empty.removeFromTop(px(norma::core::font::lineHeight::md * 2)),
+                             juce::Justification::centredTop, 2);
+        }
     }
 }
 

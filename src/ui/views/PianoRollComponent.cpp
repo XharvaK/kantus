@@ -861,7 +861,7 @@ void PianoRollComponent::pasteAtPlayhead()
 
     std::vector<LocalClipboardNote> toPaste;
     if (projectController != nullptr && projectController->hasMidiNoteClipboard()) {
-        const auto shared = projectController->getMidiNoteClipboard();
+        const auto& shared = projectController->getMidiNoteClipboard();
         toPaste.reserve(shared.size());
         for (const auto& n : shared)
             toPaste.push_back({ n.pitch, n.startBeat, n.lengthBeats, n.velocity, n.muted });

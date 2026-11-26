@@ -303,7 +303,7 @@ public:
     // Headless MIDI clipboard helpers
     void copyMidiNotes(const std::vector<MidiNoteData>& notes);
     bool hasMidiNoteClipboard() const noexcept { return !midiNoteClipboard.empty(); }
-    std::vector<MidiNoteData> getMidiNoteClipboard() const { return midiNoteClipboard; }
+    const std::vector<MidiNoteData>& getMidiNoteClipboard() const noexcept { return midiNoteClipboard; }
 
     // Vocal Take Folders & Quick Swipe Comping (non-destructive, persisted in track ValueTree)
     void addTakeToFolder(te::AudioTrack& track,
