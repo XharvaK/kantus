@@ -471,6 +471,13 @@ function Invoke-Download {
     if ($length -lt $MinBytes) {
         throw ("download too small: {0} is {1} bytes, expected at least {2}" -f $Url, $length, $MinBytes)
     }
+    if ($Item -and $Item.ContainsKey('Sha256') -and $Item.Sha256 -ne '') {
+        $actual = (Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne ([string]$Item.Sha256).ToLowerInvariant()) {
+            Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+            throw ("sha256 mismatch for {0}: expected {1}, got {2}" -f $Url, $Item.Sha256, $actual)
+        }
+    }
     Move-Item -LiteralPath $part -Destination $Path -Force
     return 'fetched'
 }
@@ -494,6 +501,12 @@ function Invoke-RepoClone {
         git clone --depth 1 --single-branch $Url $Dest | Out-Null
     }
     if ($LASTEXITCODE -ne 0) { throw ("git clone failed with exit code {0}: {1}" -f $LASTEXITCODE, $Url) }
+    if ($Item -and $Item.ContainsKey('Commit') -and $Item.Commit -ne '') {
+        git -C $Dest fetch --depth 1 origin $Item.Commit | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ("git could not fetch pinned commit {0}: {1}" -f $Item.Commit, $Url) }
+        git -C $Dest checkout --detach $Item.Commit | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw ("git could not check out pinned commit {0}: {1}" -f $Item.Commit, $Url) }
+    }
     return 'fetched'
 }
 
@@ -517,10 +530,27 @@ function Expand-TarContent {
     param([string]$Archive, [string]$Dest)
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
     Write-Host ("  extracting {0}" -f (Split-Path -Leaf $Archive))
+
+    # List the entries first: an archive that names an absolute path or a parent segment
+    # must never be unpacked over the content root.
+    $entries = & tar.exe -tf $Archive 2>&1
+    $listCode = $LASTEXITCODE
+    if ($listCode -ne 0) {
+        $entries | Select-Object -First 10 | ForEach-Object { Write-Host ("    tar: {0}" -f $_) }
+        throw ("tar could not list the archive (exit {0}): {1}" -f $listCode, $Archive)
+    }
+    foreach ($entry in $entries) {
+        $normalised = ([string]$entry).Replace('\', '/')
+        if ($normalised.StartsWith('/') -or $normalised -match '(^|/)\.\.(/|$)') {
+            throw ("archive entry escapes the content root: {0}" -f $entry)
+        }
+    }
+
     $output = & tar.exe -xf $Archive -C $Dest 2>&1
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         $output | Select-Object -First 10 | ForEach-Object { Write-Host ("    tar: {0}" -f $_) }
+        throw ("tar extraction failed (exit {0}): {1}" -f $code, $Archive)
     }
     return $code
 }
@@ -631,6 +661,7 @@ if ($DryRun) {
             State   = $(if ($present) { 'present' } else { 'missing' })
             License = $item.License
             MB      = [Math]::Round($item.SizeBytes / 1MB, 1)
+            Pin     = $(if ($item.ContainsKey('Commit') -and $item.Commit -ne '') { $item.Commit } elseif ($item.ContainsKey('Sha256') -and $item.Sha256 -ne '') { $item.Sha256 } else { 'unpinned' })
             Url     = $item.Url
             Target  = $targetPath
         }
@@ -696,7 +727,7 @@ $licenseLines.Add('Written by scripts/fetch-content.ps1. One row per library act
 $licenseLines.Add('')
 $licenseLines.Add('| Library | License | Source | Note |')
 $licenseLines.Add('|---|---|---|---|')
-foreach ($item in $selected) {
+foreach ($item in $Items) {
     if (-not (Test-ItemPresent $item)) { continue }
     $licenseLines.Add(('| {0} | {1} | {2} | {3} |' -f $item.Name, $item.License, $item.Url, $item.Note))
 }
