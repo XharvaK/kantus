@@ -168,6 +168,36 @@ struct KeysTuning
     static constexpr double pedalPressDelayMinMs = 60.0;
     static constexpr double pedalPressDelayMaxMs = 100.0;
     static constexpr double staccatoLengthScale = 0.5;
+
+    // C2-01 R20 K1: the Viterbi cost of the plan's cost line, in this order. UNVERIFIED: these
+    // are the plan's weights, not measured; tune by ear with a Jazz Comp take and rerun the Keys tests.
+    static constexpr double costVoiceMovement = 1.0;
+    static constexpr double costTopMove = 2.0;
+    static constexpr double costCentre = 0.5;
+    static constexpr double costLowInterval = 8.0;
+    static constexpr double costAvoid = 6.0;
+    static constexpr double costSameShape = 1.5;
+    static constexpr double costCommonTone = 1.0;
+    static constexpr double costCentreBand = 3.0;   // semitones of free register drift before the centre pulls
+
+    // C2-03 R20 K5: a top leap over four semitones costs extra, the top note held is worth a
+    // little more in rhodes and pads, and a ballad top leans to the chord third.
+    // UNVERIFIED: the three weights below are starting points; tune with Ballad Piano and Rhodes takes.
+    static constexpr int topLeapFreeSemitones = 4;
+    static constexpr double costTopLeapPerSemitone = 8.0;
+    static constexpr double costBalladTopLeapPerSemitone = 50.0;   // UNVERIFIED: a ballad top stays stepwise
+    static constexpr double costTopCommonTone = 2.0;
+    static constexpr double costBalladThird = 1.5;
+
+    // C2-04 R20 K7: the melody lead follows (vTop - vMean). The 0.5 coefficient is UNVERIFIED
+    // (Goebl 2001 ties melody lead to velocity differences; the exact slope is not measured here).
+    static constexpr double melodyLeadPerVelocity = 0.5;
+    static constexpr double melodyLeadMaxMs = 12.0;
+    static constexpr double topVoiceVelocityBonus = 10.0;   // inside the plan's 6 to 12, UNVERIFIED
+
+    // C2-07 R20 K6: comping with the drums. UNVERIFIED: tune with a Rhodes and a Funk Clav take.
+    static constexpr float followOnsetWeight = 0.4f;        // kick or snare weight that counts as a hit
+    static constexpr double followKickVelocity = 6.0;       // extra velocity on a kick in funk and stabs
 };
 
 //==============================================================================
@@ -918,6 +948,410 @@ void enforceVoicingRules (std::vector<int>& notes, const VoicingPolicy& policy)
     }
 }
 
+//==============================================================================
+/** C2-01 R20 K1: one candidate voicing in the Viterbi lattice. */
+struct VoicingCandidate
+{
+    std::vector<int> notes;      // sorted MIDI pitches
+    int inversion = -1;          // rotation index, -1 for a family shape
+    std::uint64_t shape = 0;     // intervals above the lowest note, for sameShapeRepeat
+    int lil = 0;                 // low interval limit violations
+    int avoid = 0;               // avoid note violations
+    double centre = 0.0;         // mean pitch
+    bool family = false;         // one of the style's named voicing families (C2-02)
+};
+
+struct ShapeSpec
+{
+    std::vector<int> rel;        // semitones above the chord root
+    int inversion = -1;
+    bool family = false;
+};
+
+int pitchClassDistance (int a, int b) noexcept
+{
+    const int d = std::abs (pcOf (a) - pcOf (b));
+    return juce::jmin (d, 12 - d);
+}
+
+int countLowIntervalViolations (const std::vector<int>& notes) noexcept
+{
+    int count = 0;
+
+    for (std::size_t i = 1; i < notes.size(); ++i)
+        if (notes[i - 1] < lowestAllowedLowerNote (notes[i] - notes[i - 1]))
+            ++count;
+
+    return count;
+}
+
+int countAvoidNotes (const std::vector<int>& notes, const VoicingPolicy& policy) noexcept
+{
+    int count = 0;
+
+    for (int note : notes)
+        if (isAvoidPitchClass (policy, pcOf (note)))
+            ++count;
+
+    for (std::size_t i = 0; i < notes.size(); ++i)
+        for (std::size_t j = i + 1; j < notes.size(); ++j)
+            if (isForbiddenMinorNinth (notes[i], notes[j], policy))
+                ++count;
+
+    return count;
+}
+
+std::uint64_t shapeSignatureOf (const std::vector<int>& notes) noexcept
+{
+    std::uint64_t signature = 0;
+
+    for (std::size_t i = 1; i < notes.size() && i < 15; ++i)
+        signature = (signature << 4) | static_cast<std::uint64_t> (juce::jlimit (0, 15, notes[i] - notes[0]));
+
+    return signature;
+}
+
+std::vector<ShapeSpec> closedRotations (const std::vector<int>& intervals)
+{
+    std::vector<ShapeSpec> shapes;
+    const int n = static_cast<int> (intervals.size());
+
+    for (int r = 0; r < n; ++r)
+    {
+        std::vector<int> rel;
+
+        for (int i = 0; i < n; ++i)
+            rel.push_back (intervals[static_cast<std::size_t> ((i + r) % n)] + 12 * ((i + r) / n));
+
+        shapes.push_back ({ rel, r, false });
+    }
+
+    return shapes;
+}
+
+/** Places a shape so its centre lands nearest the target, then keeps it in the right hand range
+    by whole octaves. */
+std::vector<int> placeShape (const std::vector<int>& rel, int rootPc, int target)
+{
+    if (rel.empty())
+        return {};
+
+    double mean = 0.0;
+
+    for (int value : rel)
+        mean += value;
+
+    mean /= static_cast<double> (rel.size());
+
+    const int base = nearestPitchOfClass (rootPc, static_cast<int> (std::lround (target - mean)));
+    std::vector<int> notes;
+
+    for (int value : rel)
+        notes.push_back (base + value);
+
+    std::sort (notes.begin(), notes.end());
+
+    for (int guard = 0; guard < 4 && notes.front() < 48; ++guard)
+        for (auto& note : notes)
+            note += 12;
+
+    for (int guard = 0; guard < 4 && notes.back() > 96; ++guard)
+        for (auto& note : notes)
+            note -= 12;
+
+    return notes;
+}
+
+/** Trims or doubles to the requested voice count, keeping the top and the bottom note. */
+std::vector<int> fitVoices (std::vector<int> notes, int voices, const VoicingPolicy& policy)
+{
+    std::sort (notes.begin(), notes.end());
+
+    while (static_cast<int> (notes.size()) > voices && notes.size() > 2)
+    {
+        int drop = -1;
+
+        for (std::size_t i = 1; i + 1 < notes.size() && drop < 0; ++i)
+            if (pcOf (notes[i]) == pcOf (policy.rootPc + 7))
+                drop = static_cast<int> (i);
+
+        for (std::size_t i = 1; i + 1 < notes.size() && drop < 0; ++i)
+            if (pcOf (notes[i]) == pcOf (policy.rootPc + 9))
+                drop = static_cast<int> (i);
+
+        for (std::size_t i = 1; i + 1 < notes.size() && drop < 0; ++i)
+            if (pcOf (notes[i]) == pcOf (policy.rootPc + 2) || pcOf (notes[i]) == pcOf (policy.rootPc + 5))
+                drop = static_cast<int> (i);
+
+        if (drop < 0)
+            drop = static_cast<int> (notes.size() / 2);
+
+        notes.erase (notes.begin() + drop);
+    }
+
+    while (static_cast<int> (notes.size()) < voices && notes.back() + 12 <= 96)
+    {
+        notes.push_back (notes.back() + 12);
+        std::sort (notes.begin(), notes.end());
+    }
+
+    return notes;
+}
+
+bool isChordTonePc (const std::vector<int>& chordPcs, int pc) noexcept
+{
+    return std::find (chordPcs.begin(), chordPcs.end(), pc) != chordPcs.end();
+}
+
+/** C2-02 R20 K4: the voicing families of a style, as shapes above the chord root. Color tones
+    (9, 11, 13) enter only when the chord carries them or the extensions knob asks for them, so a
+    plain-triad request stays inside the chord. */
+std::vector<ShapeSpec> familyShapesFor (const ChordSpan& chord, const VoicingPolicy& policy,
+                                        const juce::String& styleId, bool bandHasBass, double extensions)
+{
+    std::vector<ShapeSpec> shapes;
+    const int third = chord.third();
+    const int fifth = chord.fifth();
+    const int seventh = chord.seventh();
+    const auto chordPcs = chord.pitchClasses();
+    const int rootPc = chord.rootPc;
+    const bool colorAllowed = extensions >= 0.7;
+
+    auto pcAllowed = [&] (int rel)
+    {
+        const int pc = pcOf (rootPc + rel);
+
+        if (isAvoidPitchClass (policy, pc))
+            return false;
+
+        if (isChordTonePc (chordPcs, pc))
+            return true;
+
+        if (! colorAllowed)
+            return false;
+
+        return pc == pcOf (rootPc + 2) || pc == pcOf (rootPc + 5) || pc == pcOf (rootPc + 9);
+    };
+
+    auto addShape = [&] (std::vector<int> rel)
+    {
+        bool allowed = true;
+
+        for (int value : rel)
+            allowed = allowed && pcAllowed (value);
+
+        if (! allowed)
+            return;
+
+        if (bandHasBass && styleId != "gospelSoul")
+            for (int value : rel)
+                if (pcOf (rootPc + value) == pcOf (rootPc))
+                    return;
+
+        // Jazz comping keeps the third and the seventh on every voicing.
+        if (styleId == "jazzComp")
+        {
+            auto hasPc = [&] (int pc)
+            {
+                for (int value : rel)
+                    if (pcOf (rootPc + value) == pc)
+                        return true;
+
+                return false;
+            };
+
+            if (third >= 0 && ! hasPc (pcOf (rootPc + third)))
+                return;
+
+            if (seventh >= 0 && ! hasPc (pcOf (rootPc + seventh)))
+                return;
+        }
+
+        shapes.push_back ({ rel, -1, true });
+    };
+
+    if (styleId == "jazzComp" || styleId == "rhodesGroove")
+    {
+        if (third >= 0 && (seventh >= 0 || extensions >= 0.35))
+        {
+            const int seventhOffset = seventh >= 0 ? seventh : 10;
+            addShape ({ third, fifth, seventhOffset, 14 });                    // rootless A: 3 5 7 9
+            addShape ({ seventhOffset, 14, third + 12, fifth + 12 });          // rootless B: 7 9 3 5
+        }
+    }
+
+    if (styleId == "jazzComp")
+    {
+        for (int start : { third, seventh })
+            if (start >= 0)
+                addShape ({ start, start + 5, start + 10, start + 15 });       // quartal
+
+        if (third == 4 && seventh == 10 && colorAllowed)
+        {
+            addShape ({ 2, 6, 9, third, seventh });                           // upper structure on the 9th
+            addShape ({ 2, 6, third, seventh });
+        }
+    }
+
+    if (styleId == "gospelSoul" && third >= 0)
+    {
+        const int tones[3] = { 0, third, fifth };
+
+        for (int rotation = 0; rotation < 3; ++rotation)
+        {
+            std::vector<int> rel;
+            int last = 0;
+
+            for (int i = 0; i < 3; ++i)
+            {
+                int offset = tones[(i + rotation) % 3];
+
+                while (offset <= last)
+                    offset += 12;
+
+                rel.push_back (offset);
+                last = offset;
+            }
+
+            rel.push_back (last + 12);                                         // triads with a doubled top
+            addShape (rel);
+        }
+    }
+
+    if (styleId == "rhodesGroove" && third >= 0 && seventh >= 0)
+    {
+        addShape ({ 0, third, seventh, 14 });                                  // shell plus 9
+        addShape ({ 0, third, seventh, 17 });                                  // shell plus 11
+        addShape ({ third, seventh, 14, 17 });                                 // rootless shell plus 9 and 11
+    }
+
+    return shapes;
+}
+
+std::vector<VoicingCandidate> buildCandidates (const ChordSpan& chord, const VoicingPolicy& policy,
+                                               const juce::String& styleId, double extensions,
+                                               bool rootless, bool bandHasBass, int voices, int target,
+                                               bool rightAddsRoot)
+{
+    struct PlacedShape
+    {
+        std::vector<int> notes;
+        ShapeSpec spec;
+    };
+
+    const auto intervals = chooseIntervals (chord, policy, styleId, extensions, rootless, voices);
+    auto shapes = closedRotations (intervals);
+    const auto families = familyShapesFor (chord, policy, styleId, bandHasBass, extensions);
+    shapes.insert (shapes.end(), families.begin(), families.end());
+
+    // gospelSoul comps from its family only: right hand triads with a doubled top.
+    const bool familyOnly = styleId == "gospelSoul" && ! families.empty();
+
+    std::vector<PlacedShape> placed;
+
+    for (const auto& shape : shapes)
+    {
+        if (familyOnly && ! shape.family)
+            continue;
+
+        auto notes = placeShape (shape.rel, chord.rootPc, target);
+
+        if (notes.size() >= 3)
+            placed.push_back ({ notes, shape });
+    }
+
+    // C2-01 R20 K1: drop 2, drop 3, and drop 2 and 4 from the close rotations.
+    const std::size_t placedCount = placed.size();
+
+    if (! familyOnly)
+        for (std::size_t p = 0; p < placedCount; ++p)
+        {
+            const auto base = placed[p];
+
+            if (base.spec.family || base.notes.size() < 4)
+                continue;
+
+            for (int which : { 2, 3 })
+            {
+                auto dropped = base.notes;
+                dropped[dropped.size() - static_cast<std::size_t> (which)] -= 12;
+                placed.push_back ({ dropped, base.spec });
+            }
+
+            {
+                auto dropped = base.notes;
+                dropped[dropped.size() - 2] -= 12;
+                dropped[dropped.size() - 4] -= 12;
+                placed.push_back ({ dropped, base.spec });
+            }
+        }
+
+    std::vector<VoicingCandidate> candidates;
+
+    for (const auto& shape : placed)
+    {
+        auto notes = fitVoices (shape.notes, voices, policy);
+        std::sort (notes.begin(), notes.end());
+
+        if (notes.size() < 2 || notes.front() < 48 || notes.back() > 96)
+            continue;
+
+        if (std::adjacent_find (notes.begin(), notes.end()) != notes.end())
+            continue;
+
+        if (notes[1] - notes[0] < 3 && notes[0] < 55)
+            continue;
+
+        bool addedRoot = false;
+
+        if (rightAddsRoot)
+        {
+            // C2-05 R20 K11: the root joins below the voicing, but never under the W1 right
+            // hand floor of 48, so a muted left hand adds no left hand register note.
+            const int root = nearestPitchOfClass (chord.rootPc, notes.front() - 12);
+
+            if (root < 45)
+                continue;
+
+            notes.insert (notes.begin(), root);
+            std::sort (notes.begin(), notes.end());
+            addedRoot = true;
+        }
+
+        if (std::adjacent_find (notes.begin(), notes.end()) != notes.end())
+            continue;
+
+        if (addedRoot && (countLowIntervalViolations (notes) > 0 || countAvoidNotes (notes, policy) > 0))
+            continue;
+
+        bool duplicate = false;
+
+        for (const auto& existing : candidates)
+            duplicate = duplicate || existing.notes == notes;
+
+        if (duplicate)
+            continue;
+
+        VoicingCandidate candidate;
+        candidate.notes = notes;
+        candidate.inversion = shape.spec.inversion;
+        candidate.shape = shapeSignatureOf (notes);
+        candidate.lil = countLowIntervalViolations (notes);
+        candidate.avoid = countAvoidNotes (notes, policy);
+        candidate.family = shape.spec.family;
+
+        double sum = 0.0;
+
+        for (int note : notes)
+            sum += note;
+
+        candidate.centre = sum / static_cast<double> (notes.size());
+        candidates.push_back (candidate);
+    }
+
+    return candidates;
+}
+
 } // namespace
 
 //==============================================================================
@@ -951,6 +1385,7 @@ struct Engine
     std::uint32_t fillSeed;
     std::uint32_t pedalSeed;
     int variantAPick;                            // 0 or 1: which stored pair plays as variant A
+    int brokenLeftIndex = 0;                     // C2-07: the broken left hand alternates across bars
     std::vector<std::vector<int>> voicings;      // one per chord span, computed in chord order
     std::map<int, std::vector<double>> anticipations;  // chord index -> hits before its change voice it
     std::vector<PlayerEvent> events;
@@ -1116,9 +1551,28 @@ int Engine::voiceCount (double ix) const
 void Engine::computeVoicings()
 {
     voicings.clear();
-    std::vector<int> previous;
 
-    for (std::size_t i = 0; i < context.chords.size(); ++i)
+    const std::size_t chordCount = context.chords.size();
+
+    if (chordCount == 0)
+        return;
+
+    const bool fixedInversionMode = request.rhMode == "fixedInversion";
+    const bool commonToneMode = ! fixedInversionMode;
+    const bool keepTopCommon = request.style == "rhodesGroove" || request.style == "synthPad"
+                            || request.style == "gospelSoul";
+    int fixedInversion = -1;
+    bool fixedInversionChosen = false;
+
+    std::vector<std::vector<VoicingCandidate>> candidateTable (chordCount);
+    std::vector<std::vector<double>> costTable (chordCount);
+    std::vector<std::vector<int>> parentTable (chordCount);
+    std::vector<VoicingPolicy> policies (chordCount);
+
+    std::vector<VoicingCandidate> previousCandidates;
+    std::vector<double> previousCosts;
+
+    for (std::size_t i = 0; i < chordCount; ++i)
     {
         const auto& chord = context.chords[i];
         const int bar = context.barOf (chord.startBeat);
@@ -1127,21 +1581,211 @@ void Engine::computeVoicings()
                            || (request.style == "rhodesGroove" && context.bandHasBass);
         const bool aeolian = context.keyIsMinor && pcOf (chord.rootPc) == context.keyRootPc;
         const auto policy = voicingPolicyFor (chord, aeolian);
-        const auto intervals = chooseIntervals (chord, policy, request.style, request.extensions, rootless,
-                                                voiceCount (ctl.ix));
         const int target = request.rightPosition + static_cast<int> (std::lround ((ctl.ix - 0.5) * 6.0));
+        const int voices = voiceCount (ctl.ix);
+        const bool rightAddsRoot = request.rightHand && ! request.leftHand && ! context.bandHasBass;
+        policies[i] = policy;
 
-        // First voicing of the region and first voicing of each section-start bar: centre distance only,
-        // so the register changes at the section boundary and voice leading resumes after it.
+        auto candidates = buildCandidates (chord, policy, request.style, request.extensions, rootless,
+                                           context.bandHasBass, voices, target, rightAddsRoot);
+
+        if (candidates.empty())
+        {
+            auto notes = chooseVoicing (chooseIntervals (chord, policy, request.style, request.extensions,
+                                                          rootless, voices),
+                                        chord.rootPc, target, voicings.empty() ? noVoicing() : voicings.back(),
+                                        voicings.empty(), policy);
+            enforceVoicingRules (notes, policy);
+
+            VoicingCandidate fallback;
+            fallback.notes = notes;
+            fallback.shape = shapeSignatureOf (notes);
+            fallback.lil = countLowIntervalViolations (notes);
+            fallback.avoid = countAvoidNotes (notes, policy);
+
+            double sum = 0.0;
+
+            for (int note : notes)
+                sum += note;
+
+            fallback.centre = notes.empty() ? 0.0 : sum / static_cast<double> (notes.size());
+            candidates.push_back (fallback);
+        }
+
+        if (fixedInversionMode && fixedInversionChosen && fixedInversion >= 0)
+        {
+            std::vector<VoicingCandidate> filtered;
+
+            for (const auto& candidate : candidates)
+                if (candidate.inversion == fixedInversion)
+                    filtered.push_back (candidate);
+
+            if (! filtered.empty())
+                candidates = std::move (filtered);
+        }
+
+        // First chord of the region and first chord of each section start: a free reset.
         const bool newSection = context.isSectionStartBar (bar)
                              && (i == 0 || context.barOf (context.chords[i - 1].startBeat) != bar);
-        const bool centreOnly = previous.empty() || newSection;
+        const bool freeReset = i == 0 || newSection;
 
-        previous = chooseVoicing (intervals, chord.rootPc, target, previous, centreOnly, policy);
-        enforceVoicingRules (previous, policy);
-        voicings.push_back (previous);
+        std::vector<double> costs (candidates.size(), 1.0e18);
+        std::vector<int> parents (candidates.size(), -1);
+
+        for (std::size_t ci = 0; ci < candidates.size(); ++ci)
+        {
+            const auto& candidate = candidates[ci];
+
+            if (candidate.notes.empty())
+                continue;
+
+            double base = KeysTuning::costCentre * juce::jmax (0.0, std::abs (candidate.centre - target)
+                                                                     - KeysTuning::costCentreBand)
+                        + KeysTuning::costLowInterval * candidate.lil
+                        + KeysTuning::costAvoid * candidate.avoid;
+
+            if (request.style == "balladPiano" && chord.third() >= 0 && ! candidate.notes.empty())
+                base += KeysTuning::costBalladThird
+                      * pitchClassDistance (candidate.notes.back(), pcOf (chord.rootPc + chord.third()));
+
+            if (freeReset)
+            {
+                costs[ci] = base;
+                continue;
+            }
+
+            for (std::size_t pi = 0; pi < previousCandidates.size(); ++pi)
+            {
+                const auto& before = previousCandidates[pi];
+
+                if (before.notes.empty())
+                    continue;
+
+                const double topMove = std::abs (candidate.notes.back() - before.notes.back());
+                const double topWeight = request.style == "balladPiano" ? 4.0 : KeysTuning::costTopMove;
+                const double leapWeight = request.style == "balladPiano"
+                                              ? KeysTuning::costBalladTopLeapPerSemitone
+                                              : KeysTuning::costTopLeapPerSemitone;
+                double cost = previousCosts[pi] + base
+                            + KeysTuning::costVoiceMovement * voiceMove (before.notes, candidate.notes)
+                            + topWeight * topMove
+                            + KeysTuning::costSameShape * (before.shape == candidate.shape ? 1.0 : 0.0);
+
+                if (topMove > static_cast<double> (KeysTuning::topLeapFreeSemitones))
+                    cost += leapWeight * (topMove - static_cast<double> (KeysTuning::topLeapFreeSemitones));
+
+                if (commonToneMode)
+                {
+                    int common = 0;
+
+                    for (int a : before.notes)
+                        for (int b : candidate.notes)
+                            if (a == b)
+                                ++common;
+
+                    cost -= KeysTuning::costCommonTone * common;
+
+                    if (keepTopCommon && before.notes.back() == candidate.notes.back())
+                        cost -= KeysTuning::costTopCommonTone;
+                }
+
+                if (cost < costs[ci])
+                {
+                    costs[ci] = cost;
+                    parents[ci] = static_cast<int> (pi);
+                }
+            }
+        }
+
+        if (fixedInversionMode && ! fixedInversionChosen && freeReset)
+        {
+            std::size_t best = 0;
+
+            for (std::size_t ci = 1; ci < costs.size(); ++ci)
+                if (costs[ci] < costs[best])
+                    best = ci;
+
+            fixedInversion = candidates[best].inversion;
+            fixedInversionChosen = true;
+        }
+
+        candidateTable[i] = std::move (candidates);
+        costTable[i] = std::move (costs);
+        parentTable[i] = std::move (parents);
+        previousCandidates = candidateTable[i];
+        previousCosts = costTable[i];
+    }
+
+    // Viterbi backtrack from the best final state.
+    std::size_t best = 0;
+
+    for (std::size_t ci = 1; ci < costTable[chordCount - 1].size(); ++ci)
+        if (costTable[chordCount - 1][ci] < costTable[chordCount - 1][best])
+            best = ci;
+
+    std::vector<std::vector<int>> chosen (chordCount);
+
+    for (std::size_t i = chordCount; i-- > 0;)
+    {
+        if (best >= candidateTable[i].size())
+            best = 0;
+
+        chosen[i] = candidateTable[i][best].notes;
+
+        if (i > 0)
+        {
+            const int parent = parentTable[i][best];
+
+            if (parent >= 0)
+            {
+                best = static_cast<std::size_t> (parent);
+            }
+            else
+            {
+                best = 0;
+
+                for (std::size_t ci = 1; ci < costTable[i - 1].size(); ++ci)
+                    if (costTable[i - 1][ci] < costTable[i - 1][best])
+                        best = ci;
+            }
+        }
+    }
+
+    voicings.reserve (chordCount);
+
+    for (std::size_t i = 0; i < chordCount; ++i)
+    {
+        auto notes = chosen[i];
+        enforceVoicingRules (notes, policies[i]);
+
+        // C2-05 R20 K11: a muted left hand with no bass keeps the root under the voicing even
+        // after the repair pass.
+        if (request.rightHand && ! request.leftHand && ! context.bandHasBass && ! notes.empty())
+        {
+            const int rootPc = pcOf (context.chords[i].rootPc);
+
+            if (pcOf (notes.front()) != rootPc)
+            {
+                const int root = nearestPitchOfClass (rootPc, notes.front() - 12);
+
+                if (root >= 45)
+                {
+                    auto withRoot = notes;
+                    withRoot.insert (withRoot.begin(), root);
+                    std::sort (withRoot.begin(), withRoot.end());
+
+                    if (countLowIntervalViolations (withRoot) == 0
+                        && countAvoidNotes (withRoot, policies[i]) == 0
+                        && std::adjacent_find (withRoot.begin(), withRoot.end()) == withRoot.end())
+                        notes = std::move (withRoot);
+                }
+            }
+        }
+
+        voicings.push_back (std::move (notes));
     }
 }
+
 
 int Engine::tierFor (double cx, int group) const
 {
@@ -1187,6 +1831,36 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
     const double regionLen = context.regionLengthBeats;
     double clusterOnset = -1.0;
 
+    // C2-04 R20 K7: velocities first, so the melody lead can follow the top voice's lead over
+    // the chord mean. The top voice also speaks louder by the plan's 6 to 12.
+    std::vector<int> velocities (static_cast<std::size_t> (n), 0);
+
+    for (int i = 0; i < n; ++i)
+    {
+        const auto& hit = hits[static_cast<std::size_t> (i)];
+        const int topBonus = ! left && n >= 2 && i == n - 1
+                                 ? static_cast<int> (std::lround (KeysTuning::topVoiceVelocityBonus))
+                                 : 0;
+        velocities[static_cast<std::size_t> (i)] = left
+            ? leftVelocity (ix, step, absBar, hit.voiceIndex)
+            : rightVelocity (ix, step, absBar, hit.adjust + topBonus, extraVel, hit.voiceIndex);
+    }
+
+    double melodyLeadMs = 0.0;
+
+    if (! left && n >= 2)
+    {
+        double mean = 0.0;
+
+        for (int velocity : velocities)
+            mean += velocity;
+
+        mean /= static_cast<double> (n);
+        melodyLeadMs = juce::jlimit (0.0, KeysTuning::melodyLeadMaxMs,
+                                     KeysTuning::melodyLeadPerVelocity
+                                         * (static_cast<double> (velocities.back()) - mean));
+    }
+
     for (int i = 0; i < n; ++i)
     {
         const auto hit = hits[static_cast<std::size_t> (i)];
@@ -1208,7 +1882,7 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
             }
 
             if (n >= 2 && i == n - 1)
-                leadMs = -(4.0 + 8.0 * humanize);
+                leadMs = -melodyLeadMs;
         }
 
         const double residual = players::normal (timingSeed, absBar,
@@ -1245,8 +1919,7 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
         if (clusterOnset < 0.0 || outBeat < clusterOnset)
             clusterOnset = outBeat;
 
-        const int velocity = left ? leftVelocity (ix, step, absBar, hit.voiceIndex)
-                                  : rightVelocity (ix, step, absBar, hit.adjust, extraVel, hit.voiceIndex);
+        const int velocity = velocities[static_cast<std::size_t> (i)];
 
         PlayerEvent event;
         event.kind = PlayerEvent::Kind::note;
@@ -1322,7 +1995,10 @@ void Engine::rightHit (char ch, double beat, double writtenLen, int step, std::u
         articulation = "push";
 
     const double length = stab ? juce::jmin (writtenLen, 0.6 * 0.25) : writtenLen * style.lengthScale;
-    const int extraVel = (stab ? 4 : 0) + (sectionBump ? 8 : 0);
+    const bool followKick = (request.style == "funkClav" || request.style == "popStabs")
+                         && context.kickAt (beat) > KeysTuning::followOnsetWeight;
+    const int extraVel = (stab ? 4 : 0) + (sectionBump ? 8 : 0)
+                       + (followKick ? static_cast<int> (std::lround (KeysTuning::followKickVelocity)) : 0);
     const bool tieSustain = request.style == "synthPad" && ch == 'C';
     const int voicedChordIndex = (pushed || approach) && nextIdx != idx ? nextIdx : idx;
 
@@ -1350,7 +2026,7 @@ bool isRightHitChar (char c) noexcept
 
 bool isLeftHitChar (char c) noexcept
 {
-    return c == 'R' || c == 'O' || c == 'F' || c == 'S' || c == '5' || c == '8';
+    return c == 'R' || c == 'O' || c == 'F' || c == 'S' || c == '5' || c == '8' || c == 'V';
 }
 
 std::string mapLeftCell (const std::string& cell, char to)
@@ -1362,6 +2038,103 @@ std::string mapLeftCell (const std::string& cell, char to)
             c = to;
 
     return out;
+}
+
+bool isCellHitChar (char c) noexcept
+{
+    return c != '-' && c != '.';
+}
+
+/** C2-06 R20 K10: a cell for this bar's own length. 4/4 keeps the stored 16 steps, 3/4 keeps
+    the first 12, and a longer bar stretches every hit group over the bar, so a 4/4 cell never
+    wraps at step 16. */
+std::string fitCellToBar (const char* cell, int stepsPerBar)
+{
+    const std::string source (cell != nullptr ? cell : "");
+    const int steps = juce::jmax (1, stepsPerBar);
+    std::string out (static_cast<std::size_t> (steps), '.');
+
+    if (source.empty())
+        return out;
+
+    if (steps == 16)
+        return source;
+
+    if (steps < 16)
+    {
+        for (int s = 0; s < steps && s < static_cast<int> (source.size()); ++s)
+            out[static_cast<std::size_t> (s)] = source[static_cast<std::size_t> (s)];
+
+        return out;
+    }
+
+    for (std::size_t i = 0; i < source.size();)
+    {
+        if (! isCellHitChar (source[i]))
+        {
+            ++i;
+            continue;
+        }
+
+        std::size_t j = i;
+
+        while (j + 1 < source.size() && source[j + 1] == '-')
+            ++j;
+
+        const int start = static_cast<int> ((static_cast<double> (i) * steps) / 16.0 + 0.5);
+        const int length = juce::jmax (1, static_cast<int> ((static_cast<double> (j - i + 1) * steps) / 16.0 + 0.5));
+
+        if (start >= 0 && start < steps)
+        {
+            out[static_cast<std::size_t> (start)] = source[i];
+
+            for (int k = 1; k < length && start + k < steps; ++k)
+                if (out[static_cast<std::size_t> (start + k)] == '.')
+                    out[static_cast<std::size_t> (start + k)] = '-';
+        }
+
+        i = j + 1;
+    }
+
+    return out;
+}
+
+/** C2-07 R20 K6: comping listens to the drums. Rhodes moves a hit off the snare backbeat to
+    the and before or after it; funk and stabs add a hit on the kick. */
+void applyFollowWeights (std::string& cell, const BandContext& context, double barStartBeat,
+                         const juce::String& styleId)
+{
+    if (cell.empty() || context.followRhythm.empty())
+        return;
+
+    const int steps = static_cast<int> (cell.size());
+    const bool avoidSnares = styleId == "rhodesGroove";
+    const bool rideKicks = styleId == "funkClav" || styleId == "popStabs";
+
+    for (int s = 0; s < steps; ++s)
+    {
+        const double beat = barStartBeat + s * 0.25;
+
+        if (avoidSnares && isCellHitChar (cell[static_cast<std::size_t> (s)])
+            && context.snareAt (beat) > KeysTuning::followOnsetWeight)
+        {
+            cell[static_cast<std::size_t> (s)] = '.';
+
+            const int before = s - 2;
+            const int after = s + 2;
+
+            if (before >= 0 && (cell[static_cast<std::size_t> (before)] == '.'
+                                || cell[static_cast<std::size_t> (before)] == '-'))
+                cell[static_cast<std::size_t> (before)] = 'C';
+            else if (after < steps && (cell[static_cast<std::size_t> (after)] == '.'
+                                       || cell[static_cast<std::size_t> (after)] == '-'))
+                cell[static_cast<std::size_t> (after)] = 'C';
+        }
+
+        if (rideKicks && cell[static_cast<std::size_t> (s)] == '.'
+            && context.kickAt (beat) > KeysTuning::followOnsetWeight)
+            cell[static_cast<std::size_t> (s)] = 'c';
+    }
 }
 
 } // namespace
@@ -1455,31 +2228,52 @@ void Engine::leftHit (char ch, double beat, double writtenLen, int step, std::ui
     {
         const int upper = anchor + 12;
 
-        switch (ch)
+        // C2-02 R20 K4: gospel soul left hand 1 7 10, or 1 5 1 when the tenth has no room
+        // under the right hand.
+        if (request.style == "gospelSoul" && (ch == 'R' || ch == 'O' || ch == 'S'))
         {
-            case 'R': pitches = { anchor }; break;
-            case 'O':
-                // An octave that would sit above the right hand moves the root down instead, so the two
-                // notes never share a pitch: C2 plus C3 rather than C3 twice.
-                if (low >= 0 && upper > low - 3)
-                    pitches = { anchor - 12, anchor };
-                else
-                    pitches = { anchor, upper };
-                break;
-            case 'F': pitches = { anchor, anchor + 7 }; break;
-            case 'S': pitches = { anchor, anchor + (seventh >= 0 ? seventh : (third == 3 ? 15 : 16)) }; break;
-            case '5': pitches = { anchor + 7 }; break;
-            case '8':
-                if (low < 0 || upper <= low - 3)
-                    pitches = { upper };
-                else
-                    pitches.clear();
-                break;
-            default: return;
+            if (seventh >= 0 && third >= 0)
+            {
+                const int tenth = anchor + third + 12;
+                pitches = { anchor, anchor + seventh };
+
+                if (low < 0 || tenth <= low - 3)
+                    pitches.push_back (tenth);
+            }
+            else
+            {
+                pitches = { anchor, anchor + 7, upper };
+            }
+        }
+        else
+        {
+            switch (ch)
+            {
+                case 'R': pitches = { anchor }; break;
+                case 'O':
+                    // An octave that would sit above the right hand moves the root down instead, so the two
+                    // notes never share a pitch: C2 plus C3 rather than C3 twice.
+                    if (low >= 0 && upper > low - 3)
+                        pitches = { anchor - 12, anchor };
+                    else
+                        pitches = { anchor, upper };
+                    break;
+                case 'F': pitches = { anchor, anchor + 7 }; break;
+                case 'S': pitches = { anchor, anchor + (seventh >= 0 ? seventh : (third == 3 ? 15 : 16)) }; break;
+                case 'V': pitches = { anchor, anchor + 7, upper }; break;
+                case '5': pitches = { anchor + 7 }; break;
+                case '8':
+                    if (low < 0 || upper <= low - 3)
+                        pitches = { upper };
+                    else
+                        pitches.clear();
+                    break;
+                default: return;
+            }
         }
     }
 
-    // Only R, O, F and S start from the root; 5 and 8 are a single upper note and get the same limits.
+    // Only R, O, F, S and V start from the root; 5 and 8 are a single upper note and get the same limits.
     finishLeft (pitches, low, ! rootlessShell && ch != '5' && ch != '8');
 
     std::vector<Hit> hits;
@@ -1635,6 +2429,75 @@ void Engine::generateBar (int bar)
     else if (request.leftVoicing == "shell")
         lhCell = mapLeftCell (lhCell, 'S');
 
+    // C2-06 R20 K10: every cell takes this bar's own length.
+    std::string rhBar = fitCellToBar (rhCell.c_str(), stepsPerBar);
+    std::string lhBar = fitCellToBar (lhCell.c_str(), stepsPerBar);
+
+    // C2-07 R20 K6: comping listens to the drums.
+    if (request.rightHand)
+        applyFollowWeights (rhBar, context, bs, request.style);
+
+    // C2-07 R20 K6: the left hand styles. The bass-aware left hand above keeps its room.
+    if (request.leftHand && request.leftVoicing == "auto" && ! context.bandHasBass
+        && request.lhStyle != "auto")
+    {
+        char followChar = 'O';
+
+        for (char c : std::string (style.tiers[0].lhA))
+            if (isLeftHitChar (c))
+            {
+                followChar = c;
+                break;
+            }
+
+        const bool styleHasLeftHand = std::any_of (lhBar.begin(), lhBar.end(),
+                                                   [] (char c) { return isLeftHitChar (c); });
+
+        if (styleHasLeftHand)
+        {
+            if (request.lhStyle == "followRightHand")
+            {
+                if (request.rightHand)
+                {
+                    std::string follow (static_cast<std::size_t> (stepsPerBar), '.');
+
+                    for (int s = 0; s < stepsPerBar; ++s)
+                        if (isRightHitChar (rhBar[static_cast<std::size_t> (s)]))
+                            follow[static_cast<std::size_t> (s)] = 'R';
+
+                    lhBar = follow;
+                }
+            }
+            else if (request.lhStyle == "sustainOnly")
+            {
+                std::string only (static_cast<std::size_t> (stepsPerBar), '.');
+
+                for (const auto& chord : context.chords)
+                {
+                    if (context.barOf (chord.startBeat) != bar)
+                        continue;
+
+                    const int step = static_cast<int> (std::lround ((chord.startBeat - bs) * 4.0));
+
+                    if (step >= 0 && step < stepsPerBar)
+                        only[static_cast<std::size_t> (step)] = followChar;
+                }
+
+                lhBar = only;
+            }
+            else if (request.lhStyle == "rootFifthOctave")
+            {
+                lhBar = mapLeftCell (lhBar, 'V');
+            }
+            else if (request.lhStyle == "broken")
+            {
+                for (auto& c : lhBar)
+                    if (isLeftHitChar (c))
+                        c = (brokenLeftIndex++ % 2) == 0 ? 'R' : '5';
+            }
+        }
+    }
+
     const bool fillBar = turnBar && request.style != "synthPad" && request.fills > 0.15
                       && players::unit (fillSeed, absBar, players::tag ("fill")) < 0.35 + 0.65 * request.fills;
     const int fillBeats = request.fills < 0.5 ? 1 : 2;
@@ -1651,14 +2514,14 @@ void Engine::generateBar (int bar)
         if (beat >= regionLen - 1.0e-9 || (fillBar && s >= fillStartStep))
             break;
 
-        const char ch = rhCell[static_cast<std::size_t> (s % 16)];
+        const char ch = rhBar[static_cast<std::size_t> (s)];
 
         if (! isRightHitChar (ch))
             continue;
 
         int sustain = 0;
 
-        while (s + 1 + sustain < stepsPerBar && rhCell[static_cast<std::size_t> ((s + 1 + sustain) % 16)] == '-')
+        while (s + 1 + sustain < stepsPerBar && rhBar[static_cast<std::size_t> (s + 1 + sustain)] == '-')
             ++sustain;
 
         double writtenLen = (1 + sustain) * 0.25;
@@ -1688,14 +2551,14 @@ void Engine::generateBar (int bar)
         if (beat >= regionLen - 1.0e-9)
             break;
 
-        const char ch = lhCell[static_cast<std::size_t> (s % 16)];
+        const char ch = lhBar[static_cast<std::size_t> (s)];
 
         if (! isLeftHitChar (ch))
             continue;
 
         int sustain = 0;
 
-        while (s + 1 + sustain < stepsPerBar && lhCell[static_cast<std::size_t> ((s + 1 + sustain) % 16)] == '-')
+        while (s + 1 + sustain < stepsPerBar && lhBar[static_cast<std::size_t> (s + 1 + sustain)] == '-')
             ++sustain;
 
         leftHit (ch, beat, (1 + sustain) * 0.25, s, absBar, ctl.ix, rootlessShell);
