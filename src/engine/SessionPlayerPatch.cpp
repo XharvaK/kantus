@@ -1025,5 +1025,25 @@ const std::array<VelocityCurveProfile, 20>& SessionPlayerPatch::pieceCurvesFor (
     return found != kitCalibrations().end() ? found->second : none;
 }
 
+SessionPlayerPatch::KitCalibrationGuard::KitCalibrationGuard (const juce::String& drumMapId)
+    : id (drumMapId)
+{
+    const auto found = kitCalibrations().find (id);
+
+    if (found != kitCalibrations().end())
+    {
+        saved = found->second;
+        existed = true;
+    }
+}
+
+SessionPlayerPatch::KitCalibrationGuard::~KitCalibrationGuard()
+{
+    if (existed)
+        kitCalibrations()[id] = saved;
+    else
+        kitCalibrations().erase (id);
+}
+
 } // namespace kantus
 

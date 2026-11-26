@@ -75,6 +75,24 @@ public:
         kit has none. Message thread only. */
     static const std::array<VelocityCurveProfile, 20>& pieceCurvesFor (const juce::String& drumMapId);
 
+    /** A narrow test hook for the calibration singleton: snapshots one kit's curves on
+        construction and puts them back on destruction, so a test never leaks a calibrated
+        map into the rest of the session. Message thread only. */
+    class KitCalibrationGuard final
+    {
+    public:
+        explicit KitCalibrationGuard (const juce::String& drumMapId);
+        ~KitCalibrationGuard();
+
+        KitCalibrationGuard (const KitCalibrationGuard&) = delete;
+        KitCalibrationGuard& operator= (const KitCalibrationGuard&) = delete;
+
+    private:
+        juce::String id;
+        std::array<VelocityCurveProfile, 20> saved;
+        bool existed = false;
+    };
+
     /** Checks a params object before anything changes: keys, style, drumMap, chordSource and engine.
         Returns an empty string when the params are fine. */
     static juce::String validateParams (const juce::String& type, const juce::var& params);

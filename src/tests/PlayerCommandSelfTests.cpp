@@ -1122,6 +1122,111 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
               measured >= 0.55 && std::abs(bandSwing - expected) < 0.05 && lockedSwing < 0.05);
     }
 
+    // 2H-A01: an SFZ kit whose group opcodes run over several lines, whose keys are note
+    // names and whose layers repeat as round robin takes. The calibration turns the group
+    // into two snare layers, so the region written through PlayerController plays a low
+    // ghost and a high backbeat instead of the raw rules velocities.
+    {
+        SessionPlayerPatch::KitCalibrationGuard guard("gm");
+
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-a01-sfz-" + juce::Uuid().toString());
+        folder.createDirectory();
+        const auto sfz = folder.getChildFile("GroupKit.sfz");
+        sfz.replaceWithText(
+            "// 2H-A01 fixture: multi-line group opcodes, note names and round robin takes\n"
+            "<global>\n"
+            " lovel=1 hivel=127\n"
+            "<group>\n"
+            " key=D2\n"
+            "<region>\n"
+            " lovel=1 hivel=20\n"
+            " sample=snare_soft_rr1.wav\n"
+            "<region>\n"
+            " lovel=1 hivel=20\n"
+            " sample=snare_soft_rr2.wav\n"
+            "<region>\n"
+            " lovel=101 hivel=127\n"
+            " sample=snare_hard.wav\n"
+            "<group> lokey=35 hikey=36\n"
+            "<region> lovel=1 hivel=127 sample=kick.wav\n"
+            "<group> key=42\n"
+            "<region> lovel=1 hivel=127 sample=hat.wav\n");
+
+        const auto layers = SessionPlayerPatch::parseSfzLayers(sfz);
+        int snareLayers = 0;
+        bool softLayer = false;
+        bool hardLayer = false;
+        bool kickRange = false;
+        bool hatKey = false;
+
+        for (const auto& layer : layers) {
+            if (layer.key == 38) {
+                ++snareLayers;
+                softLayer = softLayer || layer.hivel <= 20;
+                hardLayer = hardLayer || layer.lovel >= 101;
+            }
+
+            if (layer.key == 35 || layer.key == 36)
+                kickRange = true;
+
+            if (layer.key == 42)
+                hatKey = true;
+        }
+
+        SessionPlayerPatch::calibrateKitFromSfz("gm", sfz);
+        const auto snareCurve = SessionPlayerPatch::pieceCurvesFor("gm")[static_cast<std::size_t>(DrumPiece::snare)];
+
+        const auto trackId = createMidiTrack(service, "Players A01 Calibrated Kit");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 601 }, { "bars", 4 },
+                                                         { "style", "funk" }, { "seed", 77 },
+                                                         { "params", objectOf({ { "drumMap", "gm" },
+                                                                                { "engine", "rules" },
+                                                                                { "ghostAmount", 0.9 },
+                                                                                { "fills", 0.0 },
+                                                                                { "followTrackId", juce::String() } }) } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+
+        int ghosts = 0;
+        int accents = 0;
+        int lowestGhost = 999;
+        int highestAccent = 0;
+
+        if (clip != nullptr) {
+            auto& sequence = clip->getSequence();
+
+            for (int i = 0; i < sequence.getNumNotes(); ++i) {
+                auto* note = sequence.getNote(i);
+
+                if (note == nullptr || note->getNoteNumber() != 38)
+                    continue;
+
+                const int velocity = note->getVelocity();
+
+                if (velocity < 50) {
+                    ++ghosts;
+                    lowestGhost = juce::jmin(lowestGhost, velocity);
+                } else {
+                    ++accents;
+                    highestAccent = juce::jmax(highestAccent, velocity);
+                }
+            }
+        }
+
+        folder.deleteRecursively();
+
+        check("Players_CalibratedSfzGroupPlaysLowGhostHighBackbeat (layers "
+                  + juce::String(static_cast<int>(layers.size())) + " snare " + juce::String(snareLayers)
+                  + " curve " + juce::String(static_cast<int>(snareCurve.points.size()))
+                  + " ghosts " + juce::String(ghosts) + " low " + juce::String(lowestGhost)
+                  + " accents " + juce::String(accents) + " high " + juce::String(highestAccent) + ")",
+              layers.size() == 5 && snareLayers == 2 && softLayer && hardLayer && kickRange && hatKey
+                  && snareCurve.points.size() >= 3
+                  && ghosts > 0 && accents > 0 && lowestGhost <= 20 && highestAccent >= 101);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
