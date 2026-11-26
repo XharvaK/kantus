@@ -1,4 +1,4 @@
-#include "dsp/ChannelDynamicsProcessor.h"
+﻿#include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/SoundFontLoader.h"
@@ -752,6 +752,31 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         }
     };
 
+    // Focused runs: --self-test-suite=hosting,renderhash runs only the named test files.
+    // kbuild.ps1 -TestFilter passes this next to --self-test, so the suite stays the same.
+    juce::StringArray onlySuites;
+    for (const auto& arg : args)
+        if (arg.startsWith("--self-test-suite="))
+            onlySuites.addTokens(arg.fromFirstOccurrenceOf("=", false, false), ",", {});
+    onlySuites.trim();
+    onlySuites.removeEmptyStrings();
+
+    if (! onlySuites.isEmpty())
+        writeConsoleLine("Focused suites: " + onlySuites.joinIntoString(", "));
+
+    auto focusedPending = onlySuites;
+    bool focusedMatched = false;
+    auto shouldRun = [&](const juce::String& suiteName) {
+        if (onlySuites.isEmpty())
+            return true;
+        if (! focusedPending.contains(suiteName))
+            return false;
+
+        focusedPending.removeString(suiteName);
+        focusedMatched = true;
+        return true;
+    };
+
     kantus::AudioSession session(false);
 
     // Suites that speak MCP leave a CommandService bound to this session in the MCP
@@ -1010,189 +1035,194 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     }
 
     // 6. Session safety: autosave, atomic writes, recovery, dirty state, undo depth
-    kantus::tests::runSessionSafetySelfTests(session, tempDir.getChildFile("SessionSafety"), check);
+    if (shouldRun("session-safety")) kantus::tests::runSessionSafetySelfTests(session, tempDir.getChildFile("SessionSafety"), check);
 
     // 6b. W0 hotfix wave suite
-    kantus::tests::runW0SelfTests(session, tempDir.getChildFile("W0"), check);
+    if (shouldRun("w0")) kantus::tests::runW0SelfTests(session, tempDir.getChildFile("W0"), check);
 
     // 6c. Native SoundFont 2 loader
-    kantus::tests::runSoundFontSelfTests(session, tempDir.getChildFile("SoundFont"), check);
-    kantus::tests::runInstrumentSoundSelfTests(session, check);
+    if (shouldRun("sound-font")) kantus::tests::runSoundFontSelfTests(session, tempDir.getChildFile("SoundFont"), check);
+    if (shouldRun("instrument-sound")) kantus::tests::runInstrumentSoundSelfTests(session, check);
 
     tempDir.deleteRecursively();
 
     // 7. Tempo and time signature map (new file: src/tests/TempoSelfTests.cpp)
-    kantus::tests::runTempoSelfTests(session.getEngine(), check);
+    if (shouldRun("tempo")) kantus::tests::runTempoSelfTests(session.getEngine(), check);
 
     // 8. UX and UI checks
-    kantus::tests::runUxSelfTests(session, check);
-    kantus::tests::runUiSelfTests(check);
+    if (shouldRun("ux")) kantus::tests::runUxSelfTests(session, check);
+    if (shouldRun("ui")) kantus::tests::runUiSelfTests(check);
 
     // 9. W3b command wiring (runs last: New Project resets the session)
-    kantus::tests::runCommandWiringSelfTests(session, check);
+    if (shouldRun("command-wiring")) kantus::tests::runCommandWiringSelfTests(session, check);
 
     // 10. W4 cycle strip and take folder suite
-    kantus::tests::runCycleTakeSelfTests(session, check);
+    if (shouldRun("cycle-take")) kantus::tests::runCycleTakeSelfTests(session, check);
 
     // 11. M1 record and arrange suite
-    kantus::tests::runRecordArrangeSelfTests(session, check);
+    if (shouldRun("record-arrange")) kantus::tests::runRecordArrangeSelfTests(session, check);
 
     // 11b. Region parameters behind the Region inspector
-    kantus::tests::runRegionSelfTests(session, check);
+    if (shouldRun("region")) kantus::tests::runRegionSelfTests(session, check);
 
     // 11b-2. Phase 1 studio polish: editor layout, region mute, section arranging
-    kantus::tests::runStudioPolishSelfTests(session, check);
+    if (shouldRun("studio-polish")) kantus::tests::runStudioPolishSelfTests(session, check);
 
     // 11b-3. Phase 3 studio DSP: reverb, tape delay, modulation and MIDI FX
-    kantus::tests::runStudioDspSelfTests(session, check);
+    if (shouldRun("studio-dsp")) kantus::tests::runStudioDspSelfTests(session, check);
 
     // 11b-4. Phase 2 UI components: New Tracks sheet, Musical Typing, audio region editor
-    kantus::tests::runPhase2UiSelfTests(session, check);
+    if (shouldRun("phase2-ui")) kantus::tests::runPhase2UiSelfTests(session, check);
 
     // 11b-5. Phase 5 composer and bridge
-    kantus::tests::runComposerSelfTests(session, check);
+    if (shouldRun("composer")) kantus::tests::runComposerSelfTests(session, check);
 
     // 11c. Parity Pass 2 defect regression suite
-    kantus::tests::runPass1DefectSelfTests(session, check);
+    if (shouldRun("pass1-defect")) kantus::tests::runPass1DefectSelfTests(session, check);
 
     // 12. Control bar rework suite (Logic default layout, centred LCD, customize)
-    kantus::tests::runControlBarSelfTests(session, check);
+    if (shouldRun("control-bar")) kantus::tests::runControlBarSelfTests(session, check);
 
     // 13. M2 sound, mix, automation, freeze, loudness, bounce, and control bar follow-ups
     {
         const juce::File m2TempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
                                          .getChildFile("KantusM2SelfTest_" + juce::String(juce::Time::currentTimeMillis()));
         m2TempDir.createDirectory();
-        kantus::tests::runM2SelfTests(session, m2TempDir, check);
+        if (shouldRun("m2")) kantus::tests::runM2SelfTests(session, m2TempDir, check);
         m2TempDir.deleteRecursively();
     }
 
     // 14. Out-of-process VST3 scanner and the Library manifest
-    kantus::tests::runScannerSelfTests(check);
-    kantus::tests::runLibrarySelfTests(check);
+    if (shouldRun("scanner")) kantus::tests::runScannerSelfTests(check);
+    if (shouldRun("library")) kantus::tests::runLibrarySelfTests(check);
 
     // 15. M3 Drummer generator and drum map suite
-    kantus::tests::runDrummerSelfTests(check);
+    if (shouldRun("drummer")) kantus::tests::runDrummerSelfTests(check);
 
     // 15b. Session Players: groove library, Drummer v2a, human groove engine, Bass, Keys
-    kantus::tests::runGrooveLibrarySelfTests(check);
-    kantus::tests::runDrummerV2aSelfTests(check);
-    kantus::tests::runDrumGrooveEngineSelfTests(check);
-    kantus::tests::runBassGeneratorSelfTests(check);
-    kantus::tests::runKeysGeneratorSelfTests(check);
-    kantus::tests::runPlayerCommandSelfTests(session, check);
-    kantus::tests::runSessionPlayerEditorSelfTests(session, check);
+    if (shouldRun("groove-library")) kantus::tests::runGrooveLibrarySelfTests(check);
+    if (shouldRun("drummer-v2a")) kantus::tests::runDrummerV2aSelfTests(check);
+    if (shouldRun("drum-groove-engine")) kantus::tests::runDrumGrooveEngineSelfTests(check);
+    if (shouldRun("bass-generator")) kantus::tests::runBassGeneratorSelfTests(check);
+    if (shouldRun("keys-generator")) kantus::tests::runKeysGeneratorSelfTests(check);
+    if (shouldRun("player-command")) kantus::tests::runPlayerCommandSelfTests(session, check);
+    if (shouldRun("session-player-editor")) kantus::tests::runSessionPlayerEditorSelfTests(session, check);
 
     // 16. Kantus Essentials: pack list, detection, page and installer dry run
-    kantus::tests::runEssentialsSelfTests(check);
+    if (shouldRun("essentials")) kantus::tests::runEssentialsSelfTests(check);
 
     // 17. M4c Demucs stem sidecar client (no Python, torch or GPU needed)
-    kantus::tests::runStemSelfTests(check);
+    if (shouldRun("stem")) kantus::tests::runStemSelfTests(check);
 
     // 18. M2b Quick Sampler voices, loop points, slicing and missing sample suite
-    kantus::tests::runQuickSamplerSelfTests(check);
+    if (shouldRun("quick-sampler")) kantus::tests::runQuickSamplerSelfTests(check);
 
     // 19. M5 engine command service and JSON envelope
-    kantus::tests::runCommandServiceSelfTests(session, check);
+    if (shouldRun("command-service")) kantus::tests::runCommandServiceSelfTests(session, check);
 
     // 20. M5 MCP stdio protocol, tool schemas and read-only guard
-    kantus::tests::runMcpSelfTests(session, check);
+    if (shouldRun("mcp")) kantus::tests::runMcpSelfTests(session, check);
 
     // 21. Phase 2 loopback server, batch spine and command palette
-    kantus::tests::runPhase2SelfTests(session, check);
+    if (shouldRun("phase2")) kantus::tests::runPhase2SelfTests(session, check);
 
     // 22. Phase 3 marker, comment and punch models
-    kantus::tests::runPhase3SelfTests(session, check);
+    if (shouldRun("phase3")) kantus::tests::runPhase3SelfTests(session, check);
 
     // 23. Phase 4 automation, trim layer and mix snapshots
-    kantus::tests::runPhase4SelfTests(session, check);
+    if (shouldRun("phase4")) kantus::tests::runPhase4SelfTests(session, check);
 
     // 24. Phase 5 compose DSL, score linter, sheets, evidence and screenshot
-    kantus::tests::runPhase5SelfTests(session, check);
+    if (shouldRun("phase5")) kantus::tests::runPhase5SelfTests(session, check);
 
     // 25. Phase 6 arrange ergonomics, capture, headers and delivery
-    kantus::tests::runPhase6SelfTests(session, check);
+    if (shouldRun("phase6")) kantus::tests::runPhase6SelfTests(session, check);
 
     // 26. RT-01 real-time callback safety
-    kantus::tests::runRtSafetySelfTests(session, check);
+    if (shouldRun("rt-safety")) kantus::tests::runRtSafetySelfTests(session, check);
 
     // 27. Code audit: unsaved-changes detection
-    kantus::tests::runAuditFixSelfTests(session, check);
+    if (shouldRun("audit-fix")) kantus::tests::runAuditFixSelfTests(session, check);
 
     // 28. Code audit: loopback event thread safety
-    kantus::tests::runAuditLoopbackSelfTests(session, check);
+    if (shouldRun("audit-loopback")) kantus::tests::runAuditLoopbackSelfTests(session, check);
 
     // 29. Code audit: tempo edits keep automation on the beat
-    kantus::tests::runAuditTempoSelfTests(session, check);
+    if (shouldRun("audit-tempo")) kantus::tests::runAuditTempoSelfTests(session, check);
 
     // 29b. UX audit against Logic Pro: arrange, main window, editors, mixer, dialogs, plugins, craft check
-    kantus::tests::runUxAuditArrangeSelfTests(session, check);
-    kantus::tests::runUxAuditMainSelfTests(session, check);
-    kantus::tests::runUxAuditEditorsSelfTests(session, check);
-    kantus::tests::runUxAuditMixerSelfTests(session, check);
-    kantus::tests::runUxAuditDialogsSelfTests(session, check);
-    kantus::tests::runUxAuditPluginsSelfTests(session, check);
-    kantus::tests::runCraftCheckSelfTests(session, check);
-    kantus::tests::runUxAuditModulesSelfTests(check);
-    kantus::tests::runUxAuditShellSelfTests(session, check);
-    kantus::tests::runUxAuditAutomationLaneSelfTests(session, check);
-    kantus::tests::runUxAuditAppearanceSelfTests(session, check);
-    kantus::tests::runUxAuditSafetySelfTests(session, check);
-    kantus::tests::runUxAuditLabelsArrangeSelfTests(session, check);
-    kantus::tests::runUxAuditLabelsMainSelfTests(session, check);
-    kantus::tests::runUxAuditLabelsMixerSelfTests(session, check);
-    kantus::tests::runUxAuditParityPianoSelfTests(session, check);
-    kantus::tests::runUxAuditParityListSelfTests(session, check);
-    kantus::tests::runUxAuditParityArrangeSelfTests(session, check);
-    kantus::tests::runUxAuditParityMainSelfTests(session, check);
-    kantus::tests::runUxAuditCraftLafSelfTests(session, check);
-    kantus::tests::runUxAuditCraftArrangeSelfTests(session, check);
-    kantus::tests::runUxAuditCraftMainSelfTests(session, check);
-    kantus::tests::runUxAuditCraftStripsSelfTests(session, check);
+    if (shouldRun("ux-audit-arrange")) kantus::tests::runUxAuditArrangeSelfTests(session, check);
+    if (shouldRun("ux-audit-main")) kantus::tests::runUxAuditMainSelfTests(session, check);
+    if (shouldRun("ux-audit-editors")) kantus::tests::runUxAuditEditorsSelfTests(session, check);
+    if (shouldRun("ux-audit-mixer")) kantus::tests::runUxAuditMixerSelfTests(session, check);
+    if (shouldRun("ux-audit-dialogs")) kantus::tests::runUxAuditDialogsSelfTests(session, check);
+    if (shouldRun("ux-audit-plugins")) kantus::tests::runUxAuditPluginsSelfTests(session, check);
+    if (shouldRun("craft-check")) kantus::tests::runCraftCheckSelfTests(session, check);
+    if (shouldRun("ux-audit-modules")) kantus::tests::runUxAuditModulesSelfTests(check);
+    if (shouldRun("ux-audit-shell")) kantus::tests::runUxAuditShellSelfTests(session, check);
+    if (shouldRun("ux-audit-automation-lane")) kantus::tests::runUxAuditAutomationLaneSelfTests(session, check);
+    if (shouldRun("ux-audit-appearance")) kantus::tests::runUxAuditAppearanceSelfTests(session, check);
+    if (shouldRun("ux-audit-safety")) kantus::tests::runUxAuditSafetySelfTests(session, check);
+    if (shouldRun("ux-audit-labels-arrange")) kantus::tests::runUxAuditLabelsArrangeSelfTests(session, check);
+    if (shouldRun("ux-audit-labels-main")) kantus::tests::runUxAuditLabelsMainSelfTests(session, check);
+    if (shouldRun("ux-audit-labels-mixer")) kantus::tests::runUxAuditLabelsMixerSelfTests(session, check);
+    if (shouldRun("ux-audit-parity-piano")) kantus::tests::runUxAuditParityPianoSelfTests(session, check);
+    if (shouldRun("ux-audit-parity-list")) kantus::tests::runUxAuditParityListSelfTests(session, check);
+    if (shouldRun("ux-audit-parity-arrange")) kantus::tests::runUxAuditParityArrangeSelfTests(session, check);
+    if (shouldRun("ux-audit-parity-main")) kantus::tests::runUxAuditParityMainSelfTests(session, check);
+    if (shouldRun("ux-audit-craft-laf")) kantus::tests::runUxAuditCraftLafSelfTests(session, check);
+    if (shouldRun("ux-audit-craft-arrange")) kantus::tests::runUxAuditCraftArrangeSelfTests(session, check);
+    if (shouldRun("ux-audit-craft-main")) kantus::tests::runUxAuditCraftMainSelfTests(session, check);
+    if (shouldRun("ux-audit-craft-strips")) kantus::tests::runUxAuditCraftStripsSelfTests(session, check);
 
     // 31. Code audit: atomic batch.apply
-    kantus::tests::runAuditBatchSelfTests(session, check);
+    if (shouldRun("audit-batch")) kantus::tests::runAuditBatchSelfTests(session, check);
 
     // 32. Code audit: agent contract
-    kantus::tests::runAuditAgentSelfTests(session, check);
+    if (shouldRun("audit-agent")) kantus::tests::runAuditAgentSelfTests(session, check);
 
     // 33. Code audit: musical correctness fixes
-    kantus::tests::runAuditMusicSelfTests(session, check);
+    if (shouldRun("audit-music")) kantus::tests::runAuditMusicSelfTests(session, check);
 
     // 34. Code audit: Quick Punch pre-roll
-    kantus::tests::runAuditPunchSelfTests(session, check);
+    if (shouldRun("audit-punch")) kantus::tests::runAuditPunchSelfTests(session, check);
 
     // 35. Code audit: low findings
-    kantus::tests::runAuditLowSelfTests(session, check);
+    if (shouldRun("audit-low")) kantus::tests::runAuditLowSelfTests(session, check);
 
     // 36. Phase 6.5A: plugin presets
-    kantus::tests::runPhase65SelfTests(session, check);
+    if (shouldRun("phase65")) kantus::tests::runPhase65SelfTests(session, check);
 
     // 37. DMD spike: drum machine kit topology
-    kantus::tests::runDmdSpikeSelfTests(session, check);
+    if (shouldRun("dmd-spike")) kantus::tests::runDmdSpikeSelfTests(session, check);
 
     // 38. Code audit: Latch, Write and record pass identity
-    kantus::tests::runAuditBatchFSelfTests(session, check);
+    if (shouldRun("audit-batch-f")) kantus::tests::runAuditBatchFSelfTests(session, check);
 
     // 39. Phase 0 render-hash null tests, then the scaffolding suites
-    kantus::tests::runRenderHashSelfTests(session, check);
-    kantus::tests::runPerfDspSelfTests(session, check);
-    kantus::tests::runPerfUiSelfTests(session, check);
-    kantus::tests::runAirwindowsCatalogSelfTests(session, check);
-    kantus::tests::runContentHealthSelfTests(check);
-    kantus::tests::runContentLayoutSelfTests(session, check);
-    kantus::tests::runHostingSelfTests(session, check);
-    kantus::tests::runFreezeSelfTests(session, check);
-    kantus::tests::runBandInterplaySelfTests(check);
-    kantus::tests::runSynthPlayerSelfTests(check);
-    kantus::tests::runChordIdSelfTests(session, check);
-    kantus::tests::runWorkflowSelfTests(session, check);
-    kantus::tests::runSmartControlsSelfTests(session, check);
-    kantus::tests::runOddMeterSelfTests(check);
+    if (shouldRun("render-hash")) kantus::tests::runRenderHashSelfTests(session, check);
+    if (shouldRun("perf-dsp")) kantus::tests::runPerfDspSelfTests(session, check);
+    if (shouldRun("perf-ui")) kantus::tests::runPerfUiSelfTests(session, check);
+    if (shouldRun("airwindows-catalog")) kantus::tests::runAirwindowsCatalogSelfTests(session, check);
+    if (shouldRun("content-health")) kantus::tests::runContentHealthSelfTests(check);
+    if (shouldRun("content-layout")) kantus::tests::runContentLayoutSelfTests(session, check);
+    if (shouldRun("hosting")) kantus::tests::runHostingSelfTests(session, check);
+    if (shouldRun("freeze")) kantus::tests::runFreezeSelfTests(session, check);
+    if (shouldRun("band-interplay")) kantus::tests::runBandInterplaySelfTests(check);
+    if (shouldRun("synth-player")) kantus::tests::runSynthPlayerSelfTests(check);
+    if (shouldRun("chord-id")) kantus::tests::runChordIdSelfTests(session, check);
+    if (shouldRun("workflow")) kantus::tests::runWorkflowSelfTests(session, check);
+    if (shouldRun("smart-controls")) kantus::tests::runSmartControlsSelfTests(session, check);
+    if (shouldRun("odd-meter")) kantus::tests::runOddMeterSelfTests(check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
-    kantus::tests::runAuditRenderSelfTests(session, check);
+    if (shouldRun("audit-render")) kantus::tests::runAuditRenderSelfTests(session, check);
+
+    if (! onlySuites.isEmpty() && ! focusedMatched) {
+        writeConsoleLine("No self-test suite matched: " + onlySuites.joinIntoString(", "));
+        return 2;
+    }
 
     writeConsoleLine("---------------------------------------------------------------");
     writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, " + juce::String(failed) + " failed.");
