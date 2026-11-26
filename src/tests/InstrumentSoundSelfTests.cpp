@@ -5,11 +5,14 @@
 #include "tests/RtAllocationProbe.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
+#include <memory>
 #include <vector>
 
 namespace kantus::tests {
@@ -181,6 +184,74 @@ void checkWithContent(const std::function<void(const juce::String&, bool)>& chec
         return;
     }
     check(name, ok);
+}
+
+/** A tiny SFZ and tone for the asynchronous restore test, written under a temp root. */
+juce::File writeAsyncRestoreSfz(const juce::File& folder)
+{
+    folder.createDirectory();
+
+    const auto wav = folder.getChildFile("asyncTone.wav");
+    wav.deleteFile();
+    auto output = wav.createOutputStream();
+
+    if (output == nullptr || !output->openedOk())
+        return {};
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(output));
+    juce::WavAudioFormat wavFormat;
+    const auto options = juce::AudioFormatWriterOptions()
+                             .withSampleRate(44100.0)
+                             .withNumChannels(1)
+                             .withBitsPerSample(16);
+    auto writer = wavFormat.createWriterFor(stream, options);
+
+    if (writer == nullptr)
+        return {};
+
+    juce::AudioBuffer<float> tone(1, 11025);
+
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample(0, i, static_cast<float>(0.4 * std::sin(
+            juce::MathConstants<double>::twoPi * 440.0 * static_cast<double>(i) / 44100.0)));
+
+    if (!writer->writeFromAudioSampleBuffer(tone, 0, tone.getNumSamples()))
+        return {};
+
+    writer.reset();
+
+    const auto sfz = folder.getChildFile("asyncTone.sfz");
+    sfz.replaceWithText("<region> sample=asyncTone.wav pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127\n");
+    return sfz;
+}
+
+std::uint64_t hashRenderedBlocks(StarterInstrumentPlugin& instrument)
+{
+    juce::AudioBuffer<float> buffer(2, kBlock);
+    auto hash = 14695981039346656037ULL;
+
+    for (int block = 0; block < 4; ++block) {
+        buffer.clear();
+        te::MidiMessageArray midi;
+
+        if (block == 0)
+            midi.addMidiMessage(noteOn(60, 100), 0.0, {});
+
+        auto context = makeContext(buffer, midi);
+        instrument.applyToBuffer(context);
+
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel) {
+            const auto* bytes = reinterpret_cast<const unsigned char*>(buffer.getReadPointer(channel));
+            const auto count = sizeof(float) * static_cast<std::size_t>(buffer.getNumSamples());
+
+            for (std::size_t i = 0; i < count; ++i) {
+                hash ^= static_cast<std::uint64_t>(bytes[i]);
+                hash *= 1099511628211ULL;
+            }
+        }
+    }
+
+    return hash;
 }
 
 } // namespace
@@ -472,6 +543,69 @@ void runInstrumentSoundSelfTests(AudioSession& session,
                  && blockPeak(buffer) > 1.0e-4f;
         }
         check("BassSound_SavedPresetIndicesStillLoad", ok);
+    }
+
+    // 10. D-09: restore returns while the loader thread decodes, then renders
+    // exactly like a synchronous load of the same bank.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusD09Async_"
+                                              + juce::String(juce::Time::currentTimeMillis()));
+        const auto sfz = writeAsyncRestoreSfz(folder);
+        const bool wrote = sfz != juce::File();
+
+        StarterInstrumentPlugin::clearBankCacheForTest();
+
+        std::uint64_t syncHash = 0;
+
+        {
+            TestInstrument syncInst(edit);
+
+            if (syncInst.valid() && syncInst->loadSfzFile(sfz))
+                syncHash = hashRenderedBlocks(syncInst.get());
+        }
+
+        StarterInstrumentPlugin::clearBankCacheForTest();
+
+        TestInstrument asyncInst(edit);
+        bool loadingAfterRestore = false;
+        bool loaded = false;
+        std::uint64_t asyncHash = 0;
+
+        if (asyncInst.valid()) {
+            juce::ValueTree saved(te::IDs::PLUGIN);
+            saved.setProperty("sfzFilePath", sfz.getFullPathName(), nullptr);
+            saved.setProperty("sampleBankKind", "sfz", nullptr);
+
+            asyncInst->restorePluginStateFromValueTree(saved);
+            loadingAfterRestore = asyncInst->isSfzLoadInProgress();
+
+            auto* mm = juce::MessageManager::getInstance();
+            const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+
+            while (asyncInst->isSfzLoadInProgress()
+                   && juce::Time::getMillisecondCounter() < deadline)
+                mm->runDispatchLoopUntil(20);
+
+            loaded = asyncInst->isSfzLoaded();
+
+            if (loaded)
+                asyncHash = hashRenderedBlocks(asyncInst.get());
+        }
+
+        std::cout << "Sfz: async restore loading flag after return: "
+                  << (loadingAfterRestore ? "true" : "false")
+                  << ", loaded: " << (loaded ? "true" : "false")
+                  << ", hash equal: " << (asyncHash == syncHash && syncHash != 0 ? "true" : "false")
+                  << "\n";
+        std::cout.flush();
+
+        check("Sfz_AsyncRestoreReturnsWhileLoading",
+              wrote && syncHash != 0 && loadingAfterRestore);
+        check("Sfz_AsyncRestoreRendersLikeSyncLoad",
+              loaded && asyncHash == syncHash && syncHash != 0);
+
+        folder.deleteRecursively();
     }
 }
 
