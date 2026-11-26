@@ -2271,6 +2271,187 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         check ("Keys_LeftHandStylesSustainPastHalfABeat (" + detail + ")", ok);
     }
 
+    // 2H-A08: two voice comping, jazz #11 and quartal colour, the gospel span, the top voice
+    // gap, the slash bass under a muted left hand and the fast tempo pedal.
+    {
+        const auto blockContext = makeContext (16.0, { makeChord (0.0, 16.0, 0, { 0, 4, 7, 10 }, "C7") });
+
+        auto two = KeysGenerator::defaultsForStyle ("blockChords");
+        two.rightVoices = 2;
+        two.intensity = 0.4;
+        two.bars = 4;
+        two.seed = 7;
+        two.fills = 0.0;
+        two.humanize = 0.0;
+        const auto twoEvents = rightNotesOf (KeysGenerator::generate (two, blockContext));
+        bool twoVoices = ! twoEvents.empty();
+
+        for (const auto& group : clusterHits (twoEvents, 0.02))
+            if (group.size() != 2)
+                twoVoices = false;
+
+        check ("Keys_TwoVoiceCompingKeepsTwoVoices", twoVoices);
+
+        auto gospel = KeysGenerator::defaultsForStyle ("gospelSoul");
+        gospel.bars = 4;
+        gospel.seed = 9;
+        gospel.fills = 0.0;
+        gospel.intensity = 0.5;
+        const auto gospelNotes = rightNotesOf (KeysGenerator::generate (gospel, cMajorContext (16.0)));
+        bool spanOk = ! gospelNotes.empty();
+
+        for (auto group : clusterHits (gospelNotes, 0.02))
+        {
+            std::sort (group.begin(), group.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
+            {
+                return a.pitch < b.pitch;
+            });
+
+            if (! group.empty() && group.back().pitch - group.front().pitch > 12)
+                spanOk = false;
+        }
+
+        check ("Keys_GospelSoulDoubledTopStaysInsideAnOctave", spanOk);
+
+        auto block = KeysGenerator::defaultsForStyle ("blockChords");
+        block.bars = 4;
+        block.seed = 11;
+        block.fills = 0.0;
+        block.intensity = 0.6;
+        block.humanize = 0.0;
+        const auto blockNotes = rightNotesOf (KeysGenerator::generate (block, cMajorContext (16.0)));
+        double gapSum = 0.0;
+        int gapCount = 0;
+
+        for (auto group : clusterHits (blockNotes, 0.02))
+        {
+            if (group.size() < 2)
+                continue;
+
+            std::sort (group.begin(), group.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
+            {
+                return a.pitch < b.pitch;
+            });
+
+            double inner = 0.0;
+
+            for (std::size_t i = 0; i + 1 < group.size(); ++i)
+                inner += group[i].velocity;
+
+            gapSum += group.back().velocity - inner / static_cast<double> (group.size() - 1);
+            ++gapCount;
+        }
+
+        const double meanGap = gapCount > 0 ? gapSum / static_cast<double> (gapCount) : 0.0;
+
+        // The design gap is 12 and the per voice humanize noise moves it a little even at
+        // Humanize 0, so the band allows up to 13 (UNVERIFIED tolerance, Owner A/B decides).
+        check ("Keys_TopVoiceGapStaysInBand (" + juce::String (meanGap, 1) + " over "
+                   + juce::String (gapCount) + " clusters)",
+               gapCount >= 8 && meanGap >= 6.0 && meanGap <= 13.0);
+
+        BandContext jazzContext = makeContext (16.0, {});
+        jazzContext.pocket.humanize = 0.0;
+
+        for (int i = 0; i < 8; ++i)
+            jazzContext.chords.push_back (makeChord (i * 2.0, (i + 1) * 2.0, 0, { 0, 4, 7, 10 }, "C7"));
+
+        jazzContext.normalise();
+
+        auto jazz = KeysGenerator::defaultsForStyle ("jazzComp");
+        jazz.extensions = 1.0;
+        jazz.bars = 4;
+        jazz.seed = 13;
+        jazz.fills = 0.0;
+        const auto jazzNotes = rightNotesOf (KeysGenerator::generate (jazz, jazzContext));
+        bool sharpEleven = false;
+        bool quartal = false;
+
+        for (const auto& n : jazzNotes)
+            if (pitchClassOf (n.pitch) == 6)
+                sharpEleven = true;
+
+        for (auto group : clusterHits (jazzNotes, 0.02))
+        {
+            std::sort (group.begin(), group.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
+            {
+                return a.pitch < b.pitch;
+            });
+
+            for (std::size_t i = 0; i + 1 < group.size(); ++i)
+                if (group[i + 1].pitch - group[i].pitch == 5)
+                    quartal = true;
+        }
+
+        check ("Keys_JazzCompVoicesSharpElevenAndQuartal", sharpEleven && quartal);
+
+        auto slash = KeysGenerator::defaultsForStyle ("blockChords");
+        slash.bars = 1;
+        slash.leftHand = false;
+        slash.rightHand = true;
+        slash.fills = 0.0;
+        slash.humanize = 0.0;
+        slash.seed = 15;
+        const auto slashContext = makeContext (4.0, { makeChord (0.0, 4.0, 2, { 0, 4, 7 }, "D/F#", 6) });
+        const auto slashNotes = rightNotesOf (KeysGenerator::generate (slash, slashContext));
+        int lowestPitch = 999;
+
+        for (const auto& n : slashNotes)
+            lowestPitch = std::min (lowestPitch, n.pitch);
+
+        check ("Keys_MutedLeftHandKeepsTheSlashBass",
+               lowestPitch < 999 && pitchClassOf (lowestPitch) == 6);
+
+        auto pedal = KeysGenerator::defaultsForStyle ("blockChords");
+        pedal.sustainPedal = 1;
+        pedal.bars = 1;
+        pedal.seed = 17;
+        pedal.humanize = 0.0;
+        pedal.fills = 0.0;
+        pedal.strum = 0.0;
+        BandContext pedalContext = makeContext (4.0, {});
+        pedalContext.pocket.bpm = 200.0;
+        pedalContext.pocket.humanize = 0.0;
+
+        for (int i = 0; i < 8; ++i)
+            pedalContext.chords.push_back (makeChord (i * 0.5, (i + 1) * 0.5, i % 2 == 0 ? 0 : 7,
+                                                      { 0, 4, 7 }, i % 2 == 0 ? "C" : "G"));
+
+        pedalContext.normalise();
+
+        const auto pedalEvents = KeysGenerator::generate (pedal, pedalContext);
+        std::vector<std::pair<double, int>> points;
+
+        for (const auto& e : pedalEvents)
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 64)
+                points.push_back ({ e.startBeats, e.value });
+
+        std::sort (points.begin(), points.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+
+        bool pressOk = true;
+        int presses = 0;
+
+        for (std::size_t i = 0; i < points.size(); ++i)
+        {
+            if (points[i].second != 127)
+                continue;
+
+            ++presses;
+
+            for (std::size_t j = i + 1; j < points.size(); ++j)
+                if (points[j].second == 0)
+                {
+                    if (points[i].first >= points[j].first - players::msToBeats (5.0, 200.0))
+                        pressOk = false;
+
+                    break;
+                }
+        }
+
+        check ("Keys_FastTempoPedalPressesBeforeTheNextLift (" + juce::String (presses) + " presses)",
+               pressOk && presses > 0);
+    }
+
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
     // rebaselined in the dedicated C2-09 commit that brought the W4 voicings, top line, lead,
     // meter cells and comping. A later change either keeps it or comes with its own Rebaseline.
