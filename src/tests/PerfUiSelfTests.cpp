@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RightPaneHost.h"
@@ -765,6 +766,71 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         check("2H-B06 setEdit drops the take folder cache for the previous Edit",
               folderMade && !foldersOnA.empty() && trackB != nullptr && clearedOnSwap);
+    }
+
+    // 2H-B07: a meter tick repaints only the opaque meter child, and a compact strip keeps
+    // its fader budget by dropping the optional sidechain key row.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+
+        ChannelStripComponent plain(*edit, session.getPluginHostManager(), controller, laf, false);
+        ChannelStripComponent keyed(*edit, session.getPluginHostManager(), controller, laf, false);
+        auto* plainTrack = controller.addAudioTrack("B07 plain");
+        auto* keyedTrack = controller.addAudioTrack("B07 keyed");
+        plain.setTrack(plainTrack);
+        keyed.setTrack(keyedTrack);
+
+        if (keyedTrack != nullptr)
+            session.getPluginHostManager().insertBuiltInOnTrack(*keyedTrack, ChannelDynamicsPlugin::xmlTypeName);
+
+        plain.setSize(180, 420);
+        keyed.setSize(180, 420);
+        plain.resized();
+        keyed.resized();
+        keyed.refreshFromTrack();
+        keyed.resized();
+
+        const bool keyRowHiddenCompact = keyed.hasSidechainRowForTest()
+                                         && keyed.getSidechainBoundsForTest().isEmpty();
+        const bool sameFaderBudget = plain.getFaderBoundsForTest().getHeight()
+                                     == keyed.getFaderBoundsForTest().getHeight();
+
+        plain.setSize(180, 640);
+        keyed.setSize(180, 640);
+        plain.resized();
+        keyed.resized();
+        const bool keyRowVisibleFull = keyed.hasSidechainRowForTest()
+                                       && !keyed.getSidechainBoundsForTest().isEmpty();
+
+        paintComponentIntoImage(plain);
+
+        auto& counters = perf_ui::channelStripCounters();
+        counters.reset();
+        counters.enable();
+        plain.setMeterLevels(0.6f, 0.4f, 0.0f);
+
+        bool parentPainted = false;
+        const auto meterArea = plain.getMeterWellBoundsForTest();
+        if (! meterArea.isEmpty()) {
+            juce::Image image(juce::Image::ARGB, plain.getWidth(), plain.getHeight(), true);
+            juce::Graphics g(image);
+            g.reduceClipRegion(meterArea);
+            plain.paintEntireComponent(g, false);
+            parentPainted = counters.paintCalls > 0;
+        }
+        const int childPaints = counters.meterChildPaints;
+        counters.disable();
+
+        check("2H-B07 a meter tick repaints only the opaque meter child and keeps the fader budget"
+                  " keyRowHidden=" + juce::String(static_cast<int>(keyRowHiddenCompact))
+                  + " sameFader=" + juce::String(static_cast<int>(sameFaderBudget))
+                  + " keyRowFull=" + juce::String(static_cast<int>(keyRowVisibleFull))
+                  + " parentPainted=" + juce::String(static_cast<int>(parentPainted))
+                  + " childPaints=" + juce::String(childPaints),
+              keyRowHiddenCompact && sameFaderBudget && keyRowVisibleFull
+                  && !meterArea.isEmpty() && !parentPainted && childPaints > 0);
     }
 }
 
