@@ -721,7 +721,11 @@ void SessionPlayerEditorView::buildMainControls()
             btn.setConnectedEdges((i > 0 ? juce::Button::ConnectedOnLeft : 0)
                                   | (i + 1 < feelTimeButtons.size() ? juce::Button::ConnectedOnRight : 0));
             btn.onClick = [this, i] {
-                auto params = makeParams("halfTime", juce::var(i == 0), true);
+                // A2-06 (R20 DR11): an explicit choice sets tempoMode, so auto no longer
+                // overrides it. The flags stay in step for the older readers.
+                static constexpr const char* kModes[3] { "half", "normal", "double" };
+                auto params = makeParams("tempoMode", juce::var(kModes[i]), true);
+                params.getDynamicObject()->setProperty(juce::Identifier("halfTime"), i == 0);
                 params.getDynamicObject()->setProperty(juce::Identifier("doubleTime"), i == 2);
                 applyParams(params);
             };
@@ -1388,9 +1392,23 @@ void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
 
         const bool half = static_cast<bool>(propertyOf(recipe, "halfTime"));
         const bool dbl = static_cast<bool>(propertyOf(recipe, "doubleTime"));
-        stylePillButton(feelTimeButtons[0], laf, half && !dbl);
-        stylePillButton(feelTimeButtons[1], laf, !half && !dbl);
-        stylePillButton(feelTimeButtons[2], laf, dbl);
+        // A2-06 (R20 DR11): with tempoMode auto the middle button says what auto chose, and
+        // the highlight follows the mode the engine will actually play.
+        juce::String mode = "normal";
+        double bpm = 120.0;
+
+        if (auto* clip = resolveClip()) {
+            const double startBeat = clip->edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+            bpm = clip->edit.tempoSequence.getTempoAt(te::BeatPosition::fromBeats(juce::jmax(0.0, startBeat)))
+                      .getBpm();
+        }
+
+        mode = PlayerController::resolvedTempoMode(recipe, propertyOf(recipe, "style").toString(), bpm, half, dbl);
+        feelTimeButtons[1].setButtonText(PlayerController::tempoModeLabel(recipe, propertyOf(recipe, "style").toString(),
+                                                                          bpm, half, dbl));
+        stylePillButton(feelTimeButtons[0], laf, mode == "half");
+        stylePillButton(feelTimeButtons[1], laf, mode == "normal");
+        stylePillButton(feelTimeButtons[2], laf, mode == "double");
     } else if (playerType == "bass") {
         currentBassLo = static_cast<int>(propertyOf(recipe, "lowestNote"));
         currentBassHi = static_cast<int>(propertyOf(recipe, "highestNote"));

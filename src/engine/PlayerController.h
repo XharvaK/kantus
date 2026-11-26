@@ -169,6 +169,16 @@ public:
         tempos and flatten towards even eighths at fast ones (Friberg and Sundstrom 2002). */
     static double defaultSwingFor(const juce::String& type, const juce::String& style, double bpm);
 
+    /** A2-06 (R20 DR11): the tempo mode in effect, "half", "normal" or "double". An explicit
+        halfTime or doubleTime flag on the recipe wins; otherwise tempoMode auto compares the
+        song tempo to the style family's measured median (half above 1.6x, double under 0.62x). */
+    static juce::String resolvedTempoMode(const juce::var& recipe, const juce::String& style,
+                                          double bpm, bool halfTimeFlag, bool doubleTimeFlag);
+
+    /** "Auto (Half)" and so on, for the editor's tempo buttons. */
+    static juce::String tempoModeLabel(const juce::var& recipe, const juce::String& style,
+                                       double bpm, bool halfTimeFlag, bool doubleTimeFlag);
+
     static juce::var describeCommands();
     static juce::var toJson(const te::MidiClip& clip);
 

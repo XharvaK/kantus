@@ -8,6 +8,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
 #include "engine/GrooveLibrary.h"
+#include "engine/GrooveStats.h"
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
 #include "engine/UndoScope.h"
@@ -501,6 +502,15 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     request.bars = bars;
     request.beatsPerBar = context.pocket.beatsPerBar;
     request.bpm = context.pocket.bpm;
+
+    // A2-06 (R20 DR11): tempoMode auto resolves half or double time from the measured family
+    // median. The old halfTime and doubleTime flags of an existing region still win.
+    {
+        const auto mode = PlayerController::resolvedTempoMode(recipe, request.style, context.pocket.bpm,
+                                                              request.halfTime, request.doubleTime);
+        request.halfTime = mode == "half";
+        request.doubleTime = mode == "double";
+    }
 
     const auto engine = getKey(recipe, "engine", "rules").toString();
     std::vector<DrumNote> notes;
@@ -1940,6 +1950,70 @@ int PlayerController::upgradeAll(te::Edit& edit, bool dryRun, juce::StringArray*
             upgradedIds->add(clip->itemID.toString());
 
     return static_cast<int>(regions.size());
+}
+
+juce::String PlayerController::resolvedTempoMode(const juce::var& recipe, const juce::String& style,
+                                                double bpm, bool halfTimeFlag, bool doubleTimeFlag)
+{
+    // A2-06 (R20 DR11): the thresholds are UNVERIFIED numbers from report 20; the family median
+    // is measured from the corpus. An explicit flag on the region wins over the mode.
+    constexpr double kHalfAbove = 1.6;
+    constexpr double kDoubleBelow = 0.62;
+
+    const auto mode = getKey(recipe, "tempoMode", "auto").toString().trim().toLowerCase();
+
+    if (mode == "half")
+        return "half";
+
+    if (mode == "double")
+        return "double";
+
+    if (mode == "normal")
+        return "normal";
+
+    if (halfTimeFlag)
+        return "half";
+
+    if (doubleTimeFlag)
+        return "double";
+
+    const auto& stats = GrooveStats::shared();
+
+    for (const auto& family : DrumGrooveEngine::familiesForStyle(style)) {
+        const int index = stats.familyIndex(family);
+
+        if (index < 0)
+            continue;
+
+        const double median = stats.tempoMedian(index);
+
+        if (median <= 20.0)
+            continue;
+
+        const double ratio = bpm / median;
+
+        if (ratio > kHalfAbove)
+            return "half";
+
+        if (ratio < kDoubleBelow)
+            return "double";
+
+        return "normal";
+    }
+
+    return "normal";
+}
+
+juce::String PlayerController::tempoModeLabel(const juce::var& recipe, const juce::String& style,
+                                              double bpm, bool halfTimeFlag, bool doubleTimeFlag)
+{
+    const auto mode = resolvedTempoMode(recipe, style, bpm, halfTimeFlag, doubleTimeFlag);
+    const auto explicitMode = getKey(recipe, "tempoMode", "auto").toString().trim().toLowerCase();
+
+    if (explicitMode != "auto" && explicitMode.isNotEmpty())
+        return mode == "half" ? "Half Time" : (mode == "double" ? "Double Time" : "1x Normal");
+
+    return mode == "half" ? "Auto (Half)" : (mode == "double" ? "Auto (Double)" : "Auto (1x)");
 }
 
 juce::var PlayerController::describeCommands()
