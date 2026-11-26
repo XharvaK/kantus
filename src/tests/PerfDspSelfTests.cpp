@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <iostream>
 #include <memory>
+#include <vector>
 
 namespace kantus::tests {
 
@@ -586,6 +587,118 @@ void testDecodedBankCacheSharing(te::Edit& edit, const CheckFn& check)
     folder.deleteRecursively();
 }
 
+// 2H-B02: Layer B at the default octave 0 takes the note's frequency, not the 440 Hz
+// note-on fallback, and clearing a running SFZ load clears the loading flag.
+void testLayerBFrequencyAndClearedLoad(te::Edit& edit, const CheckFn& check)
+{
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getChildFile("KantusLayerB_" + juce::String(juce::Time::currentTimeMillis()));
+    const auto sfz = writeBankCacheTestSfz(folder);
+
+    constexpr int kLayerRate = 48000;
+    constexpr int kLayerBlock = 1024;
+    constexpr int kLayerBlocks = 12;
+
+    auto measureLayerBHz = [&](int midiNote) {
+        auto plainPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+        auto mixedPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+        auto* plain = dynamic_cast<StarterInstrumentPlugin*>(plainPtr.get());
+        auto* mixed = dynamic_cast<StarterInstrumentPlugin*>(mixedPtr.get());
+
+        if (plain == nullptr || mixed == nullptr)
+            return 0.0;
+
+        plain->setPreset(2);
+        mixed->setPreset(2);
+        setParameter(*mixedPtr, "layerBMode", 1.0f); // Sine
+        setParameter(*mixedPtr, "layerBMix", 100.0f);
+
+        const te::PluginInitialisationInfo info {
+            te::TimePosition::fromSeconds(0.0), static_cast<double>(kLayerRate), kLayerBlock
+        };
+        plainPtr->baseClassInitialise(info);
+        mixedPtr->baseClassInitialise(info);
+
+        juce::AudioBuffer<float> plainBuffer(2, kLayerBlock);
+        juce::AudioBuffer<float> mixedBuffer(2, kLayerBlock);
+        std::vector<float> layerOnly;
+        layerOnly.reserve(static_cast<std::size_t>(kLayerBlocks * kLayerBlock));
+
+        for (int block = 0; block < kLayerBlocks; ++block) {
+            plainBuffer.clear();
+            mixedBuffer.clear();
+
+            te::MidiMessageArray plainMidi;
+            te::MidiMessageArray mixedMidi;
+
+            if (block == 0) {
+                plainMidi.addMidiMessage(juce::MidiMessage::noteOn(1, midiNote,
+                                                                  static_cast<juce::uint8>(100)), 0.0, {});
+                mixedMidi.addMidiMessage(juce::MidiMessage::noteOn(1, midiNote,
+                                                                  static_cast<juce::uint8>(100)), 0.0, {});
+            }
+
+            const auto start = static_cast<double>(block * kLayerBlock) / static_cast<double>(kLayerRate);
+            const te::TimeRange range(te::TimePosition::fromSeconds(start),
+                                      te::TimePosition::fromSeconds(start
+                                                                    + static_cast<double>(kLayerBlock)
+                                                                          / static_cast<double>(kLayerRate)));
+            te::PluginRenderContext plainContext(&plainBuffer, 0, kLayerBlock, &plainMidi, 0.0, range,
+                                                 true, false, false, false);
+            te::PluginRenderContext mixedContext(&mixedBuffer, 0, kLayerBlock, &mixedMidi, 0.0, range,
+                                                 true, false, false, false);
+            plainPtr->applyToBuffer(plainContext);
+            mixedPtr->applyToBuffer(mixedContext);
+
+            for (int i = 0; i < kLayerBlock; ++i)
+                layerOnly.push_back(mixedBuffer.getSample(0, i) - plainBuffer.getSample(0, i));
+        }
+
+        plainPtr->baseClassDeinitialise();
+        mixedPtr->baseClassDeinitialise();
+        plainPtr->deleteFromParent();
+        mixedPtr->deleteFromParent();
+
+        int crossings = 0;
+        for (std::size_t i = 1; i < layerOnly.size(); ++i)
+            if (layerOnly[i - 1] <= 0.0f && layerOnly[i] > 0.0f)
+                ++crossings;
+
+        const double seconds = static_cast<double>(layerOnly.size()) / static_cast<double>(kLayerRate);
+        return seconds > 0.0 ? static_cast<double>(crossings) / seconds : 0.0;
+    };
+
+    const double hz48 = measureLayerBHz(48);
+    const double hz60 = measureLayerBHz(60);
+    const bool octaveApart = hz48 > 100.0 && hz48 < 170.0
+                             && hz60 > 220.0 && hz60 < 300.0
+                             && hz60 > hz48 * 1.8;
+
+    bool clearedFlag = false;
+    bool started = false;
+    if (sfz != juce::File()) {
+        auto loadPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(loadPtr.get());
+        started = starter != nullptr && starter->loadSfzFileAsync(sfz, {});
+        if (starter != nullptr) {
+            starter->clearSfz();
+            juce::Thread::sleep(300);
+            clearedFlag = !starter->isBankLoading();
+        }
+        loadPtr->deleteFromParent();
+    }
+
+    std::cout << "PerfDsp: layer B frequency at MIDI 48: " << hz48 << " Hz, at MIDI 60: "
+              << hz60 << " Hz, clearing a running SFZ cleared the flag: "
+              << (clearedFlag ? "yes" : "no") << "\n";
+    std::cout.flush();
+
+    check("2H-B02 Layer B at octave 0 follows the note and a cleared load stops loading",
+          octaveApart && started && clearedFlag);
+
+    folder.deleteRecursively();
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -611,6 +724,9 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
 
     // D-08: process-wide decoded bank cache.
     testDecodedBankCacheSharing(edit, check);
+
+    // 2H-B02: Layer B at the default octave and a cleared running SFZ load.
+    testLayerBFrequencyAndClearedLoad(edit, check);
 }
 
 } // namespace kantus::tests
