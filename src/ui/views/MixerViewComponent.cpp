@@ -444,6 +444,12 @@ void MixerViewComponent::refreshTracks()
     const auto allTracks = te::getAudioTracks(*edit);
     lastTrackCount = allTracks.size();
 
+    // The meter tick reads the first audio track; refreshTracks is the one place that
+    // resolves it (plan 22 item E-07).
+    cachedFirstAudioTrackId = allTracks.isEmpty() ? te::EditItemID{}
+                                                    : allTracks.getUnchecked(0)->itemID;
+    cachedAudioTrackCount = allTracks.size();
+
     if (selectedTrackIndex >= allTracks.size())
         selectedTrackIndex = std::max(0, allTracks.size() - 1);
 
@@ -536,6 +542,10 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float 
     if (perf.enabled)
         ++perf.meterTicks;
 
+    // A hidden or popped-out mixer has no pixels to update (plan 22 item E-07).
+    if (!metersVisible())
+        return;
+
     if (masterStrip != nullptr) {
         masterStrip->setMeterLevels(masterPeakL, masterPeakR, 0.0f);
         if (perf.enabled)
@@ -545,10 +555,11 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float 
     if (edit == nullptr)
         return;
 
-    const auto allTracks = te::getAudioTracks(*edit);
-    if (perf.enabled)
-        ++perf.meterTrackListLookups;
-    te::AudioTrack* firstAudioTrack = allTracks.isEmpty() ? nullptr : allTracks.getUnchecked(0);
+    // The first audio track is resolved by refreshTracks; the meter tick never walks the
+    // edit for the track list (plan 22 items E-07 and E-08).
+    te::AudioTrack* firstAudioTrack = cachedFirstAudioTrackId.isValid()
+                                          ? te::findAudioTrackForID(*edit, cachedFirstAudioTrackId)
+                                          : nullptr;
 
     for (auto& strip : trackStrips) {
         if (strip == nullptr)
