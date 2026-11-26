@@ -45,6 +45,9 @@ juce::String settingsKeyForFile(const juce::File& file)
     return file.getFullPathName().toLowerCase();
 }
 
+juce::CriticalSection builtInRegistrationLock;
+std::map<const te::Engine*, int> builtInRegistrationCounts;
+
 bool hasDescriptionsFor(const juce::KnownPluginList& list, const juce::File& file)
 {
     for (const auto& description : list.getTypes()) {
@@ -381,6 +384,11 @@ PluginHostManager::~PluginHostManager()
 
 void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
 {
+    {
+        const juce::ScopedLock sl(builtInRegistrationLock);
+        ++builtInRegistrationCounts[&eng];
+    }
+
     auto& pm = eng.getPluginManager();
     pm.createBuiltInType<ChannelEqPlugin>();
     pm.createBuiltInType<ChannelDynamicsPlugin>();
@@ -408,6 +416,13 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     // Airwindows DeBess is compiled into Tracktion Engine for our native De-Esser.
     pm.initialiseAirWindows();
    #endif
+}
+
+int PluginHostManager::getBuiltInRegistrationCountForTest(const te::Engine& eng)
+{
+    const juce::ScopedLock sl(builtInRegistrationLock);
+    const auto found = builtInRegistrationCounts.find(&eng);
+    return found != builtInRegistrationCounts.end() ? found->second : 0;
 }
 
 juce::File PluginHostManager::getCacheFile()

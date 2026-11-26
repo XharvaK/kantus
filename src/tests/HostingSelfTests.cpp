@@ -131,8 +131,7 @@ void writeSnapshotIfRequested(const juce::Image& image, const juce::String& suff
     }
 }
 
-void testPluginManagerWindow(const CheckFn& check, AudioSession& session, const juce::File& directory)
-{
+void testPluginManagerWindow(const CheckFn& check, AudioSession& session, const juce::File& directory){
     PluginHostManager host(session.getEngine(),
                            directory.getChildFile("pm-window-cache.xml"),
                            directory.getChildFile("pm-window-settings.xml"));
@@ -171,6 +170,15 @@ void testPluginManagerWindow(const CheckFn& check, AudioSession& session, const 
     writeSnapshotIfRequested(highImage, "-high");
 }
 
+// G-04: built-in plugin types are registered once per engine.
+void testBuiltInRegistrationCount(const CheckFn& check, AudioSession& session)
+{
+    const int count = session.getBuiltInRegistrationCountAtStartupForTest();
+    check("G04 registerBuiltInPluginTypes runs once per engine (measured " + juce::String(count)
+              + ", want 1)",
+          count == 1);
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -181,6 +189,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     const auto directory = makeHostingTestDirectory("Hosting");
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
+    testBuiltInRegistrationCount(check, session);
     directory.deleteRecursively();
 }
 

@@ -44,6 +44,9 @@ public:
     /** Registers ChannelEqPlugin, ChannelDynamicsPlugin, and UtilityTunerPlugin with Tracktion Engine. */
     static void registerBuiltInPluginTypes(te::Engine& eng);
 
+    /** Test hook: how many times registerBuiltInPluginTypes ran for one engine. */
+    static int getBuiltInRegistrationCountForTest(const te::Engine& eng);
+
     /** Returns the persistent VST3 XML cache location (userAppData/Kantus/vst3-cache.xml). */
     static juce::File getCacheFile();
 

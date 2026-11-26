@@ -283,6 +283,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
 
     pluginHost = std::make_unique<PluginHostManager>(*engine);
+    builtInRegistrationCountAtStartup = PluginHostManager::getBuiltInRegistrationCountForTest(*engine);
 
     // Headless sessions (the offline MCP child and the self-test) get their own Tracktion temp
     // folder, so their exit cannot delete the files of a running GUI in this process's parent.

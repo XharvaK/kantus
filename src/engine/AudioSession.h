@@ -176,6 +176,12 @@ public:
     /** Last reason Record did not start, empty when the last attempt was valid. */
     juce::String getLastRecordStartError() const { return lastRecordStartError; }
 
+    /** Test hook: registerBuiltInPluginTypes calls for this engine during construction. */
+    int getBuiltInRegistrationCountAtStartupForTest() const noexcept
+    {
+        return builtInRegistrationCountAtStartup;
+    }
+
     /** Drives the count-in and punch gates once; tests call this with a seeded playhead. */
     void tickRecordingGatesForTest();
 
@@ -408,6 +414,7 @@ private:
 
     juce::File headlessTempDirectory;
     bool hardwareDevicesOpened = false;
+    int builtInRegistrationCountAtStartup = 0;
     std::atomic<bool> renderClaim { false };
     bool midiCallbackRegistered = false;
     bool deviceManagerListenerRegistered = false;
