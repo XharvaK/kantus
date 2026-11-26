@@ -821,6 +821,50 @@ void runSessionSafetySelfTests(AudioSession& session,
                   + " openMarked=" + juce::String(static_cast<int>(openMarked)),
               retained == 100 && dirtyAfterEdit && undone && cleanAfterUndo && openMarked);
     }
+
+    // 2H-B05: deleting an autosave waits for a queued write, and the writer shuts down
+    // without waiting out an idle poll.
+    {
+        const auto projectFile = testRoot.getChildFile("B05Plain.tracktionedit");
+        const bool saved = controller.writeEditFile(projectFile, true);
+        safety.setProjectFile(projectFile);
+        safety.markClean();
+
+        auto* probe = controller.addAudioTrack("B05 Probe");
+        const bool queued = safety.requestAutosave(juce::Time::currentTimeMillis() + 61000);
+        safety.deleteAutosave();
+        juce::Thread::sleep(300);
+        const auto stateFile = SessionSafety::getAutosaveStateFile(safety.getAutosaveFile());
+        const bool stayedDeleted = ! stateFile.existsAsFile();
+
+        double shutdownMs = 1000.0;
+        {
+            auto writer = std::make_unique<AutosaveWriter>();
+            const auto target = testRoot.getChildFile("B05Writer.txt");
+            target.deleteFile();
+            auto snapshot = std::make_unique<juce::XmlElement>("KANTUS_SETTINGS");
+            snapshot->setAttribute("value", 1);
+            if (writer->requestSave(target, std::move(snapshot))) {
+                const double start = juce::Time::getMillisecondCounterHiRes();
+                writer.reset();
+                shutdownMs = juce::Time::getMillisecondCounterHiRes() - start;
+            } else {
+                writer.reset();
+            }
+            target.deleteFile();
+        }
+
+        if (probe != nullptr && te::getAllTracks(edit).contains(probe))
+            controller.deleteTrack(*probe);
+
+        safety.markClean();
+
+        check("2H-B05 a deleted autosave stays deleted and the writer shuts down in under 100 ms"
+                  " queued=" + juce::String(static_cast<int>(queued))
+                  + " stayedDeleted=" + juce::String(static_cast<int>(stayedDeleted))
+                  + " shutdownMs=" + juce::String(shutdownMs, 1),
+              saved && queued && stayedDeleted && shutdownMs < 100.0);
+    }
 }
 
 } // namespace kantus::tests
