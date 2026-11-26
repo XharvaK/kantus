@@ -275,6 +275,12 @@ public:
         "file:<path>" and a raw path. Returns an empty File when nothing matches. */
     juce::File resolveManagedPluginFile(const juce::String& id) const;
 
+    /** Test hooks for the rescan lifecycle and the capability cache. */
+    bool isRescanning() const noexcept { return asyncRescanRunning.load(std::memory_order_acquire); }
+    int getCompletedRescanCountForTest() const noexcept { return completedRescans.load(std::memory_order_relaxed); }
+    juce::String getLastRescanResultForTest() const;
+    int getCapabilityCacheReadCountForTest() const noexcept { return capabilityCacheReads.load(std::memory_order_relaxed); }
+
 private:
     class ScannerThread;
 
@@ -331,6 +337,12 @@ private:
     std::atomic<int> bypassStateWriteCount { 0 };
     std::atomic<bool> lastBypassStateWriteOnMessageThread { true };
     std::vector<BypassedPluginEntry> llmBypassedPlugins;
+
+    std::atomic<bool> asyncRescanRunning { false };
+    std::atomic<int> completedRescans { 0 };
+    mutable std::atomic<int> capabilityCacheReads { 0 };
+    mutable juce::CriticalSection rescanResultLock;
+    juce::String lastRescanResult;
 };
 
 } // namespace kantus

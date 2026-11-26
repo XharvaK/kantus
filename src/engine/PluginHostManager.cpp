@@ -553,6 +553,7 @@ std::vector<PluginHostManager::ManagedPlugin> PluginHostManager::getManagedPlugi
     std::map<juce::String, int> latencyByPath;
     {
         const auto cache = CapabilityExporter::loadCache(activeCapabilityCacheFile());
+    capabilityCacheReads.fetch_add(1, std::memory_order_relaxed);
 
         for (const auto& cached : cache) {
             int firstLatency = kLatencyNotMeasured;
@@ -992,6 +993,12 @@ juce::File PluginHostManager::resolveManagedPluginFile(const juce::String& id) c
     }
 
     return {};
+}
+
+juce::String PluginHostManager::getLastRescanResultForTest() const
+{
+    const juce::ScopedLock sl(rescanResultLock);
+    return lastRescanResult;
 }
 
 //==============================================================================

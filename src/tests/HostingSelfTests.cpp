@@ -1841,6 +1841,63 @@ void testTracktionFxPanels(const CheckFn& check, AudioSession& session, const ju
     check("C07 undo of an impulse load removes the stored impulse", undone);
 }
 
+// 2H-C04 async rescan and the in-memory capability cache.
+void testAsyncManagedPluginRescan(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto& host = session.getPluginHostManager();
+    const auto file = directory.getChildFile("C04 Async.vst3");
+    file.replaceWithText("not a plugin");
+
+    struct Cleanup {
+        PluginHostManager& target;
+        juce::File file;
+
+        ~Cleanup()
+        {
+            target.setManagedPluginHidden(file.getFullPathName(), false);
+            target.setManagedPluginEnabled(file.getFullPathName(), nullptr);
+        }
+    } cleanup { host, file };
+
+    host.blacklistPluginFile(file);
+
+    (void) host.getManagedPlugins(true);
+    const int readsAfterFirst = host.getCapabilityCacheReadCountForTest();
+    (void) host.getManagedPlugins(true);
+    const int readsAfterSecond = host.getCapabilityCacheReadCountForTest();
+    check("C04 the capability cache is read once per process (reads "
+              + juce::String(readsAfterFirst) + " then " + juce::String(readsAfterSecond) + ")",
+          readsAfterFirst >= 1 && readsAfterSecond == readsAfterFirst);
+
+    const int completedBefore = host.getCompletedRescanCountForTest();
+
+    CommandService service(session);
+    auto args = commands::makeObject();
+    commands::setProp(args, "id", "file:" + file.getFullPathName());
+    const auto startMs = juce::Time::getMillisecondCounterHiRes();
+    const auto result = service.execute("plugin.rescan", args);
+    const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - startMs;
+    const bool applied = result.status == "applied" || result.status == "applied_verified";
+    const bool startedAsync = static_cast<bool>(result.readback.getProperty("async", false));
+    const bool completedImmediately = host.getCompletedRescanCountForTest() != completedBefore;
+    check("C04 plugin.rescan returns before the worker finishes (status '" + result.status
+              + "', async " + juce::String(startedAsync ? "yes" : "no")
+              + ", completed immediately " + juce::String(completedImmediately ? "yes" : "no")
+              + ", " + juce::String(elapsedMs, 1) + " ms)",
+          applied && startedAsync && ! completedImmediately && elapsedMs < 100.0);
+
+    for (int i = 0; i < 400 && host.getCompletedRescanCountForTest() == completedBefore; ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(25);
+
+    const bool completedLater = host.getCompletedRescanCountForTest() == completedBefore + 1;
+    check("C04 the async rescan result is applied on the message thread (completed later "
+              + juce::String(completedLater ? "yes" : "no") + ", blacklisted "
+              + juce::String(host.isFileBlacklisted(file) ? "yes" : "no") + ", result '"
+              + host.getLastRescanResultForTest() + "')",
+          completedLater && host.isFileBlacklisted(file)
+              && host.getLastRescanResultForTest().isNotEmpty());
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -1853,6 +1910,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testSidechainHardening(check, session, directory);
     testStemExportKeepsSidechain(check, session, directory);
     testManagedPluginCommandsById(check, session, directory);
+    testAsyncManagedPluginRescan(check, session, directory);
     testKantusSynthPatchSelection(check, session, directory);
     testTracktionFxPanels(check, session, directory);
     testPluginManagerList(check, session, directory);
