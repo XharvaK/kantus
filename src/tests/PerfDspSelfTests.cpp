@@ -1,8 +1,10 @@
 #include "tests/PerfDspSelfTests.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StudioDrivePlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/Profiling.h"
 #include "tests/RtAllocationProbe.h"
@@ -309,7 +311,7 @@ void testLimiterSlidingWindowAndMeter(te::Edit& edit, const CheckFn& check)
     auto* limiter = dynamic_cast<MasterLimiterPlugin*>(plugin.get());
 
     if (limiter == nullptr) {
-        check("PerfDsp_Limiter_MinScanRemoved", false);
+        check("PerfDsp_Limiter_MinScanBounded", false);
         check("PerfDsp_Limiter_MeterLog10OncePerBlock", false);
         return;
     }
@@ -332,11 +334,14 @@ void testLimiterSlidingWindowAndMeter(te::Edit& edit, const CheckFn& check)
     plugin->baseClassDeinitialise();
 
     std::cout << "PerfDsp: limiter min scan steps in one " << kBlockSize
-              << " sample block: " << scanSteps << " (limit 0), meter log10 calls: "
-              << logCalls << " (limit 1)\n";
+              << " sample block: " << scanSteps << " (limit " << 4 * kBlockSize
+              << "), meter log10 calls: " << logCalls << " (limit 1)\n";
     std::cout.flush();
 
-    check("PerfDsp_Limiter_MinScanRemoved", scanSteps == 0u);
+    // The monotonic window examines each queued value once, so the total work per block is
+    // bounded even though the window is instrumented (plan 22 item 2H-B10).
+    check("PerfDsp_Limiter_MinScanBounded",
+          scanSteps > 0u && scanSteps <= 4u * static_cast<std::uint64_t>(kBlockSize));
     check("PerfDsp_Limiter_MeterLog10OncePerBlock", logCalls <= 1u);
 }
 
@@ -699,6 +704,114 @@ void testLayerBFrequencyAndClearedLoad(te::Edit& edit, const CheckFn& check)
     folder.deleteRecursively();
 }
 
+// 2H-B10: the limiter meter reports deep reductions, the EQ analyzer stays off until a view
+// asks for it, and StudioDrive hoists the bitcrush pow out of the sample loop.
+void testB10MeterAnalyzerAndPow(te::Edit& edit, const CheckFn& check)
+{
+    // (1) Master limiter meter: a huge transient needs more than the old 60 dB clamp.
+    float meterGr = 0.0f;
+    {
+        auto limiterPtr = createPlugin(edit, MasterLimiterPlugin::xmlTypeName);
+        auto* limiter = dynamic_cast<MasterLimiterPlugin*>(limiterPtr.get());
+        if (limiter != nullptr) {
+            limiter->setCeilingDb(-1.0f);
+            limiter->setLookaheadMs(1.0f);
+            limiter->setReleaseMs(10.0f);
+            limiterPtr->baseClassInitialise(kInitInfo);
+
+            juce::AudioBuffer<float> buffer(2, kBlockSize);
+            for (int block = 0; block < 6; ++block) {
+                for (int i = 0; i < kBlockSize; ++i) {
+                    const float value = (block == 0 && i == 0) ? 20000.0f : 0.00001f;
+                    buffer.setSample(0, i, value);
+                    buffer.setSample(1, i, value);
+                }
+                renderBlock(*limiterPtr, buffer, nullptr, block * kBlockSize);
+            }
+
+            meterGr = limiter->getGainReductionDb();
+            limiterPtr->baseClassDeinitialise();
+            limiterPtr->deleteFromParent();
+        }
+    }
+
+    std::cout << "PerfDsp: limiter meter for a 20000 peak: " << meterGr << " dB (target over 80)\n";
+    std::cout.flush();
+    check("2H-B10 the master limiter meter reports more than 80 dB of gain reduction", meterGr > 80.0f);
+
+    // (2) The EQ analyzer ring is off until a view enables it.
+    bool analyzerDefaultOff = false;
+    {
+        auto eqPtr = createPlugin(edit, ChannelEqPlugin::xmlTypeName);
+        if (auto* eq = dynamic_cast<ChannelEqPlugin*>(eqPtr.get()))
+            analyzerDefaultOff = ! eq->isAnalyzerActive();
+        if (eqPtr != nullptr)
+            eqPtr->deleteFromParent();
+    }
+    check("2H-B10 the EQ analyzer ring is off until a view enables it", analyzerDefaultOff);
+
+    // (3) StudioDrive bitcrush takes one pow per block, not one per sample.
+    std::uint64_t crushPows = 0;
+    {
+        auto drivePtr = createPlugin(edit, StudioDrivePlugin::xmlTypeName);
+        if (drivePtr != nullptr) {
+            setParameter(*drivePtr, "mode", 3.0f); // Bitcrush
+            setParameter(*drivePtr, "drive", 100.0f);
+            drivePtr->baseClassInitialise(kInitInfo);
+
+            juce::AudioBuffer<float> buffer(2, kBlockSize);
+            fillSine(buffer, 220.0f, 0.5f);
+            dspOpCounters().reset();
+            renderBlock(*drivePtr, buffer, nullptr, 0);
+            crushPows = dspOpCounters().powCalls.load(std::memory_order_relaxed);
+
+            drivePtr->baseClassDeinitialise();
+            drivePtr->deleteFromParent();
+        }
+    }
+
+    std::cout << "PerfDsp: StudioDrive bitcrush pow calls in one block: " << crushPows
+              << " (limit 2)\n";
+    std::cout.flush();
+    check("2H-B10 StudioDrive hoists the bitcrush pow out of the sample loop",
+          crushPows > 0u && crushPows <= 2u);
+
+    // (4) The synth dynamic cutoff skips its pow when the modulation octaves are zero.
+    std::uint64_t dynPows = 0;
+    {
+        auto synthPtr = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+        auto* starter = dynamic_cast<StarterInstrumentPlugin*>(synthPtr.get());
+        if (starter != nullptr) {
+            starter->setPreset(2);
+            setParameter(*synthPtr, "cutoffHz", 800.0f);
+            setParameter(*synthPtr, "lfoTarget", 0.0f);
+            setParameter(*synthPtr, "lfoDepth", 0.0f);
+            setParameter(*synthPtr, "filterEnv", 0.0f);
+            synthPtr->baseClassInitialise(kInitInfo);
+
+            juce::AudioBuffer<float> buffer(2, kBlockSize);
+            te::MidiMessageArray note;
+            note.addMidiMessage(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)), 0.0, {});
+            renderBlock(*synthPtr, buffer, &note, 0);
+
+            dspOpCounters().reset();
+            buffer.clear();
+            te::MidiMessageArray none;
+            renderBlock(*synthPtr, buffer, &none, kBlockSize);
+            dynPows = dspOpCounters().powCalls.load(std::memory_order_relaxed);
+
+            synthPtr->baseClassDeinitialise();
+            synthPtr->deleteFromParent();
+        }
+    }
+
+    std::cout << "PerfDsp: synth pow calls with a static cutoff: " << dynPows
+              << " (limit 2)\n";
+    std::cout.flush();
+    check("2H-B10 the synth dynamic cutoff skips its pow at zero modulation",
+          dynPows > 0u && dynPows <= 2u);
+}
+
 } // namespace
 
 void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
@@ -717,6 +830,9 @@ void runPerfDspSelfTests(AudioSession& session, const CheckFn& check)
     // D-04: master limiter sliding minimum, meter update and audio-thread allocation.
     testLimiterSlidingWindowAndMeter(edit, check);
     testLimiterProcessAllocatesNothing(edit, check);
+
+    // 2H-B10: deep limiter meter, analyzer default, pow hoists.
+    testB10MeterAnalyzerAndPow(edit, check);
 
     // D-05: P08 tolerance against the legacy per-sample dB path.
     testDynamicsToleranceAgainstLegacyPath(edit, check);

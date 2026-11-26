@@ -98,6 +98,8 @@ void setParameter(te::Plugin& plugin, const char* parameterID, float value)
 
 enum class RenderKind {
     instrument,
+    instrumentLayerB,
+    instrumentShaped,
     effect,
     kitPad
 };
@@ -120,6 +122,22 @@ std::uint64_t renderPlugin(te::Edit& edit, const char* xmlTypeName, RenderKind k
             starter->setPreset(preset);
         if (sfzFile != juce::File() && !starter->loadSfzFile(sfzFile))
             return 0;
+
+        if (kind == RenderKind::instrumentLayerB) {
+            starter->setPreset(2);
+            setParameter(*plugin, "layerBMode", 1.0f); // Sine
+            setParameter(*plugin, "layerBMix", 80.0f);
+            setParameter(*plugin, "layerBOctave", 0.0f);
+        } else if (kind == RenderKind::instrumentShaped) {
+            starter->setPreset(2);
+            setParameter(*plugin, "cutoffHz", 900.0f);
+            setParameter(*plugin, "resonance", 35.0f);
+            setParameter(*plugin, "drive", 20.0f);
+            setParameter(*plugin, "filterType", 0.0f);
+            setParameter(*plugin, "filterEnv", 60.0f);
+            setParameter(*plugin, "lfoTarget", 0.0f);
+            setParameter(*plugin, "lfoDepth", 30.0f);
+        }
     }
 
     if (kind == RenderKind::effect) {
@@ -130,6 +148,8 @@ std::uint64_t renderPlugin(te::Edit& edit, const char* xmlTypeName, RenderKind k
         } else if (juce::String(xmlTypeName) == juce::String(StudioDrivePlugin::xmlTypeName)) {
             setParameter(*plugin, "drive", 28.0f);
             setParameter(*plugin, "toneHz", 10000.0f);
+            // The matrix variant selects the transfer mode: tape, console or bitcrush.
+            setParameter(*plugin, "mode", static_cast<float>(preset));
         } else if (juce::String(xmlTypeName) == juce::String(ChannelDynamicsPlugin::xmlTypeName)) {
             if (auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get())) {
                 if (preset == 0) {
@@ -150,8 +170,8 @@ std::uint64_t renderPlugin(te::Edit& edit, const char* xmlTypeName, RenderKind k
             }
         } else if (juce::String(xmlTypeName) == juce::String(MasterLimiterPlugin::xmlTypeName)) {
             if (auto* limiter = dynamic_cast<MasterLimiterPlugin*>(plugin.get())) {
-                limiter->setCeilingDb(-6.0f);
-                limiter->setLookaheadMs(2.0f);
+                limiter->setCeilingDb(preset == 1 ? -3.0f : -6.0f);
+                limiter->setLookaheadMs(preset == 1 ? 5.0f : 2.0f);
                 limiter->setReleaseMs(80.0f);
             }
         } else if (juce::String(xmlTypeName) == juce::String(ChannelEqPlugin::xmlTypeName)) {
@@ -179,14 +199,25 @@ std::uint64_t renderPlugin(te::Edit& edit, const char* xmlTypeName, RenderKind k
     for (int block = 0; block < kBlocksPerRender; ++block) {
         buffer.clear();
 
-        if (kind == RenderKind::effect)
+        if (kind == RenderKind::effect) {
             fillInput(buffer, absoluteSample);
-        else if (kind == RenderKind::kitPad)
+
+            // The hot limiter variant drives the input well over its ceiling so the lookahead
+            // and release are actually engaged at every rate and block size.
+            if (juce::String(xmlTypeName) == juce::String(MasterLimiterPlugin::xmlTypeName)
+                && preset == 1)
+                buffer.applyGain(6.0f);
+        } else if (kind == RenderKind::kitPad) {
             buffer.clear();
+        }
 
         te::MidiMessageArray midi;
 
-        if (kind == RenderKind::instrument) {
+        const bool instrumentKind = kind == RenderKind::instrument
+                                    || kind == RenderKind::instrumentLayerB
+                                    || kind == RenderKind::instrumentShaped;
+
+        if (instrumentKind) {
             if (block == 0)
                 midi.addMidiMessage(juce::MidiMessage::noteOn(1, midiNote, static_cast<juce::uint8>(100)), 0.0, {});
             else
@@ -282,6 +313,149 @@ std::string caseId(const char* pluginId, int variant, int sampleRate, int blockS
            + std::to_string(sampleRate) + "." + std::to_string(blockSize);
 }
 
+std::uint64_t hashMidiEvents(const te::MidiMessageArray& midi, std::uint64_t h)
+{
+    for (const auto& message : midi) {
+        const double time = message.getTimeStamp();
+        h = fnv1a64(&time, sizeof(time), h);
+        h = fnv1a64(message.getRawData(),
+                    static_cast<std::size_t>(message.getRawDataSize()), h);
+    }
+    return h;
+}
+
+/** 2H-B10: a 4-channel buffer carries a stereo program and a stereo key, with the limiter on
+    and the gate at its threshold edge. */
+std::uint64_t renderDynamicsSidechain(te::Edit& edit, int sampleRate, int blockSize)
+{
+    auto plugin = createPlugin(edit, ChannelDynamicsPlugin::xmlTypeName);
+    auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+    if (dynamics == nullptr)
+        return 0;
+
+    dynamics->setGateEnabled(true);
+    dynamics->setGateThresholdDb(-40.0f);
+    dynamics->setCompEnabled(true);
+    dynamics->setThresholdDb(-24.0f);
+    dynamics->setRatio(6.0f);
+    dynamics->setAttackMs(3.0f);
+    dynamics->setReleaseMs(100.0f);
+    dynamics->setMakeupDb(0.0f);
+    dynamics->setLimiterEnabled(true);
+    dynamics->setCeilingDb(-3.0f);
+
+    const te::PluginInitialisationInfo initInfo {
+        te::TimePosition::fromSeconds(0.0), static_cast<double>(sampleRate), blockSize
+    };
+    plugin->baseClassInitialise(initInfo);
+
+    juce::AudioBuffer<float> buffer(4, blockSize);
+    auto h = 14695981039346656037ULL;
+
+    for (int block = 0; block < kBlocksPerRender; ++block) {
+        for (int i = 0; i < blockSize; ++i) {
+            const double t = static_cast<double>(block * blockSize + i) / static_cast<double>(sampleRate);
+            const auto program = static_cast<float>(
+                0.42 * std::sin(2.0 * juce::MathConstants<double>::pi * 220.0 * t));
+            const auto key = static_cast<float>(
+                0.9 * std::sin(2.0 * juce::MathConstants<double>::pi * 110.0 * t));
+            buffer.setSample(0, i, program);
+            buffer.setSample(1, i, program);
+            buffer.setSample(2, i, key);
+            buffer.setSample(3, i, key);
+        }
+
+        te::MidiMessageArray midi;
+        const auto startSeconds = static_cast<double>(block * blockSize) / static_cast<double>(sampleRate);
+        const te::TimeRange range(te::TimePosition::fromSeconds(startSeconds),
+                                  te::TimePosition::fromSeconds(startSeconds
+                                                                + static_cast<double>(blockSize)
+                                                                      / static_cast<double>(sampleRate)));
+        te::PluginRenderContext context(&buffer, 0, blockSize, &midi, 0.0, range,
+                                        true, false, false, false);
+        plugin->applyToBuffer(context);
+
+        for (int channel = 0; channel < 4; ++channel)
+            h = fnv1a64(buffer.getReadPointer(channel),
+                        sizeof(float) * static_cast<std::size_t>(blockSize), h);
+    }
+
+    plugin->baseClassDeinitialise();
+    plugin->deleteFromParent();
+    return h;
+}
+
+/** 2H-B10: KitPadSourcePlugin emits MIDI, so its render hash covers the emitted events. */
+std::uint64_t renderKitPadMidi(te::Edit& edit, int sampleRate, int blockSize)
+{
+    auto conductor = edit.insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
+    auto padTrack = edit.insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
+
+    if (conductor == nullptr || padTrack == nullptr)
+        return 0;
+
+    auto clip = conductor->insertMIDIClip(
+        "Kit Notes",
+        te::TimeRange(te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(1.0)),
+        nullptr);
+
+    if (clip != nullptr) {
+        for (int i = 0; i < 8; ++i) {
+            const double start = 0.05 * static_cast<double>(i);
+            const double beat = edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(start)).inBeats();
+            clip->getSequence().addNote(36, te::BeatPosition::fromBeats(beat),
+                                        te::BeatDuration::fromBeats(0.05), 90 + i, 0, nullptr);
+        }
+    }
+
+    auto plugin = edit.getPluginCache().createNewPlugin(
+        KitPadSourcePlugin::create(conductor->itemID, 36, {}));
+    auto* kitPad = dynamic_cast<KitPadSourcePlugin*>(plugin.get());
+
+    if (kitPad == nullptr) {
+        edit.deleteTrack(conductor.get());
+        edit.deleteTrack(padTrack.get());
+        return 0;
+    }
+
+    padTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+
+    // Build the immutable snapshot on the message thread.
+    for (int i = 0; i < 4; ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+
+    const te::PluginInitialisationInfo initInfo {
+        te::TimePosition::fromSeconds(0.0), static_cast<double>(sampleRate), blockSize
+    };
+    kitPad->baseClassInitialise(initInfo);
+
+    juce::AudioBuffer<float> buffer(2, blockSize);
+    auto h = 14695981039346656037ULL;
+
+    for (int block = 0; block < 4; ++block) {
+        buffer.clear();
+        te::MidiMessageArray midi;
+        midi.reserve(256);
+
+        const auto startSeconds = static_cast<double>(block * blockSize) / static_cast<double>(sampleRate);
+        const te::TimeRange range(te::TimePosition::fromSeconds(startSeconds),
+                                  te::TimePosition::fromSeconds(startSeconds
+                                                                + static_cast<double>(blockSize)
+                                                                      / static_cast<double>(sampleRate)));
+        te::PluginRenderContext context(&buffer, 0, blockSize, &midi, 0.0, range,
+                                        true, false, false, false);
+        kitPad->applyToBuffer(context);
+        h = hashMidiEvents(midi, h);
+    }
+
+    kitPad->baseClassDeinitialise();
+    plugin->deleteFromParent();
+    edit.deleteTrack(padTrack.get());
+    edit.deleteTrack(conductor.get());
+    return h;
+}
+
 std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFile)
 {
     std::vector<RenderCase> cases;
@@ -310,9 +484,13 @@ std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFil
             } effects[] = {
                 { "filter", StudioFilterPlugin::xmlTypeName, 0 },
                 { "drive", StudioDrivePlugin::xmlTypeName, 0 },
+                { "drive.tape", StudioDrivePlugin::xmlTypeName, 1 },
+                { "drive.console", StudioDrivePlugin::xmlTypeName, 2 },
+                { "drive.crush", StudioDrivePlugin::xmlTypeName, 3 },
                 { "dynamics.gate", ChannelDynamicsPlugin::xmlTypeName, 0 },
                 { "dynamics.comp", ChannelDynamicsPlugin::xmlTypeName, 1 },
                 { "limiter", MasterLimiterPlugin::xmlTypeName, 0 },
+                { "limiter.hot", MasterLimiterPlugin::xmlTypeName, 1 },
                 { "eq", ChannelEqPlugin::xmlTypeName, 0 }
             };
 
@@ -320,6 +498,24 @@ std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFil
                 cases.push_back({ caseId(effect.id, effect.variant, sampleRate, blockSize),
                                   renderPlugin(edit, effect.typeName, RenderKind::effect,
                                                effect.variant, 60, {}, sampleRate, blockSize) });
+
+            // Layer B and the post-shaping chain, which used to share one fallback hash.
+            cases.push_back({ caseId("synth.layerb", 0, sampleRate, blockSize),
+                              renderPlugin(edit, StarterInstrumentPlugin::xmlTypeName,
+                                           RenderKind::instrumentLayerB, -1, 60, {},
+                                           sampleRate, blockSize) });
+            cases.push_back({ caseId("synth.shaped", 0, sampleRate, blockSize),
+                              renderPlugin(edit, StarterInstrumentPlugin::xmlTypeName,
+                                           RenderKind::instrumentShaped, -1, 60, {},
+                                           sampleRate, blockSize) });
+
+            // A 4-channel sidechain key with the limiter on and the gate at its edge.
+            cases.push_back({ caseId("dynamics.sidechain", 0, sampleRate, blockSize),
+                              renderDynamicsSidechain(edit, sampleRate, blockSize) });
+
+            // KitPadSource emits MIDI, not audio: the hash covers the emitted events.
+            cases.push_back({ caseId("kitpad.midi", 0, sampleRate, blockSize),
+                              renderKitPadMidi(edit, sampleRate, blockSize) });
 
             cases.push_back({ caseId("kitpad", 0, sampleRate, blockSize),
                               renderPlugin(edit, KitPadSourcePlugin::xmlTypeName,
