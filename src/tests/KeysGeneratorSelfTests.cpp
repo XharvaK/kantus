@@ -1172,6 +1172,61 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                failure.isEmpty() && voicings > 0);
     }
 
+    // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
+    // rebaselined once, in the dedicated commit that changed the voicings for C-02 and C-03.
+    // A later change either keeps it or comes with its own Rebaseline commit.
+    {
+        struct Golden
+        {
+            const char* style;
+            const char* hash;
+        };
+
+        const Golden cases[] = {
+            { "blockChords", "eaf777e06634f8dc" },
+            { "brokenChords", "2f0f5dc8817382d8" },
+            { "balladPiano", "949254f5af793850" },
+            { "popStabs", "f4e5494d2c275d3e" },
+            { "rhodesGroove", "8750d103a1624b43" },
+            { "gospelSoul", "de8b2916e1b95918" },
+            { "jazzComp", "5beb9ccc274eabba" },
+            { "synthPad", "9d3455f24616397a" },
+            { "reggaeSkank", "8be9ea8e04d836a7" },
+            { "funkClav", "d093becc480287b5" },
+            { "latinMontuno", "8e6532ff503d4fe8" }
+        };
+
+        const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
+        int matched = 0;
+
+        for (const auto& golden : cases)
+        {
+            auto context = makeContext (12.0, { makeChord (0.0, 4.0, 2, { 0, 3, 7, 10 }, "Dm7"),
+                                                 makeChord (4.0, 8.0, 7, { 0, 4, 7, 10 }, "G7"),
+                                                 makeChord (8.0, 12.0, 0, { 0, 4, 7, 11 }, "Cmaj7") });
+            context.pocket.bandSeed = 4242;
+            context.normalise();
+
+            auto request = KeysGenerator::defaultsForStyle (golden.style);
+            request.seed = 901;
+            request.bars = 3;
+            request.fills = 0.0;
+            request.humanize = 0.35;
+            request.rightPosition = 55;
+            request.rightVoices = 5;
+            request.intensity = 0.0;
+            request.extensions = 1.0;
+
+            const auto hash = playerEventsHash (KeysGenerator::generate (request, context));
+            const bool ok = hash == juce::String (golden.hash);
+            check (juce::String ("Keys_StyleGoldenHashes ") + golden.style + " actual " + hash, ok);
+
+            if (ok)
+                ++matched;
+        }
+
+        check ("Keys_StyleGoldenHashes every style keeps its golden hash", matched == caseCount);
+    }
 }
 
 } // namespace kantus::tests
