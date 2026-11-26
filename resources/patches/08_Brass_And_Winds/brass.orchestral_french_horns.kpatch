@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Brass/VSCO2/VSCO2-French-Horns.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/FHornSus.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

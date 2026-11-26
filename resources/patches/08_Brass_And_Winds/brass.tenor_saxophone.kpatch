@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Winds/TenorSax/TenorSax.sfz"
+                                         "relPath":  "SFZ/Winds/SoloSax/MTG Solo Saxophones/MTG Tenor Sax.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

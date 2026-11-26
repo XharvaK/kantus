@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Winds/VSCO2/VSCO2-Concert-Flute.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/FluteSusVib.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

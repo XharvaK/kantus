@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Strings/VSCO2/VSCO2-Strings-Ensemble.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/ViolinEnsSusVib.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

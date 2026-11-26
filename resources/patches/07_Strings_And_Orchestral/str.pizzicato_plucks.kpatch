@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Strings/VSCO2/VSCO2-Pizzicato.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/SViolinPizz.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

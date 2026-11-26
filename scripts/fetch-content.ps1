@@ -1,30 +1,45 @@
+#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Fetches the Kantus sound content and drum content into the content root.
+    Fetches the Kantus SFZ, SF2 and groove content into the content root.
 
 .DESCRIPTION
-    Downloads the content listed in section 6 of MASTER_M_SERIES.md from official
-    pages and GitHub repositories, expands archives, and prints a summary.
+    Every library comes from its official vendor page or official GitHub release. The script
+    writes the canonical layout that a .kpatch expects: SFZ/<Category>/<Library>/... Older
+    installs in the first fetcher layout keep resolving through resources/content-aliases.json.
 
-    The script is idempotent: anything already present (by marker file or by size)
-    is skipped. It never deletes files in the content root. The only files it
-    overwrites are its own "*.part" downloads and archive members it is asked to
-    expand again.
+    The script is idempotent: an item whose marker file is already present is skipped and
+    nothing is downloaded for it. It never deletes anything in the content root. The only
+    files it overwrites are its own "*.part" downloads.
+
+    -DryRun lists every item with its URL, target path, license and size, and downloads
+    nothing. A real run of the Wave A libraries is several gigabytes, so it is the Owner who
+    runs it.
 
     No accounts, no secrets, no forms. Every URL below is public.
 
 .PARAMETER Root
     Content root. Defaults to %USERPROFILE%\Documents\Kantus\Content.
 
-.EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/fetch-content.ps1
+.PARAMETER Only
+    Optional item ids or names, case insensitive, comma separated. Examples:
+        -Only vsco2
+        -Only "Osiris Piano",discord-gm
+
+.PARAMETER DryRun
+    Report what would happen. Nothing is downloaded, created or written.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/fetch-content.ps1 -Root D:\KantusContent
+    powershell -ExecutionPolicy Bypass -File scripts/fetch-content.ps1 -DryRun
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File scripts/fetch-content.ps1 -Only salamander-grand-piano
 #>
 [CmdletBinding()]
 param(
-    [string]$Root = (Join-Path $env:USERPROFILE 'Documents\Kantus\Content')
+    [string]$Root = (Join-Path $env:USERPROFILE 'Documents\Kantus\Content'),
+    [string[]]$Only,
+    [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,81 +47,304 @@ $ProgressPreference = 'SilentlyContinue'
 
 $UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 $TempRoot = Join-Path ([IO.Path]::GetTempPath()) 'kantus-content'
-New-Item -ItemType Directory -Force -Path $TempRoot | Out-Null
-New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
-# Canonical content paths written by this script, relative to the content root:
-#   SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz
-#   SFZ/AcousticPianos/SplendidGrandPiano/SplendidGrandPiano.sfz
-#   SFZ/Drums/BlackPearl/BlackPearl.sfz
-#   SFZ/Drums/RedZeppelin/RedZeppelin.sfz
-#   SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz
-#   SFZ/Drums/TR808_Fischer/TR808.sfz
-# Older installs keep resolving through resources/content-aliases.json.
+# ---------------------------------------------------------------------------
+# The pack. One row per library. Fields:
+#   Id        stable selector for -Only
+#   Name      display name
+#   Kind      repo (git clone), zip (download and expand), file (single download)
+#   Url       official page or archive URL, shown in the dry run and the summary
+#   CloneUrl  repository or file URL for Kind repo and file (official source)
+#   Branch    branch to clone, empty for the default branch
+#   Dest      target folder, relative to the content root, forward slashes
+#   Marker    file that proves the item is complete, relative to Dest
+#   Targets   canonical files the .kpatch library expects, relative to the content root.
+#             The self test checks that every fetched alias row names one of these.
+#   Renames   optional list of From/To pairs applied inside Dest after the clone or extract
+#   SizeBytes expected download size. GitHub repository sizes come from the GitHub API on
+#             26 Nov 2026; archive sizes come from an HTTP HEAD on the same day. Both are
+#             estimates for a shallow clone and exact for the archives.
+#   License   SPDX id, or NOASSERTION / UNVERIFIED with the reason
+#   Note      what the item is, and any license action the Owner must take
+# ---------------------------------------------------------------------------
+$CoreItems = @(
+    @{
+        Id         = 'salamander-grand-piano'
+        Name       = 'Salamander Grand Piano V3'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/SalamanderGrandPiano'
+        CloneUrl   = 'https://github.com/sfzinstruments/SalamanderGrandPiano.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/AcousticPianos/SalamanderGrandPiano'
+        Marker     = 'SalamanderGrandPiano-V3.sfz'
+        Targets    = @('SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz')
+        Renames    = @(@{ From = 'Salamander Grand Piano V3.sfz'; To = 'SalamanderGrandPiano-V3.sfz' })
+        SizeBytes  = [int64]730959 * 1024
+        License    = 'NOASSERTION'
+        Note       = '16 velocity layers, FLAC, 88 keys. GitHub reports no recognised license file; read the repository LICENSE before redistribution.'
+    },
+    @{
+        Id         = 'splendid-grand-piano'
+        Name       = 'Splendid Grand Piano'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/SplendidGrandPiano'
+        CloneUrl   = 'https://github.com/sfzinstruments/SplendidGrandPiano.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/AcousticPianos/SplendidGrandPiano'
+        Marker     = 'SplendidGrandPiano.sfz'
+        Targets    = @('SFZ/AcousticPianos/SplendidGrandPiano/SplendidGrandPiano.sfz')
+        Renames    = @(@{ From = 'Splendid Grand Piano.sfz'; To = 'SplendidGrandPiano.sfz' })
+        SizeBytes  = [int64]72763 * 1024
+        License    = 'NOASSERTION'
+        Note       = '4 velocity layers, FLAC. GitHub reports no license file; verify before redistribution.'
+    },
+    @{
+        Id         = 'black-pearl-drumkit'
+        Name       = 'AVL Drumkit Black Pearl'
+        Kind       = 'zip'
+        Url        = 'https://www.bandshed.net/sounds/AVLDrumkits_SFZ/BLACK_PEARL_2023_repack.zip'
+        CloneUrl   = ''
+        Branch     = ''
+        Dest       = 'SFZ/Drums/BlackPearl'
+        Marker     = 'BlackPearl.sfz'
+        Targets    = @('SFZ/Drums/BlackPearl/BlackPearl.sfz')
+        Renames    = @(@{ From = 'Black_Pearl_2023_repack.sfz'; To = 'BlackPearl.sfz' })
+        InnerFolder = 'BLACK_PEARL_2023_repack'
+        SizeBytes  = [int64]14176289
+        License    = 'UNVERIFIED'
+        Note       = 'One of the five AVL SFZ kits. The bandshed page does not state a machine readable license; verify before redistribution.'
+    },
+    @{
+        Id         = 'red-zeppelin-drumkit'
+        Name       = 'AVL Drumkit Red Zeppelin'
+        Kind       = 'zip'
+        Url        = 'https://www.bandshed.net/sounds/AVLDrumkits_SFZ/RED_ZEPPELIN_2023_repack.zip'
+        CloneUrl   = ''
+        Branch     = ''
+        Dest       = 'SFZ/Drums/RedZeppelin'
+        Marker     = 'RedZeppelin.sfz'
+        Targets    = @('SFZ/Drums/RedZeppelin/RedZeppelin.sfz')
+        Renames    = @(@{ From = 'Red_Zeppelin_2023_repack.sfz'; To = 'RedZeppelin.sfz' })
+        InnerFolder = 'RED_ZEPPELIN_2023_repack'
+        SizeBytes  = [int64]17853157
+        License    = 'UNVERIFIED'
+        Note       = 'One of the five AVL SFZ kits. The bandshed page does not state a machine readable license; verify before redistribution.'
+    },
+    @{
+        Id         = 'salamander-drumkit'
+        Name       = 'Salamander Drumkit'
+        Kind       = 'zip'
+        Url        = 'https://archive.org/download/SalamanderDrumkit/salamanderDrumkit.tar.bz2'
+        CloneUrl   = ''
+        Branch     = ''
+        Dest       = 'SFZ/Drums/SalamanderDrumKit'
+        Marker     = 'SalamanderDrumKit.sfz'
+        Targets    = @('SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz')
+        Renames    = @(@{ From = 'ALL.sfz'; To = 'SalamanderDrumKit.sfz' })
+        SizeBytes  = [int64]387611727
+        License    = 'UNVERIFIED'
+        Note       = 'archive.org item, tar.bz2. The item page does not state a machine readable license; verify before redistribution.'
+    },
+    @{
+        Id         = 'tr808-fischer'
+        Name       = 'TR-808 Fischer samples and SFZ maps'
+        Kind       = 'repo'
+        Url        = 'https://github.com/jlearman/sounds-tr808-fischer'
+        CloneUrl   = 'https://github.com/jlearman/sounds-tr808-fischer.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Drums/TR808_Fischer'
+        Marker     = 'TR808.sfz'
+        Targets    = @('SFZ/Drums/TR808_Fischer/TR808.sfz')
+        SizeBytes  = [int64]7906 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'WAV folders and SFZ maps (TR808.sfz, TR808_xfades.sfz).'
+    },
+    @{
+        Id         = 'generaluser-gs'
+        Name       = 'GeneralUser GS SoundFont'
+        Kind       = 'file'
+        Url        = 'https://schristiancollins.com/generaluser.php'
+        CloneUrl   = 'https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2'
+        Branch     = ''
+        Dest       = 'GM/GeneralUserGS'
+        Marker     = 'GeneralUser-GS.sf2'
+        Targets    = @('GM/GeneralUserGS/GeneralUser-GS.sf2')
+        SizeBytes  = [int64]32319396
+        License    = 'UNVERIFIED'
+        Note       = 'v2.0.3. The project page is a JavaScript app; the author documents this repository. The distribution carries its own license text; verify before redistribution.'
+    },
+    @{
+        Id         = 'magenta-groove'
+        Name       = 'Magenta Groove MIDI dataset'
+        Kind       = 'zip'
+        Url        = 'https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip'
+        CloneUrl   = ''
+        Branch     = ''
+        Dest       = 'Groove'
+        Marker     = ''
+        MarkerMidiCount = 1000
+        Targets    = @('Groove')
+        SizeBytes  = [int64]3260318
+        License    = 'CC-BY-4.0'
+        Note       = 'Human drum performances for the Session Player Drummer. Attribution: Magenta Groove MIDI Dataset, Google Brain, CC-BY 4.0.'
+    },
+
+    # A .kpatch references these five Wave A libraries today, so their fetch steps ship with
+    # F-01. The rest of Wave A is in $WaveAExtra below.
+    @{
+        Id         = 'jrhodes3d'
+        Name       = 'jRhodes3d'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/jlearman.jRhodes3d'
+        CloneUrl   = 'https://github.com/sfzinstruments/jlearman.jRhodes3d.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/ElectricPianos/jRhodes3d'
+        Marker     = 'jRhodes3d-st.sfz'
+        Targets    = @(
+            'SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz',
+            'SFZ/ElectricPianos/jRhodes3d/jRhodes3d-sv.sfz'
+        )
+        SizeBytes  = [int64]163055 * 1024
+        License    = 'NOASSERTION'
+        Note       = 'Jeff Learman, 3D Rhodes. GitHub reports NOASSERTION; keep the repository README attribution.'
+    },
+    @{
+        Id         = 'gregsullivan-e-pianos'
+        Name       = 'Greg Sullivan E-Pianos'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/GregSullivan.E-Pianos'
+        CloneUrl   = 'https://github.com/sfzinstruments/GregSullivan.E-Pianos.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/ElectricPianos/GregSullivanEPianos'
+        Marker     = 'Wurlitzer EP200/Wurlitzer EP200.sfz'
+        Targets    = @(
+            'SFZ/ElectricPianos/GregSullivanEPianos/Wurlitzer EP200/Wurlitzer EP200.sfz',
+            'SFZ/ElectricPianos/GregSullivanEPianos/CP80/CP80.sfz'
+        )
+        SizeBytes  = [int64]18787 * 1024
+        License    = 'NOASSERTION'
+        Note       = 'Wurlitzer EP200, CP80, Pianet T. GitHub reports NOASSERTION; keep the repository README attribution.'
+    },
+    @{
+        Id         = 'vsco2'
+        Name       = 'VSCO 2 Community Edition'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sgossner/VSCO-2-CE/tree/SFZ'
+        CloneUrl   = 'https://github.com/sgossner/VSCO-2-CE.git'
+        Branch     = 'SFZ'
+        Dest       = 'SFZ/Orchestral/VSCO2'
+        Marker     = 'TrumpetSus.sfz'
+        Targets    = @(
+            'SFZ/Orchestral/VSCO2/TrumpetSus.sfz',
+            'SFZ/Orchestral/VSCO2/FHornSus.sfz',
+            'SFZ/Orchestral/VSCO2/CelloEnsSusVib.sfz',
+            'SFZ/Orchestral/VSCO2/ViolinEnsSusVib.sfz',
+            'SFZ/Orchestral/VSCO2/SViolinPizz.sfz',
+            'SFZ/Orchestral/VSCO2/FluteSusVib.sfz'
+        )
+        SizeBytes  = [int64]2334615 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'The SFZ branch carries the official mappings beside the WAV samples. About 2.2 GB.'
+    },
+    @{
+        Id         = 'double-bass'
+        Name       = 'dSmolken double bass'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/dsmolken.double-bass'
+        CloneUrl   = 'https://github.com/sfzinstruments/dsmolken.double-bass.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/Bass/DoubleBass'
+        Marker     = 'd_smolken_rubner_bass_arco.sfz'
+        Targets    = @('SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz')
+        SizeBytes  = [int64]258967 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Rubner double bass, arco and pizz.'
+    },
+    @{
+        Id         = 'mtg-solo-sax'
+        Name       = 'MTG Solo Saxophones'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/MTG.SoloSax'
+        CloneUrl   = 'https://github.com/sfzinstruments/MTG.SoloSax.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/Winds/SoloSax'
+        Marker     = 'MTG Solo Saxophones/MTG Tenor Sax.sfz'
+        Targets    = @('SFZ/Winds/SoloSax/MTG Solo Saxophones/MTG Tenor Sax.sfz')
+        SizeBytes  = [int64]102397 * 1024
+        License    = 'CC-BY-4.0'
+        Note       = 'Attribution: MTG Solo Saxophones, Music Technology Group, Universitat Pompeu Fabra, CC-BY 4.0.'
+    }
+)
+
+# F-02 adds the remaining Wave A libraries here. Empty until then, so a dry run and every
+# self test stay fast and complete for the items that exist.
+$WaveAExtra = @(
+)
+
+$Items = @($CoreItems) + @($WaveAExtra)
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
 
 $script:Results = New-Object 'System.Collections.Generic.List[object]'
 
-function Add-Result {
-    param(
-        [string]$Item,
-        [string]$Url,
-        [string]$Path,
-        [string]$Status,
-        [string]$Note = ''
-    )
-    $bytes = 0
-    $files = 0
-    if ($Path -and (Test-Path -LiteralPath $Path)) {
-        $entry = Get-Item -LiteralPath $Path -Force
-        if ($entry.PSIsContainer) {
-            $all = Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue
-            $files = $all.Count
-            if ($files -gt 0) { $bytes = [int64]($all | Measure-Object -Property Length -Sum).Sum }
-        }
-        else {
-            $files = 1
-            $bytes = [int64]$entry.Length
-        }
-    }
-    $script:Results.Add([pscustomobject]@{
-            Item   = $Item
-            Url    = $Url
-            Path   = $Path
-            Status = $Status
-            Files  = $files
-            Bytes  = $bytes
-            Note   = $Note
-        })
+function Get-ContentPath {
+    param([string]$Relative)
+    return Join-Path $Root ($Relative -replace '/', '\')
 }
 
-function Measure-PathBytes {
+function Get-PathBytes {
     param([string]$Path)
-    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    if (-not (Test-Path -LiteralPath $Path)) { return [int64]0 }
     $entry = Get-Item -LiteralPath $Path -Force
     if (-not $entry.PSIsContainer) { return [int64]$entry.Length }
-    $all = Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue
-    if (-not $all) { return 0 }
-    return [int64]($all | Measure-Object -Property Length -Sum).Sum
+    $all = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue)
+    if ($all.Count -eq 0) { return [int64]0 }
+    return [int64](($all | Measure-Object -Property Length -Sum).Sum)
 }
 
-function Invoke-ContentDownload {
-    param(
-        [string]$Url,
-        [string]$Path,
-        [int64]$MinBytes = 1
-    )
+function Get-MidiCount {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    return @(Get-ChildItem -LiteralPath $Path -Recurse -File -Filter '*.mid' -ErrorAction SilentlyContinue).Count
+}
+
+function Select-Items {
+    param($AllItems, [string[]]$Names)
+    if (-not $Names -or $Names.Count -eq 0) { return $AllItems }
+    $selected = New-Object System.Collections.ArrayList
+    foreach ($raw in $Names) {
+        foreach ($piece in ($raw -split ',')) {
+            $name = $piece.Trim()
+            if ($name -eq '') { continue }
+            $match = @($AllItems | Where-Object { $_.Id -ieq $name -or $_.Name -ieq $name })
+            if ($match.Count -eq 0) {
+                $match = @($AllItems | Where-Object { $_.Id -like "*$name*" -or $_.Name -like "*$name*" })
+            }
+            if ($match.Count -eq 0) {
+                $valid = ($AllItems | ForEach-Object { $_.Id }) -join ', '
+                throw "Unknown item '$name'. Valid ids: $valid"
+            }
+            foreach ($entry in $match) {
+                if (-not $selected.Contains($entry)) { [void]$selected.Add($entry) }
+            }
+        }
+    }
+    return @($selected)
+}
+
+function Invoke-Download {
+    param([string]$Url, [string]$Path, [int64]$MinBytes = 1)
     if ((Test-Path -LiteralPath $Path) -and ((Get-Item -LiteralPath $Path).Length -ge $MinBytes)) {
-        return 'skipped'
+        return 'cached'
     }
     $parent = Split-Path -Parent $Path
     if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-
     $part = "$Path.part"
     if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
-
     Write-Host ("  downloading {0}" -f $Url)
     Invoke-WebRequest -Uri $Url -OutFile $part -Headers @{ 'User-Agent' = $UserAgent } -UseBasicParsing -TimeoutSec 3600
-
     $length = (Get-Item -LiteralPath $part).Length
     if ($length -lt $MinBytes) {
         throw ("download too small: {0} is {1} bytes, expected at least {2}" -f $Url, $length, $MinBytes)
@@ -115,15 +353,11 @@ function Invoke-ContentDownload {
     return 'fetched'
 }
 
-function Get-ContentRepo {
-    param(
-        [string]$Url,
-        [string]$Dest,
-        [string]$Marker
-    )
-    if ($Marker -and (Test-Path -LiteralPath $Marker)) { return 'skipped' }
+function Invoke-RepoClone {
+    param([string]$Url, [string]$Dest, [string]$Branch)
+    $gitDir = Join-Path $Dest '.git'
+    if (Test-Path -LiteralPath $gitDir) { return 'cached' }
     if (Test-Path -LiteralPath $Dest) {
-        if (Test-Path -LiteralPath (Join-Path $Dest '.git')) { return 'skipped' }
         throw ("destination exists but is not a git clone, leaving it alone: {0}" -f $Dest)
     }
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -132,34 +366,35 @@ function Get-ContentRepo {
     $parent = Split-Path -Parent $Dest
     if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
     Write-Host ("  cloning {0}" -f $Url)
-    git clone --depth 1 --single-branch $Url $Dest | Out-Null
+    if ($Branch -ne '') {
+        git clone --depth 1 --single-branch --branch $Branch $Url $Dest | Out-Null
+    } else {
+        git clone --depth 1 --single-branch $Url $Dest | Out-Null
+    }
     if ($LASTEXITCODE -ne 0) { throw ("git clone failed with exit code {0}: {1}" -f $LASTEXITCODE, $Url) }
     return 'fetched'
 }
 
-function Expand-ZipContent {
-    param(
-        [string]$Zip,
-        [string]$Dest,
-        [string]$Marker
-    )
-    if ($Marker -and (Test-Path -LiteralPath $Marker)) { return 'skipped' }
+function Expand-ArchiveContent {
+    param([string]$Archive, [string]$Dest, [string]$InnerFolder)
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-    Write-Host ("  expanding {0}" -f (Split-Path -Leaf $Zip))
-    Expand-Archive -LiteralPath $Zip -DestinationPath $Dest -Force
-    return 'expanded'
+    Write-Host ("  expanding {0}" -f (Split-Path -Leaf $Archive))
+    Expand-Archive -LiteralPath $Archive -DestinationPath $Dest -Force
+    if ($InnerFolder -ne '') {
+        $inner = Join-Path $Dest $InnerFolder
+        if (Test-Path -LiteralPath $inner) {
+            Get-ChildItem -LiteralPath $inner -Force | ForEach-Object {
+                Move-Item -LiteralPath $_.FullName -Destination $Dest -Force
+            }
+            Remove-Item -LiteralPath $inner -Recurse -Force
+        }
+    }
 }
 
 function Expand-TarContent {
-    param(
-        [string]$Archive,
-        [string]$Dest
-    )
+    param([string]$Archive, [string]$Dest)
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
     Write-Host ("  extracting {0}" -f (Split-Path -Leaf $Archive))
-    # bsdtar ships with Windows 10 1803 and later. Exit code 1 means some members
-    # were skipped (for example macOS "Icon`r" resource forks); the caller checks
-    # the payload after extraction.
     $output = & tar.exe -xf $Archive -C $Dest 2>&1
     $code = $LASTEXITCODE
     if ($code -ne 0) {
@@ -168,205 +403,202 @@ function Expand-TarContent {
     return $code
 }
 
-function Get-MidiCount {
-    param([string]$Path)
-    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
-    return (Get-ChildItem -LiteralPath $Path -Recurse -File -Filter '*.mid' -ErrorAction SilentlyContinue).Count
-}
-
-function Invoke-ItemStep {
-    param(
-        [string]$Item,
-        [string]$Url,
-        [scriptblock]$Action
-    )
-    Write-Host ("[{0}]" -f $Item)
-    try {
-        $outcome = & $Action
-        $status = $outcome.Status
-        $note = $outcome.Note
-        Add-Result -Item $Item -Url $Url -Path $outcome.Path -Status $status -Note $note
-        Write-Host ("  {0}" -f $status)
-    }
-    catch {
-        Add-Result -Item $Item -Url $Url -Path '' -Status 'failed' -Note $_.Exception.Message
-        Write-Host ("  FAILED: {0}" -f $_.Exception.Message) -ForegroundColor Red
-    }
-}
-
-# ---------------------------------------------------------------------------
-# 1. Pianos
-# ---------------------------------------------------------------------------
-
-Invoke-ItemStep -Item 'Salamander Grand Piano (SFZ)' -Url 'https://github.com/sfzinstruments/SalamanderGrandPiano' -Action {
-    $dest = Join-Path $Root 'SFZ\AcousticPianos\SalamanderGrandPiano'
-    $marker = Join-Path $dest 'SalamanderGrandPiano-V3.sfz'
-    $status = Get-ContentRepo -Url 'https://github.com/sfzinstruments/SalamanderGrandPiano.git' -Dest $dest -Marker $marker
-    if (-not (Test-Path -LiteralPath $marker)) {
-        $old = Join-Path $dest 'Salamander Grand Piano V3.sfz'
-        if (Test-Path -LiteralPath $old) {
-            Move-Item -LiteralPath $old -Destination $marker -Force
+function Apply-Renames {
+    param([string]$Dest, $Renames)
+    if (-not $Renames) { return }
+    foreach ($rename in $Renames) {
+        $old = Join-Path $Dest $rename.From
+        $new = Join-Path $Dest $rename.To
+        if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $new)) {
+            Move-Item -LiteralPath $old -Destination $new -Force
         }
     }
-    @{ Status = $status; Path = $dest; Note = '16 velocity layers, FLAC, 88 keys. Clone includes .git; content is about 750 MB. Canonical file name is SalamanderGrandPiano-V3.sfz.' }
 }
 
-Invoke-ItemStep -Item 'Splendid Grand Piano (SFZ)' -Url 'https://github.com/sfzinstruments/SplendidGrandPiano' -Action {
-    $dest = Join-Path $Root 'SFZ\AcousticPianos\SplendidGrandPiano'
-    $marker = Join-Path $dest 'SplendidGrandPiano.sfz'
-    $status = Get-ContentRepo -Url 'https://github.com/sfzinstruments/SplendidGrandPiano.git' -Dest $dest -Marker $marker
-    if (-not (Test-Path -LiteralPath $marker)) {
-        $old = Join-Path $dest 'Splendid Grand Piano.sfz'
-        if (Test-Path -LiteralPath $old) {
-            Move-Item -LiteralPath $old -Destination $marker -Force
-        }
+function Test-ItemPresent {
+    param($Item)
+    $dest = Get-ContentPath $Item.Dest
+    if ($Item.ContainsKey('MarkerMidiCount') -and $Item.MarkerMidiCount -gt 0) {
+        return ((Get-MidiCount -Path $dest) -ge $Item.MarkerMidiCount)
     }
-    @{ Status = $status; Path = $dest; Note = '4 velocity layers, FLAC. Clone includes .git. Canonical file name is SplendidGrandPiano.sfz.' }
+    if ($Item.Marker -eq '') { return (Test-Path -LiteralPath $dest) }
+    return (Test-Path -LiteralPath (Join-Path $dest ($Item.Marker -replace '/', '\')))
 }
 
-# ---------------------------------------------------------------------------
-# 2. Drums: AVL Drumkits (two kits of the five offered)
-# ---------------------------------------------------------------------------
+function Invoke-Item {
+    param($Item)
+    $dest = Get-ContentPath $Item.Dest
+    if (Test-ItemPresent $Item) { return @{ Status = 'present'; Path = $dest } }
 
-$avlKits = @(
-    @{ Zip = 'BLACK_PEARL_2023_repack.zip'; ZipFolder = 'BLACK_PEARL_2023_repack'; Name = 'BlackPearl'; Sfz = 'Black_Pearl_2023_repack.sfz' },
-    @{ Zip = 'RED_ZEPPELIN_2023_repack.zip'; ZipFolder = 'RED_ZEPPELIN_2023_repack'; Name = 'RedZeppelin'; Sfz = 'Red_Zeppelin_2023_repack.sfz' }
-)
-foreach ($kit in $avlKits) {
-    $itemName = 'AVL Drumkit ' + [IO.Path]::GetFileNameWithoutExtension($kit.Zip)
-    $itemUrl = 'https://www.bandshed.net/sounds/AVLDrumkits_SFZ/' + $kit.Zip
-    $zipName = $kit.Zip
-    $kitFolder = $kit.ZipFolder
-    $kitName = $kit.Name
-    $kitSfz = $kit.Sfz
-    Invoke-ItemStep -Item $itemName -Url $itemUrl -Action {
-        $destRoot = Join-Path $Root 'SFZ\Drums'
-        $kitDir = Join-Path $destRoot $kitName
-        $zip = Join-Path $TempRoot $zipName
-        $marker = Join-Path $kitDir ($kitName + '.sfz')
-        if (Test-Path -LiteralPath $marker) {
-            return @{ Status = 'skipped'; Path = $kitDir; Note = 'kit already extracted' }
-        }
-        Invoke-ContentDownload -Url $itemUrl -Path $zip -MinBytes 1000000 | Out-Null
-        Expand-ZipContent -Zip $zip -Dest $kitDir | Out-Null
-        # The zip carries its own kit folder. Move its contents up so the samples keep
-        # their paths beside the canonical SFZ file.
-        $inner = Join-Path $kitDir $kitFolder
-        if (Test-Path -LiteralPath $inner) {
-            Get-ChildItem -LiteralPath $inner -Force | ForEach-Object {
-                Move-Item -LiteralPath $_.FullName -Destination $kitDir -Force
+    switch ($Item.Kind) {
+        'repo' {
+            Invoke-RepoClone -Url $Item.CloneUrl -Dest $dest -Branch $Item.Branch | Out-Null
+            Apply-Renames -Dest $dest -Renames $Item.Renames
+            foreach ($target in $Item.Targets) {
+                $file = Get-ContentPath $target
+                if (-not (Test-Path -LiteralPath $file)) {
+                    throw ("expected file missing after clone: {0}" -f $file)
+                }
             }
-            Remove-Item -LiteralPath $inner -Recurse -Force
+            return @{ Status = 'fetched'; Path = $dest }
         }
-        $oldSfz = Join-Path $kitDir $kitSfz
-        if ((Test-Path -LiteralPath $oldSfz) -and -not (Test-Path -LiteralPath $marker)) {
-            Move-Item -LiteralPath $oldSfz -Destination $marker -Force
+        'zip' {
+            $archive = Join-Path $TempRoot (Split-Path -Leaf $Item.Url)
+            if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+            Invoke-Download -Url $Item.Url -Path $archive -MinBytes 1000 | Out-Null
+            if ($archive -match '\.tar\.bz2$') {
+                $code = Expand-TarContent -Archive $archive -Dest $dest
+                $sfz = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.sfz' -ErrorAction SilentlyContinue)
+                if ($sfz.Count -eq 0) { throw ("no SFZ found after extraction (tar exit {0})" -f $code) }
+                $sourceDir = Split-Path -Parent $sfz[0].FullName
+                if ($sourceDir -ne $dest) {
+                    Get-ChildItem -LiteralPath $sourceDir -Force | ForEach-Object {
+                        Move-Item -LiteralPath $_.FullName -Destination $dest -Force
+                    }
+                    Remove-Item -LiteralPath $sourceDir -Recurse -Force
+                }
+            } else {
+                Expand-ArchiveContent -Archive $archive -Dest $dest -InnerFolder $Item.InnerFolder
+            }
+            Apply-Renames -Dest $dest -Renames $Item.Renames
+            Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+            foreach ($target in $Item.Targets) {
+                $file = Get-ContentPath $target
+                if (-not (Test-Path -LiteralPath $file)) {
+                    throw ("expected file missing after extract: {0}" -f $file)
+                }
+            }
+            return @{ Status = 'fetched'; Path = $dest }
         }
-        if (-not (Test-Path -LiteralPath $marker)) { throw ("expected SFZ missing after extract: {0}" -f $marker) }
-        @{ Status = 'fetched'; Path = $kitDir; Note = ('one of the five AVL SFZ kits; canonical file {0}' -f (Split-Path -Leaf $marker)) }
-    }
-}
-
-# ---------------------------------------------------------------------------
-# 3. Drums: Salamander Drumkit (archive.org, tar.bz2, about 370 MB)
-# ---------------------------------------------------------------------------
-
-Invoke-ItemStep -Item 'Salamander Drumkit (SFZ)' -Url 'https://archive.org/download/SalamanderDrumkit/' -Action {
-    $dest = Join-Path $Root 'SFZ\Drums\SalamanderDrumKit'
-    $marker = Join-Path $dest 'SalamanderDrumKit.sfz'
-    $archive = Join-Path $TempRoot 'salamanderDrumkit.tar.bz2'
-    if (Test-Path -LiteralPath $marker) {
-        return @{ Status = 'skipped'; Path = $dest; Note = 'kit already extracted' }
-    }
-    Invoke-ContentDownload -Url 'https://archive.org/download/SalamanderDrumkit/salamanderDrumkit.tar.bz2' -Path $archive -MinBytes 100000000 | Out-Null
-    $code = Expand-TarContent -Archive $archive -Dest $dest
-    $sfz = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Filter '*.sfz' -ErrorAction SilentlyContinue)
-    if ($sfz.Count -eq 0) { throw ("no SFZ found after extraction (tar exit {0})" -f $code) }
-    $all = @($sfz | Where-Object { $_.Name -ieq 'ALL.sfz' })
-    $first = if ($all.Count -gt 0) { $all[0] } else { $sfz[0] }
-    $sourceDir = Split-Path -Parent $first.FullName
-    if ($sourceDir -ne $dest) {
-        # Keep the samples beside the SFZ, then move the whole kit up to the canonical folder.
-        Get-ChildItem -LiteralPath $sourceDir -Force | ForEach-Object {
-            Move-Item -LiteralPath $_.FullName -Destination $dest -Force
+        'file' {
+            $file = Get-ContentPath ($Item.Dest + '/' + $Item.Marker)
+            Invoke-Download -Url $Item.CloneUrl -Path $file -MinBytes 1000 | Out-Null
+            return @{ Status = 'fetched'; Path = $dest }
         }
-        Remove-Item -LiteralPath $sourceDir -Recurse -Force
+        default { throw ("unknown item kind: {0}" -f $Item.Kind) }
     }
-    $oldSfz = Join-Path $dest $first.Name
-    if ((Test-Path -LiteralPath $oldSfz) -and -not (Test-Path -LiteralPath $marker)) {
-        Move-Item -LiteralPath $oldSfz -Destination $marker -Force
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+$Root = [IO.Path]::GetFullPath($Root)
+$selected = @(Select-Items -AllItems $Items -Names $Only)
+
+$modeText = 'download'
+if ($DryRun) { $modeText = 'dry run, nothing is downloaded, created or written' }
+
+Write-Host ''
+Write-Host 'Kantus Content'
+Write-Host ('Root  : {0}' -f $Root)
+Write-Host ('Mode  : {0}' -f $modeText)
+Write-Host ('Items : {0} of {1}' -f $selected.Count, $Items.Count)
+
+if ($DryRun) {
+    Write-Host ''
+    Write-Host 'Dry run: every library, its official URL, its target path, its license and its size.'
+    Write-Host ''
+    $rows = @()
+    foreach ($item in $selected) {
+        $present = Test-ItemPresent $item
+        $targetPath = Get-ContentPath $item.Dest
+        $rows += [pscustomobject]@{
+            Id      = $item.Id
+            Library = $item.Name
+            State   = $(if ($present) { 'present' } else { 'missing' })
+            License = $item.License
+            MB      = [Math]::Round($item.SizeBytes / 1MB, 1)
+            Url     = $item.Url
+            Target  = $targetPath
+        }
     }
-    if (-not (Test-Path -LiteralPath $marker)) { throw ("expected SFZ missing after extract: {0}" -f $marker) }
-    @{ Status = 'fetched'; Path = $dest; Note = ('archive.org item; canonical file SalamanderDrumKit.sfz from {0} SFZ files' -f $sfz.Count) }
-}
+    $rows | Format-Table -AutoSize -Wrap | Out-String -Width 240 | Write-Host
 
-# ---------------------------------------------------------------------------
-# 4. Drums: Fischer TR-808 samples and SFZ maps
-# ---------------------------------------------------------------------------
-
-Invoke-ItemStep -Item 'TR-808 Fischer samples and SFZ maps' -Url 'https://github.com/jlearman/sounds-tr808-fischer' -Action {
-    $dest = Join-Path $Root 'SFZ\Drums\TR808_Fischer'
-    $marker = Join-Path $dest 'TR808.sfz'
-    $status = Get-ContentRepo -Url 'https://github.com/jlearman/sounds-tr808-fischer.git' -Dest $dest -Marker $marker
-    @{ Status = $status; Path = $dest; Note = 'The repository carries the WAV folders and the SFZ maps (TR808.sfz, TR808_xfades.sfz). Canonical file TR808.sfz.' }
-}
-
-# ---------------------------------------------------------------------------
-# 5. GM: GeneralUser GS SoundFont
-# ---------------------------------------------------------------------------
-
-Invoke-ItemStep -Item 'GeneralUser GS SoundFont' -Url 'https://schristiancollins.com/generaluser.php' -Action {
-    $dest = Join-Path $Root 'GM\GeneralUserGS'
-    $sf2 = Join-Path $dest 'GeneralUser-GS.sf2'
-    # The project page is a JavaScript app behind Cloudflare. The author's own
-    # documentation links this repository, which holds the released .sf2.
-    $url = 'https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2'
-    $status = Invoke-ContentDownload -Url $url -Path $sf2 -MinBytes 30000000
-    @{ Status = $status; Path = $dest; Note = 'v2.0.3. The download link lives in the page content; the page itself renders only in JavaScript.' }
-}
-
-# ---------------------------------------------------------------------------
-# 6. Groove: Magenta Groove MIDI Dataset
-# ---------------------------------------------------------------------------
-
-Invoke-ItemStep -Item 'Magenta Groove MIDI dataset' -Url 'https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip' -Action {
-    $dest = Join-Path $Root 'Groove'
-    $zip = Join-Path $TempRoot 'groove-v1.0.0-midionly.zip'
-    $midi = Get-MidiCount -Path $dest
-    if ($midi -ge 1000) {
-        return @{ Status = 'skipped'; Path = $dest; Note = ('{0} MIDI files already extracted' -f $midi) }
+    $totalBytes = [int64]0
+    $missingBytes = [int64]0
+    $missingCount = 0
+    foreach ($item in $selected) {
+        $totalBytes += $item.SizeBytes
+        if (-not (Test-ItemPresent $item)) {
+            $missingBytes += $item.SizeBytes
+            $missingCount++
+        }
     }
-    Invoke-ContentDownload -Url 'https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip' -Path $zip -MinBytes 3000000 | Out-Null
-    $code = Expand-TarContent -Archive $zip -Dest $dest
-    $after = Get-MidiCount -Path $dest
-    if ($after -lt 1000) { throw ("only {0} MIDI files after extraction (tar exit {1})" -f $after, $code) }
-    @{ Status = 'fetched'; Path = $dest; Note = ('{0} MIDI files; macOS Icon files skipped by tar, harmless' -f $after) }
+    Write-Host ('Libraries: {0} total, {1} present, {2} missing.' -f $selected.Count, ($selected.Count - $missingCount), $missingCount)
+    Write-Host ('Total size: {0:N1} MB ({1:N2} GB) across all selected libraries.' -f ($totalBytes / 1MB), ($totalBytes / 1GB))
+    Write-Host ('Still to download: {0:N1} MB ({1:N2} GB).' -f ($missingBytes / 1MB), ($missingBytes / 1GB))
+    Write-Host 'Sizes are GitHub repository sizes reported by the API on 26 Nov 2026, or exact archive sizes from an HTTP HEAD. A shallow clone is usually smaller.'
+    Write-Host 'Dry run finished: nothing was downloaded, created or written.'
+    exit 0
 }
 
-# ---------------------------------------------------------------------------
-# Summary
-# ---------------------------------------------------------------------------
+New-Item -ItemType Directory -Force -Path $Root | Out-Null
+New-Item -ItemType Directory -Force -Path $TempRoot | Out-Null
+
+foreach ($item in $selected) {
+    Write-Host ''
+    Write-Host ('[{0}] {1}' -f $item.Id, $item.Name)
+    Write-Host ('  {0}' -f $item.Url)
+    try {
+        $outcome = Invoke-Item $item
+        $bytes = Get-PathBytes $outcome.Path
+        $script:Results.Add([pscustomobject]@{
+                Id      = $item.Id
+                Library = $item.Name
+                Status  = $outcome.Status
+                License = $item.License
+                MB      = [Math]::Round($bytes / 1MB, 1)
+                Path    = $outcome.Path
+            })
+        Write-Host ('  {0}, {1:N1} MB on disk' -f $outcome.Status, ($bytes / 1MB))
+    } catch {
+        $script:Results.Add([pscustomobject]@{
+                Id      = $item.Id
+                Library = $item.Name
+                Status  = 'failed'
+                License = $item.License
+                MB      = 0
+                Path    = $_.Exception.Message
+            })
+        Write-Host ('  FAILED: {0}' -f $_.Exception.Message) -ForegroundColor Red
+    }
+}
+
+# The content root carries its own license record, so a copied content folder keeps it.
+$licensePath = Join-Path $Root 'LICENSES.md'
+$licenseLines = New-Object System.Collections.Generic.List[string]
+$licenseLines.Add('# Kantus content licenses')
+$licenseLines.Add('')
+$licenseLines.Add('Written by scripts/fetch-content.ps1. One row per library actually present.')
+$licenseLines.Add('')
+$licenseLines.Add('| Library | License | Source | Note |')
+$licenseLines.Add('|---|---|---|---|')
+foreach ($item in $selected) {
+    if (-not (Test-ItemPresent $item)) { continue }
+    $licenseLines.Add(('| {0} | {1} | {2} | {3} |' -f $item.Name, $item.License, $item.Url, $item.Note))
+}
+$licenseLines.Add('')
+$licenseLines.Add('CC-BY items keep the attribution in the Note column. NOASSERTION and UNVERIFIED items need the Owner check named in the Note before any redistribution.')
+Set-Content -LiteralPath $licensePath -Value $licenseLines -Encoding UTF8
 
 Write-Host ''
 Write-Host '================ Content summary ================'
-Write-Host 'MB is on disk and includes .git for the git clones.'
 $script:Results |
-    Select-Object Item, Status,
-        @{ Name = 'Files'; Expression = { $_.Files } },
-        @{ Name = 'MB'; Expression = { [Math]::Round($_.Bytes / 1MB, 1) } },
+    Select-Object Library, Status, License,
+        @{ Name = 'MB'; Expression = { $_.MB } },
         Path |
-    Format-Table -AutoSize | Out-String -Width 220 | Write-Host
+    Format-Table -AutoSize | Out-String -Width 240 | Write-Host
 
-$totalBytes = [int64]($script:Results | Measure-Object -Property Bytes -Sum).Sum
+$totalMb = [double]0
+foreach ($row in $script:Results) { $totalMb += $row.MB }
 $failed = @($script:Results | Where-Object { $_.Status -eq 'failed' })
-$midiTotal = Get-MidiCount -Path (Join-Path $Root 'Groove')
-
-Write-Host ("Total: {0:N0} bytes ({1:N1} MB) across {2} items" -f $totalBytes, ($totalBytes / 1MB), $script:Results.Count)
-Write-Host ("MIDI files under Groove: {0}" -f $midiTotal)
+Write-Host ('Total on disk: {0:N1} MB across {1} items' -f $totalMb, $script:Results.Count)
+Write-Host ('Licenses written to {0}' -f $licensePath)
 if ($failed.Count -gt 0) {
-    Write-Host ("FAILED items: {0}" -f $failed.Count) -ForegroundColor Red
-    foreach ($f in $failed) { Write-Host ("  {0}: {1}" -f $f.Item, $f.Note) -ForegroundColor Red }
+    Write-Host ('FAILED items: {0}' -f $failed.Count) -ForegroundColor Red
+    foreach ($f in $failed) { Write-Host ('  {0}: {1}' -f $f.Library, $f.Path) -ForegroundColor Red }
     exit 1
 }
-Write-Host 'All items present.'
+Write-Host 'All selected items present.'
 exit 0

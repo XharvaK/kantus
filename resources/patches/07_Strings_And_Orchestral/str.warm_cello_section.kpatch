@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Strings/VSCO2/VSCO2-Cello-Section.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/CelloEnsSusVib.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

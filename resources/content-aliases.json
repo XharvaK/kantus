@@ -1,93 +1,45 @@
 {
-  "version": 1,
+  "version": 2,
   "entries": [
-    {
-      "canonical": "SFZ/AcousticPianos/FeltPiano/FeltPiano.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/AcousticPianos/IvyAudioPianoIn162/Piano-in-162.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
     {
       "canonical": "SFZ/AcousticPianos/SalamanderGrandPiano/SalamanderGrandPiano-V3.sfz",
       "legacy": [
         "Pianos/SalamanderGrandPiano/Salamander Grand Piano V3.sfz"
       ],
-      "fetched": true
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "GitHub reports no recognised license file; read the repository LICENSE before redistribution."
     },
     {
       "canonical": "SFZ/AcousticPianos/SplendidGrandPiano/SplendidGrandPiano.sfz",
       "legacy": [
         "Pianos/SplendidGrandPiano/Splendid Grand Piano.sfz"
       ],
-      "fetched": true
-    },
-    {
-      "canonical": "SFZ/AcousticPianos/UprightTack/UprightTack.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Bass/PrecisionBass/PrecisionBass.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Bass/UprightBass/UprightBass.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Brass/VSCO2/VSCO2-Brass-Section.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Brass/VSCO2/VSCO2-Flugelhorn.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Brass/VSCO2/VSCO2-French-Horns.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "GitHub reports no license file; verify before redistribution."
     },
     {
       "canonical": "SFZ/Drums/BlackPearl/BlackPearl.sfz",
       "legacy": [
         "Drums/AVLDrumkits/BLACK_PEARL_2023_repack/Black_Pearl_2023_repack.sfz"
       ],
-      "fetched": true
-    },
-    {
-      "canonical": "SFZ/Drums/BrushKit/BrushKit.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Drums/IndieKit/IndieKit.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "UNVERIFIED",
+      "licenseStatus": "unverified",
+      "note": "The bandshed page does not state a machine readable license; verify before redistribution."
     },
     {
       "canonical": "SFZ/Drums/RedZeppelin/RedZeppelin.sfz",
       "legacy": [
         "Drums/AVLDrumkits/RED_ZEPPELIN_2023_repack/Red_Zeppelin_2023_repack.sfz"
       ],
-      "fetched": true
+      "fetched": true,
+      "license": "UNVERIFIED",
+      "licenseStatus": "unverified",
+      "note": "The bandshed page does not state a machine readable license; verify before redistribution."
     },
     {
       "canonical": "SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz",
@@ -95,110 +47,100 @@
         "Drums/SalamanderDrumkit/ALL.sfz",
         "Drums/SalamanderDrumkit/salamanderDrumkit/ALL.sfz"
       ],
-      "fetched": true
+      "fetched": true,
+      "license": "UNVERIFIED",
+      "licenseStatus": "unverified",
+      "note": "The archive.org item does not state a machine readable license; verify before redistribution."
     },
     {
       "canonical": "SFZ/Drums/TR808_Fischer/TR808.sfz",
       "legacy": [
         "Drums/TR808_Fischer/sfz-tr808-fischer/TR808.sfz"
       ],
-      "fetched": true
-    },
-    {
-      "canonical": "SFZ/Drums/VintageSoul/VintageSoul.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/ElectricPianos/Wurlitzer200A/Wurlitzer200A.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-c-st.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "GitHub repository license: CC0-1.0."
     },
     {
       "canonical": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Jeff Learman jRhodes3d. GitHub reports NOASSERTION; keep the repository README attribution."
     },
     {
-      "canonical": "SFZ/Guitars/AcousticSteel/AcousticSteel.sfz",
+      "canonical": "SFZ/ElectricPianos/GregSullivanEPianos/Wurlitzer EP200/Wurlitzer EP200.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Greg Sullivan E-Pianos. GitHub reports NOASSERTION; keep the repository README attribution."
     },
     {
-      "canonical": "SFZ/Guitars/ElectricClean/ElectricClean.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/TrumpetSus.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Guitars/NylonGuitar/NylonGuitar.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/FHornSus.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Keys/ClavinetD6/ClavinetD6.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/CelloEnsSusVib.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Organs/B3Tonewheel/B3Tonewheel.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/ViolinEnsSusVib.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Organs/CathedralOrgan/CathedralOrgan.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/SViolinPizz.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Strings/VSCO2/VSCO2-Cello-Section.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/FluteSusVib.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Strings/VSCO2/VSCO2-Chamber-Strings.sfz",
+      "canonical": "SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "dSmolken double bass. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Strings/VSCO2/VSCO2-Pizzicato.sfz",
+      "canonical": "SFZ/Winds/SoloSax/MTG Solo Saxophones/MTG Tenor Sax.sfz",
       "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Strings/VSCO2/VSCO2-Strings-Ensemble.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Winds/TenorSax/TenorSax.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
-    },
-    {
-      "canonical": "SFZ/Winds/VSCO2/VSCO2-Concert-Flute.sfz",
-      "legacy": [],
-      "fetched": false,
-      "note": "not fetched in Phase 0; F-01 or F-02 adds the fetcher step and the owner runs it"
+      "fetched": true,
+      "license": "CC-BY-4.0",
+      "licenseStatus": "verified",
+      "note": "Attribution: MTG Solo Saxophones, Music Technology Group, Universitat Pompeu Fabra, CC-BY 4.0."
     }
   ]
 }

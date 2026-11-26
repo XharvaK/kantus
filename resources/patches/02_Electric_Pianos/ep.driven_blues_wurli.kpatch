@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/ElectricPianos/Wurlitzer200A/Wurlitzer200A.sfz"
+                                         "relPath":  "SFZ/ElectricPianos/GregSullivanEPianos/Wurlitzer EP200/Wurlitzer EP200.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

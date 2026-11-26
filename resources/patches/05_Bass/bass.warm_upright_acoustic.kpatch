@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Bass/UprightBass/UprightBass.sfz"
+                                         "relPath":  "SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

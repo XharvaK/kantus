@@ -16,7 +16,7 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Brass/VSCO2/VSCO2-Brass-Section.sfz"
+                                         "relPath":  "SFZ/Orchestral/VSCO2/TrumpetSus.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",
