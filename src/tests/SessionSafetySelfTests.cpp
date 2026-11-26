@@ -1,8 +1,10 @@
 #include "tests/SessionSafetySelfTests.h"
 
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/SessionStateSerializer.h"
+#include "engine/UndoScope.h"
 
 #include <cmath>
 #include <vector>
@@ -79,6 +81,41 @@ private:
     HANDLE handle = INVALID_HANDLE_VALUE;
 #endif
 };
+
+/** H-01 test-only plugin with a real reported latency, so Low Latency Mode bypasses it.
+    A save must record the enabled value the project owns without changing the live graph. */
+class H01LatencyProbePlugin final : public te::Plugin {
+public:
+    static const char* xmlTypeName;
+
+    static juce::ValueTree create()
+    {
+        juce::ValueTree v(te::IDs::PLUGIN);
+        v.setProperty(te::IDs::type, xmlTypeName, nullptr);
+        return v;
+    }
+
+    explicit H01LatencyProbePlugin(te::PluginCreationInfo info)
+        : te::Plugin(info)
+    {
+    }
+
+    juce::String getName() const override { return "H01 Latency Probe"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "H01L"; }
+    juce::String getVendor() override { return "Kantus Tests"; }
+    juce::String getSelectableDescription() override { return "H01 Latency Probe Plugin"; }
+    BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
+    int getNumOutputChannelsGivenInputs(int channels) override { return juce::jlimit(1, 2, channels); }
+    double getLatencySeconds() override { return 0.020; }
+
+    void initialise(const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    void reset() override {}
+    void applyToBuffer(const te::PluginRenderContext&) override {}
+};
+
+const char* H01LatencyProbePlugin::xmlTypeName = "kantusSessionLatencyProbe";
 
 } // namespace
 
@@ -478,6 +515,119 @@ void runSessionSafetySelfTests(AudioSession& session,
                                   && stateJson.contains("\"redoHistorySize\"");
 
         check("Session safety: serializer publishes the session safety state", serializerOk);
+    }
+
+    //==============================================================================
+    // H-01 (R21 P05): autosave pauses while the transport plays and runs once after stop.
+    {
+        const auto projectFile = testRoot.getChildFile("H01Paused.tracktionedit");
+        const bool saved = controller.writeEditFile(projectFile, true);
+        safety.setProjectFile(projectFile);
+        safety.markClean();
+        safety.setAutosaveIntervalSeconds(60.0);
+
+        auto* probe = controller.addAudioTrack("H01 Paused Probe");
+        const auto autosaveStateFile = SessionSafety::getAutosaveStateFile(safety.getAutosaveFile());
+        autosaveStateFile.deleteFile();
+
+        const auto now = juce::Time::currentTimeMillis();
+
+        edit.getTransport().setPosition(te::TimePosition::fromSeconds(0.0));
+        edit.getTransport().play(false);
+        const bool playing = edit.getTransport().isPlaying();
+
+        const bool wroteWhilePlaying = safety.runAutosave(now + 61000);
+        const bool copyWhilePlaying = autosaveStateFile.existsAsFile();
+
+        edit.getTransport().stop(false, false);
+        const bool stopped = ! edit.getTransport().isPlaying();
+
+        // The pending save runs on the first tick after the stop even though the interval
+        // has not elapsed again since the last copy.
+        const bool wroteAfterStop = safety.runAutosave(now + 2000);
+        const bool copyAfterStop = autosaveStateFile.existsAsFile();
+        const bool secondTickSkipped = ! safety.runAutosave(now + 3000)
+                                       && ! safety.autosaveDue(now + 70000);
+
+        check("H-01 autosave does not write while the transport plays"
+                  + (playing && ! wroteWhilePlaying && ! copyWhilePlaying
+                         ? juce::String()
+                         : juce::String(" playing=") + juce::String(static_cast<int>(playing))
+                               + " wrote=" + juce::String(static_cast<int>(wroteWhilePlaying))
+                               + " copy=" + juce::String(static_cast<int>(copyWhilePlaying))),
+              saved && probe != nullptr && playing && ! wroteWhilePlaying && ! copyWhilePlaying);
+
+        check("H-01 the pending autosave runs once after the stop"
+                  + (stopped && wroteAfterStop && copyAfterStop && secondTickSkipped
+                         ? juce::String()
+                         : juce::String(" stopped=") + juce::String(static_cast<int>(stopped))
+                               + " wrote=" + juce::String(static_cast<int>(wroteAfterStop))
+                               + " copy=" + juce::String(static_cast<int>(copyAfterStop))
+                               + " skipped=" + juce::String(static_cast<int>(secondTickSkipped))),
+              stopped && wroteAfterStop && copyAfterStop && secondTickSkipped);
+    }
+
+    //==============================================================================
+    // H-01 (Owner Q6 b): with Low Latency Mode on, the autosave records the enabled flags
+    // a manual save writes without changing the live graph, and the bytes match it.
+    {
+        session.getEngine().getPluginManager().createBuiltInType<H01LatencyProbePlugin>();
+
+        auto& host = session.getPluginHostManager();
+        auto* track = controller.addAudioTrack("H01 Low Latency Track");
+        auto pluginPtr = (track != nullptr)
+                             ? host.insertBuiltInOnTrack(*track, H01LatencyProbePlugin::xmlTypeName)
+                             : te::Plugin::Ptr{};
+        auto* latencyPlugin = dynamic_cast<H01LatencyProbePlugin*>(pluginPtr.get());
+
+        const auto projectFile = testRoot.getChildFile("H01LowLatency.tracktionedit");
+        const bool saved = controller.writeEditFile(projectFile, true);
+        safety.setProjectFile(projectFile);
+        safety.markClean();
+        safety.setAutosaveIntervalSeconds(60.0);
+
+        session.toggleLowLatencyMode();
+        const bool lowLatencyOn = session.isLowLatencyEnabled();
+        const bool bypassedNow = latencyPlugin != nullptr && ! latencyPlugin->isEnabled();
+
+        auto* probe = controller.addAudioTrack("H01 Bytes Probe");
+
+        // The reference is what a manual save of this state writes today: it suspends the
+        // runtime bypass, serialises the live edit and restores the bypass.
+        const auto referenceFile = testRoot.getChildFile("H01Reference.tracktionedit");
+        const bool wroteReference = controller.writeEditFile(referenceFile, false);
+
+        host.resetLowLatencyBypassStatsForTest();
+        const auto now = juce::Time::currentTimeMillis();
+        const bool wrote = safety.runAutosave(now + 61000);
+
+        const auto autosaveStateFile = SessionSafety::getAutosaveStateFile(safety.getAutosaveFile());
+        const bool copyExists = autosaveStateFile.existsAsFile();
+        const bool sameBytes = wroteReference && copyExists && referenceFile.existsAsFile()
+                               && autosaveStateFile.loadFileAsString()
+                                      == referenceFile.loadFileAsString();
+        const bool noLiveToggle = host.getLowLatencyBypassStateWriteCountForTest() == 0;
+        const bool stillBypassed = latencyPlugin != nullptr && ! latencyPlugin->isEnabled();
+
+        session.toggleLowLatencyMode();
+        const bool lowLatencyOff = ! session.isLowLatencyEnabled();
+
+        check("H-01 an autosave never toggles the live Low Latency bypass"
+                  + (lowLatencyOn && bypassedNow && noLiveToggle && stillBypassed
+                         ? juce::String()
+                         : juce::String(" on=") + juce::String(static_cast<int>(lowLatencyOn))
+                               + " bypassed=" + juce::String(static_cast<int>(bypassedNow))
+                               + " writes=" + juce::String(host.getLowLatencyBypassStateWriteCountForTest())
+                               + " still=" + juce::String(static_cast<int>(stillBypassed))),
+              saved && probe != nullptr && lowLatencyOn && bypassedNow && noLiveToggle
+                  && stillBypassed && lowLatencyOff);
+
+        check("H-01 the autosave bytes match the manual save in Low Latency Mode"
+                  + (sameBytes ? juce::String()
+                               : juce::String(" wrote=") + juce::String(static_cast<int>(wrote))
+                                     + " copy=" + juce::String(static_cast<int>(copyExists))
+                                     + " ref=" + juce::String(static_cast<int>(wroteReference))),
+              wrote && sameBytes);
     }
 }
 
