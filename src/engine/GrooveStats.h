@@ -20,10 +20,13 @@ namespace kantus {
 
     Tables:
       velQ[family][piece][slot][k]      velocity quantiles at k = 5, 10, 25, 40, 50, 60, 75, 90, 95
+      meanVel[family][piece]            mean velocity of the piece pooled over the slots
       hitP[family][piece][slot][band]   share of phrases in a busy band with that piece at the slot
       ghostP[family][slot]              share of snare hits at the slot that are ghosts (under 50)
       ghostVelQ[family][k]              velocity quantiles of ghost snares
+      ghostCountQ[family][k]            quantiles of the ghost snare count of a playable phrase
       lean[family][piece]               mean, SD and lag one autocorrelation of the timing offsets
+      leanAtQ[family][piece][q]         detrended mean offset at position q = 0..3 inside the beat
       coupling[family][piece]           correlation of the piece's offsets with the kick at one slot
       tempoMedian[family]               median performance bpm
 
@@ -50,7 +53,10 @@ struct GrooveFamilyStats
     std::array<std::array<int, 14>, 16> hitCount {};
     std::array<double, 16> ghostP {};
     std::array<double, 9> ghostVelQ {};
+    std::array<double, 9> ghostCountQ {};
     std::array<GrooveLeanStats, 14> lean {};
+    std::array<std::array<double, 4>, 14> leanAtQ {};
+    std::array<double, 14> meanVel {};
     std::array<double, 14> coupling {};
     std::array<int, 3> phraseBandCount {};
 
@@ -59,6 +65,8 @@ struct GrooveFamilyStats
     int phraseCount = 0;
     int snareHits = 0;
     int snareGhosts = 0;
+    double snareAccentVelocityMean = 0.0;   // mean of the family's snare hits at 50 and above
+    double snareGhostVelocityMean = 0.0;    // mean of the family's snare hits under 50
 };
 
 class GrooveStats
@@ -107,6 +115,21 @@ public:
 
     double ghostVelocityQuantile (int family, double q) const noexcept;
 
+    /** Quantiles of how many ghost snares one playable phrase of the family holds (A2-01). */
+    double ghostCountQuantile (int family, double q) const noexcept;
+
+    /** Mean velocity of a piece over the whole family, pooled over the slots (A2-02). */
+    double meanVelocity (int family, GroovePiece piece) const noexcept;
+
+    /** Detrended mean offset in ms at position q = 0..3 inside the beat (A2-02, R20 S3). */
+    double leanMsAtQ (int family, GroovePiece piece, int q) const noexcept;
+
+    /** Mean velocity of the family's snare hits at 50 and above, 0 without data. */
+    double snareAccentMean (int family) const noexcept;
+
+    /** Mean velocity of the family's ghost snares, 0 without data. */
+    double snareGhostMean (int family) const noexcept;
+
     double meanOffsetMs (int family, GroovePiece piece) const noexcept;
     double offsetSdMs (int family, GroovePiece piece) const noexcept;
     double offsetLagOne (int family, GroovePiece piece) const noexcept;
@@ -125,6 +148,16 @@ public:
     */
     double sampleVelocity (int family, GroovePiece piece, int slot, double u,
                            double intensityBar, double dynamics) const noexcept;
+
+    /**
+        A2-01 (R20 DR3): the ghost count one two-bar phrase should hold for Ghost Amount g.
+        g0 is the phrase's own count and g90 the family's 90th percentile:
+          target(g) = g0 * 2g                            for g up to 0.5
+          target(g) = g0 + (2g - 1) * max(0, g90 - g0)   above 0.5
+        0.5 leaves the phrase as recorded; 0 removes every ghost; 1 reaches the family's
+        busy end. Both engines call this, so the amount means the same thing in each.
+    */
+    static double ghostTarget (double g0, double g90, double g) noexcept;
 
 private:
     std::vector<GrooveFamilyStats> families;

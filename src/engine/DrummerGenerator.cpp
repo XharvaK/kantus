@@ -1,6 +1,8 @@
 #include "engine/DrummerGenerator.h"
 
+#include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
+#include "engine/GrooveStats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -623,13 +625,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
     const int subdivision = hatSubdivisionFor (style, request.complexity);
     const double hatStep = 1.0 / static_cast<double> (subdivision);
     const int snareAccent = style.snareVelocity + intensityShift (request.intensity, 1.0);
-    const int ghostVelocity = snareAccent - gapUnits (style, request.dynamics);
-    const double ghostChance = clamp01 (style.ghostBase * request.ghostAmount
-                                        * (0.55 + 0.9 * request.complexity)
-                                        * (0.8 + 0.4 * request.intensity));
     const auto liftStream = players::stream (request.seed, players::tag ("drum.lift"));
     const auto compStream = players::stream (request.seed, players::tag ("drum.comp"));
-    const auto ghostStream = players::stream (request.seed, players::tag ("drum.ghost"));
     const auto openStream = players::stream (request.seed, players::tag ("drum.open"));
     const auto hatStream = players::stream (request.seed, players::tag ("drum.hatVariation"));
 
@@ -752,20 +749,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
         }
 
         // Ghost layer. Ghost Amount sets how often it appears, never how loud the accent is.
-        // A ghost never lands on a backbeat or comping accent.
-        for (double position : style.ghostSlots)
-        {
-            if (position >= barLength - kEpsilon)
-                continue;
-
-            if (containsPosition (style.snare, position) || containsPosition (style.snareComp, position))
-                continue;
-
-            const double chance = ghostChance * ghostWeight (style, position);
-
-            if (players::unit (ghostStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) < chance)
-                add (DrumPiece::snareGhost, kSnarePitch, barStart + position, 0.16, ghostVelocity, "ghost", true);
-        }
+        // A ghost never lands on a backbeat or comping accent. A2-01: the count per two bar
+        // chunk is set by the shared target function in applyGhostTarget(), not by a per slot
+        // chance draw, so Ghost Amount means the same thing here as in the corpus engine.
 
         if (style.ridePattern && fourFour)
         {
@@ -843,8 +829,238 @@ void appendSkeleton (std::vector<RawHit>& hits,
 }
 
 // ---------------------------------------------------------------------------
-// Fills.
+// A2-01 and A2-02: measured ghost count and measured velocities.
 // ---------------------------------------------------------------------------
+
+/** The first family of the style the corpus has, or -1. */
+int rulesFamilyFor (const juce::String& style, const GrooveStats& stats)
+{
+    if (! stats.isBuilt())
+        return -1;
+
+    for (const auto& family : DrumGrooveEngine::familiesForStyle (style))
+    {
+        const int index = stats.familyIndex (family);
+
+        if (index >= 0 && index < stats.numFamilies())
+            return index;
+    }
+
+    return -1;
+}
+
+/** The kit's soft snare layer: the AVL map's ghost window. Ghost velocities stay inside it so
+    a ghost always plays the softest sample (DrummerV2a_GhostVelocitiesHitSoftSampleLayer).
+    UNVERIFIED bounds for other kits; tune with the kit calibration of A2-05. */
+constexpr int kSoftGhostFloor = 20;
+constexpr int kSoftGhostCeiling = 44;
+
+/** A2-02: the ghost gap the corpus measures for the family, accent mean minus ghost mean.
+    Falls back to the profile's own Dynamics scaled gap without a library. */
+double measuredAccentGap (int family, const GrooveStats& stats, const StyleProfile& style, double dynamics)
+{
+    if (family >= 0)
+    {
+        const double accent = stats.snareAccentMean (family);
+        const double ghost = stats.snareGhostMean (family);
+
+        if (accent > 55.0 && ghost > 0.0 && accent - ghost > 20.0)
+            return juce::jlimit (24.0, 96.0, accent - ghost);
+    }
+
+    return static_cast<double> (gapUnits (style, dynamics));
+}
+
+/** True when a live snare family hit sits within a 32nd of a groove beat. */
+bool snareNearBeat (const std::vector<RawHit>& hits, double grooveBeat, double scale)
+{
+    const double outputBeat = grooveBeat * scale;
+
+    for (const auto& hit : hits)
+    {
+        if (hit.piece != DrumPiece::snare && hit.piece != DrumPiece::snareGhost
+            && hit.piece != DrumPiece::snareRim && hit.piece != DrumPiece::sideStick)
+            continue;
+
+        if (std::abs (hit.beat - outputBeat) <= 0.125 + kEpsilon)
+            return true;
+    }
+
+    return false;
+}
+
+/**
+    A2-01 (R20 DR3): the rules engine uses the same target function as the corpus engine on its
+    own ghost slots. g0 is the count the style plays at Ghost Amount 0.5 (its own middle), g90
+    the family's measured 90th percentile. The candidates are ranked by the style's slot weight
+    and the seed, so the count is exact and the same request always gives the same ghosts.
+*/
+void applyGhostTarget (std::vector<RawHit>& hits,
+                       const DrummerRequest& request,
+                       const StyleProfile& style,
+                       const BandContext& context,
+                       int grooveBars,
+                       int family,
+                       const GrooveStats& stats)
+{
+    struct Candidate
+    {
+        int bar = 0;
+        double position = 0.0;
+        double weight = 0.0;
+        double rank = 0.0;
+    };
+
+    const double barLength = static_cast<double> (request.beatsPerBar);
+    const double scale = timeScaleFor (request);
+    const double baseChance = clamp01 (style.ghostBase * (0.55 + 0.9 * request.complexity)
+                                       * (0.8 + 0.4 * request.intensity));
+    const double amount = clamp01 (request.ghostAmount);
+    const double g90 = family >= 0 ? stats.ghostCountQuantile (family, 0.9) : 0.0;
+    const int ghostVelocity = juce::jlimit (kSoftGhostFloor, kSoftGhostCeiling,
+                                            static_cast<int> (std::lround (
+                                                static_cast<double> (style.snareVelocity)
+                                                - measuredAccentGap (family, stats, style, request.dynamics))))
+                             + intensityShift (request.intensity, 1.0);
+    std::vector<Candidate> candidates;
+
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        for (double position : style.ghostSlots)
+        {
+            if (position >= barLength - kEpsilon)
+                continue;
+
+            if (containsPosition (style.snare, position) || containsPosition (style.snareComp, position))
+                continue;
+
+            // A ghost never lands within a 32nd of an existing snare or flam.
+            if (snareNearBeat (hits, static_cast<double> (bar) * barLength + position, scale))
+                continue;
+
+            double weight = ghostWeight (style, position);
+
+            // The slot right after a backbeat takes 0.3 of its usual weight.
+            if (sameGrid (position, 1.25) || sameGrid (position, 3.25))
+                weight *= 0.3;
+
+            if (weight <= 1.0e-6)
+                continue;
+
+            const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+            const auto slot = static_cast<std::uint32_t> (slotTickOf (position));
+            Candidate candidate;
+            candidate.bar = bar;
+            candidate.position = position;
+            candidate.weight = weight;
+            candidate.rank = std::pow (juce::jmax (1.0e-9, players::unit (request.seed, absBar, slot,
+                                                                          players::tag ("ghostAdd"))),
+                                       1.0 / weight);
+            candidates.push_back (candidate);
+        }
+    }
+
+    // Two bar chunks, the span the corpus engine counts one phrase over.
+    const int chunkBars = juce::jmax (1, static_cast<int> (std::lround (2.0 / scale)));
+    const int chunks = (grooveBars + chunkBars - 1) / chunkBars;
+
+    for (int chunk = 0; chunk < chunks; ++chunk)
+    {
+        const int firstBar = chunk * chunkBars;
+        const int lastBar = juce::jmin (grooveBars, firstBar + chunkBars);
+        std::vector<Candidate> pool;
+
+        for (const auto& candidate : candidates)
+            if (candidate.bar >= firstBar && candidate.bar < lastBar)
+                pool.push_back (candidate);
+
+        if (pool.empty())
+            continue;
+
+        const double g0 = static_cast<double> (std::lround (baseChance * 0.5 * static_cast<double> (pool.size())));
+        const int target = static_cast<int> (std::lround (GrooveStats::ghostTarget (g0, g90, amount)));
+
+        if (target <= 0)
+            continue;
+
+        std::sort (pool.begin(), pool.end(),
+                   [] (const Candidate& a, const Candidate& b) { return a.rank > b.rank; });
+
+        const auto pickCount = juce::jmin (target, static_cast<int> (pool.size()));
+
+        for (int i = 0; i < pickCount; ++i)
+        {
+            const auto& candidate = pool[static_cast<std::size_t> (i)];
+            RawHit hit;
+            hit.piece = DrumPiece::snareGhost;
+            hit.pitch = kSnarePitch;
+            hit.beat = (static_cast<double> (candidate.bar) * barLength + candidate.position) * scale;
+            hit.length = 0.16 * scale;
+            hit.velocity = ghostVelocity;
+            hit.swingable = true;
+            hit.articulation = "ghost";
+            hits.push_back (hit);
+        }
+    }
+}
+
+/**
+    A2-02 (R20 S1): the rules engine takes its velocity shape from the measured tables. The
+    profile's nominal stays the piece's centre, so the kit balance of the style does not move;
+    the corpus supplies the per slot variation. The snare keeps the two family model (accent
+    and ghost) that the kit layers and the Phase 1 acceptance tests pin: the corpus backbeat
+    spread is wider than one kit layer, so sampling it would blur the accent and ghost families.
+*/
+void applyMeasuredVelocities (std::vector<RawHit>& hits,
+                              const DrummerRequest& request,
+                              const StyleProfile& style,
+                              const BandContext& context,
+                              int family,
+                              const GrooveStats& stats)
+{
+    if (family < 0 || ! stats.isBuilt())
+        return;
+
+    const double barLength = static_cast<double> (request.beatsPerBar);
+    const double scale = timeScaleFor (request);
+    const double dynamics = clamp01 (request.dynamics);
+
+    for (auto& hit : hits)
+    {
+        if (hit.fill)
+            continue;
+
+        GroovePiece piece = GroovePiece::kick;
+        double nominal = 0.0;
+        double weight = 0.6;
+
+        switch (hit.piece)
+        {
+            case DrumPiece::kick:      piece = GroovePiece::kick;       nominal = style.kickVelocity;      weight = 1.0; break;
+            case DrumPiece::hatClosed: piece = GroovePiece::hatClosed;  nominal = style.hatNormalVelocity; break;
+            case DrumPiece::hatOpen:   piece = GroovePiece::hatOpen;    nominal = style.hatNormalVelocity; break;
+            case DrumPiece::ride:      piece = GroovePiece::ride;       nominal = style.rideNormalVelocity; break;
+            case DrumPiece::rideBell:  piece = GroovePiece::rideBell;   nominal = style.rideNormalVelocity; break;
+            default: continue;
+        }
+
+        const double anchor = stats.meanVelocity (family, piece);
+
+        if (anchor <= 0.0)
+            continue;
+
+        const double grooveBeat = hit.beat / scale;
+        const int bar = static_cast<int> (std::floor ((grooveBeat + 1.0e-9) / barLength));
+        const double inBar = grooveBeat - static_cast<double> (bar) * barLength;
+        const int slot = ((static_cast<int> (std::llround (inBar * 4.0)) % 16) + 16) % 16;
+        const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+        const double u = players::unit (request.seed, absBar, static_cast<std::uint32_t> (slotTickOf (inBar)),
+                                        players::tag ("rulesVel"));
+        const double sampled = stats.sampleVelocity (family, piece, slot, u, 0.5, dynamics);
+        const double shaped = nominal + intensityShift (request.intensity, weight) + (sampled - anchor);
+        hit.velocity = juce::jlimit (1, 127, static_cast<int> (std::lround (shaped)));
+    }
+}
 
 double fillStepFor (const StyleProfile& style, double fills, double fillComplexity) noexcept
 {
@@ -1100,10 +1316,30 @@ bool snareFamily (DrumPiece piece) noexcept
     return piece == DrumPiece::snare || piece == DrumPiece::snareGhost || piece == DrumPiece::snareRim;
 }
 
+/** S2 residual piece id: kick, snare or hat. Toms, crashes and pedals ride the hat curve. */
+const char* residualPieceId (DrumPiece piece) noexcept
+{
+    switch (piece)
+    {
+        case DrumPiece::kick:      return "kick";
+        case DrumPiece::snare:
+        case DrumPiece::snareGhost:
+        case DrumPiece::snareRim:
+        case DrumPiece::sideStick:
+        case DrumPiece::clap:      return "snare";
+        default:                   return "hat";
+    }
+}
+
+/** A2-02 (R20 S3): the measured lean is applied at this fraction of its size (UNVERIFIED). */
+constexpr double kLeanDepth = 0.6;
+
 void applyPerformanceTiming (std::vector<RawHit>& hits,
                              const DrummerRequest& request,
                              const BandContext& context,
-                             const StyleProfile& style)
+                             const StyleProfile& style,
+                             int family,
+                             const GrooveStats& stats)
 {
     const double beatsPerBar = context.beatsPerBar();
     const double bpm = juce::jmax (20.0, request.bpm);
@@ -1139,6 +1375,17 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
 
     const auto snareCode = static_cast<std::uint32_t> (static_cast<int> (DrumPiece::snare));
 
+    // A2-02: the measured detrended lean at a position in the beat, in milliseconds.
+    auto leanAtQ = [&stats, family] (int q, DrumPiece piece)
+    {
+        if (family < 0 || ! stats.isBuilt())
+            return 0.0;
+
+        const GroovePiece groovePiece = piece == DrumPiece::kick ? GroovePiece::kick
+                                       : (snareFamily (piece) ? GroovePiece::snare : GroovePiece::hatClosed);
+        return juce::jlimit (-12.0, 12.0, stats.leanMsAtQ (family, groovePiece, q));
+    };
+
     for (auto& hit : hits)
     {
         const double straight = juce::jmax (0.0, hit.beat);
@@ -1166,21 +1413,39 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         const bool timekeeper = hit.piece == DrumPiece::hatClosed || hit.piece == DrumPiece::hatPedal
                                 || hit.piece == DrumPiece::ride;
         const double ownScale = timekeeper ? 0.6 : 1.0;
-        const double ownResidual = ownScale * players::normal (timingStream, absBar, slot, pieceCode);
+        const double ownDraw = ownScale * players::normal (timingStream, absBar, slot, pieceCode);
         const bool hatWithSnare = isHatOrRide (hit.piece) && snareSlots.count (std::pair<std::uint32_t, std::uint32_t> (absBar, slot)) > 0;
 
+        // A2-02 (R20 S2): the S2 residual replaces the hand tuned limb jitter. White plus
+        // pink, scaled by the measured sigma of the piece and keyed by the absolute sixteenth.
+        // kResidualScale keeps the band that the S2 sigma adds on top of the shared drift
+        // inside the Phase 1 humanize acceptance window (UNVERIFIED tuning, Owner A/B).
+        constexpr double kResidualScale = 0.85;
+        const auto t16 = static_cast<std::int64_t> (absBar) * 16
+                         + static_cast<std::int64_t> (std::llround (inBar * 4.0));
+        const double pieceResidualMs = kResidualScale * ownScale
+                                       * context.residualMs (residualPieceId (hit.piece), t16);
         const double residual = hatWithSnare
-            ? 0.8 * players::normal (timingStream, absBar, slot, snareCode) + 0.4 * ownResidual
-            : ownResidual;
+            ? 0.8 * kResidualScale * context.residualMs ("snare", t16) + 0.4 * pieceResidualMs
+            : pieceResidualMs;
         const double leadMs = hatWithSnare ? -1.5 : 0.0;
-        const double shiftMs = -feelMs + leanMs + driftMs + leadMs + residual * (1.5 + 3.5 * humanize);
+
+        // A2-02 (R20 S3): the measured sixteenth lean of the non accent kick and snare hits.
+        // The measured per phrase means are applied at leanDepth of their size (UNVERIFIED),
+        // and never to a hit on the beat itself.
+        const int q = ((static_cast<int> (std::llround (inBar * 4.0)) % 4) + 4) % 4;
+        const double sixteenthLeanMs = (q != 0 && (correlatedVelocity (hit.piece) || snareFamily (hit.piece)))
+                                           ? kLeanDepth * leanAtQ (q, hit.piece)
+                                           : 0.0;
+
+        const double shiftMs = -feelMs + leanMs + sixteenthLeanMs + driftMs + leadMs + residual;
 
         hit.beat = juce::jmax (0.0, swung + players::msToBeats (shiftMs, bpm));
 
         // Velocity follows the same residual on the pieces that the body moves
         // together. Hats and cymbals keep no link to their timing.
         if (! hit.fill && style.velocityCorrelation > 0.0 && correlatedVelocity (hit.piece))
-            hit.velocity += juce::roundToInt (residual * 2.5 * humanize * style.velocityCorrelation);
+            hit.velocity += juce::roundToInt (ownDraw * 2.5 * humanize * style.velocityCorrelation);
     }
 }
 
@@ -1571,7 +1836,12 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     std::vector<RawHit> hits;
     hits.reserve (static_cast<std::size_t> (grooveBars) * 40 + 16);
 
+    const auto& stats = GrooveStats::shared();
+    const int family = rulesFamilyFor (request.style, stats);
+
     appendSkeleton (hits, request, style, context, grooveBars);
+    applyMeasuredVelocities (hits, request, style, context, family, stats);
+    applyGhostTarget (hits, request, style, context, grooveBars, family, stats);
 
     // The hi-hat foot closes on a fill's first beat when an open hat is still ringing.
     std::vector<RawHit> pedals;
@@ -1654,7 +1924,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
         }
     }
 
-    applyPerformanceTiming (hits, request, context, style);
+    applyPerformanceTiming (hits, request, context, style, family, stats);
     applyFillStickingFloor (hits, bpm);
     applyReboundTaper (hits, request);
     enforceVelocityFamilies (hits, request, style);

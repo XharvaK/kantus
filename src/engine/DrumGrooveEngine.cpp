@@ -51,6 +51,17 @@ constexpr double kTripletSwingRatio = 2.0 / 3.0;
 constexpr double kSparseComplexity = 0.35;
 constexpr double kRichComplexity = 0.65;
 
+// A2-01 (R20 DR3): synthesised ghosts. A ghost never sits within a 32nd (60 ticks) of an existing
+// snare or of a flam, the slot right after a backbeat takes a 0.3 weight (the measured ghost
+// probability there overstates it), and the corpus ghost family tops out under 50.
+constexpr double kGhostClearBeats = 0.125;
+constexpr double kGhostAfterBackbeatWeight = 0.3;
+constexpr int kGhostVelocityCap = 49;
+
+// A2-02 (R20 S3): the measured sixteenth lean is applied at 0.6 of its measured size, because the
+// measured means include the grid snapping error of the extraction (UNVERIFIED, Owner A/B decides).
+constexpr double kLeanDepth = 0.6;
+
 std::uint32_t u32 (int value) noexcept
 {
     return static_cast<std::uint32_t> (value);
@@ -821,6 +832,7 @@ public:
                 continue;
 
             const double chunkStart = static_cast<double> (chunk * spanBars) * kBarBeats;
+            const std::size_t firstHit = hits.size();
 
             for (int e = 0; e < phrase.eventCount; ++e)
             {
@@ -893,10 +905,8 @@ public:
                 if (piece == GroovePiece::snare && backbeat && ballad && ix < 0.15)
                     piece = GroovePiece::sideStick;
 
-                if (piece == GroovePiece::snare && velocity < 50
-                    && players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("ghost"))
-                           >= juce::jmin (1.0, ghostAmount * 1.6))
-                    continue;
+                // A2-01 (R20 DR3): the old hard 1.6 saturation is gone. The ghost count of
+                // each two bar chunk is set by GrooveStats::ghostTarget in shapeGhosts().
 
                 // Sparse grooves drop ghosts off the backbeat; backbeat ghosts stay.
                 if (thinBar[b] && piece == GroovePiece::snare && velocity < 50 && ! backbeat)
@@ -912,7 +922,195 @@ public:
                 hit.openness = openness;
                 hits.push_back (hit);
             }
+
+            shapeGhosts (chunk, firstHit);
         }
+    }
+
+    /**
+        A2-01 (R20 DR3, fixes B3): Ghost Amount adds ghosts as well as removing them.
+        The chunk's ghost count follows GrooveStats::ghostTarget from its own count and the
+        family's 90th percentile. Below the target the lowest velocities go first, ties broken
+        by unit(seed, bar, slot, "ghostDrop"); above it new ghosts fill free sixteenths
+        weighted by the measured ghost probability, with a velocity from the ghost table and
+        the S3 lean plus the S2 residual on the timing.
+    */
+    void shapeGhosts (int chunk, std::size_t firstHit)
+    {
+        std::vector<std::size_t> ghosts;
+
+        for (std::size_t i = firstHit; i < hits.size(); ++i)
+        {
+            const auto& hit = hits[i];
+
+            if (! hit.dead && hit.piece == GroovePiece::snare && hit.velocity < 50)
+                ghosts.push_back (i);
+        }
+
+        const auto have = static_cast<int> (ghosts.size());
+        const double g0 = static_cast<double> (have);
+        double g90 = 0.0;
+        const bool measured = stats != nullptr && stats->isBuilt() && familyIndex >= 0;
+
+        if (measured)
+            g90 = stats->ghostCountQuantile (familyIndex, 0.9);
+
+        const int target = static_cast<int> (std::lround (GrooveStats::ghostTarget (g0, g90, ghostAmount)));
+
+        if (target < have)
+        {
+            std::sort (ghosts.begin(), ghosts.end(), [this] (std::size_t a, std::size_t b)
+            {
+                const auto& hitA = hits[a];
+                const auto& hitB = hits[b];
+
+                if (hitA.velocity != hitB.velocity)
+                    return hitA.velocity < hitB.velocity;
+
+                return players::unit (seed, u32 (hitA.bar), u32 (hitA.tick), players::tag ("ghostDrop"))
+                     < players::unit (seed, u32 (hitB.bar), u32 (hitB.tick), players::tag ("ghostDrop"));
+            });
+
+            for (int i = 0; i < have - target; ++i)
+                hits[ghosts[static_cast<std::size_t> (i)]].dead = true;
+
+            return;
+        }
+
+        if (target > have)
+            addGhosts (chunk, target - have);
+    }
+
+    /** Free sixteenths of the chunk, ranked by the measured ghost probability and the seed. */
+    void addGhosts (int chunk, int count)
+    {
+        struct Candidate
+        {
+            int bar = 0;
+            int slot = 0;
+            double grid = 0.0;
+            double rank = 0.0;
+        };
+
+        const bool measured = stats != nullptr && stats->isBuilt() && familyIndex >= 0;
+        const double u2Stretch = 0.6 + 0.8 * juce::jlimit (0.0, 1.0, dynamics);
+        const int firstBar = chunk * spanBars;
+        const int lastBar = juce::jmin (bars, firstBar + spanBars);
+        std::vector<Candidate> candidates;
+
+        for (int bar = firstBar; bar < lastBar; ++bar)
+        {
+            for (int slot = 0; slot < 16; ++slot)
+            {
+                const double grid = static_cast<double> (bar) * kBarBeats + static_cast<double> (slot) * 0.25;
+
+                if (grid >= context.regionLengthBeats - 1.0e-9)
+                    continue;
+
+                if (snareNear (grid, kGhostClearBeats) || flamNear (grid))
+                    continue;
+
+                double weight = 0.5;
+
+                if (measured)
+                    weight = stats->ghostProbability (familyIndex, slot);
+
+                if (slot == 5 || slot == 13)
+                    weight *= kGhostAfterBackbeatWeight;
+
+                if (weight <= 1.0e-6)
+                    continue;
+
+                const int absBar = context.regionStartBar + bar;
+                const double draw = players::unit (seed, u32 (absBar), u32 (slot * 120), players::tag ("ghostAdd"));
+
+                Candidate candidate;
+                candidate.bar = bar;
+                candidate.slot = slot;
+                candidate.grid = grid;
+                candidate.rank = std::pow (juce::jmax (1.0e-9, draw), 1.0 / weight);
+                candidates.push_back (candidate);
+            }
+        }
+
+        std::sort (candidates.begin(), candidates.end(),
+                   [] (const Candidate& a, const Candidate& b) { return a.rank > b.rank; });
+
+        const auto pickCount = juce::jmin (count, static_cast<int> (candidates.size()));
+
+        for (int i = 0; i < pickCount; ++i)
+        {
+            const auto& candidate = candidates[static_cast<std::size_t> (i)];
+            const int absBar = context.regionStartBar + candidate.bar;
+            const double u = players::unit (seed, u32 (absBar), u32 (candidate.slot * 120),
+                                            players::tag ("ghostVel"));
+            const double quantile = juce::jlimit (0.0, 1.0, 0.5 + (u - 0.5) * u2Stretch);
+
+            int velocity = measured
+                               ? static_cast<int> (std::lround (stats->ghostVelocityQuantile (familyIndex, quantile)))
+                               : 30;
+            velocity = juce::jlimit (1, kGhostVelocityCap, velocity);
+
+            Hit hit;
+            hit.piece = GroovePiece::snare;
+            hit.bar = candidate.bar;
+            hit.tick = candidate.slot * 120;
+            hit.grid = candidate.grid;
+            hit.beat = ghostBeat (candidate.bar, candidate.slot, candidate.grid);
+            hit.velocity = velocity;
+            hits.push_back (hit);
+        }
+    }
+
+    /** A synthesised ghost keeps the band's grid and takes the S3 lean plus the S2 residual. */
+    double ghostBeat (int bar, int slot, double grid) const
+    {
+        double leanMs = 0.0;
+
+        if (stats != nullptr && stats->isBuilt() && familyIndex >= 0)
+            leanMs = kLeanDepth * juce::jlimit (-12.0, 12.0,
+                                                stats->leanMsAtQ (familyIndex, GroovePiece::snare, slot % 4));
+
+        const auto t16 = static_cast<std::int64_t> (context.regionStartBar + bar) * 16 + slot;
+        const double residualMs = context.residualMs ("snare", t16);
+        const double placed = placeBeat (grid, 0.0, sourceSwingRatio, true);
+
+        return juce::jmax (0.0, placed + players::msToBeats (leanMs + residualMs, realBpm));
+    }
+
+    /** True when a live snare family hit sits within windowBeats of a grid beat. */
+    bool snareNear (double grid, double windowBeats) const
+    {
+        for (const auto& hit : hits)
+            if (! hit.dead && isSnarePiece (hit.piece) && std::abs (hit.grid - grid) <= windowBeats + 1.0e-9)
+                return true;
+
+        return false;
+    }
+
+    /** True when the grid beat lies near a flam: a 32nd guard around two snare hits struck together. */
+    bool flamNear (double grid) const
+    {
+        for (std::size_t i = 0; i < hits.size(); ++i)
+        {
+            if (hits[i].dead || ! isSnarePiece (hits[i].piece))
+                continue;
+
+            for (std::size_t j = i + 1; j < hits.size(); ++j)
+            {
+                if (hits[j].dead || ! isSnarePiece (hits[j].piece))
+                    continue;
+
+                if (std::abs (hits[i].grid - hits[j].grid) > kGhostClearBeats)
+                    continue;
+
+                if (std::abs (grid - hits[i].grid) <= 2.0 * kGhostClearBeats
+                    || std::abs (grid - hits[j].grid) <= 2.0 * kGhostClearBeats)
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     /** A-05: keep the corpus groove and bend the kicks toward the followed track.

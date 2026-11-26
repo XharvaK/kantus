@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <numeric>
 #include <set>
 #include <utility>
 #include <vector>
@@ -192,6 +193,69 @@ double GrooveStats::ghostVelocityQuantile (int family, double q) const noexcept
         return 0.0;
 
     return knotInterpolated (families[static_cast<std::size_t> (family)].ghostVelQ, q);
+}
+
+double GrooveStats::ghostCountQuantile (int family, double q) const noexcept
+{
+    if (family < 0 || family >= static_cast<int> (families.size()))
+        return 0.0;
+
+    return knotInterpolated (families[static_cast<std::size_t> (family)].ghostCountQ, q);
+}
+
+double GrooveStats::meanVelocity (int family, GroovePiece piece) const noexcept
+{
+    if (family < 0 || family >= static_cast<int> (families.size()))
+        return 0.0;
+
+    const int pieceIndex = static_cast<int> (piece);
+
+    if (pieceIndex < 0 || pieceIndex >= pieceCount)
+        return 0.0;
+
+    return families[static_cast<std::size_t> (family)].meanVel[static_cast<std::size_t> (pieceIndex)];
+}
+
+double GrooveStats::leanMsAtQ (int family, GroovePiece piece, int q) const noexcept
+{
+    if (family < 0 || family >= static_cast<int> (families.size()))
+        return 0.0;
+
+    const int pieceIndex = static_cast<int> (piece);
+
+    if (pieceIndex < 0 || pieceIndex >= pieceCount || q < 0 || q >= 4)
+        return 0.0;
+
+    return families[static_cast<std::size_t> (family)].leanAtQ[static_cast<std::size_t> (pieceIndex)]
+                                                          [static_cast<std::size_t> (q)];
+}
+
+double GrooveStats::snareAccentMean (int family) const noexcept
+{
+    if (family < 0 || family >= static_cast<int> (families.size()))
+        return 0.0;
+
+    return families[static_cast<std::size_t> (family)].snareAccentVelocityMean;
+}
+
+double GrooveStats::snareGhostMean (int family) const noexcept
+{
+    if (family < 0 || family >= static_cast<int> (families.size()))
+        return 0.0;
+
+    return families[static_cast<std::size_t> (family)].snareGhostVelocityMean;
+}
+
+double GrooveStats::ghostTarget (double g0, double g90, double g) noexcept
+{
+    const double amount = juce::jlimit (0.0, 1.0, g);
+    const double base = juce::jmax (0.0, g0);
+    const double busy = juce::jmax (0.0, g90);
+
+    if (amount <= 0.5)
+        return base * 2.0 * amount;
+
+    return base + (2.0 * amount - 1.0) * juce::jmax (0.0, busy - base);
 }
 
 double GrooveStats::meanOffsetMs (int family, GroovePiece piece) const noexcept
@@ -460,6 +524,40 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                         = values.empty() ? 0.0 : quantileOfSorted (values, quantileKnots[k]);
             }
         }
+
+        // A2-02: the pooled mean velocity of each piece, the anchor the rules engine keeps
+        // its kit balance on while the tables supply the shape.
+        for (int pieceIndex = 0; pieceIndex < pieceCount; ++pieceIndex)
+        {
+            double sum = 0.0;
+            int count = 0;
+
+            for (int slot = 0; slot < slotCount; ++slot)
+                for (double value : velocities[f][static_cast<std::size_t> (slot)][static_cast<std::size_t> (pieceIndex)])
+                {
+                    sum += value;
+                    ++count;
+                }
+
+            result.families[f].meanVel[static_cast<std::size_t> (pieceIndex)]
+                = count > 0 ? sum / static_cast<double> (count) : 0.0;
+        }
+    }
+
+    // A2-01: the ghost snare count of one playable phrase, per family.
+    for (std::size_t f = 0; f < result.families.size(); ++f)
+    {
+        std::vector<double> counts;
+        counts.reserve (familyPhrases[f].size());
+
+        for (const auto& info : familyPhrases[f])
+            counts.push_back (static_cast<double> (phrases[static_cast<std::size_t> (info.phrase)].ghostCount));
+
+        std::sort (counts.begin(), counts.end());
+
+        for (int k = 0; k < quantileCount; ++k)
+            result.families[f].ghostCountQ[static_cast<std::size_t> (k)]
+                = counts.empty() ? 0.0 : quantileOfSorted (counts, quantileKnots[k]);
     }
 
     for (std::size_t f = 0; f < result.families.size(); ++f)
@@ -499,6 +597,25 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
             lean.meanMs = mean;
             lean.sdMs = std::sqrt (juce::jmax (0.0, variance));
             lean.count = static_cast<int> (pooled.size());
+
+            // A2-02 (R20 S3): the detrended mean offset at each 16th position inside the
+            // beat. The pooled mean is subtracted, so a take's global lean is removed and
+            // only the shape of the beat is left.
+            for (int q = 0; q < 4; ++q)
+            {
+                double qSum = 0.0;
+                int qCount = 0;
+
+                for (int slot = q; slot < slotCount; slot += 4)
+                    for (double value : offsets[f][static_cast<std::size_t> (slot)][static_cast<std::size_t> (pieceIndex)])
+                    {
+                        qSum += value;
+                        ++qCount;
+                    }
+
+                result.families[f].leanAtQ[static_cast<std::size_t> (pieceIndex)][static_cast<std::size_t> (q)]
+                    = qCount > 0 ? qSum / static_cast<double> (qCount) - mean : 0.0;
+            }
 
             double lagSum = 0.0;
             int lagCount = 0;
@@ -561,6 +678,7 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
         std::vector<std::array<int, slotCount>> snares (result.families.size());
         std::vector<std::array<int, slotCount>> ghosts (result.families.size());
         std::vector<std::vector<double>> ghostVelocities (result.families.size());
+        std::vector<std::vector<double>> accentVelocities (result.families.size());
 
         for (std::size_t p = 0; p < performances.size(); ++p)
         {
@@ -598,6 +716,11 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                         ghostVelocities[static_cast<std::size_t> (performance.styleIndex)]
                             .push_back (static_cast<double> (events[e].velocity));
                     }
+                    else
+                    {
+                        accentVelocities[static_cast<std::size_t> (performance.styleIndex)]
+                            .push_back (static_cast<double> (events[e].velocity));
+                    }
                 }
             }
         }
@@ -619,6 +742,18 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
             for (int k = 0; k < quantileCount; ++k)
                 result.families[f].ghostVelQ[static_cast<std::size_t> (k)]
                     = values.empty() ? 0.0 : quantileOfSorted (values, quantileKnots[k]);
+
+            // A2-02: the two snare families' own means, so the rules engine takes its ghost
+            // gap from the corpus instead of a hand tuned constant.
+            const auto& accents = accentVelocities[f];
+            result.families[f].snareGhostVelocityMean
+                = values.empty() ? 0.0
+                                 : std::accumulate (values.begin(), values.end(), 0.0)
+                                       / static_cast<double> (values.size());
+            result.families[f].snareAccentVelocityMean
+                = accents.empty() ? 0.0
+                                  : std::accumulate (accents.begin(), accents.end(), 0.0)
+                                        / static_cast<double> (accents.size());
         }
     }
 
