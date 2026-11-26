@@ -875,6 +875,52 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
               std::abs(shipped - 0.3) < 1e-9 && kept && std::abs(stored - 0.9) < 1e-9);
     }
 
+    // A2-04 (R20 DR5): the PLAYER node's lastFillSpans matches the bars that carry fills.
+    {
+        const auto trackId = createMidiTrack(service, "Players Fill Spans");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 480 },
+                                                         { "bars", 16 }, { "style", "rock" }, { "seed", 21 },
+                                                         { "params", objectOf({ { "fills", 0.9 } }) } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+        juce::String spanBars;
+        bool spansOkay = false;
+
+        if (clip != nullptr) {
+            auto node = clip->state.getChildWithName(PlayerController::playerNode());
+            const auto spans = juce::JSON::parse(node.getProperty("lastFillSpans").toString());
+            juce::StringArray fromSpans;
+
+            if (auto* list = spans.getArray()) {
+                for (const auto& entry : *list) {
+                    if (countOf(entry) == 0)
+                        continue;
+
+                    const int bar = static_cast<int>(numberOf(vget(entry, "bar")));
+                    const double lengthBeats = numberOf(vget(entry, "lengthBeats"));
+
+                    if (lengthBeats <= 0.0)
+                        spansOkay = false;
+
+                    fromSpans.addIfNotAlreadyThere(juce::String(bar));
+                }
+
+                std::sort(fromSpans.begin(), fromSpans.end());
+                spanBars = fromSpans.joinIntoString(",");
+            }
+
+            const auto fillBars = node.getProperty("lastFillBars").toString();
+            juce::StringArray fromNotes;
+            fromNotes.addTokens(fillBars, ",", {});
+            std::sort(fromNotes.begin(), fromNotes.end());
+
+            spansOkay = spans.isArray() && fromSpans.size() > 0 && spanBars == fromNotes.joinIntoString(",");
+        }
+
+        check("Players_LastFillSpansMatchTheFillBars (" + spanBars + ")", spansOkay);
+    }
+
     // A-02 (R20 W0 row 4): the region digest carries the measured corpus facts.
     {
         const auto trackId = createMidiTrack(service, "Players Inspect Digests");

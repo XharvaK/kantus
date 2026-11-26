@@ -609,6 +609,104 @@ void checkVariation (const CheckFn& check, const GrooveLibrary& library)
            plain.size() >= 8 && varied.size() == plain.size() && variedCount > plainCount && noTriple);
 }
 
+/** A2-04 (R20 DR5, T9): the fill ladder from the section start, the crescendo, the landing
+    crash and the crashless drop. */
+void checkFillLadder (const CheckFn& check, const GrooveLibrary& library)
+{
+    if (missing (library, "DrumGroove_FillLadderCrescendoAndLanding", check))
+        return;
+
+    auto context = makeContext (48, 100.0);
+
+    SectionSpan verse;
+    verse.name = "Verse";
+    verse.role = SectionRole::verse;
+    verse.startBeat = 0.0;
+    verse.endBeat = 64.0;
+    verse.energy = 0.45;
+
+    SectionSpan chorus;
+    chorus.name = "Chorus";
+    chorus.role = SectionRole::chorus;
+    chorus.startBeat = 64.0;
+    chorus.endBeat = 128.0;
+    chorus.energy = 0.85;
+
+    SectionSpan quiet;
+    quiet.name = "Verse 2";
+    quiet.role = SectionRole::verse;
+    quiet.startBeat = 128.0;
+    quiet.endBeat = 192.0;
+    quiet.energy = 0.4;
+
+    context.sections = { verse, chorus, quiet };
+
+    auto request = makeRequest ("rock", 48);
+    request.variation = 0.0;
+
+    auto fillBarSet = [&request, &context] (double fills)
+    {
+        request.fills = fills;
+        std::set<int> bars;
+
+        for (const auto& note : renderWith (request, context))
+            if (note.articulation.startsWith ("fill"))
+                bars.insert (barOf (note));
+
+        return bars;
+    };
+
+    std::vector<std::size_t> counts;
+
+    for (double fills : { 0.1, 0.3, 0.5, 0.75, 1.0 })
+        counts.push_back (fillBarSet (fills).size());
+
+    bool rising = true;
+
+    for (std::size_t i = 1; i < counts.size(); ++i)
+        rising = rising && counts[i] >= counts[i - 1];
+
+    // A fill into the louder chorus, and none of its bar 15 notes below the first third.
+    request.fills = 0.6;
+    const auto rising2 = renderWith (request, context);
+    double firstThird = 0.0;
+    double lastThird = 0.0;
+    int firstCount = 0;
+    int lastCount = 0;
+
+    for (const auto& note : rising2)
+    {
+        if (! note.articulation.startsWith ("fill") || barOf (note) != 15)
+            continue;
+
+        if (note.startBeats < 15.0 * kBar + 1.0)
+        {
+            firstThird += note.velocity;
+            ++firstCount;
+        }
+        else if (note.startBeats >= 16.0 * kBar - 1.0)
+        {
+            lastThird += note.velocity;
+            ++lastCount;
+        }
+    }
+
+    const double firstMean = firstCount > 0 ? firstThird / firstCount : 0.0;
+    const double lastMean = lastCount > 0 ? lastThird / lastCount : 0.0;
+
+    const bool rises = hasCrashAt (rising2, 16.0 * kBar) && lastCount > 0 && firstCount > 0
+                       && lastMean - firstMean >= 4.0;
+
+    // The drop into Verse 2 lands without a crash.
+    const bool dropQuiet = ! hasCrashAt (rising2, 32.0 * kBar) && fillBarSet (0.6).count (31) > 0;
+
+    check ("DrumGroove_FillLadderCrescendoAndLanding (" + juce::String (static_cast<int> (counts[0])) + ","
+               + juce::String (static_cast<int> (counts[1])) + "," + juce::String (static_cast<int> (counts[2])) + ","
+               + juce::String (static_cast<int> (counts[3])) + "," + juce::String (static_cast<int> (counts[4]))
+               + " fill bars; crescendo " + juce::String (firstMean, 1) + " to " + juce::String (lastMean, 1) + ")",
+           rising && counts[4] > counts[0] && rises && dropQuiet);
+}
+
 /** A2-01 (R20 DR3, T3): Ghost Amount adds ghosts as well as removing them, following the
     target function from the take's own ghost count and the family's 90th percentile. */
 void checkGhostTarget (const CheckFn& check, const GrooveLibrary& library)
@@ -1340,6 +1438,7 @@ void runDrumGrooveEngineSelfTests (const CheckFn& check)
     checkGhostTarget (check, library);
     checkVariation (check, library);
     checkFills (check, library);
+    checkFillLadder (check, library);
     checkBackbeat (check, library);
     checkFourLimbs (check, library);
     checkAlive (check, library);
