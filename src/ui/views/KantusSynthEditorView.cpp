@@ -301,11 +301,8 @@ void KantusSynthEditorView::setLoadingIndicatorForTest(bool visible, float progr
     soundTitleLabel.setBorderSize(
         juce::BorderSize<int>(0, 0, 0, visible ? studio_ui::px(norma::core::space::s48 * 1.5f) : 0));
 
-    if (visible) {
-        soundTitleLabel.setText("Loading " + juce::String(
-                                    juce::roundToInt(loadingIndicatorProgress * 100.0f)) + "%",
-                                juce::dontSendNotification);
-    }
+    if (visible)
+        soundTitleLabel.setText("Loading", juce::dontSendNotification);
 
     repaint(headerBounds);
 }
@@ -565,11 +562,9 @@ void KantusSynthEditorView::syncFromPlugin()
                                           : 0));
 
     if (loadingNow) {
-        const auto percent = juce::roundToInt(loadingIndicatorProgress * 100.0f);
         const auto name = p->getPendingBankDisplayName();
-        soundTitleLabel.setText(loadingIndicatorVisible
-                                    ? "Loading " + name + " " + juce::String(percent) + "%"
-                                    : "Loading: " + name,
+        soundTitleLabel.setText(loadingIndicatorVisible ? "Loading " + name
+                                                        : "Loading: " + name,
                                 juce::dontSendNotification);
     } else if (p->isSf2Loaded()) {
         soundTitleLabel.setText(p->getLoadedSf2PresetName().isNotEmpty()
