@@ -567,6 +567,69 @@ void checkGhosts (const CheckFn& check, const GrooveLibrary& library)
     check ("DrumGroove_GhostAmountThinsOnlyGhosts", noGhosts && same && ! a.empty());
 }
 
+/** A2-01 (R20 DR3, T3): Ghost Amount adds ghosts as well as removing them, following the
+    target function from the take's own ghost count and the family's 90th percentile. */
+void checkGhostTarget (const CheckFn& check, const GrooveLibrary& library)
+{
+    if (missing (library, "DrumGroove_GhostAmountFollowsTheTarget", check))
+        return;
+
+    const auto context = makeContext (8, 100.0);
+    auto request = makeRequest ("rock", 8);
+    request.fills = 0.0;
+
+    auto countAt = [&request, &context] (double amount)
+    {
+        request.ghostAmount = amount;
+        int count = 0;
+
+        for (const auto& note : renderWith (request, context))
+            if (note.pitch == 38 && note.velocity < 50)
+                ++count;
+
+        return count;
+    };
+
+    // A sparse take: few recorded ghosts, so the target has room to grow above 0.5.
+    int bestSeed = 0;
+    int bestCount = -1;
+
+    for (std::uint32_t seed = 1; seed <= 40; ++seed)
+    {
+        request.seed = seed * 101u;
+        const int middle = countAt (0.5);
+
+        if (middle >= 2 && middle <= 12 && (bestCount < 0 || middle < bestCount))
+        {
+            bestCount = middle;
+            bestSeed = static_cast<int> (seed);
+        }
+    }
+
+    if (bestSeed == 0)
+        request.seed = 4242;
+    else
+        request.seed = static_cast<std::uint32_t> (bestSeed) * 101u;
+
+    std::vector<int> counts;
+
+    for (double amount : { 0.0, 0.25, 0.5, 0.75, 1.0 })
+        counts.push_back (countAt (amount));
+
+    bool monotone = counts.front() == 0;
+
+    for (std::size_t i = 1; i < counts.size(); ++i)
+        monotone = monotone && counts[i] >= counts[i - 1];
+
+    const double growth = counts[2] > 0 ? static_cast<double> (counts[4]) / static_cast<double> (counts[2]) : 0.0;
+
+    check ("DrumGroove_GhostAmountFollowsTheTarget (" + juce::String (counts[0]) + ","
+               + juce::String (counts[1]) + "," + juce::String (counts[2]) + ","
+               + juce::String (counts[3]) + "," + juce::String (counts[4])
+               + " growth " + juce::String (growth, 2) + ")",
+           monotone && counts[2] >= 2 && growth >= 1.3);
+}
+
 void checkFills (const CheckFn& check, const GrooveLibrary& library)
 {
     if (missing (library, "DrumGroove_FillsComeFromTheHumanLibrary", check))
@@ -1232,6 +1295,7 @@ void runDrumGrooveEngineSelfTests (const CheckFn& check)
     checkHumanMicrotiming (check, library);
     checkSteering (check, library);
     checkGhosts (check, library);
+    checkGhostTarget (check, library);
     checkFills (check, library);
     checkBackbeat (check, library);
     checkFourLimbs (check, library);
