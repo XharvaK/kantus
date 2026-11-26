@@ -193,7 +193,7 @@ struct KeysTuning
     // (Goebl 2001 ties melody lead to velocity differences; the exact slope is not measured here).
     static constexpr double melodyLeadPerVelocity = 0.6;   // 2H-A08: 0.5 after the top bonus halved, UNVERIFIED
     static constexpr double melodyLeadMaxMs = 12.0;
-    static constexpr double topVoiceVelocityBonus = 10.0;   // inside the plan's 6 to 12, UNVERIFIED
+    static constexpr double topVoiceVelocityBonus = 9.0;   // inside the plan's 6 to 12, UNVERIFIED
 
     // C2-07 R20 K6: comping with the drums. UNVERIFIED: tune with a Rhodes and a Funk Clav take.
     static constexpr float followOnsetWeight = 0.4f;        // kick or snare weight that counts as a hit
@@ -1890,12 +1890,14 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
 
     if (! left && n >= 2)
     {
+        // 2H-A12: the lead follows the top voice's lead over the inner voices, the same gap
+        // the top voice check measures, so the top bonus and the lead stay in one band.
         double mean = 0.0;
 
-        for (int velocity : velocities)
-            mean += velocity;
+        for (int i = 0; i + 1 < n; ++i)
+            mean += static_cast<double> (velocities[static_cast<std::size_t> (i)]);
 
-        mean /= static_cast<double> (n);
+        mean /= static_cast<double> (n - 1);
         melodyLeadMs = juce::jlimit (0.0, KeysTuning::melodyLeadMaxMs,
                                      KeysTuning::melodyLeadPerVelocity
                                          * (static_cast<double> (velocities.back()) - mean));
