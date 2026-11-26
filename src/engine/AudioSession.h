@@ -86,6 +86,9 @@ public:
 
     te::Engine& getEngine() noexcept { return *engine; }
     bool isHeadlessSession() const noexcept { return ! hardwareDevicesOpened; }
+    /** Test hook: the document position signature the revision listener compares
+        (plan 22 item 2H-B04). */
+    juce::String getUndoSignatureForTest() const { return makeUndoSignature(); }
 
     //==============================================================================
     // One render at a time across every entry point (UI bounce, freeze, render.export,

@@ -774,6 +774,53 @@ void runSessionSafetySelfTests(AudioSession& session,
                                + " command=" + juce::String(static_cast<int>(commandApplied))),
               defaultAll && honoured && restored && commandApplied);
     }
+
+    // 2H-B04: the history-position signature keeps the newest transactions, so it is the
+    // same before an edit and after undoing that edit at the history cap; the audio
+    // session signature also names an open transaction.
+    {
+        um.clearUndoHistory();
+        safety.setUndoHistoryDepth(100);
+
+        juce::ValueTree scratch("B04SCRATCH");
+        for (int i = 0; i < 105; ++i) {
+            um.beginNewTransaction("B04 Step " + juce::String(i + 1));
+            scratch.setProperty("value", i, &um);
+        }
+
+        const int retained = um.getUndoDescriptions().size();
+
+        safety.markClean();
+        um.beginNewTransaction("B04 Extra");
+        scratch.setProperty("value", 105, &um);
+        const bool dirtyAfterEdit = safety.isDirty();
+        const bool undone = um.canUndo() && um.undo();
+        const bool cleanAfterUndo = ! safety.isDirty();
+
+        // An open transaction is part of the position, so a command that leaves one open
+        // is a document change even when the label and time match the saved step.
+        um.clearUndoHistory();
+        safety.markClean();
+        um.beginNewTransaction("B04 Open");
+        scratch.setProperty("open", 1, &um);
+        const auto openSignature = session.getUndoSignatureForTest();
+        undo::sealOpenTransaction(edit);
+        const auto sealedSignature = session.getUndoSignatureForTest();
+        const bool openMarked = openSignature.endsWith("|open")
+                                && ! sealedSignature.contains("|open")
+                                && openSignature != sealedSignature;
+
+        um.clearUndoHistory();
+        safety.markClean();
+
+        check("2H-B04 the save signature survives the history cap and marks an open transaction"
+                  " retained=" + juce::String(retained)
+                  + " dirtyAfterEdit=" + juce::String(static_cast<int>(dirtyAfterEdit))
+                  + " undone=" + juce::String(static_cast<int>(undone))
+                  + " cleanAfterUndo=" + juce::String(static_cast<int>(cleanAfterUndo))
+                  + " openMarked=" + juce::String(static_cast<int>(openMarked)),
+              retained == 100 && dirtyAfterEdit && undone && cleanAfterUndo && openMarked);
+    }
 }
 
 } // namespace kantus::tests
