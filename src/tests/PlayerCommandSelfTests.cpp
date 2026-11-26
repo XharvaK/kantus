@@ -858,7 +858,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                                               objectOf({ { "trackId", trackId }, { "bar", 472 },
                                                          { "bars", 8 }, { "style", "rock" }, { "seed", 13 } }));
         const auto clipId = vget(inserted.readback, "clipId").toString();
-        auto* clip = midiClipById(*service.edit(), clipId);
+        auto* clip = midiClipById(edit, clipId);
         const double shipped = clip != nullptr
                                    ? numberOf(vget(PlayerController::getRecipe(*clip), "variation")) : -1.0;
 
