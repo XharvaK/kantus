@@ -1327,6 +1327,145 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
           countRackInstances(*track) == 1 && countReturnTracks(edit, pluginId) == 1);
 }
 
+// 2H-C02: sidechain key buses are internal, cycles are rejected and the key follows edits.
+void testSidechainHardening(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
+    auto* keyTrack = projects.addAudioTrack("C02 Key");
+    auto* toneTrack = projects.addAudioTrack("C02 Tone");
+    const auto kickFile = directory.getChildFile("c02-kick.wav");
+    const auto toneFile = directory.getChildFile("c02-tone.wav");
+
+    bool built = keyTrack != nullptr && toneTrack != nullptr
+                 && writeSidechainTestAudio(kickFile, true)
+                 && writeSidechainTestAudio(toneFile, false);
+
+    te::Plugin::Ptr plugin;
+    ChannelDynamicsPlugin* dynamics = nullptr;
+    bool wired = false;
+    juce::String wireError;
+
+    if (built) {
+        const te::TimeRange clipRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        built = keyTrack->insertWaveClip("C02 Kick", kickFile, te::ClipPosition { clipRange, {} }, false) != nullptr
+                && toneTrack->insertWaveClip("C02 Tone", toneFile, te::ClipPosition { clipRange, {} }, false) != nullptr;
+
+        plugin = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+        dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+        if (dynamics != nullptr) {
+            dynamics->setGateEnabled(false);
+            dynamics->setCompEnabled(true);
+            dynamics->setThresholdDb(-24.0f);
+            dynamics->setRatio(20.0f);
+            dynamics->setAttackMs(5.0f);
+            dynamics->setReleaseMs(120.0f);
+            dynamics->setMakeupDb(0.0f);
+            dynamics->setLimiterEnabled(false);
+            toneTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+            wired = PluginHostManager::setPluginSidechainSource(*edit, *plugin,
+                                                               keyTrack->itemID.toString(), true,
+                                                               &wireError);
+        }
+    }
+
+    auto countKeyBuses = [&edit] {
+        int count = 0;
+
+        for (auto* track : te::getAudioTracks(*edit))
+            if (track != nullptr
+                && track->state.getProperty("kantusTrackKind").toString() == "sidechainKey")
+                ++count;
+
+        return count;
+    };
+
+    te::AudioTrack* keyBus = nullptr;
+
+    for (auto* track : te::getAudioTracks(*edit))
+        if (track != nullptr
+            && track->state.getProperty("kantusTrackKind").toString() == "sidechainKey")
+            keyBus = track;
+
+    bool listedAsSource = false;
+
+    if (plugin != nullptr && keyBus != nullptr)
+        for (const auto& source : PluginHostManager::getSidechainSources(*edit, *plugin))
+            listedAsSource = listedAsSource || source.trackId == keyBus->itemID.toString();
+
+    check("C02 a pre-fader key bus is tagged sidechainKey and stays out of the key list (buses "
+              + juce::String(countKeyBuses()) + ", listed "
+              + juce::String(listedAsSource ? "yes" : "no") + ")",
+          wired && countKeyBuses() == 1 && ! listedAsSource);
+
+    auto& um = edit->getUndoManager();
+    const auto sourceBefore = plugin != nullptr ? PluginHostManager::getPluginSidechainSourceId(*plugin)
+                                                : juce::String();
+    const auto labelBefore = um.getUndoDescription();
+    um.undo();
+    const bool undone = countKeyBuses() == 0
+                        && (plugin == nullptr || PluginHostManager::getPluginSidechainSourceId(*plugin).isEmpty());
+    um.redo();
+    const bool redone = countKeyBuses() == 1
+                        && plugin != nullptr
+                        && PluginHostManager::getPluginSidechainSourceId(*plugin) == sourceBefore;
+    check("C02 a pre-fader key undoes and redoes as one step (label '" + labelBefore + "')",
+          wired && undone && redone);
+
+    // A muted key track feeding a soloed destination must still duck.
+    if (built && keyTrack != nullptr && toneTrack != nullptr) {
+        keyTrack->setMute(true);
+        toneTrack->setSolo(true);
+
+        const te::TimeRange renderRange(te::TimePosition::fromSeconds(0.0),
+                                        te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        const auto renderFile = directory.getChildFile("c02-mute-solo.wav");
+        juce::Array<te::Track*> renderTracks;
+        renderTracks.add(keyTrack);
+        renderTracks.add(toneTrack);
+        const bool rendered = wired && dynamics != nullptr
+                              && analysis::renderRangeToWav(*edit, renderTracks, false,
+                                                            renderRange, renderFile);
+        juce::AudioBuffer<float> audio;
+        double rate = kSidechainSampleRate;
+        const bool read = rendered && readSidechainRender(renderFile, audio, rate);
+        const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
+        const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
+        const double duckDb = baselineDb - duckedDb;
+
+        check("C02 a muted key track still ducks a soloed destination (measured "
+                  + juce::String(duckDb, 2) + " dB, wire '"
+                  + (wired ? juce::String("ok") : wireError) + "')",
+              read && duckDb >= 6.0);
+
+        keyTrack->setMute(false);
+        toneTrack->setSolo(false);
+    }
+
+    // An indirect loop (key track keyed from the destination) is rejected.
+    te::Plugin::Ptr second;
+    bool cycleAccepted = false;
+    juce::String cycleError;
+
+    if (built && keyTrack != nullptr && toneTrack != nullptr) {
+        second = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+
+        if (second != nullptr) {
+            keyTrack->pluginList.insertPlugin(second, 0, nullptr);
+            cycleAccepted = PluginHostManager::setPluginSidechainSource(*edit, *second,
+                                                                       toneTrack->itemID.toString(),
+                                                                       false, &cycleError);
+        }
+    }
+
+    check("C02 an indirect sidechain cycle is rejected ("
+              + (cycleError.isNotEmpty() ? cycleError : juce::String("accepted")) + ")",
+          built && second != nullptr && ! cycleAccepted && cycleError.isNotEmpty());
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -1336,6 +1475,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
 
     const auto directory = makeHostingTestDirectory("Hosting");
     testAddInstrumentOutputs(check, directory);
+    testSidechainHardening(check, session, directory);
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
