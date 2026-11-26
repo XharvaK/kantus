@@ -560,6 +560,10 @@ private:
     void rebuildHeaderWidgets();
     void layoutHeaderWidgets();
     void syncHeaderControlStates(bool force = false);
+    /** One widget's state from its track, shared by the full sync and the diff (item E-08). */
+    void syncHeaderControlState(HeaderWidgets& widget, bool force);
+    /** Resets every displayed field of a widget from its track (plan 22 item E-08). */
+    void updateHeaderWidgetFromTrack(HeaderWidgets& w);
     void rebuildTrackMeterBindings();
     void detachAllTrackMeters();
     void updateScrollBars();

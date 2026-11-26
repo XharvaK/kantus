@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <unordered_map>
 
 namespace kantus {
 
@@ -419,6 +421,10 @@ bool MixerViewComponent::metersVisible() const noexcept
 
 void MixerViewComponent::visibilityChanged()
 {
+    // A hidden mixer records its dirty state and refreshes once when shown again
+    // (plan 22 item E-08).
+    if (isVisible() && tracksDirty)
+        refreshTracks();
 }
 
 void MixerViewComponent::refreshTracks()
@@ -430,6 +436,11 @@ void MixerViewComponent::refreshTracks()
     if (perf.enabled)
         ++perf.refreshTracksCalls;
 
+    if (!isVisible()) {
+        tracksDirty = true;
+        return;
+    }
+
     const bool auxBusesFull = ChannelStripComponent::countAuxBusesInUse(*edit) >= ChannelStripComponent::kMaxAuxBusCount;
     addAuxBusBtn.setEnabled(! auxBusesFull);
     addAuxBusBtn.setTooltip(auxBusesFull
@@ -438,7 +449,16 @@ void MixerViewComponent::refreshTracks()
 
     const auto savedScrollPos = stripsViewport.getViewPosition();
 
-    stripRack->removeAllChildren();
+    // Reuse the strip a track already has; create only for a new track and remove only for
+    // a track that went away (plan 22 item E-08).
+    std::unordered_map<std::uint64_t, std::unique_ptr<ChannelStripComponent>> reusable;
+    for (auto& existing : trackStrips) {
+        if (existing == nullptr)
+            continue;
+        auto* existingTrack = existing->getTrack();
+        const auto key = existingTrack != nullptr ? existingTrack->itemID.getRawID() : 0;
+        reusable[key] = std::move(existing);
+    }
     trackStrips.clear();
 
     const auto allTracks = te::getAudioTracks(*edit);
@@ -461,9 +481,19 @@ void MixerViewComponent::refreshTracks()
         if (track == nullptr || !matchesFilter(*track))
             continue;
 
-        auto strip = std::make_unique<ChannelStripComponent>(*edit, pluginHost, projectController, laf, false);
-        if (perf.enabled)
-            ++perf.stripCreates;
+        std::unique_ptr<ChannelStripComponent> strip;
+
+        if (const auto it = reusable.find(track->itemID.getRawID()); it != reusable.end()) {
+            strip = std::move(it->second);
+            reusable.erase(it);
+        }
+
+        if (strip == nullptr) {
+            strip = std::make_unique<ChannelStripComponent>(*edit, pluginHost, projectController, laf, false);
+            if (perf.enabled)
+                ++perf.stripCreates;
+        }
+
         strip->setTrack(track);
         strip->setSelected(selectedTrack != nullptr && track == selectedTrack);
         strip->onNotice = [this](const juce::String& message) {
@@ -513,6 +543,14 @@ void MixerViewComponent::refreshTracks()
         trackStrips.push_back(std::move(strip));
     }
 
+    for (auto& entry : reusable) {
+        if (entry.second != nullptr) {
+            stripRack->removeChildComponent(entry.second.get());
+            if (perf.enabled)
+                ++perf.stripRemovals;
+        }
+    }
+
     switch (activeFilter) {
         case TrackFilter::buses:
             stripRack->setEmptyMessage("No aux channel strips yet. Click + Aux to create one.");
@@ -530,6 +568,8 @@ void MixerViewComponent::refreshTracks()
 
     if (masterStrip != nullptr)
         masterStrip->refreshFromTrack();
+
+    tracksDirty = false;
 
     layoutStripRack();
     stripsViewport.setViewPosition(savedScrollPos);

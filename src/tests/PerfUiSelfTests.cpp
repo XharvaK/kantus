@@ -90,12 +90,6 @@ bool imagesEqualInRect(const juce::Image& a, const juce::Image& b, juce::Rectang
     return imagesEqualInRect(a, b, { 0, 0, a.getWidth(), a.getHeight() });
 }
 
-void perfLog(const juce::String& text)
-{
-    juce::File::getSpecialLocation(juce::File::tempDirectory)
-        .getChildFile("kantus-perfui-trace.txt")
-        .appendText(text + "\n");
-}
 juce::MouseEvent makePerfMouseEvent(juce::Component& target, juce::Point<int> pos, juce::Point<int> downPos)
 {
     const auto now = juce::Time::getCurrentTime();
@@ -439,7 +433,6 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Perf UI E-07 mixer meters do no work while hidden and cache the track list",
               hiddenUpdates == 0 && hiddenLookups == 0 && visibleUpdates > 0);
-        perfLog("E-07 end");
     }
 
     // E-09: live clip drag writes the model at most 15 times a second, keeps the final
@@ -454,21 +447,17 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         auto* track = controller.addMidiTrack("Perf drag");
         auto* clip = track != nullptr ? addPerfMidiClip(*edit, *track, 0.0, 8.0) : nullptr;
         view.refreshFromEdit();
-        perfLog("E-09 begin");
 
         const auto clipRect = clip != nullptr ? view.getClipBoundsInCanvas(*clip, 0)
                                               : juce::Rectangle<int>{};
         const auto clipId = clip != nullptr ? clip->itemID : te::EditItemID{};
-        perfLog("E-09 clipRect w=" + juce::String(clipRect.getWidth()));
         int writes = 0;
         int undoSteps = 0;
         juce::String undoDescription;
 
         if (!clipRect.isEmpty()) {
             const auto down = clipRect.getCentre();
-            perfLog("E-09 mouseDown");
             view.mouseDown(makePerfMouseEvent(view, down, down));
-            perfLog("E-09 mouseDown done");
 
             auto& counters = perf_ui::arrangeCounters();
             counters.reset();
@@ -481,11 +470,9 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
                 view.mouseDrag(makePerfMouseEvent(view, p, down));
             }
 
-            perfLog("E-09 loop done");
             const juce::Point<int> finalPos(down.x + kMoves * 2, down.y);
             view.mouseUp(makePerfMouseEvent(view, finalPos, down));
 
-            perfLog("E-09 mouseUp done");
             writes = counters.dragModelWrites;
             undoSteps = counters.dragUndoSteps;
             counters.disable();
@@ -497,7 +484,6 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               clipId.isValid() && clipRect.getWidth() > 0 && undoSteps == 1
                   && undoDescription == "Move Regions"
                   && writes > 0 && writes <= 16);
-        perfLog("E-09 end writes=" + juce::String(writes) + " steps=" + juce::String(undoSteps));
     }
 
     // E-10: the event list updates only the rows that changed, not every row at 4 Hz.
@@ -540,7 +526,6 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
     // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or
     // creates only the tracks it changed, and the result equals a freshly built view.
     {
-        perfLog("E-08 arrange begin");
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
         ProjectController controller(session.getEngine(), *edit);
         NormaLookAndFeel laf;
@@ -582,18 +567,17 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               d != nullptr
                   && view.getHeaderWidgetStatesForTest() == fresh.getHeaderWidgetStatesForTest()
                   && created == 1);
-        perfLog("E-08 arrange end created=" + juce::String(created));
     }
 
     // E-08 mixer side: strips are reused by track id, and a hidden mixer refreshes when shown.
     {
-        perfLog("E-08 mixer begin");
         auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
         ProjectController controller(session.getEngine(), *edit);
         NormaLookAndFeel laf;
         PluginHostManager host(session.getEngine());
         MixerViewComponent mixer(*edit, host, controller, laf);
         mixer.setSize(1200, 500);
+        mixer.setVisible(true);
 
         auto* a = controller.addAudioTrack("Perf MA");
         auto* b = controller.addAudioTrack("Perf MB");
@@ -627,14 +611,13 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         MixerViewComponent freshMixer(*edit, host, controller, laf);
         freshMixer.setSize(1200, 500);
+        freshMixer.setVisible(true);
         freshMixer.refreshTracks();
 
         check("Perf UI E-08 mixer strips are diffed by track id and refresh when shown",
               e != nullptr && hiddenTrack != nullptr && creates <= 2 && hiddenCreates == 0
                   && shownCreates == 1
                   && mixer.getStripStatesForTest() == freshMixer.getStripStatesForTest());
-        perfLog("E-08 mixer end creates=" + juce::String(creates)
-                + " hidden=" + juce::String(hiddenCreates) + " shown=" + juce::String(shownCreates));
     }
 }
 

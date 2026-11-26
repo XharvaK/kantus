@@ -3046,11 +3046,22 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
     if (perf.enabled)
         ++perf.headerRebuilds;
 
-    headerWidgets.clear();
-    if (edit == nullptr)
+    if (edit == nullptr) {
+        headerWidgets.clear();
         return;
+    }
 
     const double unityPos = static_cast<double>(te::decibelsToVolumeFaderPosition(0.0f));
+
+    // Diff by track id: keep the widget a track already has, create only for a new track
+    // and delete only for a track that went away (plan 22 item E-08).
+    std::unordered_map<std::uint64_t, HeaderWidgets*> reusable;
+    for (auto* existing : headerWidgets) {
+        if (existing != nullptr)
+            reusable[existing->trackId.getRawID()] = existing;
+    }
+
+    juce::Array<HeaderWidgets*> nextWidgets;
 
     for (const auto& row : displayRows) {
         if (row.kind == RowKind::takeLane || row.kind == RowKind::markerLane
@@ -3061,15 +3072,26 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
         if (track == nullptr)
             continue;
 
-        auto* w = headerWidgets.add(new HeaderWidgets());
-        if (perf.enabled)
-            ++perf.headerWidgetsCreated;
-        w->trackId = row.trackId;
-        w->isFolder = (row.kind == RowKind::folderStack);
-        w->discloseBtn = std::make_unique<DisclosureButton>(*this);
+        const bool isFolder = (row.kind == RowKind::folderStack);
+        HeaderWidgets* w = nullptr;
 
-        const te::EditItemID tid = row.trackId;
-        const int aIdx = row.audioTrackIndex;
+        if (const auto it = reusable.find(row.trackId.getRawID());
+            it != reusable.end() && it->second->isFolder == isFolder) {
+            w = it->second;
+            reusable.erase(it);
+        }
+
+        const bool created = (w == nullptr);
+
+        if (created) {
+            w = new HeaderWidgets();
+            if (perf.enabled)
+                ++perf.headerWidgetsCreated;
+            w->trackId = row.trackId;
+            w->isFolder = isFolder;
+            w->discloseBtn = std::make_unique<DisclosureButton>(*this);
+
+            const te::EditItemID tid = row.trackId;
 
         auto setupToggle = [this](juce::TextButton& btn, const juce::String& tip) {
             btn.setClickingTogglesState(true);
@@ -3142,30 +3164,32 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             w->recordBtn.setEnabled(!isBus);
             w->monitorBtn.setEnabled(!isBus);
 
-            w->recordBtn.onClick = [this, tid, aIdx, w] {
+            w->recordBtn.onClick = [this, tid, w] {
                 if (edit == nullptr)
                     return;
                 if (auto* at = te::findAudioTrackForID(*edit, tid)) {
                     setTrackArmed(*at, w->recordBtn.getToggleState());
-                    if (aIdx >= 0 && selectedTrackIndex != aIdx) {
-                        selectedTrackIndex = aIdx;
+                    const int trackIdx = te::getAudioTracks(*edit).indexOf(at);
+                    if (trackIdx >= 0 && selectedTrackIndex != trackIdx) {
+                        selectedTrackIndex = trackIdx;
                         if (onTrackSelected)
-                            onTrackSelected(aIdx);
+                            onTrackSelected(trackIdx);
                     }
                 }
                 syncHeaderControlStates(true);
                 notifyTrackValueChanged();
             };
 
-            w->monitorBtn.onClick = [this, tid, aIdx, w] {
+            w->monitorBtn.onClick = [this, tid, w] {
                 if (edit == nullptr)
                     return;
                 if (auto* at = te::findAudioTrackForID(*edit, tid)) {
                     setTrackMonitoring(*at, w->monitorBtn.getToggleState());
-                    if (aIdx >= 0 && selectedTrackIndex != aIdx) {
-                        selectedTrackIndex = aIdx;
+                    const int trackIdx = te::getAudioTracks(*edit).indexOf(at);
+                    if (trackIdx >= 0 && selectedTrackIndex != trackIdx) {
+                        selectedTrackIndex = trackIdx;
                         if (onTrackSelected)
-                            onTrackSelected(aIdx);
+                            onTrackSelected(trackIdx);
                     }
                 }
                 syncHeaderControlStates(true);
@@ -3236,7 +3260,20 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             };
             headerHost.addChildComponent(w->flattenBtn);
         }
+        }
+
+        nextWidgets.add(w);
     }
+
+    for (auto& entry : reusable)
+        delete entry.second;
+
+    headerWidgets.clearQuick(false);
+    for (auto* w2 : nextWidgets)
+        headerWidgets.add(w2);
+
+    for (auto* w2 : headerWidgets)
+        updateHeaderWidgetFromTrack(*w2);
 
     applyThemeColours();
 }
@@ -3352,82 +3389,108 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
     }
 }
 
-void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
+void ArrangeTimelineComponent::syncHeaderControlState(HeaderWidgets& widget, bool force)
 {
-    if (edit == nullptr)
+    auto& w = widget;
+
+    auto* track = te::findTrackForID(*edit, w.trackId);
+    if (track == nullptr)
         return;
-
-    for (auto* w : headerWidgets) {
-        if (w == nullptr)
-            continue;
-
-        auto* track = te::findTrackForID(*edit, w->trackId);
-        if (track == nullptr)
-            continue;
-
-        const bool firstSync = force || !w->syncedOnce;
+        const bool firstSync = force || !w.syncedOnce;
 
         const bool muted = controller != nullptr ? controller->isTrackMuted(*track)
                                                  : track->isMuted(false);
-        if (firstSync || muted != w->cachedMuted) {
-            w->muteBtn.setToggleState(muted, juce::dontSendNotification);
-            w->cachedMuted = muted;
+        if (firstSync || muted != w.cachedMuted) {
+            w.muteBtn.setToggleState(muted, juce::dontSendNotification);
+            w.cachedMuted = muted;
         }
 
         const bool solo = controller != nullptr ? controller->isTrackSoloed(*track)
                                                 : track->isSolo(false);
-        if (firstSync || solo != w->cachedSolo) {
-            w->soloBtn.setToggleState(solo, juce::dontSendNotification);
-            w->cachedSolo = solo;
+        if (firstSync || solo != w.cachedSolo) {
+            w.soloBtn.setToggleState(solo, juce::dontSendNotification);
+            w.cachedSolo = solo;
         }
 
-        if (!w->volumeSlider.isMouseButtonDown()) {
+        if (!w.volumeSlider.isMouseButtonDown()) {
             auto* folderTrack = dynamic_cast<te::FolderTrack*>(track);
             const bool hasGainControl = getTrackVolumePlugin(*track) != nullptr
                                         || (folderTrack != nullptr && folderTrack->getVCAPlugin() != nullptr);
             if (hasGainControl) {
                 const float posVal = getTrackVolumeSliderPos(*track);
-                if (firstSync || std::abs(posVal - w->cachedVolumePos) > 0.001f) {
-                    w->volumeSlider.setValue(static_cast<double>(posVal), juce::dontSendNotification);
-                    w->volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
-                    w->cachedVolumePos = posVal;
+                if (firstSync || std::abs(posVal - w.cachedVolumePos) > 0.001f) {
+                    w.volumeSlider.setValue(static_cast<double>(posVal), juce::dontSendNotification);
+                    w.volumeSlider.setTooltip("Volume: " + formatVolumeDb(posVal) + " (double-click for 0.0 dB)");
+                    w.cachedVolumePos = posVal;
                 }
             }
         }
 
-        if (w->isFolder) {
+        if (w.isFolder) {
             const bool expanded = !isStackCollapsed(*track);
-            if (firstSync || expanded != w->cachedExpanded) {
-                w->discloseBtn->setExpanded(expanded);
-                w->cachedExpanded = expanded;
+            if (firstSync || expanded != w.cachedExpanded) {
+                w.discloseBtn->setExpanded(expanded);
+                w.cachedExpanded = expanded;
             }
         } else if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track)) {
             const bool armed = isTrackArmed(*audioTrack);
-            if (firstSync || armed != w->cachedArmed) {
-                w->recordBtn.setToggleState(armed, juce::dontSendNotification);
-                w->cachedArmed = armed;
+            if (firstSync || armed != w.cachedArmed) {
+                w.recordBtn.setToggleState(armed, juce::dontSendNotification);
+                w.cachedArmed = armed;
             }
 
             const bool monitoring = isTrackMonitoring(*audioTrack);
-            if (firstSync || monitoring != w->cachedMonitoring) {
-                w->monitorBtn.setToggleState(monitoring, juce::dontSendNotification);
-                w->cachedMonitoring = monitoring;
+            if (firstSync || monitoring != w.cachedMonitoring) {
+                w.monitorBtn.setToggleState(monitoring, juce::dontSendNotification);
+                w.cachedMonitoring = monitoring;
             }
 
             const bool hasTakes = controller != nullptr && controller->hasTakeFolders(*audioTrack);
             const juce::String targetId = hasTakes ? resolveTargetFolderIdForTrack(*audioTrack) : juce::String{};
             const bool expanded = hasTakes && targetId.isNotEmpty()
                                   && controller->isTakeFolderExpanded(*audioTrack, targetId);
-            if (firstSync || hasTakes != w->cachedHasTakes || expanded != w->cachedExpanded) {
+            if (firstSync || hasTakes != w.cachedHasTakes || expanded != w.cachedExpanded) {
                 if (hasTakes) {
-                    w->discloseBtn->setExpanded(expanded);
+                    w.discloseBtn->setExpanded(expanded);
                 }
-                w->cachedHasTakes = hasTakes;
-                w->cachedExpanded = expanded;
+                w.cachedHasTakes = hasTakes;
+                w.cachedExpanded = expanded;
             }
         }
 
-        w->syncedOnce = true;
+        w.syncedOnce = true;
+}
+
+void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
+{
+    if (edit == nullptr)
+        return;
+
+    for (auto* w : headerWidgets) {
+        if (w != nullptr)
+            syncHeaderControlState(*w, force);
+    }
+}
+
+void ArrangeTimelineComponent::updateHeaderWidgetFromTrack(HeaderWidgets& w)
+{
+    // Reset every displayed field, then write all of them from the track, so a reused
+    // widget can never keep a stale toggle, value or visibility (plan 22 item E-08).
+    w.syncedOnce = false;
+    w.cachedMuted = false;
+    w.cachedSolo = false;
+    w.cachedArmed = false;
+    w.cachedMonitoring = false;
+    w.cachedExpanded = false;
+    w.cachedHasTakes = false;
+    w.cachedVolumePos = -1.0f;
+
+    syncHeaderControlState(w, true);
+
+    if (w.isFolder) {
+        w.discloseBtn->setTooltip("Expand / Collapse Track Stack");
+    } else {
+        w.discloseBtn->setTooltip("Expand / Collapse Take Folder");
     }
 }
 
@@ -5003,7 +5066,7 @@ void ArrangeTimelineComponent::paintTrackHeaders(juce::Graphics& g)
             text_fit::drawSingleLine(g, badge, badgeArea, juce::Justification::centredRight, false);
         }
 
-        // Clean track naming without redundant "1 · Audio 1" double-numbers.
+        // Clean track naming without redundant "1 � Audio 1" double-numbers.
         g.setColour(NormaLookAndFeel::colour(isSelected ? t.text_primary : t.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::strong));
 
