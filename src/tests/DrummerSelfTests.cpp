@@ -928,24 +928,45 @@ void runDrummerSelfTests (const CheckFn& check)
 
         auto request = baseRequest();
         request.style = "funk";
-        request.bars = 32;
+        request.bars = 64;
         request.fills = 0.0;
         request.ghostAmount = 0.6;
         request.humanize = 0.0;
-
-        const auto notes = DrummerGenerator::generate (request);
+        // The reference is sampled at the same Dynamics, so the test compares shape only.
+        request.dynamics = 0.5;
 
         std::vector<std::vector<double>> hatsBySlot (16);
         std::vector<std::vector<double>> kicksBySlot (16);
 
-        for (const auto& note : notes)
+        // Six seeds of 64 bars (the generator caps a region at 64 bars): 384 hats per slot,
+        // which puts the two sample KS noise floor near 0.10 against the 0.2 threshold.
+        for (std::uint32_t seed = 1; seed <= 6; ++seed)
         {
-            const int slot = ((static_cast<int> (std::llround (note.startBeats * 4.0)) % 16) + 16) % 16;
+            request.seed = seed * 7919u;
+            const auto notes = DrummerGenerator::generate (request);
 
-            if (note.pitch == 42)
-                hatsBySlot[static_cast<std::size_t> (slot)].push_back (static_cast<double> (note.velocity));
-            else if (note.pitch == 36)
-                kicksBySlot[static_cast<std::size_t> (slot)].push_back (static_cast<double> (note.velocity));
+            // The rebound taper lowers a second hat within 120 ms, which is a phase 1 feature
+            // of its own (DrummerV2a_MoellerHatsAndReboundTaper). The shape test keeps only
+            // the hats the taper left alone, so it compares the measured table with itself.
+            double previousHatBeat = -1.0e9;
+
+            for (const auto& note : notes)
+            {
+                const int slot = ((static_cast<int> (std::llround (note.startBeats * 4.0)) % 16) + 16) % 16;
+
+                if (note.pitch == 42)
+                {
+                    const bool tapered = (note.startBeats - previousHatBeat) * 60000.0 / request.bpm < 120.0;
+                    previousHatBeat = note.startBeats;
+
+                    if (! tapered)
+                        hatsBySlot[static_cast<std::size_t> (slot)].push_back (static_cast<double> (note.velocity));
+                }
+                else if (note.pitch == 36)
+                {
+                    kicksBySlot[static_cast<std::size_t> (slot)].push_back (static_cast<double> (note.velocity));
+                }
+            }
         }
 
         auto meanOf = [] (const std::vector<double>& values)
@@ -994,49 +1015,72 @@ void runDrummerSelfTests (const CheckFn& check)
             return ksOf (ours, shifted);
         };
 
+        auto sdOf = [] (const std::vector<double>& values)
+        {
+            double sum = 0.0;
+
+            for (double value : values)
+                sum += value;
+
+            const double mean = values.empty() ? 0.0 : sum / static_cast<double> (values.size());
+            double variance = 0.0;
+
+            for (double value : values)
+                variance += (value - mean) * (value - mean);
+
+            return values.empty() ? 0.0 : std::sqrt (variance / static_cast<double> (values.size()));
+        };
+
+        auto worstOf = [&alignedKs, &meanOf, &sdOf, &stats, funk] (std::vector<std::vector<double>>& bySlot,
+                                                                   GroovePiece piece, double& outKs, int& outSlots)
+        {
+            double worst = 0.0;
+            int slots = 0;
+            juce::String detail;
+
+            for (int slot = 0; slot < 16; ++slot)
+            {
+                auto& ours = bySlot[static_cast<std::size_t> (slot)];
+
+                if (ours.size() < 24 || stats.pieceHitCount (funk, piece, slot) < 20)
+                    continue;
+
+                std::vector<double> reference;
+
+                for (int i = 1; i <= 200; ++i)
+                    reference.push_back (stats.sampleVelocity (funk, piece, slot,
+                                                               static_cast<double> (i) / 200.0, 0.5, 0.5));
+
+                const double ks = alignedKs (ours, reference);
+
+                if (ks > worst)
+                {
+                    worst = ks;
+                    detail = "slot " + juce::String (slot) + " n " + juce::String (static_cast<int> (ours.size()))
+                             + " mean " + juce::String (meanOf (ours), 1) + " sd " + juce::String (sdOf (ours), 1)
+                             + " vs mean " + juce::String (meanOf (reference), 1) + " sd "
+                             + juce::String (sdOf (reference), 1);
+                }
+
+                ++slots;
+            }
+
+            outKs = worst;
+            outSlots = slots;
+            return detail;
+        };
+
         double worstHat = 0.0;
-        int hatSlots = 0;
-
-        for (int slot = 0; slot < 16; ++slot)
-        {
-            const auto& ours = hatsBySlot[static_cast<std::size_t> (slot)];
-
-            if (ours.size() < 8)
-                continue;
-
-            std::vector<double> reference;
-
-            for (int i = 1; i <= 200; ++i)
-                reference.push_back (stats.sampleVelocity (funk, GroovePiece::hatClosed, slot,
-                                                           static_cast<double> (i) / 200.0, 0.5, 0.5));
-
-            worstHat = juce::jmax (worstHat, alignedKs (ours, reference));
-            ++hatSlots;
-        }
-
         double worstKick = 0.0;
+        int hatSlots = 0;
         int kickSlots = 0;
-
-        for (int slot = 0; slot < 16; ++slot)
-        {
-            const auto& ours = kicksBySlot[static_cast<std::size_t> (slot)];
-
-            if (ours.size() < 8)
-                continue;
-
-            std::vector<double> reference;
-
-            for (int i = 1; i <= 200; ++i)
-                reference.push_back (stats.sampleVelocity (funk, GroovePiece::kick, slot,
-                                                           static_cast<double> (i) / 200.0, 0.5, 0.5));
-
-            worstKick = juce::jmax (worstKick, alignedKs (ours, reference));
-            ++kickSlots;
-        }
+        const auto hatDetail = worstOf (hatsBySlot, GroovePiece::hatClosed, worstHat, hatSlots);
+        const auto kickDetail = worstOf (kicksBySlot, GroovePiece::kick, worstKick, kickSlots);
 
         check ("Drummer_VelocityShapeFollowsTheCorpus (hat KS " + juce::String (worstHat, 3)
-                   + " over " + juce::String (hatSlots) + " slots, kick KS " + juce::String (worstKick, 3)
-                   + " over " + juce::String (kickSlots) + ")",
+                   + " over " + juce::String (hatSlots) + " slots [" + hatDetail + "], kick KS "
+                   + juce::String (worstKick, 3) + " over " + juce::String (kickSlots) + " slots ["
+                   + kickDetail + "])",
                funk >= 0 && hatSlots >= 8 && kickSlots >= 3 && worstHat < 0.2 && worstKick < 0.2);
     }
 

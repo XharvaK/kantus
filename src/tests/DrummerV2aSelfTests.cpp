@@ -380,6 +380,7 @@ void runDrummerV2aSelfTests (const CheckFn& check)
         bool rangeOk = true;
         bool gapOk = true;
         bool softLayerOk = true;
+        juce::String detail;
         const auto avl = DrumMap::avlDrumkits();
 
         for (const char* style : { "rock", "funk", "pop" })
@@ -407,9 +408,18 @@ void runDrummerV2aSelfTests (const CheckFn& check)
             ghostsFound = ghostsFound && ! ghosts.empty() && ! accents.empty();
 
             const double accentMean = meanOf (accents);
+            detail += juce::String (style) + " ghosts " + juce::String (static_cast<int> (ghosts.size()))
+                      + " accents " + juce::String (static_cast<int> (accents.size()))
+                      + " accentMean " + juce::String (accentMean, 1);
+
+            double ghostMin = 999.0;
+            double ghostMax = 0.0;
 
             for (const auto& ghost : ghosts)
             {
+                ghostMin = juce::jmin (ghostMin, static_cast<double> (ghost.velocity));
+                ghostMax = juce::jmax (ghostMax, static_cast<double> (ghost.velocity));
+
                 if (ghost.velocity < 20 || ghost.velocity > 44)
                     rangeOk = false;
 
@@ -421,9 +431,12 @@ void runDrummerV2aSelfTests (const CheckFn& check)
                 if (avl.velocityCurve().map (ghost.velocity) > 26)
                     softLayerOk = false;
             }
+
+            detail += " v " + juce::String (static_cast<int> (ghostMin)) + ".."
+                      + juce::String (static_cast<int> (ghostMax)) + "; ";
         }
 
-        check ("DrummerV2a_GhostVelocitiesHitSoftSampleLayer",
+        check ("DrummerV2a_GhostVelocitiesHitSoftSampleLayer (" + detail + ")",
                ghostsFound && rangeOk && gapOk && softLayerOk);
     }
 

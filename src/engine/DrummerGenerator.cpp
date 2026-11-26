@@ -1005,11 +1005,13 @@ void applyGhostTarget (std::vector<RawHit>& hits,
 }
 
 /**
-    A2-02 (R20 S1): the rules engine takes its velocity shape from the measured tables. The
-    profile's nominal stays the piece's centre, so the kit balance of the style does not move;
-    the corpus supplies the per slot variation. The snare keeps the two family model (accent
-    and ghost) that the kit layers and the Phase 1 acceptance tests pin: the corpus backbeat
-    spread is wider than one kit layer, so sampling it would blur the accent and ghost families.
+    A2-02 (R20 S1): the rules engine takes its velocities from the measured tables, per slot
+    and per piece: the corpus level and spread replace the profile's nominal for the kick and
+    the hats and rides, so Intensity is the only remaining hand tuned offset. The snare keeps
+    the two family model (accent and ghost) that the kit layers and the phase 1 acceptance
+    tests pin (DrummerV2a_GhostVelocitiesHitSoftSampleLayer, Drummer_VelocityBimodalOnSnare):
+    the corpus backbeat spread is wider than one kit layer, so sampling the snare would blur
+    the accent and ghost families.
 */
 void applyMeasuredVelocities (std::vector<RawHit>& hits,
                               const DrummerRequest& request,
@@ -1030,23 +1032,20 @@ void applyMeasuredVelocities (std::vector<RawHit>& hits,
         if (hit.fill)
             continue;
 
-        GroovePiece piece = GroovePiece::kick;
-        double nominal = 0.0;
+        GroovePiece piece = GroovePiece::hatClosed;
         double weight = 0.6;
 
         switch (hit.piece)
         {
-            case DrumPiece::kick:      piece = GroovePiece::kick;       nominal = style.kickVelocity;      weight = 1.0; break;
-            case DrumPiece::hatClosed: piece = GroovePiece::hatClosed;  nominal = style.hatNormalVelocity; break;
-            case DrumPiece::hatOpen:   piece = GroovePiece::hatOpen;    nominal = style.hatNormalVelocity; break;
-            case DrumPiece::ride:      piece = GroovePiece::ride;       nominal = style.rideNormalVelocity; break;
-            case DrumPiece::rideBell:  piece = GroovePiece::rideBell;   nominal = style.rideNormalVelocity; break;
+            case DrumPiece::kick:      piece = GroovePiece::kick;       weight = 1.0; break;
+            case DrumPiece::hatClosed: piece = GroovePiece::hatClosed;  break;
+            case DrumPiece::hatOpen:   piece = GroovePiece::hatOpen;    break;
+            case DrumPiece::ride:      piece = GroovePiece::ride;       break;
+            case DrumPiece::rideBell:  piece = GroovePiece::rideBell;   break;
             default: continue;
         }
 
-        const double anchor = stats.meanVelocity (family, piece);
-
-        if (anchor <= 0.0)
+        if (stats.meanVelocity (family, piece) <= 0.0)
             continue;
 
         const double grooveBeat = hit.beat / scale;
@@ -1057,7 +1056,7 @@ void applyMeasuredVelocities (std::vector<RawHit>& hits,
         const double u = players::unit (request.seed, absBar, static_cast<std::uint32_t> (slotTickOf (inBar)),
                                         players::tag ("rulesVel"));
         const double sampled = stats.sampleVelocity (family, piece, slot, u, 0.5, dynamics);
-        const double shaped = nominal + intensityShift (request.intensity, weight) + (sampled - anchor);
+        const double shaped = sampled + intensityShift (request.intensity, weight);
         hit.velocity = juce::jlimit (1, 127, static_cast<int> (std::lround (shaped)));
     }
 }
