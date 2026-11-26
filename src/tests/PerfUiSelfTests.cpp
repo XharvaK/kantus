@@ -442,6 +442,104 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         perfLog("E-07 end");
     }
 
+    // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or
+    // creates only the tracks it changed, and the result equals a freshly built view.
+    {
+        perfLog("E-08 arrange begin");
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1400, 800);
+
+        auto* a = controller.addMidiTrack("Perf A");
+        auto* b = controller.addMidiTrack("Perf B");
+        auto* c = controller.addMidiTrack("Perf C");
+        view.refreshFromEdit();
+
+        auto& counters = perf_ui::arrangeCounters();
+        counters.reset();
+        counters.enable();
+
+        if (a != nullptr)
+            controller.renameTrack(*a, "Perf A2");
+        view.refreshFromEdit();
+
+        if (b != nullptr)
+            controller.setTrackMuted(*b, true);
+        view.refreshFromEdit();
+
+        auto* d = controller.addMidiTrack("Perf D");
+        view.refreshFromEdit();
+
+        if (c != nullptr)
+            controller.deleteTrack(*c);
+        view.refreshFromEdit();
+
+        const int created = counters.headerWidgetsCreated;
+        counters.disable();
+
+        ArrangeTimelineComponent fresh(*edit, controller, laf);
+        fresh.setSize(1400, 800);
+        fresh.refreshFromEdit();
+
+        check("Perf UI E-08 arrange header widgets keep state and rebuild only changed tracks",
+              d != nullptr
+                  && view.getHeaderWidgetStatesForTest() == fresh.getHeaderWidgetStatesForTest()
+                  && created == 1);
+        perfLog("E-08 arrange end created=" + juce::String(created));
+    }
+
+    // E-08 mixer side: strips are reused by track id, and a hidden mixer refreshes when shown.
+    {
+        perfLog("E-08 mixer begin");
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        PluginHostManager host(session.getEngine());
+        MixerViewComponent mixer(*edit, host, controller, laf);
+        mixer.setSize(1200, 500);
+
+        auto* a = controller.addAudioTrack("Perf MA");
+        auto* b = controller.addAudioTrack("Perf MB");
+        mixer.refreshTracks();
+
+        auto& counters = perf_ui::mixerCounters();
+        counters.reset();
+        counters.enable();
+
+        if (a != nullptr)
+            controller.renameTrack(*a, "Perf MA2");
+        mixer.refreshTracks();
+
+        auto* e = controller.addAudioTrack("Perf ME");
+        mixer.refreshTracks();
+
+        if (b != nullptr)
+            controller.deleteTrack(*b);
+        mixer.refreshTracks();
+
+        const int creates = counters.stripCreates;
+
+        mixer.setVisible(false);
+        auto* hiddenTrack = controller.addAudioTrack("Perf MH");
+        mixer.refreshTracks();
+        const int hiddenCreates = counters.stripCreates - creates;
+
+        mixer.setVisible(true);
+        const int shownCreates = counters.stripCreates - creates - hiddenCreates;
+        counters.disable();
+
+        MixerViewComponent freshMixer(*edit, host, controller, laf);
+        freshMixer.setSize(1200, 500);
+        freshMixer.refreshTracks();
+
+        check("Perf UI E-08 mixer strips are diffed by track id and refresh when shown",
+              e != nullptr && hiddenTrack != nullptr && creates <= 2 && hiddenCreates == 0
+                  && shownCreates == 1
+                  && mixer.getStripStatesForTest() == freshMixer.getStripStatesForTest());
+        perfLog("E-08 mixer end creates=" + juce::String(creates)
+                + " hidden=" + juce::String(hiddenCreates) + " shown=" + juce::String(shownCreates));
     }
 }
 
