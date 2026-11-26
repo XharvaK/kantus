@@ -15,8 +15,8 @@
                ],
     "instrument":  {
                        "preferred":  {
-                                         "kind":  "none",
-                                         "reason":  "no verified free SFZ source yet; the built-in voice is the intended engine"
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Orchestral/VSCO2/OrganLoud.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

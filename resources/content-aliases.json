@@ -22,6 +22,30 @@
       "note": "GitHub reports no license file; verify before redistribution."
     },
     {
+      "canonical": "SFZ/AcousticPianos/OsirisPiano/Programs/01-natural.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Osiris Piano. GitHub repository license: CC0-1.0. Used by the bright pop piano patch."
+    },
+    {
+      "canonical": "SFZ/Bass/BlackAndBlueBasses/Programs/01-darkblack_keysw.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Karoryfer Black and Blue Basses. GitHub repository license: CC0-1.0."
+    },
+    {
+      "canonical": "SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "dSmolken double bass. GitHub repository license: CC0-1.0."
+    },
+    {
       "canonical": "SFZ/Drums/BlackPearl/BlackPearl.sfz",
       "legacy": [
         "Drums/AVLDrumkits/BLACK_PEARL_2023_repack/Black_Pearl_2023_repack.sfz"
@@ -30,6 +54,14 @@
       "license": "UNVERIFIED",
       "licenseStatus": "unverified",
       "note": "The bandshed page does not state a machine readable license; verify before redistribution."
+    },
+    {
+      "canonical": "SFZ/Drums/NakedDrums/Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC-BY-4.0",
+      "licenseStatus": "verified",
+      "note": "Attribution: Naked Drums by Wilkinson Audio, CC-BY 4.0. Used by the indie kit patch."
     },
     {
       "canonical": "SFZ/Drums/RedZeppelin/RedZeppelin.sfz",
@@ -63,6 +95,14 @@
       "note": "GitHub repository license: CC0-1.0."
     },
     {
+      "canonical": "SFZ/Drums/Virtuosity/Programs/01-basic-kit.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Virtuosity Drums. GitHub repository license: CC0-1.0. Used by the vintage soul kit patch."
+    },
+    {
       "canonical": "SFZ/ElectricPianos/jRhodes3d/jRhodes3d-st.sfz",
       "legacy": [],
       "fetched": true,
@@ -77,6 +117,38 @@
       "license": "NOASSERTION",
       "licenseStatus": "noassertion",
       "note": "Greg Sullivan E-Pianos. GitHub reports NOASSERTION; keep the repository README attribution."
+    },
+    {
+      "canonical": "SFZ/GM/DiscordGM/Discord GM/Drums/041-Brush Kit.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution. Used by the brush ballad kit patch."
+    },
+    {
+      "canonical": "SFZ/GM/DiscordGM/Discord GM/Melodic/008-Clavinet.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution."
+    },
+    {
+      "canonical": "SFZ/GM/DiscordGM/Discord GM/Melodic/017-Drawbar Organ.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution."
+    },
+    {
+      "canonical": "SFZ/Guitars/BlackAndGreenGuitars/Programs/01-green_keyswitch.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Karoryfer Black and Green Guitars. GitHub repository license: CC0-1.0."
     },
     {
       "canonical": "SFZ/Orchestral/VSCO2/TrumpetSus.sfz",
@@ -127,12 +199,12 @@
       "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0."
     },
     {
-      "canonical": "SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz",
+      "canonical": "SFZ/Orchestral/VSCO2/OrganLoud.sfz",
       "legacy": [],
       "fetched": true,
       "license": "CC0-1.0",
       "licenseStatus": "verified",
-      "note": "dSmolken double bass. GitHub repository license: CC0-1.0."
+      "note": "VSCO 2 Community Edition SFZ branch. GitHub repository license: CC0-1.0. Used by the cathedral organ patch."
     },
     {
       "canonical": "SFZ/Winds/SoloSax/MTG Solo Saxophones/MTG Tenor Sax.sfz",

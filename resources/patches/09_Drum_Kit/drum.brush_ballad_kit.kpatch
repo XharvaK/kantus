@@ -16,8 +16,8 @@
                ],
     "instrument":  {
                        "preferred":  {
-                                         "kind":  "none",
-                                         "reason":  "no verified free SFZ source yet; the built-in voice is the intended engine"
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Drums/041-Brush Kit.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -50,17 +50,18 @@ juce::File findPowerShellForContentTests()
 /** Runs fetch-content.ps1 with stdout and stderr in a file, so a long dry run cannot fill a pipe. */
 bool runContentScript (const juce::File& script, const juce::String& arguments, const juce::File& output)
 {
-    juce::StringArray command;
-    command.add ("cmd.exe");
-    command.add ("/c");
-    command.add ("\"" + findPowerShellForContentTests().getFullPathName()
-                 + "\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""
-                 + script.getFullPathName() + "\" " + arguments
-                 + " > \"" + output.getFullPathName() + "\" 2>&1");
+    const auto powershell = findPowerShellForContentTests().getFullPathName();
+
+    // cmd /c wraps the whole command in one extra pair of quotes when the program path is
+    // quoted. The line is passed whole, so JUCE's argument quoting cannot mangle it.
+    const juce::String commandLine = "cmd.exe /c \"\"" + powershell
+                                     + "\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""
+                                     + script.getFullPathName() + "\" " + arguments
+                                     + " > \"" + output.getFullPathName() + "\" 2>&1\"";
 
     juce::ChildProcess process;
 
-    if (! process.start (command))
+    if (! process.start (commandLine))
         return false;
 
     if (! process.waitForProcessToFinish (240000))

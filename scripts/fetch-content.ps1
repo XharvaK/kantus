@@ -240,7 +240,8 @@ $CoreItems = @(
             'SFZ/Orchestral/VSCO2/CelloEnsSusVib.sfz',
             'SFZ/Orchestral/VSCO2/ViolinEnsSusVib.sfz',
             'SFZ/Orchestral/VSCO2/SViolinPizz.sfz',
-            'SFZ/Orchestral/VSCO2/FluteSusVib.sfz'
+            'SFZ/Orchestral/VSCO2/FluteSusVib.sfz',
+            'SFZ/Orchestral/VSCO2/OrganLoud.sfz'
         )
         SizeBytes  = [int64]2334615 * 1024
         License    = 'CC0-1.0'
@@ -279,7 +280,128 @@ $CoreItems = @(
 # F-02 adds the remaining Wave A libraries here. Empty until then, so a dry run and every
 # self test stay fast and complete for the items that exist.
 $WaveAExtra = @(
+    @{
+        Id         = 'osiris-piano'
+        Name       = 'Osiris Piano'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/Osiris_Piano'
+        CloneUrl   = 'https://github.com/sfzinstruments/Osiris_Piano.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/AcousticPianos/OsirisPiano'
+        Marker     = 'Programs/01-natural.sfz'
+        Targets    = @(
+            'SFZ/AcousticPianos/OsirisPiano/Programs/01-natural.sfz',
+            'SFZ/AcousticPianos/OsirisPiano/Programs/02-warm.sfz'
+        )
+        SizeBytes  = [int64]447596 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'CC0 concert grand, used for the bright pop piano patch.'
+    },
+    @{
+        Id         = 'black-and-blue-basses'
+        Name       = 'Karoryfer Black and Blue Basses'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.black-and-blue-basses'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.black-and-blue-basses.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Bass/BlackAndBlueBasses'
+        Marker     = 'Programs/01-darkblack_keysw.sfz'
+        Targets    = @('SFZ/Bass/BlackAndBlueBasses/Programs/01-darkblack_keysw.sfz')
+        SizeBytes  = [int64]984720 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Darkblack and Babyblue electric basses, used for the Precision Bass patches.'
+    },
+    @{
+        Id         = 'black-and-green-guitars'
+        Name       = 'Karoryfer Black and Green Guitars'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.black-and-green-guitars'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.black-and-green-guitars.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Guitars/BlackAndGreenGuitars'
+        Marker     = 'Programs/01-green_keyswitch.sfz'
+        Targets    = @('SFZ/Guitars/BlackAndGreenGuitars/Programs/01-green_keyswitch.sfz')
+        SizeBytes  = [int64]454174 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Electric guitars, used for the clean electric guitar patches.'
+    },
+    @{
+        Id         = 'naked-drums'
+        Name       = 'Wilkinson Audio Naked Drums'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums'
+        CloneUrl   = 'https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/Drums/NakedDrums'
+        Marker     = 'Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz'
+        Targets    = @('SFZ/Drums/NakedDrums/Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz')
+        SizeBytes  = [int64]1252039 * 1024
+        License    = 'CC-BY-4.0'
+        Note       = 'Attribution: Naked Drums by Wilkinson Audio, CC-BY 4.0. Used for the indie kit patch.'
+    },
+    @{
+        Id         = 'virtuosity-drums'
+        Name       = 'Virtuosity Drums'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/virtuosity_drums'
+        CloneUrl   = 'https://github.com/sfzinstruments/virtuosity_drums.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/Drums/Virtuosity'
+        Marker     = 'Programs/01-basic-kit.sfz'
+        Targets    = @('SFZ/Drums/Virtuosity/Programs/01-basic-kit.sfz')
+        SizeBytes  = [int64]1197248 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Multi-mic drum kit. Used for the vintage soul kit patch.'
+    },
+    @{
+        Id         = 'aliexpress-erhu'
+        Name       = 'AliExpress Erhu'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/aliexpress-erhu'
+        CloneUrl   = 'https://github.com/sfzinstruments/aliexpress-erhu.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Strings/Erhu'
+        Marker     = 'Programs/02-erhu_long.sfz'
+        Targets    = @('SFZ/Strings/Erhu/Programs/02-erhu_long.sfz')
+        SizeBytes  = [int64]79661 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Erhu with keyswitches and vibrato control.'
+    },
+    @{
+        Id         = 'steel-drum'
+        Name       = 'jSteelDrum'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/jlearman.SteelDrum'
+        CloneUrl   = 'https://github.com/sfzinstruments/jlearman.SteelDrum.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Mallets/SteelDrum'
+        Marker     = 'jSteelDrum.sfz'
+        Targets    = @('SFZ/Mallets/SteelDrum/jSteelDrum.sfz')
+        SizeBytes  = [int64]38775 * 1024
+        License    = 'Unlicense'
+        Note       = 'Steel drum, public domain (Unlicense).'
+    },
+    @{
+        Id         = 'discord-gm'
+        Name       = 'Discord SFZ GM Bank'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/Discord-SFZ-GM-Bank'
+        CloneUrl   = 'https://github.com/sfzinstruments/Discord-SFZ-GM-Bank.git'
+        Branch     = 'master'
+        Dest       = 'SFZ/GM/DiscordGM'
+        Marker     = 'Discord GM/Discord GM Bank.sfz'
+        Targets    = @(
+            'SFZ/GM/DiscordGM/Discord GM/Discord GM Bank.sfz',
+            'SFZ/GM/DiscordGM/Discord GM/Melodic/017-Drawbar Organ.sfz',
+            'SFZ/GM/DiscordGM/Discord GM/Melodic/008-Clavinet.sfz',
+            'SFZ/GM/DiscordGM/Discord GM/Drums/041-Brush Kit.sfz'
+        )
+        SizeBytes  = [int64]179510 * 1024
+        License    = 'NOASSERTION'
+        Note       = 'General MIDI bank with drawbar organ, clavinet and a brush kit. GitHub reports no license; keep the repository README attribution.'
+    }
 )
+
 
 $Items = @($CoreItems) + @($WaveAExtra)
 

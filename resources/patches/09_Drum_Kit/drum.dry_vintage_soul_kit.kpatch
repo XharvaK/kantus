@@ -16,8 +16,8 @@
                ],
     "instrument":  {
                        "preferred":  {
-                                         "kind":  "none",
-                                         "reason":  "no verified free SFZ source yet; the built-in voice is the intended engine"
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Drums/Virtuosity/Programs/01-basic-kit.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

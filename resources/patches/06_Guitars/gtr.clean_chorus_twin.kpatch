@@ -15,8 +15,8 @@
                ],
     "instrument":  {
                        "preferred":  {
-                                         "kind":  "none",
-                                         "reason":  "no verified free SFZ source yet; the built-in voice is the intended engine"
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Guitars/BlackAndGreenGuitars/Programs/01-green_keyswitch.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",
