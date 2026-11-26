@@ -1738,6 +1738,142 @@ void testWalkingTwoPointOh (const CheckFn& check)
                + juce::String (pickupBars) + " bars over 24 seeds)", pickupBars >= 6);
 }
 
+// R20 BA4: six to eight cells per tier per style, and deterministic mutations that never touch
+// an anchor.
+void testVocabularyAndVariation (const CheckFn& check)
+{
+    bool countsOk = true;
+    juce::String countsDetail;
+
+    for (const auto& id : BassGenerator::styleIds())
+    {
+        if (id == "uprightJazz")
+        {
+            if (BassGenerator::grooveCellCount (id, 0) != 0 || BassGenerator::grooveCellCount (id, 2) != 0)
+                countsOk = false;
+
+            continue;
+        }
+
+        for (int tier = 0; tier < 3; ++tier)
+        {
+            const int count = BassGenerator::grooveCellCount (id, tier);
+
+            if (count < 6 || count > 8)
+            {
+                countsOk = false;
+                countsDetail += " " + id + "/" + juce::String (tier) + "=" + juce::String (count);
+            }
+        }
+    }
+
+    check ("BassGen_Vocabulary six to eight cells per tier per style" + countsDetail, countsOk);
+
+    BandContext ctx = makeContext (64.0);
+    ctx.chords = { makeChord (0.0, 64.0, 0, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    auto barTexts = [] (const std::vector<PlayerEvent>& events)
+    {
+        std::map<int, juce::String> bars;
+
+        for (const auto& n : events)
+        {
+            const int bar = static_cast<int> (std::floor ((n.startBeats + 0.06) / 4.0));
+            const int slot = static_cast<int> (std::llround ((n.startBeats - bar * 4.0) * 4.0));
+            bars[bar] += juce::String (slot) + ":" + juce::String (n.pitch)
+                         + (n.articulation == "ghost" ? "x" : "") + ";";
+        }
+
+        return bars;
+    };
+
+    BassRequest plain = request ("rockFinger", 77);
+    plain.fills = 0.0;
+    plain.complexity = 0.1;
+    plain.ghostsAndMutes = 0.0;
+    plain.octaves = 0.0;
+    plain.humanize = 0.0;
+    BassRequest varied = plain;
+    varied.variation = 1.0;
+
+    const auto plainNotes = notesOf (BassGenerator::generate (plain, ctx));
+    const auto variedNotes = notesOf (BassGenerator::generate (varied, ctx));
+    const auto plainBars = barTexts (plainNotes);
+    const auto variedBars = barTexts (variedNotes);
+
+    std::set<juce::String> plainSet, variedSet;
+
+    for (const auto& entry : plainBars)
+        plainSet.insert (entry.second);
+
+    for (const auto& entry : variedBars)
+        variedSet.insert (entry.second);
+
+    check ("BassGen_VariationMutations variation raises the distinct bar count ("
+               + juce::String (plainSet.size()) + " to " + juce::String (variedSet.size()) + ")",
+           variedSet.size() > plainSet.size());
+
+    int changedBars = 0;
+
+    for (int bar = 0; bar < 16; ++bar)
+    {
+        const auto plainBar = plainBars.find (bar);
+        const auto variedBar = variedBars.find (bar);
+
+        if (plainBar != plainBars.end() && variedBar != variedBars.end()
+            && plainBar->second != variedBar->second)
+            ++changedBars;
+    }
+
+    check ("BassGen_VariationMutations mutations really change bars (" + juce::String (changedBars)
+               + " of 16)", changedBars >= 2);
+
+    bool anchorsSame = true;
+    int anchorsChecked = 0;
+    juce::String anchorDetail;
+
+    for (int bar = 0; bar < 16; ++bar)
+    {
+        const double start = bar * 4.0;
+        const PlayerEvent* plainAnchor = nullptr;
+        const PlayerEvent* variedAnchor = nullptr;
+
+        for (const auto& n : plainNotes)
+            if (std::abs (n.startBeats - start) < 0.03)
+            {
+                plainAnchor = &n;
+                break;
+            }
+
+        for (const auto& n : variedNotes)
+            if (std::abs (n.startBeats - start) < 0.03)
+            {
+                variedAnchor = &n;
+                break;
+            }
+
+        if (plainAnchor == nullptr || variedAnchor == nullptr)
+        {
+            anchorsSame = false;
+            anchorDetail += " missing@" + juce::String (bar);
+            continue;
+        }
+
+        ++anchorsChecked;
+
+        if (plainAnchor->pitch != variedAnchor->pitch)
+        {
+            anchorsSame = false;
+            anchorDetail += " bar" + juce::String (bar) + ":" + juce::String (plainAnchor->pitch)
+                            + "/" + juce::String (variedAnchor->pitch);
+        }
+    }
+
+    check ("BassGen_VariationMutations anchors never mutate (" + juce::String (anchorsChecked)
+               + " bar starts)" + anchorDetail, anchorsSame && anchorsChecked == 16);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -1762,6 +1898,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testAudit32GlideDirection (check);
     testTargetApproachPlanning (check);
     testWalkingTwoPointOh (check);
+    testVocabularyAndVariation (check);
 }
 
 } // namespace kantus::tests
