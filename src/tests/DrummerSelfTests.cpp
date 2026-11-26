@@ -372,7 +372,7 @@ void checkHardening (const CheckFn& check)
 
         check ("Drummer_ElectronicTimingStaysTight (" + juce::String (spread, 2) + " ms spread, "
                    + juce::String (std::sqrt (variance), 2) + " ms sd)",
-               deviations.size() >= 16 && spread <= 5.0 && std::sqrt (variance) <= 2.0);
+               deviations.size() >= 16 && spread <= 4.0 && std::sqrt (variance) <= 2.0);
     }
 
     // The piece mask survives the recipe round trip.
