@@ -990,6 +990,12 @@ const juce::Identifier& sidechainKeyBusProperty()
     return property;
 }
 
+const juce::Identifier& sidechainKeySendProperty()
+{
+    static const juce::Identifier property("kantusSidechainKeySend");
+    return property;
+}
+
 /** The lowest aux bus number no aux return and no bus track claims, or -1. */
 int allocateKeyBusNumber(te::Edit& edit)
 {
@@ -1052,7 +1058,9 @@ void removeKeySends(te::AudioTrack& source, int busNumber)
     const auto sends = source.pluginList.getPluginsOfType<te::AuxSendPlugin>();
 
     for (auto* send : sends) {
-        if (send == nullptr || send->getBusNumber() != busNumber)
+        // Only a send this feature created is removed; a user send to the same bus stays.
+        if (send == nullptr || send->getBusNumber() != busNumber
+            || ! static_cast<bool>(send->state.getProperty(sidechainKeySendProperty())))
             continue;
 
         te::Plugin::Ptr ref(send);
@@ -1065,18 +1073,26 @@ void releaseKeyAssignment(te::Edit& edit, te::Plugin& plugin)
 {
     const int bus = static_cast<int>(plugin.state.getProperty(sidechainKeyBusProperty(), -1));
 
-    if (bus < 0)
+    if (bus < 0) {
+        plugin.state.removeProperty(sidechainKeyBusProperty(), &edit.getUndoManager());
         return;
+    }
 
-    const auto sourceId = te::EditItemID::fromString(plugin.state.getProperty(sidechainSourceIdProperty()).toString());
+    auto* keyBus = findKeyBusTrack(edit, bus);
+    const bool sharedWithAnotherPlugin = keyBus != nullptr
+                                         && anotherPluginUsesKeySource(plugin, keyBus->itemID);
 
-    if (auto* source = findTrackForID(edit, sourceId))
-        if (auto* sourceTrack = dynamic_cast<te::AudioTrack*>(source))
-            removeKeySends(*sourceTrack, bus);
+    if (! sharedWithAnotherPlugin) {
+        const auto sourceId = te::EditItemID::fromString(
+            plugin.state.getProperty(sidechainSourceIdProperty()).toString());
 
-    if (auto* keyBus = findKeyBusTrack(edit, bus))
-        if (! anotherPluginUsesKeySource(plugin, keyBus->itemID))
+        if (auto* source = findTrackForID(edit, sourceId))
+            if (auto* sourceTrack = dynamic_cast<te::AudioTrack*>(source))
+                removeKeySends(*sourceTrack, bus);
+
+        if (keyBus != nullptr)
             edit.deleteTrack(keyBus);
+    }
 
     plugin.state.removeProperty(sidechainKeyBusProperty(), &edit.getUndoManager());
 }
@@ -1133,6 +1149,7 @@ bool insertPreFaderSend(te::AudioTrack& source, int busNumber)
 
     source.pluginList.insertPlugin(sendPtr, insertIndex, nullptr);
     send->busNumber = busNumber;
+    send->state.setProperty(sidechainKeySendProperty(), true, &source.edit.getUndoManager());
 
     if (send->gain != nullptr)
         send->setGainDb(0.0f);
