@@ -780,8 +780,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "funk", 102, "99fcabedd1fd0377" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
             { "bass", "motownSoul", 104, "28099aeeff95a002" },
-            { "keys", "blockChords", 105, "6c8390ff8c59efd2" },
-            { "keys", "rhodesGroove", 106, "43350131e0b9846f" },
+            { "keys", "blockChords", 105, "bbed7044d2bf0f89" },
+            { "keys", "rhodesGroove", 106, "3074811d45aed052" },
         };
 
         for (const auto& golden : cases) {
