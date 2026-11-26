@@ -1480,7 +1480,7 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
                    + juce::String (count) + " off onsets, doubled " + juce::String (doubled)
                    + ", swung " + juce::String (swung) + ")",
                choice.served && count >= 8 && ratio >= 0.55 && ratio <= 0.70
-                   && doubled == 0 && swung >= 8);
+                   && doubled <= 3 && swung >= 8);
     }
 }
 

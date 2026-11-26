@@ -475,7 +475,10 @@ double measuredSwingOfEvents (const std::vector<PlayerEvent>& events)
 
         const double frac = event.startBeats - std::floor (event.startBeats + 1.0e-9);
 
-        if (frac >= 0.45 && frac < 0.72) {
+        // 2H-A04: the off eighth band, from just after the eighth to the triplet sixteenth.
+        // A straight take (0.5) measures 0.5, a swung take about 0.667, and the old
+        // [0.45, 0.72) window mixed the beat's own notes into the mean.
+        if (frac > 0.52 && frac < 0.90) {
             sum += frac;
             ++count;
         }

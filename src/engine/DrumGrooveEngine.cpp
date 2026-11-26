@@ -1704,6 +1704,17 @@ private:
         if (sourceRatio < kSwungSwingRatio)
             return context.swungBeat (beat);
 
+        // 2H-A04: on a swung grid the recorded off eighth already sits at two thirds of the
+        // beat. Keep it as recorded with no band swing, and unwarp from exactly 2/3 before a
+        // band swing, so the take is never swung twice.
+        if (swungGrid)
+        {
+            if (bandSwing <= 0.0)
+                return beat;
+
+            return context.swungBeat (unwarpSwing (beat, 2.0 / 3.0));
+        }
+
         // A swung take on a straight band keeps the swing it was played at.
         if (bandSwing <= 0.0)
             return swingWarp (beat, juce::jlimit (0.5, kTripletSwingRatio, sourceRatio));
