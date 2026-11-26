@@ -1440,7 +1440,10 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         // A hat or ride that shares a slot with a snare hit is coordinated with it: its
         // residual is 0.8 of the snare's draw plus 0.4 of its own, and it leads the snare
         // by 1.5 ms (the four limb rule: the hat sounds slightly before the snare).
-        const double driftMs = kDriftShare * style.humanizeScale * context.sharedDriftMs (bar, inBar);
+        // 2H-A12: a programmed style's shared body drift follows the square of its humanize
+        // scale, so the electronic style keeps a 0.04 share and its spread stays under 4 ms.
+        const double driftMs = kDriftShare * style.humanizeScale * style.humanizeScale
+                               * context.sharedDriftMs (bar, inBar);
         // The timekeeping limbs (closed hat, pedal hat, ride) are the steadiest, so their own
         // draw is scaled to 0.6. The corpus lag one of the hats is about +0.54; the full
         // independent residual dilutes it. Snare, kick, toms and other cymbals are unchanged.
