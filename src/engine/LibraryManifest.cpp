@@ -91,10 +91,23 @@ juce::File resolveRelativePath(const juce::File& root, const juce::String& relat
     return root.getChildFile(nativePath);
 }
 
+/** The path with the content root's SFZ folder removed, so a scan of either the content
+    root or the SFZ folder classifies the category the same way. */
+juce::String pathWithoutSfzPrefix(const juce::String& path)
+{
+    auto normalised = path.replaceCharacter('\\', '/');
+
+    if (normalised.startsWithIgnoreCase("SFZ/"))
+        return normalised.substring(4);
+
+    return normalised;
+}
+
 juce::String topLevelFolder(const juce::String& relativePath)
 {
-    const int slash = relativePath.indexOfChar('/');
-    return slash > 0 ? relativePath.substring(0, slash) : juce::String();
+    const auto path = pathWithoutSfzPrefix(relativePath);
+    const int slash = path.indexOfChar('/');
+    return slash > 0 ? path.substring(0, slash) : juce::String();
 }
 
 juce::String relativePathOf(const juce::File& file, const juce::File& root)
@@ -468,16 +481,36 @@ bool isDrumPieceStem(const juce::String& stem)
     return pieces.contains(stem.trim().toLowerCase(), true);
 }
 
+/** True when the file names a whole kit: an ALL.sfz, or a file named after its folder. */
+bool isKitMasterFile(const juce::String& relativePath)
+{
+    const auto path = pathWithoutSfzPrefix(normalisedRelativePath(relativePath));
+    const auto fileName = fileNameOf(path);
+    const auto folder = parentFolderOf(path);
+
+    if (fileName.equalsIgnoreCase("ALL.sfz"))
+        return true;
+
+    if (folder.isEmpty() || ! fileName.toLowerCase().endsWith(".sfz"))
+        return false;
+
+    const auto stem = fileName.upToLastOccurrenceOf(".", false, true);
+    const auto folderName = folder.fromLastOccurrenceOf("/", false, false);
+    return stem.equalsIgnoreCase(folderName);
+}
+
 bool isKitFolderItem(const juce::String& relativePath, const std::vector<LibraryItem>& allItems)
 {
-    const auto folder = parentFolderOf(relativePath);
+    const auto folder = parentFolderOf(pathWithoutSfzPrefix(normalisedRelativePath(relativePath)));
     if (folder.isEmpty())
         return false;
 
     for (const auto& other : allItems) {
-        const auto otherPath = normalisedRelativePath(other.relativePath);
-        if (fileNameOf(otherPath).equalsIgnoreCase("ALL.sfz")
-            && parentFolderOf(otherPath).equalsIgnoreCase(folder))
+        const auto otherPath = pathWithoutSfzPrefix(normalisedRelativePath(other.relativePath));
+        if (! parentFolderOf(otherPath).equalsIgnoreCase(folder))
+            continue;
+
+        if (isKitMasterFile(otherPath))
             return true;
     }
 
@@ -493,17 +526,20 @@ bool LibraryManifest::isLibraryItemHidden(const LibraryItem& item,
     if (path.isEmpty())
         return false;
 
-    if (isUnderFolder(path, "Groove"))
+    const auto contentPath = pathWithoutSfzPrefix(path);
+
+    if (isUnderFolder(contentPath, "Groove"))
         return true;
 
-    const auto extension = juce::File(path).getFileExtension().toLowerCase();
+    const auto extension = juce::File(contentPath).getFileExtension().toLowerCase();
     if (extension == ".sfz") {
-        const auto fileName = fileNameOf(path);
+        const auto fileName = fileNameOf(contentPath);
         const auto stem = fileName.upToLastOccurrenceOf(".", false, true);
 
         if (! fileName.equalsIgnoreCase("ALL.sfz")
+            && ! isKitMasterFile(contentPath)
             && isDrumPieceStem(stem)
-            && isKitFolderItem(path, allItems))
+            && isKitFolderItem(contentPath, allItems))
             return true;
     }
 
@@ -522,12 +558,13 @@ std::vector<LibraryItem> LibraryManifest::visibleLibraryItems(const std::vector<
 
         LibraryItem row = item;
         row.name = cleanDisplayName(item.name);
-        const auto extension = juce::File(path).getFileExtension().toLowerCase();
-        const auto fileName = fileNameOf(path);
-        const bool underDrums = isUnderFolder(path, "Drums");
+        const auto contentPath = pathWithoutSfzPrefix(path);
+        const auto extension = juce::File(contentPath).getFileExtension().toLowerCase();
+        const auto fileName = fileNameOf(contentPath);
+        const bool underDrums = isUnderFolder(contentPath, "Drums");
 
-        if (extension == ".sfz" && fileName.equalsIgnoreCase("ALL.sfz")) {
-            const auto folderName = parentFolderOf(path).fromLastOccurrenceOf("/", false, false);
+        if (extension == ".sfz" && isKitMasterFile(contentPath)) {
+            const auto folderName = parentFolderOf(contentPath).fromLastOccurrenceOf("/", false, false);
             row.kind = LibraryItemKind::drumKit;
             // A manifest entry may carry the kit's own display name ("Salamander Drumkit").
             // The scan names an ALL.sfz "ALL", so only a different name wins over the folder.

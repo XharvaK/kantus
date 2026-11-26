@@ -263,9 +263,16 @@ bool parseInstrument (const juce::var& value, PatchInfo& out, juce::String* erro
     if (out.fallbackSynthPreset.isEmpty())
         return fail ("instrument.fallback has no synthPreset.");
 
-    if (starterPresetIndex (out.fallbackSynthPreset) < 0)
+    if (starterPresetIndex (out.fallbackSynthPreset) < 0) {
+        juce::StringArray presets;
+
+        for (const auto& entry : starterPresetTable)
+            presets.add (entry.id);
+
         return fail ("Unknown fallback synthPreset '" + out.fallbackSynthPreset
-                     + "'. Use warm_tines_ep, acoustic_keys, analog_pad, studio_drums or studio_bass.");
+                     + "'. Use one of the " + juce::String (static_cast<int> (starterPresetTable.size()))
+                     + " starter presets: " + presets.joinIntoString (", ") + ".");
+    }
 
     return true;
 }
@@ -288,16 +295,22 @@ juce::String normaliseXmlType (const juce::String& xmlType)
     return xmlType;
 }
 
-/** True when the type is registered in this build. Probes with the plugin manager, which
-    returns null for an unknown type instead of tripping the plugin cache's debug check. */
-bool pluginTypeIsAvailable (te::Edit& edit, const juce::String& xmlType)
-{
-    return edit.engine.getPluginManager().createNewPlugin (edit, xmlType, {}) != nullptr;
-}
-
+/** Creates the plugin through the cache, or null when the type is not registered in this
+    build. Debug builds probe with the plugin manager first so the cache's debug assert is
+    not tripped; release builds create once instead of instantiating the type twice. */
 te::Plugin::Ptr createPluginInCache (te::Edit& edit, const juce::String& xmlType)
 {
     return edit.getPluginCache().createNewPlugin (xmlType, {});
+}
+
+te::Plugin::Ptr createOptionalPluginInCache (te::Edit& edit, const juce::String& xmlType)
+{
+#if JUCE_DEBUG
+    if (edit.engine.getPluginManager().createNewPlugin (edit, xmlType, {}) == nullptr)
+        return {};
+#endif
+
+    return createPluginInCache (edit, xmlType);
 }
 
 te::AutomatableParameter* findParameter (te::Plugin& plugin, const juce::String& paramID)
@@ -575,16 +588,25 @@ juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patc
 // Content layout and legacy aliases
 
 namespace {
-/** The test override is a single slot so a test can point the loader at a temp content root. */
+/** The test override is a single slot so a test can point the loader at a temp content root.
+    The slot has its own lock because the health scan may read it off the message thread. */
 juce::File& testContentRoot()
 {
     static juce::File root;
     return root;
 }
+
+juce::CriticalSection& contentRootLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
 }
 
 juce::File PatchLibrary::contentRoot()
 {
+    const juce::ScopedLock sl (contentRootLock());
+
     if (testContentRoot().isDirectory())
         return testContentRoot();
 
@@ -593,6 +615,7 @@ juce::File PatchLibrary::contentRoot()
 
 void PatchLibrary::setContentRootForTests (const juce::File& root)
 {
+    const juce::ScopedLock sl (contentRootLock());
     testContentRoot() = root.isDirectory() ? root : juce::File();
 }
 
@@ -731,7 +754,20 @@ juce::int64 PatchLibrary::contentHealthStamp()
             stamp = juce::jmax (stamp, file.getLastModificationTime().toMilliseconds());
     };
 
-    consider (contentRoot());
+    const auto root = contentRoot();
+    consider (root);
+
+    // A new library lands in a subfolder, and adding an entry updates that folder's own
+    // time stamp, not the content root's. Walk the folders so a nested add is seen.
+    if (root.isDirectory())
+    {
+        juce::Array<juce::File> folders;
+        root.findChildFiles (folders, juce::File::findDirectories, true, "*");
+
+        for (const auto& folder : folders)
+            consider (folder);
+    }
+
     consider (resourcesRoot().getChildFile ("content-aliases.json"));
     consider (locatePatchesRoot());
 
@@ -1155,10 +1191,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
             const auto xmlType = normaliseXmlType (fx.xmlType);
 
             // Optional engines (sample packs, parallel DSP) may be absent in this build.
-            if (! pluginTypeIsAvailable (edit, xmlType))
-                continue;
-
-            if (auto plugin = createPluginInCache (edit, xmlType))
+            if (auto plugin = createOptionalPluginInCache (edit, xmlType))
             {
                 ResolvedFx resolved;
                 resolved.settings = fx;

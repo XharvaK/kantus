@@ -130,12 +130,14 @@ struct ContentHealthReport {
       "sends": [ { "busRole": "room", "levelDb": -14.0 } ]
     }
 
-    Fallback presets are the five StarterInstrumentPlugin presets:
-      warm_tines_ep  -> "Warm Electric Piano"  (index 0)
-      acoustic_keys  -> "Acoustic Keys"        (index 1)
-      analog_pad     -> "Analog Synth Pad"     (index 2)
-      studio_drums   -> "Studio Drum Kit"      (index 3)
-      studio_bass    -> "Studio Electric Bass" (index 4)
+    Fallback presets are the fourteen StarterInstrumentPlugin presets:
+      warm_tines_ep  -> "Warm Electric Piano"   (index 0)
+      acoustic_keys  -> "Acoustic Keys"         (index 1)
+      analog_pad     -> "Analog Synth Pad"      (index 2)
+      studio_drums   -> "Studio Drum Kit"       (index 3)
+      studio_bass    -> "Studio Electric Bass"  (index 4)
+      wurli_reed_ep, drawbar_organ, funky_clav, poly_saw_pad, juno_brass,
+      sub_synth_bass, plucked_nylon, ensemble_strings and brass_section follow.
 
     The instrument's preferred engine is optional. An SFZ relPath is resolved under
     Documents/Kantus/Content and loaded when it exists; a VST3 display name is kept as a
