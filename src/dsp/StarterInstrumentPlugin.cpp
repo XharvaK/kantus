@@ -681,11 +681,17 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
         const bool isSf2 = kind == "sf2"
                            || (kind.isEmpty() && persistedSfz.endsWithIgnoreCase(".sf2"));
         if (bankFile.existsAsFile()) {
-            if (isSf2)
-                loadSf2File(bankFile,
-                            static_cast<int>(state.getProperty(kSf2PresetIndexProp, 0)));
-            else
-                loadSfzFile(bankFile);
+            const int presetIndex = static_cast<int>(state.getProperty(kSf2PresetIndexProp, 0));
+            // Project open builds the instrument on the message thread; decode on
+            // the loader thread so a large SFZ or SF2 never stalls the open.
+            const bool started = isSf2 ? loadSf2FileAsync(bankFile, presetIndex)
+                                       : loadSfzFileAsync(bankFile);
+            if (! started) {
+                if (isSf2)
+                    loadSf2File(bankFile, presetIndex);
+                else
+                    loadSfzFile(bankFile);
+            }
         } else {
             lastSfzError = "Missing SFZ file: " + bankFile.getFullPathName();
             sfzMissing = true;
@@ -2008,10 +2014,19 @@ void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueT
             sfzPathValue = path;
 
             if (path.isNotEmpty() && juce::File(path).existsAsFile()) {
-                if (isSf2)
-                    loadSf2File(juce::File(path), presetIndex);
-                else
-                    loadSfzFile(juce::File(path));
+                // The old bank goes silent until the loader thread publishes the
+                // new one; the existing RCU-style audioInFlight swap does the switch.
+                sfzActive.store(false, std::memory_order_release);
+
+                const juce::File file(path);
+                const bool started = isSf2 ? loadSf2FileAsync(file, presetIndex)
+                                           : loadSfzFileAsync(file);
+                if (! started) {
+                    if (isSf2)
+                        loadSf2File(file, presetIndex);
+                    else
+                        loadSfzFile(file);
+                }
             } else {
                 sfzActive.store(false, std::memory_order_release);
             }

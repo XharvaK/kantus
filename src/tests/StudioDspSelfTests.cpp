@@ -21,6 +21,7 @@
 #include "ui/NewTracksDialog.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/BuiltInPluginViews.h"
+#include "ui/views/KantusSynthEditorView.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <tracktion_engine/tracktion_engine.h>
@@ -691,6 +692,44 @@ void testChannelEqAnalyzerGate(te::Edit& edit, const CheckFn& check)
     check("StudioDsp_ChannelEq_AnalyzerOffWritesNoRing", writesWhileOff == 0u);
 }
 
+// D-09: the Kantus Synth editor shows a Norma loading indicator while a bank
+// decodes. The snapshot is written to the temp folder for the detail pass.
+void testSynthLoadingIndicatorSnapshot(te::Edit& edit, const CheckFn& check)
+{
+    NormaLookAndFeel laf;
+    auto plugin = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName);
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+
+    if (starter == nullptr) {
+        check("StudioDsp_SynthLoadingIndicatorRenders", false);
+        return;
+    }
+
+    KantusSynthEditorView view(*starter, laf);
+    view.setSize(960, 560);
+    view.setLoadingIndicatorForTest(true, 0.42f);
+
+    const auto image = view.createComponentSnapshot(view.getLocalBounds(), false, 1.0f);
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getChildFile("KantusD09");
+    folder.createDirectory();
+    const auto file = folder.getChildFile("D09_LoadingIndicator.png");
+    file.deleteFile();
+
+    juce::FileOutputStream stream(file);
+    juce::PNGImageFormat png;
+    const bool written = stream.openedOk() && png.writeImageToStream(image, stream);
+
+    std::cout << "D-09 indicator snapshot written: " << file.getFullPathName() << "\n";
+    std::cout.flush();
+
+    check("StudioDsp_SynthLoadingIndicatorRenders",
+          written && image.getWidth() == 960 && image.getHeight() == 560);
+
+    if (plugin != nullptr)
+        plugin->deleteFromParent();
+}
+
 } // namespace
 
 //==============================================================================
@@ -723,6 +762,9 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
 
     // D-06: Channel EQ spectrum ring follows the analyzer flag.
     testChannelEqAnalyzerGate(edit, check);
+
+    // D-09: Kantus Synth loading indicator snapshot.
+    testSynthLoadingIndicatorSnapshot(edit, check);
 
     //==============================================================================
     // Pass 3 coverage: 16 native editors, muted Test Oscillator, Kantus Synth,

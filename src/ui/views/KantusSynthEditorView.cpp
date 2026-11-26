@@ -293,6 +293,23 @@ void KantusSynthEditorView::setActiveTabForTests(Tab tab)
     setActiveTab(tab);
 }
 
+void KantusSynthEditorView::setLoadingIndicatorForTest(bool visible, float progress)
+{
+    loadingIndicatorVisible = visible;
+    loadingIndicatorProgress = juce::jlimit(0.0f, 1.0f, progress);
+    loadingShownAtMs = juce::Time::getMillisecondCounter();
+    soundTitleLabel.setBorderSize(
+        juce::BorderSize<int>(0, 0, 0, visible ? studio_ui::px(norma::core::space::s48 * 1.5f) : 0));
+
+    if (visible) {
+        soundTitleLabel.setText("Loading " + juce::String(
+                                    juce::roundToInt(loadingIndicatorProgress * 100.0f)) + "%",
+                                juce::dontSendNotification);
+    }
+
+    repaint(headerBounds);
+}
+
 void KantusSynthEditorView::setActiveTab(Tab tab)
 {
     activeTab = tab;
@@ -523,8 +540,37 @@ void KantusSynthEditorView::syncFromPlugin()
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
-    if (p->isSfzLoadInProgress()) {
-        soundTitleLabel.setText("Loading: " + p->getPendingBankDisplayName(), juce::dontSendNotification);
+    const bool loadingNow = p->isSfzLoadInProgress();
+    const auto nowMs = juce::Time::getMillisecondCounter();
+    const bool loadingWasVisible = loadingIndicatorVisible;
+
+    if (loadingNow) {
+        if (loadingStartedMs == 0)
+            loadingStartedMs = nowMs;
+        if (! loadingIndicatorVisible && nowMs - loadingStartedMs >= 250) {
+            loadingIndicatorVisible = true;
+            loadingShownAtMs = nowMs;
+        }
+        if (loadingIndicatorVisible)
+            loadingIndicatorProgress = juce::jlimit(0.0f, 1.0f, p->getSfzLoadProgress());
+    } else {
+        loadingStartedMs = 0;
+        if (loadingIndicatorVisible && nowMs - loadingShownAtMs >= 500)
+            loadingIndicatorVisible = false;
+    }
+
+    soundTitleLabel.setBorderSize(
+        juce::BorderSize<int>(0, 0, 0, loadingIndicatorVisible
+                                          ? studio_ui::px(norma::core::space::s48 * 1.5f)
+                                          : 0));
+
+    if (loadingNow) {
+        const auto percent = juce::roundToInt(loadingIndicatorProgress * 100.0f);
+        const auto name = p->getPendingBankDisplayName();
+        soundTitleLabel.setText(loadingIndicatorVisible
+                                    ? "Loading " + name + " " + juce::String(percent) + "%"
+                                    : "Loading: " + name,
+                                juce::dontSendNotification);
     } else if (p->isSf2Loaded()) {
         soundTitleLabel.setText(p->getLoadedSf2PresetName().isNotEmpty()
                                     ? p->getLoadedSf2PresetName()
@@ -570,12 +616,17 @@ void KantusSynthEditorView::syncFromPlugin()
         studio_ui::syncStudioKnob(k);
 
     updatingControls = false;
+
+    if (loadingWasVisible != loadingIndicatorVisible)
+        repaint(headerBounds);
 }
 
 void KantusSynthEditorView::timerCallback()
 {
     syncFromPlugin();
-    if (activeTab == Tab::perform && !morphPadBounds.isEmpty())
+    if (loadingIndicatorVisible)
+        repaint(headerBounds);
+    else if (activeTab == Tab::perform && !morphPadBounds.isEmpty())
         repaint(morphPadBounds);
 }
 
@@ -806,6 +857,31 @@ void KantusSynthEditorView::paint(juce::Graphics& g)
     g.setColour(NormaLookAndFeel::colour(t.line_edge));
     g.fillRect(headerBounds.getX(), headerBounds.getBottom() - studio_ui::px(norma::core::border::width),
                headerBounds.getWidth(), studio_ui::px(norma::core::border::width));
+
+    // Norma loading indicator: one spinning arc plus the word and the percentage,
+    // in the header's right end while the bank decodes on the loader thread.
+    if (loadingIndicatorVisible && ! soundTitleLabel.getBounds().isEmpty()) {
+        auto indicator = soundTitleLabel.getBounds().removeFromRight(
+            studio_ui::px(norma::core::space::s48 * 1.5f));
+
+        if (! indicator.isEmpty()) {
+            const float radius = studio_ui::px(norma::core::space::s6) * 0.5f;
+            const auto centre = indicator.removeFromLeft(studio_ui::px(norma::core::space::s16))
+                                    .getCentre().toFloat();
+            const float phase = static_cast<float>(juce::Time::getMillisecondCounter() % 900u)
+                                / 900.0f * juce::MathConstants<float>::twoPi;
+            juce::Path arc;
+            arc.addCentredArc(centre.x, centre.y, radius, radius, 0.0f,
+                              phase, phase + 1.85f, true);
+            g.setColour(NormaLookAndFeel::colour(t.status_working));
+            g.strokePath(arc, juce::PathStrokeType(
+                studio_ui::px(norma::core::border::width * 2.0f),
+                juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setFont(laf.makeFont(norma::core::text::meta, true));
+            g.drawText(juce::String(juce::roundToInt(loadingIndicatorProgress * 100.0f)) + "%",
+                       indicator, juce::Justification::centredLeft);
+        }
+    }
 
     auto paintCard = [&](juce::Rectangle<int> b, bool sunken = false) {
         if (b.isEmpty())

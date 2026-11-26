@@ -41,6 +41,10 @@ public:
     Tab getActiveTab() const noexcept { return activeTab; }
     int getSoundItemCountForTests() const noexcept { return static_cast<int>(filteredSounds.size()); }
 
+    /** Test hook: force the loading indicator for a deterministic snapshot. */
+    void setLoadingIndicatorForTest(bool visible, float progress);
+    bool isLoadingIndicatorVisibleForTest() const noexcept { return loadingIndicatorVisible; }
+
 private:
     struct SoundEntry {
         enum class Kind { nativeVoice = 0, patchFile = 1, sampleBank = 2 };
@@ -85,6 +89,13 @@ private:
     std::array<juce::TextButton, 3> tabButtons;
     juce::TextButton initButton { "Init" };
     juce::TextButton bypassButton { "Active" };
+
+    // Loading indicator timing (Norma NRM-FBK-010: show after a quarter second,
+    // keep it visible for at least half a second).
+    juce::uint32 loadingStartedMs = 0;
+    juce::uint32 loadingShownAtMs = 0;
+    bool loadingIndicatorVisible = false;
+    float loadingIndicatorProgress = 0.0f;
 
     // Shared work area & bottom audition keyboard
     juce::Rectangle<int> bodyBounds;
