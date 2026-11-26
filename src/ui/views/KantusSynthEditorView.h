@@ -41,6 +41,12 @@ public:
     Tab getActiveTab() const noexcept { return activeTab; }
     int getSoundItemCountForTests() const noexcept { return static_cast<int>(filteredSounds.size()); }
 
+    /** Test hook: the native starter preset index a patch row would select. */
+    int getNativeIndexForPatchIdForTest(const juce::String& patchId) const;
+
+    /** Test hook: the resolved engine file a patch row would load. */
+    juce::File getBankFileForPatchIdForTest(const juce::String& patchId) const;
+
     /** Test hook: force the loading indicator for a deterministic snapshot. */
     void setLoadingIndicatorForTest(bool visible, float progress);
     bool isLoadingIndicatorVisibleForTest() const noexcept { return loadingIndicatorVisible; }

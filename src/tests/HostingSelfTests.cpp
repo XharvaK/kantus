@@ -7,9 +7,11 @@
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "tests/RtAllocationProbe.h"
 #include "ui/PluginManagerWindow.h"
 #include "ui/views/ChannelStripComponent.h"
+#include "ui/views/KantusSynthEditorView.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
@@ -1628,6 +1630,48 @@ void testSidechainHardening(const CheckFn& check, AudioSession& session, const j
     }
 }
 
+// 2H-C10: the synth browser selects the Wurlitzer preset and resolves alias-mapped SFZ.
+void testKantusSynthPatchSelection(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto plugin = session.getEdit().getPluginCache().createNewPlugin(StarterInstrumentPlugin::create());
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get());
+    check("C10 the starter instrument is created", starter != nullptr);
+
+    if (starter == nullptr)
+        return;
+
+    const auto root = directory.getChildFile("C10_content");
+    root.createDirectory();
+
+    const auto legacy = root.getChildFile("Pianos/SalamanderGrandPiano/Salamander Grand Piano V3.sfz");
+    legacy.getParentDirectory().createDirectory();
+    legacy.replaceWithText("// alias mapped content");
+
+    struct ContentRootGuard {
+        explicit ContentRootGuard(const juce::File& contentRoot)
+        {
+            PatchLibrary::setContentRootForTests(contentRoot);
+        }
+
+        ~ContentRootGuard()
+        {
+            PatchLibrary::setContentRootForTests({});
+        }
+    } guard(root);
+
+    NormaLookAndFeel laf;
+    KantusSynthEditorView view(*starter, laf);
+
+    const int wurlitzerIndex = view.getNativeIndexForPatchIdForTest("ep.warm_wurlitzer_200a");
+    const auto resolved = view.getBankFileForPatchIdForTest("ap.studio_grand");
+
+    check("C10 the Wurlitzer patch selects native preset 5 (index " + juce::String(wurlitzerIndex) + ")",
+          wurlitzerIndex == 5);
+    check("C10 an alias-mapped SFZ resolves in the synth browser (path '"
+              + resolved.getFullPathName() + "')",
+          resolved.existsAsFile() && resolved == legacy);
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -1640,6 +1684,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testSidechainHardening(check, session, directory);
     testStemExportKeepsSidechain(check, session, directory);
     testManagedPluginCommandsById(check, session, directory);
+    testKantusSynthPatchSelection(check, session, directory);
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);

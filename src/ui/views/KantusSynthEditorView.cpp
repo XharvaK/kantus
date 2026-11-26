@@ -293,6 +293,24 @@ void KantusSynthEditorView::setActiveTabForTests(Tab tab)
     setActiveTab(tab);
 }
 
+int KantusSynthEditorView::getNativeIndexForPatchIdForTest(const juce::String& patchId) const
+{
+    for (const auto& sound : allSounds)
+        if (sound.kind == SoundEntry::Kind::patchFile && sound.patchId == patchId)
+            return sound.nativeIndex;
+
+    return -1;
+}
+
+juce::File KantusSynthEditorView::getBankFileForPatchIdForTest(const juce::String& patchId) const
+{
+    for (const auto& sound : allSounds)
+        if (sound.kind == SoundEntry::Kind::patchFile && sound.patchId == patchId)
+            return sound.bankFile;
+
+    return {};
+}
+
 void KantusSynthEditorView::setLoadingIndicatorForTest(bool visible, float progress)
 {
     loadingIndicatorVisible = visible;
