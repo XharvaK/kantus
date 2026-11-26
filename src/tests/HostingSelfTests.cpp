@@ -1401,6 +1401,42 @@ void testSidechainHardening(const CheckFn& check, AudioSession& session, const j
               + juce::String(listedAsSource ? "yes" : "no") + ")",
           wired && countKeyBuses() == 1 && ! listedAsSource);
 
+    // A muted key track feeding a soloed destination must still duck. This runs before the
+    // undo/redo round trip so it measures the wiring the command created.
+    if (built && keyTrack != nullptr && toneTrack != nullptr) {
+        keyTrack->setMute(true);
+        toneTrack->setSolo(true);
+
+        const te::TimeRange renderRange(te::TimePosition::fromSeconds(0.0),
+                                        te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        const auto renderFile = directory.getChildFile("c02-mute-solo.wav");
+        juce::Array<te::Track*> renderTracks;
+        renderTracks.add(keyTrack);
+        renderTracks.add(toneTrack);
+
+        if (keyBus != nullptr && keyBus != keyTrack && keyBus != toneTrack)
+            renderTracks.add(keyBus);
+
+        const bool rendered = wired && dynamics != nullptr
+                              && analysis::renderRangeToWav(*edit, renderTracks, false,
+                                                            renderRange, renderFile);
+        juce::AudioBuffer<float> audio;
+        double rate = kSidechainSampleRate;
+        const bool read = rendered && readSidechainRender(renderFile, audio, rate);
+        const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
+        const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
+        const double duckDb = baselineDb - duckedDb;
+
+        check("C02 a muted key track still ducks a soloed destination (measured "
+                  + juce::String(duckDb, 2) + " dB, baseline " + juce::String(baselineDb, 2)
+                  + ", ducked " + juce::String(duckedDb, 2) + ", wire '"
+                  + (wired ? juce::String("ok") : wireError) + "')",
+              read && duckDb >= 6.0);
+
+        keyTrack->setMute(false);
+        toneTrack->setSolo(false);
+    }
+
     auto& um = edit->getUndoManager();
     const auto sourceBefore = plugin != nullptr ? PluginHostManager::getPluginSidechainSourceId(*plugin)
                                                 : juce::String();
@@ -1414,36 +1450,6 @@ void testSidechainHardening(const CheckFn& check, AudioSession& session, const j
                         && PluginHostManager::getPluginSidechainSourceId(*plugin) == sourceBefore;
     check("C02 a pre-fader key undoes and redoes as one step (label '" + labelBefore + "')",
           wired && undone && redone);
-
-    // A muted key track feeding a soloed destination must still duck.
-    if (built && keyTrack != nullptr && toneTrack != nullptr) {
-        keyTrack->setMute(true);
-        toneTrack->setSolo(true);
-
-        const te::TimeRange renderRange(te::TimePosition::fromSeconds(0.0),
-                                        te::TimePosition::fromSeconds(kSidechainRenderSeconds));
-        const auto renderFile = directory.getChildFile("c02-mute-solo.wav");
-        juce::Array<te::Track*> renderTracks;
-        renderTracks.add(keyTrack);
-        renderTracks.add(toneTrack);
-        const bool rendered = wired && dynamics != nullptr
-                              && analysis::renderRangeToWav(*edit, renderTracks, false,
-                                                            renderRange, renderFile);
-        juce::AudioBuffer<float> audio;
-        double rate = kSidechainSampleRate;
-        const bool read = rendered && readSidechainRender(renderFile, audio, rate);
-        const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
-        const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
-        const double duckDb = baselineDb - duckedDb;
-
-        check("C02 a muted key track still ducks a soloed destination (measured "
-                  + juce::String(duckDb, 2) + " dB, wire '"
-                  + (wired ? juce::String("ok") : wireError) + "')",
-              read && duckDb >= 6.0);
-
-        keyTrack->setMute(false);
-        toneTrack->setSolo(false);
-    }
 
     // An indirect loop (key track keyed from the destination) is rejected.
     te::Plugin::Ptr second;
@@ -1464,6 +1470,18 @@ void testSidechainHardening(const CheckFn& check, AudioSession& session, const j
     check("C02 an indirect sidechain cycle is rejected ("
               + (cycleError.isNotEmpty() ? cycleError : juce::String("accepted")) + ")",
           built && second != nullptr && ! cycleAccepted && cycleError.isNotEmpty());
+
+    // The deletion helpers prune a dangling key and release its key bus.
+    if (plugin != nullptr && keyTrack != nullptr && built) {
+        PluginHostManager::cleanupSidechainForDeletedTrack(*edit, keyTrack->itemID);
+        const bool pruned = PluginHostManager::getPluginSidechainSourceId(*plugin).isEmpty()
+                            && ! plugin->getSidechainSourceID().isValid();
+        PluginHostManager::cleanupSidechainForDeletedPlugin(*edit, *plugin);
+        const bool busGone = countKeyBuses() == 0;
+        check("C02 deleting a key source or a plugin prunes the key and its bus (pruned "
+                  + juce::String(pruned ? "yes" : "no") + ", buses " + juce::String(countKeyBuses()) + ")",
+              pruned && busGone);
+    }
 }
 
 } // namespace

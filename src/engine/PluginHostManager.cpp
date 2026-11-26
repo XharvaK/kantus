@@ -1040,6 +1040,35 @@ te::AudioTrack* findKeyBusTrack(te::Edit& edit, int busNumber)
     return nullptr;
 }
 
+/** True when following the key sources of the tracks from `from` reaches `target`.
+    Setting a key that would close such a loop must be rejected. */
+bool keyChainReaches(te::Edit& edit, te::AudioTrack* from, te::EditItemID target, int depth = 0)
+{
+    if (from == nullptr || depth > 32)
+        return false;
+
+    if (from->itemID == target)
+        return true;
+
+    for (auto* plugin : from->pluginList) {
+        if (plugin == nullptr)
+            continue;
+
+        const auto stored = plugin->state.getProperty(sidechainSourceIdProperty()).toString();
+
+        if (stored.isEmpty())
+            continue;
+
+        auto* next = dynamic_cast<te::AudioTrack*>(
+            findTrackForID(edit, te::EditItemID::fromString(stored)));
+
+        if (next != nullptr && next != from && keyChainReaches(edit, next, target, depth + 1))
+            return true;
+    }
+
+    return false;
+}
+
 /** True when another plugin still uses this track as its key source. */
 bool anotherPluginUsesKeySource(const te::Plugin& plugin, te::EditItemID sourceId)
 {
@@ -1108,7 +1137,7 @@ te::AudioTrack* createKeyBusTrack(te::Edit& edit, int busNumber, const juce::Str
     auto& um = edit.getUndoManager();
     const juce::String name = "Key " + sourceName.trim();
     newTrack->setName(name);
-    newTrack->state.setProperty(kSidechainTrackKindStateProp, "bus", &um);
+    newTrack->state.setProperty(kSidechainTrackKindStateProp, "sidechainKey", &um);
     newTrack->state.setProperty(kSidechainBusNumberStateProp, busNumber, &um);
 
     // A key bus carries a control signal, not audio for the mix. A muted sidechain source
@@ -1177,6 +1206,9 @@ std::vector<PluginHostManager::SidechainSource> PluginHostManager::getSidechainS
         if (track == nullptr || track == owner)
             continue;
 
+        if (isSidechainKeyBus(*track))
+            continue;
+
         SidechainSource entry;
         entry.trackId = track->itemID.toString();
         entry.name = track->getName();
@@ -1237,10 +1269,16 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
         return false;
     }
 
+    if (auto* owner = dynamic_cast<te::AudioTrack*>(plugin.getOwnerTrack())) {
+        if (keyChainReaches(edit, source, owner->itemID)) {
+            if (error != nullptr)
+                *error = "That key would close a sidechain loop.";
+            return false;
+        }
+    }
+
     undo::beginTransaction(edit, "Set Sidechain Source");
     undo::BatchScope batch;
-
-    releaseKeyAssignment(edit, plugin);
 
     te::AudioTrack* engineSource = source;
     int keyBus = -1;
@@ -1257,6 +1295,9 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
         auto* busTrack = createKeyBusTrack(edit, keyBus, source->getName());
 
         if (busTrack == nullptr || ! insertPreFaderSend(*source, keyBus)) {
+            if (busTrack != nullptr)
+                edit.deleteTrack(busTrack);
+
             if (error != nullptr)
                 *error = "The pre-fader key bus could not be created.";
             return false;
@@ -1264,6 +1305,10 @@ bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plu
 
         engineSource = busTrack;
     }
+
+    // The old key bus is only released once the new one exists, so a failed reassign
+    // leaves the previous key in place.
+    releaseKeyAssignment(edit, plugin);
 
     plugin.setSidechainSourceID(engineSource->itemID);
 
@@ -1322,6 +1367,47 @@ juce::String PluginHostManager::getPluginSidechainSourceName(const te::Plugin& p
 bool PluginHostManager::isPluginSidechainPreFader(const te::Plugin& plugin)
 {
     return plugin.state.getProperty(sidechainFaderProperty()).toString() == "pre";
+}
+
+bool PluginHostManager::isSidechainKeyBus(const te::AudioTrack& track)
+{
+    return track.state.getProperty(kSidechainTrackKindStateProp).toString()
+                .equalsIgnoreCase("sidechainKey");
+}
+
+void PluginHostManager::cleanupSidechainForDeletedPlugin(te::Edit& edit, te::Plugin& plugin)
+{
+    undo::BatchScope batch;
+    releaseKeyAssignment(edit, plugin);
+}
+
+void PluginHostManager::cleanupSidechainForDeletedTrack(te::Edit& edit, te::EditItemID trackId)
+{
+    if (trackId.isInvalid())
+        return;
+
+    undo::BatchScope batch;
+    auto& um = edit.getUndoManager();
+    const auto plugins = edit.getPluginCache().getPlugins();
+
+    for (auto* plugin : plugins) {
+        if (plugin == nullptr)
+            continue;
+
+        const auto stored = plugin->state.getProperty(sidechainSourceIdProperty()).toString();
+
+        if (stored.isEmpty())
+            continue;
+
+        if (te::EditItemID::fromString(stored) != trackId
+            && plugin->getSidechainSourceID() != trackId)
+            continue;
+
+        releaseKeyAssignment(edit, *plugin);
+        plugin->setSidechainSourceID(te::EditItemID());
+        plugin->state.removeProperty(sidechainSourceIdProperty(), &um);
+        plugin->state.removeProperty(sidechainFaderProperty(), &um);
+    }
 }
 
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)

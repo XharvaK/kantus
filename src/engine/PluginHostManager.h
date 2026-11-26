@@ -171,6 +171,17 @@ public:
     /** True when the current source is tapped pre-fader through the key bus. */
     static bool isPluginSidechainPreFader(const te::Plugin& plugin);
 
+    /** True when the track is an internal pre-fader key bus this manager created. It stays
+        out of the mixer, the aux menus, the key source list and stem exports. */
+    static bool isSidechainKeyBus(const te::AudioTrack& track);
+
+    /** Releases the pre-fader key bus a plugin created before the plugin is deleted. Call
+        inside the same undo transaction as the deletion. */
+    static void cleanupSidechainForDeletedPlugin(te::Edit& edit, te::Plugin& plugin);
+
+    /** Clears every plugin key that names the deleted track, so no dangling source stays. */
+    static void cleanupSidechainForDeletedTrack(te::Edit& edit, te::EditItemID trackId);
+
     /** Inserts a registered built-in plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
     te::Plugin::Ptr insertBuiltInOnMaster(te::Edit& edit,
                                           const juce::String& xmlTypeName,
