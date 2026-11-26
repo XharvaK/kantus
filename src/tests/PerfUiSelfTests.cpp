@@ -712,6 +712,60 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               sameRawId && followsNewEdit && survivedOldEdit && hiddenDeferred
                   && hiddenParentNotShowing);
     }
+
+    // 2H-B06: switching the controller to another Edit drops the take folder cache, so a
+    // track with the same raw item id cannot show the previous Edit's folders.
+    {
+        auto editA = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controllerA(session.getEngine(), *editA);
+        auto* trackA = controllerA.addAudioTrack("B06 folder");
+
+        bool folderMade = false;
+        if (trackA != nullptr) {
+            ProjectController::TakeInfo take;
+            take.name = "Take 1";
+            take.startBeat = 0.0;
+            take.lengthBeats = 4.0;
+            take.midiSequence = juce::ValueTree(te::IDs::SEQUENCE);
+            folderMade = controllerA.addTakeToRegionFolder(*trackA, {}, take,
+                                                           ProjectController::TakeFolderKind::midi,
+                                                           false, false).isNotEmpty();
+        }
+
+        const auto foldersOnA = trackA != nullptr ? controllerA.getTakeFolders(*trackA)
+                                                  : std::vector<ProjectController::TakeFolderInfo>{};
+
+        auto stateCopy = editA->state.createCopy();
+        te::Edit::Options options { session.getEngine(), stateCopy, te::ProjectItemRef{} };
+        auto editB = te::Edit::createEdit(options);
+
+        te::AudioTrack* trackB = nullptr;
+        if (editB != nullptr && trackA != nullptr) {
+            for (auto* candidate : te::getAudioTracks(*editB))
+                if (candidate != nullptr && candidate->itemID == trackA->itemID)
+                    trackB = candidate;
+
+            // The copy carries the folder; remove it there so a stale cache is visible.
+            if (trackB != nullptr) {
+                const juce::Identifier takeFoldersId("KANTUS_TAKE_FOLDERS");
+                if (auto folders = trackB->state.getChildWithName(takeFoldersId);
+                    folders.isValid())
+                    trackB->state.removeChild(folders, nullptr);
+            }
+        }
+
+        bool clearedOnSwap = false;
+        if (editB != nullptr && trackB != nullptr) {
+            ProjectController shared(session.getEngine(), *editA);
+            const auto cachedA = shared.getTakeFolders(*trackA);
+            shared.setEdit(*editB);
+            const auto afterSwap = shared.getTakeFolders(*trackB);
+            clearedOnSwap = cachedA.size() == foldersOnA.size() && afterSwap.empty();
+        }
+
+        check("2H-B06 setEdit drops the take folder cache for the previous Edit",
+              folderMade && !foldersOnA.empty() && trackB != nullptr && clearedOnSwap);
+    }
 }
 
 } // namespace kantus::tests
