@@ -136,6 +136,7 @@ KitPadSourcePlugin::~KitPadSourcePlugin()
     conductorWatcher.detach();
     tempoWatcher.detach();
 
+    aliveToken->store(false, std::memory_order_release);
     activeSnapshot.store(nullptr, std::memory_order_seq_cst);
     notifyListenersOfDeletion();
 
@@ -334,6 +335,8 @@ void KitPadSourcePlugin::publishSnapshot(std::shared_ptr<Snapshot> snapshot)
     activeSnapshot.store(ownedSnapshot.get(), std::memory_order_seq_cst);
 
     reclaimRetiredSnapshotsLocked();
+    if (! retiredSnapshots.empty())
+        scheduleRetiredSnapshotReclaim();
 }
 
 void KitPadSourcePlugin::reclaimRetiredSnapshotsLocked()
@@ -341,6 +344,23 @@ void KitPadSourcePlugin::reclaimRetiredSnapshotsLocked()
     // Safe once no audio callback can be inside applyToBuffer with an old pointer.
     if (audioInFlight.load(std::memory_order_seq_cst) == 0)
         retiredSnapshots.clear();
+}
+
+void KitPadSourcePlugin::scheduleRetiredSnapshotReclaim()
+{
+    // The audio thread is often in flight on every publish, so the retired snapshots are
+    // retried on a timer instead of waiting for a publish that happens to catch it idle
+    // (plan 22 item 2H-B02).
+    auto alive = aliveToken;
+    juce::Timer::callAfterDelay(50, [this, alive] {
+        if (! alive->load(std::memory_order_acquire))
+            return;
+
+        std::lock_guard<std::mutex> lock(snapshotManageMutex);
+        reclaimRetiredSnapshotsLocked();
+        if (! retiredSnapshots.empty())
+            scheduleRetiredSnapshotReclaim();
+    });
 }
 
 //==============================================================================

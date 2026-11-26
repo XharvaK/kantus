@@ -614,10 +614,16 @@ bool loadPreset(const juce::File& sf2File,
                 int presetIndex,
                 Preset& preset,
                 juce::String& error,
-                std::atomic<float>* progress)
+                std::atomic<float>* progress,
+                const std::function<bool()>& shouldCancel)
 {
     preset = Preset {};
     error.clear();
+
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
 
     if (! sf2File.existsAsFile()) {
         error = "Missing SoundFont: " + sf2File.getFullPathName();
@@ -734,6 +740,13 @@ bool loadPreset(const juce::File& sf2File,
         if (presetZone.instrument < 0 || presetZone.instrument >= instrumentCount)
             continue;
 
+        // A superseded load stops here instead of decoding the rest of a large bank while
+        // the message thread waits in join() (plan 22 item 2H-B02).
+        if (shouldCancel && shouldCancel()) {
+            error = "Cancelled";
+            return false;
+        }
+
         const int instBagStart = readInstrumentBagIndex(chunks.inst, presetZone.instrument);
         const int nextInst = presetZone.instrument + 1;
         const int instBagEnd = hasInstrumentEnd(chunks.inst, nextInst)
@@ -763,6 +776,11 @@ bool loadPreset(const juce::File& sf2File,
 
             if (! applyPresetOverrides(state, presetZone.state))
                 continue;
+
+            if (shouldCancel && shouldCancel()) {
+                error = "Cancelled";
+                return false;
+            }
 
             Zone zone;
             if (decodeZone(state, samples, chunks.smpl, sampleCache, zone, error)) {

@@ -1,4 +1,4 @@
-﻿#include "dsp/StarterInstrumentPlugin.h"
+#include "dsp/StarterInstrumentPlugin.h"
 
 #include "engine/BankCache.h"
 #include "engine/Profiling.h"
@@ -507,7 +507,8 @@ void StarterInstrumentPlugin::Voice::clear() noexcept
     elapsedSeconds = 0.0;
     baseHz = 440.0;
     baseHzB = 440.0;
-    baseHzBOctave = 0;
+    baseHzBOctave = std::numeric_limits<int>::min();
+    phaseB = 0.0;
     sfzRateBase = 1.0;
     envLevel = 0.0f;
     filterEnv = 0.0f;
@@ -1463,7 +1464,7 @@ bool StarterInstrumentPlugin::decodeSf2Bank(const juce::File& sf2File,
         progress->store(0.05f, std::memory_order_release);
 
     soundfont::Preset preset;
-    if (! soundfont::loadPreset(sf2File, presetIndex, preset, error, progress))
+    if (! soundfont::loadPreset(sf2File, presetIndex, preset, error, progress, shouldCancel))
         return false;
 
     if (shouldCancel && shouldCancel()) {
@@ -1563,6 +1564,8 @@ bool StarterInstrumentPlugin::loadBankSync(const juce::File& file, bool isSf2, i
 {
     // A synchronous load supersedes any async decode still running.
     sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel);
+    sfzLoadInProgress.store(false, std::memory_order_release);
+    sfzLoadProgress.store(0.0f, std::memory_order_release);
 
     const BankCacheKey cacheKey = makeBankCacheKey(file, isSf2 ? presetIndex : -1, false);
     auto& cache = DecodedBankCache<SfzBank>::getInstance();
@@ -1636,6 +1639,11 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
     if (sfzLoadThread.joinable())
         sfzLoadThread.join();
 
+    // The superseded decode may have left the flag set; its publish is dropped, so nothing
+    // else clears it (plan 22 item 2H-B02).
+    sfzLoadInProgress.store(false, std::memory_order_release);
+    sfzLoadProgress.store(0.0f, std::memory_order_release);
+
     const BankCacheKey cacheKey = makeBankCacheKey(file, isSf2 ? presetIndex : -1, false);
     auto& cache = DecodedBankCache<SfzBank>::getInstance();
 
@@ -1660,12 +1668,17 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
         pendingBankDisplayName = file.getFileNameWithoutExtension();
     }
 
+    // Two instances loading one file at the same time share one decode: the second waits
+    // on its worker thread for the first and then takes the published bank from the cache
+    // (plan 22 item 2H-B02). The message thread never waits here.
+    const bool claimedDecode = cache.beginLoad(cacheKey);
+
     auto alive = sfzAliveToken;
 
     try {
         sfzLoadThread = std::thread([this, file, isSf2, presetIndex,
                                      callback = std::move(callback), alive, requestId,
-                                     cacheKey]() mutable {
+                                     cacheKey, claimedDecode]() mutable {
             sfzDecodeOffMessageThread.store(true, std::memory_order_release);
 
             auto shouldCancel = [this, alive, requestId]() -> bool {
@@ -1673,15 +1686,68 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                        || sfzLoadRequestId.load(std::memory_order_acquire) != requestId;
             };
 
+            bool haveClaim = claimedDecode;
+
+            if (! haveClaim) {
+                auto& bankCache = DecodedBankCache<SfzBank>::getInstance();
+                bankCache.waitForLoad(cacheKey, 30000);
+
+                if (auto cached = bankCache.find(cacheKey)) {
+                    auto publishCached = [this, file, isSf2, callback = std::move(callback),
+                                          alive, requestId, cached = std::move(cached)]() mutable {
+                        if (! alive->load(std::memory_order_acquire))
+                            return;
+
+                        const bool current = sfzLoadRequestId.load(std::memory_order_acquire) == requestId;
+                        if (current) {
+                            {
+                                std::lock_guard<std::mutex> lock(sfzManageMutex);
+                                pendingBankDisplayName.clear();
+                            }
+                            publishBankFromCache(file, isSf2, std::move(cached));
+                            sfzLoadProgress.store(1.0f, std::memory_order_release);
+                            sfzLoadInProgress.store(false, std::memory_order_release);
+                        }
+
+                        if (callback)
+                            callback(current);
+                    };
+
+                    juce::MessageManager::callAsync(std::move(publishCached));
+                    return;
+                }
+
+                // The other decode failed or timed out; this instance decodes on its own.
+                haveClaim = bankCache.beginLoad(cacheKey);
+                if (! haveClaim) {
+                    juce::MessageManager::callAsync([this, alive, requestId] {
+                        if (! alive->load(std::memory_order_acquire))
+                            return;
+                        if (sfzLoadRequestId.load(std::memory_order_acquire) == requestId) {
+                            sfzLoadInProgress.store(false, std::memory_order_release);
+                            sfzLoadProgress.store(0.0f, std::memory_order_release);
+                        }
+                    });
+                    return;
+                }
+            }
+
             std::shared_ptr<SfzBank> bank;
             juce::String error;
             const bool decoded = isSf2
                                      ? decodeSf2Bank(file, presetIndex, bank, error, &sfzLoadProgress, shouldCancel)
                                      : decodeSfzBank(file, bank, error, &sfzLoadProgress, shouldCancel);
 
+            // Publish into the shared cache before the claim is released, so a waiting
+            // instance finds the bank instead of decoding it again.
+            if (decoded && bank != nullptr)
+                DecodedBankCache<SfzBank>::getInstance().store(cacheKey, bank);
+
+            DecodedBankCache<SfzBank>::getInstance().endLoad(cacheKey);
+
             auto publish = [this, file, isSf2, presetIndex, error, decoded,
                             bank = std::move(bank), callback = std::move(callback),
-                            alive, requestId, cacheKey]() mutable {
+                            alive, requestId]() mutable {
                 if (!alive->load(std::memory_order_acquire))
                     return;
 
@@ -1695,7 +1761,6 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                             pendingBankDisplayName.clear();
                         }
                         const int loadedPreset = bank != nullptr ? bank->sf2PresetIndex : -1;
-                        DecodedBankCache<SfzBank>::getInstance().store(cacheKey, bank);
                         publishSfzBank(std::move(bank));
                         sfzActive.store(true, std::memory_order_seq_cst);
                         state.setProperty(kSfzMissingProp, false, nullptr);
@@ -1726,6 +1791,7 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
             std::lock_guard<std::mutex> lock(sfzManageMutex);
             pendingBankDisplayName.clear();
         }
+        DecodedBankCache<SfzBank>::getInstance().endLoad(cacheKey);
         sfzLoadInProgress.store(false, std::memory_order_release);
         sfzLoadProgress.store(0.0f, std::memory_order_release);
         return false;
@@ -1756,6 +1822,10 @@ void StarterInstrumentPlugin::clearSfz()
 {
     // Invalidate any async decode so it cannot publish after the clear.
     sfzLoadRequestId.fetch_add(1u, std::memory_order_acq_rel);
+    // The superseded decode never publishes, so this is the only place the loading state
+    // is cleared (plan 22 item 2H-B02).
+    sfzLoadInProgress.store(false, std::memory_order_release);
+    sfzLoadProgress.store(0.0f, std::memory_order_release);
     sfzActive.store(false, std::memory_order_seq_cst);
     publishSfzBank(nullptr);
     {
@@ -1874,15 +1944,19 @@ void StarterInstrumentPlugin::publishSfzBank(std::shared_ptr<SfzBank> newBank)
 {
     std::lock_guard<std::mutex> lock(sfzManageMutex);
 
+    const SfzBank* rawPtr = newBank != nullptr ? newBank.get() : nullptr;
+
+    // The bank pointer becomes visible before the generation that names it, so the audio
+    // thread never pairs a new generation with the previous bank (plan 22 item 2H-B02).
+    activeSfzBank.store(rawPtr, std::memory_order_release);
+
     const std::uint32_t nextGen = sfzGeneration.fetch_add(1u, std::memory_order_acq_rel) + 1u;
     publishedBankGeneration.store(nextGen, std::memory_order_release);
-    const SfzBank* rawPtr = newBank != nullptr ? newBank.get() : nullptr;
 
     if (ownedCurrentBank != nullptr)
         retiredBanks.push_back(std::move(ownedCurrentBank));
 
     ownedCurrentBank = std::move(newBank);
-    activeSfzBank.store(rawPtr, std::memory_order_seq_cst);
 
     reclaimRetiredSfzBanks();
     if (!retiredBanks.empty())

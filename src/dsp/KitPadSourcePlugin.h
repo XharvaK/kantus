@@ -134,6 +134,7 @@ private:
     std::shared_ptr<Snapshot> buildSnapshot() const;
     void publishSnapshot(std::shared_ptr<Snapshot> snapshot);
     void reclaimRetiredSnapshotsLocked();
+    void scheduleRetiredSnapshotReclaim();
 
     //==============================================================================
     // Persistent state
@@ -153,6 +154,8 @@ private:
     std::shared_ptr<const Snapshot> ownedSnapshot;
     std::vector<std::shared_ptr<const Snapshot>> retiredSnapshots;
     std::uint32_t revisionCounter = 0; // guarded by snapshotManageMutex
+    /** False once the destructor ran, so a deferred reclaim cannot touch a deleted plugin. */
+    std::shared_ptr<std::atomic<bool>> aliveToken = std::make_shared<std::atomic<bool>>(true);
 
     //==============================================================================
     // Set on the message thread by reset and midiPanic, consumed by the audio thread

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -302,9 +303,11 @@ private:
 
         /** midiNoteToHz(midiNote), fixed at note on so the sample loop never calls pow. */
         double baseHz = 440.0;
-        /** midiNoteToHz(midiNote + layerBOctave * 12) for the octave that built it. */
+        /** midiNoteToHz(midiNote + layerBOctave * 12) for the octave that built it. A
+            sentinel that matches no octave forces the first render to build it, so the
+            default octave 0 never plays the fallback (plan 22 item 2H-B02). */
         double baseHzB = 440.0;
-        int baseHzBOctave = 0;
+        int baseHzBOctave = std::numeric_limits<int>::min();
         /** (region.sampleRate * invSr) * pow(2, semitoneShift / 12), fixed at note on. */
         double sfzRateBase = 1.0;
 

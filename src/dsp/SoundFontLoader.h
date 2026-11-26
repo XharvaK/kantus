@@ -4,6 +4,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -65,7 +66,8 @@ bool loadPreset(const juce::File& sf2File,
                 int presetIndex,
                 Preset& preset,
                 juce::String& error,
-                std::atomic<float>* progress = nullptr);
+                std::atomic<float>* progress = nullptr,
+                const std::function<bool()>& shouldCancel = {});
 
 /** True when the file starts with a valid RIFF/sfbk header. */
 bool looksLikeSoundFont(const juce::File& sf2File);
