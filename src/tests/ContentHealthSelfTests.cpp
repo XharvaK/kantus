@@ -59,6 +59,32 @@ bool isReadCommand (const juce::String& id)
 
 } // namespace
 
+// 2H-C05: the Essentials window follows the look and resolves the canonical layout.
+void runEssentialsLookAndPacksSelfTests(const CheckFn& check)
+{
+    TempContentRoot content;
+    content.createFile("SFZ/Drums/TR808_Fischer/TR808.sfz");
+
+    NormaLookAndFeel laf;
+    laf.setAppearance(Appearance::light);
+
+    EssentialsWindow::Options options;
+    options.vst3Root = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                           .getChildFile("kantus-c05-vst3-" + juce::Uuid().toString());
+    options.openLinks = false;
+    options.openScript = false;
+    options.lookAndFeel = &laf;
+
+    EssentialsWindow window(options);
+
+    const auto marker = window.getSoundPackMarkerFileForTest("TR-808 Fischer Kit");
+    const auto expectedMarker = content.root.getChildFile("SFZ/Drums/TR808_Fischer/TR808.sfz");
+
+    check("C05 the window resolves a Sound Pack through the content root and the alias table (marker '"
+              + marker.getFullPathName() + "')",
+          marker == expectedMarker);
+}
+
 void runContentHealthSelfTests (const CheckFn& check)
 {
     PatchLibrary library;
@@ -183,6 +209,8 @@ void runContentHealthSelfTests (const CheckFn& check)
                    && image.getWidth() == 760 && image.getHeight() == 620
                    && wrote && png.existsAsFile() && png.getSize() > 1000);
     }
+
+    runEssentialsLookAndPacksSelfTests (check);
 }
 
 } // namespace kantus::tests

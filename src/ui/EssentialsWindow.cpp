@@ -1189,6 +1189,24 @@ void EssentialsWindow::showHealthTabForTest()
     setActiveTab(ActiveTab::health, false);
 }
 
+bool EssentialsWindow::isSoundPackInstalledForTest(const juce::String& packName) const
+{
+    for (const auto& pack : packRows)
+        if (pack != nullptr && pack->pack.name == packName)
+            return pack->installed;
+
+    return false;
+}
+
+juce::File EssentialsWindow::getSoundPackMarkerFileForTest(const juce::String& packName) const
+{
+    for (const auto& pack : packRows)
+        if (pack != nullptr && pack->pack.name == packName)
+            return defaultSoundContentRoot().getChildFile(pack->pack.markerRelPath);
+
+    return {};
+}
+
 void EssentialsWindow::applyContentHealthForTest(const ContentHealthReport& report)
 {
     applyContentHealth(report);

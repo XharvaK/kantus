@@ -144,6 +144,18 @@ public:
     int getHealthRowCountForTest() const noexcept { return static_cast<int>(healthRows.size()); }
     juce::String getHealthRowStatusForTest(int index) const;
 
+    /** Test hook: the health tab's off text colour, to prove applyThemeColours covers it. */
+    juce::Colour getHealthTabTextColourForTest() const
+    {
+        return healthTabBtn.findColour(juce::TextButton::textColourOffId);
+    }
+
+    /** Test hook: true when the named sound pack row is marked installed. */
+    bool isSoundPackInstalledForTest(const juce::String& packName) const;
+
+    /** Test hook: the file the window checks for a sound pack. */
+    juce::File getSoundPackMarkerFileForTest(const juce::String& packName) const;
+
 private:
     struct Row;
     struct PackRow;
