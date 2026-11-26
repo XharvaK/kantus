@@ -2160,6 +2160,130 @@ void testPublishedSwing (const CheckFn& check)
            std::abs (publishedWins - drummerRatio) <= 0.02);
 }
 
+// 2H-A06: the target plan, the kick lock, the bar line tie and the dead note mutation.
+void testHardening (const CheckFn& check)
+{
+    // A low melody setting plans no approach into the changes.
+    {
+        BandContext ctx = makeContext (16.0);
+        ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                       makeChord (4.0, 8.0, 7, -1, { 0, 4, 7, 10 }),
+                       makeChord (8.0, 12.0, 9, -1, { 0, 3, 7 }),
+                       makeChord (12.0, 16.0, 5, -1, { 0, 4, 7 }) };
+        ctx.normalise();
+
+        auto low = request ("rockFinger", 41);
+        low.melody = 0.2;
+        low.fills = 0.0;
+        low.variation = 0.0;
+        low.humanize = 0.0;
+
+        int approaches = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (low, ctx)))
+            if (n.articulation == "approach")
+                ++approaches;
+
+        check ("BassGen_LowMelodyPlansNoApproaches (" + juce::String (approaches) + ")", approaches == 0);
+    }
+
+    // A swung kick lock keeps the kick's played time instead of adding half the swing again.
+    {
+        BandContext ctx = makeContext (8.0);
+        ctx.chords = { makeChord (0.0, 8.0, 0, -1, { 0, 4, 7 }) };
+        ctx.pocket.swing = 0.6;
+        ctx.pocket.humanize = 0.0;
+
+        RhythmOnset onset;
+        onset.gridBeat = 0.5;
+        onset.offsetMs = 8.0;
+        onset.beat = ctx.swungBeat (0.5) + ms (8.0, 120.0);
+        onset.kick = 1.0f;
+        onset.velocity = 100;
+        ctx.followRhythm = { onset };
+        ctx.normalise();
+
+        auto locked = request ("funkSlap", 51);
+        locked.followStrength = 1.0;
+        locked.humanize = 0.0;
+        locked.fills = 0.0;
+        locked.complexity = 0.9;
+
+        double worstMs = 999.0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (locked, ctx)))
+            if (std::abs (n.startBeats - onset.beat) <= ms (12.0, 120.0))
+                worstMs = std::min (worstMs, std::abs (n.startBeats - onset.beat) * 60000.0 / 120.0);
+
+        check ("BassGen_SwungKickLockKeepsTheKickTime (" + juce::String (worstMs, 1) + " ms)",
+               worstMs <= 10.0);
+    }
+
+    // No event starts before the region, including the pitch bend that opens a slide.
+    {
+        BandContext ctx = makeContext (8.0);
+        ctx.chords = { makeChord (0.0, 8.0, 0, -1, { 0, 4, 7 }) };
+        ctx.normalise();
+
+        auto sliding = request ("synth808", 61);
+        sliding.slides = 1.0;
+        sliding.feel = 1.0;
+        sliding.fills = 0.0;
+        sliding.humanize = 0.0;
+
+        double earliest = 999.0;
+
+        for (const auto& e : BassGenerator::generate (sliding, ctx))
+            earliest = std::min (earliest, e.startBeats);
+
+        check ("BassGen_NoEventStartsBeforeTheRegion (" + juce::String (earliest, 5) + " beats)",
+               earliest >= -1.0e-9);
+    }
+
+    // A tie over the bar line is a real held note, and the dead note mutation never doubles a
+    // dead note on the same tick.
+    {
+        BandContext ctx = makeContext (32.0);
+        ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7, 10 }),
+                       makeChord (16.0, 32.0, 5, -1, { 0, 4, 7, 10 }) };
+        ctx.normalise();
+
+        auto varied = request ("funkSlap", 71);
+        varied.bars = 8;
+        varied.variation = 1.0;
+        varied.complexity = 0.8;
+        varied.humanize = 0.0;
+        varied.fills = 0.0;
+
+        const auto events = notesOf (BassGenerator::generate (varied, ctx));
+        int ties = 0;
+        double longestTie = 0.0;
+
+        for (const auto& n : events)
+        {
+            const double barline = std::floor (n.startBeats / 4.0 + 1.0e-9) * 4.0 + 4.0;
+
+            if (n.startBeats < barline - 1.0e-6 && n.startBeats + n.lengthBeats > barline + 0.05)
+            {
+                ++ties;
+                longestTie = std::max (longestTie, n.lengthBeats);
+            }
+        }
+
+        int deadDuplicates = 0;
+
+        for (std::size_t i = 0; i < events.size(); ++i)
+            for (std::size_t j = i + 1; j < events.size(); ++j)
+                if (std::abs (events[i].startBeats - events[j].startBeats) < 1.0e-6
+                    && events[i].articulation == "ghost" && events[j].articulation == "ghost")
+                    ++deadDuplicates;
+
+        check ("BassGen_BarlineTieAndDeadNoteSlots (" + juce::String (ties) + " ties, longest "
+                   + juce::String (longestTie, 2) + ", " + juce::String (deadDuplicates) + " doubles)",
+               ties > 0 && longestTie > 0.5 && deadDuplicates == 0);
+    }
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -2188,6 +2312,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testPhraseArcPickupsAndDeadVelocities (check);
     testMeterAwareCells (check);
     testPublishedSwing (check);
+    testHardening (check);
 }
 
 } // namespace kantus::tests
