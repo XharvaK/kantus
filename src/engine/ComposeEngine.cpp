@@ -265,61 +265,110 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
     if (suffix.isEmpty())
         return { 0, 4, 7 };
 
-    if (suffix.startsWithIgnoreCase("maj7") || suffix == "M7")
+    // 2H-A10: an upper case M marks a major seventh, while a lower case m is minor, so the
+    // case sensitive symbols are matched before the lower case vocabulary.
+    if (suffix == "M7#11")
+        return { 0, 4, 7, 11, 18 };
+    if (suffix == "M7")
         return { 0, 4, 7, 11 };
-    if (suffix.startsWithIgnoreCase("maj9") || suffix == "M9")
+    if (suffix == "M9")
         return { 0, 4, 7, 11, 14 };
-    if (suffix.startsWithIgnoreCase("m7b5") || suffix.startsWithIgnoreCase("halfdim"))
-        return { 0, 3, 6, 10 };
-    if (suffix.startsWithIgnoreCase("m11"))
+    if (suffix == "M13")
+        return { 0, 4, 7, 11, 14, 21 };
+
+    const auto lower = suffix.toLowerCase();
+
+    auto begins = [&lower] (const char* text) { return lower.startsWith (text); };
+
+    // Minor major seventh family.
+    if (begins ("mmaj9") || begins ("minmaj9"))
+        return { 0, 3, 7, 11, 14 };
+    if (begins ("mmaj7") || begins ("minmaj7"))
+        return { 0, 3, 7, 11 };
+
+    // Major family, longest first so maj7#11 is not a plain maj7.
+    if (begins ("maj7#11"))
+        return { 0, 4, 7, 11, 18 };
+    if (begins ("maj13"))
+        return { 0, 4, 7, 11, 14, 21 };
+    if (begins ("maj9"))
+        return { 0, 4, 7, 11, 14 };
+    if (begins ("maj7"))
+        return { 0, 4, 7, 11 };
+
+    // Minor family, longest first so min7 is not a plain minor triad.
+    if (begins ("min13"))
+        return { 0, 3, 7, 10, 14, 21 };
+    if (begins ("min11"))
         return { 0, 3, 7, 10, 14, 17 };
-    if (suffix.startsWithIgnoreCase("m9"))
+    if (begins ("min9"))
         return { 0, 3, 7, 10, 14 };
-    if (suffix.startsWithIgnoreCase("m7"))
+    if (begins ("min7"))
         return { 0, 3, 7, 10 };
-    if (suffix == "m" || suffix.startsWithIgnoreCase("min"))
+    if (begins ("min"))
         return { 0, 3, 7 };
-    if (suffix.startsWithIgnoreCase("dim7"))
-        return { 0, 3, 6, 9 };
-    if (suffix.startsWithIgnoreCase("dim") || suffix == "o")
-        return { 0, 3, 6 };
-    if (suffix.startsWithIgnoreCase("aug") || suffix == "+")
-        return { 0, 4, 8 };
-    // 7sus4 before sus4 and before the dominant checks, which would take it as a plain 7.
-    if (suffix.startsWithIgnoreCase("7sus4"))
-        return { 0, 5, 7, 10 };
-    if (suffix.startsWithIgnoreCase("sus4") || suffix == "sus")
-        return { 0, 5, 7 };
-    if (suffix.startsWithIgnoreCase("sus2"))
-        return { 0, 2, 7 };
-    if (suffix == "69")
-        return { 0, 4, 7, 9, 14 };
-    if (suffix == "6")
-        return { 0, 4, 7, 9 };
-    if (suffix == "m6")
+    if (begins ("m7b5") || begins ("m7-5") || begins ("halfdim"))
+        return { 0, 3, 6, 10 };
+    if (begins ("m13"))
+        return { 0, 3, 7, 10, 14, 21 };
+    if (begins ("m11"))
+        return { 0, 3, 7, 10, 14, 17 };
+    if (begins ("m9"))
+        return { 0, 3, 7, 10, 14 };
+    if (begins ("m7"))
+        return { 0, 3, 7, 10 };
+    if (begins ("m(add9") || begins ("madd9"))
+        return { 0, 3, 7, 14 };
+    if (begins ("m6"))
         return { 0, 3, 7, 9 };
-    if (suffix.startsWithIgnoreCase("add9"))
+    if (lower == "m")
+        return { 0, 3, 7 };
+
+    // Suspended, diminished and augmented.
+    if (begins ("dim7"))
+        return { 0, 3, 6, 9 };
+    if (begins ("dim") || suffix == "o")
+        return { 0, 3, 6 };
+    if (begins ("aug") || suffix == "+")
+        return { 0, 4, 8 };
+    if (begins ("7sus4"))
+        return { 0, 5, 7, 10 };
+    if (begins ("sus4") || suffix == "sus")
+        return { 0, 5, 7 };
+    if (begins ("sus2"))
+        return { 0, 2, 7 };
+    if (begins ("69"))
+        return { 0, 4, 7, 9, 14 };
+    if (lower == "6")
+        return { 0, 4, 7, 9 };
+    if (begins ("add9"))
         return { 0, 4, 7, 14 };
-    // Altered dominant: root, major third, minor seventh and a b9, #9, b13 shell.
-    if (suffix.startsWithIgnoreCase("7alt"))
+
+    // Altered dominant shells.
+    if (begins ("7alt"))
         return { 0, 4, 10, 13, 15, 20 };
-    if (suffix.startsWithIgnoreCase("7b9"))
+    if (begins ("7b9"))
         return { 0, 4, 7, 10, 13 };
-    if (suffix.startsWithIgnoreCase("7#9"))
+    if (begins ("7#9"))
         return { 0, 4, 7, 10, 15 };
-    if (suffix.startsWithIgnoreCase("7#11"))
+    if (begins ("7#11"))
         return { 0, 4, 7, 10, 18 };
-    if (suffix.startsWithIgnoreCase("7b13"))
+    if (begins ("7b13"))
         return { 0, 4, 7, 10, 20 };
-    // Dominant extensions: every one keeps the minor seventh (10), never a major seventh.
-    if (suffix.startsWithIgnoreCase("13"))
+
+    // Dominant extensions keep the minor seventh.
+    if (begins ("13"))
         return { 0, 4, 7, 10, 14, 21 };
-    if (suffix.startsWithIgnoreCase("11"))
+    if (begins ("11"))
         return { 0, 4, 7, 10, 14, 17 };
-    if (suffix.startsWithIgnoreCase("9"))
+    if (begins ("9"))
         return { 0, 4, 7, 10, 14 };
-    if (suffix.startsWithIgnoreCase("7"))
+    if (begins ("7"))
         return { 0, 4, 7, 10 };
+
+    // 2H-A10: a power chord.
+    if (lower == "5")
+        return { 0, 7 };
 
     return { 0, 4, 7 };
 }
