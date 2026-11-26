@@ -678,6 +678,14 @@ private:
     /** Records one playback repaint request in the perf counters and asks JUCE for it
         (plan 22 item E-01). */
     void requestPlaybackRepaint();
+    /** Like requestPlaybackRepaint, but only for the given area (plan 22 item E-02). */
+    void requestPlaybackRepaintArea(juce::Rectangle<int> area);
+    /** Repaints the old and new playhead strips plus the ruler band they cross. */
+    void repaintPlayheadStrips();
+    /** The vertical band the playhead covers: lower ruler band through the canvas bottom. */
+    juce::Rectangle<int> playheadRepaintSpan() const;
+    /** The strip a playhead at this x covers, with an antialias margin on each side. */
+    juce::Rectangle<int> playheadStripAtX(float x) const;
 
     // Header host mouse forwarding
     void selectHeaderRow(const DisplayRow& row);
@@ -839,6 +847,13 @@ private:
     double recordStartBeat = 0.0;
     double lastPlayheadBeat = 0.0;
     std::uint32_t idleSyncCounter = 0;
+
+    // Playback repaint state (plan 22 item E-02): the x each paint drew the playhead at,
+    // and the x the last timer tick asked to repaint, so only the two strips are redrawn.
+    float lastPaintedPlayheadX = -1.0f;
+    float lastRequestedPlayheadX = -1.0f;
+    bool hasPaintedPlayhead = false;
+    bool hasRequestedPlayhead = false;
 
     // Marquee range selection state (tracked by EditItemID + multi-track index span)
     bool hasMarqueeRange = false;

@@ -4417,6 +4417,13 @@ void ArrangeTimelineComponent::paintOverChildren(juce::Graphics& g)
         g.fillPath(cap);
     }
 
+    // Remember where this paint left the playhead, so the next timer tick can repaint
+    // exactly the pixels it is leaving (plan 22 item E-02).
+    lastPaintedPlayheadX = playheadX;
+    lastRequestedPlayheadX = playheadX;
+    hasPaintedPlayhead = true;
+    hasRequestedPlayhead = true;
+
     // Static take folder dropdown chooser preview overlay (--view takes-menu)
     if (previewMenuTrackId.isValid() && previewMenuFolderId.isNotEmpty() && controller != nullptr) {
         if (auto* menuTrack = te::findAudioTrackForID(*edit, previewMenuTrackId)) {
@@ -5369,6 +5376,11 @@ void ArrangeTimelineComponent::paintAudioClip(juce::Graphics& g,
     if (clipRect.getRight() < timelineBounds.getX() || clipRect.getX() > timelineBounds.getRight())
         return;
 
+    // Cull to the region being repainted, so a playhead strip never walks every clip
+    // (plan 22 item E-02).
+    if (!clipRect.intersects(g.getClipBounds()))
+        return;
+
     const auto& t = laf.theme();
     const auto clipF = clipRect.toFloat();
     const bool muted = clip.isMuted();
@@ -5562,6 +5574,11 @@ void ArrangeTimelineComponent::paintMidiClip(juce::Graphics& g,
 {
     const auto clipRect = getClipRect(clip, laneRect);
     if (clipRect.getRight() < timelineBounds.getX() || clipRect.getX() > timelineBounds.getRight())
+        return;
+
+    // Cull to the region being repainted, so a playhead strip never walks every clip
+    // (plan 22 item E-02).
+    if (!clipRect.intersects(g.getClipBounds()))
         return;
 
     const auto& t = laf.theme();
@@ -9232,6 +9249,9 @@ void ArrangeTimelineComponent::timerCallback()
         ++perf.timerTicks;
 
     bool needsRepaint = false;
+    bool needsFullRepaint = false;
+    bool playheadMoved = false;
+    bool autoScrolled = false;
     bool needsHeaderRepaint = false;
 
     // Poll real per-track stereo LevelMeasurer clients + decay fallback input peaks
@@ -9284,16 +9304,19 @@ void ArrangeTimelineComponent::timerCallback()
     if (recordingNow && !wasRecording) {
         recordStartBeat = edit->tempoSequence.toBeats(edit->getTransport().getTimeWhenStarted()).inBeats();
         needsRepaint = true;
+        needsFullRepaint = true;
     } else if (!recordingNow && wasRecording) {
         refreshFromEdit();
         if (onEditChanged)
             onEditChanged();
         needsRepaint = true;
+        needsFullRepaint = true;
     }
     wasRecording = recordingNow;
 
     if (playingNow || recordingNow) {
         needsRepaint = true;
+        playheadMoved = true;
 
         // Catch Playhead Auto-Scroll during playback/recording
         if (catchPlayhead && dragMode == DragMode::none && timelineBounds.getWidth() > px(kSpace48)) {
@@ -9305,6 +9328,7 @@ void ArrangeTimelineComponent::timerCallback()
             if (crossedRight || wrappedLeft) {
                 scrollBeats = std::max(0.0, posBeats - visibleBeats * 0.12);
                 updateScrollBars();
+                autoScrolled = true;
             }
             lastPlayheadBeat = posBeats;
         }
@@ -9316,13 +9340,85 @@ void ArrangeTimelineComponent::timerCallback()
 
     if (needsHeaderRepaint)
         headerHost.repaint();
-    if (needsRepaint)
-        requestPlaybackRepaint();
+    if (needsRepaint) {
+        // A page jump or a model change still repaints everything; a plain playhead step
+        // repaints only the old and new strips (plan 22 item E-02).
+        if (needsFullRepaint || autoScrolled)
+            requestPlaybackRepaint();
+        else if (playheadMoved)
+            repaintPlayheadStrips();
+    }
 }
 
 void ArrangeTimelineComponent::runPlaybackTimerTickForTest()
 {
     timerCallback();
+}
+
+void ArrangeTimelineComponent::requestPlaybackRepaintArea(juce::Rectangle<int> area)
+{
+    auto& perf = perf_ui::arrangeCounters();
+    area = area.getIntersection(getLocalBounds());
+
+    if (perf.enabled) {
+        ++perf.partialRepaints;
+        const std::int64_t areaPx = static_cast<std::int64_t>(area.getWidth())
+                                    * static_cast<std::int64_t>(area.getHeight());
+        perf.repaintAreaPx += areaPx;
+        perf.componentAreaPx += static_cast<std::int64_t>(std::max(0, getWidth()))
+                                * static_cast<std::int64_t>(std::max(0, getHeight()));
+    }
+
+    if (!area.isEmpty())
+        repaint(area);
+}
+
+void ArrangeTimelineComponent::repaintPlayheadStrips()
+{
+    if (edit == nullptr || timelineBounds.isEmpty())
+        return;
+
+    const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+    const float newX = beatToX(posBeats);
+
+    if (!hasPaintedPlayhead || !hasRequestedPlayhead) {
+        // The first tick after a paint wrote no playhead x yet, so the safest repaint is full.
+        requestPlaybackRepaint();
+        return;
+    }
+
+    if (std::abs(newX - lastRequestedPlayheadX) < 0.5f)
+        return;
+
+    const auto area = playheadStripAtX(lastRequestedPlayheadX).getUnion(playheadStripAtX(newX));
+    lastRequestedPlayheadX = newX;
+    requestPlaybackRepaintArea(area);
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::playheadRepaintSpan() const
+{
+    if (timelineBounds.isEmpty())
+        return {};
+
+    const float lowerBandTop = static_cast<float>(rulerBounds.getY())
+                               + kCycleStripH
+                               + (isAutopunchStripVisible() ? kPunchStripH : 0.0f);
+    const int top = juce::roundToInt(lowerBandTop);
+    const int bottom = timelineBounds.getBottom();
+    return { timelineBounds.getX(), top, timelineBounds.getWidth(), std::max(0, bottom - top) };
+}
+
+juce::Rectangle<int> ArrangeTimelineComponent::playheadStripAtX(float x) const
+{
+    const auto span = playheadRepaintSpan();
+    if (span.isEmpty())
+        return {};
+
+    // The vertical line, the cap triangle and one antialias pixel on each side.
+    const float halfW = std::max(kFocusW * 0.5f, kPlayheadCapHalfW) + kSpace2 + 1.0f;
+    const int left = juce::roundToInt(x - halfW);
+    const int width = juce::roundToInt(halfW * 2.0f);
+    return juce::Rectangle<int>(left, span.getY(), width, span.getHeight()).getIntersection(span);
 }
 
 void ArrangeTimelineComponent::requestPlaybackRepaint()
