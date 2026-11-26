@@ -654,6 +654,199 @@ void testSidechainStrip(const CheckFn& check, AudioSession& session)
     temp.deleteRecursively();
 }
 
+//==============================================================================
+// G-06: a hosted plugin with a second stereo input bus, standing in for a VST3 that
+// reports a sidechain input bus (CapabilityExporter::hasSidechain is numInputBuses > 1).
+class SidechainHostTestPlugin final : public juce::AudioPluginInstance
+{
+public:
+    SidechainHostTestPlugin()
+        : juce::AudioPluginInstance(BusesProperties()
+                                        .withInput("Input", juce::AudioChannelSet::stereo(), true)
+                                        .withInput("Sidechain", juce::AudioChannelSet::stereo(), true)
+                                        .withOutput("Output", juce::AudioChannelSet::stereo(), true))
+    {
+    }
+
+    void fillInPluginDescription(juce::PluginDescription& d) const override
+    {
+        d.name = "G06 Sidechain Test";
+        d.pluginFormatName = "VST3";
+        d.fileOrIdentifier = "G06SidechainTest.vst3";
+        d.descriptiveName = "G06 sidechain test";
+        d.numInputChannels = getTotalNumInputChannels();
+        d.numOutputChannels = getTotalNumOutputChannels();
+        d.isInstrument = false;
+        d.uniqueId = 0x47303653;
+    }
+
+    const juce::String getName() const override { return "G06 Sidechain Test"; }
+    void prepareToPlay(double, int) override {}
+    void releaseResources() override {}
+    using juce::AudioProcessor::processBlock;
+
+    void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    {
+        ++blocksSeen;
+        numInputChannelsSeen = std::max(numInputChannelsSeen, buffer.getNumChannels());
+
+        float keyPeak = 0.0f;
+
+        if (buffer.getNumChannels() >= 4)
+            keyPeak = std::max(buffer.getMagnitude(2, 0, buffer.getNumSamples()),
+                               buffer.getMagnitude(3, 0, buffer.getNumSamples()));
+
+        maxKeyPeak = std::max(maxKeyPeak, keyPeak);
+
+        // A hard -20 dB duck while the key is hot, so a render shows whether the key arrived.
+        const float gain = keyPeak > 0.5f ? 0.1f : 1.0f;
+
+        for (int channel = 0; channel < juce::jmin(2, buffer.getNumChannels()); ++channel)
+            buffer.applyGain(channel, 0, buffer.getNumSamples(), gain);
+    }
+
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override {}
+    void setStateInformation(const void*, int) override {}
+
+    int numInputChannelsSeen = 0;
+    int blocksSeen = 0;
+    float maxKeyPeak = 0.0f;
+};
+
+// G-06: host a plugin whose second input bus is its key, wire the key from track A and check
+// that the audio reaches the plugin's key channels and ducks the program on track B.
+void testHostedSidechainBus(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto& engine = session.getEngine();
+    auto& pluginManager = engine.getPluginManager();
+    const auto previousFactory = pluginManager.createPluginInstance;
+
+    SidechainHostTestPlugin descriptionSource;
+    auto description = descriptionSource.getPluginDescription();
+    SidechainHostTestPlugin* created = nullptr;
+
+    pluginManager.createPluginInstance =
+        [&created](const juce::PluginDescription& d, double, int, juce::String&)
+        -> std::unique_ptr<juce::AudioPluginInstance> {
+        if (d.name != "G06 Sidechain Test")
+            return nullptr;
+
+        auto instance = std::make_unique<SidechainHostTestPlugin>();
+        created = instance.get();
+        return instance;
+    };
+    pluginManager.knownPluginList.addType(description);
+
+    const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusHostedSidechain_"
+                                        + juce::String(juce::Time::currentTimeMillis()));
+    temp.createDirectory();
+    PluginHostManager host(engine, temp.getChildFile("g06-cache.xml"),
+                           temp.getChildFile("g06-settings.xml"));
+
+    auto edit = te::Edit::createSingleTrackEdit(engine);
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(engine, *edit);
+    auto* keyTrack = projects.addAudioTrack("G06 Key");
+    auto* toneTrack = projects.addAudioTrack("G06 Tone");
+    const auto kickFile = temp.getChildFile("g06-kick.wav");
+    const auto toneFile = temp.getChildFile("g06-tone.wav");
+
+    bool built = keyTrack != nullptr && toneTrack != nullptr
+                 && writeSidechainTestAudio(kickFile, true)
+                 && writeSidechainTestAudio(toneFile, false);
+
+    te::Plugin::Ptr plugin;
+    te::ExternalPlugin* external = nullptr;
+    bool wired = false;
+    bool reportsKeyBus = false;
+    juce::String wireError;
+
+    if (built) {
+        const te::TimeRange clipRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        built = keyTrack->insertWaveClip("G06 Kick", kickFile, te::ClipPosition { clipRange, {} }, false) != nullptr
+                && toneTrack->insertWaveClip("G06 Tone", toneFile, te::ClipPosition { clipRange, {} }, false) != nullptr;
+
+        plugin = edit->getPluginCache().createNewPlugin(te::ExternalPlugin::create(engine, description));
+        external = dynamic_cast<te::ExternalPlugin*>(plugin.get());
+        built = built && external != nullptr;
+
+        if (external != nullptr) {
+            external->initialiseFully();
+            reportsKeyBus = external->canSidechain() && external->getInputChannelNames().size() == 4;
+            toneTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+            wired = PluginHostManager::setPluginSidechainSource(*edit, *plugin,
+                                                               keyTrack->itemID.toString(), false,
+                                                               &wireError);
+        }
+
+        keyTrack->setMute(true);
+    }
+
+    NormaLookAndFeel laf;
+    ChannelStripComponent strip(*edit, host, projects, laf, false);
+    bool stripRow = false;
+
+    if (toneTrack != nullptr) {
+        strip.setTrack(toneTrack);
+        strip.setBounds(0, 0, 180, 780);
+        strip.resized();
+        stripRow = strip.hasSidechainRowForTest()
+                   && ! strip.getSidechainBoundsForTest().isEmpty()
+                   && strip.getSidechainLabelForTest().startsWith("Key:");
+    }
+
+    const te::TimeRange renderRange(te::TimePosition::fromSeconds(0.0),
+                                    te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+    const auto renderFile = temp.getChildFile("g06-ducking.wav");
+    const bool rendered = built && wired && external != nullptr
+                          && analysis::renderRangeToWav(*edit, { keyTrack, toneTrack }, false,
+                                                        renderRange, renderFile);
+
+    juce::AudioBuffer<float> audio;
+    double rate = kSidechainSampleRate;
+    const bool read = rendered && readSidechainRender(renderFile, audio, rate);
+
+    const double baselineDb = read ? sidechainRmsDb(audio, rate, 0.05, 0.15) : -200.0;
+    const double duckedDb = read ? sidechainRmsDb(audio, rate, 0.26, 0.34) : -200.0;
+    const double duckDb = baselineDb - duckedDb;
+
+    check("G06 a hosted plugin with a second input bus reports its key channels (inputs "
+              + juce::String(external != nullptr ? external->getInputChannelNames().size() : 0)
+              + ", want 4)",
+          reportsKeyBus);
+
+    check("G06 the key reaches the hosted plugin's second input bus (channels seen "
+              + juce::String(created != nullptr ? created->numInputChannelsSeen : 0) + ", key peak "
+              + juce::String(created != nullptr ? created->maxKeyPeak : 0.0f, 3) + ")",
+          wired && created != nullptr && created->numInputChannelsSeen == 4
+              && created->maxKeyPeak > 0.1f);
+
+    check("G06 a key on track A ducks the hosted plugin's program by at least 6 dB (measured "
+              + juce::String(duckDb, 2) + " dB, wire '"
+              + (wired ? juce::String("ok") : wireError) + "')",
+          read && duckDb >= 6.0);
+
+    check("G06 the strip shows a key row for a hosted plugin with a second input bus (row "
+              + juce::String(stripRow ? "shown" : "hidden") + ")",
+          stripRow);
+
+    pluginManager.knownPluginList.removeType(description);
+    pluginManager.createPluginInstance = previousFactory;
+    temp.deleteRecursively();
+}
+
 // G-04: built-in plugin types are registered once per engine.
 void testBuiltInRegistrationCount(const CheckFn& check, AudioSession& session)
 {
@@ -677,6 +870,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testChannelDynamicsKeyInput(check, session);
     testSidechainCommands(check, session);
     testSidechainStrip(check, session);
+    testHostedSidechainBus(check, session, directory);
     testBuiltInRegistrationCount(check, session);
     directory.deleteRecursively();
 }
