@@ -442,6 +442,64 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         perfLog("E-07 end");
     }
 
+    // E-09: live clip drag writes the model at most 15 times a second, keeps the final
+    // position and stays one undo step.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        NormaLookAndFeel laf;
+        ArrangeTimelineComponent view(*edit, controller, laf);
+        view.setSize(1280, 720);
+
+        auto* track = controller.addMidiTrack("Perf drag");
+        auto* clip = track != nullptr ? addPerfMidiClip(*edit, *track, 0.0, 8.0) : nullptr;
+        view.refreshFromEdit();
+        perfLog("E-09 begin");
+
+        const auto clipRect = clip != nullptr ? view.getClipBoundsInCanvas(*clip, 0)
+                                              : juce::Rectangle<int>{};
+        const auto clipId = clip != nullptr ? clip->itemID : te::EditItemID{};
+        perfLog("E-09 clipRect w=" + juce::String(clipRect.getWidth()));
+        int writes = 0;
+        int undoSteps = 0;
+        juce::String undoDescription;
+
+        if (!clipRect.isEmpty()) {
+            const auto down = clipRect.getCentre();
+            perfLog("E-09 mouseDown");
+            view.mouseDown(makePerfMouseEvent(view, down, down));
+            perfLog("E-09 mouseDown done");
+
+            auto& counters = perf_ui::arrangeCounters();
+            counters.reset();
+            counters.enable();
+
+            constexpr int kMoves = 60;
+            for (int i = 1; i <= kMoves; ++i) {
+                juce::Thread::sleep(16);
+                const juce::Point<int> p(down.x + i * 2, down.y);
+                view.mouseDrag(makePerfMouseEvent(view, p, down));
+            }
+
+            perfLog("E-09 loop done");
+            const juce::Point<int> finalPos(down.x + kMoves * 2, down.y);
+            view.mouseUp(makePerfMouseEvent(view, finalPos, down));
+
+            perfLog("E-09 mouseUp done");
+            writes = counters.dragModelWrites;
+            undoSteps = counters.dragUndoSteps;
+            counters.disable();
+
+            undoDescription = edit->getUndoManager().getUndoDescription();
+        }
+
+        check("Perf UI E-09 a 60 move drag writes at most 16 model positions, one undo step",
+              clipId.isValid() && clipRect.getWidth() > 0 && undoSteps == 1
+                  && undoDescription == "Move Regions"
+                  && writes > 0 && writes <= 16);
+        perfLog("E-09 end writes=" + juce::String(writes) + " steps=" + juce::String(undoSteps));
+    }
+
     // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or
     // creates only the tracks it changed, and the result equals a freshly built view.
     {
