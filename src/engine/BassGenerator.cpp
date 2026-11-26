@@ -1794,6 +1794,13 @@ int BassGenerator::gmProgramForStyle (const juce::String& styleId)
     return styleFor (styleId).gm;
 }
 
+int BassGenerator::grooveCellCount (const juce::String& styleId, int tier)
+{
+    (void) styleId;
+    (void) tier;
+    return 0;
+}
+
 BassRequest BassGenerator::normalised (const BassRequest& request)
 {
     BassRequest r = request;
@@ -1813,6 +1820,8 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
     r.fills = clampUnit (r.fills);
     r.fillComplexity = clampUnit (r.fillComplexity);
     r.followStrength = clampUnit (r.followStrength);
+    r.variation = clampUnit (r.variation);
+    r.swing = clampUnit (r.swing);
     r.humanize = clampUnit (r.humanize);
     r.feel = juce::jlimit (-1.0, 1.0, r.feel);
     r.lowestNote = juce::jlimit (23, 36, r.lowestNote);
@@ -1978,6 +1987,9 @@ juce::var BassGenerator::requestToVar (const BassRequest& request)
     o->setProperty ("followChords", request.followChords);
     o->setProperty ("followStrength", request.followStrength);
     o->setProperty ("lockMode", request.lockMode);
+    o->setProperty ("variation", request.variation);
+    o->setProperty ("pickupHits", request.pickupHits);
+    o->setProperty ("swing", request.swing);
     o->setProperty ("feel", request.feel);
     o->setProperty ("humanize", request.humanize);
     o->setProperty ("seed", static_cast<juce::int64> (request.seed));
@@ -2014,6 +2026,8 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (readNumber (value, "fills", x)) r.fills = x;
     if (readNumber (value, "fillComplexity", x)) r.fillComplexity = x;
     if (readNumber (value, "followStrength", x)) r.followStrength = x;
+    if (readNumber (value, "variation", x)) r.variation = x;
+    if (readNumber (value, "swing", x)) r.swing = x;
     if (readNumber (value, "feel", x)) r.feel = x;
     if (readNumber (value, "humanize", x)) r.humanize = x;
     if (readNumber (value, "seed", x)) r.seed = static_cast<juce::uint32> (static_cast<juce::int64> (x));
@@ -2039,8 +2053,17 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
 
     r.followChords = readBool (value, "followChords", r.followChords);
     r.emitKeyswitches = readBool (value, "emitKeyswitches", r.emitKeyswitches);
+    r.pickupHits = readBool (value, "pickupHits", r.pickupHits);
 
     return normalised (r);
+}
+
+std::vector<BassApproachPlan> BassGenerator::planApproaches (const BassRequest& request,
+                                                               const BandContext& context)
+{
+    (void) request;
+    (void) context;
+    return {};
 }
 
 std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, const BandContext& contextIn)

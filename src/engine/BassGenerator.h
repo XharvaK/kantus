@@ -62,10 +62,36 @@ struct BassRequest
     */
     juce::String lockMode = "auto";
     double feel = 0.0;            // -1..1, added to the band feel
+
+    /** Phrase variation (R20 BA4). 0 keeps the curated cells exactly as written; each bar
+        draws the four BA4 mutations at 0.15 x variation each. Anchors never mutate. */
+    double variation = 0.0;
+
+    /** Pickup hits on 2 and 4 (R20 BA7, the Logic option). Off by default. */
+    bool pickupHits = false;
+
+    /** The recipe's own swing, used only when the band context publishes none (R20 B5).
+        When the followed drummer publishes measuredSwing, or the region has its own swing,
+        the context value wins and this is ignored. */
+    double swing = 0.0;
+
     double humanize = 0.5;        // 0..1, 0.5 is a good player
     juce::uint32 seed = 1;
     bool emitKeyswitches = false; // only for keyswitched bass instruments (MIDI 12..21)
     int channel = 1;
+};
+
+/** The target-note plan for one chord change, or one walking bar (R20 BA2 and BA3).
+    Values are the ones the generator plays: a plan is drawn before any note is placed,
+    so tests and receipts can read it without inspecting the events. */
+struct BassApproachPlan
+{
+    double changeBeat = 0.0;     // region beat the target lands on
+    int targetPitch = 0;         // T
+    int approachPitch = 0;       // the note that resolves into T
+    int firstPitch = 0;          // the first note of an enclosure, otherwise 0
+    /** chromaticBelow, chromaticAbove, scaleStep, dominant, octave, enclosure or none. */
+    juce::String kind;
 };
 
 /**
@@ -109,6 +135,14 @@ class BassGenerator
 {
 public:
     static std::vector<PlayerEvent> generate (const BassRequest& request, const BandContext& context);
+
+    /** R20 BA2 and BA3: the target-note plan the generator draws for this request and context.
+        One entry per chord change for the cell styles, one per bar for the walking style.
+        A two feel walking bar still draws its approach but plays no beat 4. */
+    static std::vector<BassApproachPlan> planApproaches (const BassRequest& request, const BandContext& context);
+
+    /** R20 BA4: how many curated cells a style carries in one complexity tier (0 to 2). */
+    static int grooveCellCount (const juce::String& styleId, int tier);
 
     /** Style ids in display order, with display names and one line descriptions. */
     static juce::StringArray styleIds();

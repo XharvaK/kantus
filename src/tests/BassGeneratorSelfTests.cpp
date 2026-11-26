@@ -1378,6 +1378,161 @@ void testLockSpread (const CheckFn& check)
            maxHalf <= 12.0 + 1.0e-6 && maxZero <= 12.0 + 1.0e-6);
 }
 
+//==============================================================================
+// Plan 22 phase 2, Stream B: R20 BA2, BA3, BA4, BA7, BA8 and the published swing.
+
+// R20 BA2: every chord change gets a target and a weighted approach. The distribution is
+// measured over 200 seeded changes per style against the report's own table.
+void testTargetApproachPlanning (const CheckFn& check)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                   makeChord (4.0, 8.0, 5, -1, { 0, 4, 7 }),
+                   makeChord (8.0, 12.0, 7, -1, { 0, 4, 7 }),
+                   makeChord (12.0, 16.0, 9, -1, { 0, 3, 7 }) };
+    ctx.normalise();
+
+    const char* const kinds[6] = { "chromaticBelow", "chromaticAbove", "scaleStep",
+                                   "dominant", "octave", "enclosure" };
+
+    struct Column
+    {
+        const char* style;
+        double weight[6];
+    };
+
+    // The BA2 table exactly as the brief lists it, so the test does not read the generator's copy.
+    const Column columns[5] = {
+        { "rockFinger",     { 0.15, 0.05, 0.30, 0.30, 0.20, 0.00 } },
+        { "motownSoul",     { 0.30, 0.10, 0.25, 0.20, 0.10, 0.05 } },
+        { "funkSlap",       { 0.25, 0.15, 0.15, 0.15, 0.20, 0.10 } },
+        { "uprightJazz",    { 0.30, 0.20, 0.15, 0.15, 0.00, 0.20 } },
+        { "countryTwoBeat", { 0.10, 0.00, 0.40, 0.40, 0.10, 0.00 } }
+    };
+
+    for (const auto& column : columns)
+    {
+        int counts[6] = { 0, 0, 0, 0, 0, 0 };
+        int total = 0;
+
+        for (std::uint32_t seed = 1; seed <= 67; ++seed)
+        {
+            BassRequest r = request (column.style, seed);
+            r.melody = 0.8;
+            r.fills = 0.0;
+
+            for (const auto& plan : BassGenerator::planApproaches (r, ctx))
+            {
+                for (int k = 0; k < 6; ++k)
+                    if (plan.kind == kinds[k])
+                        ++counts[k];
+
+                ++total;
+            }
+        }
+
+        double maxDeviation = 0.0;
+
+        for (int k = 0; k < 6; ++k)
+        {
+            const double share = total > 0 ? static_cast<double> (counts[k]) / static_cast<double> (total) : 0.0;
+            maxDeviation = std::max (maxDeviation, std::abs (share - column.weight[k]));
+        }
+
+        check ("BassGen_TargetApproachDistribution " + juce::String (column.style)
+                   + " within 0.05 of the BA2 weights over " + juce::String (total)
+                   + " changes (max deviation " + juce::String (maxDeviation, 3) + ")",
+               total >= 200 && maxDeviation <= 0.05 + 1.0e-9);
+    }
+
+    // Melody below 0.4 forces none: the approach repeats the root.
+    bool forcedNone = true;
+
+    for (std::uint32_t seed = 1; seed <= 12; ++seed)
+    {
+        BassRequest r = request ("motownSoul", seed);
+        r.melody = 0.2;
+
+        for (const auto& plan : BassGenerator::planApproaches (r, ctx))
+            if (plan.kind != "none" || plan.approachPitch != plan.targetPitch)
+                forcedNone = false;
+    }
+
+    check ("BassGen_TargetApproachDistribution melody under 0.4 forces none and repeats the root", forcedNone);
+
+    // Melody high sometimes targets the third or the fifth.
+    int nonRootTargets = 0;
+    int targetPlans = 0;
+
+    for (std::uint32_t seed = 1; seed <= 40; ++seed)
+    {
+        BassRequest r = request ("motownSoul", seed);
+        r.melody = 0.95;
+
+        for (const auto& plan : BassGenerator::planApproaches (r, ctx))
+        {
+            ++targetPlans;
+
+            if (pcOf (plan.targetPitch) != ctx.chordAt (plan.changeBeat).anchorPc())
+                ++nonRootTargets;
+        }
+    }
+
+    check ("BassGen_TargetApproachDistribution melody 0.95 targets the third or fifth sometimes ("
+               + juce::String (nonRootTargets) + " of " + juce::String (targetPlans) + ")",
+           targetPlans > 100 && nonRootTargets * 10 >= targetPlans * 2);
+
+    // The plan is what the line plays: the change note is T and the last note of the beat
+    // before it is the planned approach.
+    BassRequest applied = request ("motownSoul", 33);
+    applied.humanize = 0.0;
+    applied.fills = 0.0;
+    applied.melody = 0.8;
+    const auto plans = BassGenerator::planApproaches (applied, ctx);
+    const auto notes = notesOf (BassGenerator::generate (applied, ctx));
+
+    int changeNotes = 0;
+    int approachNotes = 0;
+    int wrongPitch = 0;
+
+    for (const auto& plan : plans)
+    {
+        const PlayerEvent* target = nullptr;
+        const PlayerEvent* approach = nullptr;
+
+        for (const auto& n : notes)
+        {
+            if (std::abs (n.startBeats - plan.changeBeat) < 0.02)
+                target = &n;
+
+            if (n.startBeats >= plan.changeBeat - 1.0 - 0.02 && n.startBeats <= plan.changeBeat - 0.02
+                && n.endBeats() <= plan.changeBeat + 0.02)
+                approach = &n;
+        }
+
+        if (target != nullptr)
+        {
+            ++changeNotes;
+
+            if (target->pitch != plan.targetPitch)
+                ++wrongPitch;
+        }
+
+        if (approach != nullptr)
+        {
+            ++approachNotes;
+
+            if (approach->pitch != plan.approachPitch)
+                ++wrongPitch;
+        }
+    }
+
+    check ("BassGen_TargetApproachApplied the change note is the target and the last beat note the approach ("
+               + juce::String (changeNotes) + " changes, " + juce::String (approachNotes)
+               + " approaches, " + juce::String (wrongPitch) + " wrong)",
+           changeNotes >= 2 && approachNotes >= 1 && wrongPitch == 0);
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -1400,6 +1555,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testAudit32FeelAppliedOnce (check);
     testAudit32StaticChordWalk (check);
     testAudit32GlideDirection (check);
+    testTargetApproachPlanning (check);
 }
 
 } // namespace kantus::tests
