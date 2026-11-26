@@ -3,6 +3,7 @@
 #include "engine/BandContext.h"
 #include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
+#include "engine/GrooveStats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -915,6 +916,176 @@ void runDrummerSelfTests (const CheckFn& check)
 
         check ("BandContext_SnareResidualIsClamped", snareClamped && kickPeak > 10.0);
         check ("BandContext_ResidualIsPieceSpecific", pieceSpecific);
+    }
+
+    // T13 (R20 S1): the rules engine takes the shape of its velocities from the measured
+    // corpus table, per slot, instead of from one hand tuned value. The KS distance is
+    // taken with both sides placed on their own mean, because the profile's nominal keeps
+    // the kit balance while the corpus supplies the variation (A2-02).
+    {
+        const auto& stats = GrooveStats::shared();
+        const int funk = stats.familyIndex ("funk");
+
+        auto request = baseRequest();
+        request.style = "funk";
+        request.bars = 32;
+        request.fills = 0.0;
+        request.ghostAmount = 0.6;
+        request.humanize = 0.0;
+
+        const auto notes = DrummerGenerator::generate (request);
+
+        std::vector<std::vector<double>> hatsBySlot (16);
+        std::vector<std::vector<double>> kicksBySlot (16);
+
+        for (const auto& note : notes)
+        {
+            const int slot = ((static_cast<int> (std::llround (note.startBeats * 4.0)) % 16) + 16) % 16;
+
+            if (note.pitch == 42)
+                hatsBySlot[static_cast<std::size_t> (slot)].push_back (static_cast<double> (note.velocity));
+            else if (note.pitch == 36)
+                kicksBySlot[static_cast<std::size_t> (slot)].push_back (static_cast<double> (note.velocity));
+        }
+
+        auto meanOf = [] (const std::vector<double>& values)
+        {
+            double sum = 0.0;
+
+            for (double value : values)
+                sum += value;
+
+            return values.empty() ? 0.0 : sum / static_cast<double> (values.size());
+        };
+
+        auto ksOf = [] (const std::vector<double>& a, const std::vector<double>& b)
+        {
+            double worst = 0.0;
+
+            auto shareBelow = [] (const std::vector<double>& values, double x)
+            {
+                int count = 0;
+
+                for (double value : values)
+                    if (value <= x + 1.0e-9)
+                        ++count;
+
+                return values.empty() ? 0.0 : static_cast<double> (count) / static_cast<double> (values.size());
+            };
+
+            for (double value : a)
+                worst = juce::jmax (worst, std::abs (shareBelow (a, value) - shareBelow (b, value)));
+
+            for (double value : b)
+                worst = juce::jmax (worst, std::abs (shareBelow (a, value) - shareBelow (b, value)));
+
+            return worst;
+        };
+
+        // Both sides are moved onto the rules engine's own mean so the test measures shape.
+        auto alignedKs = [&meanOf, &ksOf] (const std::vector<double>& ours, const std::vector<double>& reference)
+        {
+            const double offset = meanOf (ours) - meanOf (reference);
+            std::vector<double> shifted;
+
+            for (double value : reference)
+                shifted.push_back (value + offset);
+
+            return ksOf (ours, shifted);
+        };
+
+        double worstHat = 0.0;
+        int hatSlots = 0;
+
+        for (int slot = 0; slot < 16; ++slot)
+        {
+            const auto& ours = hatsBySlot[static_cast<std::size_t> (slot)];
+
+            if (ours.size() < 8)
+                continue;
+
+            std::vector<double> reference;
+
+            for (int i = 1; i <= 200; ++i)
+                reference.push_back (stats.sampleVelocity (funk, GroovePiece::hatClosed, slot,
+                                                           static_cast<double> (i) / 200.0, 0.5, 0.5));
+
+            worstHat = juce::jmax (worstHat, alignedKs (ours, reference));
+            ++hatSlots;
+        }
+
+        double worstKick = 0.0;
+        int kickSlots = 0;
+
+        for (int slot = 0; slot < 16; ++slot)
+        {
+            const auto& ours = kicksBySlot[static_cast<std::size_t> (slot)];
+
+            if (ours.size() < 8)
+                continue;
+
+            std::vector<double> reference;
+
+            for (int i = 1; i <= 200; ++i)
+                reference.push_back (stats.sampleVelocity (funk, GroovePiece::kick, slot,
+                                                           static_cast<double> (i) / 200.0, 0.5, 0.5));
+
+            worstKick = juce::jmax (worstKick, alignedKs (ours, reference));
+            ++kickSlots;
+        }
+
+        check ("Drummer_VelocityShapeFollowsTheCorpus (hat KS " + juce::String (worstHat, 3)
+                   + " over " + juce::String (hatSlots) + " slots, kick KS " + juce::String (worstKick, 3)
+                   + " over " + juce::String (kickSlots) + ")",
+               funk >= 0 && hatSlots >= 8 && kickSlots >= 3 && worstHat < 0.2 && worstKick < 0.2);
+    }
+
+    // T13 (R20 S3): the measured sixteenth lean of the non accent snare hits. Funk's e and a
+    // snares sit about 7 ms late in the corpus, so the rules engine plays them late by the
+    // measured lean at its depth, and the on-beat hits stay near the grid.
+    {
+        auto request = baseRequest();
+        request.style = "funk";
+        request.bars = 24;
+        request.fills = 0.0;
+        request.ghostAmount = 0.6;
+        request.humanize = 0.0;
+        request.dynamics = 0.5;
+
+        const auto notes = DrummerGenerator::generate (request);
+        const double msPerBeat = 60000.0 / request.bpm;
+        double lateSum = 0.0;
+        int lateCount = 0;
+        double onSum = 0.0;
+        int onCount = 0;
+
+        for (const auto& note : notes)
+        {
+            if (note.pitch != 38)
+                continue;
+
+            const double grid = std::round (note.startBeats * 4.0) / 4.0;
+            const int q = ((static_cast<int> (std::llround (note.startBeats * 4.0)) % 4) + 4) % 4;
+            const double offsetMs = (note.startBeats - grid) * msPerBeat;
+
+            if (q == 1 || q == 3)
+            {
+                lateSum += offsetMs;
+                ++lateCount;
+            }
+            else if (q == 0)
+            {
+                onSum += offsetMs;
+                ++onCount;
+            }
+        }
+
+        const double lateMean = lateCount > 0 ? lateSum / static_cast<double> (lateCount) : 0.0;
+        const double onMean = onCount > 0 ? onSum / static_cast<double> (onCount) : 0.0;
+
+        check ("Drummer_SixteenthLeanIsMeasured (" + juce::String (lateMean, 2) + " ms late vs "
+                   + juce::String (onMean, 2) + " ms on beat)",
+               lateCount >= 12 && onCount >= 8 && lateMean - onMean >= 2.0);
     }
 }
 
