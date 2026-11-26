@@ -900,18 +900,28 @@ void runSessionSafetySelfTests(AudioSession& session,
         }
         session.getEngine().getTemporaryFileManager().getTempDirectory().createDirectory();
 
+        // A headless edit only allocates a playback context when shouldPlay() is true, which
+        // playInStopEnabled provides without a device.
+        const bool previousPlayInStop = edit.playInStopEnabled;
+        edit.playInStopEnabled = true;
         edit.getTransport().ensureContextAllocated();
         auto* beforeContext = edit.getTransport().getCurrentPlaybackContext();
+        const int rebuildsBefore = session.getPlaybackContextRebuildCountForTest();
         session.setAudioThreadCount(3);
         auto* afterContext = edit.getTransport().getCurrentPlaybackContext();
+        const int rebuildsAfter = session.getPlaybackContextRebuildCountForTest();
         const bool rebuilt = beforeContext != nullptr && afterContext != nullptr
-                             && beforeContext != afterContext;
+                             && rebuildsAfter == rebuildsBefore + 1;
+        edit.getTransport().stop(false, false);
+        edit.playInStopEnabled = previousPlayInStop;
 
         session.setAudioThreadCount(original);
 
         check("2H-B11 audioThreads persist, reload and rebuild a live playback context"
                   " persisted=" + juce::String(static_cast<int>(persisted))
                   + " reloaded=" + juce::String(reloaded)
+                  + " context=" + juce::String(beforeContext != nullptr ? 1 : 0)
+                  + " rebuilds=" + juce::String(rebuildsAfter - rebuildsBefore)
                   + " rebuilt=" + juce::String(static_cast<int>(rebuilt)),
               persisted && reloaded == 4 && rebuilt);
     }

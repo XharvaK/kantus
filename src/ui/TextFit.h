@@ -33,16 +33,29 @@ struct FitCacheEntry {
 constexpr int kFitCacheBuckets = 64;
 constexpr int kFitCacheWays = 4;
 
+/** The fitted-text cache. A juce::Font and a juce::String must not be destroyed after the
+    JUCE shutdown order began, so the table lives in a DeletedAtShutdown object that JUCE
+    deletes before its own services stop (plan 22 item 2H-B11). */
+struct FitCacheStore final : public juce::DeletedAtShutdown
+{
+    std::array<std::array<FitCacheEntry, kFitCacheWays>, kFitCacheBuckets> entries;
+    std::array<std::uint8_t, kFitCacheBuckets> cursors {};
+};
+
+inline FitCacheStore& fitCacheStore()
+{
+    static FitCacheStore* store = new FitCacheStore();
+    return *store;
+}
+
 inline std::array<std::array<FitCacheEntry, kFitCacheWays>, kFitCacheBuckets>& fitCache()
 {
-    static std::array<std::array<FitCacheEntry, kFitCacheWays>, kFitCacheBuckets> cache;
-    return cache;
+    return fitCacheStore().entries;
 }
 
 inline std::array<std::uint8_t, kFitCacheBuckets>& fitCacheCursors()
 {
-    static std::array<std::uint8_t, kFitCacheBuckets> cursors {};
-    return cursors;
+    return fitCacheStore().cursors;
 }
 
 inline int fitCacheBucketFor(const juce::String& text) noexcept

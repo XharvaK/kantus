@@ -89,6 +89,12 @@ public:
     /** Test hook: the document position signature the revision listener compares
         (plan 22 item 2H-B04). */
     juce::String getUndoSignatureForTest() const { return makeUndoSignature(); }
+    /** Test hook: how often a thread count change rebuilt a live playback context
+        (plan 22 item 2H-B11). */
+    int getPlaybackContextRebuildCountForTest() const noexcept
+    {
+        return playbackContextRebuilds.load(std::memory_order_relaxed);
+    }
 
     //==============================================================================
     // One render at a time across every entry point (UI bounce, freeze, render.export,
@@ -413,6 +419,7 @@ private:
     bool shutdownPrepared = false;
     // Declared before the engine so it outlives the engine behaviour that reads it.
     std::atomic<int> audioThreadsOverride { 0 };
+    std::atomic<int> playbackContextRebuilds { 0 };
     std::unique_ptr<te::Engine> engine;
     std::unique_ptr<te::Edit> edit;
     std::unique_ptr<PluginHostManager> pluginHost;

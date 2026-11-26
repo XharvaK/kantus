@@ -17,6 +17,7 @@
 #include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
 #include "engine/SessionSafety.h"
+#include "engine/UserSettingsStore.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -283,11 +284,25 @@ int currentProcessId()
 #endif
 }
 
+/** The stored worker count, read before the engine behaviour is built (plan 22 item 2H-B11). */
+int readPersistedAudioThreads()
+{
+    const auto child = UserSettingsStore::readChildCopy(UserSettingsStore::getDefaultFile(), "AUDIO");
+    if (child == nullptr)
+        return 0;
+
+    const int stored = child->getIntAttribute("audioThreads", 0);
+    return stored <= 0 ? 0 : juce::jlimit(1, 256, stored);
+}
+
 } // namespace
 
 AudioSession::AudioSession(bool openHardwareDevices)
     : hardwareDevicesOpened(openHardwareDevices)
 {
+    // The saved worker count must be in place before the engine is built, because the
+    // engine behaviour reads it when a playback context is created (plan 22 item 2H-B11).
+    audioThreadsOverride.store(readPersistedAudioThreads(), std::memory_order_relaxed);
     // The capture rings exist before any callback can run. The device start only grows them.
     retrospectiveMidi = std::make_unique<std::array<RetrospectiveMidiEvent, kRetrospectiveMidiCapacity>>();
     growCaptureRings(quickPunchSampleRate);
@@ -1736,7 +1751,25 @@ void AudioSession::toggleLowLatencyMode()
 
 void AudioSession::setAudioThreadCount(int count)
 {
-    audioThreadsOverride.store(count <= 0 ? 0 : juce::jlimit(1, 256, count), std::memory_order_relaxed);
+    const int clamped = count <= 0 ? 0 : juce::jlimit(1, 256, count);
+    const int previous = audioThreadsOverride.load(std::memory_order_relaxed);
+    audioThreadsOverride.store(clamped, std::memory_order_relaxed);
+
+    // Persist next to the audio device settings, so the next session opens with the same
+    // worker count (plan 22 item 2H-B11).
+    UserSettingsStore::updateChild(
+        UserSettingsStore::getDefaultFile(), "AUDIO",
+        [clamped](juce::XmlElement& audio) { audio.setAttribute("audioThreads", clamped); });
+
+    // A playback context keeps the worker count it was built with, so rebuild it when the
+    // setting changed while one exists (plan 22 item 2H-B11).
+    if (clamped != previous && edit != nullptr
+        && edit->getTransport().getCurrentPlaybackContext() != nullptr
+        && juce::MessageManager::existsAndIsCurrentThread()) {
+        edit->getTransport().ensureContextAllocated(true);
+        playbackContextRebuilds.fetch_add(1, std::memory_order_relaxed);
+    }
+
     notifySessionMutated();
 }
 
