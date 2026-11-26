@@ -1968,6 +1968,115 @@ void testPhraseArcPickupsAndDeadVelocities (const CheckFn& check)
            funkDead > balladDead + 4.0);
 }
 
+// R20 BA8 (fixes B8): cells work in 3/4, 6/8, 12/8 and 5/4. Notes stay inside their bar, the
+// root falls on every downbeat, the compound pulse keeps its fifth and a 4/4 cell never wraps.
+void testMeterAwareCells (const CheckFn& check)
+{
+    struct Case
+    {
+        const char* name;
+        int beatsPerBar;
+        double beatUnit;
+        double length;
+        double barLength;
+    };
+
+    const Case cases[4] = {
+        { "3/4", 3, 1.0, 12.0, 3.0 },
+        { "6/8", 6, 0.5, 12.0, 3.0 },
+        { "12/8", 12, 0.5, 24.0, 6.0 },
+        { "5/4", 5, 1.0, 20.0, 5.0 }
+    };
+
+    for (const auto& c : cases)
+    {
+        BandContext ctx = makeContext (c.length);
+        ctx.pocket.beatsPerBar = c.beatsPerBar;
+        ctx.pocket.beatUnit = c.beatUnit;
+        ctx.chords = { makeChord (0.0, c.length, 0, -1, { 0, 4, 7 }) };
+        ctx.normalise();
+
+        BassRequest r = request ("rockFinger", 123);
+        r.complexity = 0.6;
+        r.humanize = 0.0;
+        r.fills = 0.0;
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+        const int bars = static_cast<int> (std::llround (c.length / c.barLength));
+
+        bool insideBars = true;
+        bool rootsOnDownbeats = true;
+
+        for (const auto& n : notes)
+        {
+            const int bar = static_cast<int> (std::floor ((n.startBeats + 0.06) / c.barLength));
+            const double barEnd = (bar + 1) * c.barLength;
+
+            if (n.endBeats() > barEnd + 0.08)
+                insideBars = false;
+        }
+
+        for (int bar = 0; bar < bars; ++bar)
+        {
+            const double start = bar * c.barLength;
+            bool root = false;
+
+            for (const auto& n : notes)
+                if (std::abs (n.startBeats - start) < 0.06 && pcOf (n.pitch) == 0)
+                    root = true;
+
+            if (! root)
+                rootsOnDownbeats = false;
+        }
+
+        check (juce::String ("BassGen_MeterAwareCells ") + c.name + " keeps notes inside bars",
+               insideBars && ! notes.empty());
+        check (juce::String ("BassGen_MeterAwareCells ") + c.name + " puts the root on every downbeat",
+               rootsOnDownbeats && bars >= 4);
+
+        if (std::string (c.name) == "6/8" || std::string (c.name) == "12/8")
+        {
+            bool fifthOnSecondPulse = true;
+
+            for (int bar = 0; bar < bars; ++bar)
+            {
+                const double pulse = bar * c.barLength + 1.5;
+                bool fifth = false;
+
+                for (const auto& n : notes)
+                    if (std::abs (n.startBeats - pulse) < 0.06 && pcOf (n.pitch) == 7)
+                        fifth = true;
+
+                if (! fifth)
+                    fifthOnSecondPulse = false;
+            }
+
+            check (juce::String ("BassGen_MeterAwareCells ") + c.name
+                       + " puts the fifth on the second dotted quarter pulse", fifthOnSecondPulse);
+        }
+
+        if (std::string (c.name) == "5/4")
+        {
+            bool approachOnLastPulse = true;
+
+            for (int bar = 0; bar < bars; ++bar)
+            {
+                const double lastPulse = bar * c.barLength + 4.0;
+                bool approach = false;
+
+                for (const auto& n : notes)
+                    if (std::abs (n.startBeats - lastPulse) < 0.06 && pcOf (n.pitch) != 0)
+                        approach = true;
+
+                if (! approach)
+                    approachOnLastPulse = false;
+            }
+
+            check ("BassGen_MeterAwareCells 5/4 puts an approach on the last pulse, with no 4/4 cell wrap",
+                   approachOnLastPulse);
+        }
+    }
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -1994,6 +2103,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testWalkingTwoPointOh (check);
     testVocabularyAndVariation (check);
     testPhraseArcPickupsAndDeadVelocities (check);
+    testMeterAwareCells (check);
 }
 
 } // namespace kantus::tests
