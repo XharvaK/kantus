@@ -1672,6 +1672,108 @@ void testKantusSynthPatchSelection(const CheckFn& check, AudioSession& session, 
           resolved.existsAsFile() && resolved == legacy);
 }
 
+// 2H-C07: native Norma panels for Tracktion Chorus, Phaser and Impulse Response.
+int countSlidersIn(juce::Component& root)
+{
+    int count = 0;
+
+    for (int i = 0; i < root.getNumChildComponents(); ++i) {
+        auto* child = root.getChildComponent(i);
+
+        if (child == nullptr)
+            continue;
+
+        if (dynamic_cast<juce::Slider*>(child) != nullptr)
+            ++count;
+
+        count += countSlidersIn(*child);
+    }
+
+    return count;
+}
+
+bool writeImpulseForTest(const juce::File& file)
+{
+    file.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! stream->openedOk())
+        return false;
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> output(std::move(stream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(output,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(48000.0)
+                                .withNumChannels(2)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    juce::AudioBuffer<float> buffer(2, 256);
+    buffer.clear();
+    buffer.setSample(0, 0, 0.5f);
+    buffer.setSample(1, 0, 0.5f);
+    buffer.applyGainRamp(0, 256, 0.5f, 0.0f);
+    return writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+}
+
+void testTracktionFxPanels(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto& edit = session.getEdit();
+    NormaLookAndFeel laf;
+
+    auto chorus = edit.getPluginCache().createNewPlugin(te::ChorusPlugin::xmlTypeName, {});
+    auto chorusView = chorus != nullptr ? createBuiltInEditorComponent(*chorus, laf) : nullptr;
+    const int chorusControls = chorusView != nullptr ? countSlidersIn(*chorusView) : 0;
+    check("C07 the Tracktion Chorus panel has parameter controls (sliders "
+              + juce::String(chorusControls) + ")",
+          chorusView != nullptr && chorusControls >= 4);
+
+    auto phaser = edit.getPluginCache().createNewPlugin(te::PhaserPlugin::xmlTypeName, {});
+    auto phaserView = phaser != nullptr ? createBuiltInEditorComponent(*phaser, laf) : nullptr;
+    const int phaserControls = phaserView != nullptr ? countSlidersIn(*phaserView) : 0;
+    check("C07 the Tracktion Phaser panel has parameter controls (sliders "
+              + juce::String(phaserControls) + ")",
+          phaserView != nullptr && phaserControls >= 3);
+
+    auto* track = session.getProjectController().addAudioTrack("C07 IR");
+    auto ir = edit.getPluginCache().createNewPlugin(te::ImpulseResponsePlugin::xmlTypeName, {});
+    check("C07 the impulse response plugin is created", ir != nullptr && track != nullptr);
+
+    if (ir == nullptr || track == nullptr)
+        return;
+
+    track->pluginList.insertPlugin(ir, 0, nullptr);
+
+    auto irView = createBuiltInEditorComponent(*ir, laf);
+    const int irControls = irView != nullptr ? countSlidersIn(*irView) : 0;
+    check("C07 the Tracktion Impulse Response panel has parameter controls (sliders "
+              + juce::String(irControls) + ")",
+          irView != nullptr && irControls >= 5);
+
+    const auto impulse = directory.getChildFile("c07-impulse.wav");
+    const bool wrote = writeImpulseForTest(impulse);
+
+    CommandService service(session);
+    auto args = commands::makeObject();
+    commands::setProp(args, "pluginId", ir->itemID.toString());
+    commands::setProp(args, "filePath", impulse.getFullPathName());
+    const auto loaded = service.execute("kantus.plugin.ir.load", args);
+    const bool applied = loaded.status == "applied" || loaded.status == "applied_verified";
+    const bool stored = ir->state.getProperty(te::IDs::irFileData).getBinaryData() != nullptr;
+    check("C07 kantus.plugin.ir.load loads a WAV impulse into the plugin state (status '"
+              + loaded.status + "', stored " + juce::String(stored ? "yes" : "no")
+              + (loaded.errorMessage.isNotEmpty() ? ", error: " + loaded.errorMessage : juce::String()) + ")",
+          wrote && applied && stored);
+
+    edit.getUndoManager().undo();
+    const bool undone = ir->state.getProperty(te::IDs::irFileData).getBinaryData() == nullptr;
+    check("C07 undo of an impulse load removes the stored impulse", undone);
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -1685,6 +1787,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testStemExportKeepsSidechain(check, session, directory);
     testManagedPluginCommandsById(check, session, directory);
     testKantusSynthPatchSelection(check, session, directory);
+    testTracktionFxPanels(check, session, directory);
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
