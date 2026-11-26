@@ -408,6 +408,20 @@ void checkHardening (const CheckFn& check)
                    + juce::String (spanCount) + " spans)",
                spanCount == 64 && elapsedMs < 1.0);
     }
+
+    // 2H-A11: the non snare residual is clamped to +/-18 ms (UNVERIFIED limit).
+    {
+        BandContext context;
+        context.pocket.humanize = 1.0;
+        context.pocket.bandSeed = 4242;
+        double worst = 0.0;
+
+        for (std::int64_t t16 = 0; t16 < 4096; ++t16)
+            worst = juce::jmax (worst, std::abs (context.residualMs ("kick", t16)));
+
+        check ("Drummer_NonSnareResidualClamped (" + juce::String (worst, 1) + " ms)",
+               worst <= 18.0 + 1.0e-9);
+    }
 }
 
 void runDrummerSelfTests (const CheckFn& check)

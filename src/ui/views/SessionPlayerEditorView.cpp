@@ -1918,6 +1918,15 @@ bool SessionPlayerEditorView::setControlForTest(const juce::String& key, const j
     return false;
 }
 
+double SessionPlayerEditorView::mainKnobValueForTest(const juce::String& key) const
+{
+    for (const auto& slot : mainKnobs)
+        if (slot.key == key && slot.knob != nullptr)
+            return slot.knob->getValue();
+
+    return -1.0;
+}
+
 void SessionPlayerEditorView::newSeedForTest() { pushSeed(); }
 void SessionPlayerEditorView::convertForTest() { convertNow(); }
 bool SessionPlayerEditorView::xyAxisLabelsClearForTest() const { return pad != nullptr && pad->axisLabelsClear(); }

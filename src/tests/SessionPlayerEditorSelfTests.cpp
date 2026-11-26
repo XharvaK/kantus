@@ -449,6 +449,39 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_808PreviewClassifiedByKit (" + detail + ")", ok);
     }
 
+    // 2H-A11: tempoMode keeps an Auto choice in the editor, and rightVoices keeps Auto (0).
+    {
+        auto* track = projects.addMidiTrack("Editor Tempo Auto");
+        auto* clip = track != nullptr ? insertPlayer(*track, "drummer", 51) : nullptr;
+        bool tempoOk = false;
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            const bool halfSet = view.setControlForTest("tempoMode", juce::var("half"));
+            const bool halfStored = recipeValue(*clip, "tempoMode").toString() == "half";
+            const bool autoSet = view.setControlForTest("tempoMode", juce::var("auto"));
+            const bool autoStored = recipeValue(*clip, "tempoMode").toString() == "auto";
+            tempoOk = halfSet && halfStored && autoSet && autoStored;
+        }
+
+        check("PlayerEditor_TempoModeAutoRoundTrip", tempoOk);
+
+        auto* keysTrack = projects.addMidiTrack("Editor Right Voices Auto");
+        auto* keysClip = keysTrack != nullptr ? insertPlayer(*keysTrack, "keys", 52) : nullptr;
+        bool voicesOk = false;
+        juce::String detail;
+
+        if (keysClip != nullptr) {
+            SessionPlayerEditorView view(session, *keysClip, laf);
+            const int stored = static_cast<int>(recipeValue(*keysClip, "rightVoices"));
+            const double knob = view.mainKnobValueForTest("rightVoices");
+            detail = "stored " + juce::String(stored) + " knob " + juce::String(knob, 1);
+            voicesOk = stored == 0 && std::abs(knob) < 0.5;
+        }
+
+        check("PlayerEditor_RightVoicesAutoPreserved (" + detail + ")", voicesOk);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;

@@ -1331,6 +1331,26 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_NoOverlappingSamePitchNotes (" + detail + ")", noOverlap);
     }
 
+    // 2H-A11: the middle tempo button keeps its 1x label while a manual Half is chosen, and
+    // the Auto label still names what auto resolves.
+    {
+        const auto& stats = GrooveStats::shared();
+        const int rock = stats.familyIndex("rock");
+        const double median = rock >= 0 ? stats.tempoMedian(rock) : 120.0;
+
+        const auto manualHalf = PlayerController::tempoModeLabel(objectOf({ { "tempoMode", "half" } }),
+                                                                 "rock", median, false, false);
+        const auto manualDouble = PlayerController::tempoModeLabel(objectOf({ { "tempoMode", "double" } }),
+                                                                   "rock", median, false, false);
+        const auto autoSlow = PlayerController::tempoModeLabel(objectOf({ { "tempoMode", "auto" } }),
+                                                               "rock", 0.55 * median, false, false);
+
+        check("Players_TempoModeLabelKeepsOneXForManualModes (" + manualHalf + ", " + manualDouble
+                  + ", " + autoSlow + ")",
+              manualHalf == "1x Normal" && manualDouble == "1x Normal"
+                  && autoSlow == "Auto (Double)");
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {

@@ -1500,6 +1500,27 @@ void checkAuditHardening (const CheckFn& check)
             ++beatOneKicks;
 
     check ("DrumGroove_OneBeatOneKick (" + juce::String (beatOneKicks) + ")", beatOneKicks == 1);
+
+    // 2H-A11: a request crash note override reaches the output.
+    {
+        auto request = makeRequest ("rock", 4);
+        request.crashNote = 57;
+        auto context = makeContext (4, 100.0);
+        context.previousRegionEndedWithFill = true;
+        const auto notes = renderWith (request, context);
+        bool crashAtOverride = false;
+        bool crashAtDefault = false;
+
+        for (const auto& note : notes)
+            if (note.articulation == "crash")
+            {
+                crashAtOverride = crashAtOverride || note.pitch == 57;
+                crashAtDefault = crashAtDefault || note.pitch == 49;
+            }
+
+        check ("DrumGroove_CrashNoteOverride (" + juce::String (crashAtOverride ? 1 : 0) + ")",
+               crashAtOverride && ! crashAtDefault);
+    }
 }
 
 void runDrumGrooveEngineSelfTests (const CheckFn& check)

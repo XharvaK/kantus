@@ -84,6 +84,8 @@ public:
     int getDrumPreviewFirstBarForTest() const noexcept { return drumPreviewFirstBar; }
     /** Moves the preview by whole bars, clamped; true when it moved. */
     bool scrollDrumPreviewForTest(int deltaBars);
+    /** 2H-A11 test hook: the value of a main knob by recipe key, or -1 when absent. */
+    double mainKnobValueForTest(const juce::String& key) const;
 
 private:
     enum class Kind { slider, integer, toggle, combo };
