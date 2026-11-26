@@ -89,6 +89,27 @@ juce::File defaultSoundContentRoot()
     return legacy.isDirectory() ? legacy : primary;
 }
 
+/** Resolves a sound pack marker through the patch content root. The pack table still uses
+    the old fetcher layout, so a legacy path maps to the canonical path through the alias
+    table. */
+juce::File resolveSoundPackMarker(const juce::String& relativePath)
+{
+    const juce::File canonical = PatchLibrary::resolveContentFile(relativePath);
+
+    if (canonical.exists())
+        return canonical;
+
+    for (const auto& alias : PatchLibrary::contentAliases())
+        if (alias.legacy.contains(relativePath)) {
+            const auto file = PatchLibrary::contentRoot().getChildFile(alias.canonical);
+
+            if (file.exists())
+                return file;
+        }
+
+    return canonical;
+}
+
 const std::vector<SoundContentPack>& soundContentPacks()
 {
     static const std::vector<SoundContentPack> packs {
@@ -385,11 +406,13 @@ struct EssentialsWindow::Row final : public juce::Component {
         g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
         g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.fillRect(0, getHeight() - 1, getWidth(), 1);
+        g.fillRect(0, getHeight() - px(norma::core::border::width), getWidth(),
+                   px(norma::core::border::width));
 
         auto area = getLocalBounds().reduced(px(norma::core::space::s16),
                                              px(norma::core::space::s8));
         auto stateArea = area.removeFromRight(px(norma::core::space::s48 + norma::core::space::s32));
+        stateArea.setX(getButton.getX() - px(norma::core::space::s8) - stateArea.getWidth());
         area.removeFromRight(px(norma::core::space::s12));
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -474,10 +497,12 @@ struct EssentialsWindow::PackRow final : public juce::Component {
         const auto& t = laf.theme();
         g.fillAll(NormaLookAndFeel::colour(t.surface_base));
         g.setColour(NormaLookAndFeel::colour(t.line_divider));
-        g.fillRect(0, getHeight() - 1, getWidth(), 1);
+        g.fillRect(0, getHeight() - px(norma::core::border::width), getWidth(),
+                   px(norma::core::border::width));
 
         auto area = getLocalBounds().reduced(px(norma::core::space::s16), px(norma::core::space::s8));
         auto stateArea = area.removeFromRight(px(norma::core::space::s48 + norma::core::space::s32));
+        stateArea.setX(getButton.getX() - px(norma::core::space::s8) - stateArea.getWidth());
         area.removeFromRight(px(norma::core::space::s12));
 
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
@@ -666,7 +691,7 @@ EssentialsWindow::EssentialsWindow(const Options& options)
     applyThemeColours();
     refreshInstalledStates();
     setActiveTab(ActiveTab::plugins);
-    setSize(760, 620);
+    setSize(px(norma::core::space::s48 * 16.0f), px(norma::core::space::s48 * 13.0f));
 }
 
 EssentialsWindow::~EssentialsWindow()
@@ -809,10 +834,8 @@ void EssentialsWindow::refreshInstalledStates()
     }
 
     installedPacksCount = 0;
-    const auto contentRoot = defaultSoundContentRoot();
     for (auto& pack : packRows) {
-        const auto target = contentRoot.getChildFile(pack->pack.markerRelPath);
-        const bool present = target.exists();
+        const bool present = resolveSoundPackMarker(pack->pack.markerRelPath).exists();
         pack->setInstalled(present);
         if (present)
             ++installedPacksCount;
@@ -880,7 +903,7 @@ void EssentialsWindow::applyThemeColours()
     titleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     subtitleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
 
-    for (auto* tab : { &pluginsTabBtn, &soundPacksTabBtn }) {
+    for (auto* tab : { &pluginsTabBtn, &soundPacksTabBtn, &healthTabBtn }) {
         tab->setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
         tab->setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
         tab->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_secondary));
@@ -1202,7 +1225,7 @@ juce::File EssentialsWindow::getSoundPackMarkerFileForTest(const juce::String& p
 {
     for (const auto& pack : packRows)
         if (pack != nullptr && pack->pack.name == packName)
-            return defaultSoundContentRoot().getChildFile(pack->pack.markerRelPath);
+            return resolveSoundPackMarker(pack->pack.markerRelPath);
 
     return {};
 }
