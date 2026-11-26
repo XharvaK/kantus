@@ -46,11 +46,15 @@ const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
 
 /** The Tracktion built-ins exposed under the Tracktion group (plan 22, F-06). Tracktion
     Reverb, Delay, Compressor and Equaliser stay out: the in-house Studio Reverb, Tape Delay,
-    Channel Dynamics and Channel EQ cover them. */
+    Channel Dynamics and Channel EQ cover them.
+
+    Tracktion Impulse Response is declared in the pinned engine but its PluginManager does not
+    register the type, so createNewPlugin returns null for it. It joins this table when the host
+    registers it (integration request: PluginHostManager takes
+    createBuiltInType<te::ImpulseResponsePlugin>()). */
 const std::vector<BuiltInEffectInfo> kTracktionEffects {
     { "Chorus",           te::ChorusPlugin::xmlTypeName,              "Tracktion", "Classic Tracktion chorus" },
     { "Phaser",           te::PhaserPlugin::xmlTypeName,              "Tracktion", "Classic Tracktion phaser" },
-    { "Impulse Response", te::ImpulseResponsePlugin::xmlTypeName,     "Tracktion", "Convolution reverb loaded from an impulse response file" },
     { "Low Pass",         te::LowPassPlugin::xmlTypeName,             "Tracktion", "Resonant Tracktion low pass filter" }
 };
 

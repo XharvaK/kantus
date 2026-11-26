@@ -112,7 +112,7 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
         const auto& group = tracktionEffects();
         std::set<juce::String> ids;
 
-        bool fieldsOk = group.size() == 4;
+        bool fieldsOk = group.size() == 3;
 
         for (const auto& effect : group)
         {
@@ -125,7 +125,7 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
 
         fieldsOk = fieldsOk && static_cast<int>(ids.size()) == static_cast<int>(group.size());
 
-        check("F-06 the Tracktion group lists four effects under its own category", fieldsOk);
+        check("F-06 the Tracktion group lists the registered effects under its own category", fieldsOk);
 
         bool resolves = true;
         for (const auto& effect : group)
@@ -162,7 +162,10 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
             const auto undone = service.execute("history.undo", juce::var());
             const auto restored = pluginCountOnTrack(edit, trackId);
 
-            if (inserted.status != "applied" || after != before + 1
+            const bool insertedOk = inserted.status == "applied"
+                                    || inserted.status == "applied_verified";
+
+            if (! insertedOk || after != before + 1
                 || undone.status != "applied" || restored != before)
             {
                 failures.add(effect.displayName + " insert=" + inserted.status
