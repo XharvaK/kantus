@@ -166,22 +166,6 @@ void testWindowBuildsHeadless(const CheckFn& check, const juce::File& testRoot)
               && ! window.isScriptRunning());
 }
 
-#if JUCE_WINDOWS
-
-juce::File findPowerShell()
-{
-    const auto systemDir = juce::File::getSpecialLocation(juce::File::windowsSystemDirectory);
-    const auto candidate = systemDir.getChildFile("WindowsPowerShell")
-                                      .getChildFile("v1.0")
-                                      .getChildFile("powershell.exe");
-
-    if (candidate.existsAsFile())
-        return candidate;
-
-    // Fall back to PATH resolution by CreateProcess.
-    return juce::File("powershell.exe");
-}
-
 juce::File findScript(const juce::File& testRoot)
 {
     juce::Array<juce::File> starts;
@@ -204,6 +188,87 @@ juce::File findScript(const juce::File& testRoot)
     }
 
     return {};
+}
+
+/** Item names as they appear in the script table: Name = '...'. */
+juce::StringArray scriptItemNames(const juce::String& text)
+{
+    juce::StringArray names;
+    const juce::String marker = "Name = '";
+
+    for (int index = 0;;) {
+        index = text.indexOfIgnoreCase(index, marker);
+        if (index < 0)
+            break;
+
+        const int start = index + marker.length();
+        const int end = text.indexOfChar(start, '\'');
+
+        if (end <= start)
+            break;
+
+        names.add(text.substring(start, end));
+        index = end + 1;
+    }
+
+    return names;
+}
+
+void testScriptMatchesItems(const CheckFn& check, const juce::File& testRoot)
+{
+    const auto script = findScript(testRoot);
+    const auto text = script.loadFileAsString();
+
+    if (! script.existsAsFile() || text.isEmpty()) {
+        check("Essentials_ScriptMatchesItems (skipped: scripts/install-essentials.ps1 not found)", true);
+        return;
+    }
+
+    juce::StringArray cppNames;
+    for (const auto& item : essentialsItems())
+        cppNames.add(item.name);
+
+    const auto scriptNames = scriptItemNames(text);
+
+    check("F-04 the C++ list and the script list are in sync (C++: " + cppNames.joinIntoString(", ")
+              + " | script: " + scriptNames.joinIntoString(", ") + ")",
+          scriptNames == cppNames);
+    check("F-04 no Essentials item is named Spitfire LABS",
+          ! cppNames.contains("Spitfire LABS") && ! scriptNames.contains("Spitfire LABS"));
+
+    check("F-04 Surge XT is pinned to the stable 1.3.4 pluginsonly zip from releases-xt",
+          text.contains("surge-xt-win64-1.3.4-pluginsonly.zip")
+              && text.contains("surge-synthesizer/releases-xt"));
+    check("F-04 the installer has an explicit -Nightly switch",
+          text.contains("[switch]$Nightly"));
+    check("F-04 the Shortcircuit XT nightly is pinned and dated",
+          text.contains("shortcircuit-xt-win64-2026-11-24-fde2c0c9.zip")
+              && text.contains("2026-11-24"));
+    check("F-04 Odin 2 v2.4.1 is listed with its official installer",
+          cppNames.contains("Odin 2") && scriptNames.contains("Odin 2")
+              && text.contains("Odin2.4.1WinInstaller.exe"));
+    check("F-04 sforzando, Tyrell N6 and MT Power Drum Kit 2 are listed with their vendor pages",
+          cppNames.contains("sforzando") && cppNames.contains("Tyrell N6")
+              && cppNames.contains("MT Power Drum Kit 2")
+              && text.contains("plogue.com/downloads.html")
+              && text.contains("u-he.com/products/tyrelln6/")
+              && text.contains("powerdrumkit.com"));
+}
+
+#if JUCE_WINDOWS
+
+juce::File findPowerShell()
+{
+    const auto systemDir = juce::File::getSpecialLocation(juce::File::windowsSystemDirectory);
+    const auto candidate = systemDir.getChildFile("WindowsPowerShell")
+                                      .getChildFile("v1.0")
+                                      .getChildFile("powershell.exe");
+
+    if (candidate.existsAsFile())
+        return candidate;
+
+    // Fall back to PATH resolution by CreateProcess.
+    return juce::File("powershell.exe");
 }
 
 /** Runs the script with the given extra arguments. Returns false when PowerShell itself failed. */
@@ -303,6 +368,7 @@ void runEssentialsSelfTests(const CheckFn& check)
     testListMatchesPlan(check);
     testDetectionFindsInstalledVst3(check, temp.dir);
     testWindowBuildsHeadless(check, temp.dir);
+    testScriptMatchesItems(check, temp.dir);
     testScriptIsIdempotentAndDryRun(check, temp.dir);
 }
 
