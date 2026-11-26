@@ -1,0 +1,148 @@
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
+index 9739dd3..469b0c2 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
+@@ -1303,10 +1303,39 @@ juce::File AudioTrack::getFreezeFile() const
+ 
+ bool AudioTrack::isSidechainSource() const
+ {
++    static const juce::Identifier kantusSidechainSourceId ("kantusSidechainSourceId");
++    const auto trackId = itemID.toString();
++
+     for (auto p : edit.getPluginCache().getPlugins())
++    {
+         if (p->getSidechainSourceID() == itemID)
+             return true;
+ 
++        // The host tags pre-fader key buses on the plugin state as well, so muting the source
++        // track or soloing the ducked destination keeps the key signal flowing to the plugin.
++        if (p->state.getProperty (kantusSidechainSourceId).toString() == trackId)
++            return true;
++    }
++
++    // A multi-out rack keeps its MIDI and instrument state on the track that hosts the first
++    // RackInstance. When that track is muted, or loses solo to an aux return, it still has to
++    // process so the instances on the audible return tracks keep receiving MIDI.
++    for (auto rackInstance : pluginList.getPluginsOfType<RackInstance>())
++    {
++        if (rackInstance == nullptr || rackInstance->type == nullptr)
++            continue;
++
++        for (auto otherTrack : getAudioTracks (edit))
++        {
++            if (otherTrack == nullptr || otherTrack == this || ! otherTrack->shouldBePlayed())
++                continue;
++
++            for (auto otherInstance : otherTrack->pluginList.getPluginsOfType<RackInstance>())
++                if (otherInstance != nullptr && otherInstance->type == rackInstance->type)
++                    return true;
++        }
++    }
++
+     return false;
+ }
+ 
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.h b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.h
+index 9e114e5..ec8355e 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.h
++++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.h
+@@ -46,6 +46,12 @@ public:
+     bool canContainPlugin (Plugin*) const override;
+     bool processAudioNodesWhileMuted() const override       { return edit.engine.getEngineBehaviour().shouldProcessMutedTracks() || isSidechainSource(); }
+ 
++    /** Returns true when this track feeds a sidechain bus, either as a plugin's chosen
++        sidechain source or as a host tagged pre-fader key source, or when it hosts a
++        RackInstance whose RackType is also live on an audible track.
++    */
++    bool isSidechainSource() const;
++
+     /** Determines if the track's arrange clips or clip slots should be audible. */
+     juce::CachedValue<AtomicWrapper<bool>> playSlotClips;
+ 
+@@ -266,7 +272,6 @@ private:
+     juce::File getFreezeFile() const;
+ 
+     void updateTracksToGhost();
+-    bool isSidechainSource() const;
+ 
+     void updateMidiNoteMapCache();
+ 
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+index e46f6c7..f031fbb 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
+@@ -90,11 +90,10 @@ namespace
+ 
+     bool isSidechainSource (Track& t)
+     {
+-        const auto itemID = t.itemID;
+-
+-        for (auto p : t.edit.getPluginCache().getPlugins())
+-            if (p->getSidechainSourceID() == itemID)
+-                return true;
++        // AudioTrack owns the full check (host key bus tags and shared multi-out racks).
++        // This helper only wraps audio tracks, so delegate instead of duplicating the rules.
++        if (auto* at = dynamic_cast<AudioTrack*> (&t))
++            return at->isSidechainSource();
+ 
+         return false;
+     }
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp
+index dab58c5..9d542ac 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp
+@@ -61,18 +61,28 @@ tracktion::graph::NodeProperties RackInstanceNode::getNodeProperties()
+ 
+ void RackInstanceNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo& info)
+ {
+-    if (input->numOutputNodes > 1)
+-        return;
+-
+     auto props = getNodeProperties();
+ 
+     if (props.latencyNumSamples > 0)
+         automationAdjustmentTime = TimeDuration::fromSamples (-props.latencyNumSamples, info.sampleRate);
+ 
++    if (input->numOutputNodes > 1)
++        return;
++
+     const auto inputNumChannels = input->getNodeProperties().numberOfChannels;
+     const auto desiredNumChannels = props.numberOfChannels;
+ 
+-    if (info.enableNodeMemorySharing && inputNumChannels >= desiredNumChannels && input->canShareOutputBuffer())
++    // Sharing the source buffer is only valid for an exact identity mapping. A wider input
++    // buffer used to be accepted here, which left the materialised output buffer aliased to
++    // only part of the input once the channel map was not the identity.
++    bool isIdentityMapping = channelMap.size() == (size_t) desiredNumChannels;
++
++    for (size_t i = 0; isIdentityMapping && i < channelMap.size(); ++i)
++        isIdentityMapping = std::get<0> (channelMap[i]) == (int) i
++                            && std::get<1> (channelMap[i]) == (int) i;
++
++    if (info.enableNodeMemorySharing && inputNumChannels == desiredNumChannels
++        && input->canShareOutputBuffer() && isIdentityMapping)
+     {
+         canUseSourceBuffers = true;
+         setOptimisations ({ tracktion::graph::ClearBuffers::no,
+@@ -106,10 +116,9 @@ void RackInstanceNode::process (ProcessContext& pc)
+     pc.buffers.midi.copyFrom (inputBuffers.midi);
+ 
+     // Copy audio applying gain
+-    size_t channel = 0;
+-
+-    for (auto& chan : channelMap)
++    for (size_t channel = 0; channel < channelMap.size(); ++channel)
+     {
++        auto& chan = channelMap[channel];
+         auto srcChan = std::get<0> (chan);
+         auto destChan = std::get<1> (chan);
+ 
+@@ -142,8 +151,6 @@ void RackInstanceNode::process (ProcessContext& pc)
+ 
+             lastGain[channel] = gain;
+         }
+-
+-        ++channel;
+     }
+ }
+ 

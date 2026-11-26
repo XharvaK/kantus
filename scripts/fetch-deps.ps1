@@ -133,6 +133,16 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-midi-region-params.patch"
         Why = "play MIDI region transpose, velocity, delay and quantize in renders"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-rack-multiout.patch"
+        Why = "share a multi-out rack with exact channel maps and keep muted key sources alive"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-airwindows-safety.patch"
+        Why = "unique Airwindows parameter IDs and a non-blocking, bounds-safe state restore"
     }
 )
 

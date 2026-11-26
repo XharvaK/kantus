@@ -1,0 +1,77 @@
+diff --git a/modules/tracktion_engine/3rd_party/airwindows/PurestEcho/PurestEcho.cpp b/modules/tracktion_engine/3rd_party/airwindows/PurestEcho/PurestEcho.cpp
+index 0e204ca..f7a53c9 100644
+--- a/modules/tracktion_engine/3rd_party/airwindows/PurestEcho/PurestEcho.cpp
++++ b/modules/tracktion_engine/3rd_party/airwindows/PurestEcho/PurestEcho.cpp
+@@ -17,7 +17,7 @@ PurestEcho::PurestEcho(audioMasterCallback audioMaster) :
+     C = 0.0;
+     D = 0.0;
+     E = 0.0;
+-    for(int count = 0; count < totalsamples-1; count++) {dL[count] = 0;dR[count] = 0;}
++    for(int count = 0; count < totalsamples; count++) {dL[count] = 0;dR[count] = 0;}
+     gcount = 0;
+     fpNShapeL = 0.0;
+     fpNShapeR = 0.0;
+diff --git a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp
+index bb81e27..3acd880 100644
+--- a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp
++++ b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.cpp
+@@ -102,8 +102,12 @@ void AirWindowsPlugin::applyToBuffer (const PluginRenderContext& fc)
+ {
+     // We need to lock the processing while a preset is being loaded or the parameters
+     // will overwrite the plugin state before we can update the parameters from the
+-    // plugin state
+-    juce::ScopedLock sl (lock);
++    // plugin state. Never block the audio callback on that lock: a try lock keeps the
++    // callback real time, and the next block processes the restored state.
++    const juce::ScopedTryLock sl (lock);
++
++    if (! sl.isLocked())
++        return;
+ 
+     if (fc.destBuffer == nullptr)
+         return;
+@@ -196,7 +200,16 @@ void AirWindowsPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v
+             juce::Base64::convertFromBase64 (os, v[IDs::state].toString());
+         }
+ 
+-        impl->setChunk (data.getData(), int (data.getSize()), false);
++        // A truncated or empty chunk must not be handed to the plugin: its setChunk reads
++        // one float per parameter and would read past the end of the block.
++        int numAwParams = 0;
++
++        for (auto p : parameters)
++            if (dynamic_cast<AirWindowsAutomatableParameter*> (p) != nullptr)
++                ++numAwParams;
++
++        if (data.getData() != nullptr && data.getSize() >= (size_t) numAwParams * sizeof (float))
++            impl->setChunk (data.getData(), int (data.getSize()), false);
+     }
+ 
+     copyPropertiesToCachedValues (v, wetValue, dryValue);
+diff --git a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h
+index e676235..fea9939 100644
+--- a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h
++++ b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h
+@@ -191,7 +191,21 @@ public:
+ 
+     static juce::String getParamId (AirWindowsPlugin& p, int idx)
+     {
+-        return getParamName (p, idx).toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz");
++        const auto sanitise = [] (const juce::String& name)
++        {
++            return name.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
++        };
++
++        const auto id = sanitise (getParamName (p, idx));
++
++        // Some Airwindows plugins repeat a parameter label ("ktap", "tap"). A repeated
++        // AutomatableParameter ID makes automation and preset restore ambiguous, so make
++        // the ID unique with the parameter index while leaving already unique IDs alone.
++        for (int i = 0; i < idx; ++i)
++            if (sanitise (getParamName (p, i)) == id)
++                return id + juce::String (idx);
++
++        return id;
+     }
+ 
+     static juce::String getParamName (AirWindowsPlugin& p, int idx)

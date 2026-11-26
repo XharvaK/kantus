@@ -12,8 +12,8 @@
  #define KANTUS_ZONE(name) ZoneScopedN(name)
  #define KANTUS_FRAME_MARK() FrameMark
 #else
- #define KANTUS_ZONE(name) do { } while (false)
- #define KANTUS_FRAME_MARK() do { } while (false)
+ #define KANTUS_ZONE(name) ((void) 0)
+ #define KANTUS_FRAME_MARK() ((void) 0)
 #endif
 
 namespace kantus::profiling {
