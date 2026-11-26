@@ -144,6 +144,9 @@ public:
     void runPlaybackTimerTickForTest();
     /** Test hook: the area the last playback tick asked to repaint, in component coordinates. */
     juce::Rectangle<int> getPlayheadRepaintAreaForTest() const noexcept { return lastPlayheadRepaintArea; }
+    /** Test hooks for the header widget diff (plan 22 item E-08). */
+    int getHeaderWidgetCountForTest() const noexcept { return headerWidgets.size(); }
+    juce::StringArray getHeaderWidgetStatesForTest() const;
 
     /** Ruler strip geometry and Autopunch hit testing, exposed for checks. */
     juce::Rectangle<int> getCycleStripBounds() const noexcept;

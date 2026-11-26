@@ -3039,6 +3039,10 @@ void ArrangeTimelineComponent::rebuildRows()
 
 void ArrangeTimelineComponent::rebuildHeaderWidgets()
 {
+    auto& perf = perf_ui::arrangeCounters();
+    if (perf.enabled)
+        ++perf.headerRebuilds;
+
     headerWidgets.clear();
     if (edit == nullptr)
         return;
@@ -3055,6 +3059,8 @@ void ArrangeTimelineComponent::rebuildHeaderWidgets()
             continue;
 
         auto* w = headerWidgets.add(new HeaderWidgets());
+        if (perf.enabled)
+            ++perf.headerWidgetsCreated;
         w->trackId = row.trackId;
         w->isFolder = (row.kind == RowKind::folderStack);
         w->discloseBtn = std::make_unique<DisclosureButton>(*this);
@@ -6869,6 +6875,10 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::getSelectedClips() const
 
 juce::AudioThumbnail* ArrangeTimelineComponent::getOrCreateThumbnail(const juce::File& file)
 {
+    auto& perf = perf_ui::arrangeCounters();
+    if (perf.enabled)
+        ++perf.thumbnailExistsChecks;
+
     if (!file.existsAsFile())
         return nullptr;
 
@@ -8330,6 +8340,9 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
             } else if (!dragTransactionOpened) {
                 edit->getUndoManager().beginNewTransaction("Move Regions");
                 dragTransactionOpened = true;
+                auto& dragPerf = perf_ui::arrangeCounters();
+                if (dragPerf.enabled)
+                    ++dragPerf.dragUndoSteps;
             }
 
             // Signed delta snapper: allows dragging freely left AND right!
@@ -8386,6 +8399,11 @@ void ArrangeTimelineComponent::mouseDrag(const juce::MouseEvent& event)
 
                 const double targetStartB = std::max(0.0, st.startBeat + clampedDeltaB);
                 clip->setStart(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(targetStartB)), false, true);
+                {
+                    auto& dragPerf = perf_ui::arrangeCounters();
+                    if (dragPerf.enabled)
+                        ++dragPerf.dragModelWrites;
+                }
 
                 if (hasValidTrackMove && st.audioTrackIndex >= 0) {
                     const int dstIdx = std::clamp(st.audioTrackIndex + trackDelta, 0, audioTracks.size() - 1);
@@ -9353,6 +9371,33 @@ void ArrangeTimelineComponent::timerCallback()
 void ArrangeTimelineComponent::runPlaybackTimerTickForTest()
 {
     timerCallback();
+}
+
+juce::StringArray ArrangeTimelineComponent::getHeaderWidgetStatesForTest() const
+{
+    juce::StringArray states;
+
+    for (auto* w : headerWidgets) {
+        if (w == nullptr)
+            continue;
+
+        juce::String state;
+        state << w->trackId.getRawID()
+              << (w->isFolder ? "|folder" : "|track")
+              << "|m" << (w->muteBtn.getToggleState() ? 1 : 0)
+              << "|s" << (w->soloBtn.getToggleState() ? 1 : 0)
+              << "|r" << (w->recordBtn.getToggleState() ? 1 : 0)
+              << "|i" << (w->monitorBtn.getToggleState() ? 1 : 0)
+              << "|v" << juce::String(w->volumeSlider.getValue(), 4)
+              << "|e" << (w->discloseBtn != nullptr && w->discloseBtn->isExpanded() ? 1 : 0)
+              << "|rv" << (w->recordBtn.isVisible() ? 1 : 0)
+              << "|iv" << (w->monitorBtn.isVisible() ? 1 : 0)
+              << "|fv" << (w->flattenBtn.isVisible() ? 1 : 0)
+              << "|dv" << (w->discloseBtn != nullptr && w->discloseBtn->isVisible() ? 1 : 0);
+        states.add(state);
+    }
+
+    return states;
 }
 
 void ArrangeTimelineComponent::requestPlaybackRepaintArea(juce::Rectangle<int> area)

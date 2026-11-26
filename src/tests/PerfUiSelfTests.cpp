@@ -352,6 +352,62 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
                   && buildsFirst > 0 && buildsSecond == 0 && invalidated);
     }
 
+    // E-06: fitted text is cached by text, width and font, and a clip's file existence is
+    // cached in its thumbnail entry instead of being checked on every paint.
+    {
+        auto& textCounters = perf_ui::textFitCounters();
+        const juce::Font font(juce::FontOptions(14.0f));
+        const juce::String text("Kick Snare Overhead Room");
+        const auto first = text_fit::endEllipsis(text, font, 40.0f);
+
+        textCounters.reset();
+        textCounters.enable();
+        for (int i = 0; i < 100; ++i)
+            (void) text_fit::endEllipsis(text, font, 40.0f);
+        const int measured = textCounters.widthMeasurements;
+        const int hits = textCounters.cacheHits;
+        textCounters.disable();
+
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("KantusPerfUiE06_"
+                                               + juce::String(juce::Time::currentTimeMillis()));
+        tempDir.createDirectory();
+        const auto wav = tempDir.getChildFile("perf-tone.wav");
+        const bool wrote = writePerfTone(wav);
+        bool paintCacheOk = false;
+
+        if (wrote) {
+            auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+            ProjectController controller(session.getEngine(), *edit);
+            NormaLookAndFeel laf;
+            ArrangeTimelineComponent view(*edit, controller, laf);
+            view.setSize(1100, 460);
+
+            auto* track = controller.addAudioTrack("Perf thumbnail");
+            const bool imported = track != nullptr
+                                  && controller.importAudioFile(*track, wav, 0.0) != nullptr;
+
+            if (imported) {
+                view.refreshFromEdit();
+
+                auto& counters = perf_ui::arrangeCounters();
+                counters.reset();
+                counters.enable();
+                paintComponentIntoImage(view);
+                const int firstChecks = counters.thumbnailExistsChecks;
+                paintComponentIntoImage(view);
+                const int secondChecks = counters.thumbnailExistsChecks - firstChecks;
+                counters.disable();
+
+                paintCacheOk = firstChecks > 0 && secondChecks == 0;
+            }
+        }
+
+        tempDir.deleteRecursively();
+        check("Perf UI E-06 fitted text and clip file existence are cached",
+              !first.isEmpty() && measured == 0 && hits == 100 && wrote && paintCacheOk);
+    }
+
     }
 }
 
