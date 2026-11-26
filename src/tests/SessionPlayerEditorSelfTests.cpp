@@ -366,6 +366,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             params.getDynamicObject()->setProperty(juce::Identifier("drumMap"), juce::String("808"));
             params.getDynamicObject()->setProperty(juce::Identifier("seed"), 41);
             params.getDynamicObject()->setProperty(juce::Identifier("fills"), 1.0);
+            params.getDynamicObject()->setProperty(juce::Identifier("engine"), juce::String("rules"));
             params.getDynamicObject()->setProperty(juce::Identifier("followTrackId"), juce::String());
 
             PlayerController::InsertOptions options;
@@ -380,6 +381,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
         bool ok = false;
         int roleCells = 0;
+        juce::String detail = "no clip";
 
         if (clip != nullptr) {
             const auto map = PlayerController::drumMapFor(*clip);
@@ -390,13 +392,19 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             struct Expected { int step; DrumPiece piece; int velocity; };
             std::vector<Expected> expected;
             auto& sequence = clip->getSequence();
+            const double lengthBeats = clip->getLengthInBeats().inBeats();
+            const int lastStep = juce::jmax(0, static_cast<int>(std::ceil(lengthBeats * 4.0 - 1.0e-6)) - 1);
 
             for (int i = 0; i < sequence.getNumNotes(); ++i) {
                 auto* note = sequence.getNote(i);
                 if (note == nullptr || note->getNoteNumber() == 4)
                     continue;
 
-                const int step = juce::roundToInt(note->getStartBeat().inBeats() * 4.0);
+                const double beat = note->getStartBeat().inBeats();
+                if (beat < 0.0 || beat >= lengthBeats - 1.0e-9)
+                    continue;
+
+                const int step = std::clamp(juce::roundToInt(beat * 4.0), 0, lastStep);
                 const auto piece = map.pieceFor(note->getNoteNumber());
                 auto found = std::find_if(expected.begin(), expected.end(), [step, piece](const Expected& e) {
                     return e.step == step && e.piece == piece;
@@ -429,9 +437,16 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                   && view.getDrumPreviewFirstBarForTest() == 1;
 
             ok = map.getName() == "TR-808" && classified && roleCells > 0 && twoBars && scrolled;
+            detail = map.getName() + " expected " + juce::String(static_cast<int>(expected.size()))
+                     + " cells " + juce::String(static_cast<int>(cells.size()))
+                     + " roles " + juce::String(roleCells)
+                     + " class " + juce::String(classified ? 1 : 0)
+                     + " bars " + juce::String(view.getDrumPreviewBarCountForTest())
+                     + " first " + juce::String(view.getDrumPreviewFirstBarForTest())
+                     + " scroll " + juce::String(scrolled ? 1 : 0);
         }
 
-        check("PlayerEditor_808PreviewClassifiedByKit", ok);
+        check("PlayerEditor_808PreviewClassifiedByKit (" + detail + ")", ok);
     }
 
     // Leave the shared session as this suite found it.

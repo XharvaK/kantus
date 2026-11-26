@@ -63,6 +63,49 @@ struct KitPadGroup {
     juce::uint32 mask = 0u;
 };
 
+/** Sixteenth steps in one bar of the clip at its start, from the time signature. */
+int drumPreviewStepsPerBar (const te::MidiClip& clip)
+{
+    const auto start = clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()).inBeats();
+    const auto& signature = clip.edit.tempoSequence.getTimeSigAt (te::BeatPosition::fromBeats (juce::jmax (0.0, start)));
+    const int numerator = juce::jmax (1, static_cast<int> (signature.numerator.get()));
+    const int denominator = juce::jmax (1, static_cast<int> (signature.denominator.get()));
+    const double beatsPerBar = static_cast<double> (numerator) * 4.0 / static_cast<double> (denominator);
+
+    return juce::jmax (1, juce::roundToInt (beatsPerBar * 4.0));
+}
+
+/** Sixteenth steps the clip covers, at least one. */
+int drumPreviewTotalSteps (const te::MidiClip& clip)
+{
+    return juce::jmax (1, static_cast<int> (std::ceil (clip.getLengthInBeats().inBeats() * 4.0 - 1.0e-6)));
+}
+
+/** Preview row for a drum role: kick, snare, hats and ride, toms, cymbals, percussion. */
+int drumPreviewRowFor (DrumPiece piece) noexcept
+{
+    switch (piece) {
+        case DrumPiece::kick:      return 0;
+        case DrumPiece::snare:
+        case DrumPiece::snareGhost:
+        case DrumPiece::snareRim:
+        case DrumPiece::sideStick:
+        case DrumPiece::rim:
+        case DrumPiece::clap:      return 1;
+        case DrumPiece::hatClosed:
+        case DrumPiece::hatPedal:
+        case DrumPiece::hatOpen:
+        case DrumPiece::ride:
+        case DrumPiece::rideBell:  return 2;
+        case DrumPiece::tomLow:
+        case DrumPiece::tomMid:
+        case DrumPiece::tomHigh:   return 3;
+        case DrumPiece::crash:
+        case DrumPiece::china:     return 4;
+        default:                   return 5;
+    }
+}
+
 constexpr std::array<KitPadGroup, 7> kKitPads {{
     { "Kick",    (1u << 0) },
     { "Snare",   (1u << 1) | (1u << 2) | (1u << 3) | (1u << 18) },
@@ -1010,60 +1053,70 @@ bool SessionPlayerEditorView::hasClip() const
 std::vector<SessionPlayerEditorView::DrumPreviewCell>
 SessionPlayerEditorView::buildDrumPreview (const te::MidiClip& clip)
 {
-    // A-09 (R20 E7): the old preview read General MIDI pitch numbers, so a kit with a
-    // different layout was shown as kick, snare and everything else a hat. This pass
-    // maps each note through the clip's kit (the green commit) and covers the whole
-    // region, not only its first bar.
+    // A-09 (R20 E7): the kit's own map decides what a note is, so an 808 tom or rim is
+    // not drawn as a hat, and the whole region is covered one sixteenth step at a time.
     std::vector<DrumPreviewCell> cells;
+    const auto map = PlayerController::drumMapFor (clip);
     const auto& sequence = clip.getSequence();
-
-    auto addNote = [&cells] (int step, int velocity, DrumPiece piece)
-    {
-        for (auto& cell : cells)
-            if (cell.step == step && cell.piece == piece) {
-                cell.velocity = std::max (cell.velocity, velocity);
-                return;
-            }
-
-        DrumPreviewCell cell;
-        cell.step = step;
-        cell.piece = piece;
-        cell.velocity = velocity;
-        cells.push_back (cell);
-    };
+    const double lengthBeats = juce::jmax (1.0, clip.getLengthInBeats().inBeats());
+    const int lastStep = juce::jmax (0, static_cast<int> (std::ceil (lengthBeats * 4.0 - 1.0e-6)) - 1);
 
     for (int i = 0; i < sequence.getNumNotes(); ++i) {
         auto* note = sequence.getNote(i);
         if (note == nullptr)
             continue;
 
-        const double beat = note->getStartBeat().inBeats();
-        if (beat < 0.0 || beat >= 4.0)
-            continue;
-
-        const int step = std::clamp (juce::roundToInt (beat * 4.0), 0, 15);
         const int pitch = note->getNoteNumber();
 
-        if (pitch == 35 || pitch == 36)
-            addNote (step, note->getVelocity(), DrumPiece::kick);
-        else if (pitch == 38 || pitch == 40)
-            addNote (step, note->getVelocity(), DrumPiece::snare);
-        else
-            addNote (step, note->getVelocity(), DrumPiece::hatClosed);
+        if (pitch == 4)                       // hi-hat CC4 controller, not a hit
+            continue;
+
+        const double beat = note->getStartBeat().inBeats();
+        if (beat < 0.0 || beat >= lengthBeats - 1.0e-9)
+            continue;
+
+        const int step = std::clamp (juce::roundToInt (beat * 4.0), 0, lastStep);
+        const auto piece = map.pieceFor (pitch);
+        const int velocity = note->getVelocity();
+
+        auto cell = std::find_if (cells.begin(), cells.end(), [step, piece] (const DrumPreviewCell& c) {
+            return c.step == step && c.piece == piece;
+        });
+
+        if (cell == cells.end()) {
+            DrumPreviewCell fresh;
+            fresh.step = step;
+            fresh.piece = piece;
+            fresh.velocity = velocity;
+            cells.push_back (fresh);
+        } else {
+            cell->velocity = std::max (cell->velocity, velocity);
+        }
     }
+
+    std::sort (cells.begin(), cells.end(), [] (const DrumPreviewCell& a, const DrumPreviewCell& b) {
+        if (a.step != b.step)
+            return a.step < b.step;
+        return static_cast<int> (a.piece) < static_cast<int> (b.piece);
+    });
 
     return cells;
 }
 
-int SessionPlayerEditorView::getDrumPreviewBarCountForTest() const
+int SessionPlayerEditorView::drumPreviewBarCount() const
 {
     auto* clip = resolveClip();
-    return clip != nullptr && ! buildDrumPreview (*clip).empty() ? 1 : 0;
+    if (clip == nullptr)
+        return 0;
+
+    const int perBar = drumPreviewStepsPerBar (*clip);
+    const int total = drumPreviewTotalSteps (*clip);
+    return juce::jmax (1, (total + perBar - 1) / perBar);
 }
 
-bool SessionPlayerEditorView::scrollDrumPreviewForTest (int deltaBars)
+bool SessionPlayerEditorView::scrollDrumPreviewByBar (int deltaBars)
 {
-    const int lastBar = std::max (0, getDrumPreviewBarCountForTest() - 1);
+    const int lastBar = std::max (0, drumPreviewBarCount() - 1);
     const int next = std::clamp (drumPreviewFirstBar + deltaBars, 0, lastBar);
     const bool moved = next != drumPreviewFirstBar;
     drumPreviewFirstBar = next;
@@ -1072,6 +1125,16 @@ bool SessionPlayerEditorView::scrollDrumPreviewForTest (int deltaBars)
         repaint (drumStepsBounds);
 
     return moved;
+}
+
+int SessionPlayerEditorView::getDrumPreviewBarCountForTest() const
+{
+    return drumPreviewBarCount();
+}
+
+bool SessionPlayerEditorView::scrollDrumPreviewForTest (int deltaBars)
+{
+    return scrollDrumPreviewByBar (deltaBars);
 }
 
 void SessionPlayerEditorView::applyParams(const juce::var& params)
@@ -1430,6 +1493,21 @@ void SessionPlayerEditorView::mouseDown(const juce::MouseEvent& event)
         applyParams(makeParams("rightPosition", juce::var(std::clamp(midi, 55, 76)), true));
 }
 
+void SessionPlayerEditorView::mouseWheelMove(const juce::MouseEvent& event,
+                                             const juce::MouseWheelDetails& wheel)
+{
+    // A-09: the groove preview scrolls one bar per wheel step, so every bar is reachable
+    // without widening the panel.
+    if (playerType == "drummer" && drumStepsBounds.contains(event.getPosition())) {
+        const int delta = wheel.deltaY > 0.0f ? -1 : (wheel.deltaY < 0.0f ? 1 : 0);
+
+        if (delta != 0 && scrollDrumPreviewByBar(delta))
+            return;
+    }
+
+    juce::Component::mouseWheelMove(event, wheel);
+}
+
 void SessionPlayerEditorView::paint(juce::Graphics& g)
 {
     const auto& t = laf.theme();
@@ -1458,44 +1536,103 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
     if (playerType == "drummer" && !drumStepsBounds.isEmpty()) {
         paintSunken(drumStepsBounds);
         auto inner = drumStepsBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s6));
+
+        constexpr int rowCount = 6;
+        const std::array<const char*, rowCount> rowNames { "Kick", "Snare", "Hats", "Toms", "Cymb", "Perc" };
+        const std::array<std::uint32_t, rowCount> rowColours {
+            t.accent_fill, d.monitor, d.track_midi, d.track_player, d.track_bus, d.track_stack
+        };
+
+        auto* clip = resolveClip();
+        std::vector<DrumPreviewCell> cells;
+        int stepsPerBar = 16;
+        int totalSteps = 0;
+
+        if (clip != nullptr) {
+            stepsPerBar = drumPreviewStepsPerBar (*clip);
+            totalSteps = drumPreviewTotalSteps (*clip);
+            cells = buildDrumPreview (*clip);
+        }
+
+        const int barCount = totalSteps > 0 ? (totalSteps + stepsPerBar - 1) / stepsPerBar : 0;
+        drumPreviewFirstBar = std::clamp (drumPreviewFirstBar, 0, std::max (0, barCount - 1));
+        const int firstStep = drumPreviewFirstBar * stepsPerBar;
+
+        auto headerRow = inner.removeFromTop(px(norma::core::font::lineHeight::xs));
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText("16-STEP GROOVE PREVIEW", inner.removeFromTop(px(norma::core::font::lineHeight::xs)),
-                   juce::Justification::centredLeft);
+        g.drawText("GROOVE PREVIEW", headerRow, juce::Justification::centredLeft);
 
-        std::array<bool, 16> kickSteps {};
-        std::array<bool, 16> snareSteps {};
-        std::array<bool, 16> hatSteps {};
-        if (auto* clip = resolveClip()) {
-            for (const auto& cell : buildDrumPreview (*clip)) {
-                if (cell.step < 0 || cell.step >= 16)
-                    continue;
+        if (barCount > 1) {
+            g.drawText("BAR " + juce::String(drumPreviewFirstBar + 1) + "/" + juce::String(barCount),
+                       headerRow, juce::Justification::centredRight);
+            inner.removeFromBottom(px(norma::core::space::s4));
+        }
 
-                const auto step = static_cast<std::size_t> (cell.step);
+        auto scrollbar = barCount > 1 ? inner.removeFromBottom(px(norma::core::space::s2))
+                                      : juce::Rectangle<int>();
+        if (barCount > 1)
+            inner.removeFromBottom(px(norma::core::space::s2));
 
-                if (cell.piece == DrumPiece::kick)
-                    kickSteps[step] = true;
-                else if (cell.piece == DrumPiece::snare)
-                    snareSteps[step] = true;
-                else
-                    hatSteps[step] = true;
+        auto labelCol = inner.removeFromLeft(px(norma::core::space::s48 * 1.25f));
+        inner.removeFromLeft(px(norma::core::space::s4));
+
+        const int rowH = std::max(2, inner.getHeight() / rowCount);
+        const int colW = std::max(2, inner.getWidth() / juce::jmax(1, stepsPerBar));
+        const int inset = px(norma::core::border::width);
+        const int cellGap = px(norma::core::space::s2);
+        const int cellH = std::max(cellGap, rowH - cellGap);
+
+        for (int row = 0; row < rowCount; ++row) {
+            const int y = inner.getY() + row * rowH;
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.setFont(laf.makeFont(norma::core::text::meta));
+            g.drawText(rowNames[static_cast<std::size_t>(row)], labelCol.getX(), y,
+                       labelCol.getWidth(), rowH, juce::Justification::centredRight, false);
+
+            for (int s = 0; s < stepsPerBar; ++s) {
+                const int step = firstStep + s;
+                int velocity = 0;
+
+                for (const auto& cell : cells)
+                    if (cell.step == step && drumPreviewRowFor(cell.piece) == row)
+                        velocity = std::max(velocity, cell.velocity);
+
+                const int x = inner.getX() + s * colW + inset;
+                const int w = std::max(cellGap, colW - cellGap);
+                const float yf = static_cast<float>(y + inset);
+                const float wf = static_cast<float>(w);
+                const float hf = static_cast<float>(cellH);
+
+                if (velocity <= 0) {
+                    g.setColour(NormaLookAndFeel::colour(t.line_divider));
+                    g.fillRoundedRectangle(static_cast<float>(x), yf, wf, hf, norma::core::radius::xs * 0.5f);
+                } else {
+                    // A-09: the shade follows the loudest note on the step, so velocity
+                    // reads across the grid without a legend.
+                    const float shade = 0.30f + 0.70f * (static_cast<float>(velocity) / 127.0f);
+                    g.setColour(NormaLookAndFeel::colour(rowColours[static_cast<std::size_t>(row)])
+                                    .withMultipliedAlpha(shade));
+                    g.fillRoundedRectangle(static_cast<float>(x), yf, wf, hf, norma::core::radius::xs * 0.5f);
+                }
             }
         }
 
-        const int rowH = std::max(4, inner.getHeight() / 3);
-        const int colW = std::max(4, inner.getWidth() / 16);
-        for (int s = 0; s < 16; ++s) {
-            const int x = inner.getX() + s * colW + 2;
-            const int w = std::max(4, colW - 4);
-            const std::uint32_t hatCol = hatSteps[static_cast<std::size_t>(s)] ? d.track_midi : t.line_divider;
-            const std::uint32_t snCol = snareSteps[static_cast<std::size_t>(s)] ? d.monitor : t.line_divider;
-            const std::uint32_t kkCol = kickSteps[static_cast<std::size_t>(s)] ? t.accent_fill : t.line_divider;
-            g.setColour(NormaLookAndFeel::colour(hatCol));
-            g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(inner.getY() + 2), static_cast<float>(w), static_cast<float>(rowH - 4), 2.0f);
-            g.setColour(NormaLookAndFeel::colour(snCol));
-            g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(inner.getY() + rowH + 2), static_cast<float>(w), static_cast<float>(rowH - 4), 2.0f);
-            g.setColour(NormaLookAndFeel::colour(kkCol));
-            g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(inner.getY() + rowH * 2 + 2), static_cast<float>(w), static_cast<float>(rowH - 4), 2.0f);
+        if (barCount > 1 && !scrollbar.isEmpty()) {
+            const float trackH = static_cast<float>(scrollbar.getHeight());
+            const float thumbW = std::max(static_cast<float>(px(norma::core::space::s12)),
+                                          static_cast<float>(scrollbar.getWidth())
+                                              / static_cast<float>(barCount));
+            const float travel = static_cast<float>(scrollbar.getWidth()) - thumbW;
+            const float thumbX = static_cast<float>(scrollbar.getX())
+                                 + travel * static_cast<float>(drumPreviewFirstBar)
+                                       / static_cast<float>(std::max(1, barCount - 1));
+
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+            g.fillRoundedRectangle(scrollbar.toFloat(), trackH * 0.5f);
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.fillRoundedRectangle(thumbX, static_cast<float>(scrollbar.getY()), thumbW, trackH,
+                                   trackH * 0.5f);
         }
     } else if (playerType == "keys" && !keysVisualBounds.isEmpty()) {
         paintSunken(keysVisualBounds);

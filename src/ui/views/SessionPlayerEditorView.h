@@ -21,7 +21,7 @@ namespace kantus {
  *     Follow Track selector (all 3 players, any non-self track), New Seed, Convert to MIDI,
  *     and Edit Chords trigger (Bass & Keys).
  *   - Main tab: role-specific tactile studio view sized for 260-340 px bottom dock
- *     without cramped scrolling (Drummer Kit Pads + 16-step groove + Half/1x/Double;
+ *     without cramped scrolling (Drummer Kit Pads + scrollable groove preview + Half/1x/Double;
  *     Bass 4/5-string range + rotary Lock/Melody/Octaves/Phrasing; Keys 2-hand keyboard
  *     range visualizer + Voicing/Voices/Extensions/Strum + chord strip).
  *   - Details tab: full 2-column inspector exposing every recipe parameter cleanly.
@@ -38,6 +38,7 @@ public:
     void resized() override;
     void lookAndFeelChanged() override;
     void mouseDown(const juce::MouseEvent& event) override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
 
     /** Every control shows the recipe's current value. */
     void refreshFromClip();
@@ -130,6 +131,9 @@ private:
                        bool signedVal = false, bool ms = false);
     void syncMainControls(const juce::var& recipe);
     void updateComponentVisibility();
+
+    int drumPreviewBarCount() const;
+    bool scrollDrumPreviewByBar(int deltaBars);
 
     te::MidiClip* resolveClip() const;
 
