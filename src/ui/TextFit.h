@@ -2,6 +2,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "tests/PerfUiSelfTests.h"
+
 namespace kantus::text_fit {
 
 /** The ellipsis Norma uses when text is cut. */
@@ -13,12 +15,20 @@ inline juce::String ellipsis()
 /** Width of text in the given font, in pixels. */
 inline float widthOf(const juce::Font& font, const juce::String& text)
 {
+    auto& counters = perf_ui::textFitCounters();
+    if (counters.enabled)
+        ++counters.widthMeasurements;
+
     return juce::GlyphArrangement::getStringWidth(font, text);
 }
 
 /** Cuts text at the end with an ellipsis so it fits maxWidth. Never squeezes glyphs. */
 inline juce::String endEllipsis(const juce::String& text, const juce::Font& font, float maxWidth)
 {
+    auto& counters = perf_ui::textFitCounters();
+    if (counters.enabled)
+        ++counters.fits;
+
     if (maxWidth <= 0.0f)
         return {};
 
@@ -43,6 +53,10 @@ inline juce::String endEllipsis(const juce::String& text, const juce::Font& font
     "Lead Vocal Take 3" that differ at the end. Never squeezes glyphs. */
 inline juce::String middleEllipsis(const juce::String& text, const juce::Font& font, float maxWidth)
 {
+    auto& counters = perf_ui::textFitCounters();
+    if (counters.enabled)
+        ++counters.fits;
+
     if (maxWidth <= 0.0f)
         return {};
 
