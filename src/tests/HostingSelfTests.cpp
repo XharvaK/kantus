@@ -1327,6 +1327,83 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
           countRackInstances(*track) == 1 && countReturnTracks(edit, pluginId) == 1);
 }
 
+// 2H-C03: a stem of the ducked track keeps its sidechain source alive.
+void testStemExportKeepsSidechain(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
+    auto* keyTrack = projects.addAudioTrack("C03 Key");
+    auto* toneTrack = projects.addAudioTrack("C03 Tone");
+    const auto kickFile = directory.getChildFile("c03-kick.wav");
+    const auto toneFile = directory.getChildFile("c03-tone.wav");
+
+    bool built = keyTrack != nullptr && toneTrack != nullptr
+                 && writeSidechainTestAudio(kickFile, true)
+                 && writeSidechainTestAudio(toneFile, false);
+
+    te::Plugin::Ptr plugin;
+    ChannelDynamicsPlugin* dynamics = nullptr;
+    bool wired = false;
+
+    if (built) {
+        const te::TimeRange clipRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        built = keyTrack->insertWaveClip("C03 Kick", kickFile, te::ClipPosition { clipRange, {} }, false) != nullptr
+                && toneTrack->insertWaveClip("C03 Tone", toneFile, te::ClipPosition { clipRange, {} }, false) != nullptr;
+
+        plugin = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+        dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+        if (dynamics != nullptr) {
+            dynamics->setGateEnabled(false);
+            dynamics->setCompEnabled(true);
+            dynamics->setThresholdDb(-24.0f);
+            dynamics->setRatio(20.0f);
+            dynamics->setAttackMs(5.0f);
+            dynamics->setReleaseMs(120.0f);
+            dynamics->setMakeupDb(0.0f);
+            dynamics->setLimiterEnabled(false);
+            toneTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+            wired = PluginHostManager::setPluginSidechainSource(*edit, *plugin,
+                                                               keyTrack->itemID.toString(), false,
+                                                               nullptr);
+        }
+
+        // The key track is muted so the tone stem holds only the ducked tone.
+        keyTrack->setMute(true);
+    }
+
+    const auto folder = directory.getChildFile("C03_stems");
+    folder.createDirectory();
+
+    ExportController exporter(*edit);
+    ExportSettings settings;
+    settings.range = te::TimeRange(te::TimePosition::fromSeconds(0.0),
+                                   te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+    settings.format = ExportSettings::Format::wav;
+    const auto outcome = exporter.exportStems(folder, settings);
+
+    juce::File toneStem;
+
+    for (const auto& file : outcome.files)
+        if (file.getFileNameWithoutExtension().contains("C03 Tone"))
+            toneStem = file;
+
+    juce::AudioBuffer<float> audio;
+    double rate = kSidechainSampleRate;
+    const bool read = outcome.success && toneStem.existsAsFile()
+                      && readSidechainRender(toneStem, audio, rate);
+    const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
+    const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
+    const double duckDb = baselineDb - duckedDb;
+
+    check("C03 a stem of the ducked track alone keeps its sidechain (measured "
+              + juce::String(duckDb, 2) + " dB, files " + juce::String(outcome.files.size())
+              + ", error '" + outcome.error + "')",
+          built && wired && dynamics != nullptr && read && duckDb >= 6.0);
+}
+
 // 2H-C02: sidechain key buses are internal, cycles are rejected and the key follows edits.
 void testSidechainHardening(const CheckFn& check, AudioSession& session, const juce::File& directory)
 {
@@ -1494,6 +1571,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     const auto directory = makeHostingTestDirectory("Hosting");
     testAddInstrumentOutputs(check, directory);
     testSidechainHardening(check, session, directory);
+    testStemExportKeepsSidechain(check, session, directory);
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
