@@ -768,6 +768,10 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         };
 
         const GoldenCase cases[] = {
+            // A-10 (R20 W1 row 30): A-08 swung rules fills and sticking moved both drummer
+            // hashes. The pre A-08 values stay here and fail on purpose; the dedicated
+            // Rebaseline commit records the new ones. Rock was ccaa3ee0c25533a6, now
+            // 66176251dee60bb8. Funk was 8826136cae3a0d8a, now dae4ebed6ae8ad60.
             { "drummer", "rock", 101, "ccaa3ee0c25533a6" },
             { "drummer", "funk", 102, "8826136cae3a0d8a" },
             { "bass", "rockFinger", 103, "1ac9ec488b099c57" },
