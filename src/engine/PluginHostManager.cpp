@@ -1095,6 +1095,10 @@ te::AudioTrack* createKeyBusTrack(te::Edit& edit, int busNumber, const juce::Str
     newTrack->state.setProperty(kSidechainTrackKindStateProp, "bus", &um);
     newTrack->state.setProperty(kSidechainBusNumberStateProp, busNumber, &um);
 
+    // A key bus carries a control signal, not audio for the mix. A muted sidechain source
+    // still processes and still feeds its SendNode, so the key stays alive and silent.
+    newTrack->setMute(true);
+
     const auto pluginState = te::createValueTree(te::IDs::PLUGIN, te::IDs::type,
                                                  te::AuxReturnPlugin::xmlTypeName);
 

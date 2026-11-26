@@ -388,6 +388,114 @@ void testChannelDynamicsSidechainDucking(const CheckFn& check, AudioSession& ses
           read && duckDb >= 6.0);
 }
 
+// G-05: the pre-fader tap takes the key before the source fader, and its key bus stays out
+// of the mix. The source fader is pulled to -60 dB, so a post-fader tap would not duck at all.
+void testPreFaderSidechainTap(const CheckFn& check, AudioSession& session, const juce::File& directory)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
+    auto* keyTrack = projects.addAudioTrack("G05 Pre Key");
+    auto* toneTrack = projects.addAudioTrack("G05 Pre Tone");
+    const auto kickFile = directory.getChildFile("g05-pre-kick.wav");
+    const auto toneFile = directory.getChildFile("g05-pre-tone.wav");
+
+    bool built = keyTrack != nullptr && toneTrack != nullptr
+                 && writeSidechainTestAudio(kickFile, true)
+                 && writeSidechainTestAudio(toneFile, false);
+
+    te::Plugin::Ptr plugin;
+    ChannelDynamicsPlugin* dynamics = nullptr;
+    bool wired = false;
+    juce::String wireError;
+
+    if (built) {
+        const te::TimeRange clipRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        built = keyTrack->insertWaveClip("G05 Pre Kick", kickFile, te::ClipPosition { clipRange, {} }, false) != nullptr
+                && toneTrack->insertWaveClip("G05 Pre Tone", toneFile, te::ClipPosition { clipRange, {} }, false) != nullptr;
+
+        if (auto* volume = keyTrack->getVolumePlugin())
+            volume->setVolumeDb(-60.0f);
+
+        plugin = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+        dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+        if (dynamics != nullptr) {
+            dynamics->setGateEnabled(false);
+            dynamics->setCompEnabled(true);
+            dynamics->setThresholdDb(-24.0f);
+            dynamics->setRatio(20.0f);
+            dynamics->setAttackMs(5.0f);
+            dynamics->setReleaseMs(120.0f);
+            dynamics->setMakeupDb(0.0f);
+            dynamics->setLimiterEnabled(false);
+            toneTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+
+            wired = PluginHostManager::setPluginSidechainSource(*edit, *plugin,
+                                                               keyTrack->itemID.toString(), true,
+                                                               &wireError);
+        }
+    }
+
+    te::AudioTrack* keyBus = nullptr;
+    int auxBusCount = 0;
+
+    for (auto* track : te::getAudioTracks(*edit))
+        if (track != nullptr && ProjectController::isAuxBusTrack(*track)) {
+            keyBus = track;
+            ++auxBusCount;
+        }
+
+    const bool busMuted = keyBus != nullptr && keyBus->isMuted(false);
+
+    bool sendOk = false;
+    int keyBusNumber = -1;
+
+    if (keyBus != nullptr)
+        for (auto* auxReturn : keyBus->pluginList.getPluginsOfType<te::AuxReturnPlugin>())
+            keyBusNumber = auxReturn->busNumber.get();
+
+    if (keyTrack != nullptr && keyBusNumber >= 0)
+        for (auto* send : keyTrack->pluginList.getPluginsOfType<te::AuxSendPlugin>())
+            if (send->getBusNumber() == keyBusNumber && std::abs(send->getGainDb()) < 0.1f)
+                sendOk = true;
+
+    const te::TimeRange renderRange(te::TimePosition::fromSeconds(0.0),
+                                    te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+    const auto renderFile = directory.getChildFile("g05-pre-fader.wav");
+    juce::Array<te::Track*> renderTracks;
+    renderTracks.add(keyTrack);
+    renderTracks.add(toneTrack);
+
+    if (keyBus != nullptr && keyBus != keyTrack && keyBus != toneTrack)
+        renderTracks.add(keyBus);
+
+    const bool rendered = built && wired && dynamics != nullptr
+                          && analysis::renderRangeToWav(*edit, renderTracks, false,
+                                                        renderRange, renderFile);
+
+    juce::AudioBuffer<float> audio;
+    double rate = kSidechainSampleRate;
+    const bool read = rendered && readSidechainRender(renderFile, audio, rate);
+
+    const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
+    const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
+    const double duckDb = baselineDb - duckedDb;
+
+    check("G05 the pre-fader tap ducks by at least 6 dB with the source fader at -60 dB (measured "
+              + juce::String(duckDb, 2) + " dB, baseline " + juce::String(baselineDb, 2)
+              + ", ducked " + juce::String(duckedDb, 2) + ", rendered "
+              + juce::String(rendered ? "yes" : "no") + ", read " + juce::String(read ? "yes" : "no")
+              + ", wire '" + (wired ? juce::String("ok") : wireError) + "')",
+          read && duckDb >= 6.0);
+
+    check("G05 the pre-fader key bus is one muted control bus with a unity send (buses "
+              + juce::String(auxBusCount) + ", muted " + juce::String(busMuted ? "yes" : "no")
+              + ", send " + juce::String(sendOk ? "ok" : "missing") + ")",
+          wired && auxBusCount == 1 && busMuted && sendOk);
+}
+
 // G-05: the key input drives the detector with no graph around the plugin, and the keyed
 // path allocates nothing on the audio thread.
 void testChannelDynamicsKeyInput(const CheckFn& check, AudioSession& session)
@@ -873,6 +981,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
+    testPreFaderSidechainTap(check, session, directory);
     testChannelDynamicsKeyInput(check, session);
     testSidechainCommands(check, session);
     testSidechainStrip(check, session);
