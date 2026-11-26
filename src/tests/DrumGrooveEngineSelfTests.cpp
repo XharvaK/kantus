@@ -1452,6 +1452,8 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
 
         double sum = 0.0;
         int count = 0;
+        int doubled = 0;
+        int swung = 0;
 
         for (const auto& note : notes) {
             if (note.pitch == 4)
@@ -1459,15 +1461,26 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
 
             const double frac = note.startBeats - std::floor (note.startBeats + 1.0e-9);
 
-            if (frac >= 0.45 && frac < 0.72) {
+            // 2H-A04: every off eighth counts. The old [0.45, 0.72) window hid a take that
+            // was swung twice, whose off eighths sat at 0.778 of the beat.
+            if (frac > 0.60 && frac < 0.84) {
                 sum += frac;
                 ++count;
             }
+
+            if (frac > 0.72 && frac < 0.84)
+                ++doubled;
+
+            if (frac > 0.60 && frac < 0.72)
+                ++swung;
         }
 
         const double ratio = count > 0 ? sum / static_cast<double> (count) : 0.5;
-        check ("DrumGroove_SwungTakeKeepsItsSwing (" + juce::String (ratio, 3) + ")",
-               choice.served && count >= 8 && ratio >= 0.55);
+        check ("DrumGroove_SwungTakeKeepsItsSwing (" + juce::String (ratio, 3) + ", "
+                   + juce::String (count) + " off onsets, doubled " + juce::String (doubled)
+                   + ", swung " + juce::String (swung) + ")",
+               choice.served && count >= 8 && ratio >= 0.55 && ratio <= 0.70
+                   && doubled == 0 && swung >= 8);
     }
 }
 
