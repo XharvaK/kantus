@@ -143,6 +143,67 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
                        || text.contains (alias.canonical.replace ("/", "\\")));
         }
     }
+
+    // 6. F-01: every .kpatch names a fetch step or an explicit none marker. A patch whose
+    //    library has neither falls back silently, which is the defect this item closes.
+    {
+        const auto resources = PatchLibrary::resourcesRoot();
+        const auto script = resources.getParentDirectory()
+                                .getChildFile ("scripts")
+                                .getChildFile ("fetch-content.ps1");
+        const auto scriptText = script.loadFileAsString();
+
+        juce::StringArray unmapped;
+        juce::StringArray noneWithoutReason;
+        int sfzCount = 0;
+        int noneCount = 0;
+
+        for (const auto& patch : library.allPatches())
+        {
+            if (patch.preferredKind == "sfz")
+            {
+                ++sfzCount;
+
+                const auto* alias = PatchLibrary::findContentAlias (patch.preferredRelPath);
+                const bool fetched = alias != nullptr && alias->fetched;
+                const bool listed = scriptText.contains (patch.preferredRelPath)
+                                    || scriptText.contains (patch.preferredRelPath.replace ("/", "\\"));
+
+                if (! (fetched && listed))
+                    unmapped.addIfNotAlreadyThere (patch.id + " -> " + patch.preferredRelPath);
+            }
+            else if (patch.preferredKind == "none")
+            {
+                ++noneCount;
+
+                const auto parsed = juce::JSON::parse (patch.sourceFile.loadFileAsString());
+                const auto preferred = parsed.getProperty ("instrument", {})
+                                             .getProperty ("preferred", {});
+
+                if (preferred.getProperty ("reason", {}).toString().trim().isEmpty())
+                    noneWithoutReason.add (patch.id);
+            }
+            else if (patch.preferredKind == "vst3")
+            {
+                // A VST3 item belongs to the Essentials plugin pack, not to the content fetcher.
+            }
+            else if (patch.preferredKind.isNotEmpty())
+            {
+                unmapped.addIfNotAlreadyThere (patch.id + " -> unknown kind " + patch.preferredKind);
+            }
+        }
+
+        check ("F-01 the library references content engines and none markers",
+               sfzCount > 0 && noneCount > 0);
+        check ("F-01 every referenced library has a fetch step or a none marker ("
+                   + juce::String (unmapped.size()) + " unmapped): "
+                   + (unmapped.isEmpty() ? juce::String ("complete") : unmapped.joinIntoString ("; ")),
+               unmapped.isEmpty());
+        check ("F-01 every none marker carries a reason: "
+                   + (noneWithoutReason.isEmpty() ? juce::String ("complete")
+                                                  : noneWithoutReason.joinIntoString ("; ")),
+               noneWithoutReason.isEmpty());
+    }
 }
 
 } // namespace kantus::tests
