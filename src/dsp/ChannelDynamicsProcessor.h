@@ -8,7 +8,13 @@ namespace kantus {
 
 namespace te = tracktion;
 
-/** Built-in Channel Dynamics Tracktion Engine plugin: Noise Gate + Soft-Knee Compressor + Brickwall Safety Limiter. */
+/** Built-in Channel Dynamics Tracktion Engine plugin: Noise Gate + Soft-Knee Compressor + Brickwall Safety Limiter.
+
+    The plugin has a stereo key input (input channels 2 and 3) when another track or aux is wired
+    to it as a sidechain source. The key drives the gate and compressor detectors; the limiter
+    always protects the program output. With no key input the plugin runs exactly the original
+    two-channel path, so the D-05 render-hash goldens stay bit-identical.
+*/
 class ChannelDynamicsPlugin final : public te::Plugin {
 public:
     struct Params {
@@ -43,6 +49,11 @@ public:
     {
         return juce::jlimit(1, 2, numInputChannels);
     }
+
+    /** One stereo input bus plus the two key channels a sidechain source feeds. The key is
+        declared here (as the engine's own Compressor does) so the graph builder routes the
+        source track into channels 2 and 3. */
+    void getChannelNames(juce::StringArray* ins, juce::StringArray* outs) override;
 
     BusLayout getBusses() const override { return BusLayout::singleStereoInOut(); }
 

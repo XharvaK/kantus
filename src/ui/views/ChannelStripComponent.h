@@ -124,7 +124,13 @@ public:
     int getSuppressedSearchFxCountForTest() const noexcept { return suppressedSearchFxCount; }
     /** Test hook: hides the meter children, so paint() draws the wells as it did before. */
     void setMeterChildrenVisibleForTest(bool visible);
-
+    /** Test hooks for the sidechain key row (plan 22 G-05, G-06). */
+    bool hasSidechainRowForTest() const { return hasSidechainTarget(); }
+    juce::Rectangle<int> getSidechainBoundsForTest() const noexcept { return layout.keyRect; }
+    juce::String getSidechainLabelForTest() const { return getSidechainLabel(); }
+    juce::PopupMenu buildSidechainMenuForTests();
+    void selectSidechainSourceForTest(const juce::String& idOrName, bool preFader);
+    void clearSidechainSourceForTest();
     // Callbacks wired by Inspector / MixerViewComponent
     std::function<void(te::AudioTrack*)> onSelectTrack;
     std::function<void(te::Plugin&)> onOpenPluginEditor;
@@ -166,7 +172,8 @@ private:
         sendRing,
         sendPrePost,
         outputSlot,
-        meterWell
+        meterWell,
+        sidechainSlot
     };
 
     enum class FxSubZone {
@@ -191,6 +198,7 @@ private:
         juce::Rectangle<int> sendRingRect;
         juce::Rectangle<int> sendRingHitRect;
         juce::Rectangle<int> sendPrePostRect;
+        juce::Rectangle<int> keyRect;
         juce::Rectangle<int> outputRect;
         juce::Rectangle<int> rimsRect;
         juce::Rectangle<int> panRowRect;
@@ -262,6 +270,15 @@ private:
     void showAuxSendMenu();
     void toggleAuxSendPrePost();
     void showOutputRoutingMenu();
+
+    /** The plugin on this strip whose key input the sidechain row feeds. */
+    te::Plugin* findSidechainTarget() const;
+    bool hasSidechainTarget() const;
+    juce::String getSidechainLabel() const;
+    juce::PopupMenu buildSidechainMenu() const;
+    void showSidechainMenu();
+    void applySidechainSource(const juce::String& idOrName, bool preFader);
+    void clearSidechainSource();
 
     void toggleRecordArm();
     void toggleInputMonitor();

@@ -131,6 +131,46 @@ public:
                               const juce::String& transactionName,
                               int insertIndex = -1);
 
+    //==============================================================================
+    // Sidechain input routing (plan 22 Stream G)
+
+    /** One selectable sidechain source: any audio track, including an aux bus return. */
+    struct SidechainSource {
+        juce::String trackId;   /**< Track itemID as text, for commands and tests. */
+        juce::String name;      /**< Display name. */
+        bool isAuxBus = false;  /**< True for an aux bus return track. */
+    };
+
+    /** True when this plugin reports a key input this build can feed.
+        G-05 feeds Channel Dynamics; the hosted VST3 second input bus lands in G-06. */
+    static bool canPluginUseSidechain(te::Plugin& plugin);
+
+    /** Every track and aux bus that can feed this plugin's key, in mixer order, excluding
+        the plugin's own track. */
+    static std::vector<SidechainSource> getSidechainSources(te::Edit& edit, const te::Plugin& plugin);
+
+    /** Finds a source track by itemID text or exact name. */
+    static te::AudioTrack* findSidechainSourceTrack(te::Edit& edit, const juce::String& idOrName);
+
+    /** Wires a key source as one undo step. A pre-fader source is fed through a dedicated
+        aux bus with a pre-fader send, because Tracktion's own sidechain tap is post-fader.
+        Returns false with a reason in error. */
+    static bool setPluginSidechainSource(te::Edit& edit, te::Plugin& plugin,
+                                         const juce::String& sourceIdOrName, bool preFader,
+                                         juce::String* error);
+
+    /** Removes the key source and a pre-fader key bus it created, as one undo step. */
+    static void clearPluginSidechainSource(te::Edit& edit, te::Plugin& plugin);
+
+    /** The logical source track's name, empty when no key is set. */
+    static juce::String getPluginSidechainSourceName(const te::Plugin& plugin);
+
+    /** The logical source track itemID as text, empty when no key is set. */
+    static juce::String getPluginSidechainSourceId(const te::Plugin& plugin);
+
+    /** True when the current source is tapped pre-fader through the key bus. */
+    static bool isPluginSidechainPreFader(const te::Plugin& plugin);
+
     /** Inserts a registered built-in plugin on the master bus. insertIndex < 0 inserts before the master safety limiter. */
     te::Plugin::Ptr insertBuiltInOnMaster(te::Edit& edit,
                                           const juce::String& xmlTypeName,

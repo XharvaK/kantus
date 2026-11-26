@@ -1,4 +1,4 @@
-#include "engine/PluginHostManager.h"
+﻿#include "engine/PluginHostManager.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
@@ -19,10 +19,12 @@
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/CapabilityExporter.h"
 #include "engine/PluginScanWorker.h"
+#include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 // The engine umbrella header only forward-declares this type; the synchronous parameter refresh
@@ -956,6 +958,347 @@ void PluginHostManager::setPluginEnabledWithoutUndo(te::Plugin& plugin, bool ena
     // property directly keeps it out of the edit UndoManager and out of the
     // dirty signature. Saves always suspend the bypass first.
     plugin.state.setProperty(te::IDs::enabled, enabled || !plugin.canBeDisabled(), nullptr);
+}
+
+//==============================================================================
+// Sidechain input routing (plan 22 Stream G)
+
+namespace {
+
+constexpr int kSidechainMaxAuxBusCount = 32;
+
+// Matches ProjectController's private bus number and track kind identifiers. The strip uses
+// the same document property names for the aux menus.
+const juce::Identifier kSidechainBusNumberStateProp { "kantusBusNumber" };
+const juce::Identifier kSidechainTrackKindStateProp { "kantusTrackKind" };
+
+const juce::Identifier& sidechainSourceIdProperty()
+{
+    static const juce::Identifier property("kantusSidechainSourceId");
+    return property;
+}
+
+const juce::Identifier& sidechainFaderProperty()
+{
+    static const juce::Identifier property("kantusSidechainFader");
+    return property;
+}
+
+const juce::Identifier& sidechainKeyBusProperty()
+{
+    static const juce::Identifier property("kantusSidechainKeyBus");
+    return property;
+}
+
+/** The lowest aux bus number no aux return and no bus track claims, or -1. */
+int allocateKeyBusNumber(te::Edit& edit)
+{
+    std::array<bool, kSidechainMaxAuxBusCount> used {};
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr)
+            continue;
+
+        for (auto* auxReturn : track->pluginList.getPluginsOfType<te::AuxReturnPlugin>()) {
+            const int bus = auxReturn->busNumber.get();
+
+            if (bus >= 0 && bus < kSidechainMaxAuxBusCount)
+                used[static_cast<std::size_t>(bus)] = true;
+        }
+
+        if (track->state.hasProperty(kSidechainBusNumberStateProp)) {
+            const int bus = static_cast<int>(track->state.getProperty(kSidechainBusNumberStateProp, -1));
+
+            if (bus >= 0 && bus < kSidechainMaxAuxBusCount)
+                used[static_cast<std::size_t>(bus)] = true;
+        }
+    }
+
+    for (int i = 0; i < kSidechainMaxAuxBusCount; ++i)
+        if (! used[static_cast<std::size_t>(i)])
+            return i;
+
+    return -1;
+}
+
+te::AudioTrack* findKeyBusTrack(te::Edit& edit, int busNumber)
+{
+    if (busNumber < 0)
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        for (auto* auxReturn : track->pluginList.getPluginsOfType<te::AuxReturnPlugin>())
+            if (auxReturn->busNumber.get() == busNumber)
+                return track;
+
+    return nullptr;
+}
+
+/** True when another plugin still uses this track as its key source. */
+bool anotherPluginUsesKeySource(const te::Plugin& plugin, te::EditItemID sourceId)
+{
+    if (sourceId.isInvalid())
+        return false;
+
+    for (auto* other : plugin.edit.getPluginCache().getPlugins())
+        if (other != nullptr && other != &plugin && other->getSidechainSourceID() == sourceId)
+            return true;
+
+    return false;
+}
+
+void removeKeySends(te::AudioTrack& source, int busNumber)
+{
+    const auto sends = source.pluginList.getPluginsOfType<te::AuxSendPlugin>();
+
+    for (auto* send : sends) {
+        if (send == nullptr || send->getBusNumber() != busNumber)
+            continue;
+
+        te::Plugin::Ptr ref(send);
+        ref->removeFromParent();
+    }
+}
+
+/** Removes the pre-fader send and key bus this plugin's assignment created. */
+void releaseKeyAssignment(te::Edit& edit, te::Plugin& plugin)
+{
+    const int bus = static_cast<int>(plugin.state.getProperty(sidechainKeyBusProperty(), -1));
+
+    if (bus < 0)
+        return;
+
+    const auto sourceId = te::EditItemID::fromString(plugin.state.getProperty(sidechainSourceIdProperty()).toString());
+
+    if (auto* source = findTrackForID(edit, sourceId))
+        if (auto* sourceTrack = dynamic_cast<te::AudioTrack*>(source))
+            removeKeySends(*sourceTrack, bus);
+
+    if (auto* keyBus = findKeyBusTrack(edit, bus))
+        if (! anotherPluginUsesKeySource(plugin, keyBus->itemID))
+            edit.deleteTrack(keyBus);
+
+    plugin.state.removeProperty(sidechainKeyBusProperty(), &edit.getUndoManager());
+}
+
+/** Creates the aux bus return track a pre-fader key is fed into. */
+te::AudioTrack* createKeyBusTrack(te::Edit& edit, int busNumber, const juce::String& sourceName)
+{
+    auto newTrack = edit.insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
+
+    if (newTrack == nullptr)
+        return nullptr;
+
+    auto& um = edit.getUndoManager();
+    const juce::String name = "Key " + sourceName.trim();
+    newTrack->setName(name);
+    newTrack->state.setProperty(kSidechainTrackKindStateProp, "bus", &um);
+    newTrack->state.setProperty(kSidechainBusNumberStateProp, busNumber, &um);
+
+    const auto pluginState = te::createValueTree(te::IDs::PLUGIN, te::IDs::type,
+                                                 te::AuxReturnPlugin::xmlTypeName);
+
+    if (auto plugin = newTrack->pluginList.insertPlugin(pluginState, 0)) {
+        plugin->initialiseFully();
+
+        if (auto* auxReturn = dynamic_cast<te::AuxReturnPlugin*>(plugin.get()))
+            auxReturn->busNumber = busNumber;
+    }
+
+    edit.setAuxBusName(busNumber, name);
+    return newTrack.get();
+}
+
+/** Inserts a unity pre-fader send to the key bus, before the source track's fader. */
+bool insertPreFaderSend(te::AudioTrack& source, int busNumber)
+{
+    auto sendPtr = source.edit.getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {});
+    auto* send = dynamic_cast<te::AuxSendPlugin*>(sendPtr.get());
+
+    if (send == nullptr)
+        return false;
+
+    int insertIndex = source.pluginList.size();
+
+    if (auto* volume = source.getVolumePlugin()) {
+        const int volumeIndex = source.pluginList.indexOf(volume);
+
+        if (volumeIndex >= 0)
+            insertIndex = volumeIndex;
+    }
+
+    source.pluginList.insertPlugin(sendPtr, insertIndex, nullptr);
+    send->busNumber = busNumber;
+
+    if (send->gain != nullptr)
+        send->setGainDb(0.0f);
+
+    return true;
+}
+
+} // namespace
+
+bool PluginHostManager::canPluginUseSidechain(te::Plugin& plugin)
+{
+    // G-05 feeds Channel Dynamics. Hosted VST3 second input buses are G-06.
+    return dynamic_cast<ChannelDynamicsPlugin*>(&plugin) != nullptr && plugin.canSidechain();
+}
+
+std::vector<PluginHostManager::SidechainSource> PluginHostManager::getSidechainSources(te::Edit& edit,
+                                                                                       const te::Plugin& plugin)
+{
+    std::vector<SidechainSource> sources;
+    auto* owner = plugin.getOwnerTrack();
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr || track == owner)
+            continue;
+
+        SidechainSource entry;
+        entry.trackId = track->itemID.toString();
+        entry.name = track->getName();
+        entry.isAuxBus = ProjectController::isAuxBusTrack(*track);
+
+        if (entry.isAuxBus) {
+            const int bus = static_cast<int>(track->state.getProperty(kSidechainBusNumberStateProp, -1));
+
+            if (bus >= 0)
+                entry.name = "Bus " + juce::String(bus + 1) + ": " + entry.name;
+        }
+
+        sources.push_back(std::move(entry));
+    }
+
+    return sources;
+}
+
+te::AudioTrack* PluginHostManager::findSidechainSourceTrack(te::Edit& edit, const juce::String& idOrName)
+{
+    const auto wantedId = te::EditItemID::fromString(idOrName);
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr)
+            continue;
+
+        if (wantedId.isValid() && track->itemID == wantedId)
+            return track;
+
+        if (track->getName() == idOrName)
+            return track;
+    }
+
+    return nullptr;
+}
+
+bool PluginHostManager::setPluginSidechainSource(te::Edit& edit, te::Plugin& plugin,
+                                                 const juce::String& sourceIdOrName, bool preFader,
+                                                 juce::String* error)
+{
+    if (! canPluginUseSidechain(plugin)) {
+        if (error != nullptr)
+            *error = "That plugin has no sidechain input this build can feed.";
+        return false;
+    }
+
+    auto* source = findSidechainSourceTrack(edit, sourceIdOrName);
+
+    if (source == nullptr) {
+        if (error != nullptr)
+            *error = "No track or aux bus matches that key source.";
+        return false;
+    }
+
+    if (source == plugin.getOwnerTrack()) {
+        if (error != nullptr)
+            *error = "A plugin cannot use its own track as its key.";
+        return false;
+    }
+
+    undo::beginTransaction(edit, "Set Sidechain Source");
+    undo::BatchScope batch;
+
+    releaseKeyAssignment(edit, plugin);
+
+    te::AudioTrack* engineSource = source;
+    int keyBus = -1;
+
+    if (preFader) {
+        keyBus = allocateKeyBusNumber(edit);
+
+        if (keyBus < 0) {
+            if (error != nullptr)
+                *error = "All 32 aux buses are in use, so a pre-fader key bus cannot be added.";
+            return false;
+        }
+
+        auto* busTrack = createKeyBusTrack(edit, keyBus, source->getName());
+
+        if (busTrack == nullptr || ! insertPreFaderSend(*source, keyBus)) {
+            if (error != nullptr)
+                *error = "The pre-fader key bus could not be created.";
+            return false;
+        }
+
+        engineSource = busTrack;
+    }
+
+    plugin.setSidechainSourceID(engineSource->itemID);
+
+    if (plugin.getNumWires() == 0)
+        plugin.guessSidechainRouting();
+
+    auto& um = edit.getUndoManager();
+    plugin.state.setProperty(sidechainSourceIdProperty(), source->itemID.toString(), &um);
+    plugin.state.setProperty(sidechainFaderProperty(), preFader ? "pre" : "post", &um);
+
+    if (keyBus >= 0)
+        plugin.state.setProperty(sidechainKeyBusProperty(), keyBus, &um);
+    else
+        plugin.state.removeProperty(sidechainKeyBusProperty(), &um);
+
+    return true;
+}
+
+void PluginHostManager::clearPluginSidechainSource(te::Edit& edit, te::Plugin& plugin)
+{
+    undo::beginTransaction(edit, "Clear Sidechain Source");
+    undo::BatchScope batch;
+
+    releaseKeyAssignment(edit, plugin);
+    plugin.setSidechainSourceID(te::EditItemID());
+
+    auto& um = edit.getUndoManager();
+    plugin.state.removeProperty(sidechainSourceIdProperty(), &um);
+    plugin.state.removeProperty(sidechainFaderProperty(), &um);
+}
+
+juce::String PluginHostManager::getPluginSidechainSourceId(const te::Plugin& plugin)
+{
+    const auto stored = plugin.state.getProperty(sidechainSourceIdProperty()).toString();
+
+    if (stored.isNotEmpty())
+        return stored;
+
+    return plugin.getSidechainSourceID().isValid() ? plugin.getSidechainSourceID().toString()
+                                                   : juce::String();
+}
+
+juce::String PluginHostManager::getPluginSidechainSourceName(const te::Plugin& plugin)
+{
+    const auto id = getPluginSidechainSourceId(plugin);
+
+    if (id.isEmpty())
+        return {};
+
+    if (auto* track = findTrackForID(plugin.edit, te::EditItemID::fromString(id)))
+        return track->getName();
+
+    return {};
+}
+
+bool PluginHostManager::isPluginSidechainPreFader(const te::Plugin& plugin)
+{
+    return plugin.state.getProperty(sidechainFaderProperty()).toString() == "pre";
 }
 
 void PluginHostManager::setLowLatencyMode(te::Edit& edit, bool enabled, double maxLatencySeconds)

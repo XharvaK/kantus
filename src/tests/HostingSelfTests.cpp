@@ -7,16 +7,29 @@
 #include "engine/ProjectController.h"
 #include "tests/RtAllocationProbe.h"
 #include "ui/PluginManagerWindow.h"
+#include "ui/views/ChannelStripComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
 
 #include <cmath>
+#include <iostream>
 #include <vector>
 
 namespace kantus::tests {
 
 namespace {
+
+juce::var makePluginObject()
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+void setProp(juce::var& target, const char* name, const juce::var& value)
+{
+    if (auto* object = target.getDynamicObject())
+        object->setProperty(name, value);
+}
 
 juce::File makeHostingTestDirectory(const juce::String& label)
 {
@@ -327,8 +340,14 @@ void testChannelDynamicsSidechainDucking(const CheckFn& check, AudioSession& ses
             // The key input only exists when the plugin declares it.
             reportsKey = plugin->getInputChannelNames().size() >= 4;
 
-            plugin->setSidechainSourceID(keyTrack->itemID);
-            plugin->guessSidechainRouting();
+            juce::String keyError;
+
+            if (! PluginHostManager::setPluginSidechainSource(*edit, *plugin,
+                                                             keyTrack->itemID.toString(), false,
+                                                             &keyError)) {
+                clipsOk = false;
+                check("G05 Channel Dynamics key wiring failed: " + keyError, false);
+            }
         }
 
         // The key track is muted so the render holds only the ducked tone; a sidechain
@@ -363,6 +382,278 @@ void testChannelDynamicsSidechainDucking(const CheckFn& check, AudioSession& ses
           read && duckDb >= 6.0);
 }
 
+// G-05: the key input drives the detector with no graph around the plugin, and the keyed
+// path allocates nothing on the audio thread.
+void testChannelDynamicsKeyInput(const CheckFn& check, AudioSession& session)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    auto plugin = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+    auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+    bool ok = dynamics != nullptr;
+
+    if (ok) {
+        dynamics->setGateEnabled(false);
+        dynamics->setCompEnabled(true);
+        dynamics->setThresholdDb(-24.0f);
+        dynamics->setRatio(20.0f);
+        dynamics->setAttackMs(5.0f);
+        dynamics->setReleaseMs(120.0f);
+        dynamics->setMakeupDb(0.0f);
+        dynamics->setLimiterEnabled(false);
+
+        constexpr double sampleRate = 48000.0;
+        constexpr int blockSize = 512;
+        plugin->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), sampleRate, blockSize });
+
+        juce::AudioBuffer<float> audio(4, blockSize);
+        te::MidiMessageArray midi;
+        const te::TimeRange blockRange(te::TimePosition::fromSeconds(0.0),
+                                       te::TimePosition::fromSeconds(static_cast<double>(blockSize) / sampleRate));
+        te::PluginRenderContext context(&audio, 0, blockSize, &midi, 0.0, blockRange, true, false, false, false);
+
+        std::int64_t absoluteSample = 0;
+
+        auto renderBlock = [&](float keyPeak) {
+            for (int i = 0; i < blockSize; ++i) {
+                const double t = static_cast<double>(absoluteSample + i) / sampleRate;
+                const auto tone = static_cast<float>(0.2 * std::sin(juce::MathConstants<double>::twoPi * 1000.0 * t));
+                audio.setSample(0, i, tone);
+                audio.setSample(1, i, tone);
+                audio.setSample(2, i, keyPeak);
+                audio.setSample(3, i, -keyPeak);
+            }
+
+            plugin->applyToBuffer(context);
+            absoluteSample += blockSize;
+
+            double sum = 0.0;
+
+            for (int channel = 0; channel < 2; ++channel)
+                for (int i = 0; i < blockSize; ++i) {
+                    const double sample = static_cast<double>(audio.getSample(channel, i));
+                    sum += sample * sample;
+                }
+
+            return sum > 0.0 ? 10.0 * std::log10(sum / (2.0 * blockSize)) : -200.0;
+        };
+
+        double quietDb = -200.0;
+        double keyedDb = -200.0;
+
+        for (int block = 0; block < 6; ++block)
+            quietDb = renderBlock(0.0f);
+
+        for (int block = 0; block < 6; ++block)
+            keyedDb = renderBlock(0.9f);
+
+        const double duckDb = quietDb - keyedDb;
+
+        std::uint64_t allocations = 0;
+        {
+            ScopedAllocationCounter counter;
+            renderBlock(0.9f);
+            allocations = counter.getCount();
+        }
+
+        std::cout << "G05 key input: quiet " << quietDb << " dBFS, keyed " << keyedDb
+                  << " dBFS, ducking " << duckDb << " dB, allocations " << allocations << "\n";
+        std::cout.flush();
+
+        check("G05 the key input ducks the detector by at least 6 dB with no graph (measured "
+                  + juce::String(duckDb, 2) + " dB)",
+              duckDb >= 6.0);
+        check("G05 the keyed render block allocates nothing on the audio thread (measured "
+                  + juce::String(static_cast<int>(allocations)) + " allocations)",
+              allocations == 0);
+
+        plugin->baseClassDeinitialise();
+    } else {
+        check("G05 the key input ducks the detector by at least 6 dB with no graph (no plugin)", false);
+        check("G05 the keyed render block allocates nothing on the audio thread (no plugin)", false);
+    }
+}
+
+// G-05: the commands wire and clear the key with one readable undo label each.
+void testSidechainCommands(const CheckFn& check, AudioSession& session)
+{
+    auto& edit = session.getEdit();
+    ChannelDynamicsPlugin* dynamics = nullptr;
+    te::AudioTrack* owner = nullptr;
+
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (track == nullptr || owner != nullptr)
+            continue;
+
+        if (auto* candidate = track->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>()) {
+            dynamics = candidate;
+            owner = track;
+        }
+    }
+
+    te::AudioTrack* source = nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && track != owner) {
+            source = track;
+            break;
+        }
+
+    bool hasSet = false;
+    bool hasClear = false;
+
+    for (const auto& spec : CommandService::specs()) {
+        hasSet = hasSet || spec.id == "plugin.sidechain.set";
+        hasClear = hasClear || spec.id == "plugin.sidechain.clear";
+    }
+
+    check("G05 plugin.sidechain.set and plugin.sidechain.clear are registered", hasSet && hasClear);
+
+    if (dynamics == nullptr || source == nullptr) {
+        check("G05 plugin.sidechain.set wires the key as one undo step (no starter Channel Dynamics)", false);
+        check("G05 plugin.sidechain.clear removes the key as one undo step (no starter Channel Dynamics)", false);
+        return;
+    }
+
+    CommandService service(session);
+    auto& undoManager = edit.getUndoManager();
+    const int undoBefore = undoManager.getUndoDescriptions().size();
+
+    auto setArgs = makePluginObject();
+    setProp(setArgs, "pluginId", dynamics->itemID.toString());
+    setProp(setArgs, "source", source->itemID.toString());
+    const auto setResult = service.execute("plugin.sidechain.set", setArgs);
+
+    const bool setApplied = setResult.status.startsWith("applied");
+    const bool setWired = PluginHostManager::getPluginSidechainSourceName(*dynamics) == source->getName()
+                          && dynamics->getSidechainSourceID() == source->itemID
+                          && dynamics->getNumWires() > 0;
+    const bool setOneStep = undoManager.getUndoDescriptions().size() == undoBefore + 1
+                            && undoManager.getUndoDescription() == "Set Sidechain Source";
+
+    check("G05 plugin.sidechain.set wires the key as one undo step (status '"
+              + setResult.status + "', label '" + undoManager.getUndoDescription()
+              + "', steps " + juce::String(undoManager.getUndoDescriptions().size() - undoBefore) + ")",
+          setApplied && setWired && setOneStep);
+
+    undoManager.undo();
+    const bool undone = PluginHostManager::getPluginSidechainSourceName(*dynamics).isEmpty();
+    undoManager.redo();
+    const bool redone = PluginHostManager::getPluginSidechainSourceName(*dynamics) == source->getName();
+    check("G05 undo and redo move the key with the one labelled step", undone && redone);
+
+    const int undoBeforeClear = undoManager.getUndoDescriptions().size();
+    auto clearArgs = makePluginObject();
+    setProp(clearArgs, "pluginId", dynamics->itemID.toString());
+    const auto clearResult = service.execute("plugin.sidechain.clear", clearArgs);
+
+    const bool clearApplied = clearResult.status.startsWith("applied");
+    const bool cleared = PluginHostManager::getPluginSidechainSourceName(*dynamics).isEmpty()
+                         && ! dynamics->getSidechainSourceID().isValid();
+    const bool clearOneStep = undoManager.getUndoDescriptions().size() == undoBeforeClear + 1
+                              && undoManager.getUndoDescription() == "Clear Sidechain Source";
+
+    check("G05 plugin.sidechain.clear removes the key as one undo step (status '"
+              + clearResult.status + "', label '" + undoManager.getUndoDescription()
+              + "', steps " + juce::String(undoManager.getUndoDescriptions().size() - undoBeforeClear) + ")",
+          clearApplied && cleared && clearOneStep);
+}
+
+// G-05: the strip shows a Norma key row only for a Channel Dynamics strip, and the row, the
+// source label and the pre-fader tap follow the model.
+void testSidechainStrip(const CheckFn& check, AudioSession& session)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    ProjectController controller(session.getEngine(), *edit);
+    const auto temp = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusSidechainStrip_"
+                                        + juce::String(juce::Time::currentTimeMillis()));
+    temp.createDirectory();
+    PluginHostManager host(session.getEngine(),
+                           temp.getChildFile("strip-cache.xml"),
+                           temp.getChildFile("strip-settings.xml"));
+    NormaLookAndFeel laf;
+
+    auto* toneTrack = controller.addAudioTrack("G05 Strip Tone");
+    auto* keyTrack = controller.addAudioTrack("G05 Strip Key");
+    auto* plainTrack = controller.addAudioTrack("G05 Strip Plain");
+    bool ok = toneTrack != nullptr && keyTrack != nullptr && plainTrack != nullptr
+              && host.insertBuiltInOnTrack(*toneTrack, ChannelDynamicsPlugin::xmlTypeName) != nullptr;
+    auto* plugin = ok ? toneTrack->pluginList.findFirstPluginOfType<ChannelDynamicsPlugin>() : nullptr;
+    ok = ok && plugin != nullptr;
+
+    if (! ok) {
+        check("G05 the strip draws a key row for Channel Dynamics (setup failed)", false);
+        return;
+    }
+
+    ChannelStripComponent strip(*edit, host, controller, laf, false);
+    strip.setTrack(toneTrack);
+    strip.setBounds(0, 0, 180, 780);
+    strip.resized();
+
+    const auto rowBounds = strip.getSidechainBoundsForTest();
+    const bool rowShown = strip.hasSidechainRowForTest() && !rowBounds.isEmpty();
+    const bool noneLabel = strip.getSidechainLabelForTest() == "Key: None";
+
+    check("G05 the strip draws a key row for Channel Dynamics (row "
+              + rowBounds.toString() + ", label '" + strip.getSidechainLabelForTest() + "')",
+          rowShown && noneLabel);
+
+    ChannelStripComponent plain(*edit, host, controller, laf, false);
+    plain.setTrack(plainTrack);
+    plain.setBounds(0, 0, 180, 780);
+    plain.resized();
+    check("G05 a strip without a key input keeps the row hidden",
+          ! plain.hasSidechainRowForTest() && plain.getSidechainBoundsForTest().isEmpty());
+
+    const auto sources = PluginHostManager::getSidechainSources(*edit, *plugin);
+
+    bool listsKey = false;
+
+    for (const auto& entry : sources)
+        listsKey = listsKey || entry.name == "G05 Strip Key";
+
+    check("G05 the key source list holds every other track", listsKey && sources.size() >= 2);
+
+    strip.selectSidechainSourceForTest(keyTrack->itemID.toString(), false);
+    const bool postLabel = strip.getSidechainLabelForTest() == "Key: G05 Strip Key";
+    const bool postWired = PluginHostManager::getPluginSidechainSourceName(*plugin) == "G05 Strip Key";
+    check("G05 picking a source updates the strip label and the engine source",
+          postLabel && postWired);
+
+    strip.selectSidechainSourceForTest(keyTrack->itemID.toString(), true);
+    int auxBusCount = 0;
+
+    for (auto* track : te::getAudioTracks(*edit))
+        if (track != nullptr && ProjectController::isAuxBusTrack(*track))
+            ++auxBusCount;
+
+    const bool preLabel = strip.getSidechainLabelForTest() == "Key: G05 Strip Key (pre)";
+    const bool preWired = PluginHostManager::isPluginSidechainPreFader(*plugin);
+    check("G05 the pre-fader tap adds a key bus and shows (pre) (buses " + juce::String(auxBusCount) + ")",
+          preLabel && preWired && auxBusCount == 1);
+
+    const auto image = strip.createComponentSnapshot(strip.getLocalBounds(), false, 1.0f);
+    writeSnapshotIfRequested(image, "-sidechain");
+    check("G05 the key row paints", image.isValid() && image.getWidth() == 180
+                                        && image.getHeight() == 780);
+
+    strip.clearSidechainSourceForTest();
+    int busesAfterClear = 0;
+
+    for (auto* track : te::getAudioTracks(*edit))
+        if (track != nullptr && ProjectController::isAuxBusTrack(*track))
+            ++busesAfterClear;
+
+    check("G05 clearing the key removes the label and the pre-fader bus",
+          strip.getSidechainLabelForTest() == "Key: None"
+              && PluginHostManager::getPluginSidechainSourceName(*plugin).isEmpty()
+              && busesAfterClear == 0);
+
+    temp.deleteRecursively();
+}
+
 // G-04: built-in plugin types are registered once per engine.
 void testBuiltInRegistrationCount(const CheckFn& check, AudioSession& session)
 {
@@ -383,6 +674,9 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
     testChannelDynamicsSidechainDucking(check, session, directory);
+    testChannelDynamicsKeyInput(check, session);
+    testSidechainCommands(check, session);
+    testSidechainStrip(check, session);
     testBuiltInRegistrationCount(check, session);
     directory.deleteRecursively();
 }

@@ -80,6 +80,18 @@ ChannelDynamicsPlugin::~ChannelDynamicsPlugin()
     notifyListenersOfDeletion();
 }
 
+void ChannelDynamicsPlugin::getChannelNames(juce::StringArray* ins, juce::StringArray* outs)
+{
+    te::Plugin::getChannelNames(ins, outs);
+
+    // Channels 2 and 3 are the stereo key from the sidechain source. The engine fills them
+    // when a sidechain source is wired; with no source the plugin is fed two channels only.
+    if (ins != nullptr) {
+        ins->add("Key Left");
+        ins->add("Key Right");
+    }
+}
+
 void ChannelDynamicsPlugin::initialise(const te::PluginInitialisationInfo& info)
 {
     audioSampleRate = (std::isfinite(info.sampleRate) && info.sampleRate >= 8000.0) ? info.sampleRate : 48000.0;
@@ -147,6 +159,11 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     float* ch0 = buffer.getWritePointer(0, startSample);
     float* ch1 = numChannels > 1 ? buffer.getWritePointer(1, startSample) : nullptr;
 
+    // A sidechain source adds a stereo key in channels 2 and 3. With no source the buffer is
+    // two channels wide and every detector below keeps its original program-signal path.
+    const float* key0 = buffer.getNumChannels() >= 4 ? buffer.getReadPointer(2, startSample) : nullptr;
+    const float* key1 = buffer.getNumChannels() >= 4 ? buffer.getReadPointer(3, startSample) : nullptr;
+
     float blockMaxGrDb = 0.0f;
 
     for (int i = 0; i < numSamples; ++i) {
@@ -155,7 +172,16 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
 
         // 1. Noise Gate (hysteresis + hold + smooth attack/release)
         if (gateOn) {
-            const float peakIn = ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1)) : std::abs(s0);
+            const float keyPeak = key0 != nullptr
+                                      ? std::max(std::isfinite(key0[i]) ? std::abs(key0[i]) : 0.0f,
+                                                 (key1 != nullptr && std::isfinite(key1[i]))
+                                                     ? std::abs(key1[i])
+                                                     : 0.0f)
+                                      : 0.0f;
+            const float peakIn = key0 != nullptr
+                                     ? keyPeak
+                                     : (ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1))
+                                                       : std::abs(s0));
 
             // P08: compare the linear peak against the precomputed linear
             // thresholds instead of taking a log10 for every sample. The legacy
@@ -208,7 +234,16 @@ void ChannelDynamicsPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         // 2. Soft-Knee Stereo-Linked Compressor
         float sampleGrDb = 0.0f;
         if (compOn) {
-            const float compPeak = ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1)) : std::abs(s0);
+            const float keyPeak = key0 != nullptr
+                                      ? std::max(std::isfinite(key0[i]) ? std::abs(key0[i]) : 0.0f,
+                                                 (key1 != nullptr && std::isfinite(key1[i]))
+                                                     ? std::abs(key1[i])
+                                                     : 0.0f)
+                                      : 0.0f;
+            const float compPeak = key0 != nullptr
+                                       ? keyPeak
+                                       : (ch1 != nullptr ? std::max(std::abs(s0), std::abs(s1))
+                                                         : std::abs(s0));
 
             float targetGrDb = 0.0f;
 

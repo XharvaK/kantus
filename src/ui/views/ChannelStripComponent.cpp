@@ -50,6 +50,10 @@ constexpr int kLegacyAuxBusMenuCount = 4;
 constexpr int kAuxBusMenuBaseId = 100;
 constexpr int kStudioAuxBusMenuBaseId = 500;
 constexpr int kNewAuxBusMenuId = 199;
+constexpr int kSidechainNoneMenuId = 700;
+constexpr int kSidechainPostMenuId = 701;
+constexpr int kSidechainPreMenuId = 702;
+constexpr int kSidechainSourceMenuBaseId = 710;
 constexpr int kPeakHoldFrames = 24;
 constexpr float kPeakDecayPerFrame = 0.014f;
 
@@ -926,6 +930,35 @@ ChannelDynamicsPlugin* ChannelStripComponent::findChannelDynamics() const noexce
     return nullptr;
 }
 
+te::Plugin* ChannelStripComponent::findSidechainTarget() const
+{
+    if (masterStrip)
+        return nullptr;
+
+    // G-05 feeds Channel Dynamics. G-06 extends this to hosted plugins with a key input bus.
+    return findChannelDynamics();
+}
+
+bool ChannelStripComponent::hasSidechainTarget() const
+{
+    return findSidechainTarget() != nullptr;
+}
+
+juce::String ChannelStripComponent::getSidechainLabel() const
+{
+    auto* target = findSidechainTarget();
+
+    if (target == nullptr)
+        return {};
+
+    const auto sourceName = PluginHostManager::getPluginSidechainSourceName(*target);
+
+    if (sourceName.isEmpty())
+        return "Key: None";
+
+    return "Key: " + sourceName + (PluginHostManager::isPluginSidechainPreFader(*target) ? " (pre)" : "");
+}
+
 UtilityTunerPlugin* ChannelStripComponent::findUtilityTuner() const noexcept
 {
     if (auto* list = getActivePluginList())
@@ -1200,6 +1233,13 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         }
         b.removeFromTop(gap2);
 
+        // Sidechain key row: only when the strip hosts a plugin with a key input, so a plain
+        // strip keeps exactly its old height budget and pixel layout.
+        if (hasSidechainTarget()) {
+            o.keyRect = b.removeFromTop(ctrlSm);
+            b.removeFromTop(gap2);
+        }
+
         // Output routing slot
         if (outputSlot) {
             o.outputRect = b.removeFromTop(ctrlSm);
@@ -1365,6 +1405,8 @@ ChannelStripComponent::HoverZone ChannelStripComponent::hitTestZone(juce::Point<
         return HoverZone::sendRing;
     if (layout.sendRect.contains(pos))
         return HoverZone::sendSlot;
+    if (!masterStrip && !layout.keyRect.isEmpty() && layout.keyRect.contains(pos))
+        return HoverZone::sidechainSlot;
     if (layout.showOutputSlot && layout.outputRect.contains(pos))
         return HoverZone::outputSlot;
     if (layout.stereoMeterRect.contains(pos))
@@ -1928,6 +1970,30 @@ void ChannelStripComponent::paint(juce::Graphics& g)
         }
     }
 
+    // Sidechain key slot (plan 22 G-05)
+    if (!layout.keyRect.isEmpty()) {
+        const bool keyHovered = (hoverZone == HoverZone::sidechainSlot);
+        const auto keyF = layout.keyRect.toFloat();
+        g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+        g.fillRoundedRectangle(keyF, norma::core::radius::xs);
+        if (keyHovered) {
+            g.setColour(NormaLookAndFeel::colour(t.state_hover));
+            g.fillRoundedRectangle(keyF, norma::core::radius::xs);
+        }
+        g.setColour(NormaLookAndFeel::colour(keyHovered ? t.line_edge : t.line_divider));
+        g.drawRoundedRectangle(keyF.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::xs, norma::core::border::width);
+
+        auto* target = findSidechainTarget();
+        const bool keyed = target != nullptr
+                           && PluginHostManager::getPluginSidechainSourceName(*target).isNotEmpty();
+        g.setColour(NormaLookAndFeel::colour(keyed ? t.text_primary : t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        text_fit::drawSingleLine(g, getSidechainLabel(),
+                                 layout.keyRect.reduced(px(norma::core::space::s4), 0),
+                                 juce::Justification::centred, true);
+    }
+
     // Output routing slot
     if (layout.showOutputSlot) {
         if (masterStrip) {
@@ -2330,6 +2396,11 @@ void ChannelStripComponent::mouseDown(const juce::MouseEvent& event)
 
     if (zone == HoverZone::sendSlot && !masterStrip) {
         showAuxSendMenu();
+        return;
+    }
+
+    if (zone == HoverZone::sidechainSlot && !masterStrip) {
+        showSidechainMenu();
         return;
     }
 
@@ -3847,9 +3918,136 @@ void ChannelStripComponent::toggleAuxSendPrePost()
     notifyListChanged();
 }
 
-void ChannelStripComponent::showOutputRoutingMenu()
+juce::PopupMenu ChannelStripComponent::buildSidechainMenu() const
 {
-    auto* track = audioTrack.get();
+    juce::PopupMenu menu;
+    auto* target = findSidechainTarget();
+
+    if (edit == nullptr || target == nullptr)
+        return menu;
+
+    const auto currentId = PluginHostManager::getPluginSidechainSourceId(*target);
+    const bool pre = PluginHostManager::isPluginSidechainPreFader(*target);
+
+    menu.addSectionHeader("Sidechain Key");
+    menu.addItem(kSidechainNoneMenuId, "None", true, currentId.isEmpty());
+    menu.addSeparator();
+
+    const auto sources = PluginHostManager::getSidechainSources(*edit, *target);
+
+    for (std::size_t i = 0; i < sources.size(); ++i)
+        menu.addItem(kSidechainSourceMenuBaseId + static_cast<int>(i), sources[i].name, true,
+                     sources[i].trackId == currentId);
+
+    if (! currentId.isEmpty()) {
+        menu.addSeparator();
+        menu.addSectionHeader("Key Tap");
+        menu.addItem(kSidechainPostMenuId, "Post-Fader", true, ! pre);
+        menu.addItem(kSidechainPreMenuId, "Pre-Fader", true, pre);
+    }
+
+    return menu;
+}
+
+juce::PopupMenu ChannelStripComponent::buildSidechainMenuForTests()
+{
+    return buildSidechainMenu();
+}
+
+void ChannelStripComponent::showSidechainMenu()
+{
+    auto* target = findSidechainTarget();
+
+    if (edit == nullptr || target == nullptr)
+        return;
+
+    const auto sources = PluginHostManager::getSidechainSources(*edit, *target);
+    juce::Component::SafePointer<ChannelStripComponent> safeThis(this);
+
+    buildSidechainMenu().showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
+                                       [safeThis, sources](int result) {
+                                           if (safeThis == nullptr || result == 0)
+                                               return;
+
+                                           if (result == kSidechainNoneMenuId) {
+                                               safeThis->clearSidechainSource();
+                                               return;
+                                           }
+
+                                           if (result == kSidechainPostMenuId) {
+                                               safeThis->applySidechainSource(juce::String(), false);
+                                               return;
+                                           }
+
+                                           if (result == kSidechainPreMenuId) {
+                                               safeThis->applySidechainSource(juce::String(), true);
+                                               return;
+                                           }
+
+                                           const int index = result - kSidechainSourceMenuBaseId;
+
+                                           if (index >= 0 && index < static_cast<int>(sources.size())) {
+                                               auto* safeTarget = safeThis->findSidechainTarget();
+
+                                               if (safeTarget != nullptr)
+                                                   safeThis->applySidechainSource(
+                                                       sources[static_cast<std::size_t>(index)].trackId,
+                                                       PluginHostManager::isPluginSidechainPreFader(*safeTarget));
+                                           }
+                                       });
+}
+
+void ChannelStripComponent::applySidechainSource(const juce::String& idOrName, bool preFader)
+{
+    auto* target = findSidechainTarget();
+
+    if (edit == nullptr || target == nullptr)
+        return;
+
+    auto sourceId = idOrName;
+
+    if (sourceId.isEmpty())
+        sourceId = PluginHostManager::getPluginSidechainSourceId(*target);
+
+    if (sourceId.isEmpty())
+        return;
+
+    juce::String error;
+
+    if (! PluginHostManager::setPluginSidechainSource(*edit, *target, sourceId, preFader, &error)) {
+        if (onNotice)
+            onNotice(error.isNotEmpty() ? error : juce::String("The key source could not be set."));
+        return;
+    }
+
+    refreshFromTrack();
+    notifyValueChanged();
+}
+
+void ChannelStripComponent::clearSidechainSource()
+{
+    auto* target = findSidechainTarget();
+
+    if (edit == nullptr || target == nullptr)
+        return;
+
+    PluginHostManager::clearPluginSidechainSource(*edit, *target);
+    refreshFromTrack();
+    notifyValueChanged();
+}
+
+void ChannelStripComponent::selectSidechainSourceForTest(const juce::String& idOrName, bool preFader)
+{
+    applySidechainSource(idOrName, preFader);
+}
+
+void ChannelStripComponent::clearSidechainSourceForTest()
+{
+    clearSidechainSource();
+}
+
+void ChannelStripComponent::showOutputRoutingMenu()
+{    auto* track = audioTrack.get();
     if (edit == nullptr || track == nullptr)
         return;
 
@@ -4115,6 +4313,21 @@ juce::String ChannelStripComponent::getTooltipAt(juce::Point<int> position) cons
         return "Send to " + getAuxBusLabel(send->getBusNumber()) + ": "
                + formatSendLevelDb(send->getGainDb())
                + ". Drag to change, double-click to reset to -6 dB.";
+    }
+
+    if (zone == HoverZone::sidechainSlot) {
+        auto* target = findSidechainTarget();
+
+        if (target == nullptr)
+            return {};
+
+        if (PluginHostManager::getPluginSidechainSourceName(*target).isEmpty())
+            return "Sidechain key. Click to choose a track or aux bus.";
+
+        return "Sidechain key from " + PluginHostManager::getPluginSidechainSourceName(*target)
+               + (PluginHostManager::isPluginSidechainPreFader(*target) ? ", pre-fader."
+                                                                         : ", post-fader.")
+               + " Click to change.";
     }
 
     if (zone == HoverZone::outputSlot) {

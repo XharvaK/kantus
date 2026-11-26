@@ -153,6 +153,82 @@ CommandResult handlePluginManagerHide(CommandService& service, const juce::var& 
     return appliedResult("plugin.hide", readback);
 }
 
+te::Plugin* findHostedPluginById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* plugin : edit.getPluginCache().getPlugins())
+        if (plugin != nullptr && plugin->itemID == wanted)
+            return plugin;
+
+    return nullptr;
+}
+
+juce::var sidechainReadback(const te::Plugin& plugin)
+{
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin.itemID.toString());
+    setProp(readback, "sourceTrackId", PluginHostManager::getPluginSidechainSourceId(plugin));
+    setProp(readback, "source", PluginHostManager::getPluginSidechainSourceName(plugin));
+    setProp(readback, "fader", PluginHostManager::isPluginSidechainPreFader(plugin) ? "pre" : "post");
+    return readback;
+}
+
+CommandResult handlePluginSidechainSet(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findHostedPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const auto source = argValue(args, "source").toString();
+
+    if (source.isEmpty())
+        return badArgsResult("source is required", "source");
+
+    if (source.equalsIgnoreCase("none"))
+        return badArgsResult("use plugin.sidechain.clear to remove the key", "source");
+
+    bool preFader = false;
+
+    if (hasArg(args, "fader")) {
+        const auto fader = argValue(args, "fader").toString();
+
+        if (fader.equalsIgnoreCase("pre"))
+            preFader = true;
+        else if (! fader.equalsIgnoreCase("post"))
+            return badArgsResult("fader must be pre or post", "fader");
+    }
+
+    juce::String error;
+
+    if (! PluginHostManager::setPluginSidechainSource(edit, *plugin, source, preFader, &error))
+        return rejectedResult("rejected.sidechain", error);
+
+    auto result = appliedResult("plugin.sidechain.set", sidechainReadback(*plugin));
+    result.status = "applied_verified";
+    return result;
+}
+
+CommandResult handlePluginSidechainClear(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findHostedPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    PluginHostManager::clearPluginSidechainSource(edit, *plugin);
+
+    auto result = appliedResult("plugin.sidechain.clear", sidechainReadback(*plugin));
+    result.status = "applied_verified";
+    return result;
+}
+
 } // namespace
 
 // plugin hosting and plugin manager commands.
@@ -187,6 +263,21 @@ void appendPluginHostingSpecs(std::vector<CommandSpec>& list)
                          return handlePluginManagerHide(service, args);
                      },
                      false, false });
+
+    list.push_back({ "plugin.sidechain.set", "Set Sidechain Source", "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) },
+                                    { "source", stringSchema(1) },
+                                    { "fader", enumSchema("string", { "pre", "post" }) } },
+                                  { "pluginId", "source" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginSidechainSet(service, args);
+                     } });
+
+    list.push_back({ "plugin.sidechain.clear", "Clear Sidechain Source", "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginSidechainClear(service, args);
+                     } });
 }
 
 } // namespace kantus
