@@ -3180,10 +3180,9 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
     if (plugin.getPluginType() == "airwindows_debess")
         return std::make_unique<DeEsserEditorView>(plugin, laf);
 
-    if (!plugin.getAutomatableParameters().isEmpty())
-        return std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
-
-    return nullptr;
+    // The generic panel also covers a plugin with no automatable parameters (Tracktion
+    // Chorus and Phaser): it shows the header bar and an empty state line instead of nothing.
+    return std::make_unique<GenericPluginEditorView>(plugin, laf, &plugin.edit.getUndoManager());
 }
 
 std::unique_ptr<juce::DialogWindow> createBuiltInEditorWindow(
