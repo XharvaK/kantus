@@ -150,6 +150,22 @@ public:
         return healthTabBtn.findColour(juce::TextButton::textColourOffId);
     }
 
+    /** Test hook: true when applyThemeColours set the health tab's own colours. This is
+        decisive where findColour() alone is not, because NormaLookAndFeel supplies a
+        default for an unset button colour. */
+    bool healthTabColoursAreExplicitForTest() const
+    {
+        return healthTabBtn.isColourSpecified(juce::TextButton::buttonOnColourId)
+               && healthTabBtn.isColourSpecified(juce::TextButton::textColourOnId)
+               && healthTabBtn.isColourSpecified(juce::TextButton::textColourOffId);
+    }
+
+    /** Test hook: the health tab's explicit on-fill colour after the last theme pass. */
+    juce::Colour getHealthTabOnFillColourForTest() const
+    {
+        return healthTabBtn.findColour(juce::TextButton::buttonOnColourId);
+    }
+
     /** Test hook: true when the named sound pack row is marked installed. */
     bool isSoundPackInstalledForTest(const juce::String& packName) const;
 

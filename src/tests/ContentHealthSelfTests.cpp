@@ -84,6 +84,21 @@ void runEssentialsLookAndPacksSelfTests(const CheckFn& check)
     check("C05 the window resolves a Sound Pack through the content root and the alias table (marker '"
               + marker.getFullPathName() + "')",
           marker == expectedMarker);
+
+    // Colour equality alone passed in the old Red because NormaLookAndFeel returns the same
+    // default for an unset TextButton colour. The explicit-colour check is decisive: without
+    // healthTabBtn in applyThemeColours, none of its three colour ids is specified.
+    laf.setAppearance(Appearance::dark);
+    window.sendLookAndFeelChange();
+
+    const auto darkAccent = NormaLookAndFeel::colour(laf.theme().accent_fill);
+    const bool explicitTabColours = window.healthTabColoursAreExplicitForTest();
+    const auto tabOnFill = window.getHealthTabOnFillColourForTest();
+
+    check("C05 the health tab carries its own theme colours after a theme switch (explicit "
+              + juce::String(explicitTabColours ? "yes" : "no") + ", on fill "
+              + tabOnFill.toDisplayString(true) + ")",
+          explicitTabColours && tabOnFill == darkAccent);
 }
 
 // 2H-C06: canonical SFZ paths classify drums as kits, nested content invalidates the
