@@ -1,5 +1,7 @@
 #include "engine/BuiltInEffects.h"
 
+#include "engine/AirwindowsCatalog.h"
+
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "dsp/MasterLimiterProcessor.h"
@@ -42,6 +44,16 @@ const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
     { "MIDI Transposer", KantusMidiTransposerPlugin::xmlTypeName,"MIDI FX", "Semitone shift with scale snap and velocity window" }
 };
 
+/** The Tracktion built-ins exposed under the Tracktion group (plan 22, F-06). Tracktion
+    Reverb, Delay, Compressor and Equaliser stay out: the in-house Studio Reverb, Tape Delay,
+    Channel Dynamics and Channel EQ cover them. */
+const std::vector<BuiltInEffectInfo> kTracktionEffects {
+    { "Chorus",           te::ChorusPlugin::xmlTypeName,              "Tracktion", "Classic Tracktion chorus" },
+    { "Phaser",           te::PhaserPlugin::xmlTypeName,              "Tracktion", "Classic Tracktion phaser" },
+    { "Impulse Response", te::ImpulseResponsePlugin::xmlTypeName,     "Tracktion", "Convolution reverb loaded from an impulse response file" },
+    { "Low Pass",         te::LowPassPlugin::xmlTypeName,             "Tracktion", "Resonant Tracktion low pass filter" }
+};
+
 const std::vector<BuiltInEffectInfo>& buildCombinedCatalog()
 {
     static const std::vector<BuiltInEffectInfo> all = [] {
@@ -49,6 +61,25 @@ const std::vector<BuiltInEffectInfo>& buildCombinedCatalog()
         v.reserve(kKantusEffects.size() + kKantusMidiEffects.size());
         v.insert(v.end(), kKantusEffects.begin(), kKantusEffects.end());
         v.insert(v.end(), kKantusMidiEffects.begin(), kKantusMidiEffects.end());
+        return v;
+    }();
+    return all;
+}
+
+const std::vector<BuiltInEffectInfo>& buildPickerCatalog()
+{
+    static const std::vector<BuiltInEffectInfo> all = [] {
+        std::vector<BuiltInEffectInfo> v;
+        const auto& native = buildCombinedCatalog();
+        v.reserve(native.size() + kTracktionEffects.size());
+        v.insert(v.end(), native.begin(), native.end());
+        v.insert(v.end(), kTracktionEffects.begin(), kTracktionEffects.end());
+
+        // Approved Airwindows rows are appended here. approved is false for every catalogue
+        // row until the Owner approves it, so this adds nothing yet.
+        for (auto& effect : approvedAirwindowsEffects())
+            v.push_back(std::move(effect));
+
         return v;
     }();
     return all;
@@ -112,19 +143,17 @@ const std::vector<BuiltInEffectInfo>& allNativeEffects()
 
 const std::vector<BuiltInEffectInfo>& tracktionEffects()
 {
-    static const std::vector<BuiltInEffectInfo> none;
-    return none;
+    return kTracktionEffects;
 }
 
 const std::vector<BuiltInEffectInfo>& effectPickerCatalog()
 {
-    static const std::vector<BuiltInEffectInfo> none;
-    return none;
+    return buildPickerCatalog();
 }
 
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
 {
-    for (const auto& effect : allNativeEffects())
+    for (const auto& effect : effectPickerCatalog())
         if (effect.xmlTypeName == xmlTypeName)
             return &effect;
     return nullptr;
