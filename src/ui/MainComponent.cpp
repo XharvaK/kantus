@@ -24,6 +24,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
+#include "engine/BandContextBuilder.h"
 #include "engine/PluginHostManager.h"
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
@@ -270,8 +271,9 @@ juce::String joinNamesWithAnd(const juce::StringArray& names)
     return names.joinIntoString(", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
 }
 
-/** Screenshot fixture only: writes a short amplitude shaped sine to a wav file. */
-void writeScreenshotSineWav(const juce::File& file, float freqHz, double seconds)
+/** Screenshot fixture only: writes a short amplitude shaped sine to a wav file and reports
+    whether the writer flushed and the file exists (plan 22 item 2H-M01). */
+bool writeScreenshotSineWav(const juce::File& file, float freqHz, double seconds)
 {
     constexpr double sr = 48000.0;
     const int samples = static_cast<int>(sr * seconds);
@@ -293,15 +295,23 @@ void writeScreenshotSineWav(const juce::File& file, float freqHz, double seconds
     file.deleteFile();
     std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
 
-    if (out != nullptr) {
+    if (out == nullptr)
+        return false;
+
+    bool wrote = false;
+    {
         const auto opts = juce::AudioFormatWriterOptions()
                               .withSampleRate(sr)
                               .withNumChannels(1)
                               .withBitsPerSample(16);
 
         if (auto writer = wav.createWriterFor(out, opts))
-            writer->writeFromAudioSampleBuffer(buf, 0, samples);
+            wrote = writer->writeFromAudioSampleBuffer(buf, 0, samples) && writer->flush();
     }
+
+    // The writer closes the stream when it goes out of scope above, so this checks the
+    // finished file rather than assuming the write reached the disk.
+    return wrote && file.existsAsFile() && file.getSize() > 0;
 }
 
 
@@ -8679,9 +8689,43 @@ void MainComponent::timerCallback(){
     }
 }
 
+juce::File MainComponent::makeScreenshotTempDir(const juce::String& tag)
+{
+    if (! screenshotTempRoot.isDirectory())
+    {
+        // One unique root per process, so two screenshot runs can never reuse a stale wav
+        // or thumbnail cache entry (plan 22 item 2H-M01). The engine temp manager nests a pid
+        // folder per launch, which grows past the Windows path limit after many runs and
+        // makes wav creation fail intermittently, so the short system temp path is used.
+        screenshotTempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                 .getChildFile("KantusScreenshotRun")
+                                 .getChildFile(juce::Uuid().toString());
+        screenshotTempRoot.createDirectory();
+    }
+
+    const auto dir = screenshotTempRoot.getChildFile(tag);
+    dir.createDirectory();
+    return dir;
+}
+
+void MainComponent::cleanupScreenshotTemp()
+{
+    if (screenshotTempRoot.isDirectory())
+        screenshotTempRoot.deleteRecursively();
+
+    screenshotTempRoot = {};
+}
+
 void MainComponent::configureForScreenshotView(const juce::String& viewMode)
 {
     const juce::String mode = viewMode.trim().toLowerCase();
+
+    // A fresh Edit creates the band brain with a time seeded value, and the player generators
+    // read it, so two screenshot runs make different notes. Pin it before any fixture builds
+    // a region (plan 22 item 2H-M01).
+    if (auto brain = BandContextBuilder::bandBrain(session.getEdit(), true, nullptr);
+        brain.isValid())
+        brain.setProperty(juce::Identifier("bandSeed"), 20261127, nullptr);
     inlineEqOverlayView.reset();
     settingsPreview.reset();
     screenshotOverlay.reset();
@@ -9195,13 +9239,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         clearTrackClips(audTrack);
         clearTrackClips(midiTrack);
 
-        const auto tempDir = session.getEngine().getTemporaryFileManager().getTempDirectory()
-                                 .getChildFile("KantusScreenshotTakes");
-        tempDir.createDirectory();
-
-        auto writeSineWav = [](const juce::File& file, float freqHz, double seconds) {
-            writeScreenshotSineWav(file, freqHz, seconds);
-        };
+        const auto tempDir = makeScreenshotTempDir("takes");
+        bool takeWavsReady = false;
 
         juce::String f1;
         if (audTrack != nullptr) {
@@ -9210,11 +9249,13 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             const juce::File w3 = tempDir.getChildFile("Take3.wav");
             const juce::File w4 = tempDir.getChildFile("Chorus1.wav");
             const juce::File w5 = tempDir.getChildFile("Chorus2.wav");
-            writeSineWav(w1, 220.0f, 8.0);
-            writeSineWav(w2, 330.0f, 8.0);
-            writeSineWav(w3, 440.0f, 8.0);
-            writeSineWav(w4, 293.0f, 4.0);
-            writeSineWav(w5, 523.0f, 4.0);
+            takeWavsReady = writeScreenshotSineWav(w1, 220.0f, 8.0)
+                            && writeScreenshotSineWav(w2, 330.0f, 8.0)
+                            && writeScreenshotSineWav(w3, 440.0f, 8.0)
+                            && writeScreenshotSineWav(w4, 293.0f, 4.0)
+                            && writeScreenshotSineWav(w5, 523.0f, 4.0)
+                            && w1.existsAsFile() && w2.existsAsFile() && w3.existsAsFile()
+                            && w4.existsAsFile() && w5.existsAsFile();
 
             f1 = pc.addTakeToRegionFolder(*audTrack, {}, { "Take 1", w1, {}, 0, 0.0, 16.0 },
                                           ProjectController::TakeFolderKind::audio);
@@ -9274,7 +9315,8 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         selectTrack(0);
         refreshAfterCommand();
         if (arrangeView != nullptr) {
-            arrangeView->prewarmTakeThumbnailsSync();
+            if (takeWavsReady)
+                arrangeView->prewarmTakeThumbnailsSync();
             arrangeView->setSelectedTakeFolderId(audTrack != nullptr ? audTrack->itemID : te::EditItemID{}, f1);
             if (mode == "takes-menu" && audTrack != nullptr && f1.isNotEmpty())
                 arrangeView->setTakeMenuPreviewFolderId(audTrack->itemID, f1);
@@ -9290,21 +9332,33 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
         selectTrack(0);
 
         if (mode == "region") {
-            const auto dir = session.getEngine().getTemporaryFileManager().getTempDirectory()
-                                 .getChildFile("KantusScreenshotRegion");
-            dir.createDirectory();
-            const auto wav = dir.getChildFile("Vocal Take.wav");
-            writeScreenshotSineWav(wav, 196.0f, 8.0);
+            const auto dir = makeScreenshotTempDir("region");
+            // The import copies by file name into the shared project audio folder, so a fixed
+            // name collides between runs and the clip can be skipped. One name per run keeps
+            // the import deterministic (plan 22 item 2H-M01).
+            const auto wav = dir.getChildFile("Vocal Take "
+                                              + dir.getParentDirectory().getFileName() + ".wav");
+            const bool wavReady = writeScreenshotSineWav(wav, 196.0f, 8.0);
 
-            if (auto* track = getTrackAt(0)) {
-                if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
-                    clip->setName("Vocal Take 3");
+            if (wavReady) {
+                if (auto* track = getTrackAt(0)) {
+                    if (auto* clip = session.getProjectController().importAudioFile(*track, wav, 0.0)) {
+                        clip->setName("Vocal Take 3");
 
-                    if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip))
-                        session.getProjectController().setClipFades(*audio, 0.18, 0.6);
+                        if (auto* audio = dynamic_cast<te::AudioClipBase*>(clip)) {
+                            session.getProjectController().setClipFades(*audio, 0.18, 0.6);
 
-                    if (arrangeView != nullptr)
-                        arrangeView->selectSingleClip(clip->itemID);
+                            // The import copies the file, so the thumbnail is filled from the
+                            // clip's own source before the capture (plan 22 item 2H-M01).
+                            if (arrangeView != nullptr)
+                                arrangeView->prewarmClipThumbnailSync(audio->getAudioFile().getFile());
+                        }
+
+                        if (arrangeView != nullptr) {
+                            arrangeView->selectSingleClip(clip->itemID);
+                            arrangeView->repaint();
+                        }
+                    }
                 }
             }
         } else if (arrangeView != nullptr) {
@@ -9436,6 +9490,12 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
             PlayerController::InsertOptions opts;
             opts.type = "keyboard";
             opts.bars = 4;
+
+            // Pin the recipe seed so two screenshot runs generate identical notes
+            // (plan 22 item 2H-M01).
+            opts.params = juce::var(new juce::DynamicObject());
+            opts.params.getDynamicObject()->setProperty(juce::Identifier("seed"), 9);
+
             if (auto* clip = PlayerController::insertRegion(*track, opts)) {
                 const auto tracks = te::getAudioTracks(edit);
                 selectTrack(tracks.indexOf(track));

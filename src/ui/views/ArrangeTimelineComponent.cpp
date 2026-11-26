@@ -5896,6 +5896,40 @@ void ArrangeTimelineComponent::setTakeMenuPreviewFolderId(te::EditItemID trackId
     repaint();
 }
 
+void ArrangeTimelineComponent::prewarmClipThumbnailSync(const juce::File& file)
+{
+    // No async load here: a screenshot captures the frame immediately after this fill, so
+    // a background job could reset the thumbnail and show a partial waveform. If an earlier
+    // paint created the thumbnail, clear its source so no job can overwrite the fill
+    // (plan 22 item 2H-M01).
+    auto* thumb = getOrCreateThumbnail(file, false);
+    if (thumb == nullptr)
+        return;
+
+    thumb->setSource(nullptr);
+
+    // Only a thumbnail that has a length and finished loading skips the read;
+    // a reset-but-empty thumbnail must be filled (plan 22 items 2H-B09 and 2H-M01).
+    if (thumb->getTotalLength() > 0.0 && thumb->isFullyLoaded())
+        return;
+
+    if (auto reader = std::unique_ptr<juce::AudioFormatReader>(
+            formatManager.createReaderFor(file))) {
+        const auto numChannels = static_cast<int>(reader->numChannels);
+        const auto totalSamples = reader->lengthInSamples;
+        thumb->reset(numChannels, reader->sampleRate, totalSamples);
+        constexpr int kChunk = 8192;
+        juce::AudioBuffer<float> buf(std::max(1, numChannels), kChunk);
+        for (juce::int64 pos = 0; pos < totalSamples; pos += kChunk) {
+            const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, totalSamples - pos));
+            buf.clear();
+            reader->read(&buf, 0, toRead, pos, true, true);
+            thumb->addBlock(pos, buf, 0, toRead);
+        }
+    }
+
+}
+
 void ArrangeTimelineComponent::prewarmTakeThumbnailsSync()
 {
     if (edit == nullptr || controller == nullptr)
@@ -5907,29 +5941,8 @@ void ArrangeTimelineComponent::prewarmTakeThumbnailsSync()
         for (const auto& folder : controller->getTakeFolders(*track)) {
             if (folder.kind != ProjectController::TakeFolderKind::audio)
                 continue;
-            for (const auto& tk : folder.takes) {
-                auto* thumb = getOrCreateThumbnail(tk.audioFile);
-                if (thumb == nullptr)
-                    continue;
-                // Only a thumbnail that has a length and finished loading skips the read;
-                // a reset-but-empty thumbnail must be filled (plan 22 item 2H-B09).
-                if (thumb->getTotalLength() > 0.0 && thumb->isFullyLoaded())
-                    continue;
-                if (auto reader = std::unique_ptr<juce::AudioFormatReader>(
-                        formatManager.createReaderFor(tk.audioFile))) {
-                    const auto numChannels = static_cast<int>(reader->numChannels);
-                    const auto totalSamples = reader->lengthInSamples;
-                    thumb->reset(numChannels, reader->sampleRate, totalSamples);
-                    constexpr int kChunk = 8192;
-                    juce::AudioBuffer<float> buf(std::max(1, numChannels), kChunk);
-                    for (juce::int64 pos = 0; pos < totalSamples; pos += kChunk) {
-                        const int toRead = static_cast<int>(std::min<juce::int64>(kChunk, totalSamples - pos));
-                        buf.clear();
-                        reader->read(&buf, 0, toRead, pos, true, true);
-                        thumb->addBlock(pos, buf, 0, toRead);
-                    }
-                }
-            }
+            for (const auto& tk : folder.takes)
+                prewarmClipThumbnailSync(tk.audioFile);
         }
     }
     repaint();
@@ -7001,7 +7014,8 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::getSelectedClips() const
     return out;
 }
 
-juce::AudioThumbnail* ArrangeTimelineComponent::getOrCreateThumbnail(const juce::File& file)
+juce::AudioThumbnail* ArrangeTimelineComponent::getOrCreateThumbnail(const juce::File& file,
+                                                                    bool startAsyncLoad)
 {
     const std::string key = file.getFullPathName().toStdString();
 
@@ -7027,7 +7041,11 @@ juce::AudioThumbnail* ArrangeTimelineComponent::getOrCreateThumbnail(const juce:
 
     auto thumb = std::make_unique<juce::AudioThumbnail>(kThumbnailResolutionSamples, formatManager, thumbnailCache);
     thumb->addChangeListener(this);
-    thumb->setSource(new juce::FileInputSource(file));
+
+    // A screenshot prewarm fills the thumbnail itself and must not race the cache thread.
+    if (startAsyncLoad)
+        thumb->setSource(new juce::FileInputSource(file));
+
     auto* raw = thumb.get();
     thumbnails.emplace(key, std::move(thumb));
     return raw;

@@ -1509,6 +1509,7 @@ public:
                 view->setMenuPreviewForScreenshot(menuName);
 
             const bool ok = view->renderToPng(outFile, shotWidth, shotHeight, scale);
+            view->cleanupScreenshotTemp();
             view.reset();
             session.reset();
             writeConsoleLine(ok ? ("Wrote screenshot (" + viewMode + "): " + outFile.getFullPathName())

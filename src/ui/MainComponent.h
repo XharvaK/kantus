@@ -86,6 +86,8 @@ public:
     ~MainComponent() override;
 
     void configureForScreenshotView(const juce::String& viewMode);
+    /** Deletes the per-run screenshot fixture folder (plan 22 item 2H-M01). */
+    void cleanupScreenshotTemp();
     bool renderToPng(const juce::File& outFile, int width = 1440, int height = 900, float scale = 1.0f);
 
     void setMenuPreviewForScreenshot(const juce::String& menuName);
@@ -572,6 +574,8 @@ private:
     /** Screenshot-only overlay (Session Player editor, alert): a child so the capture sees it. */
     std::unique_ptr<juce::Component> screenshotOverlay;
     juce::Point<int> screenshotOverlaySize { 0, 0 };
+    juce::File screenshotTempRoot;
+    juce::File makeScreenshotTempDir(const juce::String& tag);
     std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
     std::unique_ptr<juce::DialogWindow> shortcutsWindow;
     std::unique_ptr<juce::DialogWindow> aboutWindow;

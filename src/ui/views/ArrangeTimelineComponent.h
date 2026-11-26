@@ -125,6 +125,8 @@ public:
     void setSelectedTakeFolderId(te::EditItemID trackId, const juce::String& folderId);
     void setTakeMenuPreviewFolderId(te::EditItemID trackId, const juce::String& folderId);
     void prewarmTakeThumbnailsSync();
+    /** Fills one clip's waveform thumbnail synchronously before a screenshot (plan 22 item 2H-M01). */
+    void prewarmClipThumbnailSync(const juce::File& file);
     bool hasSelectedClips() const noexcept { return !selectedClipIds.empty(); }
     juce::Array<te::Clip*> getSelectedClipsSnapshot() const { return getSelectedClips(); }
 
@@ -683,7 +685,7 @@ private:
     void setSingleClipSelection(te::EditItemID id);
     void clearClipSelection();
     juce::Array<te::Clip*> getSelectedClips() const;
-    juce::AudioThumbnail* getOrCreateThumbnail(const juce::File& file);
+    juce::AudioThumbnail* getOrCreateThumbnail(const juce::File& file, bool startAsyncLoad = true);
     te::VolumeAndPanPlugin* getTrackVolumePlugin(te::Track& track) const;
     void updateHoverAndCursor(juce::Point<int> pos, const juce::ModifierKeys& mods);
 
