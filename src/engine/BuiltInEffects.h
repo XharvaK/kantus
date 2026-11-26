@@ -7,6 +7,8 @@
 
 namespace kantus {
 
+namespace te = tracktion;
+
 /** One selectable built-in effect in the zero-duplication Logic-style Kantus catalog. */
 struct BuiltInEffectInfo {
     juce::String displayName;
@@ -48,5 +50,9 @@ struct StockChainPreset {
 };
 
 const std::vector<StockChainPreset>& stockChainPresets();
+
+/** Loads a WAV or FLAC impulse response into a Tracktion Impulse Response plugin as one
+    undo step labelled "Load Impulse Response". Returns false with a reason in error. */
+bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::String* error);
 
 } // namespace kantus

@@ -17,6 +17,7 @@
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/AutomationController.h"
+#include "engine/UndoScope.h"
 #include "ui/views/KantusSynthEditorView.h"
 #include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
@@ -3131,13 +3132,285 @@ void StudioModulationEditorView::paint(juce::Graphics& g)
     g.strokePath(pathL, juce::PathStrokeType(norma::core::border::width * 1.8f));
 }
 
+TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
+                                           NormaLookAndFeel& lookAndFeel,
+                                           std::vector<SliderSpec> specs,
+                                           bool withImpulseResponseLoader)
+    : pluginRef(&plugin),
+      laf(lookAndFeel),
+      headerBar(plugin, lookAndFeel, plugin.getName(), [this] { syncFromPlugin(); repaint(); }),
+      withImpulseLoader(withImpulseResponseLoader)
+{
+    setLookAndFeel(&laf);
+    setWantsKeyboardFocus(true);
+    addAndMakeVisible(headerBar);
+
+    rows.reserve(specs.size());
+
+    for (auto& spec : specs) {
+        auto row = std::make_unique<Row>();
+        row->spec = std::move(spec);
+        rows.push_back(std::move(row));
+    }
+
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        auto& row = *rows[index];
+
+        row.title.setText(row.spec.name, juce::dontSendNotification);
+        row.title.setFont(laf.makeFont(norma::core::text::label));
+        row.title.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(row.title);
+
+        row.readout.setFont(laf.makeFont(norma::core::text::meta));
+        row.readout.setJustificationType(juce::Justification::centred);
+        addAndMakeVisible(row.readout);
+
+        row.slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+        row.slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        row.slider.setRange(row.spec.minValue, row.spec.maxValue, row.spec.interval);
+        row.slider.setValue(row.spec.get ? row.spec.get() : row.spec.minValue,
+                            juce::dontSendNotification);
+        row.slider.setWantsKeyboardFocus(true);
+        row.slider.setTooltip(row.spec.name);
+        row.slider.onDragStart = [this, index] {
+            if (auto* p = pluginRef.get())
+                undo::beginTransaction(p->edit, "Adjust " + rows[index]->spec.name);
+        };
+        row.slider.onValueChange = [this, index] {
+            auto& changed = *rows[index];
+
+            if (! changed.spec.set)
+                return;
+
+            changed.spec.set(changed.slider.getValue());
+            changed.readout.setText(changed.spec.readout
+                                        ? changed.spec.readout()
+                                        : juce::String(changed.slider.getValue(), 2)
+                                              + changed.spec.suffix,
+                                    juce::dontSendNotification);
+            repaint();
+        };
+        addAndMakeVisible(row.slider);
+    }
+
+    if (withImpulseLoader) {
+        loadIrButton.setWantsKeyboardFocus(true);
+        loadIrButton.setTooltip("Load a WAV or FLAC impulse response");
+        loadIrButton.onClick = [this] { chooseImpulseResponse(); };
+        addAndMakeVisible(loadIrButton);
+
+        impulseName.setFont(laf.makeFont(norma::core::text::meta));
+        impulseName.setJustificationType(juce::Justification::centredLeft);
+        addAndMakeVisible(impulseName);
+    }
+
+    setSize(studio_ui::px(norma::core::space::s48 * 10.5f),
+            studio_ui::px(norma::core::space::s48 * 7.0f));
+    applyThemeColours();
+    syncFromPlugin();
+    resized();
+    startTimerHz(15);
+}
+
+TracktionFxPanelView::~TracktionFxPanelView()
+{
+    stopTimer();
+    setLookAndFeel(nullptr);
+}
+
+void TracktionFxPanelView::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void TracktionFxPanelView::applyThemeColours()
+{
+    const auto& t = laf.theme();
+    headerBar.applyThemeColours();
+
+    for (auto& row : rows) {
+        row->title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+        row->readout.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
+        row->slider.setColour(juce::Slider::rotarySliderFillColourId,
+                              NormaLookAndFeel::colour(t.accent_fill));
+        row->slider.setColour(juce::Slider::rotarySliderOutlineColourId,
+                              NormaLookAndFeel::colour(t.surface_sunken));
+        row->slider.setColour(juce::Slider::thumbColourId,
+                              NormaLookAndFeel::colour(t.text_primary));
+    }
+
+    loadIrButton.setColour(juce::TextButton::buttonColourId,
+                           NormaLookAndFeel::colour(t.surface_raised));
+    loadIrButton.setColour(juce::TextButton::textColourOffId,
+                           NormaLookAndFeel::colour(t.text_primary));
+    impulseName.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+}
+
+void TracktionFxPanelView::syncFromPlugin()
+{
+    auto* plugin = pluginRef.get();
+
+    if (plugin == nullptr)
+        return;
+
+    headerBar.refreshFromPlugin();
+
+    for (auto& rowPtr : rows) {
+        auto& row = *rowPtr;
+
+        if (! row.slider.isMouseButtonDown()) {
+            if (row.spec.get)
+                row.slider.setValue(row.spec.get(), juce::dontSendNotification);
+
+            row.readout.setText(row.spec.readout
+                                    ? row.spec.readout()
+                                    : juce::String(row.slider.getValue(), 2) + row.spec.suffix,
+                                juce::dontSendNotification);
+        }
+    }
+
+    if (withImpulseLoader) {
+        juce::String name;
+
+        if (auto* ir = dynamic_cast<te::ImpulseResponsePlugin*>(plugin))
+            name = ir->name.get();
+
+        impulseName.setText(name.isNotEmpty() ? name
+                                              : juce::String("No impulse response loaded"),
+                            juce::dontSendNotification);
+    }
+}
+
+void TracktionFxPanelView::timerCallback()
+{
+    syncFromPlugin();
+}
+
+void TracktionFxPanelView::paint(juce::Graphics& g)
+{
+    const auto& t = laf.theme();
+    g.fillAll(NormaLookAndFeel::colour(t.surface_base));
+
+    g.setColour(NormaLookAndFeel::colour(t.surface_raised));
+    g.fillRoundedRectangle(cardBounds.toFloat(), norma::core::radius::md);
+    g.setColour(NormaLookAndFeel::colour(t.line_edge));
+    g.drawRoundedRectangle(cardBounds.toFloat(), norma::core::radius::md,
+                           norma::core::border::width);
+
+    if (withImpulseLoader) {
+        g.setColour(NormaLookAndFeel::colour(t.line_divider));
+        g.fillRect(impulseBounds.getX(),
+                   impulseBounds.getBottom() - studio_ui::px(norma::core::border::width),
+                   impulseBounds.getWidth(), studio_ui::px(norma::core::border::width));
+    }
+}
+
+void TracktionFxPanelView::resized()
+{
+    const int pad = studio_ui::px(norma::core::space::s12);
+    const int gap = studio_ui::px(norma::core::space::s8);
+    const int rowH = studio_ui::px(norma::core::size::row);
+    const int controlH = studio_ui::px(norma::core::size::controlMd);
+
+    auto area = getLocalBounds().reduced(pad);
+    headerBar.setBounds(area.removeFromTop(rowH));
+
+    area.removeFromTop(gap);
+
+    if (withImpulseLoader)
+        impulseBounds = area.removeFromTop(controlH + gap * 2);
+
+    cardBounds = area;
+
+    auto card = area.reduced(pad);
+    const int count = juce::jmax(1, static_cast<int>(rows.size()));
+    const int cellWidth = juce::jmax(studio_ui::px(norma::core::space::s48),
+                                     (card.getWidth() - gap * (count - 1)) / count);
+
+    for (int i = 0; i < count && i < static_cast<int>(rows.size()); ++i) {
+        auto& row = *rows[static_cast<std::size_t>(i)];
+        auto cell = card.removeFromLeft(cellWidth);
+
+        if (i + 1 < count)
+            cell.removeFromRight(gap);
+
+        row.cellBounds = cell;
+        row.title.setBounds(cell.removeFromTop(studio_ui::px(norma::core::text::label.lineHeight)));
+        row.readout.setBounds(cell.removeFromBottom(studio_ui::px(norma::core::text::meta.lineHeight)));
+        row.slider.setBounds(cell.reduced(gap / 2));
+    }
+
+    if (withImpulseLoader) {
+        auto impulseArea = impulseBounds.reduced(pad, gap);
+        impulseName.setBounds(impulseArea.removeFromLeft(impulseArea.getWidth() * 2 / 3));
+        loadIrButton.setBounds(impulseArea.removeFromRight(studio_ui::px(norma::core::space::s48 * 2.0f))
+                                   .withSizeKeepingCentre(studio_ui::px(norma::core::space::s48 * 2.0f),
+                                                          controlH));
+    }
+}
+
+void TracktionFxPanelView::chooseImpulseResponse()
+{
+    chooser = std::make_unique<juce::FileChooser>("Load Impulse Response", juce::File(),
+                                                 "*.wav;*.flac");
+
+    juce::Component::SafePointer<TracktionFxPanelView> safeThis(this);
+    chooser->launchAsync(juce::FileBrowserComponent::openMode
+                             | juce::FileBrowserComponent::canSelectFiles,
+                         [safeThis](const juce::FileChooser& fc) {
+                             if (safeThis == nullptr)
+                                 return;
+
+                             const auto file = fc.getResult();
+
+                             if (file.existsAsFile())
+                                 safeThis->setImpulseFile(file);
+                         });
+}
+
+void TracktionFxPanelView::setImpulseFile(const juce::File& file)
+{
+    auto* plugin = pluginRef.get();
+
+    if (plugin == nullptr)
+        return;
+
+    juce::String error;
+
+    if (! loadImpulseResponseFile(*plugin, file, &error)) {
+        impulseName.setText(error.isNotEmpty() ? error
+                                               : juce::String("The impulse could not be loaded"),
+                            juce::dontSendNotification);
+        return;
+    }
+
+    syncFromPlugin();
+    repaint();
+}
+
+void TracktionFxPanelView::setControlValueForTests(int index, double value)
+{
+    if (index < 0 || index >= static_cast<int>(rows.size()))
+        return;
+
+    rows[static_cast<std::size_t>(index)]->slider.setValue(value, juce::sendNotificationSync);
+}
+
+double TracktionFxPanelView::getControlValueForTests(int index) const
+{
+    if (index < 0 || index >= static_cast<int>(rows.size()))
+        return 0.0;
+
+    return rows[static_cast<std::size_t>(index)]->slider.getValue();
+}
+
 std::unique_ptr<juce::Component> createBuiltInEditorComponent(
     te::Plugin& plugin,
     NormaLookAndFeel& laf)
 {
     if (auto* eq = dynamic_cast<ChannelEqPlugin*>(&plugin))
         return std::make_unique<ChannelEqEditorView>(*eq, laf);
-
     if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin))
         return std::make_unique<ChannelDynamicsEditorView>(*dyn, laf);
 
@@ -3185,6 +3458,73 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
 
     if (auto* trans = dynamic_cast<KantusMidiTransposerPlugin*>(&plugin))
         return std::make_unique<MidiTransposerEditorView>(*trans, laf);
+
+    if (auto* chorus = dynamic_cast<te::ChorusPlugin*>(&plugin)) {
+        // UNVERIFIED: the depth and speed ranges are UI ranges around the engine defaults.
+        std::vector<TracktionFxPanelView::SliderSpec> specs;
+
+        specs.push_back({ "Depth", 0.0, 20.0, 0.1, " ms",
+                          [chorus] { return static_cast<double>(chorus->depthMs.get()); },
+                          [chorus](double v) { chorus->depthMs = static_cast<float>(v); },
+                          {} });
+        specs.push_back({ "Speed", 0.05, 10.0, 0.01, " Hz",
+                          [chorus] { return static_cast<double>(chorus->speedHz.get()); },
+                          [chorus](double v) { chorus->speedHz = static_cast<float>(v); },
+                          {} });
+        specs.push_back({ "Width", 0.0, 1.0, 0.01, "",
+                          [chorus] { return static_cast<double>(chorus->width.get()); },
+                          [chorus](double v) { chorus->width = static_cast<float>(v); },
+                          {} });
+        specs.push_back({ "Mix", 0.0, 1.0, 0.01, "",
+                          [chorus] { return static_cast<double>(chorus->mixProportion.get()); },
+                          [chorus](double v) { chorus->mixProportion = static_cast<float>(v); },
+                          {} });
+
+        return std::make_unique<TracktionFxPanelView>(plugin, laf, std::move(specs), false);
+    }
+
+    if (auto* phaser = dynamic_cast<te::PhaserPlugin*>(&plugin)) {
+        // UNVERIFIED: the UI ranges around the engine defaults for depth, rate and feedback.
+        std::vector<TracktionFxPanelView::SliderSpec> specs;
+
+        specs.push_back({ "Depth", 0.0, 8.0, 0.05, "",
+                          [phaser] { return static_cast<double>(phaser->depth.get()); },
+                          [phaser](double v) { phaser->depth = static_cast<float>(v); },
+                          {} });
+        specs.push_back({ "Rate", 0.01, 10.0, 0.01, " Hz",
+                          [phaser] { return static_cast<double>(phaser->rate.get()); },
+                          [phaser](double v) { phaser->rate = static_cast<float>(v); },
+                          {} });
+        specs.push_back({ "Feedback", 0.0, 0.95, 0.01, "",
+                          [phaser] { return static_cast<double>(phaser->feedbackGain.get()); },
+                          [phaser](double v) { phaser->feedbackGain = static_cast<float>(v); },
+                          {} });
+
+        return std::make_unique<TracktionFxPanelView>(plugin, laf, std::move(specs), false);
+    }
+
+    if (auto* ir = dynamic_cast<te::ImpulseResponsePlugin*>(&plugin)) {
+        std::vector<TracktionFxPanelView::SliderSpec> specs;
+
+        for (auto* parameter : ir->getAutomatableParameters()) {
+            if (parameter == nullptr)
+                continue;
+
+            te::AutomatableParameter::Ptr param(parameter);
+            TracktionFxPanelView::SliderSpec spec;
+            spec.name = param->getParameterName();
+            spec.minValue = 0.0;
+            spec.maxValue = 1.0;
+            spec.get = [param] { return static_cast<double>(param->getCurrentNormalisedValue()); };
+            spec.set = [param](double v) {
+                param->setNormalisedParameter(static_cast<float>(v), juce::sendNotificationSync);
+            };
+            spec.readout = [param] { return param->getCurrentValueAsString(); };
+            specs.push_back(std::move(spec));
+        }
+
+        return std::make_unique<TracktionFxPanelView>(plugin, laf, std::move(specs), true);
+    }
 
     if (plugin.getPluginType() == "airwindows_debess")
         return std::make_unique<DeEsserEditorView>(plugin, laf);

@@ -819,6 +819,65 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiTransposerEditorView)
 };
 
+/** Shared native Norma panel for the exposed Tracktion effects whose controls are plain
+    state values (Chorus, Phaser), with an optional impulse response loader row. */
+class TracktionFxPanelView final : public juce::Component,
+                                   private juce::Timer
+{
+public:
+    struct SliderSpec {
+        juce::String name;
+        double minValue = 0.0;
+        double maxValue = 1.0;
+        double interval = 0.0;
+        juce::String suffix;
+        std::function<double()> get;
+        std::function<void(double)> set;
+        std::function<juce::String()> readout;
+    };
+
+    TracktionFxPanelView(te::Plugin& plugin,
+                         NormaLookAndFeel& laf,
+                         std::vector<SliderSpec> specs,
+                         bool withImpulseResponseLoader);
+
+    ~TracktionFxPanelView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+    int getControlCountForTests() const noexcept { return static_cast<int>(rows.size()); }
+    void setControlValueForTests(int index, double value);
+    double getControlValueForTests(int index) const;
+
+private:
+    struct Row {
+        SliderSpec spec;
+        juce::Label title;
+        juce::Label readout;
+        juce::Slider slider;
+        juce::Rectangle<int> cellBounds;
+    };
+
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+    void chooseImpulseResponse();
+    void setImpulseFile(const juce::File& file);
+
+    te::SafeSelectable<te::Plugin> pluginRef;
+    NormaLookAndFeel& laf;
+    PluginHeaderBar headerBar;
+    juce::Rectangle<int> cardBounds;
+    juce::Rectangle<int> impulseBounds;
+    std::vector<std::unique_ptr<Row>> rows;
+    bool withImpulseLoader = false;
+    juce::TextButton loadIrButton { "Load IR" };
+    juce::Label impulseName;
+    std::unique_ptr<juce::FileChooser> chooser;
+};
+
 std::unique_ptr<juce::Component> createBuiltInEditorComponent(
     te::Plugin& plugin,
     NormaLookAndFeel& laf);

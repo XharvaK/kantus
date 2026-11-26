@@ -15,7 +15,6 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
-
 #include <cmath>
 #include <iostream>
 #include <optional>
@@ -1692,6 +1691,29 @@ int countSlidersIn(juce::Component& root)
     return count;
 }
 
+bool writePanelSnapshot(juce::Component* view, const juce::String& name)
+{
+    if (view == nullptr)
+        return false;
+
+    view->setSize(520, 340);
+    const auto image = view->createComponentSnapshot(view->getLocalBounds(), false, 1.0f);
+
+    if (! image.isValid())
+        return false;
+
+    const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("kantus-" + name + ".png");
+    file.deleteFile();
+    juce::FileOutputStream stream(file);
+
+    if (! stream.openedOk())
+        return false;
+
+    juce::PNGImageFormat png;
+    return png.writeImageToStream(image, stream);
+}
+
 bool writeImpulseForTest(const juce::File& file)
 {
     file.deleteFile();
@@ -1731,6 +1753,8 @@ void testTracktionFxPanels(const CheckFn& check, AudioSession& session, const ju
     check("C07 the Tracktion Chorus panel has parameter controls (sliders "
               + juce::String(chorusControls) + ")",
           chorusView != nullptr && chorusControls >= 4);
+    check("C07 the Tracktion Chorus panel renders a Norma snapshot",
+          writePanelSnapshot(chorusView.get(), "c07-chorus"));
 
     auto phaser = edit.getPluginCache().createNewPlugin(te::PhaserPlugin::xmlTypeName, {});
     auto phaserView = phaser != nullptr ? createBuiltInEditorComponent(*phaser, laf) : nullptr;
@@ -1738,6 +1762,8 @@ void testTracktionFxPanels(const CheckFn& check, AudioSession& session, const ju
     check("C07 the Tracktion Phaser panel has parameter controls (sliders "
               + juce::String(phaserControls) + ")",
           phaserView != nullptr && phaserControls >= 3);
+    check("C07 the Tracktion Phaser panel renders a Norma snapshot",
+          writePanelSnapshot(phaserView.get(), "c07-phaser"));
 
     auto* track = session.getProjectController().addAudioTrack("C07 IR");
     auto ir = edit.getPluginCache().createNewPlugin(te::ImpulseResponsePlugin::xmlTypeName, {});
@@ -1753,6 +1779,8 @@ void testTracktionFxPanels(const CheckFn& check, AudioSession& session, const ju
     check("C07 the Tracktion Impulse Response panel has parameter controls (sliders "
               + juce::String(irControls) + ")",
           irView != nullptr && irControls >= 5);
+    check("C07 the Tracktion Impulse Response panel renders a Norma snapshot",
+          writePanelSnapshot(irView.get(), "c07-impulse"));
 
     const auto impulse = directory.getChildFile("c07-impulse.wav");
     const bool wrote = writeImpulseForTest(impulse);

@@ -1,6 +1,8 @@
 #include "engine/commands/CommandModules.h"
 
+#include "engine/BuiltInEffects.h"
 #include "engine/MultiOutRouting.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
@@ -264,6 +266,42 @@ CommandResult handlePluginOutputsRemove(CommandService& service, const juce::var
     return result;
 }
 
+CommandResult handlePluginIrLoad(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+    auto* plugin = findHostedPluginById(edit, argValue(args, "pluginId").toString());
+
+    if (plugin == nullptr)
+        return rejectedResult("rejected.not_found", "No plugin with that id.");
+
+    const auto pathText = argValue(args, "filePath").toString().trim();
+
+    if (pathText.isEmpty())
+        return badArgsResult("filePath is required", "filePath");
+
+    juce::File file(pathText);
+
+    if (! juce::File::isAbsolutePath(pathText))
+        file = PatchLibrary::contentRoot().getChildFile(pathText);
+
+    juce::String error;
+
+    if (! loadImpulseResponseFile(*plugin, file, &error))
+        return rejectedResult("rejected.plugin_ir",
+                              error.isNotEmpty()
+                                  ? error
+                                  : juce::String("The impulse response could not be loaded."));
+
+    auto readback = makeObject();
+    setProp(readback, "pluginId", plugin->itemID.toString());
+    setProp(readback, "filePath", file.getFullPathName());
+    setProp(readback, "name", plugin->state.getProperty(te::IDs::name).toString());
+
+    auto result = appliedResult("plugin.ir.load", readback);
+    result.status = "applied_verified";
+    return result;
+}
+
 juce::var sidechainReadback(const te::Plugin& plugin)
 {
     auto readback = makeObject();
@@ -385,6 +423,21 @@ void appendPluginHostingSpecs(std::vector<CommandSpec>& list)
                      objectSchema({ { "pluginId", stringSchema(1) } }, { "pluginId" }),
                      [](CommandService& service, const juce::var& args) {
                          return handlePluginOutputsRemove(service, args);
+                     } });
+
+    list.push_back({ "plugin.ir.load", "Load Impulse Response", "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) }, { "filePath", stringSchema(1) } },
+                                  { "pluginId", "filePath" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginIrLoad(service, args);
+                     } });
+
+    list.push_back({ "kantus.plugin.ir.load", "Load Impulse Response (agent name)",
+                     "reversible", "document",
+                     objectSchema({ { "pluginId", stringSchema(1) }, { "filePath", stringSchema(1) } },
+                                  { "pluginId", "filePath" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginIrLoad(service, args);
                      } });
 
     list.push_back({ "plugin.sidechain.set", "Set Sidechain Source", "reversible", "document",

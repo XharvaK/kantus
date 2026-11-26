@@ -1,6 +1,7 @@
 #include "engine/BuiltInEffects.h"
 
 #include "engine/AirwindowsCatalog.h"
+#include "engine/UndoScope.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
@@ -165,6 +166,64 @@ const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
 const std::vector<StockChainPreset>& stockChainPresets()
 {
     return kStockChains;
+}
+
+bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::String* error)
+{
+    auto* ir = dynamic_cast<te::ImpulseResponsePlugin*>(&plugin);
+
+    if (ir == nullptr) {
+        if (error != nullptr)
+            *error = "That plugin is not an impulse response loader.";
+        return false;
+    }
+
+    if (! file.existsAsFile()) {
+        if (error != nullptr)
+            *error = "No impulse response file at that path.";
+        return false;
+    }
+
+    const auto extension = file.getFileExtension().toLowerCase();
+
+    if (extension != ".wav" && extension != ".flac") {
+        if (error != nullptr)
+            *error = "Use a WAV or FLAC impulse response.";
+        return false;
+    }
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0) {
+        if (error != nullptr)
+            *error = "The impulse response could not be read.";
+        return false;
+    }
+
+    juce::AudioBuffer<float> buffer(juce::jmax(1, static_cast<int>(reader->numChannels)),
+                                    static_cast<int>(reader->lengthInSamples));
+
+    if (! reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true)) {
+        if (error != nullptr)
+            *error = "The impulse response could not be read.";
+        return false;
+    }
+
+    undo::beginTransaction(plugin.edit, "Load Impulse Response");
+    ir->name = file.getFileNameWithoutExtension();
+
+    // The buffer overload stores the impulse as FLAC in the plugin state, which is what
+    // reloads it after a project load, so a WAV source survives a save and reload.
+    if (! ir->loadImpulseResponse(std::move(buffer), reader->sampleRate,
+                                  static_cast<int>(reader->bitsPerSample))) {
+        if (error != nullptr)
+            *error = "The impulse response could not be loaded.";
+        return false;
+    }
+
+    return true;
 }
 
 } // namespace kantus
