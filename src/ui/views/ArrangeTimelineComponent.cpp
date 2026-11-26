@@ -3495,6 +3495,22 @@ void ArrangeTimelineComponent::updateHeaderWidgetFromTrack(HeaderWidgets& w)
         w.discloseBtn->setTooltip("Expand / Collapse Track Stack");
     } else {
         w.discloseBtn->setTooltip("Expand / Collapse Take Folder");
+
+        // A track can become an aux bus after its header exists (an AuxReturn plugin is the
+        // marker), so the record and input state follows the track on every rebuild
+        // (plan 22 item 2H-B08).
+        bool isBus = false;
+        if (edit != nullptr) {
+            if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(te::findTrackForID(*edit, w.trackId)))
+                isBus = ProjectController::isAuxBusTrack(*audioTrack);
+        }
+
+        w.recordBtn.setEnabled(! isBus);
+        w.monitorBtn.setEnabled(! isBus);
+        w.recordBtn.setTooltip(isBus ? "Aux tracks receive audio via sends, not direct recording"
+                                     : "Record Arm");
+        w.monitorBtn.setTooltip(isBus ? "Aux tracks do not have direct input monitoring"
+                                      : "Input Monitoring");
     }
 }
 
@@ -7657,6 +7673,8 @@ void ArrangeTimelineComponent::mouseDown(const juce::MouseEvent& event)
     dragTransactionOpened = false;
     dragIsAltDuplicate = false;
     altDuplicateCreated = false;
+    lastClipDragWriteMs = 0.0;
+    clipDragWritePending = false;
     initialClipStates.clear();
     activeClipId = {};
     activeTrackId = {};
@@ -8343,6 +8361,8 @@ void ArrangeTimelineComponent::applyClipMoveDrag(juce::Point<int> pos,
     const double nowMs = juce::Time::getMillisecondCounterHiRes();
     if (!force && (nowMs - lastClipDragWriteMs) < kClipDragWriteIntervalMs) {
         clipDragWritePending = true;
+        pendingClipDragPos = pos;
+        pendingClipDragMods = mods;
         repaint();
         return;
     }
@@ -8824,6 +8844,8 @@ void ArrangeTimelineComponent::mouseUp(const juce::MouseEvent& event)
     dragTransactionOpened = false;
     dragIsAltDuplicate = false;
     altDuplicateCreated = false;
+    clipDragWritePending = false;
+    lastClipDragWriteMs = 0.0;
 
     if (finishedMode == DragMode::tempoLaneMove || finishedMode == DragMode::signatureLaneMove) {
         const int pointIndex = dragMapPointIndex;
@@ -9378,6 +9400,15 @@ void ArrangeTimelineComponent::timerCallback()
     if (perf.enabled)
         ++perf.timerTicks;
 
+    // A live drag that paused between moves writes its pending position once the throttle
+    // interval elapsed, even when no further mouse event arrives (plan 22 item 2H-B08).
+    if (clipDragWritePending && dragMode == DragMode::moveClips && dragDidMove
+        && juce::Time::getMillisecondCounterHiRes() - lastClipDragWriteMs >= kClipDragWriteIntervalMs) {
+        clipDragWritePending = false;
+        ++clipDragTimerFlushes;
+        applyClipMoveDrag(pendingClipDragPos, pendingClipDragMods, true);
+    }
+
     bool needsRepaint = false;
     bool needsFullRepaint = false;
     bool playheadMoved = false;
@@ -9443,6 +9474,18 @@ void ArrangeTimelineComponent::timerCallback()
         needsFullRepaint = true;
     }
     wasRecording = recordingNow;
+
+    if (recordingNow && ! needsFullRepaint && ! timelineBounds.isEmpty()) {
+        // While the transport records, repaint the growing clip span from the record start
+        // to the playhead, so the drawn take keeps up without a full repaint
+        // (plan 22 item 2H-B08).
+        const double posBeats = edit->tempoSequence.toBeats(edit->getTransport().getPosition()).inBeats();
+        const float x0 = beatToX(std::min(recordStartBeat, posBeats));
+        const float x1 = beatToX(std::max(recordStartBeat, posBeats));
+        const int widthPx = std::max(1, juce::roundToInt(x1 - x0));
+        requestPlaybackRepaintArea({ juce::roundToInt(x0), timelineBounds.getY(),
+                                     widthPx, timelineBounds.getHeight() });
+    }
 
     if (playingNow || recordingNow) {
         needsRepaint = true;
