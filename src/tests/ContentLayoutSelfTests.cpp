@@ -36,6 +36,43 @@ struct TempContentRoot
     juce::File root;
 };
 
+#if JUCE_WINDOWS
+juce::File findPowerShellForContentTests()
+{
+    const auto systemPowerShell = juce::File::getSpecialLocation (juce::File::windowsSystemDirectory)
+                                      .getChildFile ("WindowsPowerShell")
+                                      .getChildFile ("v1.0")
+                                      .getChildFile ("powershell.exe");
+
+    return systemPowerShell.existsAsFile() ? systemPowerShell : juce::File ("powershell.exe");
+}
+
+/** Runs fetch-content.ps1 with stdout and stderr in a file, so a long dry run cannot fill a pipe. */
+bool runContentScript (const juce::File& script, const juce::String& arguments, const juce::File& output)
+{
+    juce::StringArray command;
+    command.add ("cmd.exe");
+    command.add ("/c");
+    command.add ("\"" + findPowerShellForContentTests().getFullPathName()
+                 + "\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""
+                 + script.getFullPathName() + "\" " + arguments
+                 + " > \"" + output.getFullPathName() + "\" 2>&1");
+
+    juce::ChildProcess process;
+
+    if (! process.start (command))
+        return false;
+
+    if (! process.waitForProcessToFinish (240000))
+    {
+        process.kill();
+        return false;
+    }
+
+    return process.getExitCode() == 0;
+}
+#endif
+
 } // namespace
 
 void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
@@ -204,6 +241,76 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
                                                   : noneWithoutReason.joinIntoString ("; ")),
                noneWithoutReason.isEmpty());
     }
+
+#if JUCE_WINDOWS
+    // 7. F-02: the content dry run lists every Wave A library with its official URL, a target
+    //    path and a size, and downloads nothing. The real fetch is OWNER-RUN.
+    {
+        const auto resources = PatchLibrary::resourcesRoot();
+        const auto script = resources.getParentDirectory()
+                                .getChildFile ("scripts")
+                                .getChildFile ("fetch-content.ps1");
+
+        struct WaveALibrary { const char* id; const char* url; };
+        static const WaveALibrary waveA[] {
+            { "jrhodes3d", "https://github.com/sfzinstruments/jlearman.jRhodes3d" },
+            { "gregsullivan-e-pianos", "https://github.com/sfzinstruments/GregSullivan.E-Pianos" },
+            { "osiris-piano", "https://github.com/sfzinstruments/Osiris_Piano" },
+            { "vsco2", "https://github.com/sgossner/VSCO-2-CE/tree/SFZ" },
+            { "black-and-blue-basses", "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses" },
+            { "double-bass", "https://github.com/sfzinstruments/dsmolken.double-bass" },
+            { "black-and-green-guitars", "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars" },
+            { "mtg-solo-sax", "https://github.com/sfzinstruments/MTG.SoloSax" },
+            { "naked-drums", "https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums" },
+            { "virtuosity-drums", "https://github.com/sfzinstruments/virtuosity_drums" },
+            { "aliexpress-erhu", "https://github.com/sfzinstruments/aliexpress-erhu" },
+            { "steel-drum", "https://github.com/sfzinstruments/jlearman.SteelDrum" },
+            { "discord-gm", "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank" }
+        };
+
+        const auto tempFolder = juce::File::getSpecialLocation (juce::File::tempDirectory);
+        const auto root = tempFolder.getChildFile ("kantus-f02-dry-" + juce::Uuid().toString());
+        const auto output = tempFolder.getChildFile ("kantus-f02-dry-run-" + juce::Uuid().toString() + ".txt");
+
+        const bool ran = runContentScript (script, "-Root \"" + root.getFullPathName() + "\" -DryRun", output);
+        const auto text = output.loadFileAsString();
+        output.deleteFile();
+
+        juce::StringArray missing;
+        for (const auto& library : waveA)
+            if (! text.contains (library.id) || ! text.contains (library.url))
+                missing.add (library.id);
+
+        check ("F-02 the content dry run finishes: "
+                   + (ran ? juce::String ("exit 0") : juce::String ("the script did not run")),
+               ran && text.contains ("Dry run finished"));
+        check ("F-02 the dry run lists every Wave A library with its official URL ("
+                   + juce::String (static_cast<int> (sizeof (waveA) / sizeof (waveA[0])))
+                   + " libraries): "
+                   + (missing.isEmpty() ? juce::String ("complete") : missing.joinIntoString ("; ")),
+               missing.isEmpty());
+        check ("F-02 the dry run reports a library count, a total size and a license per row",
+               text.contains ("Libraries:") && text.contains ("Total size:")
+                   && text.contains ("GB") && text.contains ("CC0-1.0")
+                   && text.contains ("NOASSERTION"));
+        check ("F-02 the dry run downloads nothing and creates no content root",
+               ! text.containsIgnoreCase ("  downloading ") && ! root.exists());
+
+        // -Only selects one library and still downloads nothing.
+        const auto onlyOutput = tempFolder.getChildFile ("kantus-f02-only-" + juce::Uuid().toString() + ".txt");
+        const bool onlyRan = runContentScript (script,
+                                               "-Root \"" + root.getFullPathName() + "\" -DryRun -Only vsco2",
+                                               onlyOutput);
+        const auto onlyText = onlyOutput.loadFileAsString();
+        onlyOutput.deleteFile();
+
+        check ("F-02 -Only lists the selected library only",
+               onlyRan && onlyText.contains ("Libraries: 1 total")
+                   && onlyText.contains ("VSCO-2-CE") && ! root.exists());
+    }
+#else
+    check ("F-02 the content dry run is Windows only (skipped)", true);
+#endif
 }
 
 } // namespace kantus::tests
