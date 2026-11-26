@@ -935,8 +935,18 @@ te::Plugin* ChannelStripComponent::findSidechainTarget() const
     if (masterStrip)
         return nullptr;
 
-    // G-05 feeds Channel Dynamics. G-06 extends this to hosted plugins with a key input bus.
-    return findChannelDynamics();
+    // Channel Dynamics is the strip's own dynamics unit, so it stays the target when present.
+    // Otherwise the first insert that reports a key input (for example a hosted VST3 with a
+    // second input bus) owns the key row.
+    if (auto* dynamics = findChannelDynamics())
+        return dynamics;
+
+    if (auto* list = getActivePluginList())
+        for (auto* plugin : *list)
+            if (plugin != nullptr && plugin->canSidechain())
+                return plugin;
+
+    return nullptr;
 }
 
 bool ChannelStripComponent::hasSidechainTarget() const

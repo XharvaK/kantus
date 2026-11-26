@@ -1140,8 +1140,10 @@ bool insertPreFaderSend(te::AudioTrack& source, int busNumber)
 
 bool PluginHostManager::canPluginUseSidechain(te::Plugin& plugin)
 {
-    // G-05 feeds Channel Dynamics. Hosted VST3 second input buses are G-06.
-    return dynamic_cast<ChannelDynamicsPlugin*>(&plugin) != nullptr && plugin.canSidechain();
+    // Any plugin that reports more than its main stereo input can take a key: Channel
+    // Dynamics' declared Key L/R channels and a hosted VST3 second input bus both qualify.
+    // The engine routes the source track into channels 2 and 3 for both cases.
+    return plugin.canSidechain();
 }
 
 std::vector<PluginHostManager::SidechainSource> PluginHostManager::getSidechainSources(te::Edit& edit,

@@ -1,4 +1,4 @@
-#include "tests/HostingSelfTests.h"
+﻿#include "tests/HostingSelfTests.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "engine/AudioAnalysis.h"
@@ -194,6 +194,12 @@ void testPluginManagerWindow(const CheckFn& check, AudioSession& session, const 
 
 constexpr double kSidechainSampleRate = 48000.0;
 constexpr double kSidechainRenderSeconds = 1.05;
+// The kick runs from 0.20 s to 0.32 s and fades out over its last 20 ms, so the duck window
+// stays fully inside the sustain and the baseline window sits before the first kick.
+constexpr double kSidechainBaselineStart = 0.05;
+constexpr double kSidechainBaselineEnd = 0.15;
+constexpr double kSidechainDuckStart = 0.23;
+constexpr double kSidechainDuckEnd = 0.29;
 
 /** Writes the mono test audio: a 60 Hz kick at 0.20 s, or a sustained 1 kHz tone. */
 bool writeSidechainTestAudio(const juce::File& file, bool kick)
@@ -366,8 +372,8 @@ void testChannelDynamicsSidechainDucking(const CheckFn& check, AudioSession& ses
     double rate = kSidechainSampleRate;
     const bool read = rendered && readSidechainRender(renderFile, audio, rate);
 
-    const double baselineDb = read ? sidechainRmsDb(audio, rate, 0.05, 0.15) : -200.0;
-    const double duckedDb = read ? sidechainRmsDb(audio, rate, 0.26, 0.34) : -200.0;
+    const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
+    const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
     const double duckDb = baselineDb - duckedDb;
 
     check("G05 Channel Dynamics reports a key input (input channels "
@@ -818,8 +824,8 @@ void testHostedSidechainBus(const CheckFn& check, AudioSession& session, const j
     double rate = kSidechainSampleRate;
     const bool read = rendered && readSidechainRender(renderFile, audio, rate);
 
-    const double baselineDb = read ? sidechainRmsDb(audio, rate, 0.05, 0.15) : -200.0;
-    const double duckedDb = read ? sidechainRmsDb(audio, rate, 0.26, 0.34) : -200.0;
+    const double baselineDb = read ? sidechainRmsDb(audio, rate, kSidechainBaselineStart, kSidechainBaselineEnd) : -200.0;
+    const double duckedDb = read ? sidechainRmsDb(audio, rate, kSidechainDuckStart, kSidechainDuckEnd) : -200.0;
     const double duckDb = baselineDb - duckedDb;
 
     check("G06 a hosted plugin with a second input bus reports its key channels (inputs "
