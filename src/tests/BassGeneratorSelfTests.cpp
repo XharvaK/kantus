@@ -1856,6 +1856,16 @@ void testVocabularyAndVariation (const CheckFn& check)
                 break;
             }
 
+        // 2H-A06: a tie over the bar line sounds the anchor through the line instead of
+        // retriggering it, so a note crossing the start is the anchor.
+        if (variedAnchor == nullptr)
+            for (const auto& n : variedNotes)
+                if (n.startBeats < start - 0.03 && n.startBeats + n.lengthBeats > start + 0.03)
+                {
+                    variedAnchor = &n;
+                    break;
+                }
+
         if (plainAnchor == nullptr || variedAnchor == nullptr)
         {
             anchorsSame = false;
@@ -2209,11 +2219,19 @@ void testHardening (const CheckFn& check)
         locked.fills = 0.0;
         locked.complexity = 0.9;
 
-        double worstMs = 999.0;
+        double nearestToGrid = 999.0;
+        double startAtGrid = 0.0;
 
         for (const auto& n : notesOf (BassGenerator::generate (locked, ctx)))
-            if (std::abs (n.startBeats - onset.beat) <= ms (12.0, 120.0))
-                worstMs = std::min (worstMs, std::abs (n.startBeats - onset.beat) * 60000.0 / 120.0);
+            if (std::abs (n.startBeats - onset.gridBeat) < nearestToGrid)
+            {
+                nearestToGrid = std::abs (n.startBeats - onset.gridBeat);
+                startAtGrid = n.startBeats;
+            }
+
+        const double worstMs = nearestToGrid < 0.15
+                                   ? std::abs (startAtGrid - onset.beat) * 60000.0 / 120.0
+                                   : 999.0;
 
         check ("BassGen_SwungKickLockKeepsTheKickTime (" + juce::String (worstMs, 1) + " ms)",
                worstMs <= 10.0);
@@ -2243,44 +2261,57 @@ void testHardening (const CheckFn& check)
     // A tie over the bar line is a real held note, and the dead note mutation never doubles a
     // dead note on the same tick.
     {
-        BandContext ctx = makeContext (32.0);
-        ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7, 10 }),
-                       makeChord (16.0, 32.0, 5, -1, { 0, 4, 7, 10 }) };
-        ctx.normalise();
-
-        auto varied = request ("funkSlap", 71);
-        varied.bars = 8;
-        varied.variation = 1.0;
-        varied.complexity = 0.8;
-        varied.humanize = 0.0;
-        varied.fills = 0.0;
-
-        const auto events = notesOf (BassGenerator::generate (varied, ctx));
         int ties = 0;
         double longestTie = 0.0;
-
-        for (const auto& n : events)
-        {
-            const double barline = std::floor (n.startBeats / 4.0 + 1.0e-9) * 4.0 + 4.0;
-
-            if (n.startBeats < barline - 1.0e-6 && n.startBeats + n.lengthBeats > barline + 0.05)
-            {
-                ++ties;
-                longestTie = std::max (longestTie, n.lengthBeats);
-            }
-        }
-
         int deadDuplicates = 0;
 
-        for (std::size_t i = 0; i < events.size(); ++i)
-            for (std::size_t j = i + 1; j < events.size(); ++j)
-                if (std::abs (events[i].startBeats - events[j].startBeats) < 1.0e-6
-                    && events[i].articulation == "ghost" && events[j].articulation == "ghost")
-                    ++deadDuplicates;
+        for (std::uint32_t seed = 71; seed <= 74; ++seed)
+        {
+            BandContext ctx = makeContext (64.0);
+            ctx.chords = { makeChord (0.0, 64.0, 0, -1, { 0, 4, 7, 10 }) };
+            ctx.normalise();
+
+            auto varied = request ("funkSlap", seed);
+            varied.bars = 16;
+            varied.variation = 1.0;
+            varied.complexity = 0.8;
+            varied.humanize = 0.0;
+            varied.fills = 0.0;
+
+            const auto events = notesOf (BassGenerator::generate (varied, ctx));
+
+            for (const auto& n : events)
+            {
+                const double barline = std::floor (n.startBeats / 4.0 + 1.0e-9) * 4.0 + 4.0;
+
+                if (n.startBeats < barline - 1.0e-6 && n.startBeats + n.lengthBeats > barline + 0.05)
+                {
+                    ++ties;
+                    longestTie = std::max (longestTie, n.lengthBeats);
+                }
+            }
+
+            for (std::size_t i = 0; i < events.size(); ++i)
+                for (std::size_t j = i + 1; j < events.size(); ++j)
+                    if (std::abs (events[i].startBeats - events[j].startBeats) < 1.0e-6
+                        && events[i].articulation == "ghost" && events[j].articulation == "ghost")
+                        ++deadDuplicates;
+        }
 
         check ("BassGen_BarlineTieAndDeadNoteSlots (" + juce::String (ties) + " ties, longest "
                    + juce::String (longestTie, 2) + ", " + juce::String (deadDuplicates) + " doubles)",
                ties > 0 && longestTie > 0.5 && deadDuplicates == 0);
+    }
+
+    // An empty string keeps the request's fallback instead of reading as false.
+    {
+        auto defaults = request ("rockFinger", 81);
+        auto recipe = BassGenerator::requestToVar (defaults);
+        recipe.getDynamicObject()->setProperty (juce::Identifier ("followChords"), juce::String());
+        const auto parsed = BassGenerator::requestFromVar (recipe);
+
+        check ("BassGen_EmptyStringKeepsTheBooleanFallback",
+               parsed.followChords == defaults.followChords);
     }
 }
 

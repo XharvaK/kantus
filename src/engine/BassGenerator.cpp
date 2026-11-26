@@ -592,6 +592,7 @@ struct Note
     bool locked = false;              // placed by the band lock, timed by the kick
     bool kickAdded = false;
     double kickBeat = 0.0;            // played beat of the kick that locked this note
+    double kickResidualMs = 0.0;      // the kick's own unswung residual, 2H-A06
     bool presetPitch = false;         // walking notes come with their pitch and length
     bool approach = false;
     bool passing = false;
@@ -1361,6 +1362,10 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
 {
     for (const auto& plan : p.approaches)
     {
+        // 2H-A06: a none plan means Melody asks for no approach, so no note is invented.
+        if (plan.kind == "none")
+            continue;
+
         const double change = plan.changeBeat;
         bool anyInWindow = false;
         Note* slot = nullptr;
@@ -1394,8 +1399,13 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
             if (plan.firstPitch != 0)
             {
                 const double firstBeat = slot->straight - 0.25;
+                bool occupied = false;
 
-                if (firstBeat > change - 1.0 - kEps)
+                for (const auto& other : notes)
+                    if (&other != slot && std::abs (other.straight - firstBeat) < 0.01)
+                        occupied = true;
+
+                if (! occupied && firstBeat > change - 1.0 - kEps)
                 {
                     Note enclosure;
                     enclosure.straight = firstBeat;
@@ -1530,6 +1540,7 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
             nearest->straight = grid;
             nearest->locked = true;
             nearest->kickBeat = kick.beat;
+            nearest->kickResidualMs = kick.offsetMs;
             continue;
         }
 
@@ -1541,6 +1552,7 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
             n.locked = true;
             n.kickAdded = true;
             n.kickBeat = kick.beat;
+            n.kickResidualMs = kick.offsetMs;
             n.absBar = absBar;
             notes.push_back (n);
         }
@@ -2087,12 +2099,13 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
         }
 
         // 3. Tie over a bar line: the last note of the bar is held across the line when the
-        // next bar starts on the same pitch class. The anchor itself is never touched.
+        // next bar starts on the same pitch class. The anchor is merged into the tie so the
+        // monophony pass does not clip the held note at the line.
         if (drawUnit (p.seed, "mutate", absBar, 3, "tie") < chance)
         {
-            const Note* nextAnchor = nullptr;
+            Note* nextAnchor = nullptr;
 
-            for (const auto& n : notes)
+            for (auto& n : notes)
                 if (! n.deleted && std::abs (n.straight - barEnd) < 0.05)
                     nextAnchor = &n;
 
@@ -2102,9 +2115,23 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                 if (last == nullptr || n->straight > last->straight)
                     last = n;
 
-            if (last != nullptr && nextAnchor != nullptr
+            if (last != nullptr && nextAnchor != nullptr && nextAnchor != last
                 && pcOf (last->pitch) == pcOf (nextAnchor->pitch))
-                last->rawLength += 0.5;
+            {
+                // Hold the anchor's own pitch through the line for a full beat, and clear the
+                // notes inside that hold, so the monophony pass cannot clip the tie at the
+                // line and the anchor keeps sounding through the next beat.
+                const double holdBeats = 1.0;
+                last->pitch = nextAnchor->pitch;
+                last->rawLength = juce::jmax (last->rawLength,
+                                              (nextAnchor->straight + holdBeats) - last->straight);
+
+                for (auto& n : notes)
+                    if (&n != last && ! n.deleted && ! n.fill
+                        && n.straight >= nextAnchor->straight - 0.01
+                        && n.straight < nextAnchor->straight + holdBeats - 0.01)
+                        n.deleted = true;
+            }
         }
 
         // 4. Insert a dead note into a gap of more than two 16ths.
@@ -2124,6 +2151,16 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                 if (onsets[i + 1] - onsets[i] <= 0.5 + kEps)
                     continue;
 
+                const double deadBeat = onsets[i] + 0.25;
+                bool occupied = false;
+
+                for (const auto& n : notes)
+                    if (! n.deleted && std::abs (n.straight - deadBeat) < 0.01)
+                        occupied = true;
+
+                if (occupied)
+                    continue;
+
                 int pitch = p.anchors.empty() ? low : p.anchors.front();
 
                 for (const auto& n : notes)
@@ -2131,7 +2168,7 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                         pitch = n.pitch;
 
                 Note dead;
-                dead.straight = onsets[i] + 0.25;
+                dead.straight = deadBeat;
                 dead.rawLength = 0.25;
                 dead.role = 'x';
                 dead.dead = true;
@@ -2168,14 +2205,16 @@ void assignTiming (const Plan& p, std::vector<Note>& notes)
     {
         if (n.locked)
         {
-            const double kickResidualMs = players::beatsToMs (n.kickBeat - n.straight, p.bpm);
+            // 2H-A06: the onset carries the kick's unswung residual already; use that instead
+            // of the swung distance, so a swung kick is not moved a second time.
+            const double kickResidualMs = n.kickResidualMs;
             const double ownMs = std::sqrt (1.0 - rho * rho) * sigmaBassMs (humanize)
                                  * drawNormal (p.seed, "kickTiming", n.absBar,
                                                barStepOf (p, n.straight), "kickTiming");
             const double residualMs = weight
                                       * juce::jlimit (-residualLimitMs, residualLimitMs,
                                                       rho * kickResidualMs + ownMs);
-            n.performed = n.kickBeat + players::msToBeats (p.style->pocketMs + residualMs, p.bpm);
+            n.performed = juce::jmax (0.0, n.kickBeat + players::msToBeats (p.style->pocketMs + residualMs, p.bpm));
             continue;
         }
 
@@ -2370,7 +2409,7 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
     const int slideRange = BassGenerator::slideRangeFor (p.request);
 
     notes.erase (std::remove_if (notes.begin(), notes.end(),
-                                 [regionEnd] (const Note& n) { return n.performed >= regionEnd - kEps; }),
+                                 [regionEnd] (const Note& n) { return n.deleted || n.performed >= regionEnd - kEps; }),
                  notes.end());
 
     std::stable_sort (notes.begin(), notes.end(),
@@ -2512,7 +2551,7 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
             continue;
 
         const double nextStart = i + 1 < kept.size() ? kept[i + 1].performed : kInf;
-        const double rampStart = start - players::msToBeats (1.0, p.bpm);
+        const double rampStart = juce::jmax (0.0, start - players::msToBeats (1.0, p.bpm));
         const double rampEnd = start + players::msToBeats (kSlideTimeMs, p.bpm);
         const double cut = juce::jmin (rampEnd, nextStart - players::msToBeats (1.0, p.bpm));
         // The wheel range was declared with RPN 0 above: synth styles bend a full octave,
@@ -2827,8 +2866,17 @@ bool readBool (const juce::var& object, const char* key, bool fallback)
     if (value.isBool() || value.isInt() || value.isInt64() || value.isDouble())
         return static_cast<bool> (value);
 
+    // 2H-A06: an empty or unknown string keeps the fallback instead of reading as false.
     if (value.isString())
-        return static_cast<bool> (value);
+    {
+        const auto text = value.toString().trim();
+
+        if (text == "1" || text.equalsIgnoreCase ("true") || text.equalsIgnoreCase ("yes"))
+            return true;
+
+        if (text == "0" || text.equalsIgnoreCase ("false") || text.equalsIgnoreCase ("no"))
+            return false;
+    }
 
     return fallback;
 }
