@@ -5900,6 +5900,11 @@ CommandResult handlePluginRemove(CommandService& service, const juce::var& args)
     const auto pluginId = plugin->itemID.toString();
     const auto name = plugin->getDisplayName();
     undo::beginTransaction(edit, "Remove Plugin");
+
+    // Drop a key bus and its send while the plugin still exists, inside the remove
+    // transaction, so undo restores the plugin and its key assignment together
+    // (plan 22 item 2H-M02).
+    PluginHostManager::cleanupSidechainForDeletedPlugin(edit, *plugin);
     plugin->deleteFromParent();
 
     auto readback = makeObject();

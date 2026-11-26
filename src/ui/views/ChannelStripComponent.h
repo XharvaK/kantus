@@ -276,6 +276,8 @@ private:
     /** The plugin on this strip whose key input the sidechain row feeds. */
     te::Plugin* findSidechainTarget() const;
     bool hasSidechainTarget() const;
+    /** 2H-M02 test hook: choose the plugin the key row feeds without opening the menu. */
+    void selectSidechainTargetForTest(te::Plugin& plugin) { selectedSidechainTargetId = plugin.itemID; }
     juce::String getSidechainLabel() const;
     juce::PopupMenu buildSidechainMenu() const;
     void showSidechainMenu();
@@ -301,6 +303,7 @@ private:
     bool masterStrip = false;
     bool automationGestureActive = false;
     te::SafeSelectable<te::AudioTrack> audioTrack;
+    te::EditItemID selectedSidechainTargetId;
     bool selected = false;
     bool updatingControls = false;
 

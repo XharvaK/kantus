@@ -518,7 +518,10 @@ void MixerViewComponent::refreshTracks()
                                         : nullptr;
 
     for (auto* track : allTracks) {
-        if (track == nullptr || !matchesFilter(*track))
+        // Internal sidechain key buses carry the key signal and are not user mixer strips
+        // (plan 22 item 2H-M02).
+        if (track == nullptr || PluginHostManager::isSidechainKeyBus(*track)
+            || !matchesFilter(*track))
             continue;
 
         std::unique_ptr<ChannelStripComponent> strip;

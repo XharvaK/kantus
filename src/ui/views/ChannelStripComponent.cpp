@@ -646,6 +646,8 @@ int ChannelStripComponent::countAuxBusesInUse(te::Edit& editRef)
     for (auto* track : te::getAudioTracks(editRef)) {
         if (track == nullptr)
             continue;
+        if (PluginHostManager::isSidechainKeyBus(*track))
+            continue;
         for (const int busNumber : auxBusNumbersOf(*track)) {
             if (busNumber >= 0 && busNumber < kMaxAuxBusCount)
                 inUse[static_cast<std::size_t>(busNumber)] = true;
@@ -664,6 +666,8 @@ std::vector<ChannelStripComponent::AuxBusMenuEntry> ChannelStripComponent::getAu
     std::array<juce::String, kMaxAuxBusCount> busTrackNames {};
     for (auto* track : te::getAudioTracks(*edit)) {
         if (track == nullptr)
+            continue;
+        if (PluginHostManager::isSidechainKeyBus(*track))
             continue;
 
         const bool isBusTrack = ProjectController::isAuxBusTrack(*track);
@@ -716,6 +720,7 @@ void ChannelStripComponent::setTrack(te::AudioTrack* track)
     if (audioTrack.get() != track) {
         detachLevelMeasurer();
         audioTrack = track;
+        selectedSidechainTargetId = {};
         resetMeterClip();
         attachLevelMeasurer();
     }
@@ -729,6 +734,7 @@ void ChannelStripComponent::setEdit(te::Edit& newEdit)
     edit = &newEdit;
     if (!masterStrip)
         audioTrack = nullptr;
+    selectedSidechainTargetId = {};
     resetMeterClip();
     refreshFromTrack();
 }
@@ -951,9 +957,19 @@ te::Plugin* ChannelStripComponent::findSidechainTarget() const
     if (masterStrip)
         return nullptr;
 
-    // Channel Dynamics is the strip's own dynamics unit, so it stays the target when present.
-    // Otherwise the first insert that reports a key input (for example a hosted VST3 with a
-    // second input bus) owns the key row.
+    // An explicit choice wins over Channel Dynamics, so a hosted VST3 with a key input can
+    // own the row even when the strip also has its own dynamics unit (plan 22 item 2H-M02).
+    if (! selectedSidechainTargetId.isInvalid()) {
+        if (auto* list = getActivePluginList())
+            for (auto* plugin : *list)
+                if (plugin != nullptr && plugin->itemID == selectedSidechainTargetId
+                    && plugin->canSidechain())
+                    return plugin;
+    }
+
+    // Channel Dynamics is the strip's own dynamics unit, so it stays the default target when
+    // present. Otherwise the first insert that reports a key input (for example a hosted VST3
+    // with a second input bus) owns the key row.
     if (auto* dynamics = findChannelDynamics())
         return dynamics;
 
@@ -2623,8 +2639,11 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                    auto* cur = safeThis->findTrackInstrument();
                                    auto* starterInst = dynamic_cast<StarterInstrumentPlugin*>(cur);
                                    if (starterInst == nullptr) {
-                                       if (cur != nullptr)
+                                       if (cur != nullptr) {
+                                           if (safeThis->edit != nullptr)
+                                               PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *cur);
                                            cur->deleteFromParent();
+                                       }
                                        auto inserted = safeThis->pluginHost.insertBuiltInOnTrack(*safeTrack, StarterInstrumentPlugin::xmlTypeName, 0);
                                        starterInst = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
                                    }
@@ -2674,8 +2693,11 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
                                                            if (auto* inst = dynamic_cast<StarterInstrumentPlugin*>(asyncSafe->findTrackInstrument()))
                                                                error = inst->getLastSfzLoadStatus().error;
                                                            if (insertedInstrument) {
-                                                               if (auto* inst = asyncSafe->findTrackInstrument())
+                                                               if (auto* inst = asyncSafe->findTrackInstrument()) {
+                                                                   if (asyncSafe->edit != nullptr)
+                                                                       PluginHostManager::cleanupSidechainForDeletedPlugin(*asyncSafe->edit, *inst);
                                                                    inst->deleteFromParent();
+                                                               }
                                                            }
                                                            juce::AlertWindow::showAsync(
                                                                juce::MessageBoxOptions()
@@ -2705,8 +2727,11 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
                                if (result >= 300 && result < 300 + vstInsts.size()) {
                                    safeThis->edit->getUndoManager().beginNewTransaction("Insert VST3 Instrument");
-                                   if (auto* cur = safeThis->findTrackInstrument())
+                                   if (auto* cur = safeThis->findTrackInstrument()) {
+                                       if (safeThis->edit != nullptr)
+                                           PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *cur);
                                        cur->deleteFromParent();
+                                   }
                                    const auto& desc = vstInsts.getReference(result - 300);
                                    auto inserted = safeThis->pluginHost.insertVst3OnTrack(*safeTrack, desc, 0);
                                    safeThis->refreshFromTrack();
@@ -2724,8 +2749,11 @@ void ChannelStripComponent::showInputOrInstrumentMenu()
 
                                if (result == 902) {
                                    safeThis->edit->getUndoManager().beginNewTransaction("Remove Instrument");
-                                   if (auto* cur = safeThis->findTrackInstrument())
+                                   if (auto* cur = safeThis->findTrackInstrument()) {
+                                       if (safeThis->edit != nullptr)
+                                           PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *cur);
                                        cur->deleteFromParent();
+                                   }
                                    safeThis->refreshFromTrack();
                                    safeThis->notifyListChanged();
                                }
@@ -3431,6 +3459,8 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                        safeThis->notifyListChanged();
                                    } else if (action == 3) {
                                        safeThis->edit->getUndoManager().beginNewTransaction("Remove Plugin");
+                                       if (safeThis->edit != nullptr)
+                                           PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *plugin);
                                        plugin->deleteFromParent();
                                        safeThis->refreshFromTrack();
                                        safeThis->notifyListChanged();
@@ -3539,6 +3569,19 @@ juce::PopupMenu ChannelStripComponent::buildFxContextMenu(te::Plugin& plugin,
 
     menu.addSubMenu("Replace", buildReplaceFxMenu(vstFx));
     menu.addSeparator();
+
+    // A hosted VST3 with a key input can own the sidechain row even when Channel Dynamics is
+    // also present, so every sidechain capable insert is individually selectable
+    // (plan 22 item 2H-M02).
+    if (PluginHostManager::canPluginUseSidechain(plugin) && plugin.canSidechain()) {
+        if (selectedSidechainTargetId == plugin.itemID)
+            menu.addItem(5, "Clear Sidechain Key Target");
+        else
+            menu.addItem(4, "Use as Sidechain Key Target");
+
+        menu.addSeparator();
+    }
+
     menu.addItem(3, "Remove");
     return menu;
 }
@@ -3590,7 +3633,31 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                            if (result == 3) {
                                if (safeThis->edit != nullptr)
                                    safeThis->edit->getUndoManager().beginNewTransaction("Remove Plugin");
+                               if (safeThis->edit != nullptr)
+                                   PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit,
+                                                                                       *pluginRef);
                                pluginRef->deleteFromParent();
+                               safeThis->refreshFromTrack();
+                               safeThis->notifyListChanged();
+                               return;
+                           }
+
+                           if (result == 4) {
+                               if (safeThis->edit != nullptr) {
+                                   if (auto* oldTarget = safeThis->findSidechainTarget();
+                                       oldTarget != nullptr && oldTarget != pluginRef.get())
+                                       PluginHostManager::clearPluginSidechainSource(*safeThis->edit,
+                                                                                     *oldTarget);
+                               }
+
+                               safeThis->selectedSidechainTargetId = pluginRef->itemID;
+                               safeThis->refreshFromTrack();
+                               safeThis->notifyListChanged();
+                               return;
+                           }
+
+                           if (result == 5) {
+                               safeThis->selectedSidechainTargetId = {};
                                safeThis->refreshFromTrack();
                                safeThis->notifyListChanged();
                                return;
@@ -3649,8 +3716,11 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                                }
                            }
 
-                           if (replacement != nullptr)
+                           if (replacement != nullptr) {
+                               if (safeThis->edit != nullptr)
+                                   PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *pluginRef);
                                pluginRef->deleteFromParent();
+                           }
 
                            safeThis->refreshFromTrack();
                            safeThis->notifyListChanged();
@@ -3702,8 +3772,11 @@ void ChannelStripComponent::replaceFxWithQuickMatch(te::Plugin::Ptr plugin, cons
         }
     }
 
-    if (replacement != nullptr)
+    if (replacement != nullptr) {
+        if (edit != nullptr)
+            PluginHostManager::cleanupSidechainForDeletedPlugin(*edit, *plugin);
         plugin->deleteFromParent();
+    }
 
     refreshFromTrack();
     notifyListChanged();
@@ -3730,7 +3803,8 @@ te::AudioTrack* ChannelStripComponent::ensureStudioAuxBus(te::Edit& edit,
         return nullptr;
 
     for (auto* track : te::getAudioTracks(edit)) {
-        if (track != nullptr && ProjectController::isAuxBusTrack(*track)) {
+        if (track != nullptr && ProjectController::isAuxBusTrack(*track)
+            && !PluginHostManager::isSidechainKeyBus(*track)) {
             const auto nums = auxBusNumbersOf(*track);
             if (std::find(nums.begin(), nums.end(), busIndex) != nums.end())
                 return track;
@@ -3912,6 +3986,8 @@ void ChannelStripComponent::showAuxSendMenu()
                                existing->setMute(!existing->isMute());
                            } else if (result == 400) {
                                safeThis->edit->getUndoManager().beginNewTransaction("Delete Aux Send");
+                               if (safeThis->edit != nullptr)
+                                   PluginHostManager::cleanupSidechainForDeletedPlugin(*safeThis->edit, *existing);
                                existing->deleteFromParent();
                                structural = true;
                            }
@@ -4097,6 +4173,8 @@ void ChannelStripComponent::showOutputRoutingMenu()
     std::vector<te::SafeSelectable<te::AudioTrack>> busTracks;
     for (auto* candidate : te::getAudioTracks(*edit)) {
         if (candidate == nullptr || candidate == track)
+            continue;
+        if (PluginHostManager::isSidechainKeyBus(*candidate))
             continue;
         if (!ProjectController::isAuxBusTrack(*candidate))
             continue;

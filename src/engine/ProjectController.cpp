@@ -706,6 +706,10 @@ bool ProjectController::deleteTrack(te::Track& track)
     }
 
     undo::beginTransaction(*edit, "Delete Track");
+
+    // Clear every plugin that keys from this track inside the same transaction, so undo
+    // brings the track and its key references back together (plan 22 item 2H-M02).
+    PluginHostManager::cleanupSidechainForDeletedTrack(*edit, track.itemID);
     edit->deleteTrack(&track);
     recalculatePlayInStopEnabled();
     return true;
@@ -1635,7 +1639,12 @@ bool ProjectController::isAuxBusTrack(const te::AudioTrack& track)
     if (track.pluginList.findFirstPluginOfType<te::AuxReturnPlugin>() != nullptr)
         return true;
 
-    return track.state.getProperty(kTrackKindProp).toString().equalsIgnoreCase("bus");
+    const auto kind = track.state.getProperty(kTrackKindProp).toString();
+
+    // Internal sidechain key buses are aux buses for routing and delete purposes, but the
+    // mixer and aux menus filter them out with PluginHostManager::isSidechainKeyBus
+    // (plan 22 item 2H-M02).
+    return kind.equalsIgnoreCase("bus") || kind.equalsIgnoreCase("sidechainKey");
 }
 
 bool ProjectController::isMidiTrack(const te::AudioTrack& track)

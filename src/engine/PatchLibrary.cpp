@@ -8,6 +8,7 @@
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/PluginHostManager.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -1234,11 +1235,13 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         return result.get();
     };
 
-    auto rollback = [&inserted]()
+    auto rollback = [&inserted, &track]()
     {
         for (auto* plugin : inserted)
-            if (plugin != nullptr)
+            if (plugin != nullptr) {
+                PluginHostManager::cleanupSidechainForDeletedPlugin(track.edit, *plugin);
                 plugin->deleteFromParent();
+            }
 
         inserted.clearQuick();
     };
@@ -1271,8 +1274,12 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         }
 
     for (auto* plugin : oldChain)
-        if (plugin != nullptr && track.pluginList.contains (plugin))
+        if (plugin != nullptr && track.pluginList.contains (plugin)) {
+            // The plugin may own a key bus or be the sidechain destination; clear that
+            // routing before removing it (plan 22 item 2H-M02).
+            PluginHostManager::cleanupSidechainForDeletedPlugin(track.edit, *plugin);
             plugin->deleteFromParent();
+        }
 
     // Settings go on after insertion so they land on the instance the list owns.
     for (auto& fx : midiFx)

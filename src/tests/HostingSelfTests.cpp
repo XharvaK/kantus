@@ -1753,8 +1753,14 @@ void testM02DeletionHooks(const CheckFn& check, AudioSession& session)
         check("M02 undo of deleteTrack restores the key and its bus", undoDeleteOk);
     }
 
+    // Deleting while walking the live track list invalidates it, so collect first.
+    std::vector<te::AudioTrack*> toRemove;
     for (auto* track : te::getAudioTracks(edit))
         if (track != nullptr && track->getName().startsWith("M02 "))
+            toRemove.push_back(track);
+
+    for (auto* track : toRemove)
+        if (te::containsTrack(edit, *track))
             projects.deleteTrack(*track);
 
     um.clearUndoHistory();
