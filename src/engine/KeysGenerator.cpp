@@ -246,6 +246,20 @@ KeysRequest KeysGenerator::normalised (const KeysRequest& request)
     if (! knownVoicing)
         r.leftVoicing = "auto";
 
+    static const std::array<const char*, 5> leftStyles { "auto", "followRightHand", "sustainOnly",
+                                                         "rootFifthOctave", "broken" };
+    bool knownLeftStyle = false;
+
+    for (const char* v : leftStyles)
+        if (r.lhStyle == v)
+            knownLeftStyle = true;
+
+    if (! knownLeftStyle)
+        r.lhStyle = "auto";
+
+    if (r.rhMode != "commonTone" && r.rhMode != "fixedInversion")
+        r.rhMode = "commonTone";
+
     return r;
 }
 
@@ -378,6 +392,8 @@ juce::var KeysGenerator::requestToVar (const KeysRequest& request)
     o->setProperty ("humanize", request.humanize);
     o->setProperty ("seed", static_cast<juce::int64> (request.seed));
     o->setProperty ("channel", request.channel);
+    o->setProperty ("lhStyle", request.lhStyle);
+    o->setProperty ("rhMode", request.rhMode);
     return juce::var (o);
 }
 
@@ -410,6 +426,8 @@ KeysRequest KeysGenerator::requestFromVar (const juce::var& value)
     r.humanize = readDouble (value, "humanize", d.humanize);
     r.seed = static_cast<juce::uint32> (static_cast<juce::int64> (readInt (value, "seed", static_cast<int> (d.seed))));
     r.channel = readInt (value, "channel", d.channel);
+    r.lhStyle = readString (value, "lhStyle", d.lhStyle);
+    r.rhMode = readString (value, "rhMode", d.rhMode);
 
     return normalised (r);
 }

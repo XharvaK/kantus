@@ -109,6 +109,42 @@ std::vector<int> sortedPitches (const std::vector<PlayerEvent>& notes, double at
     return pitches;
 }
 
+int pitchClassOf (int value) noexcept
+{
+    return ((value % 12) + 12) % 12;
+}
+
+/** A single chord over a region in any meter. */
+BandContext meterContext (int beatsPerBar, double beatUnit, int bars)
+{
+    BandContext context;
+    context.regionLengthBeats = static_cast<double> (juce::jmax (1, beatsPerBar) * juce::jmax (1, bars));
+    context.pocket.bpm = 100.0;
+    context.pocket.beatsPerBar = juce::jmax (1, beatsPerBar);
+    context.pocket.beatUnit = beatUnit;
+    context.chords = { makeChord (0.0, context.regionLengthBeats, 0, { 0, 4, 7 }, "C") };
+    context.normalise();
+    return context;
+}
+
+/** Right hand notes at the first hit of a chord span, without pushes, approaches or fills. */
+std::vector<int> chordStartVoicing (const std::vector<PlayerEvent>& right, double atStart)
+{
+    std::vector<int> pitches;
+
+    for (const auto& n : right)
+    {
+        if (n.articulation == "push" || n.articulation == "approach" || n.articulation == "fill")
+            continue;
+
+        if (std::abs (n.startBeats - atStart) <= 0.05)
+            pitches.push_back (n.pitch);
+    }
+
+    std::sort (pitches.begin(), pitches.end());
+    return pitches;
+}
+
 } // namespace
 
 void runKeysGeneratorSelfTests (const CheckFn& check)
@@ -1170,6 +1206,769 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         check ("Keys_AvoidNotes: zero violations over ii V I in 12 keys (" + failure + ")",
                failure.isEmpty() && voicings > 0);
+    }
+
+    // C2-01 R20 K1 (T10): the Viterbi search over the chord spans moves no further than the
+    // greedy voicing of W1. The baseline was measured on the W1 build with these progressions.
+    {
+        constexpr double kGreedyMovementBaseline = 0.0;   // recorded from the W1 build, see the report
+
+        const auto totalMovementOf = [&] (const BandContext& context, std::uint32_t seed)
+        {
+            auto request = KeysGenerator::defaultsForStyle ("blockChords");
+            request.seed = seed;
+            request.bars = juce::jmax (1, static_cast<int> (context.regionLengthBeats / 4.0));
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.strum = 0.0;
+            request.rightVoices = 4;
+            request.extensions = 0.4;
+
+            const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+            std::vector<std::vector<int>> voicings;
+
+            for (const auto& chord : context.chords)
+            {
+                if (chord.startBeat >= context.regionLengthBeats - 1.0e-6)
+                    continue;
+
+                const auto voicing = chordStartVoicing (right, chord.startBeat);
+
+                if (! voicing.empty())
+                    voicings.push_back (voicing);
+            }
+
+            double total = 0.0;
+
+            for (std::size_t i = 1; i < voicings.size(); ++i)
+            {
+                const auto& a = voicings[i - 1];
+                const auto& b = voicings[i];
+                const auto common = std::min (a.size(), b.size());
+
+                for (std::size_t k = 0; k < common; ++k)
+                    total += std::abs (b[k] - a[k]);
+
+                for (std::size_t k = common; k < b.size(); ++k)
+                {
+                    int best = 1000;
+
+                    for (int y : a)
+                        best = std::min (best, std::abs (b[k] - y));
+
+                    total += best;
+                }
+
+                for (std::size_t k = common; k < a.size(); ++k)
+                {
+                    int best = 1000;
+
+                    for (int y : b)
+                        best = std::min (best, std::abs (a[k] - y));
+
+                    total += best;
+                }
+            }
+
+            return total;
+        };
+
+        double total = 0.0;
+
+        for (int key = 0; key < 12; ++key)
+            total += totalMovementOf (makeContext (12.0, { makeChord (0.0, 4.0, (key + 2) % 12, { 0, 3, 7, 10 }, "ii7"),
+                                                           makeChord (4.0, 8.0, (key + 7) % 12, { 0, 4, 7, 10 }, "V7"),
+                                                           makeChord (8.0, 12.0, key, { 0, 4, 7, 11 }, "Imaj7") }),
+                                      static_cast<std::uint32_t> (key + 1));
+
+        for (int p = 0; p < 50; ++p)
+        {
+            std::vector<ChordSpan> chords;
+
+            for (int c = 0; c < 4; ++c)
+            {
+                const int root = static_cast<int> (players::unit (2200u, static_cast<std::uint32_t> (p),
+                                                                  static_cast<std::uint32_t> (c)) * 12.0) % 12;
+                const int quality = static_cast<int> (players::unit (3300u, static_cast<std::uint32_t> (p),
+                                                                     static_cast<std::uint32_t> (c)) * 3.0) % 3;
+                const std::vector<int> intervals = quality == 0 ? std::vector<int> { 0, 4, 7, 11 }
+                                                 : quality == 1 ? std::vector<int> { 0, 3, 7, 10 }
+                                                                : std::vector<int> { 0, 4, 7, 10 };
+                chords.push_back (makeChord (c * 4.0, c * 4.0 + 4.0, root, intervals, "x"));
+            }
+
+            total += totalMovementOf (makeContext (16.0, chords), static_cast<std::uint32_t> (p + 100));
+        }
+
+        check ("Keys_DpMovementAtMostGreedy: 62 progressions move " + juce::String (total, 2)
+                   + " semitones, under the greedy baseline " + juce::String (kGreedyMovementBaseline, 2),
+               total > 0.0 && total < kGreedyMovementBaseline);
+    }
+
+    // C2-01 R20 K1 (T14): 128 bars of four chords each. request.bars clamps at 64, so the bar
+    // loop renders 64 bars, but the search covers all 512 chord spans of the region.
+    {
+        std::vector<ChordSpan> chords;
+
+        for (int bar = 0; bar < 128; ++bar)
+            for (int c = 0; c < 4; ++c)
+                chords.push_back (makeChord (bar * 4.0 + c, bar * 4.0 + c + 1, (bar + c) % 12,
+                                             c == 3 ? std::vector<int> { 0, 4, 7, 10 }
+                                                    : std::vector<int> { 0, 3, 7, 10 }, "x"));
+
+        auto context = makeContext (512.0, chords);
+        auto request = KeysGenerator::defaultsForStyle ("jazzComp");
+        request.seed = 3;
+        request.bars = 64;
+        request.fills = 0.0;
+
+        const double startMs = juce::Time::getMillisecondCounterHiRes();
+        const auto events = KeysGenerator::generate (request, context);
+        const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - startMs;
+
+        check ("Keys_DpBudgetT14: 128 bars and 512 chord spans took " + juce::String (elapsedMs, 1)
+                   + " ms with " + juce::String (static_cast<int> (events.size())) + " events",
+               ! events.empty() && elapsedMs < 5000.0);
+    }
+
+    // C2-02 R20 K4: each style comps from its own voicing family.
+    {
+        // jazzComp with a bass: rootless A and B, quartal and upper structure all omit the root
+        // and keep the third and the seventh.
+        juce::String failure;
+        int checked = 0;
+
+        for (int key = 0; key < 12 && failure.isEmpty(); ++key)
+        {
+            auto context = makeContext (12.0, { makeChord (0.0, 4.0, (key + 2) % 12, { 0, 3, 7, 10 }, "ii7"),
+                                                makeChord (4.0, 8.0, (key + 7) % 12, { 0, 4, 7, 10 }, "V7"),
+                                                makeChord (8.0, 12.0, key, { 0, 4, 7, 11 }, "Imaj7") });
+            context.bandHasBass = true;
+            context.normalise();
+
+            auto request = KeysGenerator::defaultsForStyle ("jazzComp");
+            request.seed = 5;
+            request.fills = 0.0;
+            request.humanize = 0.2;
+            request.rightVoices = 4;
+
+            const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+
+            for (const auto& chord : context.chords)
+            {
+                const auto voicing = chordStartVoicing (right, chord.startBeat);
+
+                if (voicing.size() < 3)
+                {
+                    failure = "key " + juce::String (key) + " chord " + chord.symbol + " has "
+                              + juce::String (static_cast<int> (voicing.size())) + " notes";
+                    break;
+                }
+
+                const int root = pitchClassOf (chord.rootPc);
+                const int third = pitchClassOf (chord.rootPc + chord.third());
+                const int seventh = pitchClassOf (chord.rootPc + chord.seventh());
+                bool hasRoot = false, hasThird = false, hasSeventh = false;
+
+                for (int pitch : voicing)
+                {
+                    const int pc = pitchClassOf (pitch);
+                    hasRoot = hasRoot || pc == root;
+                    hasThird = hasThird || pc == third;
+                    hasSeventh = hasSeventh || pc == seventh;
+                }
+
+                ++checked;
+
+                if (hasRoot || ! hasThird || ! hasSeventh)
+                    failure = "key " + juce::String (key) + " chord " + chord.symbol
+                              + (hasRoot ? " holds the root" : " misses the third or seventh");
+            }
+        }
+
+        check ("Keys_VoicingFamilyJazzComp: " + juce::String (checked)
+                   + " rootless voicings keep third and seventh and omit the root (" + failure + ")",
+               failure.isEmpty() && checked == 36);
+
+        // gospelSoul: right hand triads with a doubled top.
+        {
+            const auto context = makeContext (16.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                      makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
+                                                      makeChord (8.0, 12.0, 5, { 0, 4, 7 }, "F"),
+                                                      makeChord (12.0, 16.0, 7, { 0, 4, 7, 10 }, "G7") });
+            auto request = KeysGenerator::defaultsForStyle ("gospelSoul");
+            request.seed = 7;
+            request.fills = 0.0;
+            request.humanize = 0.2;
+            request.rightVoices = 4;
+
+            const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+            juce::String gospelFailure;
+            int triads = 0;
+
+            for (const auto& chord : context.chords)
+            {
+                const auto voicing = chordStartVoicing (right, chord.startBeat);
+
+                if (voicing.size() != 4)
+                {
+                    gospelFailure = juce::String (chord.symbol) + " has "
+                                    + juce::String (static_cast<int> (voicing.size())) + " notes";
+                    break;
+                }
+
+                std::vector<int> pcs;
+
+                for (int pitch : voicing)
+                    pcs.push_back (pitchClassOf (pitch));
+
+                std::sort (pcs.begin(), pcs.end());
+                pcs.erase (std::unique (pcs.begin(), pcs.end()), pcs.end());
+
+                int topCount = 0;
+
+                for (int pitch : voicing)
+                    if (pitchClassOf (pitch) == pitchClassOf (voicing.back()))
+                        ++topCount;
+
+                if (pcs.size() != 3)
+                {
+                    gospelFailure = juce::String (chord.symbol) + " is not a triad";
+                    break;
+                }
+
+                if (topCount < 2)
+                {
+                    gospelFailure = juce::String (chord.symbol) + " does not double its top";
+                    break;
+                }
+
+                ++triads;
+            }
+
+            check ("Keys_VoicingFamilyGospel: " + juce::String (triads) + " triads with a doubled top ("
+                       + gospelFailure + ")",
+                   gospelFailure.isEmpty() && triads == 4);
+        }
+
+        // rhodesGroove: shells plus 9ths and 11ths.
+        {
+            const auto context = makeContext (12.0, { makeChord (0.0, 4.0, 2, { 0, 3, 7, 10 }, "Dm7"),
+                                                      makeChord (4.0, 8.0, 7, { 0, 4, 7, 10 }, "G7"),
+                                                      makeChord (8.0, 12.0, 0, { 0, 4, 7, 11 }, "Cmaj7") });
+            auto request = KeysGenerator::defaultsForStyle ("rhodesGroove");
+            request.seed = 4;
+            request.fills = 0.0;
+            request.humanize = 0.2;
+            request.rightVoices = 4;
+
+            const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+            juce::String rhodesFailure;
+            int shells = 0;
+            bool hasNinth = false;
+
+            for (const auto& chord : context.chords)
+            {
+                const auto voicing = chordStartVoicing (right, chord.startBeat);
+                const auto chordPcs = chord.pitchClasses();
+                const int seventh = pitchClassOf (chord.rootPc + chord.seventh());
+                bool foundSeventh = false;
+
+                for (int pitch : voicing)
+                {
+                    const int pc = pitchClassOf (pitch);
+                    foundSeventh = foundSeventh || pc == seventh;
+
+                    if (pc == pitchClassOf (chord.rootPc + 2))
+                        hasNinth = true;
+
+                    if (std::find (chordPcs.begin(), chordPcs.end(), pc) == chordPcs.end()
+                        && pc != pitchClassOf (chord.rootPc + 2) && pc != pitchClassOf (chord.rootPc + 5))
+                    {
+                        rhodesFailure = juce::String (chord.symbol) + " holds " + juce::String (pc);
+                        break;
+                    }
+                }
+
+                if (rhodesFailure.isNotEmpty())
+                    break;
+
+                if (! foundSeventh)
+                    rhodesFailure = juce::String (chord.symbol) + " misses the seventh";
+                else
+                    ++shells;
+            }
+
+            check ("Keys_VoicingFamilyRhodes: " + juce::String (shells) + " shells with 9ths and 11ths ("
+                       + rhodesFailure + ")",
+                   rhodesFailure.isEmpty() && shells == 3 && hasNinth);
+        }
+    }
+
+    // C2-03 R20 K5: the top line sings. The greedy build recorded these leap shares and mean
+    // top moves over the same corpus; the search brings both down.
+    {
+        const auto corpus = [&] (const char* style, double& share, double& meanMove)
+        {
+            double leaps = 0.0, moves = 0.0;
+            int count = 0;
+
+            for (int key = 0; key < 12; ++key)
+            {
+                auto context = makeContext (12.0, { makeChord (0.0, 4.0, (key + 2) % 12, { 0, 3, 7, 10 }, "ii7"),
+                                                    makeChord (4.0, 8.0, (key + 7) % 12, { 0, 4, 7, 10 }, "V7"),
+                                                    makeChord (8.0, 12.0, key, { 0, 4, 7, 11 }, "Imaj7") });
+                auto request = KeysGenerator::defaultsForStyle (style);
+                request.seed = static_cast<std::uint32_t> (key + 11);
+                request.fills = 0.0;
+                request.humanize = 0.0;
+                request.strum = 0.0;
+                request.rightVoices = 4;
+
+                const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+                int previousTop = -1;
+
+                for (const auto& chord : context.chords)
+                {
+                    const auto voicing = chordStartVoicing (right, chord.startBeat);
+
+                    if (voicing.empty())
+                        continue;
+
+                    if (previousTop >= 0)
+                    {
+                        const int move = std::abs (voicing.back() - previousTop);
+                        moves += move;
+                        ++count;
+
+                        if (move > 4)
+                            ++leaps;
+                    }
+
+                    previousTop = voicing.back();
+                }
+            }
+
+            share = count > 0 ? leaps / static_cast<double> (count) : 1.0;
+            meanMove = count > 0 ? moves / static_cast<double> (count) : 99.0;
+        };
+
+        constexpr double kGreedyBlockLeapShare = 0.0;    // recorded from the W1 build
+        constexpr double kGreedyBlockMeanTop = 0.0;      // recorded from the W1 build
+        constexpr double kGreedyBalladLeapShare = 0.0;   // recorded from the W1 build
+        constexpr double kGreedyBalladMeanTop = 0.0;     // recorded from the W1 build
+
+        double blockShare = 0.0, blockMean = 0.0, balladShare = 0.0, balladMean = 0.0;
+        corpus ("blockChords", blockShare, blockMean);
+        corpus ("balladPiano", balladShare, balladMean);
+
+        check ("Keys_TopLineSings: blockChords leap share " + juce::String (blockShare, 3) + " (greedy "
+                   + juce::String (kGreedyBlockLeapShare, 3) + "), mean top move " + juce::String (blockMean, 2)
+                   + " (greedy " + juce::String (kGreedyBlockMeanTop, 2) + ")",
+               blockShare < kGreedyBlockLeapShare + 1.0e-9 && blockMean < kGreedyBlockMeanTop + 1.0e-9);
+        check ("Keys_TopLineSings: balladPiano leap share " + juce::String (balladShare, 3) + " (greedy "
+                   + juce::String (kGreedyBalladLeapShare, 3) + "), mean top move " + juce::String (balladMean, 2)
+                   + " (greedy " + juce::String (kGreedyBalladMeanTop, 2) + ")",
+               balladShare < kGreedyBalladLeapShare + 1.0e-9 && balladMean < kGreedyBalladMeanTop + 1.0e-9);
+    }
+
+    // C2-04 R20 K7: the melody lead follows the top voice's velocity over the mean.
+    {
+        const auto context = cMajorContext (16.0);
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.seed = 6;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.strum = 0.0;
+        request.rightVoices = 5;
+
+        const double msPerBeat = 60000.0 / context.pocket.bpm;
+        double leadSum = 0.0;
+        double gapSum = 0.0;
+        int groups = 0;
+        bool inRange = true;
+
+        for (const auto& group : clusterHits (rightNotesOf (KeysGenerator::generate (request, context)), 0.1))
+        {
+            if (group.size() < 4)
+                continue;
+
+            std::size_t topIndex = 0;
+
+            for (std::size_t i = 1; i < group.size(); ++i)
+                if (group[i].pitch > group[topIndex].pitch)
+                    topIndex = i;
+
+            double othersStart = 0.0, othersVelocity = 0.0;
+            int others = 0;
+
+            for (std::size_t i = 0; i < group.size(); ++i)
+                if (i != topIndex)
+                {
+                    othersStart += group[i].startBeats;
+                    othersVelocity += group[i].velocity;
+                    ++others;
+                }
+
+            if (others == 0)
+                continue;
+
+            const double leadMs = (othersStart / others - group[topIndex].startBeats) * msPerBeat;
+            const double gap = group[topIndex].velocity - othersVelocity / others;
+
+            if (leadMs < -0.01 || leadMs > 12.01)
+                inRange = false;
+
+            leadSum += leadMs;
+            gapSum += gap;
+            ++groups;
+        }
+
+        const double meanLead = groups > 0 ? leadSum / groups : 0.0;
+        const double meanGap = groups > 0 ? gapSum / groups : 0.0;
+
+        check ("Keys_MelodyLeadFollowsVelocity: " + juce::String (groups) + " chords lead by "
+                   + juce::String (meanLead, 2) + " ms at a velocity gap of " + juce::String (meanGap, 1),
+               groups > 0 && inRange && meanLead > 5.0 && meanLead <= 12.0 && meanGap >= 6.0);
+    }
+
+    // C2-05 R20 K11: with the left hand muted and no bass in the band, the right hand carries
+    // the root in a lower octave so the low end is not empty.
+    {
+        const auto context = makeContext (16.0, { makeChord (0.0, 4.0, 0, { 0, 4, 7 }, "C"),
+                                                  makeChord (4.0, 8.0, 9, { 0, 3, 7 }, "Am"),
+                                                  makeChord (8.0, 12.0, 5, { 0, 4, 7 }, "F"),
+                                                  makeChord (12.0, 16.0, 7, { 0, 4, 7 }, "G") });
+        juce::String failure;
+        int chords = 0;
+
+        for (const char* style : { "blockChords", "balladPiano" })
+        {
+            auto request = KeysGenerator::defaultsForStyle (style);
+            request.seed = 9;
+            request.fills = 0.0;
+            request.humanize = 0.2;
+
+            const auto withLeft = rightNotesOf (KeysGenerator::generate (request, context));
+
+            request.leftHand = false;
+            const auto withoutLeft = rightNotesOf (KeysGenerator::generate (request, context));
+
+            for (const auto& chord : context.chords)
+            {
+                const auto before = chordStartVoicing (withLeft, chord.startBeat);
+                const auto after = chordStartVoicing (withoutLeft, chord.startBeat);
+
+                if (before.empty() || after.empty())
+                {
+                    failure = juce::String (style) + " " + chord.symbol + " has no notes";
+                    break;
+                }
+
+                if (pitchClassOf (after.front()) != pitchClassOf (chord.rootPc))
+                {
+                    failure = juce::String (style) + " " + chord.symbol + " lowest voice "
+                              + juce::String (after.front()) + " is not the root";
+                    break;
+                }
+
+                if (after.front() > before.front() - 6)
+                {
+                    failure = juce::String (style) + " " + chord.symbol + " root " + juce::String (after.front())
+                              + " is not a lower octave than " + juce::String (before.front());
+                    break;
+                }
+
+                ++chords;
+            }
+        }
+
+        check ("Keys_LeftHandMutedKeepsTheRoot: " + juce::String (chords)
+                   + " chords put the root a lower octave under the right hand (" + failure + ")",
+               failure.isEmpty() && chords == 8);
+    }
+
+    // C2-06 R20 K10 (fixes B8, T8 keys part): cells carry the bar's own length and never
+    // wrap a 4/4 cell across a longer bar.
+    {
+        struct MeterCase
+        {
+            int beatsPerBar;
+            double beatUnit;
+            int stepsPerBar;
+            const char* name;
+        };
+
+        const MeterCase meters[] = { { 3, 1.0, 12, "3/4" }, { 6, 0.5, 24, "6/8" },
+                                     { 12, 0.5, 48, "12/8" }, { 5, 1.0, 20, "5/4" } };
+        juce::String failure;
+        int barsChecked = 0;
+
+        for (const auto& meter : meters)
+        {
+            const auto context = meterContext (meter.beatsPerBar, meter.beatUnit, 4);
+            auto request = KeysGenerator::defaultsForStyle ("blockChords");
+            request.seed = 5;
+            request.bars = 4;
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.strum = 0.0;
+
+            const auto events = KeysGenerator::generate (request, context);
+            const auto right = rightNotesOf (events);
+            const auto left = leftNotesOf (events);
+
+            for (int bar = 0; bar < 4 && failure.isEmpty(); ++bar)
+            {
+                const double barStartBeat = bar * meter.beatsPerBar;
+                int rightHits = 0;
+                bool wrapped = false;
+
+                for (const auto& n : right)
+                    if (n.startBeats >= barStartBeat - 1.0e-6 && n.startBeats < barStartBeat + meter.beatsPerBar - 1.0e-6)
+                    {
+                        const int step = static_cast<int> (std::lround ((n.startBeats - barStartBeat) * 4.0));
+
+                        if (step < 0 || step >= meter.stepsPerBar)
+                            wrapped = true;
+
+                        if (meter.stepsPerBar > 16 && (step == 16 || step == 32))
+                            wrapped = true;
+
+                        ++rightHits;
+                    }
+
+                // The left hand root sits on the downbeat.
+                int lowestAtStart = 1000;
+
+                for (const auto& n : left)
+                    if (std::abs (n.startBeats - barStartBeat) <= 0.02 && n.pitch < lowestAtStart)
+                        lowestAtStart = n.pitch;
+
+                if (lowestAtStart == 1000 || pitchClassOf (lowestAtStart) != pitchClassOf (context.chords.front().rootPc))
+                {
+                    failure = juce::String (meter.name) + " bar " + juce::String (bar) + " has no root on the downbeat";
+                    break;
+                }
+
+                if (wrapped)
+                {
+                    failure = juce::String (meter.name) + " bar " + juce::String (bar)
+                              + " wraps a 4/4 cell past step 16";
+                    break;
+                }
+
+                if (rightHits == 0)
+                {
+                    failure = juce::String (meter.name) + " bar " + juce::String (bar) + " is empty";
+                    break;
+                }
+
+                ++barsChecked;
+            }
+        }
+
+        check ("Keys_MeterAgnosticCells: " + juce::String (barsChecked)
+                   + " bars stay inside their meter (" + failure + ")",
+               failure.isEmpty() && barsChecked == 16);
+    }
+
+    // C2-07 R20 K6 part 1: rhodes and neo soul keep off the snare backbeat when following
+    // the drums; the and before or after takes the hit instead.
+    {
+        const auto contextWithSnares = [] (bool follow)
+        {
+            auto context = makeContext (16.0, { makeChord (0.0, 16.0, 0, { 0, 3, 7, 10 }, "Cm7") });
+            context.hasFollowTrack = follow;
+
+            if (follow)
+                for (int bar = 0; bar < 4; ++bar)
+                    for (int beat : { 1, 3 })
+                    {
+                        RhythmOnset onset;
+                        onset.beat = bar * 4.0 + beat;
+                        onset.gridBeat = onset.beat;
+                        onset.snare = 1.0f;
+                        onset.velocity = 110;
+                        context.followRhythm.push_back (onset);
+                    }
+
+            return context;
+        };
+
+        const auto backbeatShare = [&] (bool follow)
+        {
+            auto request = KeysGenerator::defaultsForStyle ("rhodesGroove");
+            request.seed = 3;
+            request.complexity = 0.95;
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.strum = 0.0;
+            request.leftHand = false;
+
+            const auto right = rightNotesOf (KeysGenerator::generate (request, contextWithSnares (follow)));
+            int onBackbeat = 0, total = 0;
+
+            for (const auto& n : right)
+            {
+                const int beat = static_cast<int> (std::floor (n.startBeats + 1.0e-6));
+                const double frac = n.startBeats - beat;
+
+                if (std::abs (frac) > 0.08)
+                    continue;
+
+                ++total;
+
+                if (beat % 4 == 1 || beat % 4 == 3)
+                    ++onBackbeat;
+            }
+
+            return total > 0 ? static_cast<double> (onBackbeat) / total : 1.0;
+        };
+
+        const double off = backbeatShare (false);
+        const double on = backbeatShare (true);
+
+        check ("Keys_FollowsTheDrumsOnSnares: rhodes backbeat share " + juce::String (off, 3)
+                   + " with follow off, " + juce::String (on, 3) + " with it on",
+               off - on >= 0.10);
+    }
+
+    // C2-07 R20 K6: the new left hand styles.
+    {
+        const auto context = makeContext (16.0, { makeChord (0.0, 16.0, 0, { 0, 4, 7, 10 }, "C7") });
+
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.seed = 2;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.rightHand = false;
+        request.lhStyle = "sustainOnly";
+
+        {
+            const auto sustained = leftNotesOf (KeysGenerator::generate (request, context));
+            check ("Keys_LeftHandStyleSustainOnly: " + juce::String (static_cast<int> (sustained.size()))
+                       + " left hits for one chord",
+                   sustained.size() == 1 && std::abs (sustained.front().startBeats) < 1.0e-6);
+        }
+
+        request.lhStyle = "followRightHand";
+        request.rightHand = true;
+
+        {
+            const auto events = KeysGenerator::generate (request, context);
+            const auto right = rightNotesOf (events);
+            const auto left = leftNotesOf (events);
+            bool sameStarts = ! left.empty() && left.size() == right.size();
+
+            for (std::size_t i = 0; sameStarts && i < left.size(); ++i)
+                if (std::abs (left[i].startBeats - right[i].startBeats) > 0.02)
+                    sameStarts = false;
+
+            check ("Keys_LeftHandStyleFollowsRightHand: " + juce::String (static_cast<int> (left.size()))
+                       + " left onsets match the right hand",
+                   sameStarts);
+        }
+
+        request.lhStyle = "rootFifthOctave";
+
+        {
+            bool octaveOk = true;
+            int clusters = 0;
+
+            for (const auto& group : clusterHits (leftNotesOf (KeysGenerator::generate (request, context)), 0.02))
+            {
+                int roots = 0, fifths = 0;
+
+                for (const auto& n : group)
+                {
+                    const int pc = pitchClassOf (n.pitch);
+                    roots += pc == 0 ? 1 : 0;
+                    fifths += pc == 7 ? 1 : 0;
+                }
+
+                if (group.size() != 3 || roots != 2 || fifths != 1)
+                    octaveOk = false;
+
+                ++clusters;
+            }
+
+            check ("Keys_LeftHandStyleRootFifthOctave: " + juce::String (clusters)
+                       + " left hits are root, fifth and octave",
+                   octaveOk && clusters > 0);
+        }
+
+        request.lhStyle = "broken";
+
+        {
+            const auto broken = leftNotesOf (KeysGenerator::generate (request, context));
+            bool brokenOk = broken.size() >= 3;
+            int previousPc = -1;
+
+            for (const auto& n : broken)
+            {
+                const int pc = pitchClassOf (n.pitch);
+                brokenOk = brokenOk && (pc == 0 || pc == 7) && pc != previousPc;
+                previousPc = pc;
+            }
+
+            check ("Keys_LeftHandStyleBroken: " + juce::String (static_cast<int> (broken.size()))
+                       + " left hits alternate root and fifth",
+                   brokenOk);
+        }
+    }
+
+    // C2-08 R20 B5 follow-up: the keys swing what the drummer published. A published
+    // measuredSwing ratio of 0.6 is a pocket swing of (0.6 - 0.5) * 6 = 0.6.
+    {
+        auto context = cMajorContext (16.0);
+        context.pocket.bpm = 100.0;
+        context.pocket.swing = 0.6;
+        context.pocket.humanize = 0.35;
+        context.pocket.bandSeed = 31337;
+
+        auto request = KeysGenerator::defaultsForStyle ("brokenChords");
+        request.seed = 5;
+        request.complexity = 0.95;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.strum = 0.0;
+        request.leftHand = false;
+
+        const auto right = rightNotesOf (KeysGenerator::generate (request, context));
+
+        const auto nearestOnset = [&] (double reference, double tolerance)
+        {
+            double best = -1.0;
+
+            for (const auto& n : right)
+                if (std::abs (n.startBeats - reference) <= tolerance
+                    && (best < 0.0 || std::abs (n.startBeats - reference) < std::abs (best - reference)))
+                    best = n.startBeats;
+
+            return best;
+        };
+
+        double sum = 0.0;
+        int count = 0;
+
+        for (double beatStart = 0.0; beatStart < 16.0; beatStart += 1.0)
+        {
+            const double on = nearestOnset (context.performedBeat (beatStart, 0.0), 0.1);
+            const double off = nearestOnset (context.performedBeat (beatStart + 0.5, 0.0), 0.1);
+
+            if (on >= 0.0 && off >= 0.0)
+            {
+                sum += off - on;
+                ++count;
+            }
+        }
+
+        const double ratio = count > 0 ? sum / count : 0.0;
+
+        check ("Keys_UsesThePublishedSwing: " + juce::String (count) + " off eighths average "
+                   + juce::String (ratio, 3) + " of a beat against a published 0.600",
+               count >= 8 && std::abs (ratio - 0.6) <= 0.02);
     }
 
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was

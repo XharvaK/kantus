@@ -39,6 +39,13 @@ struct KeysRequest
     double humanize = 0.5;
     juce::uint32 seed = 1;
     int channel = 1;
+
+    /** C2-07 R20 K6: the left hand style recipe key (Z8 already validates these values).
+        "auto" keeps the style's own left hand cells. */
+    juce::String lhStyle = "auto";   // auto, followRightHand, sustainOnly, rootFifthOctave, broken
+
+    /** C2-01 R20 K1: the right hand mode recipe key (Z8 already validates these values). */
+    juce::String rhMode = "commonTone";  // commonTone, fixedInversion
 };
 
 /**
