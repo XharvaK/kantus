@@ -1,6 +1,7 @@
 #include "tests/ContentHealthSelfTests.h"
 
 #include "engine/CommandService.h"
+#include "engine/LibraryManifest.h"
 #include "engine/PatchLibrary.h"
 
 #include "ui/EssentialsWindow.h"
@@ -83,6 +84,68 @@ void runEssentialsLookAndPacksSelfTests(const CheckFn& check)
     check("C05 the window resolves a Sound Pack through the content root and the alias table (marker '"
               + marker.getFullPathName() + "')",
           marker == expectedMarker);
+}
+
+// 2H-C06: canonical SFZ paths classify drums as kits, nested content invalidates the
+// health stamp, and the fallback preset error names all 14 starter presets.
+void runLibraryManifestHardeningSelfTests(const CheckFn& check)
+{
+    {
+        TempContentRoot content;
+        content.createFile("SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz");
+        content.createFile("SFZ/Drums/SalamanderDrumKit/Kick.sfz");
+        content.createFile("SFZ/Drums/SalamanderDrumKit/Snare.sfz");
+
+        LibraryManifest manifest;
+        manifest.scanContentRoot(content.root);
+        const auto& items = manifest.items();
+        bool categoryOk = ! items.empty();
+
+        for (const auto& item : items)
+            categoryOk = categoryOk && item.category == "Drums";
+
+        const auto visible = LibraryManifest::visibleLibraryItems(items);
+        int kitRows = 0;
+        int pieceRows = 0;
+
+        for (const auto& row : visible) {
+            if (row.kind == LibraryItemKind::drumKit)
+                ++kitRows;
+
+            if (row.name.containsIgnoreCase("Kick") || row.name.containsIgnoreCase("Snare"))
+                ++pieceRows;
+        }
+
+        check("C06 SFZ/Drums classifies as Drums and the kit hides its pieces (items "
+                  + juce::String(static_cast<int>(items.size())) + ", kit rows "
+                  + juce::String(kitRows) + ", pieces " + juce::String(pieceRows) + ")",
+              categoryOk && visible.size() == 1 && kitRows == 1 && pieceRows == 0);
+    }
+
+    {
+        TempContentRoot content;
+        content.createFile("SFZ/AcousticPianos/First/a.sfz");
+        const auto before = PatchLibrary::contentHealthStamp();
+        juce::Thread::sleep(30);
+        content.createFile("SFZ/Drums/Second/b.sfz");
+        const auto after = PatchLibrary::contentHealthStamp();
+        check("C06 adding a nested library changes the content health stamp (before "
+                  + juce::String(static_cast<juce::int64>(before)) + ", after "
+                  + juce::String(static_cast<juce::int64>(after)) + ")",
+              before > 0 && after > before);
+    }
+
+    {
+        PatchInfo info;
+        juce::String error;
+        const bool parsed = PatchLibrary::parsePatch(
+            R"({"id":"test.bad_preset","name":"Bad Preset","category":"Test","trackType":"instrument","instrument":{"preferred":{"kind":"none"},"fallback":{"kind":"builtInPatch","synthPreset":"not_a_preset"}}})",
+            {}, info, &error);
+        check("C06 an unknown fallback preset error names all 14 starter presets ("
+                  + error + ")",
+              ! parsed && error.contains("14") && error.contains("wurli_reed_ep")
+                  && error.contains("brass_section"));
+    }
 }
 
 void runContentHealthSelfTests (const CheckFn& check)
@@ -211,6 +274,7 @@ void runContentHealthSelfTests (const CheckFn& check)
     }
 
     runEssentialsLookAndPacksSelfTests (check);
+    runLibraryManifestHardeningSelfTests (check);
 }
 
 } // namespace kantus::tests
