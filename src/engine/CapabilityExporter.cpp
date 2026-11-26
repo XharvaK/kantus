@@ -722,7 +722,7 @@ void CapabilityExporter::exportBuiltIns(te::Engine& engine, const juce::File& ro
     // Zero-duplication Logic-style built-in suite plus Quick Sampler.
     std::vector<BuiltInSpec> specs;
 
-    for (const auto& effect : allNativeEffects())
+    for (const auto& effect : effectPickerCatalog())
         specs.push_back({ effect.displayName, effect.xmlTypeName, effect.category, false });
 
     specs.push_back({ "Quick Sampler", QuickSamplerPlugin::xmlTypeName, "Kantus", true });

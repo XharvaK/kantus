@@ -43,6 +43,7 @@
 #include "ui/GainStagingWindow.h"
 #include "ui/MasteringWindow.h"
 #include "ui/NotesPaneComponent.h"
+#include "ui/PluginManagerWindow.h"
 #include "ui/RegionInspectorComponent.h"
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
@@ -1082,6 +1083,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     setLookAndFeel(&laf);
     // Alerts, progress windows and callouts without a parent take the default look.
     juce::LookAndFeel::setDefaultLookAndFeel(&laf);
+    // Everything in the window is painted by this component or an opaque child.
+    setOpaque(true);
     setWantsKeyboardFocus(true);
     setupCommands();
     setupControls();
@@ -1541,7 +1544,9 @@ juce::Rectangle<int> MainComponent::getControlBarItemBounds(const juce::String& 
 }
 
 te::AudioTrack* MainComponent::getTrackAt(int trackIndex) const
-{    const auto tracks = te::getAudioTracks(session.getEdit());
+{
+    const auto tracks = te::getAudioTracks(session.getEdit());
+
     if (trackIndex >= 0 && trackIndex < tracks.size())
         return tracks.getUnchecked(trackIndex);
     return nullptr;
@@ -1586,7 +1591,6 @@ void MainComponent::refreshAfterCommand()
     updatePaneButtonStates();
     syncFromSession();
     updateWindowTitle();
-    repaint();
 }
 
 void MainComponent::setupCommands()
@@ -2484,6 +2488,28 @@ void MainComponent::setupCommands()
              repaint();
          });
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
+    bind("kantus.plugin.manager", [this] {
+        if (pluginManagerWindow != nullptr) {
+            pluginManagerWindow->toFront(true);
+            return;
+        }
+
+        auto content = std::make_unique<PluginManagerWindow>(session.getPluginHostManager(), laf);
+        content->setSize(juce::roundToInt(norma::core::space::s48 * 24.0f),
+                         juce::roundToInt(norma::core::space::s48 * 15.0f));
+
+        pluginManagerWindow = std::make_unique<InfoDialogWindow>(
+            "Plugin Manager",
+            NormaLookAndFeel::colour(laf.theme().surface_chrome),
+            [this] { pluginManagerWindow.reset(); });
+        pluginManagerWindow->setLookAndFeel(&laf);
+        pluginManagerWindow->setContentOwned(content.release(), true);
+        pluginManagerWindow->centreAroundComponent(this, pluginManagerWindow->getWidth(),
+                                                  pluginManagerWindow->getHeight());
+        pluginManagerWindow->setResizable(true, false);
+        pluginManagerWindow->setVisible(true);
+        window_chrome::setTitleBarDark(*pluginManagerWindow, laf.isDark());
+    });
     bind("kantus.mix.setMasterVolume", [this] {
         session.getEdit().getUndoManager().beginNewTransaction("Set Master Volume");
         session.getProjectController().setMasterVolumeNormalized(static_cast<float>(masterVolumeSlider.getValue()));
@@ -2646,9 +2672,13 @@ void MainComponent::setupCommands()
         }
     }, [this] { return freezeController != nullptr && freezeController->isRunning(); });
     bind("kantus.view.toggleTuner", [this] { toggleTuner(); }, selectedTrackEnabled);
-    bind("kantus.help.essentials", [this] {
+    auto showEssentials = [this](bool healthTab) {
         if (essentialsWindow != nullptr) {
             essentialsWindow->toFront(true);
+            if (healthTab) {
+                if (auto* content = dynamic_cast<EssentialsWindow*>(essentialsWindow->getContentComponent()))
+                    content->showContentHealth();
+            }
             return;
         }
 
@@ -2673,6 +2703,7 @@ void MainComponent::setupCommands()
         auto content = std::make_unique<EssentialsWindow>(options);
         content->setSize(juce::roundToInt(norma::core::space::s48 * 13.0f),
                          juce::roundToInt(norma::core::space::s48 * 11.0f));
+        auto* contentPtr = content.get();
 
         essentialsWindow = std::make_unique<InfoDialogWindow>(
             "Kantus Essentials",
@@ -2685,7 +2716,12 @@ void MainComponent::setupCommands()
         essentialsWindow->setResizable(true, false);
         essentialsWindow->setVisible(true);
         window_chrome::setTitleBarDark(*essentialsWindow, laf.isDark());
-    });
+
+        if (healthTab)
+            contentPtr->showContentHealth();
+    };
+    bind("kantus.help.essentials", [showEssentials] { showEssentials(false); });
+    bind("kantus.library.health", [showEssentials] { showEssentials(true); });
     bind("kantus.mix.masteringAssistant", [this] {
         if (headlessDialogMode) {
             noteDialogRequest("masteringAssistant");
@@ -5973,7 +6009,13 @@ void MainComponent::syncFromSession()
         arrangeView->setSelectedTrackIndex(selectedTrackIndex);
 
     updateWindowTitle();
-    repaint();
+    repaint(controlBarBounds);
+    if (showLibrary)
+        repaint(libraryBounds);
+    if (showInspector)
+        repaint(inspectorBounds);
+    if (showBottomPane)
+        repaint(bottomPaneBounds);
 }
 
 void MainComponent::onSessionMutated()
@@ -6021,6 +6063,8 @@ void MainComponent::cancelAndWaitForEditWork()
 
 void MainComponent::onEditReplaced(te::Edit&)
 {
+    lastRegionInspectorClipIds.clear();
+    lastControlBarState.clear();
     // The editors hold an EditItemID from the old Edit; they cannot resolve into the new one.
     playerEditorWindow.reset();
     audioEditorWindow.reset();
@@ -7120,12 +7164,15 @@ void MainComponent::paint(juce::Graphics& g)
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 
-    paintControlBar(g, controlBarBounds);
-    if (showLibrary)
+    const auto clip = g.getClipBounds();
+
+    if (clip.intersects(controlBarBounds))
+        paintControlBar(g, controlBarBounds);
+    if (showLibrary && clip.intersects(libraryBounds))
         paintLibraryPane(g, libraryBounds);
-    if (showInspector)
+    if (showInspector && clip.intersects(inspectorBounds))
         paintInspectorPane(g, inspectorBounds);
-    if (showBottomPane && !bottomPaneBounds.isEmpty())
+    if (showBottomPane && !bottomPaneBounds.isEmpty() && clip.intersects(bottomPaneBounds))
         paintBottomPane(g, bottomPaneBounds);
 }
 
@@ -8574,15 +8621,24 @@ void MainComponent::timerCallback(){
         lastRegionPollMs = nowMs;
 
         if (regionInspector != nullptr && arrangeView != nullptr) {
-            const bool hadRegion = regionInspector->hasClips();
-            const int oldHeight = regionInspector->getHeight();
-            regionInspector->setClips(arrangeView->getSelectedClipsSnapshot());
-            const int newHeight = regionInspector->hasClips()
-                                      ? regionInspector->preferredHeight()
-                                      : 0;
+            auto selected = arrangeView->getSelectedClipsSnapshot();
+            juce::Array<te::EditItemID> ids;
+            for (auto* clip : selected)
+                if (clip != nullptr)
+                    ids.add(clip->itemID);
 
-            if (hadRegion != regionInspector->hasClips() || oldHeight != newHeight)
-                resized();
+            if (ids != lastRegionInspectorClipIds) {
+                lastRegionInspectorClipIds = ids;
+                const bool hadRegion = regionInspector->hasClips();
+                const int oldHeight = regionInspector->getHeight();
+                regionInspector->setClips(std::move(selected));
+                const int newHeight = regionInspector->hasClips()
+                                          ? regionInspector->preferredHeight()
+                                          : 0;
+
+                if (hadRegion != regionInspector->hasClips() || oldHeight != newHeight)
+                    resized();
+            }
         }
     }
 
@@ -8598,14 +8654,20 @@ void MainComponent::timerCallback(){
     if (inspectorMasterStrip != nullptr) {
         inspectorMasterStrip->setMeterLevels(smoothedMasterPeak, smoothedMasterPeak, 0.0f);
     }
-    if (mixerView != nullptr) {
+    if (mixerView != nullptr && mixerView->isVisible()) {
         mixerView->updateMeters(smoothedInputPeak, smoothedMasterPeak);
     }
-    if (arrangeView != nullptr) {
+    if (arrangeView != nullptr && arrangeView->isVisible()) {
         arrangeView->setTrackInputPeak(0, smoothedInputPeak);
     }
 
-    repaint(controlBarBounds);
+    const auto barState = juce::String(session.isPlaying() ? "1" : "0") + "|"
+                          + juce::String(session.isRecording() ? "1" : "0") + "|"
+                          + juce::String(session.getEdit().getTransport().getPosition().inSeconds());
+    if (barState != lastControlBarState) {
+        lastControlBarState = barState;
+        repaint(controlBarBounds);
+    }
 
     if (showLibrary) {
         if (auto* track = getTrackAt(selectedTrackIndex)) {

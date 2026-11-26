@@ -168,7 +168,7 @@ std::vector<LibraryItem> LibraryManifest::search(const juce::String& query) cons
     return results;
 }
 
-std::vector<LibraryItem> LibraryManifest::items() const
+const std::vector<LibraryItem>& LibraryManifest::items() const noexcept
 {
     return entries;
 }

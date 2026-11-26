@@ -280,6 +280,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.automation"),
         command("kantus.view.catchPlayhead"),
         command("kantus.view.searchLibrary"),
+        command("kantus.library.health"),
         separator(),
         command("kantus.view.fullScreen"),
         submenu("Screensets", {
@@ -306,7 +307,9 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.window.mixerPopOut"),
         command("kantus.window.pianoRollPopOut"),
         separator(),
-        command("kantus.window.audioMidiSettings")
+        command("kantus.window.audioMidiSettings"),
+        separator(),
+        command("kantus.plugin.manager")
     } });
 
     menus.push_back({ "Help", {

@@ -584,6 +584,7 @@ private:
     std::unique_ptr<juce::DialogWindow> bounceWindow;
     std::unique_ptr<juce::DialogWindow> masteringWindow;
     std::unique_ptr<juce::DialogWindow> gainStagingWindow;
+    std::unique_ptr<juce::DialogWindow> pluginManagerWindow;
     std::unique_ptr<FreezeController> freezeController;
     std::unique_ptr<juce::DocumentWindow> tunerWindow;
     PluginEditorWindowManager pluginEditorWindows;
@@ -599,6 +600,8 @@ private:
     bool lcdDragTransactionOpen = false;
 
     juce::String lastWindowTitle;
+    juce::String lastControlBarState;
+    juce::Array<te::EditItemID> lastRegionInspectorClipIds;
     juce::int64 lastSafetyTickMs = 0;
     juce::int64 lastRegionPollMs = 0;
     bool quitPromptActive = false;

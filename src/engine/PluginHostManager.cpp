@@ -416,6 +416,11 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     // Airwindows DeBess is compiled into Tracktion Engine for our native De-Esser.
     pm.initialiseAirWindows();
    #endif
+
+    // F-06 (R19 W1.1): the pinned engine declares Impulse Response but does not register
+    // its type, so the Tracktion group could not create it. Register it with the other
+    // host-owned built-ins.
+    pm.createBuiltInType<te::ImpulseResponsePlugin>();
 }
 
 int PluginHostManager::getBuiltInRegistrationCountForTest(const te::Engine& eng)

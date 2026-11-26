@@ -59,7 +59,7 @@ public:
     bool load();
     bool save() const;
 
-    std::vector<Comment> getAll() const;
+    const std::vector<Comment>& getAll() const noexcept;
     std::vector<Comment> list(const juce::String& filter) const;
     const Comment* find(const juce::String& id) const;
 

@@ -112,7 +112,7 @@ void runAirwindowsCatalogSelfTests(AudioSession& session, const CheckFn& check)
         const auto& group = tracktionEffects();
         std::set<juce::String> ids;
 
-        bool fieldsOk = group.size() == 3;
+        bool fieldsOk = group.size() == 4;
 
         for (const auto& effect : group)
         {

@@ -131,6 +131,28 @@ CommandResult handlePluginManagerRescan(CommandService& service, const juce::var
     return appliedResult("plugin.rescan", readback);
 }
 
+CommandResult handlePluginManagerHide(CommandService& service, const juce::var& args)
+{
+    auto& host = service.getSession().getPluginHostManager();
+    const auto id = argValue(args, "id").toString();
+
+    if (id.isEmpty())
+        return badArgsResult("id is required", "id");
+
+    if (! hasArg(args, "hidden"))
+        return badArgsResult("hidden is required", "hidden");
+
+    const bool hidden = static_cast<bool>(argValue(args, "hidden"));
+
+    if (! host.setManagedPluginHidden(id, hidden))
+        return rejectedResult("rejected.plugin_hide", "No plugin file at that path.");
+
+    auto readback = makeObject();
+    setProp(readback, "id", id);
+    setProp(readback, "hidden", hidden);
+    return appliedResult("plugin.hide", readback);
+}
+
 } // namespace
 
 // plugin hosting and plugin manager commands.
@@ -155,6 +177,14 @@ void appendPluginHostingSpecs(std::vector<CommandSpec>& list)
                      objectSchema({ { "id", stringSchema() } }),
                      [](CommandService& service, const juce::var& args) {
                          return handlePluginManagerRescan(service, args);
+                     },
+                     false, false });
+
+    list.push_back({ "plugin.hide", "Hide or Show a Plugin", "session", "session",
+                     objectSchema({ { "id", stringSchema(1) }, { "hidden", booleanSchema() } },
+                                  { "id", "hidden" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePluginManagerHide(service, args);
                      },
                      false, false });
 }

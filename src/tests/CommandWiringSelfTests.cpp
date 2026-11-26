@@ -1,6 +1,7 @@
 #include "tests/CommandWiringSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/CommandService.h"
 #include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
@@ -125,6 +126,44 @@ void runCommandWiringSelfTests(AudioSession& session,
     check("Wiring: every required command has its default key", keysCorrect);
     check("Wiring: every required command has a category, label and description", metadataCorrect);
     check("Wiring: every required command is bound to an implementation", commandsBound);
+
+    // 1b. Phase 1 merge wiring (M1-01): the new engine commands are in the schema and
+    // the new UI entries resolve in the registry.
+    {
+        const char* engineIds[] = { "player.upgradeAll", "library.health",
+                                    "plugin.list", "plugin.enable", "plugin.rescan",
+                                    "plugin.hide" };
+        bool enginePresent = true;
+
+        for (const auto* id : engineIds) {
+            const auto& specs = CommandService::specs();
+            enginePresent = enginePresent
+                            && std::any_of(specs.begin(), specs.end(),
+                                           [id](const auto& spec) { return spec.id == id; });
+        }
+
+        check("Wiring: the Phase 1 engine commands are in the command schema", enginePresent);
+
+        const char* uiIds[] = { "kantus.plugin.manager", "kantus.library.health" };
+        bool uiPresent = true;
+        bool uiBound = true;
+        bool uiMetadata = true;
+
+        for (const auto* id : uiIds) {
+            const auto* spec = registry.find(id);
+            if (spec == nullptr) {
+                uiPresent = false;
+                continue;
+            }
+
+            uiBound = uiBound && !registry.isPlaceholder(id);
+            uiMetadata = uiMetadata && !spec->category.isEmpty()
+                         && !spec->label.isEmpty() && !spec->description.isEmpty();
+        }
+
+        check("Wiring: the Phase 1 UI commands are in the registry and bound",
+              uiPresent && uiBound && uiMetadata);
+    }
 
     const bool editAndWindowEnabled = registry.isEnabled("kantus.edit.splitAtPlayhead")
                                       && registry.isEnabled("kantus.file.exportWav")

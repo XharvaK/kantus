@@ -157,14 +157,15 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "automation.regionSetPoints", "automation.convertScope" }));
 
         list.push_back(makeTool("kantus.plugin", "Plugins",
-                                "List and insert built-in or VST3 plugins, read and set parameters, list and load presets, bypass or remove.",
+                                "List and insert built-in or VST3 plugins, read and set parameters, list and load presets, bypass or remove, and manage scanned plugins.",
                                 { "plugin.listCatalog", "plugin.insert", "plugin.listParams",
                                   "plugin.setParams", "plugin.listPresets", "plugin.loadPreset",
-                                  "plugin.bypass", "plugin.remove" }));
+                                  "plugin.bypass", "plugin.remove", "plugin.list",
+                                  "plugin.enable", "plugin.rescan", "plugin.hide" }));
 
         list.push_back(makeTool("kantus.library", "Channel Strip Library",
-                                "List and load whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step).",
-                                { "library.listPatches", "library.loadPatch" }));
+                                "List and load whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step), and read content health.",
+                                { "library.listPatches", "library.loadPatch", "library.health" }));
 
         list.push_back(makeTool("kantus.marker", "Markers",
                                 "Add, list, rename, move, resize or remove markers and navigate between them.",
@@ -181,7 +182,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "player.insertKeys", "player.insertPerMarker", "player.setParam",
                                   "player.setParams", "player.setFollow", "player.setRegionChords",
                                   "player.regenerate", "player.convertToMidi", "player.inspectRegion",
-                                  "player.listStyles", "player.jam" }));
+                                  "player.listStyles", "player.jam", "player.upgradeAll" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
                                 "Edit tempo and time signature points, and the chord track.",

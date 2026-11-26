@@ -265,7 +265,7 @@ bool CommentStore::save() const
     return temp.moveFileTo(file);
 }
 
-std::vector<CommentStore::Comment> CommentStore::getAll() const
+const std::vector<CommentStore::Comment>& CommentStore::getAll() const noexcept
 {
     return comments;
 }

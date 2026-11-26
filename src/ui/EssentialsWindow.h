@@ -116,6 +116,9 @@ public:
     /** Rescans the root, updates every row, and rewrites the status line. */
     void refreshInstalledStates();
 
+    /** Opens the Library Health tab and starts its background scan. */
+    void showContentHealth();
+
     /** Asks the user to confirm, then starts scripts/install-essentials.ps1 asynchronously. No console window.
         The script only starts when the confirmation calls onConfirm. */
     void runInstallScript();

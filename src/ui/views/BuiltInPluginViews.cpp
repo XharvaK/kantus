@@ -631,6 +631,7 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
 {
     setLookAndFeel(&laf);
     setWantsKeyboardFocus(true);
+    plugin.setAnalyzerActive(true);
     smoothedSpectrumDb.fill(kMinSpectrumDb);
     addAndMakeVisible(headerBar);
 
@@ -703,7 +704,15 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
 ChannelEqEditorView::~ChannelEqEditorView()
 {
     stopTimer();
+    if (auto* p = eqPlugin.get())
+        p->setAnalyzerActive(false);
     setLookAndFeel(nullptr);
+}
+
+void ChannelEqEditorView::visibilityChanged()
+{
+    if (auto* p = eqPlugin.get())
+        p->setAnalyzerActive(isShowing());
 }
 
 void ChannelEqEditorView::lookAndFeelChanged()

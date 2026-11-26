@@ -55,7 +55,7 @@ public:
     /** Case insensitive match over name, category and tags. An empty query returns every item. */
     std::vector<LibraryItem> search(const juce::String& query) const;
 
-    std::vector<LibraryItem> items() const;
+    const std::vector<LibraryItem>& items() const noexcept;
 
     //==============================================================================
     juce::var toVar() const;

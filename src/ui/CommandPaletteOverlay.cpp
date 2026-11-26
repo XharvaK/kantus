@@ -224,7 +224,7 @@ void CommandPaletteOverlay::rebuildItems()
         items.push_back(item);
     };
 
-    for (const auto& effect : allNativeEffects())
+    for (const auto& effect : effectPickerCatalog())
         addEffect(effect);
 
     auto& host = session.getPluginHostManager();
@@ -294,7 +294,7 @@ int CommandPaletteOverlay::fuzzyScore(const juce::String& query, const juce::Str
     return score;
 }
 
-std::vector<CommandPaletteOverlay::Item> CommandPaletteOverlay::filteredItems() const
+const std::vector<CommandPaletteOverlay::Item>& CommandPaletteOverlay::filteredItems() const noexcept
 {
     return filtered;
 }

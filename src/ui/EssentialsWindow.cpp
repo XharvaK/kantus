@@ -1179,6 +1179,11 @@ void EssentialsWindow::applyContentHealth(ContentHealthReport report)
     }
 }
 
+void EssentialsWindow::showContentHealth()
+{
+    setActiveTab(ActiveTab::health, true);
+}
+
 void EssentialsWindow::showHealthTabForTest()
 {
     setActiveTab(ActiveTab::health, false);

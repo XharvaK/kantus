@@ -5604,7 +5604,7 @@ CommandResult handlePluginListCatalog(CommandService& service, const juce::var&)
 
     auto builtIns = makeArray();
 
-    for (const auto& effect : allNativeEffects())
+    for (const auto& effect : effectPickerCatalog())
         addToArray(builtIns, builtInCatalogEntry(effect.displayName, effect.xmlTypeName,
                                                  effect.category, "effect"));
 

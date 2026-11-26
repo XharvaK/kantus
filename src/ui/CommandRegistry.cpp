@@ -564,6 +564,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the master fader to the value of the control bar master slider."));
     add(makeCommand("kantus.mix.scanVst3", "Scan VST3 Plugins", "Mix",
                     "Scan installed VST3 instruments and effects in the background."));
+    add(makeCommand("kantus.plugin.manager", "Plugin Manager...", "Window",
+                    "List scanned VST3 plugins, re-enable or hide them, and rescan one or all."));
 
     // View
     add(makeCommand("kantus.view.commandPalette", "Command Palette", "View",
@@ -613,6 +615,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Recall the other snapshot with loudness matching on the master Trim."));
     add(makeCommand("kantus.view.searchLibrary", "Search Library", "View",
                     "Put the keyboard in the Library search field.", { ctrlKey('F') }));
+    add(makeCommand("kantus.library.health", "Content Health...", "View",
+                    "Show which preferred content engines resolve, which fall back, and why."));
     add(makeCommand("kantus.view.clearLibrarySearch", "Clear Library Search", "View",
                     "Clear the Library search and show every patch."));
     add(makeCommand("kantus.view.fullScreen", "Enter Full Screen", "View",

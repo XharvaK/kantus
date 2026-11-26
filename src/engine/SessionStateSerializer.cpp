@@ -59,6 +59,7 @@ juce::var serializePluginSummary(te::Plugin& plugin, int slotIndex)
         obj->setProperty("sfzLoaded", starter->isSfzLoaded());
         obj->setProperty("sfzPath", starter->getSfzPath());
         obj->setProperty("sfzMissing", starter->isSfzMissing());
+        obj->setProperty("bankLoading", starter->isBankLoading());
     } else if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*>(&plugin)) {
         obj->setProperty("gateEnabled", dyn->isGateEnabled());
         obj->setProperty("compEnabled", dyn->isCompEnabled());

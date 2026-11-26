@@ -2748,7 +2748,7 @@ const std::vector<QuickFxMatch>& nativeQuickFxEntries()
 {
     static const std::vector<QuickFxMatch> entries = [] {
         std::vector<QuickFxMatch> out;
-        for (const auto& effect : allNativeEffects())
+        for (const auto& effect : effectPickerCatalog())
             out.push_back({ effect.displayName, effect.xmlTypeName, -1, effect.initialParamId, effect.initialParamValue });
 
         // Logic-style Modulation aliases pointing to StudioModulation mode 0..3.

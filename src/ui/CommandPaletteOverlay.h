@@ -57,7 +57,7 @@ public:
     /** Fuzzy score: -1 means no subsequence match, higher is better. */
     static int fuzzyScore(const juce::String& query, const juce::String& text);
 
-    std::vector<Item> filteredItems() const;
+    const std::vector<Item>& filteredItems() const noexcept;
     const std::vector<Item>& allItems() const noexcept { return items; }
 
     void setQueryForTest(const juce::String& query);
