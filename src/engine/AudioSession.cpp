@@ -224,9 +224,31 @@ double headSquaredError(const juce::AudioBuffer<float>& ringWindow, int ringChan
     return sum;
 }
 
-class HeadlessDeviceEngineBehaviour final : public te::EngineBehaviour {
+class KantusEngineBehaviour final : public te::EngineBehaviour {
 public:
-    bool autoInitialiseDeviceManager() override { return false; }
+    KantusEngineBehaviour(const std::atomic<int>& threadOverride, bool openDeviceManager)
+        : overrideThreads(threadOverride),
+          openDeviceManagerOnStart(openDeviceManager)
+    {
+    }
+
+    bool autoInitialiseDeviceManager() override { return openDeviceManagerOnStart; }
+
+    // H-03 (R21 P21): the node player asks for this count when it builds a playback
+    // context. 0 in the setting means every CPU, which is today's behaviour; the thread
+    // pool strategy stays Tracktion's default (lightweightSemHybrid). Change the default
+    // only after the Owner's measurement shows equal or fewer xruns and lower CPU.
+    int getNumberOfCPUsToUseForAudio() override
+    {
+        const int allCpus = juce::jmax(1, juce::SystemStats::getNumCpus());
+        const int wanted = overrideThreads.load(std::memory_order_relaxed);
+
+        return wanted > 0 ? juce::jmin(wanted, allCpus) : allCpus;
+    }
+
+private:
+    const std::atomic<int>& overrideThreads;
+    bool openDeviceManagerOnStart = true;
 };
 
 te::AudioTrack* audioTrackAt(te::Edit& edit, int index)
@@ -271,12 +293,15 @@ AudioSession::AudioSession(bool openHardwareDevices)
     growCaptureRings(quickPunchSampleRate);
 
     if (openHardwareDevices) {
-        engine = std::make_unique<te::Engine>("Kantus");
+        engine = std::make_unique<te::Engine>(
+            "Kantus",
+            std::make_unique<te::UIBehaviour>(),
+            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, true));
     } else {
         engine = std::make_unique<te::Engine>(
             "Kantus",
             std::make_unique<te::UIBehaviour>(),
-            std::make_unique<HeadlessDeviceEngineBehaviour>());
+            std::make_unique<KantusEngineBehaviour>(audioThreadsOverride, false));
     }
 
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();

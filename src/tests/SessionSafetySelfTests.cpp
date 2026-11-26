@@ -1,6 +1,7 @@
 #include "tests/SessionSafetySelfTests.h"
 
 #include "engine/AutosaveWriter.h"
+#include "engine/CommandService.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
@@ -752,14 +753,26 @@ void runSessionSafetySelfTests(AudioSession& session,
         const bool restored = engine.getEngineBehaviour().getNumberOfCPUsToUseForAudio() == allCpus
                               && session.getAudioThreadCountSetting() == 0;
 
+        // The setting is also a headless command, so an agent and the Owner run the same path.
+        CommandService service(session);
+        juce::var args(new juce::DynamicObject());
+        args.getDynamicObject()->setProperty("count", 3);
+        const auto result = service.execute("session.setAudioThreads", args);
+        const auto readback = result.readback;
+        const bool commandApplied = result.status == "applied"
+                                    && static_cast<int>(readback.getProperty("effectiveAudioThreads", 0)) == 3
+                                    && engine.getEngineBehaviour().getNumberOfCPUsToUseForAudio() == 3;
+        session.setAudioThreadCount(0);
+
         check("H-03 the audio thread count setting reaches the engine behaviour"
-                  + (defaultAll && honoured && restored
+                  + (defaultAll && honoured && restored && commandApplied
                          ? juce::String()
                          : juce::String(" cpus=") + juce::String(allCpus)
                                + " default=" + juce::String(static_cast<int>(defaultAll))
                                + " honoured=" + juce::String(static_cast<int>(honoured))
-                               + " restored=" + juce::String(static_cast<int>(restored))),
-              defaultAll && honoured && restored);
+                               + " restored=" + juce::String(static_cast<int>(restored))
+                               + " command=" + juce::String(static_cast<int>(commandApplied))),
+              defaultAll && honoured && restored && commandApplied);
     }
 }
 
