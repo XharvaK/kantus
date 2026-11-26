@@ -672,6 +672,7 @@ public:
     double ghostAmount = 0.0;
     double fillAmount = 0.0;
     double fillComplexity = 0.5;
+    double variation = 0.0;
     double sourceSwingRatio = kStraightSwingRatio;
     bool ballad = false;
     bool swungGrid = false;
@@ -819,10 +820,12 @@ public:
 
         const auto& phrases = library.phrases();
         const int chunks = (bars + spanBars - 1) / spanBars;
+        int previousPhrase = -1;
+        int priorPhrase = -1;
 
         for (int chunk = 0; chunk < chunks; ++chunk)
         {
-            const int phraseIndex = run[static_cast<size_t> (chunk) % run.size()];
+            const int phraseIndex = chunkPhrase (chunk, run, previousPhrase, priorPhrase);
             usedPhrases.push_back (phraseIndex);
 
             const auto& phrase = phrases[static_cast<size_t> (phraseIndex)];
@@ -925,6 +928,150 @@ public:
 
             shapeGhosts (chunk, firstHit);
         }
+    }
+
+    /**
+        A2-03 (R20 DR4, Owner Q7 a): Phrase Variation. Per two bar chunk, with probability
+        0.5 x variation the phrase swaps to the nearest descriptor phrase of the same take,
+        and with 0.25 x variation to a sibling take (same drummer and family, tempo within
+        10 percent, same ride or hat usage). No phrase plays three chunks in a row unless
+        variation is 0. A repeated section starts one phrase later in the run when variation
+        is above 0.3, and its section seed carries the occurrence.
+    */
+    int chunkPhrase (int chunk, const std::vector<int>& run, int& previous, int& prior)
+    {
+        const auto& phrases = library.phrases();
+        const auto runSize = static_cast<int> (run.size());
+
+        if (runSize <= 0)
+            return -1;
+
+        const double amount = juce::jlimit (0.0, 1.0, variation);
+        const double chunkStart = static_cast<double> (chunk * spanBars) * kBarBeats;
+
+        std::uint32_t nameId = 0;
+        int occurrence = 0;
+        juce::String sectionName;
+
+        if (const SectionSpan* section = context.sectionAt (chunkStart))
+        {
+            const auto sectionIndex = static_cast<int> (section - context.sections.data());
+            sectionName = section->name;
+            nameId = players::tag (sectionName.toRawUTF8());
+
+            for (int i = 0; i < sectionIndex; ++i)
+                if (context.sections[static_cast<size_t> (i)].name == sectionName)
+                    ++occurrence;
+        }
+
+        const bool shift = amount > 0.3 && occurrence > 0;
+        const auto sectionSeed = players::hash (seed, nameId, static_cast<std::uint32_t> (occurrence),
+                                                shift ? 1u : 0u);
+        const int position = (chunk + (shift ? 1 : 0)) % runSize;
+        int phrase = run[static_cast<size_t> (position)];
+
+        if (amount > 0.0)
+        {
+            const auto chunkKey = static_cast<std::uint32_t> (chunk);
+            const double u = players::unit (sectionSeed, chunkKey, 0u, players::tag ("variation"));
+
+            if (u < 0.5 * amount)
+                phrase = nearestDescriptor (phrase, sectionSeed, chunkKey);
+            else if (u < 0.75 * amount)
+                phrase = siblingPhrase (phrase, sectionSeed, chunkKey);
+        }
+
+        if (amount > 0.0 && phrase == previous && phrase == prior)
+            phrase = nearestDescriptor (phrase, sectionSeed, static_cast<std::uint32_t> (chunk));
+
+        prior = previous;
+        previous = phrase;
+        return phrase;
+    }
+
+    /** The same take's phrase whose density, syncopation and ghost count are closest. */
+    int nearestDescriptor (int base, std::uint32_t sectionSeed, std::uint32_t chunkKey) const
+    {
+        const auto& phrases = library.phrases();
+        const auto& reference = phrases[static_cast<size_t> (base)];
+        int best = base;
+        double bestScore = 1.0e18;
+
+        for (int candidate : playablePhrases (library, reference.performance))
+        {
+            if (candidate == base)
+                continue;
+
+            const auto& other = phrases[static_cast<size_t> (candidate)];
+            const double score = std::abs (static_cast<double> (other.density) - reference.density)
+                                 + std::abs (static_cast<double> (other.syncopation) - reference.syncopation)
+                                 + 0.05 * std::abs (static_cast<double> (other.ghostCount) - reference.ghostCount)
+                                 + 0.005 * std::abs (static_cast<double> (other.meanVelocity) - reference.meanVelocity)
+                                 + 0.01 * players::unit (sectionSeed, static_cast<std::uint32_t> (candidate),
+                                                         chunkKey, players::tag ("descriptor"));
+
+            if (score < bestScore - 1.0e-12)
+            {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+
+        return best;
+    }
+
+    /** A phrase from a sibling take: same drummer and family, tempo within 10 percent, same ride. */
+    int siblingPhrase (int base, std::uint32_t sectionSeed, std::uint32_t chunkKey) const
+    {
+        const auto& phrases = library.phrases();
+        const auto& performances = library.performances();
+        const auto& reference = phrases[static_cast<size_t> (base)];
+        const auto& ownTake = performances[static_cast<size_t> (reference.performance)];
+        std::vector<int> takes;
+
+        for (int p = 0; p < static_cast<int> (performances.size()); ++p)
+        {
+            const auto& take = performances[static_cast<size_t> (p)];
+
+            if (p == reference.performance || take.drummer != ownTake.drummer
+                || take.styleIndex != ownTake.styleIndex)
+                continue;
+
+            if (std::abs (take.bpm - ownTake.bpm) > 0.1 * static_cast<double> (juce::jmax (1, ownTake.bpm)))
+                continue;
+
+            if (! playablePhrases (library, p).empty())
+                takes.push_back (p);
+        }
+
+        if (takes.empty())
+            return base;
+
+        const auto pick = static_cast<size_t> (players::hash (sectionSeed, chunkKey, players::tag ("sibling"))
+                                              % static_cast<std::uint32_t> (takes.size()));
+        int best = base;
+        double bestScore = 1.0e18;
+
+        for (int candidate : playablePhrases (library, takes[pick]))
+        {
+            const auto& other = phrases[static_cast<size_t> (candidate)];
+
+            if (other.usesRide != reference.usesRide)
+                continue;
+
+            const double score = std::abs (static_cast<double> (other.density) - reference.density)
+                                 + std::abs (static_cast<double> (other.syncopation) - reference.syncopation)
+                                 + 0.05 * std::abs (static_cast<double> (other.ghostCount) - reference.ghostCount)
+                                 + 0.005 * std::abs (static_cast<double> (other.hatVelSd) - reference.hatVelSd);
+
+            if (score < bestScore - 1.0e-12)
+            {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+
+        return best;
     }
 
     /**
@@ -1957,6 +2104,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.ghostAmount = clamp01 (request.ghostAmount);
     renderer.fillAmount = clamp01 (request.fills);
     renderer.fillComplexity = clamp01 (request.fillComplexity);
+    renderer.variation = clamp01 (request.variation);
     renderer.sourceSwingRatio = measuredSwingRatio (library, pick.performance);
     renderer.ballad = lowerTrimmed (request.style) == "ballad";
     renderer.swungGrid = renderer.sourceSwingRatio >= kSwungSwingRatio;

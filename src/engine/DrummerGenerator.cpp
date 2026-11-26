@@ -1782,6 +1782,7 @@ DrummerRequest normalised (const DrummerRequest& input)
     r.fills = clamp01 (r.fills);
     r.fillComplexity = clamp01 (r.fillComplexity);
     r.followStrength = clamp01 (r.followStrength);
+    r.variation = clamp01 (r.variation);
     r.hatOpenness = clamp01 (r.hatOpenness);
 
     auto clampNote = [] (int value, int fallback)
@@ -2026,6 +2027,7 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("fills", request.fills);
     object->setProperty ("fillComplexity", request.fillComplexity);
     object->setProperty ("followStrength", request.followStrength);
+    object->setProperty ("variation", request.variation);
     object->setProperty ("hatOpenness", request.hatOpenness);
     object->setProperty ("seed", static_cast<juce::int64> (request.seed));
     object->setProperty ("halfTime", request.halfTime);
@@ -2125,6 +2127,7 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.fills = readDouble ("fills", request.fills);
     request.fillComplexity = readDouble ("fillComplexity", request.fillComplexity);
     request.followStrength = readDouble ("followStrength", request.followStrength);
+    request.variation = readDouble ("variation", request.variation);
     request.hatOpenness = readDouble ("hatOpenness", request.hatOpenness);
     request.seed = static_cast<juce::uint32> (readInt64 ("seed", static_cast<juce::int64> (request.seed)));
     request.halfTime = readBool ("halfTime", request.halfTime);

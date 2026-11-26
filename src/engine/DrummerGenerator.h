@@ -56,6 +56,7 @@ struct DrummerRequest
     double fills = 0.0;               // 0..1 Fill Amount
     double fillComplexity = 0.5;
     double followStrength = 0.75;     // 0..1 how hard the kicks bend toward a followed track
+    double variation = 0.3;           // 0..1 Phrase Variation, the shipped default (A2-03)
     double hatOpenness = 0.5;         // 0..1 shifts the per bar probability of semi and open hats
     juce::uint32 seed = 1;
     bool halfTime = false;

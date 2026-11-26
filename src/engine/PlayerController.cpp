@@ -226,7 +226,9 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
 
     // Plan 22 Z8: every recipe key the later waves use, with the defaults that reproduce
     // today's behaviour. Nothing reads them yet, except the validator and describeParams.
-    setKey(v, "variation", 0.0);                 // A2-03 makes the shipped default 0.3
+    // A2-03 (R20 DR4, Owner Q7 a): Phrase Variation ships at 0.3 for a new Drummer region.
+    // Existing regions keep the value stored in their recipe.
+    setKey(v, "variation", type == "drummer" ? 0.3 : 0.0);
     setKey(v, "hatOpenness", 0.5);
     setKey(v, "percussion", "off");
     setKey(v, "tempoMode", "auto");

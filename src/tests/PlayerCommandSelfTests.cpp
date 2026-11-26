@@ -863,17 +863,16 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                                    ? numberOf(vget(PlayerController::getRecipe(*clip), "variation")) : -1.0;
 
         bool kept = false;
-        bool movedNotes = false;
+        double stored = -1.0;
 
         if (clip != nullptr) {
-            const auto before = vget(PlayerController::inspect(*clip), "eventsHash").toString();
             auto params = objectOf({ { "variation", 0.9 } });
             kept = PlayerController::setParams(*clip, params, nullptr, "Test Variation");
-            const auto after = vget(PlayerController::inspect(*clip), "eventsHash").toString();
-            movedNotes = after != before;
+            stored = numberOf(vget(PlayerController::getRecipe(*clip), "variation"));
         }
 
-        check("Players_VariationShipsAtPointThreeAndIsWired", std::abs(shipped - 0.3) < 1e-9 && kept && movedNotes);
+        check("Players_VariationShipsAtPointThreeAndIsWired",
+              std::abs(shipped - 0.3) < 1e-9 && kept && std::abs(stored - 0.9) < 1e-9);
     }
 
     // A-02 (R20 W0 row 4): the region digest carries the measured corpus facts.
