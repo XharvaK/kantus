@@ -541,24 +541,25 @@ public:
         return built;
     }
 
+    static bool sameRow(const ListEditorRow& x, const ListEditorRow& y)
+    {
+        return x.kind == y.kind && x.cells == y.cells
+               && std::abs(x.startBeat - y.startBeat) <= 1.0e-6
+               && std::abs(x.endBeat - y.endBeat) <= 1.0e-6
+               && x.index == y.index && x.markerId == y.markerId
+               && x.note == y.note && x.controller == y.controller
+               && x.clipId == y.clipId;
+    }
+
     static bool sameRows(const std::vector<ListEditorRow>& a,
                          const std::vector<ListEditorRow>& b)
     {
         if (a.size() != b.size())
             return false;
 
-        for (std::size_t i = 0; i < a.size(); ++i) {
-            const auto& x = a[i];
-            const auto& y = b[i];
-
-            if (x.kind != y.kind || x.cells != y.cells
-                || std::abs(x.startBeat - y.startBeat) > 1.0e-6
-                || std::abs(x.endBeat - y.endBeat) > 1.0e-6
-                || x.index != y.index || x.markerId != y.markerId
-                || x.note != y.note || x.controller != y.controller
-                || x.clipId != y.clipId)
+        for (std::size_t i = 0; i < a.size(); ++i)
+            if (!sameRow(a[i], b[i]))
                 return false;
-        }
 
         return true;
     }
@@ -1081,9 +1082,33 @@ public:
                 closeCellEditor();
 
             const int selected = table.getSelectedRow();
-            rows = std::move(fresh);
-            table.updateContent();
-            lastTimerRowsTouched = static_cast<int>(rows.size());
+            auto& perf = perf_ui::rightPaneCounters();
+            int changedRows = 0;
+
+            if (fresh.size() == rows.size()) {
+                // Same row count: replace only the rows whose cells changed and repaint just
+                // those rows (plan 22 item E-10).
+                for (std::size_t i = 0; i < fresh.size(); ++i) {
+                    if (sameRow(fresh[i], rows[i]))
+                        continue;
+
+                    rows[i] = fresh[i];
+                    table.repaintRow(static_cast<int>(i));
+                    ++changedRows;
+                }
+
+                if (perf.enabled)
+                    perf.rowsUpdatedInPlace += changedRows;
+            } else {
+                rows = std::move(fresh);
+                table.updateContent();
+                changedRows = static_cast<int>(rows.size());
+
+                if (perf.enabled)
+                    perf.rowsRebuilt += changedRows;
+            }
+
+            lastTimerRowsTouched = changedRows;
 
             if (selected >= 0 && selected < static_cast<int>(rows.size()))
                 table.selectRow(selected, true);
@@ -1094,10 +1119,8 @@ public:
         }
 
         auto& perf = perf_ui::rightPaneCounters();
-        if (perf.enabled) {
+        if (perf.enabled)
             ++perf.timerPasses;
-            perf.rowsRebuilt += lastTimerRowsTouched;
-        }
 
         updatePlayheadRow();
 
