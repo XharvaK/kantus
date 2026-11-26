@@ -1,11 +1,17 @@
 #include "tests/HostingSelfTests.h"
 
+#include "dsp/ChannelDynamicsProcessor.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/CommandService.h"
 #include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
+#include "tests/RtAllocationProbe.h"
 #include "ui/PluginManagerWindow.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
 
+#include <cmath>
 #include <vector>
 
 namespace kantus::tests {
@@ -170,6 +176,193 @@ void testPluginManagerWindow(const CheckFn& check, AudioSession& session, const 
     writeSnapshotIfRequested(highImage, "-high");
 }
 
+//==============================================================================
+// G-05: sidechain key for Channel Dynamics.
+
+constexpr double kSidechainSampleRate = 48000.0;
+constexpr double kSidechainRenderSeconds = 1.05;
+
+/** Writes the mono test audio: a 60 Hz kick at 0.20 s, or a sustained 1 kHz tone. */
+bool writeSidechainTestAudio(const juce::File& file, bool kick)
+{
+    file.deleteFile();
+    auto fileStream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(kSidechainSampleRate)
+                                .withNumChannels(1)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const int samples = static_cast<int>(std::lround(kSidechainRenderSeconds * kSidechainSampleRate));
+    juce::AudioBuffer<float> buffer(1, samples);
+
+    for (int i = 0; i < samples; ++i) {
+        const double t = static_cast<double>(i) / kSidechainSampleRate;
+        double value = 0.0;
+
+        if (kick) {
+            if (t >= 0.20 && t < 0.32) {
+                const double local = t - 0.20;
+                const double fadeIn = std::min(1.0, local / 0.004);
+                const double fadeOut = std::min(1.0, (0.32 - t) / 0.020);
+                value = 0.9 * std::sin(juce::MathConstants<double>::twoPi * 60.0 * local)
+                        * std::min(fadeIn, fadeOut);
+            }
+        } else if (t >= 0.02 && t < 1.0) {
+            const double fadeIn = std::min(1.0, (t - 0.02) / 0.010);
+            const double fadeOut = std::min(1.0, (1.0 - t) / 0.010);
+            value = 0.2 * std::sin(juce::MathConstants<double>::twoPi * 1000.0 * t)
+                    * std::min(fadeIn, fadeOut);
+        }
+
+        buffer.setSample(0, i, static_cast<float>(value));
+    }
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, samples);
+}
+
+bool readSidechainRender(const juce::File& file, juce::AudioBuffer<float>& buffer, double& sampleRate)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return false;
+
+    const int count = static_cast<int>(reader->lengthInSamples);
+    buffer.setSize(juce::jmax(1, static_cast<int>(reader->numChannels)), count);
+
+    if (! reader->read(&buffer, 0, count, 0, true, true))
+        return false;
+
+    sampleRate = reader->sampleRate;
+    return true;
+}
+
+/** RMS over every channel between two times, in dBFS. */
+double sidechainRmsDb(const juce::AudioBuffer<float>& buffer, double sampleRate,
+                      double startSeconds, double endSeconds)
+{
+    const int start = juce::jlimit(0, buffer.getNumSamples(),
+                                   static_cast<int>(std::lround(startSeconds * sampleRate)));
+    const int end = juce::jlimit(start, buffer.getNumSamples(),
+                                 static_cast<int>(std::lround(endSeconds * sampleRate)));
+    double sum = 0.0;
+    long long count = 0;
+
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel) {
+        const auto* samples = buffer.getReadPointer(channel);
+
+        for (int i = start; i < end; ++i) {
+            sum += static_cast<double>(samples[i]) * static_cast<double>(samples[i]);
+            ++count;
+        }
+    }
+
+    if (count == 0 || sum <= 0.0)
+        return -200.0;
+
+    return 10.0 * std::log10(sum / static_cast<double>(count));
+}
+
+// G-05: a kick on track A ducks a sustained tone on track B by at least 6 dB through
+// Channel Dynamics. The compressor runs at threshold -24 dBFS and ratio 20:1; a 0.9 peak
+// key against a 0.2 amplitude tone gives about 12 dB of ducking. The 6 dB pass line is the
+// documented acceptance threshold, and the render is offline at 48 kHz with 512 sample blocks.
+void testChannelDynamicsSidechainDucking(const CheckFn& check, AudioSession& session,
+                                         const juce::File& directory)
+{
+    auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+    edit->getUndoManager().clearUndoHistory();
+    ProjectController projects(session.getEngine(), *edit);
+
+    auto* keyTrack = projects.addAudioTrack("G05 Key");
+    auto* toneTrack = projects.addAudioTrack("G05 Tone");
+    const auto kickFile = directory.getChildFile("g05-kick.wav");
+    const auto toneFile = directory.getChildFile("g05-tone.wav");
+
+    const bool built = keyTrack != nullptr && toneTrack != nullptr
+                       && writeSidechainTestAudio(kickFile, true)
+                       && writeSidechainTestAudio(toneFile, false);
+
+    te::Plugin::Ptr plugin;
+    ChannelDynamicsPlugin* dynamics = nullptr;
+    bool clipsOk = false;
+    bool reportsKey = false;
+
+    if (built) {
+        const te::TimeRange clipRange(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+        const auto kickClip = keyTrack->insertWaveClip("G05 Kick", kickFile,
+                                                       te::ClipPosition { clipRange, {} }, false);
+        const auto toneClip = toneTrack->insertWaveClip("G05 Tone", toneFile,
+                                                        te::ClipPosition { clipRange, {} }, false);
+        clipsOk = kickClip != nullptr && toneClip != nullptr;
+
+        plugin = edit->getPluginCache().createNewPlugin(ChannelDynamicsPlugin::xmlTypeName, {});
+        dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
+
+        if (dynamics != nullptr) {
+            dynamics->setGateEnabled(false);
+            dynamics->setCompEnabled(true);
+            dynamics->setThresholdDb(-24.0f);
+            dynamics->setRatio(20.0f);
+            dynamics->setAttackMs(5.0f);
+            dynamics->setReleaseMs(120.0f);
+            dynamics->setMakeupDb(0.0f);
+            dynamics->setLimiterEnabled(false);
+            toneTrack->pluginList.insertPlugin(plugin, 0, nullptr);
+
+            // The key input only exists when the plugin declares it.
+            reportsKey = plugin->getInputChannelNames().size() >= 4;
+
+            plugin->setSidechainSourceID(keyTrack->itemID);
+            plugin->guessSidechainRouting();
+        }
+
+        // The key track is muted so the render holds only the ducked tone; a sidechain
+        // source keeps processing while muted, which is what feeds the key input.
+        keyTrack->setMute(true);
+    }
+
+    const te::TimeRange renderRange(te::TimePosition::fromSeconds(0.0),
+                                    te::TimePosition::fromSeconds(kSidechainRenderSeconds));
+    const auto renderFile = directory.getChildFile("g05-ducking.wav");
+    const bool rendered = built && clipsOk && dynamics != nullptr
+                          && analysis::renderRangeToWav(*edit, { keyTrack, toneTrack }, false,
+                                                        renderRange, renderFile);
+
+    juce::AudioBuffer<float> audio;
+    double rate = kSidechainSampleRate;
+    const bool read = rendered && readSidechainRender(renderFile, audio, rate);
+
+    const double baselineDb = read ? sidechainRmsDb(audio, rate, 0.05, 0.15) : -200.0;
+    const double duckedDb = read ? sidechainRmsDb(audio, rate, 0.26, 0.34) : -200.0;
+    const double duckDb = baselineDb - duckedDb;
+
+    check("G05 Channel Dynamics reports a key input (input channels "
+              + juce::String(plugin != nullptr ? plugin->getInputChannelNames().size() : 0)
+              + ", want 4)",
+          reportsKey);
+
+    check("G05 a kick on track A ducks a sustained tone on track B by at least 6 dB (measured "
+              + juce::String(duckDb, 2) + " dB, baseline " + juce::String(baselineDb, 2)
+              + " dBFS, ducked " + juce::String(duckedDb, 2)
+              + " dBFS, threshold -24 dBFS, ratio 20:1)",
+          read && duckDb >= 6.0);
+}
+
 // G-04: built-in plugin types are registered once per engine.
 void testBuiltInRegistrationCount(const CheckFn& check, AudioSession& session)
 {
@@ -189,6 +382,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     const auto directory = makeHostingTestDirectory("Hosting");
     testPluginManagerList(check, session, directory);
     testPluginManagerWindow(check, session, directory);
+    testChannelDynamicsSidechainDucking(check, session, directory);
     testBuiltInRegistrationCount(check, session);
     directory.deleteRecursively();
 }
