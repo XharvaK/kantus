@@ -84,6 +84,9 @@ SessionSafety::~SessionSafety()
 
 void SessionSafety::setEdit(te::Edit& newEdit)
 {
+    // A copy queued for the previous Edit must land before the switch, or its write would
+    // race the new document (plan 22 item 2H-B05).
+    waitForAutosaveWrite();
     detachFromEdit();
     edit = &newEdit;
     attachToEdit();
@@ -293,6 +296,9 @@ void SessionSafety::markClean()
 
 void SessionSafety::markSaved()
 {
+    // A queued copy must finish before the clean state and its file are made final
+    // (plan 22 item 2H-B05).
+    waitForAutosaveWrite();
     markClean();
     deleteAutosave();
 
@@ -315,6 +321,7 @@ void SessionSafety::markEdited()
 
 void SessionSafety::discardUnsavedChanges()
 {
+    waitForAutosaveWrite();
     deleteAutosave();
     forceDirty = false;
     pendingAfterPlayback = false;
@@ -339,6 +346,9 @@ void SessionSafety::noteStateChanged()
 
 void SessionSafety::deleteAutosave()
 {
+    // A queued background write would recreate the file right after the delete, so wait
+    // for it first (plan 22 item 2H-B05).
+    waitForAutosaveWrite();
     deleteAutosaveCopy(getAutosaveFile());
 }
 
@@ -355,6 +365,7 @@ void SessionSafety::deleteAutosaveCopy(const juce::File& autosaveFile)
 
 void SessionSafety::markSessionClean()
 {
+    waitForAutosaveWrite();
     deleteAutosave();
 
     const auto untitled = getAutosaveFileForProject({});

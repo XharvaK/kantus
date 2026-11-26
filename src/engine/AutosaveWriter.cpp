@@ -17,6 +17,10 @@ AutosaveWriter::AutosaveWriter()
 
 AutosaveWriter::~AutosaveWriter()
 {
+    // Ask the worker to exit before signalling, so a thread that is about to wait sees the
+    // flag and a thread already waiting wakes for the signal (plan 22 item 2H-B05).
+    signalThreadShouldExit();
+
     {
         const juce::ScopedLock lock(queueLock);
         stopping = true;
@@ -117,7 +121,9 @@ void AutosaveWriter::run()
             if (threadShouldExit())
                 return;
 
-            workReady.wait(500);
+            // A short poll keeps shutdown under the 100 ms test budget even when the exit
+            // signal lands just before the wait.
+            workReady.wait(50);
             workReady.reset();
             continue;
         }
