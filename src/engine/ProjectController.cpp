@@ -1,5 +1,7 @@
 #include "engine/ProjectController.h"
 
+#include "tests/PerfUiSelfTests.h"
+
 #include "engine/RecordController.h"
 #include "engine/RenderThreading.h"
 
@@ -3859,6 +3861,10 @@ std::vector<ProjectController::TakeInfo> ProjectController::readTakesFromFolderT
 ProjectController::TakeFolderInfo ProjectController::buildTakeFolderInfo(const juce::ValueTree& folderTree,
                                                                            const juce::String& fallbackId) const
 {
+    auto& perf = perf_ui::trackInfoCounters();
+    if (perf.enabled)
+        ++perf.takeFolderInfoBuilds;
+
     TakeFolderInfo info;
     if (!folderTree.isValid())
         return info;
@@ -3954,9 +3960,18 @@ int ProjectController::computeActiveTakeIndex(const std::vector<CompSegment>& se
     return firstTake;
 }
 
-std::vector<ProjectController::TakeFolderInfo> ProjectController::getTakeFolders(const te::AudioTrack& track) const
+bool ProjectController::hasTakeFolders(const te::AudioTrack& track) const
 {
-    std::vector<TakeFolderInfo> result;
+    if (const auto foldersTree = track.state.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
+        if (foldersTree.getNumChildren() > 0)
+            return true;
+    }
+
+    return track.state.getChildWithName(kTakeFolderNode).isValid();
+}
+
+std::vector<ProjectController::TakeFolderInfo> ProjectController::getTakeFolders(const te::AudioTrack& track) const
+{    std::vector<TakeFolderInfo> result;
 
     if (const auto foldersTree = track.state.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
         result.reserve(static_cast<std::size_t>(foldersTree.getNumChildren()));

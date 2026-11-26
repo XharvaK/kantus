@@ -5,13 +5,21 @@
 #include "engine/ProjectController.h"
 #include "dsp/ChannelEqProcessor.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/RightPaneHost.h"
+#include "ui/TextFit.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/ChannelStripComponent.h"
+#include "ui/views/MixerViewComponent.h"
 #include "ui/views/PianoRollComponent.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <vector>
+
+#include <juce_audio_formats/juce_audio_formats.h>
 
 namespace kantus::tests {
 namespace {
@@ -80,6 +88,45 @@ bool imagesEqualInRect(const juce::Image& a, const juce::Image& b, juce::Rectang
 [[maybe_unused]] bool imagesEqual(const juce::Image& a, const juce::Image& b)
 {
     return imagesEqualInRect(a, b, { 0, 0, a.getWidth(), a.getHeight() });
+}
+
+void perfLog(const juce::String& text)
+{
+    juce::File::getSpecialLocation(juce::File::tempDirectory)
+        .getChildFile("kantus-perfui-trace.txt")
+        .appendText(text + "\n");
+}
+juce::MouseEvent makePerfMouseEvent(juce::Component& target, juce::Point<int> pos, juce::Point<int> downPos)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), pos.toFloat(), {}, 1.0f,
+                            0.0f, 0.0f, 0.0f, 0.0f, &target, &target, now, downPos.toFloat(), now, 1, false);
+}
+
+bool writePerfTone(const juce::File& file)
+{
+    constexpr double kSampleRate = 48000.0;
+    const int numSamples = static_cast<int>(kSampleRate);
+
+    juce::AudioBuffer<float> buf(1, numSamples);
+    buf.clear();
+
+    file.deleteFile();
+    auto fileStream = file.createOutputStream();
+    if (fileStream == nullptr || !fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    const auto writerOptions = juce::AudioFormatWriterOptions()
+                                   .withSampleRate(kSampleRate)
+                                   .withNumChannels(1)
+                                   .withBitsPerSample(16);
+    auto writer = wav.createWriterFor(stream, writerOptions);
+    if (writer == nullptr)
+        return false;
+
+    return writer->writeFromAudioSampleBuffer(buf, 0, numSamples);
 }
 
 } // namespace
@@ -259,6 +306,52 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Perf UI E-04 meter child pixels equal the strip paint pixel for pixel",
               imagesEqual(withMeterChildren, withoutMeterChildren));
+    }
+
+    // E-05: take folder info is built once per edit revision, and hasTakeFolders answers a
+    // paint frame without building anything.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        ProjectController controller(session.getEngine(), *edit);
+        auto* track = controller.addAudioTrack("Perf takes");
+        bool folderMade = false;
+
+        if (track != nullptr) {
+            ProjectController::TakeInfo take;
+            take.name = "Take 1";
+            take.startBeat = 0.0;
+            take.lengthBeats = 4.0;
+            take.midiSequence = juce::ValueTree(te::IDs::SEQUENCE);
+            folderMade = controller.addTakeToRegionFolder(*track, {}, take,
+                                                          ProjectController::TakeFolderKind::midi,
+                                                          false, false).isNotEmpty();
+        }
+
+        auto& counters = perf_ui::trackInfoCounters();
+        counters.reset();
+        counters.enable();
+
+        const std::vector<ProjectController::TakeFolderInfo> empty;
+        const bool hasFolders = track != nullptr && controller.hasTakeFolders(*track);
+        const auto first = track != nullptr ? controller.getTakeFolders(*track) : empty;
+        const int buildsFirst = counters.takeFolderInfoBuilds;
+        const auto second = track != nullptr ? controller.getTakeFolders(*track) : empty;
+        const int buildsSecond = counters.takeFolderInfoBuilds - buildsFirst;
+
+        bool invalidated = false;
+        if (track != nullptr && !first.empty()) {
+            controller.setTakeFolderExpanded(*track, first.front().id, true);
+            const auto third = controller.getTakeFolders(*track);
+            invalidated = !third.empty() && third.front().expanded
+                          && counters.takeFolderInfoBuilds > buildsFirst + buildsSecond;
+        }
+
+        counters.disable();
+        check("Perf UI E-05 take folder info is cached per edit revision",
+              folderMade && hasFolders && !first.empty() && first.size() == second.size()
+                  && buildsFirst > 0 && buildsSecond == 0 && invalidated);
+    }
+
     }
 }
 

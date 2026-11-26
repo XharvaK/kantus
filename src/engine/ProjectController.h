@@ -333,6 +333,9 @@ public:
 
     std::vector<TakeFolderInfo> getTakeFolders(const te::AudioTrack& track) const;
     std::optional<TakeFolderInfo> getTakeFolder(const te::AudioTrack& track, const juce::String& folderId) const;
+    /** True when the track holds at least one take folder. Stops at the first match and
+        builds no info, so paint can ask it every frame (plan 22 item E-05). */
+    bool hasTakeFolders(const te::AudioTrack& track) const;
     juce::String findOverlappingTakeFolderId(const te::AudioTrack& track,
                                              double startBeat,
                                              double endBeat,
