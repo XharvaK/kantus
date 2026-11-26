@@ -1,6 +1,7 @@
 #include "tests/PlayerCommandSelfTests.h"
 
 #include "engine/AudioSession.h"
+#include "engine/GrooveStats.h"
 #include "engine/BandContextBuilder.h"
 #include "engine/CommandService.h"
 #include "engine/DrumGrooveEngine.h"
@@ -873,6 +874,28 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Players_VariationShipsAtPointThreeAndIsWired",
               std::abs(shipped - 0.3) < 1e-9 && kept && std::abs(stored - 0.9) < 1e-9);
+    }
+
+    // A2-06 (R20 DR11): tempoMode auto picks half or double time from the family's measured
+    // median. Rock's median is 105 BPM, so 200 BPM is above 1.6x and 0.55x of it is under 0.62x.
+    {
+        auto recipe = objectOf({ { "tempoMode", "auto" } });
+        const auto& stats = GrooveStats::shared();
+        const int rock = stats.familyIndex("rock");
+        const double median = rock >= 0 ? stats.tempoMedian(rock) : 0.0;
+
+        const auto slow = PlayerController::resolvedTempoMode(recipe, "rock", 0.55 * median, false, false);
+        const auto middle = PlayerController::resolvedTempoMode(recipe, "rock", median, false, false);
+        const auto fast = PlayerController::resolvedTempoMode(recipe, "rock", 200.0, false, false);
+        const auto at70 = PlayerController::resolvedTempoMode(recipe, "rock", 70.0, false, false);
+        const auto label = PlayerController::tempoModeLabel(recipe, "rock", 0.55 * median, false, false);
+        const auto explicitHalf = PlayerController::resolvedTempoMode(objectOf({ { "tempoMode", "half" } }),
+                                                                      "rock", median, false, false);
+
+        check("Players_TempoModeAutoPicksHalfAndDouble (median " + juce::String(median, 1)
+                  + ", 70 BPM gives " + at70 + ", 200 BPM gives " + fast + ", label " + label + ")",
+              rock >= 0 && median > 20.0 && slow == "double" && middle == "normal" && fast == "half"
+                  && label == "Auto (Double)" && explicitHalf == "half" && at70 == "normal");
     }
 
     // A2-04 (R20 DR5): the PLAYER node's lastFillSpans matches the bars that carry fills.
