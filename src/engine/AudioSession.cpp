@@ -279,7 +279,6 @@ AudioSession::AudioSession(bool openHardwareDevices)
             std::make_unique<HeadlessDeviceEngineBehaviour>());
     }
 
-    PluginHostManager::registerBuiltInPluginTypes(*engine);
     engine->getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
 
     pluginHost = std::make_unique<PluginHostManager>(*engine);
