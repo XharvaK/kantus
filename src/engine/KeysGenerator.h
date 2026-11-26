@@ -83,6 +83,12 @@ public:
     static juce::var requestToVar (const KeysRequest& request);
     static KeysRequest requestFromVar (const juce::var& value);
     static KeysRequest normalised (const KeysRequest& request);
+
+    /** 2H-A08 test hook: every voicing candidate for one chord under a style's policy, as
+        sorted MIDI notes. Nothing in the engine calls it. */
+    static std::vector<std::vector<int>> voicingCandidatesForTest (const ChordSpan& chord,
+                                                                   const juce::String& style,
+                                                                   double extensions, int voices);
 };
 
 } // namespace kantus

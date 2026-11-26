@@ -191,7 +191,7 @@ struct KeysTuning
 
     // C2-04 R20 K7: the melody lead follows (vTop - vMean). The 0.5 coefficient is UNVERIFIED
     // (Goebl 2001 ties melody lead to velocity differences; the exact slope is not measured here).
-    static constexpr double melodyLeadPerVelocity = 0.5;
+    static constexpr double melodyLeadPerVelocity = 0.6;   // 2H-A08: 0.5 after the top bonus halved, UNVERIFIED
     static constexpr double melodyLeadMaxMs = 12.0;
     static constexpr double topVoiceVelocityBonus = 10.0;   // inside the plan's 6 to 12, UNVERIFIED
 
@@ -365,6 +365,20 @@ int readInt (const juce::var& object, const char* key, int fallback)
     return fallback;
 }
 
+/** 2H-A08: a 64 bit read for the seed, so no precision is lost before the uint32 wrap. */
+juce::int64 readInt64 (const juce::var& object, const char* key, juce::int64 fallback)
+{
+    const auto value = object.getProperty (juce::Identifier (key), juce::var());
+
+    if (value.isInt64())
+        return static_cast<juce::int64> (value);
+
+    if (isNumberLike (value))
+        return static_cast<juce::int64> (std::llround (static_cast<double> (value)));
+
+    return fallback;
+}
+
 bool readBool (const juce::var& object, const char* key, bool fallback)
 {
     const auto value = object.getProperty (juce::Identifier (key), juce::var());
@@ -454,7 +468,7 @@ KeysRequest KeysGenerator::requestFromVar (const juce::var& value)
     r.followChords = readBool (value, "followChords", d.followChords);
     r.feel = readDouble (value, "feel", d.feel);
     r.humanize = readDouble (value, "humanize", d.humanize);
-    r.seed = static_cast<juce::uint32> (static_cast<juce::int64> (readInt (value, "seed", static_cast<int> (d.seed))));
+    r.seed = static_cast<juce::uint32> (readInt64 (value, "seed", static_cast<juce::int64> (d.seed)));
     r.channel = readInt (value, "channel", d.channel);
     r.lhStyle = readString (value, "lhStyle", d.lhStyle);
     r.rhMode = readString (value, "rhMode", d.rhMode);
@@ -1130,10 +1144,14 @@ std::vector<ShapeSpec> familyShapesFor (const ChordSpan& chord, const VoicingPol
         if (! colorAllowed)
             return false;
 
+        // 2H-A08: jazz comping colours a dominant with a #11 over the upper structure.
+        if (styleId == "jazzComp" && pc == pcOf (rootPc + 6))
+            return true;
+
         return pc == pcOf (rootPc + 2) || pc == pcOf (rootPc + 5) || pc == pcOf (rootPc + 9);
     };
 
-    auto addShape = [&] (std::vector<int> rel)
+    auto addShape = [&] (std::vector<int> rel, int inversion = 0)
     {
         bool allowed = true;
 
@@ -1167,7 +1185,7 @@ std::vector<ShapeSpec> familyShapesFor (const ChordSpan& chord, const VoicingPol
                 return;
         }
 
-        shapes.push_back ({ rel, -1, true });
+        shapes.push_back ({ rel, inversion, true });
     };
 
     if (styleId == "jazzComp" || styleId == "rhodesGroove")
@@ -1213,8 +1231,8 @@ std::vector<ShapeSpec> familyShapesFor (const ChordSpan& chord, const VoicingPol
                 last = offset;
             }
 
-            rel.push_back (last + 12);                                         // triads with a doubled top
-            addShape (rel);
+            rel.push_back (rel.front() + 12);                                  // triads with a doubled root top
+            addShape (rel, rotation);
         }
     }
 
@@ -1256,11 +1274,26 @@ std::vector<VoicingCandidate> buildCandidates (const ChordSpan& chord, const Voi
 
         auto notes = placeShape (shape.rel, chord.rootPc, target);
 
-        if (notes.size() >= 3)
+        // 2H-A08: two voice comping is a real setting, so a two note shape is a candidate.
+        if (static_cast<int> (notes.size()) >= juce::jmin (3, juce::jmax (2, voices)))
             placed.push_back ({ notes, shape });
     }
 
-    // C2-01 R20 K1: drop 2, drop 3, and drop 2 and 4 from the close rotations.
+    // C2-01 R20 K1 and 2H-A08: drop 2, drop 3, and drop 2 and 4 from the close rotations,
+    // then re-centre each dropped shape into the right hand range before the range filter.
+    auto recentre = [] (std::vector<int>& notes)
+    {
+        std::sort (notes.begin(), notes.end());
+
+        for (int guard = 0; guard < 4 && ! notes.empty() && notes.front() < 48; ++guard)
+            for (auto& note : notes)
+                note += 12;
+
+        for (int guard = 0; guard < 4 && ! notes.empty() && notes.back() > 96; ++guard)
+            for (auto& note : notes)
+                note -= 12;
+    };
+
     const std::size_t placedCount = placed.size();
 
     if (! familyOnly)
@@ -1275,6 +1308,7 @@ std::vector<VoicingCandidate> buildCandidates (const ChordSpan& chord, const Voi
             {
                 auto dropped = base.notes;
                 dropped[dropped.size() - static_cast<std::size_t> (which)] -= 12;
+                recentre (dropped);
                 placed.push_back ({ dropped, base.spec });
             }
 
@@ -1282,6 +1316,7 @@ std::vector<VoicingCandidate> buildCandidates (const ChordSpan& chord, const Voi
                 auto dropped = base.notes;
                 dropped[dropped.size() - 2] -= 12;
                 dropped[dropped.size() - 4] -= 12;
+                recentre (dropped);
                 placed.push_back ({ dropped, base.spec });
             }
         }
@@ -1762,11 +1797,16 @@ void Engine::computeVoicings()
         // after the repair pass.
         if (request.rightHand && ! request.leftHand && ! context.bandHasBass && ! notes.empty())
         {
-            const int rootPc = pcOf (context.chords[i].rootPc);
+            const int rootPc = pcOf (context.chords[i].anchorPc());
 
             if (pcOf (notes.front()) != rootPc)
             {
-                const int root = nearestPitchOfClass (rootPc, notes.front() - 12);
+                int root = nearestPitchOfClass (rootPc, notes.front() - 12);
+
+                // 2H-A08: a slash bass below the voicing may need its octave to stay above
+                // the left hand floor (45), so the anchor is still heard.
+                if (root < 45)
+                    root += 12;
 
                 if (root >= 45)
                 {
@@ -1966,17 +2006,17 @@ void Engine::rightHit (char ch, double beat, double writtenLen, int step, std::u
     if (digit)
     {
         const int vi = juce::jmin (ch - '0', n) - 1;
-        hits.push_back ({ source[static_cast<std::size_t> (vi)], vi, vi == n - 1 ? 7 : (vi == 0 ? -1 : -3) });
+        hits.push_back ({ source[static_cast<std::size_t> (vi)], vi, vi == n - 1 ? 0 : (vi == 0 ? -1 : -3) });
         articulation = "voice";
     }
     else if (ch == 'T')
     {
-        hits.push_back ({ source.back(), n - 1, 7 });
+        hits.push_back ({ source.back(), n - 1, 0 });
         articulation = "voice";
     }
     else if (ch == 'O')
     {
-        hits.push_back ({ source.back(), n - 1, 7 });
+        hits.push_back ({ source.back(), n - 1, 0 });
         hits.push_back ({ source.back() - 12, n, -3 });
         articulation = "voice";
     }
@@ -1986,7 +2026,7 @@ void Engine::rightHit (char ch, double beat, double writtenLen, int step, std::u
 
         for (int i = 0; i < n; ++i)
             hits.push_back ({ source[static_cast<std::size_t> (i)] + shift, i,
-                              i == n - 1 ? 7 : (i == 0 ? -1 : -3) });
+                              i == n - 1 ? 0 : (i == 0 ? -1 : -3) });
 
         articulation = stab ? "stab" : (approach ? "approach" : "chord");
     }
@@ -2130,6 +2170,10 @@ void applyFollowWeights (std::string& cell, const BandContext& context, double b
             && context.snareAt (beat) > KeysTuning::followOnsetWeight)
         {
             cell[static_cast<std::size_t> (s)] = '.';
+
+            // 2H-A08: the sustain tail the cleared hit owned goes with it.
+            for (int k = s + 1; k < steps && cell[static_cast<std::size_t> (k)] == '-'; ++k)
+                cell[static_cast<std::size_t> (k)] = '.';
 
             const int before = s - 2;
             const int after = s + 2;
@@ -2746,6 +2790,34 @@ void Engine::addPedal()
         return a.first < b.first;
     });
 
+    // 2H-A08: at a fast tempo a press can land at or after the next lift. Keep every press
+    // 5 ms before that lift, so no pedal down interval ever covers two chords.
+    {
+        const double pressLead = players::msToBeats (5.0, bpm);
+
+        for (std::size_t i = 0; i < points.size(); ++i)
+        {
+            if (points[i].second != 127)
+                continue;
+
+            for (std::size_t j = i + 1; j < points.size(); ++j)
+                if (points[j].second == 0)
+                {
+                    const double limit = juce::jmax (0.0, points[j].first - pressLead);
+
+                    if (points[i].first > limit)
+                        points[i].first = limit;
+
+                    break;
+                }
+        }
+
+        std::stable_sort (points.begin(), points.end(), [] (const std::pair<double, int>& a, const std::pair<double, int>& b)
+        {
+            return a.first < b.first;
+        });
+    }
+
     int lastValue = -1;
     double lastBeat = -1.0e9;
 
@@ -2805,6 +2877,22 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
 
         return a.pitch < b.pitch;
     });
+
+    return result;
+}
+
+std::vector<std::vector<int>> KeysGenerator::voicingCandidatesForTest (const ChordSpan& chord,
+                                                                       const juce::String& style,
+                                                                       double extensions, int voices)
+{
+    const bool rootless = style == "jazzComp";
+    const auto policy = voicingPolicyFor (chord, false);
+    const auto candidates = buildCandidates (chord, policy, style, extensions, rootless, false,
+                                             juce::jmax (2, voices), 64, false);
+    std::vector<std::vector<int>> result;
+
+    for (const auto& candidate : candidates)
+        result.push_back (candidate.notes);
 
     return result;
 }

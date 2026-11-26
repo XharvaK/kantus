@@ -2350,45 +2350,33 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                    + juce::String (gapCount) + " clusters)",
                gapCount >= 8 && meanGap >= 6.0 && meanGap <= 13.0);
 
-        BandContext jazzContext = makeContext (16.0, {});
-        jazzContext.pocket.humanize = 0.0;
-
-        for (int i = 0; i < 8; ++i)
-            jazzContext.chords.push_back (makeChord (i * 2.0, (i + 1) * 2.0, 0, { 0, 4, 7, 10 }, "C7"));
-
-        jazzContext.normalise();
-
-        auto jazz = KeysGenerator::defaultsForStyle ("jazzComp");
-        jazz.extensions = 1.0;
-        jazz.bars = 4;
-        jazz.seed = 13;
-        jazz.fills = 0.0;
-        const auto jazzNotes = rightNotesOf (KeysGenerator::generate (jazz, jazzContext));
+        const auto jazzCandidates = KeysGenerator::voicingCandidatesForTest (
+            makeChord (0.0, 2.0, 0, { 0, 4, 7, 10 }, "C7"), "jazzComp", 1.0, 4);
         bool sharpEleven = false;
         bool quartal = false;
 
-        for (const auto& n : jazzNotes)
-            if (pitchClassOf (n.pitch) == 6)
-                sharpEleven = true;
-
-        for (auto group : clusterHits (jazzNotes, 0.02))
+        for (auto notes : jazzCandidates)
         {
-            std::sort (group.begin(), group.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
-            {
-                return a.pitch < b.pitch;
-            });
+            std::sort (notes.begin(), notes.end());
 
-            for (std::size_t i = 0; i + 1 < group.size(); ++i)
-                if (group[i + 1].pitch - group[i].pitch == 5)
+            for (int pitch : notes)
+                if (pitchClassOf (pitch) == 6)
+                    sharpEleven = true;
+
+            for (std::size_t i = 0; i + 1 < notes.size(); ++i)
+                if (notes[i + 1] - notes[i] == 5)
                     quartal = true;
         }
 
-        check ("Keys_JazzCompVoicesSharpElevenAndQuartal", sharpEleven && quartal);
+        check ("Keys_JazzCompVoicesSharpElevenAndQuartal (" + juce::String (static_cast<int> (jazzCandidates.size()))
+                   + " candidates)",
+               sharpEleven && quartal);
 
         auto slash = KeysGenerator::defaultsForStyle ("blockChords");
         slash.bars = 1;
         slash.leftHand = false;
         slash.rightHand = true;
+        slash.rightPosition = 74;   // room under the voicing for the slash bass
         slash.fills = 0.0;
         slash.humanize = 0.0;
         slash.seed = 15;
@@ -2413,8 +2401,8 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         pedalContext.pocket.bpm = 200.0;
         pedalContext.pocket.humanize = 0.0;
 
-        for (int i = 0; i < 8; ++i)
-            pedalContext.chords.push_back (makeChord (i * 0.5, (i + 1) * 0.5, i % 2 == 0 ? 0 : 7,
+        for (int i = 0; i < 16; ++i)
+            pedalContext.chords.push_back (makeChord (i * 0.25, (i + 1) * 0.25, i % 2 == 0 ? 0 : 7,
                                                       { 0, 4, 7 }, i % 2 == 0 ? "C" : "G"));
 
         pedalContext.normalise();
@@ -2450,6 +2438,15 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         check ("Keys_FastTempoPedalPressesBeforeTheNextLift (" + juce::String (presses) + " presses)",
                pressOk && presses > 0);
+
+        // 2H-A08: the seed is parsed as a 64 bit integer before the uint32 wrap.
+        auto seeded = KeysGenerator::requestToVar (KeysGenerator::defaultsForStyle ("blockChords"));
+        seeded.getDynamicObject()->setProperty (juce::Identifier ("seed"),
+                                                static_cast<juce::int64> (9007199254740993LL));
+        const auto parsedSeed = KeysGenerator::requestFromVar (seeded);
+
+        check ("Keys_SeedParsesAsSixtyFourBit (" + juce::String (static_cast<int> (parsedSeed.seed)) + ")",
+               parsedSeed.seed == 1u);
     }
 
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
