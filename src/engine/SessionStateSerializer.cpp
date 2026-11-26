@@ -11,6 +11,7 @@
 #include "engine/BandContextBuilder.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
+#include "engine/MultiOutRouting.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/PunchController.h"
@@ -319,6 +320,19 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         trackObj->setProperty("index", trackIdx);
         trackObj->setProperty("name", track->getName());
         trackObj->setProperty("kind", trackKindString(*track));
+
+        // G-02 multi-out routes carry their source plugin and return bus index on the track
+        // state; expose them so agents can rebuild or reason about the pairing
+        // (plan 22 item 2H-M03).
+        const auto multiOutSource = track->state.getProperty(MultiOutRouting::sourceProperty()).toString();
+        const auto multiOutBus = track->state.getProperty(MultiOutRouting::busProperty());
+        if (multiOutSource.isNotEmpty()) {
+            trackObj->setProperty("multiOutSource", multiOutSource);
+
+            if (! multiOutBus.isVoid())
+                trackObj->setProperty("multiOutBus", static_cast<int>(multiOutBus));
+        }
+
         trackObj->setProperty("armed", controller.isTrackArmed(*track));
         trackObj->setProperty("monitoring", controller.isTrackMonitoring(*track));
 

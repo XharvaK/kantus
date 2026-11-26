@@ -391,7 +391,7 @@ void appendPluginHostingSpecs(std::vector<CommandSpec>& list)
                      },
                      false, false });
 
-    list.push_back({ "plugin.hide", "Hide or Show a Plugin", "session", "session",
+    list.push_back({ "plugin.hide", "Hide or Show a Plugin", "reversible", "session",
                      objectSchema({ { "id", stringSchema(1) }, { "hidden", booleanSchema() } },
                                   { "id", "hidden" }),
                      [](CommandService& service, const juce::var& args) {

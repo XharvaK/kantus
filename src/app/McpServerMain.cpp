@@ -161,7 +161,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "plugin.listCatalog", "plugin.insert", "plugin.listParams",
                                   "plugin.setParams", "plugin.listPresets", "plugin.loadPreset",
                                   "plugin.bypass", "plugin.remove", "plugin.list",
-                                  "plugin.enable", "plugin.rescan", "plugin.hide" }));
+                                  "plugin.enable", "plugin.rescan", "plugin.hide",
+                                  "plugin.outputs.add", "plugin.outputs.remove",
+                                  "plugin.ir.load" }));
 
         list.push_back(makeTool("kantus.library", "Channel Strip Library",
                                 "List and load whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step), and read content health.",

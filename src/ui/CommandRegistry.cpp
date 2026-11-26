@@ -566,6 +566,12 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Scan installed VST3 instruments and effects in the background."));
     add(makeCommand("kantus.plugin.manager", "Plugin Manager...", "Window",
                     "List scanned VST3 plugins, re-enable or hide them, and rescan one or all."));
+    add(makeCommand("kantus.plugin.addOutputs", "Add Instrument Outputs", "Mix",
+                    "Wrap the selected track's instrument in a rack and add a stereo return for each extra output."));
+    add(makeCommand("kantus.plugin.removeOutputs", "Remove Instrument Outputs", "Mix",
+                    "Unwrap the selected rack instrument and delete its output return tracks."));
+    add(makeCommand("kantus.plugin.loadImpulse", "Load Impulse Response...", "Mix",
+                    "Load a WAV or FLAC impulse into the selected track's Impulse Response plugin."));
 
     // View
     add(makeCommand("kantus.view.commandPalette", "Command Palette", "View",

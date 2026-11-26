@@ -25,7 +25,9 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/BandContextBuilder.h"
+#include "engine/MultiOutRouting.h"
 #include "engine/PluginHostManager.h"
+#include "engine/commands/CommandSchemaHelpers.h"
 #include "engine/AutomationController.h"
 #include "engine/ExportController.h"
 #include "engine/FreezeController.h"
@@ -2498,6 +2500,76 @@ void MainComponent::setupCommands()
              repaint();
          });
     bind("kantus.mix.scanVst3", [this] { scanVst3Plugins(); }, [this] { return !session.getPluginHostManager().isScanning(); });
+    bind("kantus.plugin.addOutputs", [this] {
+        auto* track = getSelectedTrack();
+        if (track == nullptr)
+            return;
+
+        te::Plugin* instrument = nullptr;
+        for (auto* plugin : track->pluginList)
+            if (plugin != nullptr && plugin->isSynth()) {
+                instrument = plugin;
+                break;
+            }
+
+        if (instrument == nullptr)
+            return;
+
+        auto args = commands::makeObject();
+        commands::setProp(args, "pluginId", instrument->itemID.toString());
+        CommandService service(session);
+        service.execute("plugin.outputs.add", args, {}, std::nullopt, false, true);
+        refreshAfterCommand();
+    }, selectedTrackEnabled);
+
+    bind("kantus.plugin.removeOutputs", [this] {
+        auto* track = getSelectedTrack();
+        if (track == nullptr)
+            return;
+
+        const auto sourceId = track->state.getProperty(MultiOutRouting::sourceProperty()).toString();
+        if (sourceId.isEmpty())
+            return;
+
+        auto args = commands::makeObject();
+        commands::setProp(args, "pluginId", sourceId);
+        CommandService service(session);
+        service.execute("plugin.outputs.remove", args, {}, std::nullopt, false, true);
+        refreshAfterCommand();
+    }, selectedTrackEnabled);
+
+    bind("kantus.plugin.loadImpulse", [this] {
+        auto* track = getSelectedTrack();
+        if (track == nullptr)
+            return;
+
+        auto* impulse = track->pluginList.findFirstPluginOfType<te::ImpulseResponsePlugin>();
+        if (impulse == nullptr)
+            return;
+
+        auto chooser = std::make_shared<juce::FileChooser>("Load Impulse Response", juce::File{},
+                                                           "*.wav;*.flac");
+        const auto pluginId = impulse->itemID.toString();
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        chooser->launchAsync(juce::FileBrowserComponent::openMode
+                                 | juce::FileBrowserComponent::canSelectFiles,
+                             [safeThis, chooser, pluginId](const juce::FileChooser& fc) {
+            if (safeThis == nullptr)
+                return;
+
+            const auto file = fc.getResult();
+            if (!file.existsAsFile())
+                return;
+
+            auto args = commands::makeObject();
+            commands::setProp(args, "pluginId", pluginId);
+            commands::setProp(args, "filePath", file.getFullPathName());
+            CommandService service(safeThis->session);
+            service.execute("plugin.ir.load", args, {}, std::nullopt, false, true);
+            safeThis->refreshAfterCommand();
+        });
+    }, selectedTrackEnabled);
+
     bind("kantus.plugin.manager", [this] {
         if (pluginManagerWindow != nullptr) {
             pluginManagerWindow->toFront(true);
