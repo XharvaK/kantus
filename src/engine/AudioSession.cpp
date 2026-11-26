@@ -567,7 +567,15 @@ juce::String AudioSession::makeUndoSignature() const
     if (edit == nullptr)
         return {};
 
-    return undo::makeHistoryPositionSignature(edit->getUndoManager());
+    auto signature = undo::makeHistoryPositionSignature(edit->getUndoManager());
+
+    // An action that still sits in an open transaction is a document change even when the
+    // label and the time match a saved step, so the marker travels with the position
+    // (plan 22 item 2H-B04).
+    if (edit->getUndoManager().canUndo() && undo::hasOpenTransaction(edit->getUndoManager()))
+        signature << "|open";
+
+    return signature;
 }
 
 void AudioSession::attachUndoRevisionListener()

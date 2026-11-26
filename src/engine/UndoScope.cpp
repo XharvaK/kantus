@@ -67,13 +67,14 @@ juce::String makeHistoryPositionSignature(const juce::UndoManager& undoManager)
     // The time stamp is taken when the transaction's first action ran, so it tells apart
     // two transactions that share a label, while redo keeps the same stamp. The depth is
     // deliberately absent: at the history cap, trimming the oldest step changes the depth
-    // without moving the position. The recent labels cover two transactions made inside
-    // the same millisecond, and the cap trims from the old end, so a suffix stays stable.
+    // without moving the position. getUndoDescriptions returns the newest transaction
+    // first, so the newest labels stay stable while the cap trims the old end
+    // (plan 22 item 2H-B04).
     const auto descriptions = undoManager.getUndoDescriptions();
     const int tailLength = juce::jmin(4, descriptions.size());
     juce::String tail;
 
-    for (int i = descriptions.size() - tailLength; i < descriptions.size(); ++i)
+    for (int i = 0; i < tailLength; ++i)
         tail << descriptions[i] << "\n";
 
     return undoManager.getUndoDescription() + "|"
