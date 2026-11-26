@@ -1193,9 +1193,12 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         int accents = 0;
         int lowestGhost = 999;
         int highestAccent = 0;
+        bool velocitiesFollowCurve = false;
+        int expectedCount = 0;
 
         if (clip != nullptr) {
             auto& sequence = clip->getSequence();
+            std::multiset<int> written;
 
             for (int i = 0; i < sequence.getNumNotes(); ++i) {
                 auto* note = sequence.getNote(i);
@@ -1204,6 +1207,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                     continue;
 
                 const int velocity = note->getVelocity();
+                written.insert(velocity);
 
                 if (velocity < 50) {
                     ++ghosts;
@@ -1213,6 +1217,29 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                     highestAccent = juce::jmax(highestAccent, velocity);
                 }
             }
+
+            // The same recipe and the exact band context the region was written against give
+            // the raw rules velocities, so the written notes must be the calibrated mapping.
+            const auto recipe = PlayerController::getRecipe(*clip);
+            auto rawRequest = DrummerGenerator::presetFromVar(recipe);
+            const auto actualContext = PlayerController::contextFor(*clip);
+            rawRequest.beatsPerBar = actualContext.pocket.beatsPerBar;
+            rawRequest.bpm = actualContext.pocket.bpm;
+            rawRequest.bars = 4;
+            const auto tempoMode = PlayerController::resolvedTempoMode(recipe, rawRequest.style,
+                                                                      actualContext.pocket.bpm,
+                                                                      rawRequest.halfTime, rawRequest.doubleTime);
+            rawRequest.halfTime = tempoMode == "half";
+            rawRequest.doubleTime = tempoMode == "double";
+
+            std::multiset<int> expected;
+
+            for (const auto& note : DrummerGenerator::generate(rawRequest, actualContext))
+                if (note.pitch == 38 && !note.muted)
+                    expected.insert(snareCurve.map(note.velocity));
+
+            expectedCount = static_cast<int>(expected.size());
+            velocitiesFollowCurve = !written.empty() && written == expected;
         }
 
         folder.deleteRecursively();
@@ -1221,10 +1248,13 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                   + juce::String(static_cast<int>(layers.size())) + " snare " + juce::String(snareLayers)
                   + " curve " + juce::String(static_cast<int>(snareCurve.points.size()))
                   + " ghosts " + juce::String(ghosts) + " low " + juce::String(lowestGhost)
-                  + " accents " + juce::String(accents) + " high " + juce::String(highestAccent) + ")",
+                  + " accents " + juce::String(accents) + " high " + juce::String(highestAccent)
+                  + " raw " + juce::String(expectedCount)
+                  + " curveMatch " + juce::String(velocitiesFollowCurve ? 1 : 0) + ")",
               layers.size() == 5 && snareLayers == 2 && softLayer && hardLayer && kickRange && hatKey
                   && snareCurve.points.size() >= 3
-                  && ghosts > 0 && accents > 0 && lowestGhost <= 20 && highestAccent >= 101);
+                  && ghosts > 0 && accents > 0 && lowestGhost <= 30 && highestAccent >= 90
+                  && velocitiesFollowCurve);
     }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls

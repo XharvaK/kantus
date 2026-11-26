@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <set>
+#include <tuple>
 #include <vector>
 
 namespace kantus {
@@ -839,6 +841,147 @@ namespace
     {
         return juce::jlimit (1, 127, (juce::jlimit (1, 127, lovel) + juce::jlimit (1, 127, hivel)) / 2);
     }
+
+    /** A4 MIDI note of a note name (C4 is 60), or -1 when the text is not a note name. */
+    int noteNumberForName (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+
+        if (trimmed.isEmpty())
+            return -1;
+
+        if (trimmed.containsOnly ("-0123456789"))
+            return juce::jlimit (0, 127, trimmed.getIntValue());
+
+        int pitchClass = 0;
+
+        switch (juce::CharacterFunctions::toUpperCase (trimmed[0]))
+        {
+            case 'C': pitchClass = 0;  break;
+            case 'D': pitchClass = 2;  break;
+            case 'E': pitchClass = 4;  break;
+            case 'F': pitchClass = 5;  break;
+            case 'G': pitchClass = 7;  break;
+            case 'A': pitchClass = 9;  break;
+            case 'B': pitchClass = 11; break;
+            default:  return -1;
+        }
+
+        int index = 1;
+
+        if (trimmed.length() > 1 && trimmed[1] == '#')
+        {
+            ++pitchClass;
+            index = 2;
+        }
+        else if (trimmed.length() > 1 && trimmed[1] == 'b')
+        {
+            --pitchClass;
+            index = 2;
+        }
+
+        const auto octaveText = trimmed.substring (index);
+
+        if (octaveText.isEmpty() || ! octaveText.containsOnly ("-0123456789"))
+            return -1;
+
+        return juce::jlimit (0, 127, (octaveText.getIntValue() + 1) * 12 + pitchClass);
+    }
+
+    /** One SFZ section's inherited opcodes. Global flows into group, group into region. */
+    struct SfzValues
+    {
+        int key = -1;
+        int lokey = -1;
+        int hikey = -1;
+        int lovel = 1;
+        int hivel = 127;
+    };
+
+    void applySfzOpcodes (SfzValues& values, const juce::String& text)
+    {
+        for (auto token : juce::StringArray::fromTokens (text, " \t\r\n", {}))
+        {
+            token = token.trim();
+
+            if (token.isEmpty() || token.startsWith ("//"))
+                continue;
+
+            const auto equals = token.indexOfChar ('=');
+
+            if (equals <= 0)
+                continue;
+
+            const auto name = token.substring (0, equals).trim().toLowerCase();
+            const auto value = token.substring (equals + 1).trim();
+
+            if (name == "key")
+            {
+                const int note = noteNumberForName (value);
+
+                if (note >= 0)
+                    values.key = note;
+            }
+            else if (name == "pitch_keycenter")
+            {
+                const int note = noteNumberForName (value);
+
+                if (note >= 0)
+                    values.key = note;
+            }
+            else if (name == "lokey")
+            {
+                const int note = noteNumberForName (value);
+
+                if (note >= 0)
+                    values.lokey = note;
+            }
+            else if (name == "hikey")
+            {
+                const int note = noteNumberForName (value);
+
+                if (note >= 0)
+                    values.hikey = note;
+            }
+            else if (name == "lovel")
+            {
+                values.lovel = juce::jlimit (1, 127, value.getIntValue());
+            }
+            else if (name == "hivel")
+            {
+                values.hivel = juce::jlimit (1, 127, value.getIntValue());
+            }
+        }
+    }
+
+    /** One layer per key and velocity range. Round robin variants of the same key and
+        range collapse into one layer, because the layers describe the kit, not the takes. */
+    void collectSfzLayer (const SfzValues& values, std::vector<SessionPlayerPatch::KitLayer>& layers,
+                          std::set<std::tuple<int, int, int>>& seen)
+    {
+        auto add = [&layers, &seen, &values] (int key)
+        {
+            SessionPlayerPatch::KitLayer layer;
+            layer.key = juce::jlimit (0, 127, key);
+            layer.lovel = juce::jmin (juce::jlimit (1, 127, values.lovel),
+                                      juce::jlimit (1, 127, values.hivel));
+            layer.hivel = juce::jmax (juce::jlimit (1, 127, values.lovel),
+                                      juce::jlimit (1, 127, values.hivel));
+
+            if (seen.insert ({ layer.key, layer.lovel, layer.hivel }).second)
+                layers.push_back (layer);
+        };
+
+        if (values.lokey >= 0 && values.hikey >= values.lokey)
+        {
+            for (int key = values.lokey; key <= values.hikey; ++key)
+                add (key);
+        }
+        else if (values.key >= 0)
+        {
+            add (values.key);
+        }
+    }
 }
 
 std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (const juce::File& sfzFile)
@@ -848,87 +991,76 @@ std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (co
     if (! sfzFile.existsAsFile())
         return layers;
 
+    // A state machine over the sections, because opcodes may run over several lines and a
+    // region inherits <global> and <group>. Only the local file is read; includes are left
+    // alone, and keys without layers fall back to the DrumMap curve.
+    enum class Section { none, global, group, region, other };
+
     const auto lines = juce::StringArray::fromLines (sfzFile.loadFileAsString());
-    int groupKey = -1;
-    int groupLovel = 1;
-    int groupHivel = 127;
+    SfzValues globalValues;
+    SfzValues groupValues;
+    juce::String pending;
+    Section section = Section::none;
+    std::set<std::tuple<int, int, int>> seen;
+
+    auto commit = [&] (Section target, const juce::String& text)
+    {
+        if (text.trim().isEmpty())
+            return;
+
+        if (target == Section::global)
+        {
+            applySfzOpcodes (globalValues, text);
+        }
+        else if (target == Section::group)
+        {
+            applySfzOpcodes (groupValues, text);
+        }
+        else if (target == Section::region)
+        {
+            auto values = groupValues;
+            applySfzOpcodes (values, text);
+            collectSfzLayer (values, layers, seen);
+        }
+
+        // <control>, <curve> and <effect> carry no key or layer opcodes we use.
+    };
 
     for (const auto& rawLine : lines)
     {
         const auto line = rawLine.trim();
 
-        if (line.isEmpty() || line.startsWith ("//"))
+        if (line.isEmpty() || line.startsWith ("//") || line.startsWith ("#"))
             continue;
-
-        // Only the local file is read; includes are left alone and simply missing layers
-        // fall back to the DrumMap curve.
-        if (line.startsWithIgnoreCase ("<group>"))
-        {
-            groupKey = -1;
-            groupLovel = 1;
-            groupHivel = 127;
-            continue;
-        }
 
         if (line.startsWith ("<"))
         {
-            const bool isRegion = line.startsWithIgnoreCase ("<region>");
-            const bool isGroup = line.startsWithIgnoreCase ("<group>");
+            commit (section, pending);
+            pending.clear();
 
-            if (! isRegion && ! isGroup)
-                continue;
+            const auto header = line.upToFirstOccurrenceOf (">", true, false).trim().toLowerCase();
 
-            if (isGroup)
+            if (header == "<global>")
+                section = Section::global;
+            else if (header == "<group>")
             {
-                groupKey = -1;
-                groupLovel = 1;
-                groupHivel = 127;
+                groupValues = globalValues;
+                section = Section::group;
             }
+            else if (header == "<region>")
+                section = Section::region;
+            else
+                section = Section::other;
 
-            int key = groupKey;
-            int lovel = groupLovel;
-            int hivel = groupHivel;
-            bool namedKey = groupKey >= 0;
-            int* targetKey = isGroup ? &groupKey : &key;
-            int* targetLovel = isGroup ? &groupLovel : &lovel;
-            int* targetHivel = isGroup ? &groupHivel : &hivel;
-            const auto rest = line.fromFirstOccurrenceOf (">", false, false);
-
-            for (auto token : juce::StringArray::fromTokens (rest, " \t", {}))
-            {
-                if (token.startsWithIgnoreCase ("key=") || token.startsWithIgnoreCase ("pitch_keycenter="))
-                {
-                    *targetKey = juce::jlimit (0, 127, token.fromFirstOccurrenceOf ("=", false, false).getIntValue());
-                    namedKey = true;
-                }
-                else if (token.startsWithIgnoreCase ("lovel="))
-                {
-                    *targetLovel = juce::jlimit (1, 127, token.fromFirstOccurrenceOf ("=", false, false).getIntValue());
-                }
-                else if (token.startsWithIgnoreCase ("hivel="))
-                {
-                    *targetHivel = juce::jlimit (1, 127, token.fromFirstOccurrenceOf ("=", false, false).getIntValue());
-                }
-            }
-
-            if (! isRegion || ! namedKey)
-                continue;
-
-            KitLayer layer;
-            layer.key = key;
-            layer.lovel = juce::jmin (lovel, hivel);
-            layer.hivel = juce::jmax (lovel, hivel);
-            layers.push_back (layer);
+            pending = line.fromFirstOccurrenceOf (">", false, false);
             continue;
         }
 
-        if (line.startsWithIgnoreCase ("key=") || line.startsWithIgnoreCase ("pitch_keycenter="))
-            groupKey = juce::jlimit (0, 127, line.fromFirstOccurrenceOf ("=", false, false).getIntValue());
-        else if (line.startsWithIgnoreCase ("lovel="))
-            groupLovel = juce::jlimit (1, 127, line.fromFirstOccurrenceOf ("=", false, false).getIntValue());
-        else if (line.startsWithIgnoreCase ("hivel="))
-            groupHivel = juce::jlimit (1, 127, line.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+        if (section != Section::none)
+            pending << " " << line;
     }
+
+    commit (section, pending);
 
     return layers;
 }
@@ -1002,9 +1134,35 @@ void SessionPlayerPatch::calibrateKitFromSfz (const juce::String& drumMapId, con
         if (family < 0)
             continue;
 
-        const int q10 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.10)));
-        const int q50 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.50)));
-        const int q90 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.90)));
+        // The corpus quantiles of this piece. The snare reads its backbeat from the two
+        // backbeat slots (4 and 12) and its soft end from the ghost pool, because slot 0 is
+        // almost never a snare hit. Every other piece pools over slot 0.
+        int q10 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.10)));
+        int q50 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.50)));
+        int q90 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.90)));
+
+        if (piece == GroovePiece::snare)
+        {
+            const int backQ50A = static_cast<int> (std::lround (stats.quantile (family, piece, 4, 0.50)));
+            const int backQ50B = static_cast<int> (std::lround (stats.quantile (family, piece, 12, 0.50)));
+            const int backQ90A = static_cast<int> (std::lround (stats.quantile (family, piece, 4, 0.90)));
+            const int backQ90B = static_cast<int> (std::lround (stats.quantile (family, piece, 12, 0.90)));
+            const int ghostQ10 = static_cast<int> (std::lround (stats.ghostVelocityQuantile (family, 0.10)));
+
+            if (ghostQ10 > 0)
+                q10 = ghostQ10;
+
+            if (backQ50A > 0 && backQ50B > 0)
+                q50 = (backQ50A + backQ50B) / 2;
+
+            if (backQ90A > 0 && backQ90B > 0)
+                q90 = (backQ90A + backQ90B) / 2;
+            else if (backQ90A > 0 || backQ90B > 0)
+                q90 = juce::jmax (backQ90A, backQ90B);
+
+            if (q50 <= q10)
+                q50 = q10 + 1;
+        }
 
         if (q10 <= 0 || q90 <= q10)
             continue;

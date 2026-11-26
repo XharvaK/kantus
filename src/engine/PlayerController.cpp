@@ -603,7 +603,7 @@ struct WriteStats {
     int droppedForKit = 0;
 };
 
-WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce::var& recipe,
+WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                        const std::vector<PlayerEvent>& events, juce::UndoManager* um)
 {
     KANTUS_ZONE("Player writeEvents");
@@ -614,10 +614,9 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce:
 
     const bool drums = type == "drummer";
     const auto gm = DrumMap::generalMidi();
-    // A region on a drum machine kit plays the kit's pads; elsewhere the recipe names the map.
-    const auto kit = PlayerController::drumKitFor(clip) != nullptr
-                         ? PlayerController::drumMapFor(clip)
-                         : DrumMap::byId(getKey(recipe, "drumMap", "gm").toString());
+    // A2-05 and 2H-A01: a region outside a kit still reads its map through drumMapFor, so the
+    // SFZ kit calibration applies to the velocities written into the clip.
+    const auto kit = PlayerController::drumMapFor(clip);
 
     // A note must not ring into the next note of the same pitch: a sustained Keys or external
     // VST3 voice cuts early when it does. This runs where the notes are built, on the message
@@ -1169,7 +1168,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     if (clip.getPosition().getOffset() > te::TimeDuration())
         clip.setOffset(te::TimeDuration());
 
-    const auto stats = writeEvents(clip, type, recipe, generated.events, um);
+    const auto stats = writeEvents(clip, type, generated.events, um);
 
     // Hits the kit has no pad for (after fallbacks) are dropped; the receipt says how many.
     if (type == "drummer") {

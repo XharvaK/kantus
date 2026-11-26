@@ -578,6 +578,10 @@ void runDrummerV2aSelfTests (const CheckFn& check)
     // q10 of the snare to the middle of the lowest layer and its q90 to the middle of the top
     // layer, so a soft ghost plays the soft sample and a backbeat the loud one.
     {
+        // 2H-A01: the calibration is a session wide singleton, so put the kit map back exactly
+        // as the suite found it before the next test or suite reads the map.
+        SessionPlayerPatch::KitCalibrationGuard calibrationGuard("gm");
+
         const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
                                 .getChildFile("kantus-kit-calibration-" + juce::Uuid().toString());
         folder.createDirectory();
@@ -599,8 +603,26 @@ void runDrummerV2aSelfTests (const CheckFn& check)
 
         const auto& stats = GrooveStats::shared();
         const int funk = stats.familyIndex("funk");
-        const int softQ10 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 0, 0.10))) : 0;
-        const int loudQ90 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 0, 0.90))) : 0;
+        // 2H-A01: the snare calibration reads its soft end from the family's ghost pool and its
+        // loud end from the backbeat slots 4 and 12, so the test maps those same corpus values.
+        int softQ10 = 127;
+        int loudQ90 = 0;
+
+        for (int f = 0; f < stats.numFamilies(); ++f)
+        {
+            const int ghost = static_cast<int>(std::lround(stats.ghostVelocityQuantile(f, 0.10)));
+
+            if (ghost > 0)
+                softQ10 = juce::jmin(softQ10, ghost);
+
+            loudQ90 = juce::jmax(loudQ90,
+                                 static_cast<int>(std::lround(stats.quantile(f, GroovePiece::snare, 4, 0.90))),
+                                 static_cast<int>(std::lround(stats.quantile(f, GroovePiece::snare, 12, 0.90))));
+        }
+
+        const int funkQ90 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 0, 0.90))) : 0;
+        juce::ignoreUnused(funkQ90);
+
 
         bool layerShape = layers.size() == 7;
 
