@@ -9,7 +9,9 @@
 #include <optional>
 #include <functional>
 #include <atomic>
+#include <cstdint>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace kantus {
@@ -432,6 +434,16 @@ private:
 
     te::Engine* engine = nullptr;
     te::Edit* edit = nullptr;
+
+    /** Bumps on every edit state change, so the take folder cache can key on it
+        (plan 22 item E-05). Message thread only. */
+    class EditRevisionListener;
+    std::unique_ptr<EditRevisionListener> editRevisionListener;
+    std::uint64_t editStateRevision = 0;
+    mutable std::uint64_t takeFolderCacheRevision = 0;
+    mutable std::unordered_map<std::uint64_t, std::vector<TakeFolderInfo>> takeFolderCache;
+    void attachEditRevisionListener();
+    void detachEditRevisionListener();
 
     // Set by loadProjectBundle. The state handle identifies the edit the load produced.
     juce::ValueTree loadedFormatState;

@@ -412,17 +412,54 @@ void seedStarterMidiClip(te::Edit& edit, te::AudioTrack& midiTrack)
 ProjectController::ProjectController(te::Engine& engineRef, te::Edit& editRef)
     : engine(&engineRef), edit(&editRef)
 {
+    attachEditRevisionListener();
 }
 
 ProjectController::~ProjectController()
 {
+    detachEditRevisionListener();
     exportAliveToken->store(false, std::memory_order_release);
     cancelAndWaitForExport();
 }
 
 void ProjectController::setEdit(te::Edit& newEdit) noexcept
 {
+    detachEditRevisionListener();
     edit = &newEdit;
+    attachEditRevisionListener();
+}
+
+class ProjectController::EditRevisionListener final : public juce::ValueTree::Listener
+{
+public:
+    explicit EditRevisionListener(std::uint64_t& revisionRef) : revision(revisionRef) {}
+
+    void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&) override { ++revision; }
+    void valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&) override { ++revision; }
+    void valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int) override { ++revision; }
+    void valueTreeChildOrderChanged(juce::ValueTree&, int, int) override { ++revision; }
+    void valueTreeParentChanged(juce::ValueTree&) override { ++revision; }
+    void valueTreeRedirected(juce::ValueTree&) override { ++revision; }
+
+private:
+    std::uint64_t& revision;
+};
+
+void ProjectController::attachEditRevisionListener()
+{
+    if (edit == nullptr || editRevisionListener != nullptr)
+        return;
+
+    editRevisionListener = std::make_unique<EditRevisionListener>(editStateRevision);
+    edit->state.addListener(editRevisionListener.get());
+}
+
+void ProjectController::detachEditRevisionListener()
+{
+    if (edit != nullptr && editRevisionListener != nullptr)
+        edit->state.removeListener(editRevisionListener.get());
+
+    editRevisionListener.reset();
 }
 
 te::AudioTrack* ProjectController::addAudioTrack(const juce::String& name)
@@ -3971,7 +4008,27 @@ bool ProjectController::hasTakeFolders(const te::AudioTrack& track) const
 }
 
 std::vector<ProjectController::TakeFolderInfo> ProjectController::getTakeFolders(const te::AudioTrack& track) const
-{    std::vector<TakeFolderInfo> result;
+{
+    auto& perf = perf_ui::trackInfoCounters();
+
+    // The full info is rebuilt only when the edit state changed since the last build
+    // (plan 22 item E-05).
+    if (takeFolderCacheRevision != editStateRevision) {
+        takeFolderCache.clear();
+        takeFolderCacheRevision = editStateRevision;
+    }
+
+    const auto trackKey = track.itemID.getRawID();
+    if (const auto it = takeFolderCache.find(trackKey); it != takeFolderCache.end()) {
+        if (perf.enabled)
+            ++perf.takeFolderCacheHits;
+        return it->second;
+    }
+
+    if (perf.enabled)
+        ++perf.takeFolderCacheMisses;
+
+    std::vector<TakeFolderInfo> result;
 
     if (const auto foldersTree = track.state.getChildWithName(kTakeFoldersNode); foldersTree.isValid()) {
         result.reserve(static_cast<std::size_t>(foldersTree.getNumChildren()));
@@ -3982,6 +4039,7 @@ std::vector<ProjectController::TakeFolderInfo> ProjectController::getTakeFolders
     if (const auto legacy = track.state.getChildWithName(kTakeFolderNode); legacy.isValid())
         result.push_back(buildTakeFolderInfo(legacy, "tf_legacy"));
 
+    takeFolderCache[trackKey] = result;
     return result;
 }
 

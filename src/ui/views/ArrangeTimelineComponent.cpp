@@ -3286,7 +3286,7 @@ void ArrangeTimelineComponent::layoutHeaderWidgets()
             w->muteBtn.setBounds(topLine.removeFromRight(ctrlSm));
         } else {
             auto* audioTrack = te::findAudioTrackForID(*edit, row.trackId);
-            hasTakes = (audioTrack != nullptr && controller != nullptr && !controller->getTakeFolders(*audioTrack).empty());
+            hasTakes = (audioTrack != nullptr && controller != nullptr && controller->hasTakeFolders(*audioTrack));
 
             w->soloBtn.setBounds(topLine.removeFromRight(ctrlSm));
             topLine.removeFromRight(gap4);
@@ -3411,10 +3411,7 @@ void ArrangeTimelineComponent::syncHeaderControlStates(bool force)
                 w->cachedMonitoring = monitoring;
             }
 
-            const auto folders = controller != nullptr
-                                       ? controller->getTakeFolders(*audioTrack)
-                                       : std::vector<ProjectController::TakeFolderInfo>{};
-            const bool hasTakes = !folders.empty();
+            const bool hasTakes = controller != nullptr && controller->hasTakeFolders(*audioTrack);
             const juce::String targetId = hasTakes ? resolveTargetFolderIdForTrack(*audioTrack) : juce::String{};
             const bool expanded = hasTakes && targetId.isNotEmpty()
                                   && controller->isTakeFolderExpanded(*audioTrack, targetId);
@@ -5209,7 +5206,7 @@ void ArrangeTimelineComponent::paintTimelineCanvas(juce::Graphics& g)
                     paintMidiClip(g, *midiClip, laneRect, col, sel);
             }
 
-            if (controller != nullptr && !controller->getTakeFolders(*audioTrack).empty())
+            if (controller != nullptr && controller->hasTakeFolders(*audioTrack))
                 paintTakeFolderComposite(g, *audioTrack, laneRect);
 
             paintLiveRecordingClip(g, *audioTrack, laneRect);
