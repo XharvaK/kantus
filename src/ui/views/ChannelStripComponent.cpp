@@ -290,6 +290,9 @@ public:
         // Clicks and hover belong to the strip, which owns the meter reset and the tooltip.
         setInterceptsMouseClicks(false, false);
         setWantsKeyboardFocus(false);
+        // The child paints the card pixels under itself, so a meter-only repaint never has
+        // to run the strip paint (plan 22 item 2H-B07).
+        setOpaque(true);
     }
 
     void paint(juce::Graphics& g) override
@@ -300,6 +303,19 @@ public:
 
         juce::Graphics::ScopedSaveState state(g);
         g.setOrigin(-getX(), -getY());
+
+        // Card pixels under the child, so the skipped parent paint leaves no stale pixels.
+        const auto& theme = owner.laf.theme();
+        const auto card = juce::Rectangle<float>(0.0f, 0.0f,
+                                                 static_cast<float>(owner.getWidth()),
+                                                 static_cast<float>(owner.getHeight()));
+        g.setColour(NormaLookAndFeel::colour(theme.surface_overlay));
+        g.fillRoundedRectangle(card, norma::core::radius::md);
+        if (owner.selected) {
+            g.setColour(NormaLookAndFeel::colour(theme.surface_raised));
+            g.fillRoundedRectangle(card, norma::core::radius::md);
+        }
+
         if (gainReduction)
             owner.paintGainReductionBar(g);
         else
@@ -1160,7 +1176,8 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
                           juce::Rectangle<int> b,
                           int eqHeight,
                           int reservedFxSlots,
-                          bool outputSlot) {
+                          bool outputSlot,
+                          bool includeKeyRow) {
         o = StripLayout{};
         o.showSeparateAddFx = separateSlots;
         o.showOutputSlot = outputSlot;
@@ -1243,9 +1260,10 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
         }
         b.removeFromTop(gap2);
 
-        // Sidechain key row: only when the strip hosts a plugin with a key input, so a plain
-        // strip keeps exactly its old height budget and pixel layout.
-        if (hasSidechainTarget()) {
+        // Sidechain key row: only when the strip hosts a plugin with a key input and the
+        // height budget leaves the fader its share, so a compact strip keeps its fader well
+        // (plan 22 items G-05 and 2H-B07).
+        if (includeKeyRow && hasSidechainTarget()) {
             o.keyRect = b.removeFromTop(ctrlSm);
             b.removeFromTop(gap2);
         }
@@ -1313,9 +1331,17 @@ ChannelStripComponent::StripLayout ChannelStripComponent::computeLayout(juce::Re
 
     StripLayout best;
     for (int attempt = 0; attempt < 12; ++attempt) {
-        layoutRows(best, body, eqH, capacitySlots, showOutput);
+        layoutRows(best, body, eqH, capacitySlots, showOutput, true);
         if (best.faderRect.getHeight() >= minFaderH)
             break;
+
+        // The key row is optional: drop it before the fader falls below its budget
+        // (plan 22 item 2H-B07).
+        if (hasSidechainTarget()) {
+            layoutRows(best, body, eqH, capacitySlots, showOutput, false);
+            if (best.faderRect.getHeight() >= minFaderH)
+                break;
+        }
 
         // Compact in height-invariant order so all strips of equal height stay aligned.
         if (eqH > ctrlSm) {
