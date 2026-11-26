@@ -255,6 +255,80 @@ void testScriptMatchesItems(const CheckFn& check, const juce::File& testRoot)
               && text.contains("powerdrumkit.com"));
 }
 
+void testGuidedItems(const CheckFn& check, const juce::File& testRoot)
+{
+    const char* expected[] {
+        "BBC Symphony Orchestra Discover",
+        "SINEfactory",
+        "Komplete Start",
+        "HALion Sonic 7",
+        "Vital Basic",
+        "TAL-NoiseMaker"
+    };
+
+    juce::StringArray problems;
+    juce::StringArray names;
+
+    for (const auto* name : expected) {
+        const auto* item = findItem(name);
+        names.add(name);
+
+        if (item == nullptr) {
+            problems.add(juce::String(name) + " is missing");
+            continue;
+        }
+
+        if (item->kind != EssentialsKind::guided)
+            problems.add(item->name + " is not guided");
+
+        if (! item->url.startsWith("https://"))
+            problems.add(item->name + " has no https vendor URL");
+
+        if (item->pluginFileHint.isEmpty())
+            problems.add(item->name + " has no detection path");
+    }
+
+    check("F-05 the guided free-access items are listed with kind guided, a vendor URL and a "
+              "detection path (" + names.joinIntoString(", ") + "): "
+              + (problems.isEmpty() ? juce::String("complete") : problems.joinIntoString("; ")),
+          problems.isEmpty());
+
+    bool everyGuidedOk = true;
+    for (const auto& item : essentialsItems())
+        if (item.kind == EssentialsKind::guided)
+            everyGuidedOk = everyGuidedOk && item.url.startsWith("https://")
+                            && item.pluginFileHint.isNotEmpty();
+
+    check("F-05 every guided item has kind guided, a vendor URL and a detection path",
+          everyGuidedOk);
+
+    const auto script = findScript(testRoot);
+    const auto text = script.loadFileAsString();
+
+    if (script.existsAsFile() && text.isNotEmpty()) {
+        juce::StringArray scriptProblems;
+
+        for (const auto* name : expected) {
+            const int block = text.indexOfIgnoreCase(0, juce::String("Name = '") + name + "'");
+
+            if (block < 0) {
+                scriptProblems.add(juce::String(name) + " is missing from the script");
+                continue;
+            }
+
+            const auto blockText = text.substring(block, juce::jmin(text.length(), block + 700));
+
+            if (! blockText.containsIgnoreCase("Kind = 'guided'"))
+                scriptProblems.add(juce::String(name) + " is not Kind = 'guided' in the script");
+        }
+
+        check("F-05 the script marks each guided item: "
+                  + (scriptProblems.isEmpty() ? juce::String("complete")
+                                              : scriptProblems.joinIntoString("; ")),
+              scriptProblems.isEmpty());
+    }
+}
+
 #if JUCE_WINDOWS
 
 juce::File findPowerShell()
@@ -369,6 +443,7 @@ void runEssentialsSelfTests(const CheckFn& check)
     testDetectionFindsInstalledVst3(check, temp.dir);
     testWindowBuildsHeadless(check, temp.dir);
     testScriptMatchesItems(check, temp.dir);
+    testGuidedItems(check, temp.dir);
     testScriptIsIdempotentAndDryRun(check, temp.dir);
 }
 

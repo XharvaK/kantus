@@ -11,6 +11,13 @@
 
 namespace kantus {
 
+/** How an Essentials item is installed. A guided item opens the vendor page, the Owner
+    downloads it, and Kantus detects the install afterwards. */
+enum class EssentialsKind {
+    automaticInstall,
+    guided
+};
+
 /** One entry of the Kantus Essentials free plugin pack. */
 struct EssentialsItem {
     juce::String name;
@@ -23,6 +30,9 @@ struct EssentialsItem {
     /** True when scripts/install-essentials.ps1 downloads a release archive for this item from GitHub.
         Items without it are opened in the browser by the script instead. */
     bool installerDownloads = false;
+    /** Automatic items are downloaded by the script; guided items are the Owner's manual download
+        behind a free account or a form. */
+    EssentialsKind kind = EssentialsKind::automaticInstall;
 };
 
 /** One downloadable SFZ/SF2/IR sound content pack handled by scripts/fetch-content.ps1. */
