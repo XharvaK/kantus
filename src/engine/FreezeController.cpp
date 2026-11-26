@@ -163,7 +163,28 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
     for (auto* plugin : track.pluginList) {
         if (plugin == nullptr)
             continue;
+
         text << plugin->getPluginType() << "|" << plugin->getName() << ";";
+
+        // H-04 (Owner Q10 a): the rendered sound also depends on what every plugin is set
+        // to, not only on which plugins sit on the track. getCurrentValue is read directly
+        // because the state tree only receives parameter values when a save flushes it.
+        for (auto* param : plugin->getAutomatableParameters()) {
+            if (param == nullptr)
+                continue;
+
+            text << param->paramID << "="
+                 << juce::String(static_cast<double>(param->getCurrentValue()), 6) << ";";
+        }
+
+        // The plugin state hash covers the rest of the plugin state (sample paths and so on).
+        // The enabled flag is runtime state: Low Latency Mode and freeze itself toggle it,
+        // so leaving it in would make a fresh freeze look stale at once.
+        auto stateCopy = plugin->state.createCopy();
+        stateCopy.removeProperty(te::IDs::enabled, nullptr);
+
+        if (auto xml = stateCopy.createXml())
+            text << "state:" << xml->toString() << ";";
     }
 
     for (auto* clip : track.getClips()) {
