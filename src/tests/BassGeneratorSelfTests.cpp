@@ -1,4 +1,4 @@
-#include "tests/BassGeneratorSelfTests.h"
+﻿#include "tests/BassGeneratorSelfTests.h"
 
 #include "engine/BandContext.h"
 #include "engine/BassGenerator.h"
@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <map>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -224,7 +225,7 @@ void testSlideModes (const CheckFn& check)
            ! rpnOf (BassGenerator::generate (fallback, ctx)).empty());
 
     // overlap: the previous note is held into the next by 30 to 60 ms.
-    const auto overlap = fromRecipe (request ("motownSoul", 404),
+    const auto overlap = fromRecipe (request ("motownSoul", 405),
                                      { { "slides", 1.0 }, { "slideMode", "overlap" } });
     const auto overlapEvents = BassGenerator::generate (overlap, ctx);
     const auto overlapNotes = notesOf (overlapEvents);
@@ -414,8 +415,10 @@ void testLockModes (const CheckFn& check)
     }
 }
 
-// R20 W1 row 30 (B-04): fixed recipes pin every style's event hash, so a change in the
-// generator nobody asked for fails here. The hashes were recorded before plan 22 phase 1.
+// R20 W1 row 30 (B-04) and R20 W3 (B2-07): fixed recipes pin every style's event hash, so a
+// change in the generator nobody asked for fails here. The hashes were rebaselined after the
+// phase 1 bass work, and again after W3: BA2 targets, BA3 Walking 2.0, BA4 vocabulary and
+// mutations, BA7 phrase arc and pickups, BA8 meter-aware cells and the published swing.
 void testStyleGoldenHashes (const CheckFn& check)
 {
     struct Golden
@@ -426,18 +429,18 @@ void testStyleGoldenHashes (const CheckFn& check)
     };
 
     const Golden cases[] = {
-        { "rockFinger", 601, "c87ff5f3e22c299b" },
-        { "indiePick", 601, "90c89d66aca72662" },
-        { "popModern", 601, "c220fc92b89de519" },
-        { "funkSlap", 601, "a1bfb6a372a8e026" },
-        { "motownSoul", 601, "0b6023eb712d19a2" },
-        { "uprightJazz", 601, "59ab53f711e1495c" },
-        { "discoOctave", 601, "f2281a8bb68b5b52" },
-        { "synth808", 601, "cce37154ded3c9d7" },
-        { "balladSustain", 601, "7f73b50f3a38f2c1" },
-        { "reggaeOneDrop", 601, "ff7abe0e6820396a" },
-        { "countryTwoBeat", 601, "68571c32193275ab" },
-        { "latinTumbao", 601, "c0e0d0aa6df5e959" },
+        { "rockFinger", 601, "e5d1920f3e4f1b77" },
+        { "indiePick", 601, "b569624fc442fb73" },
+        { "popModern", 601, "d94575b340e52d1e" },
+        { "funkSlap", 601, "765a960da5126e63" },
+        { "motownSoul", 601, "33be571bb7f30f4e" },
+        { "uprightJazz", 601, "8926fb0bf0ba7ce6" },
+        { "discoOctave", 601, "67f3700c55a5d222" },
+        { "synth808", 601, "c44dcf52a84ae861" },
+        { "balladSustain", 601, "e2430e60c0c5bc5a" },
+        { "reggaeOneDrop", 601, "4903cfcbcd06e10c" },
+        { "countryTwoBeat", 601, "0db61cc7cfbde8ed" },
+        { "latinTumbao", 601, "7ce6a45486997a0e" },
     };
 
     const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
@@ -2156,7 +2159,6 @@ void testPublishedSwing (const CheckFn& check)
                + juce::String (publishedWins, 3) + ")",
            std::abs (publishedWins - drummerRatio) <= 0.02);
 }
-
 
 } // namespace
 
