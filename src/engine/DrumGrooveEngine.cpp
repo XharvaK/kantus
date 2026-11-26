@@ -71,6 +71,13 @@ std::uint32_t u32 (int value) noexcept
     return static_cast<std::uint32_t> (value);
 }
 
+/** 2H-A11: "Verse 1" and "Verse 2" are the same section for the occurrence shift, so a
+    repeated named section advances its phrase instead of restarting the run. */
+juce::String normalisedSectionName (const juce::String& name)
+{
+    return name.trim().removeCharacters ("0123456789").trim();
+}
+
 double clamp01 (double value) noexcept
 {
     return juce::jlimit (0.0, 1.0, value);
@@ -841,10 +848,23 @@ public:
             const double chunkStart = static_cast<double> (chunk * spanBars) * kBarBeats;
             const std::size_t firstHit = hits.size();
 
+            // 2H-A11: a sibling take swap changes the source tempo and swing for this chunk.
+            double chunkBpm = performanceBpm;
+            double chunkSwingRatio = sourceSwingRatio;
+            const auto chunkTempoEntry = chunkTempo.find (chunk);
+
+            if (chunkTempoEntry != chunkTempo.end())
+            {
+                chunkBpm = chunkTempoEntry->second.first;
+                chunkSwingRatio = chunkTempoEntry->second.second;
+            }
+
+            const bool chunkSwung = chunkSwingRatio >= kSwungSwingRatio;
+
             for (int e = 0; e < phrase.eventCount; ++e)
             {
                 const GrooveEvent& event = events[e];
-                const auto point = gridFor (event.tick, swungGrid, performanceBpm);
+                const auto point = gridFor (event.tick, chunkSwung, chunkBpm);
                 const double grid = chunkStart + static_cast<double> (point.tick) / kTicksPerBeat * timeScale;
                 const int bar = static_cast<int> (std::floor (grid / kBarBeats + 1.0e-9));
 
@@ -924,7 +944,7 @@ public:
                 hit.bar = bar;
                 hit.tick = event.tick;
                 hit.grid = grid;
-                hit.beat = placeBeat (grid, point.offsetMs, sourceSwingRatio, isSnarePiece (piece));
+                hit.beat = placeBeat (grid, point.offsetMs, chunkSwingRatio, isSnarePiece (piece));
                 hit.velocity = velocity;
                 hit.openness = openness;
                 hits.push_back (hit);
@@ -960,11 +980,11 @@ public:
         if (const SectionSpan* section = context.sectionAt (chunkStart))
         {
             const auto sectionIndex = static_cast<int> (section - context.sections.data());
-            sectionName = section->name;
+            sectionName = normalisedSectionName (section->name);
             nameId = players::tag (sectionName.toRawUTF8());
 
             for (int i = 0; i < sectionIndex; ++i)
-                if (context.sections[static_cast<size_t> (i)].name == sectionName)
+                if (normalisedSectionName (context.sections[static_cast<size_t> (i)].name) == sectionName)
                     ++occurrence;
         }
 
@@ -1075,6 +1095,15 @@ public:
             }
         }
 
+        // 2H-A11: a phrase from a sibling take carries that take's tempo and swing into this
+        // chunk, so its offbeats keep the timing they were played at.
+        if (best != base)
+        {
+            const auto& sibling = performances[static_cast<size_t> (takes[pick])];
+            chunkTempo[static_cast<int> (chunkKey)] = { static_cast<double> (sibling.bpm),
+                                                        measuredSwingRatio (library, takes[pick]) };
+        }
+
         return best;
     }
 
@@ -1104,7 +1133,12 @@ public:
         const bool measured = stats != nullptr && stats->isBuilt() && familyIndex >= 0;
 
         if (measured)
-            g90 = stats->ghostCountQuantile (familyIndex, 0.9);
+        {
+            // 2H-A11: the family quantile counts ghosts in a two bar phrase; a longer chunk
+            // scales the goal with its span so a four bar chunk does not aim for two ghosts.
+            g90 = stats->ghostCountQuantile (familyIndex, 0.9)
+                  * (static_cast<double> (spanBars) / 2.0);
+        }
 
         const int target = static_cast<int> (std::lround (GrooveStats::ghostTarget (g0, g90, ghostAmount)));
 
@@ -1129,7 +1163,17 @@ public:
         }
 
         if (target > have)
-            addGhosts (chunk, target - have);
+        {
+            // 2H-A11: a chunk of thin bars keeps its sparse groove; the ghost target never
+            // adds back the sixteenths the thinning pass removed.
+            bool thinChunk = false;
+
+            for (int bar = chunk * spanBars; bar < juce::jmin (bars, (chunk + 1) * spanBars); ++bar)
+                thinChunk = thinChunk || thinBar[static_cast<std::size_t> (bar)];
+
+            if (! thinChunk)
+                addGhosts (chunk, target - have);
+        }
     }
 
     /** Free sixteenths of the chunk, ranked by the measured ghost probability and the seed. */
@@ -1229,7 +1273,9 @@ public:
 
         const auto t16 = static_cast<std::int64_t> (context.regionStartBar + bar) * 16 + slot;
         const double residualMs = context.residualMs ("snare", t16);
-        const double placed = placeBeat (grid, 0.0, sourceSwingRatio, true);
+        const auto tempo = chunkTempo.find (bar / juce::jmax (1, spanBars));
+        const double swingRatio = tempo != chunkTempo.end() ? tempo->second.second : sourceSwingRatio;
+        const double placed = placeBeat (grid, 0.0, swingRatio, true);
 
         return juce::jmax (0.0, placed + players::msToBeats (leanMs + residualMs, realBpm));
     }
@@ -1570,8 +1616,23 @@ public:
     bool pieceAllowed (GroovePiece piece) const
     {
         static const DrumMap generalMap = DrumMap::generalMidi();
-        const int bit = static_cast<int> (generalMap.pieceFor (pitchOf (piece)));
+        const int bit = static_cast<int> (generalMap.pieceFor (pitchForPiece (piece)));
         return bit >= 32 || ((request.pieceMask >> bit) & 1u) != 0u;
+    }
+
+    /** 2H-A11: the request's own note numbers for the pieces it names, so a custom pad map
+        survives the corpus render. */
+    int pitchForPiece (GroovePiece piece) const noexcept
+    {
+        switch (piece)
+        {
+            case GroovePiece::hatClosed: return juce::jlimit (0, 127, request.closedHatNote);
+            case GroovePiece::hatOpen:   return juce::jlimit (0, 127, request.openHatNote);
+            case GroovePiece::hatPedal:  return juce::jlimit (0, 127, request.pedalHatNote);
+            case GroovePiece::crash:     return juce::jlimit (0, 127, request.crashNote);
+            case GroovePiece::ride:      return juce::jlimit (0, 127, request.rideNote);
+            default:                     return pitchOf (piece);
+        }
     }
 
     /** Final notes: articulation, lengths, CC4 hi-hat openness, sorted like the drummer generator. */
@@ -1597,7 +1658,7 @@ public:
         for (const auto* hit : live)
         {
             DrumNote note;
-            note.pitch = pitchOf (hit->piece);
+            note.pitch = pitchForPiece (hit->piece);
             note.startBeats = hit->beat;
             note.velocity = juce::jlimit (1, 127, hit->velocity);
             note.channel = kDrumChannel;
@@ -1665,6 +1726,7 @@ private:
     std::vector<bool> landingBar;
     std::vector<Hit> hits;
     std::map<int, FillPool> pools;
+    mutable std::map<int, std::pair<double, double>> chunkTempo; // 2H-A11: sibling take bpm and swing
     int previousFill = -1;
     int priorFill = -1;
 
@@ -1710,25 +1772,18 @@ private:
             return context.swungBeat (beat);
         }
 
-        if (sourceRatio < kSwungSwingRatio)
+        // 2H-A04 and 2H-A11: the source is swung when the take's own grid is swung or when
+        // the chunk's sibling ratio says so. Keep the recorded off eighth with no band
+        // swing, and unwarp from exactly 2/3 before a band swing.
+        const bool swungSource = swungGrid || sourceRatio >= kSwungSwingRatio;
+
+        if (! swungSource)
             return context.swungBeat (beat);
 
-        // 2H-A04: on a swung grid the recorded off eighth already sits at two thirds of the
-        // beat. Keep it as recorded with no band swing, and unwarp from exactly 2/3 before a
-        // band swing, so the take is never swung twice.
-        if (swungGrid)
-        {
-            if (bandSwing <= 0.0)
-                return beat;
-
-            return context.swungBeat (unwarpSwing (beat, 2.0 / 3.0));
-        }
-
-        // A swung take on a straight band keeps the swing it was played at.
         if (bandSwing <= 0.0)
-            return swingWarp (beat, juce::jlimit (0.5, kTripletSwingRatio, sourceRatio));
+            return beat;
 
-        return context.swungBeat (unwarpSwing (beat, sourceRatio));
+        return context.swungBeat (unwarpSwing (beat, 2.0 / 3.0));
     }
 
     /** Straight grid to a swung grid at ratio: the off-eighth of each beat lands on ratio. */

@@ -604,6 +604,13 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
         addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
         addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+
+        // 2H-A11: tempoMode keeps an explicit Auto choice beside the three feel buttons.
+        auto& tempoMode = addControl(Kind::combo, "tempoMode", "Tempo Mode", 0.0, 1.0, false);
+        addChoice(tempoMode, "Auto", juce::var("auto"));
+        addChoice(tempoMode, "Half Time", juce::var("half"));
+        addChoice(tempoMode, "1x Normal", juce::var("normal"));
+        addChoice(tempoMode, "Double Time", juce::var("double"));
     } else if (playerType == "bass") {
         addControl(Kind::slider, "melody", "Melody", 0.0, 1.0, false);
         addControl(Kind::slider, "octaves", "Octaves", 0.0, 1.0, false);
@@ -775,7 +782,7 @@ void SessionPlayerEditorView::buildMainControls()
         };
         addAndMakeVisible(editChordsBtn);
     } else {
-        setupMainKnob(mainKnobs[0], "rightVoices", "Voices", 2.0, 5.0, 1.0, true);
+        setupMainKnob(mainKnobs[0], "rightVoices", "Voices", 0.0, 5.0, 1.0, true);
         setupMainKnob(mainKnobs[1], "extensions", "Extensions", 0.0, 1.0, 0.01);
         setupMainKnob(mainKnobs[2], "strum", "Strum", -1.0, 1.0, 0.01, false, true);
         setupMainKnob(mainKnobs[3], "dynamics", "Dynamics", 0.0, 1.0, 0.01);
@@ -845,7 +852,10 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
     slot.valueLabel.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(slot.valueLabel);
 
-    auto fmt = [integer, signedVal](double v) {
+    auto fmt = [integer, signedVal, key](double v) {
+        // 2H-A11: rightVoices 0 is Auto, not a missing voice count.
+        if (key == "rightVoices")
+            return v < 0.5 ? juce::String("Auto") : juce::String(juce::roundToInt(v));
         if (integer)
             return juce::String(juce::roundToInt(v));
         if (signedVal)
@@ -1375,7 +1385,11 @@ void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
             const double num = static_cast<double>(val);
             if (!slot.knob->isMouseButtonDown())
                 slot.knob->setValue(num, juce::dontSendNotification);
-            if (slot.isInteger)
+            if (slot.key == "rightVoices")
+                slot.valueLabel.setText(num < 0.5 ? juce::String("Auto")
+                                                  : juce::String(juce::roundToInt(num)),
+                                        juce::dontSendNotification);
+            else if (slot.isInteger)
                 slot.valueLabel.setText(juce::String(juce::roundToInt(num)), juce::dontSendNotification);
             else if (slot.isSigned)
                 slot.valueLabel.setText((num > 0.005 ? "+" : "") + juce::String(juce::roundToInt(num * 100.0)) + "%", juce::dontSendNotification);

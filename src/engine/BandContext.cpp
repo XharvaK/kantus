@@ -149,7 +149,8 @@ double BandContext::residualMs (const juce::String& piece, std::int64_t t16) con
     if (piece == "snare")
         return juce::jlimit (-4.0, 10.0, residual); // R20 S2: late allowed more than early
 
-    return residual;
+    // 2H-A11: the non snare body stays inside +/-18 ms (UNVERIFIED limit, Owner A/B).
+    return juce::jlimit (-18.0, 18.0, residual);
 }
 
 //==============================================================================
@@ -589,7 +590,7 @@ double BandContext::pocketOffsetMs (double beat) const noexcept
             if (distance < -1.0)
                 continue;
             if (distance > 1.0)
-                break;
+                continue; // 2H-A11: search every onset, not only a sorted prefix
 
             // Large offsets are inherent swing or flams, not the pocket.
             if (std::abs (onset.offsetMs) > 30.0)

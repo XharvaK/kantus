@@ -23,9 +23,47 @@ int slotOfTick (int tick) noexcept
     return ((grid % 16) + 16) % 16;
 }
 
-double offsetMsOf (int tick, double bpm) noexcept
+/** 2H-A11: a two bar phrase has 32 sixteenths, so coupling pairs the piece with the kick at
+    its own phrase slot instead of folding bar two onto bar one. */
+int couplingSlotOfTick (int tick) noexcept
 {
-    const int grid = static_cast<int> (std::lround (static_cast<double> (tick) / kTicksPerSlot)) * kTicksPerSlot;
+    const int grid = static_cast<int> (std::lround (static_cast<double> (tick) / kTicksPerSlot));
+    return ((grid % 32) + 32) % 32;
+}
+
+/** 2H-A11: the mean off eighth ratio of one phrase, so a swung take measures against its own
+    triplet grid instead of the straight sixteenths. */
+double phraseSwingRatio (const GrooveEvent* events, int count) noexcept
+{
+    double sum = 0.0;
+    int n = 0;
+
+    for (int e = 0; e < count; ++e)
+    {
+        const int frac = ((events[e].tick % kTicksPerBeat) + kTicksPerBeat) % kTicksPerBeat;
+
+        if (frac >= 264 && frac < 374)
+        {
+            sum += static_cast<double> (frac) / kTicksPerBeat;
+            ++n;
+        }
+    }
+
+    return n > 0 ? sum / static_cast<double> (n) : 0.5;
+}
+
+double offsetMsOf (int tick, double bpm, bool swung = false) noexcept
+{
+    int grid = static_cast<int> (std::lround (static_cast<double> (tick) / kTicksPerSlot)) * kTicksPerSlot;
+
+    if (swung)
+    {
+        const int swungGrid = static_cast<int> (std::lround (static_cast<double> (tick) / 160.0)) * 160;
+
+        if (std::abs (tick - swungGrid) < std::abs (tick - grid))
+            grid = swungGrid;
+    }
+
     const double beats = static_cast<double> (tick - grid) / kTicksPerBeat;
 
     return beats * 60000.0 / juce::jmax (20.0, bpm);
@@ -158,14 +196,8 @@ int GrooveStats::pieceHitCount (int family, GroovePiece piece, int slot) const n
         return 0;
 
     const int safeSlot = ((slot % slotCount) + slotCount) % slotCount;
-    int total = 0;
-
-    for (int band = 0; band < bandCount; ++band)
-        total += families[static_cast<std::size_t> (family)].hitP[static_cast<std::size_t> (safeSlot)]
-                                                            [static_cast<std::size_t> (pieceIndex)]
-                                                            [static_cast<std::size_t> (band)];
-
-    return total;
+    return families[static_cast<std::size_t> (family)].hitCount[static_cast<std::size_t> (safeSlot)]
+                                                          [static_cast<std::size_t> (pieceIndex)];
 }
 
 double GrooveStats::ghostShare (int family) const noexcept
@@ -437,6 +469,7 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                 continue;
 
             const double bpm = static_cast<double> (performances[static_cast<std::size_t> (info.performance)].bpm);
+            const bool swung = phraseSwingRatio (events, phrase.eventCount) >= 0.60;
 
             std::set<std::pair<int, int>> presentPhraseSlots;
             std::map<int, double> kickOffsetAtSlot;
@@ -445,6 +478,7 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
             {
                 const auto& event = events[e];
                 const int slot = slotOfTick (event.tick);
+                const int couplingSlot = couplingSlotOfTick (event.tick);
                 const int pieceIndex = static_cast<int> (event.piece);
 
                 if (pieceIndex < 0 || pieceIndex >= pieceCount)
@@ -454,10 +488,13 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                     .push_back (static_cast<double> (event.velocity));
 
                 familyOffset[static_cast<std::size_t> (slot)][static_cast<std::size_t> (pieceIndex)]
-                    .push_back (offsetMsOf (event.tick, bpm));
+                    .push_back (offsetMsOf (event.tick, bpm, swung));
+
+                // 2H-A11: the hit count table was declared but never filled.
+                ++family.hitCount[static_cast<std::size_t> (slot)][static_cast<std::size_t> (pieceIndex)];
 
                 if (event.piece == GroovePiece::kick)
-                    kickOffsetAtSlot[slot] = offsetMsOf (event.tick, bpm);
+                    kickOffsetAtSlot[couplingSlot] = offsetMsOf (event.tick, bpm, swung);
 
                 if (event.piece == GroovePiece::snare)
                 {
@@ -475,7 +512,7 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                              [static_cast<std::size_t> (entry.second)]
                              [static_cast<std::size_t> (info.band)];
 
-            // Coupling: this piece's offset against the kick offset at the same slot.
+            // Coupling: this piece's offset against the kick offset at the same phrase slot.
             for (const auto& kick : kickOffsetAtSlot)
             {
                 for (int pieceIndex = 0; pieceIndex < pieceCount; ++pieceIndex)
@@ -487,11 +524,12 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                     {
                         const auto& event = events[e];
 
-                        if (static_cast<int> (event.piece) != pieceIndex || slotOfTick (event.tick) != kick.first)
+                        if (static_cast<int> (event.piece) != pieceIndex
+                            || couplingSlotOfTick (event.tick) != kick.first)
                             continue;
 
                         auto& acc = coupling[f][static_cast<std::size_t> (pieceIndex)];
-                        const double y = offsetMsOf (event.tick, bpm);
+                        const double y = offsetMsOf (event.tick, bpm, swung);
                         acc.sumX += kick.second;
                         acc.sumY += y;
                         acc.sumXX += kick.second * kick.second;
@@ -629,6 +667,7 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                     continue;
 
                 const double bpm = static_cast<double> (performances[static_cast<std::size_t> (info.performance)].bpm);
+                const bool swung = phraseSwingRatio (events, phrase.eventCount) >= 0.60;
                 double previous = 0.0;
                 bool havePrevious = false;
 
@@ -637,7 +676,7 @@ GrooveStats GrooveStats::build (const GrooveLibrary& library)
                     if (static_cast<int> (events[e].piece) != pieceIndex)
                         continue;
 
-                    const double current = offsetMsOf (events[e].tick, bpm);
+                    const double current = offsetMsOf (events[e].tick, bpm, swung);
 
                     if (havePrevious)
                     {

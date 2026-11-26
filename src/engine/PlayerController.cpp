@@ -2044,8 +2044,10 @@ juce::String PlayerController::tempoModeLabel(const juce::var& recipe, const juc
     const auto mode = resolvedTempoMode(recipe, style, bpm, halfTimeFlag, doubleTimeFlag);
     const auto explicitMode = getKey(recipe, "tempoMode", "auto").toString().trim().toLowerCase();
 
+    // 2H-A11: the middle button names the 1x position, so a manual Half or Double keeps its
+    // own label on the Half or Double button and the middle stays 1x Normal.
     if (explicitMode != "auto" && explicitMode.isNotEmpty())
-        return mode == "half" ? "Half Time" : (mode == "double" ? "Double Time" : "1x Normal");
+        return "1x Normal";
 
     return mode == "half" ? "Auto (Half)" : (mode == "double" ? "Auto (Double)" : "Auto (1x)");
 }

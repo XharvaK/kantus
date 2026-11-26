@@ -1457,7 +1457,10 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         // 2H-A09: the style's humanize scale also scales this residual, so a programmed
         // style stays tight at full Humanize.
         constexpr double kResidualScale = 0.85;
-        const auto t16 = static_cast<std::int64_t> (absBar) * 16
+        // 2H-A11: the sixteenth index follows the meter's own bar length, so a 6/8 bar is
+        // twelve steps and the residual does not repeat a different bar's pattern.
+        const int barSteps = juce::jmax (1, static_cast<int> (std::lround (context.beatsPerBar() * 4.0)));
+        const auto t16 = static_cast<std::int64_t> (absBar) * barSteps
                          + static_cast<std::int64_t> (std::llround (inBar * 4.0));
         const double pieceResidualMs = kResidualScale * ownScale * style.humanizeScale
                                        * context.residualMs (residualPieceId (hit.piece), t16);
@@ -1765,7 +1768,9 @@ std::vector<DrumNote> materialise (const std::vector<RawHit>& hits,
         note.pitch = hit.pitch;
         note.startBeats = hit.beat;
         note.lengthBeats = hit.length <= 0.0 ? 0.0 : std::max (0.03125, hit.length);
-        note.velocity = juce::jlimit (1, 127, hit.velocity);
+        // 2H-A11: every written hit stays audible; a sparse measured slot cannot fall under
+        // the floor (UNVERIFIED floor, shared with the measured velocity fallback).
+        note.velocity = juce::jlimit (kMeasuredVelocityFloor, 127, hit.velocity);
         note.channel = kDrumChannel;
         note.muted = false;
         note.articulation = hit.articulation;

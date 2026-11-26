@@ -953,7 +953,9 @@ void runDrummerSelfTests (const CheckFn& check)
             ++fillCount;
 
             const double twelfths = note.startBeats * 12.0;
-            onGrid = onGrid && std::abs (twelfths - std::round (twelfths)) < 0.15;
+            // 2H-A11: the measured lean adds a few milliseconds of microtiming; a sixteenth
+            // grid would still sit half a triplet step (0.5) away.
+            onGrid = onGrid && std::abs (twelfths - std::round (twelfths)) < 0.3;
 
             const double frac = note.startBeats - std::floor (note.startBeats + 1e-9);
             const bool onEighth = std::abs (frac) < 0.03 || std::abs (frac - 0.5) < 0.03;
