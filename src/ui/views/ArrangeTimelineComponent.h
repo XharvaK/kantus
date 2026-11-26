@@ -808,6 +808,8 @@ private:
     juce::AudioFormatManager formatManager;
     juce::AudioThumbnailCache thumbnailCache { 64 };
     std::unordered_map<std::string, std::unique_ptr<juce::AudioThumbnail>> thumbnails;
+    /** File existence per clip path, cleared when the edit changes (plan 22 item E-06). */
+    std::unordered_map<std::string, bool> thumbnailFileExists;
     std::unique_ptr<juce::FileChooser> activeFileChooser;
 
     // Cached layout areas

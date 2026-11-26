@@ -4,6 +4,10 @@
 
 #include "tests/PerfUiSelfTests.h"
 
+#include <array>
+#include <cstdint>
+#include <utility>
+
 namespace kantus::text_fit {
 
 /** The ellipsis Norma uses when text is cut. */
@@ -11,6 +15,84 @@ inline juce::String ellipsis()
 {
     return juce::String::charToString(static_cast<juce::juce_wchar>(0x2026));
 }
+
+namespace detail {
+
+// Fitted text is cached by text, width, font and cut mode, because paint asks for the same
+// clip titles and strip names many times a second and every miss costs a binary search over
+// glyph widths. The table is fixed so a lookup allocates nothing (plan 22 item E-06).
+struct FitCacheEntry {
+    bool used = false;
+    juce::String text;
+    juce::Font font { juce::FontOptions() };
+    float maxWidth = 0.0f;
+    bool cutInMiddle = false;
+    juce::String result;
+};
+
+constexpr int kFitCacheBuckets = 64;
+constexpr int kFitCacheWays = 4;
+
+inline std::array<std::array<FitCacheEntry, kFitCacheWays>, kFitCacheBuckets>& fitCache()
+{
+    static std::array<std::array<FitCacheEntry, kFitCacheWays>, kFitCacheBuckets> cache;
+    return cache;
+}
+
+inline std::array<std::uint8_t, kFitCacheBuckets>& fitCacheCursors()
+{
+    static std::array<std::uint8_t, kFitCacheBuckets> cursors {};
+    return cursors;
+}
+
+inline int fitCacheBucketFor(const juce::String& text) noexcept
+{
+    return static_cast<int>(static_cast<std::uint32_t>(text.hashCode())
+                            & static_cast<std::uint32_t>(kFitCacheBuckets - 1));
+}
+
+inline const juce::String* findCachedFit(const juce::String& text,
+                                         const juce::Font& font,
+                                         float maxWidth,
+                                         bool cutInMiddle)
+{
+    auto& bucket = fitCache()[static_cast<std::size_t>(fitCacheBucketFor(text))];
+
+    for (auto& slot : bucket) {
+        if (!slot.used
+            || slot.cutInMiddle != cutInMiddle
+            || slot.maxWidth != maxWidth
+            || !(slot.font == font))
+            continue;
+
+        if (slot.text == text)
+            return &slot.result;
+    }
+
+    return nullptr;
+}
+
+inline void storeCachedFit(const juce::String& text,
+                           const juce::Font& font,
+                           float maxWidth,
+                           bool cutInMiddle,
+                           juce::String result)
+{
+    const int bucketIndex = fitCacheBucketFor(text);
+    auto& bucket = fitCache()[static_cast<std::size_t>(bucketIndex)];
+    auto& cursor = fitCacheCursors()[static_cast<std::size_t>(bucketIndex)];
+    auto& slot = bucket[static_cast<std::size_t>(cursor)];
+    cursor = static_cast<std::uint8_t>((cursor + 1) % kFitCacheWays);
+
+    slot.used = true;
+    slot.text = text;
+    slot.font = font;
+    slot.maxWidth = maxWidth;
+    slot.cutInMiddle = cutInMiddle;
+    slot.result = std::move(result);
+}
+
+} // namespace detail
 
 /** Width of text in the given font, in pixels. */
 inline float widthOf(const juce::Font& font, const juce::String& text)
@@ -32,21 +114,37 @@ inline juce::String endEllipsis(const juce::String& text, const juce::Font& font
     if (maxWidth <= 0.0f)
         return {};
 
-    if (widthOf(font, text) <= maxWidth)
-        return text;
-
-    const auto dots = ellipsis();
-    int low = 0;
-    int high = text.length();
-    while (low < high) {
-        const int mid = (low + high + 1) / 2;
-        if (widthOf(font, text.substring(0, mid).trimEnd() + dots) <= maxWidth)
-            low = mid;
-        else
-            high = mid - 1;
+    if (const auto* cached = detail::findCachedFit(text, font, maxWidth, false)) {
+        if (counters.enabled)
+            ++counters.cacheHits;
+        return *cached;
     }
 
-    return low > 0 ? text.substring(0, low).trimEnd() + dots : juce::String();
+    if (counters.enabled)
+        ++counters.cacheMisses;
+
+    juce::String result;
+
+    if (widthOf(font, text) <= maxWidth) {
+        result = text;
+    } else {
+        const auto dots = ellipsis();
+        int low = 0;
+        int high = text.length();
+
+        while (low < high) {
+            const int mid = (low + high + 1) / 2;
+            if (widthOf(font, text.substring(0, mid).trimEnd() + dots) <= maxWidth)
+                low = mid;
+            else
+                high = mid - 1;
+        }
+
+        result = low > 0 ? text.substring(0, low).trimEnd() + dots : juce::String();
+    }
+
+    detail::storeCachedFit(text, font, maxWidth, false, result);
+    return result;
 }
 
 /** Cuts text in the middle with an ellipsis so both ends stay readable, for names such as
@@ -60,30 +158,48 @@ inline juce::String middleEllipsis(const juce::String& text, const juce::Font& f
     if (maxWidth <= 0.0f)
         return {};
 
-    if (widthOf(font, text) <= maxWidth)
-        return text;
-
-    const auto dots = ellipsis();
-    const int length = text.length();
-    int low = 0;
-    int high = length;
-    while (low < high) {
-        const int keep = (low + high + 1) / 2;
-        const int head = (keep + 1) / 2;
-        const int tail = keep - head;
-        const auto candidate = text.substring(0, head).trimEnd() + dots + text.substring(length - tail).trimStart();
-        if (widthOf(font, candidate) <= maxWidth)
-            low = keep;
-        else
-            high = keep - 1;
+    if (const auto* cached = detail::findCachedFit(text, font, maxWidth, true)) {
+        if (counters.enabled)
+            ++counters.cacheHits;
+        return *cached;
     }
 
-    if (low == 0)
-        return {};
+    if (counters.enabled)
+        ++counters.cacheMisses;
 
-    const int head = (low + 1) / 2;
-    const int tail = low - head;
-    return text.substring(0, head).trimEnd() + dots + text.substring(length - tail).trimStart();
+    juce::String result;
+
+    if (widthOf(font, text) <= maxWidth) {
+        result = text;
+    } else {
+        const auto dots = ellipsis();
+        const int length = text.length();
+        int low = 0;
+        int high = length;
+
+        while (low < high) {
+            const int keep = (low + high + 1) / 2;
+            const int head = (keep + 1) / 2;
+            const int tail = keep - head;
+            const auto candidate = text.substring(0, head).trimEnd() + dots + text.substring(length - tail).trimStart();
+
+            if (widthOf(font, candidate) <= maxWidth)
+                low = keep;
+            else
+                high = keep - 1;
+        }
+
+        if (low == 0) {
+            result = {};
+        } else {
+            const int head = (low + 1) / 2;
+            const int tail = low - head;
+            result = text.substring(0, head).trimEnd() + dots + text.substring(length - tail).trimStart();
+        }
+    }
+
+    detail::storeCachedFit(text, font, maxWidth, true, result);
+    return result;
 }
 
 /** Draws one line of text in area with the graphics context's current font, cut with an

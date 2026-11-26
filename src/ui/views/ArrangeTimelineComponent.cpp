@@ -1704,6 +1704,8 @@ void ArrangeTimelineComponent::refreshFromEdit()
     if (edit == nullptr)
         return;
 
+    thumbnailFileExists.clear();
+
     const auto audioTracks = te::getAudioTracks(*edit);
     if (audioTracks.isEmpty())
         selectedTrackIndex = -1;
@@ -1779,6 +1781,7 @@ void ArrangeTimelineComponent::setEdit(te::Edit& newEdit)
             entry.second->removeChangeListener(this);
     }
     thumbnails.clear();
+    thumbnailFileExists.clear();
 
     edit = &newEdit;
     const auto savedTools = loadToolSettings(newEdit);
@@ -6872,14 +6875,25 @@ juce::Array<te::Clip*> ArrangeTimelineComponent::getSelectedClips() const
 
 juce::AudioThumbnail* ArrangeTimelineComponent::getOrCreateThumbnail(const juce::File& file)
 {
-    auto& perf = perf_ui::arrangeCounters();
-    if (perf.enabled)
-        ++perf.thumbnailExistsChecks;
-
-    if (!file.existsAsFile())
-        return nullptr;
-
     const std::string key = file.getFullPathName().toStdString();
+
+    // Each clip's file existence is checked once per edit state, not on every paint
+    // (plan 22 item E-06).
+    const auto existsIt = thumbnailFileExists.find(key);
+    if (existsIt == thumbnailFileExists.end()) {
+        auto& perf = perf_ui::arrangeCounters();
+        if (perf.enabled)
+            ++perf.thumbnailExistsChecks;
+
+        const bool exists = file.existsAsFile();
+        thumbnailFileExists.emplace(key, exists);
+
+        if (!exists)
+            return nullptr;
+    } else if (!existsIt->second) {
+        return nullptr;
+    }
+
     if (auto it = thumbnails.find(key); it != thumbnails.end())
         return it->second.get();
 
