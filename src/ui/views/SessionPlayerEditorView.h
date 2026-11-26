@@ -86,6 +86,8 @@ public:
     bool scrollDrumPreviewForTest(int deltaBars);
     /** 2H-A11 test hook: the value of a main knob by recipe key, or -1 when absent. */
     double mainKnobValueForTest(const juce::String& key) const;
+    /** 2H-M01 test hook: the title label, so a test can assert it fits a narrow header. */
+    juce::Label& getTitleLabelForTest() noexcept { return title; }
 
 private:
     enum class Kind { slider, integer, toggle, combo };

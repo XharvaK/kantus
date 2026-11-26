@@ -333,6 +333,34 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("Audit32 7.13 long control labels fit the label column without squeezing", ok);
     }
 
+    // 2H-M01: the title fits the header when the editor pane is narrow at the 1024 window size.
+    {
+        auto* track = projects.addMidiTrack("Editor Title Fit");
+        auto* clip = track != nullptr ? insertPlayer(*track, "drummer", 41) : nullptr;
+        bool ok = false;
+        juce::String detail;
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            ok = true;
+
+            for (const int w : { 740, 760, 800, 900 }) {
+                view.setSize(w, 560);
+                auto& title = view.getTitleLabelForTest();
+                const auto font = title.getLookAndFeel().getLabelFont(title);
+                const auto needed = static_cast<int>(std::ceil(text_fit::widthOf(font, title.getText())));
+                const auto has = title.getWidth() - title.getBorderSize().getLeftAndRight();
+
+                if (! labelTextFits(&title)) {
+                    ok = false;
+                    detail << " w " << w << " needs " << needed << " px, has " << has << ";";
+                }
+            }
+        }
+
+        check("2H-M01 the player editor title fits the header at narrow widths" + detail, ok);
+    }
+
     // Audit32 7.13: the XY pad labels keep clear of one another at every practical pad size.
     {
         auto* track = projects.addMidiTrack("Editor XY Labels");
