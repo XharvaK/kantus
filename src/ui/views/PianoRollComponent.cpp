@@ -1532,12 +1532,20 @@ void PianoRollComponent::paint(juce::Graphics& g)
     const auto& theme = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(theme.surface_base));
 
-    paintToolbar(g, toolbarBounds);
-    paintRuler(g, rulerBounds);
-    paintPianoKeys(g, keyGutterBounds);
-    paintNoteGrid(g, gridBounds);
+    // A playback tick repaints one narrow strip; sections outside it are skipped, so the
+    // per-tick work stays proportional to the strip (plan 22 item E-03).
+    const auto clipBounds = g.getClipBounds();
 
-    if (targetClip.get() == nullptr && !gridBounds.isEmpty()) {
+    if (clipBounds.intersects(toolbarBounds))
+        paintToolbar(g, toolbarBounds);
+    if (clipBounds.intersects(rulerBounds))
+        paintRuler(g, rulerBounds);
+    if (clipBounds.intersects(keyGutterBounds))
+        paintPianoKeys(g, keyGutterBounds);
+    if (clipBounds.intersects(gridBounds))
+        paintNoteGrid(g, gridBounds);
+
+    if (targetClip.get() == nullptr && !gridBounds.isEmpty() && clipBounds.intersects(gridBounds)) {
         auto empty = gridBounds.reduced(px(norma::core::space::s32)).withSizeKeepingCentre(
             std::min(gridBounds.getWidth() - px(norma::core::space::s32 * 2.0f),
                      px(norma::core::space::s48 * 6.0f)),
@@ -1555,11 +1563,11 @@ void PianoRollComponent::paint(juce::Graphics& g)
                          juce::Justification::centredTop, 2);
     }
 
-    if (showVelocityLane && !velocityLaneBounds.isEmpty())
+    if (showVelocityLane && !velocityLaneBounds.isEmpty() && clipBounds.intersects(velocityLaneBounds))
         paintVelocityLane(g, velocityLaneBounds);
 
     // Corner gutter above piano keys
-    if (!rulerCornerBounds.isEmpty()) {
+    if (!rulerCornerBounds.isEmpty() && clipBounds.intersects(rulerCornerBounds)) {
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
         g.fillRect(rulerCornerBounds);
         g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
@@ -1585,18 +1593,20 @@ void PianoRollComponent::paint(juce::Graphics& g)
     }
 
     // Scrollbar gutters background
-    g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
     if (!horizontalScrollBar.getBounds().isEmpty()) {
+        g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
         auto bottomLeft = juce::Rectangle<int>(0,
                                                horizontalScrollBar.getY(),
                                                keyGutterBounds.getWidth(),
                                                horizontalScrollBar.getHeight());
-        g.fillRect(bottomLeft);
         auto bottomRight = juce::Rectangle<int>(horizontalScrollBar.getRight(),
                                                 horizontalScrollBar.getY(),
                                                 verticalScrollBar.getWidth(),
                                                 horizontalScrollBar.getHeight());
-        g.fillRect(bottomRight);
+        if (clipBounds.intersects(bottomLeft))
+            g.fillRect(bottomLeft);
+        if (clipBounds.intersects(bottomRight))
+            g.fillRect(bottomRight);
     }
 
     // Crisp unified playhead across ruler, note grid, and velocity lane
@@ -1881,11 +1891,17 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
     const auto& daw = laf.daw();
     const bool drumMode = hasDrumNoteNames();
 
+    // Only the part of the grid the repaint covers; a playhead strip is a few pixels wide
+    // while a full repaint covers the whole grid, so every pixel is unchanged (item E-03).
+    const auto drawArea = area.getIntersection(g.getClipBounds());
+    if (drawArea.isEmpty())
+        return;
+
     juce::Graphics::ScopedSaveState state(g);
     g.reduceClipRegion(area);
 
     g.setColour(NormaLookAndFeel::colour(theme.surface_base));
-    g.fillRect(area);
+    g.fillRect(drawArea);
 
     // Horizontal pitch lanes (deep black-key row shading + optional scale highlight tint)
     for (int note = kMinMidiNote; note <= kMaxMidiNote; ++note) {
@@ -1937,11 +1953,12 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
     // Vertical time gridlines -- strict Norma hierarchy (NEVER overwrite line_divider alpha!)
     const double beatsPerBar = getBeatsPerBar();
     const double gridStep = getGridBeats();
-    const double visibleEndBeat = scrollXBeats + static_cast<double>(area.getWidth()) / static_cast<double>(pixelsPerBeat) + gridStep;
+    const double visibleStartBeat = std::max(0.0, xToBeat(static_cast<float>(drawArea.getX())));
+    const double visibleEndBeat = xToBeat(static_cast<float>(drawArea.getRight())) + gridStep;
 
     // 1. Whisper-soft subdivision lines (line_divider as-is) when readable (>= s6 px)
     if (gridStep * static_cast<double>(pixelsPerBeat) >= static_cast<double>(norma::core::space::s6)) {
-        const long long firstStep = std::max<long long>(0, static_cast<long long>(std::floor(scrollXBeats / gridStep)));
+        const long long firstStep = std::max<long long>(0, static_cast<long long>(std::floor(visibleStartBeat / gridStep)));
         const long long lastStep = static_cast<long long>(std::ceil(visibleEndBeat / gridStep));
         g.setColour(NormaLookAndFeel::colour(theme.line_divider));
         for (long long stepIdx = firstStep; stepIdx <= lastStep; ++stepIdx) {
@@ -1952,7 +1969,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
     }
 
     // 2. Beat lines (line_divider) and Bar lines (line_edge)
-    const double firstBeat = std::max(0.0, std::floor(scrollXBeats));
+    const double firstBeat = std::max(0.0, std::floor(visibleStartBeat));
     for (double b = firstBeat; b <= visibleEndBeat; b += 1.0) {
         const float x = beatToX(b);
         const double barMod = std::fmod(b, beatsPerBar);
@@ -1978,7 +1995,7 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                     continue;
 
                 const auto rect = getNoteRect(*note);
-                if (!rect.intersects(area.toFloat()))
+                if (!rect.intersects(drawArea.toFloat()))
                     continue;
 
                 const bool selected = isNoteSelected(note->state);
@@ -2207,11 +2224,16 @@ void PianoRollComponent::paintPlayhead(juce::Graphics& g, juce::Rectangle<int> c
         relativeBeat = (editBeat - clip->getStartBeat()).inBeats();
 
     const float x = beatToX(relativeBeat);
+    lastRequestedPlayheadX = x;
+    hasRequestedPlayheadX = true;
+
     if (x < static_cast<float>(clipArea.getX()) || x > static_cast<float>(clipArea.getRight()))
         return;
 
     juce::Graphics::ScopedSaveState state(g);
-    g.reduceClipRegion(clipArea);
+    // One pixel of clip margin above the cap, so its antialiased top edge is never exactly on
+    // the clip boundary and a strip repaint matches a full paint (plan 22 item E-03).
+    g.reduceClipRegion(clipArea.expanded(0, 1).getIntersection(getLocalBounds()));
 
     g.setColour(NormaLookAndFeel::colour(laf.daw().playhead));
     g.fillRect(x - norma::core::focus::width * 0.5f,
@@ -3065,13 +3087,83 @@ void PianoRollComponent::timerCallback()
     const double posSec = edit->getTransport().getPosition().inSeconds();
     if (std::abs(posSec - lastPaintedPlayheadSec) > 1.0e-4) {
         lastPaintedPlayheadSec = posSec;
-        requestPlaybackRepaint();
+        repaintPlayheadStrip();
     }
 }
 
 void PianoRollComponent::runPlaybackTimerTickForTest()
 {
     timerCallback();
+}
+
+void PianoRollComponent::repaintPlayheadStrip()
+{
+    if (edit == nullptr)
+        return;
+
+    const auto editBeat = edit->tempoSequence.toBeats(edit->getTransport().getPosition());
+    double relativeBeat = editBeat.inBeats();
+    if (auto* clip = targetClip.get())
+        relativeBeat = (editBeat - clip->getStartBeat()).inBeats();
+
+    const float newX = beatToX(relativeBeat);
+
+    if (!hasRequestedPlayheadX) {
+        hasRequestedPlayheadX = true;
+        lastRequestedPlayheadX = newX;
+        requestPlaybackRepaint();
+        return;
+    }
+
+    if (std::abs(newX - lastRequestedPlayheadX) < 0.5f)
+        return;
+
+    const auto area = playheadStripAtX(lastRequestedPlayheadX).getUnion(playheadStripAtX(newX));
+    lastRequestedPlayheadX = newX;
+    requestPlaybackRepaintArea(area);
+}
+
+juce::Rectangle<int> PianoRollComponent::playheadRepaintSpan() const
+{
+    auto span = rulerBounds.getUnion(gridBounds);
+    if (showVelocityLane && !velocityLaneBounds.isEmpty())
+        span = span.getUnion(velocityLaneBounds);
+    // One pixel above and below the band, so the cap's antialiased top edge never sits
+    // exactly on the clip boundary (its coverage would differ from a full paint).
+    return span.expanded(0, 1).getIntersection(getLocalBounds());
+}
+
+juce::Rectangle<int> PianoRollComponent::playheadStripAtX(float x) const
+{
+    const auto span = playheadRepaintSpan();
+    if (span.isEmpty())
+        return {};
+
+    // The focus-width line, the ruler cap and one antialias pixel on each side.
+    const float halfW = std::max(norma::core::focus::width * 0.5f, norma::core::space::s4)
+                        + norma::core::space::s2 + 1.0f;
+    const int left = juce::roundToInt(x - halfW);
+    const int width = juce::roundToInt(halfW * 2.0f);
+    return juce::Rectangle<int>(left, span.getY(), width, span.getHeight()).getIntersection(span);
+}
+
+void PianoRollComponent::requestPlaybackRepaintArea(juce::Rectangle<int> area)
+{
+    auto& perf = perf_ui::pianoRollCounters();
+    area = area.getIntersection(getLocalBounds());
+    lastPlayheadRepaintArea = area;
+
+    if (perf.enabled) {
+        ++perf.partialRepaints;
+        const std::int64_t areaPx = static_cast<std::int64_t>(area.getWidth())
+                                    * static_cast<std::int64_t>(area.getHeight());
+        perf.repaintAreaPx += areaPx;
+        perf.componentAreaPx += static_cast<std::int64_t>(std::max(0, getWidth()))
+                                * static_cast<std::int64_t>(std::max(0, getHeight()));
+    }
+
+    if (!area.isEmpty())
+        repaint(area);
 }
 
 void PianoRollComponent::requestPlaybackRepaint()

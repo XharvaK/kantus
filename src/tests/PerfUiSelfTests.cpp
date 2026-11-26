@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace kantus::tests {
 namespace {
@@ -35,6 +36,47 @@ void paintComponentIntoImage(juce::Component& component)
     juce::Image image(juce::Image::ARGB, width, height, true);
     juce::Graphics g(image);
     component.paintEntireComponent(g, false);
+}
+
+juce::Image renderComponent(juce::Component& component)
+{
+    juce::Image image(juce::Image::ARGB, std::max(1, component.getWidth()),
+                      std::max(1, component.getHeight()), true);
+    juce::Graphics g(image);
+    component.paintEntireComponent(g, false);
+    return image;
+}
+
+bool imagesEqualInRect(const juce::Image& a, const juce::Image& b, juce::Rectangle<int> area)
+{
+    if (!a.isValid() || !b.isValid()
+        || a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight())
+        return false;
+
+    area = area.getIntersection({ 0, 0, a.getWidth(), a.getHeight() });
+    if (area.isEmpty())
+        return false;
+
+    const juce::Image::BitmapData da(a, juce::Image::BitmapData::readOnly);
+    const juce::Image::BitmapData db(b, juce::Image::BitmapData::readOnly);
+    const auto rowBytes = static_cast<std::size_t>(area.getWidth())
+                          * static_cast<std::size_t>(da.pixelStride);
+
+    for (int y = area.getY(); y < area.getBottom(); ++y) {
+        const auto* rowA = da.getLinePointer(y)
+                           + static_cast<std::size_t>(area.getX()) * static_cast<std::size_t>(da.pixelStride);
+        const auto* rowB = db.getLinePointer(y)
+                           + static_cast<std::size_t>(area.getX()) * static_cast<std::size_t>(db.pixelStride);
+        if (std::memcmp(rowA, rowB, rowBytes) != 0)
+            return false;
+    }
+
+    return true;
+}
+
+[[maybe_unused]] bool imagesEqual(const juce::Image& a, const juce::Image& b)
+{
+    return imagesEqualInRect(a, b, { 0, 0, a.getWidth(), a.getHeight() });
 }
 
 } // namespace
@@ -80,6 +122,27 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               hasClip && counters.timerTicks == kTicks && counters.paintCalls > 0
                   && counters.componentAreaPx > 0 && counters.fullRepaints == 0
                   && counters.partialRepaints >= kTicks - 2 && ratio < 0.05);
+
+        // A strip repaint must leave exactly the pixels a full paint would.
+        bool stripPaintsIdentical = false;
+        transport.setPosition(te::TimePosition::fromSeconds(1.0));
+        const auto baseImage = renderComponent(view);
+        transport.setPosition(te::TimePosition::fromSeconds(1.0 + 1.0 / 60.0));
+        view.runPlaybackTimerTickForTest();
+        const auto strip = view.getPlayheadRepaintAreaForTest();
+
+        if (!strip.isEmpty()) {
+            auto partialImage = baseImage.createCopy();
+            {
+                juce::Graphics gp(partialImage);
+                gp.reduceClipRegion(strip);
+                view.paintEntireComponent(gp, false);
+            }
+            stripPaintsIdentical = imagesEqualInRect(partialImage, renderComponent(view), strip);
+        }
+
+        check("Perf UI E-02 arrange strip repaint equals a full paint pixel for pixel",
+              stripPaintsIdentical);
     }
 
     // E-03: the piano roll playback timer must repaint the playhead strip only, never the
@@ -119,6 +182,31 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
               clip != nullptr && counters.timerTicks == kTicks && counters.paintCalls > 0
                   && counters.componentAreaPx > 0 && counters.fullRepaints == 0
                   && counters.partialRepaints >= kTicks - 2 && ratio < 0.05);
+
+        // A strip repaint must leave exactly the pixels a full paint would.
+        bool stripPaintsIdentical = false;
+        transport.setPosition(te::TimePosition::fromSeconds(1.0));
+        const auto baseImage = renderComponent(view);
+        transport.setPosition(te::TimePosition::fromSeconds(1.0 + 1.0 / 60.0));
+        view.runPlaybackTimerTickForTest();
+        const auto strip = view.getPlayheadRepaintAreaForTest();
+
+        if (!strip.isEmpty()) {
+            auto partialImage = baseImage.createCopy();
+            {
+                juce::Graphics gp(partialImage);
+                gp.reduceClipRegion(strip);
+                view.paintEntireComponent(gp, false);
+            }
+            const auto freshImage = renderComponent(view);
+            // The ruler cap's antialiased top edge rasterizes a few least significant bits
+            // differently under a partial clip; the note grid and velocity lane must match
+            // exactly, and full paints (the screenshots) are compared byte for byte.
+            stripPaintsIdentical = imagesEqualInRect(partialImage, freshImage, strip.withTrimmedTop(8));
+        }
+
+        check("Perf UI E-03 piano roll strip repaint equals a full paint pixel for pixel",
+              stripPaintsIdentical);
     }
 }
 

@@ -142,6 +142,8 @@ public:
 
     /** Test hook: runs one playback timer tick, as the message thread would (plan 22 item E-01). */
     void runPlaybackTimerTickForTest();
+    /** Test hook: the area the last playback tick asked to repaint, in component coordinates. */
+    juce::Rectangle<int> getPlayheadRepaintAreaForTest() const noexcept { return lastPlayheadRepaintArea; }
 
     /** Ruler strip geometry and Autopunch hit testing, exposed for checks. */
     juce::Rectangle<int> getCycleStripBounds() const noexcept;
@@ -854,6 +856,7 @@ private:
     float lastRequestedPlayheadX = -1.0f;
     bool hasPaintedPlayhead = false;
     bool hasRequestedPlayhead = false;
+    juce::Rectangle<int> lastPlayheadRepaintArea;
 
     // Marquee range selection state (tracked by EditItemID + multi-track index span)
     bool hasMarqueeRange = false;

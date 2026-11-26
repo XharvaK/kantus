@@ -80,6 +80,8 @@ public:
     bool isNoteSelectedForTest(const te::MidiNote& note) const;
     /** Test hook: runs one playback timer tick, as the message thread would (plan 22 item E-03). */
     void runPlaybackTimerTickForTest();
+    /** Test hook: the strip the playhead last asked to repaint, in component coordinates. */
+    juce::Rectangle<int> getPlayheadRepaintAreaForTest() const { return lastPlayheadRepaintArea; }
 
     /** Fired whenever MIDI notes are edited, undone, or redone so Arrange previews stay in sync. */
     std::function<void()> onNotesChanged;
@@ -284,6 +286,18 @@ private:
     /** Records one playback repaint request in the perf counters and asks JUCE for it
         (plan 22 item E-03). */
     void requestPlaybackRepaint();
+    /** Like requestPlaybackRepaint, but only for the given area. */
+    void requestPlaybackRepaintArea(juce::Rectangle<int> area);
+    /** Repaints the old and new playhead strips, or the whole view when it must. */
+    void repaintPlayheadStrip();
+    /** The vertical band the playhead crosses: ruler through the velocity lane. */
+    juce::Rectangle<int> playheadRepaintSpan() const;
+    /** The strip a playhead at this x covers, with an antialias margin on each side. */
+    juce::Rectangle<int> playheadStripAtX(float x) const;
+
+    float lastRequestedPlayheadX = -1.0f;
+    bool hasRequestedPlayheadX = false;
+    juce::Rectangle<int> lastPlayheadRepaintArea;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PianoRollComponent)
 };

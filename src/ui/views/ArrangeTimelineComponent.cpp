@@ -9359,6 +9359,7 @@ void ArrangeTimelineComponent::requestPlaybackRepaintArea(juce::Rectangle<int> a
 {
     auto& perf = perf_ui::arrangeCounters();
     area = area.getIntersection(getLocalBounds());
+    lastPlayheadRepaintArea = area;
 
     if (perf.enabled) {
         ++perf.partialRepaints;
@@ -9403,9 +9404,13 @@ juce::Rectangle<int> ArrangeTimelineComponent::playheadRepaintSpan() const
     const float lowerBandTop = static_cast<float>(rulerBounds.getY())
                                + kCycleStripH
                                + (isAutopunchStripVisible() ? kPunchStripH : 0.0f);
-    const int top = juce::roundToInt(lowerBandTop);
-    const int bottom = timelineBounds.getBottom();
-    return { timelineBounds.getX(), top, timelineBounds.getWidth(), std::max(0, bottom - top) };
+    // One pixel above the cap's top edge and below the canvas, so an antialiased edge never
+    // sits on the clip boundary (the cap's coverage would differ from a full paint).
+    const int top = juce::roundToInt(lowerBandTop) - 1;
+    const int bottom = timelineBounds.getBottom() + 1;
+    const juce::Rectangle<int> band(timelineBounds.getX(), top, timelineBounds.getWidth(),
+                                    std::max(0, bottom - top));
+    return band.getIntersection(getLocalBounds());
 }
 
 juce::Rectangle<int> ArrangeTimelineComponent::playheadStripAtX(float x) const
