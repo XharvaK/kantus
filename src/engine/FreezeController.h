@@ -42,7 +42,11 @@ public:
     bool unfreezeTrack(te::AudioTrack&);
 
     bool isStale(const te::AudioTrack&) const;
-    static juce::int64 computeSourceHash(te::Edit&, const te::AudioTrack&);
+    /** Hash of everything that shapes the frozen audio. `preFader` skips the fader and the
+        level meter, which sit after the pre-fader point; `flushPluginState` writes the live
+        parameter and chunk state into the plugin trees first (message thread only). */
+    static juce::int64 computeSourceHash(te::Edit&, const te::AudioTrack&,
+                                         bool preFader = true, bool flushPluginState = false);
 
     /** Runs freezeTrack on a background thread. The callback runs on the message thread. */
     bool freezeAsync(te::AudioTrack&, bool preFader, bool sourceOnly,

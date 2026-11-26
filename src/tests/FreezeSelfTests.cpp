@@ -137,10 +137,19 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
         auto* volumePlugin = track != nullptr ? track->getVolumePlugin() : nullptr;
         te::AutomatableParameter::Ptr volumeParam = volumePlugin != nullptr ? volumePlugin->volParam : nullptr;
 
-        if (volumeParam != nullptr) {
-            volumeParam->getCurve().clear(nullptr);
+        // A compressor sits before the fader, so its automation is part of a pre-fader
+        // freeze; the fader curve deliberately is not.
+        auto compressorPtr = track != nullptr
+                                 ? host.insertBuiltInOnTrack(*track, te::CompressorPlugin::xmlTypeName)
+                                 : te::Plugin::Ptr{};
+        auto compressorParam = compressorPtr != nullptr
+                                   ? compressorPtr->getAutomatableParameterByID("threshold")
+                                   : te::AutomatableParameter::Ptr{};
+
+        if (compressorParam != nullptr) {
+            compressorParam->getCurve().clear(nullptr);
             AutomationController automation(edit);
-            automation.addPoint(*volumeParam, 2.0, 0.65f);
+            automation.addPoint(*compressorParam, 2.0, 0.65f);
         }
 
         FreezeController freeze(edit);
@@ -157,9 +166,9 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
         // An automation curve edit is.
         bool automationMarksStale = false;
         bool automationUndoClean = false;
-        if (volumeParam != nullptr) {
+        if (compressorParam != nullptr) {
             AutomationController automation(edit);
-            automation.addPoint(*volumeParam, 6.0, 0.25f);
+            automation.addPoint(*compressorParam, 6.0, 0.25f);
             automationMarksStale = freeze.isStale(*track);
             edit.undo();
             automationUndoClean = ! freeze.isStale(*track);
@@ -214,16 +223,16 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
         const bool wroteWav2 = writeSineWav(sourceWav2, 330.0, 0.3);
         const bool imported2 = sourceTrack != nullptr && wroteWav2
                                && controller.importAudioFile(*sourceTrack, sourceWav2, 0.0) != nullptr;
-        auto compressorPtr = sourceTrack != nullptr
-                                 ? host.insertBuiltInOnTrack(*sourceTrack, te::CompressorPlugin::xmlTypeName)
-                                 : te::Plugin::Ptr{};
+        auto sourceCompressorPtr = sourceTrack != nullptr
+                                       ? host.insertBuiltInOnTrack(*sourceTrack, te::CompressorPlugin::xmlTypeName)
+                                       : te::Plugin::Ptr{};
         auto* sourceVolume = sourceTrack != nullptr ? sourceTrack->getVolumePlugin() : nullptr;
 
         FreezeController freeze2(edit);
         juce::String error2;
-        const bool frozen2 = imported2 && compressorPtr != nullptr
+        const bool frozen2 = imported2 && sourceCompressorPtr != nullptr
                              && freeze2.freezeTrack(*sourceTrack, true, true, &error2);
-        const bool chainStaysLive = frozen2 && compressorPtr != nullptr && compressorPtr->isEnabled()
+        const bool chainStaysLive = frozen2 && sourceCompressorPtr != nullptr && sourceCompressorPtr->isEnabled()
                                     && sourceVolume != nullptr && sourceVolume->isEnabled();
 
         juce::File frozenFile2;

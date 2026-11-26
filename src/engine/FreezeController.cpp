@@ -109,6 +109,8 @@ struct FreezeController::Work final : public juce::Thread {
     std::atomic<bool> cancelled { false };
     std::atomic<float> progress { 0.0f };
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    /** Resolved on the message thread before the worker starts (plan 22 item 2H-B03). */
+    te::TimeRange range;
     State result;
     juce::String error;
 };
@@ -153,28 +155,41 @@ FreezeController::State FreezeController::getState(const te::AudioTrack& track)
     return state;
 }
 
-juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioTrack& track)
+juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioTrack& track,
+                                                bool preFader, bool flushPluginState)
 {
     const auto state = getState(track);
 
     juce::String text;
     text << edit.tempoSequence.getState().toXmlString();
+    text << "|sr:" << juce::String(edit.engine.getDeviceManager().getSampleRate(), 3) << ";";
 
     for (auto* plugin : track.pluginList) {
         if (plugin == nullptr)
             continue;
 
+        // The fader and the level meter sit after the pre-fader point, so their settings
+        // are not part of a pre-fader render (plan 22 item 2H-B03).
+        if (preFader
+            && (dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr))
+            continue;
+
+        if (flushPluginState && juce::MessageManager::existsAndIsCurrentThread())
+            plugin->flushPluginStateToValueTree();
+
         text << plugin->getPluginType() << "|" << plugin->getName() << ";";
 
-        // H-04 (Owner Q10 a): the rendered sound also depends on what every plugin is set
-        // to, not only on which plugins sit on the track. getCurrentValue is read directly
-        // because the state tree only receives parameter values when a save flushes it.
+        // The explicit value is the user's value and never the playhead's automation
+        // output. The curve tree covers the automated shape, so moving the playhead does
+        // not change the hash while editing a point does (plan 22 item 2H-B03).
         for (auto* param : plugin->getAutomatableParameters()) {
             if (param == nullptr)
                 continue;
 
             text << param->paramID << "="
-                 << juce::String(static_cast<double>(param->getCurrentValue()), 6) << ";";
+                 << juce::String(static_cast<double>(param->getCurrentExplicitValue()), 6) << ";";
+            text << "curve:" << param->getCurve().state.toXmlString() << ";";
         }
 
         // The plugin state hash covers the rest of the plugin state (sample paths and so on).
@@ -190,9 +205,13 @@ juce::int64 FreezeController::computeSourceHash(te::Edit& edit, const te::AudioT
     for (auto* clip : track.getClips()) {
         if (clip == nullptr || clip->itemID == state.frozenClipId)
             continue;
-        text << clip->itemID.toString() << "|"
-             << clip->getPosition().getStart().inSeconds() << "|"
-             << clip->getPosition().getLength().inSeconds() << ";";
+
+        // The full clip tree covers MIDI notes and audio source, offset, gain, fades and
+        // mute, not only the clip position (plan 22 item 2H-B03).
+        if (auto xml = clip->state.createXml())
+            text << "clip:" << clip->itemID.toString() << ":" << xml->toString() << ";";
+        else
+            text << clip->itemID.toString() << ";";
     }
 
     return text.hashCode64();
@@ -272,8 +291,8 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
     state.file = file;
     state.startBeat = edit.tempoSequence.toBeats(range.getStart()).inBeats();
     state.lengthBeats = edit.tempoSequence.toBeats(range.getEnd()).inBeats() - state.startBeat;
-    state.sourceHash = computeSourceHash(edit, track);
 
+    undo::beginTransaction(edit, "Freeze Track");
     applyFrozenState(track, state);
     return true;
 }
@@ -282,7 +301,6 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
 {
     State state = stateIn;
     auto& um = edit.getUndoManager();
-    undo::beginTransaction(edit, "Freeze Track");
 
     // Remember the states freeze is about to change. Unfreeze restores these
     // instead of blindly unmuting every clip and enabling every plugin.
@@ -315,9 +333,19 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
         clip->setMuted(true);
     }
 
-    for (auto* plugin : track.pluginList) {
-        if (plugin != nullptr)
-            plugin->setEnabled(false);
+    // The fader and the meter stay live: the frozen clip must still be audible through the
+    // strip at its current level. A sourceOnly freeze keeps the whole chain live because
+    // only the source was replaced (plan 22 item 2H-B03).
+    auto staysLive = [](const te::Plugin& plugin) {
+        return dynamic_cast<const te::VolumeAndPanPlugin*>(&plugin) != nullptr
+               || dynamic_cast<const te::LevelMeterPlugin*>(&plugin) != nullptr;
+    };
+
+    if (! state.sourceOnly) {
+        for (auto* plugin : track.pluginList) {
+            if (plugin != nullptr && ! staysLive(*plugin))
+                plugin->setEnabled(false);
+        }
     }
 
     auto frozen = te::insertWaveClip(track,
@@ -341,8 +369,14 @@ void FreezeController::applyFrozenState(te::AudioTrack& track, const State& stat
     node.setProperty(kFileProp, state.file.getFullPathName(), &um);
     node.setProperty(kStartProp, state.startBeat, &um);
     node.setProperty(kLengthProp, state.lengthBeats, &um);
-    node.setProperty(kHashProp, state.sourceHash, &um);
     node.setProperty(kClipIdProp, state.frozenClipId.toString(), &um);
+
+    // The hash is taken after the freeze changed the track, so the newly muted source clips
+    // and the frozen clip are what later comparisons see; otherwise a fresh freeze would
+    // look stale at once (plan 22 item 2H-B03). The plugin state flush is part of the same
+    // undo step, and computeSourceHash only flushes on the message thread.
+    state.sourceHash = computeSourceHash(edit, track, state.preFader, true);
+    node.setProperty(kHashProp, state.sourceHash, &um);
 }
 
 bool FreezeController::unfreezeTrack(te::AudioTrack& track)
@@ -413,7 +447,7 @@ bool FreezeController::isStale(const te::AudioTrack& track) const
     if (!state.frozen)
         return false;
 
-    return computeSourceHash(edit, track) != state.sourceHash;
+    return computeSourceHash(edit, track, state.preFader, false) != state.sourceHash;
 }
 
 bool FreezeController::isRunning() const noexcept
@@ -440,10 +474,24 @@ bool FreezeController::freezeAsync(te::AudioTrack& track,
     if (isRunning() || isFrozen(track))
         return false;
 
+    // Resolve the range, the target file and the source hash on the message thread, so
+    // the worker renders exactly the plan it was handed and the hash never runs off the
+    // message thread (plan 22 item 2H-B03).
+    const auto range = contentRange(edit, track);
+    const auto folder = getFreezeFolder();
+    folder.createDirectory();
+    const auto file = folder.getChildFile(track.itemID.toString() + "-"
+                                          + juce::String(juce::Time::currentTimeMillis()) + ".wav");
+
     work = std::make_unique<Work>(*this, track.itemID, preFader, sourceOnly, std::move(callback));
+    work->range = range;
     work->result.frozen = true;
     work->result.preFader = preFader;
     work->result.sourceOnly = sourceOnly;
+    work->result.file = file;
+    work->result.startBeat = edit.tempoSequence.toBeats(range.getStart()).inBeats();
+    work->result.lengthBeats = edit.tempoSequence.toBeats(range.getEnd()).inBeats() - work->result.startBeat;
+    work->result.sourceHash = computeSourceHash(edit, track, preFader, false);
     work->startThread(juce::Thread::Priority::normal);
     return true;
 }
@@ -462,16 +510,7 @@ void FreezeController::Work::run()
         return;
     }
 
-    const auto range = contentRange(owner.edit, *audioTrack);
-    const auto folder = FreezeController::getFreezeFolder();
-    folder.createDirectory();
-    const auto file = folder.getChildFile(trackId.toString() + "-"
-                                          + juce::String(juce::Time::currentTimeMillis()) + ".wav");
-
-    result.file = file;
-    result.startBeat = owner.edit.tempoSequence.toBeats(range.getStart()).inBeats();
-    result.lengthBeats = owner.edit.tempoSequence.toBeats(range.getEnd()).inBeats() - result.startBeat;
-    result.sourceHash = FreezeController::computeSourceHash(owner.edit, *audioTrack);
+    const auto file = result.file;
 
     {
         const MessageThreadRenderStatus scopedRender(owner.edit);
@@ -546,6 +585,7 @@ void FreezeController::Work::run()
             return;
         }
 
+        undo::beginTransaction(owner.edit, "Freeze Track");
         owner.applyFrozenState(*audioTrack, result);
 
         if (callback)
