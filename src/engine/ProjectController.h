@@ -80,7 +80,7 @@ public:
     ProjectController(const ProjectController&) = delete;
     ProjectController& operator=(const ProjectController&) = delete;
 
-    void setEdit(te::Edit& newEdit) noexcept;
+    void setEdit(te::Edit& newEdit);
     te::Engine& getEngine() noexcept { return *engine; }
     te::Edit& getEdit() noexcept { return *edit; }
     const te::Edit& getEdit() const noexcept { return *edit; }

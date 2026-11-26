@@ -422,9 +422,16 @@ ProjectController::~ProjectController()
     cancelAndWaitForExport();
 }
 
-void ProjectController::setEdit(te::Edit& newEdit) noexcept
+void ProjectController::setEdit(te::Edit& newEdit)
 {
     detachEditRevisionListener();
+
+    // The take folder cache is keyed by raw item id, and a reloaded project can reuse the
+    // ids of the previous Edit, so the cached folders must go with it (plan 22 item 2H-B06).
+    takeFolderCache.clear();
+    ++editStateRevision;
+    takeFolderCacheRevision = editStateRevision;
+
     edit = &newEdit;
     attachEditRevisionListener();
 }
