@@ -806,6 +806,62 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         check ("Audit32 3.2 dominant and minor extensions keep their quality", dominantsOk && minorsOk);
     }
 
+    // 2H-A10: the extended chord symbols parse longest first, so min7 is not read as a plain
+    // minor triad and maj7#11 is not read as a plain maj7.
+    {
+        struct ChordCase
+        {
+            const char* symbol;
+            std::vector<int> intervals;
+        };
+
+        const ChordCase cases[] = {
+            { "Cmin7",    { 0, 3, 7, 10 } },
+            { "Dmin9",    { 0, 3, 7, 10, 14 } },
+            { "Emin11",   { 0, 3, 7, 10, 14, 17 } },
+            { "Bm7b5",    { 0, 3, 6, 10 } },
+            { "Cmaj7#11", { 0, 4, 7, 11, 18 } },
+            { "CmMaj7",   { 0, 3, 7, 11 } },
+            { "Am13",     { 0, 3, 7, 10, 14, 21 } },
+            { "Fmaj13",   { 0, 4, 7, 11, 14, 21 } },
+            { "Cm(add9)", { 0, 3, 7, 14 } },
+            { "E5",       { 0, 7 } },
+            { "Cmaj7",    { 0, 4, 7, 11 } },
+            { "Dm7",      { 0, 3, 7, 10 } },
+            { "G7",       { 0, 4, 7, 10 } },
+            { "C",        { 0, 4, 7 } }
+        };
+
+        bool ok = true;
+        juce::String detail;
+
+        for (const auto& testCase : cases)
+        {
+            const auto parsed = ComposeEngine::parseChordSymbol (testCase.symbol);
+            const bool thisOk = parsed.has_value() && parsed->intervals == testCase.intervals;
+            ok = ok && thisOk;
+
+            if (! thisOk)
+            {
+                detail << testCase.symbol << " [";
+
+                if (parsed.has_value())
+                {
+                    for (int interval : parsed->intervals)
+                        detail << interval << " ";
+                }
+                else
+                {
+                    detail << "none";
+                }
+
+                detail << "] ";
+            }
+        }
+
+        check ("Keys_ExtendedChordSymbolsParseLongestFirst (" + detail + ")", ok);
+    }
+
     // Audit32 3.8: the chord after the region joins the span list, so a last-bar fill or push
     // voices what really comes next instead of the region's final chord.
     {
