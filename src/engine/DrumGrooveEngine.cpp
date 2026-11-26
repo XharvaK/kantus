@@ -58,6 +58,10 @@ constexpr double kGhostClearBeats = 0.125;
 constexpr double kGhostAfterBackbeatWeight = 0.3;
 constexpr int kGhostVelocityCap = 49;
 
+/** 2H-A05: hits quieter than this are inaudible, so a sparse slot falls back to the pooled
+    piece level. UNVERIFIED floor, shared with the rules engine. */
+constexpr int kMeasuredVelocityFloor = 15;
+
 // A2-02 (R20 S3): the measured sixteenth lean is applied at 0.6 of its measured size, because the
 // measured means include the grid snapping error of the extraction (UNVERIFIED, Owner A/B decides).
 constexpr double kLeanDepth = 0.6;
@@ -1196,7 +1200,12 @@ public:
             int velocity = measured
                                ? static_cast<int> (std::lround (stats->ghostVelocityQuantile (familyIndex, quantile)))
                                : 30;
-            velocity = juce::jlimit (1, kGhostVelocityCap, velocity);
+
+            // 2H-A05: a family without ghosts has a zero quantile; keep the rules ghost level.
+            if (measured && velocity <= 0)
+                velocity = 30;
+
+            velocity = juce::jlimit (kMeasuredVelocityFloor, kGhostVelocityCap, velocity);
 
             Hit hit;
             hit.piece = GroovePiece::snare;
@@ -1754,8 +1763,21 @@ private:
         if (stats != nullptr && stats->isBuilt() && familyIndex >= 0)
         {
             const double u = players::unit (seed, u32 (bar), u32 (slot), players::tag ("conformVel"));
-            return juce::jlimit (1, 127, static_cast<int> (std::lround (
-                stats->sampleVelocity (familyIndex, GroovePiece::kick, slot, u, ix, dynamics))));
+            const int sampled = static_cast<int> (std::lround (
+                stats->sampleVelocity (familyIndex, GroovePiece::kick, slot, u, ix, dynamics)));
+
+            // 2H-A05: a slot with no corpus hits, or one whose quantile sits under the
+            // audible floor, falls back to the pooled kick level.
+            if (stats->pieceHitCount (familyIndex, GroovePiece::kick, slot) <= 0
+                || sampled < kMeasuredVelocityFloor)
+            {
+                const double pooled = stats->meanVelocity (familyIndex, GroovePiece::kick);
+
+                if (pooled > 0.0)
+                    return juce::jlimit (1, 127, static_cast<int> (std::lround (pooled)));
+            }
+
+            return juce::jlimit (1, 127, sampled);
         }
 
         return 100 + static_cast<int> (std::lround (18.0 * ix));

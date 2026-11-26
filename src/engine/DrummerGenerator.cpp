@@ -855,6 +855,10 @@ int rulesFamilyFor (const juce::String& style, const GrooveStats& stats)
 constexpr int kSoftGhostFloor = 20;
 constexpr int kSoftGhostCeiling = 44;
 
+/** 2H-A05: a velocity under this floor is inaudible, so a sparse slot falls back to the
+    piece's pooled corpus level. UNVERIFIED floor; tune with the kit calibration. */
+constexpr int kMeasuredVelocityFloor = 15;
+
 /** A2-02: the ghost gap the corpus measures for the family, accent mean minus ghost mean.
     Falls back to the profile's own Dynamics scaled gap without a library. */
 double measuredAccentGap (int family, const GrooveStats& stats, const StyleProfile& style, double dynamics)
@@ -1055,7 +1059,29 @@ void applyMeasuredVelocities (std::vector<RawHit>& hits,
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
         const double u = players::unit (request.seed, absBar, static_cast<std::uint32_t> (slotTickOf (inBar)),
                                         players::tag ("rulesVel"));
+        const int floor = kMeasuredVelocityFloor;
+
+        // 2H-A05: a slot the corpus never plays has no quantiles, and a sparse slot can hold
+        // one soft pickup, so its quantile falls under the audible floor. Both fall back to
+        // the pooled piece level instead of writing an inaudible velocity.
+        if (stats.pieceHitCount (family, piece, slot) <= 0)
+        {
+            hit.velocity = juce::jlimit (1, 127,
+                                         static_cast<int> (std::lround (stats.meanVelocity (family, piece)
+                                                                        + intensityShift (request.intensity, weight))));
+            continue;
+        }
+
         const double sampled = stats.sampleVelocity (family, piece, slot, u, 0.5, dynamics);
+
+        if (sampled < static_cast<double> (floor))
+        {
+            hit.velocity = juce::jlimit (1, 127,
+                                         static_cast<int> (std::lround (stats.meanVelocity (family, piece)
+                                                                        + intensityShift (request.intensity, weight))));
+            continue;
+        }
+
         const double shaped = sampled + intensityShift (request.intensity, weight);
         hit.velocity = juce::jlimit (1, 127, static_cast<int> (std::lround (shaped)));
     }
