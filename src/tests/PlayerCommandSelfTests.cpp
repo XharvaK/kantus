@@ -885,18 +885,17 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         const auto clipId = vget(inserted.readback, "clipId").toString();
         auto* clip = midiClipById(edit, clipId);
         juce::String spanBars;
+        juce::String detail;
         bool spansOkay = false;
 
         if (clip != nullptr) {
             auto node = clip->state.getChildWithName(PlayerController::playerNode());
-            const auto spans = juce::JSON::parse(node.getProperty("lastFillSpans").toString());
+            const auto raw = node.getProperty("lastFillSpans").toString();
+            const auto spans = juce::JSON::parse(raw);
             juce::StringArray fromSpans;
 
             if (auto* list = spans.getArray()) {
                 for (const auto& entry : *list) {
-                    if (countOf(entry) == 0)
-                        continue;
-
                     const int bar = static_cast<int>(numberOf(vget(entry, "bar")));
                     const double lengthBeats = numberOf(vget(entry, "lengthBeats"));
 
@@ -916,9 +915,11 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             std::sort(fromNotes.begin(), fromNotes.end());
 
             spansOkay = spans.isArray() && fromSpans.size() > 0 && spanBars == fromNotes.joinIntoString(",");
+            detail = "spans " + spanBars + " notes " + fromNotes.joinIntoString(",") + " raw "
+                     + raw.substring(0, 80) + " isArray " + juce::String(static_cast<int>(spans.isArray()));
         }
 
-        check("Players_LastFillSpansMatchTheFillBars (" + spanBars + ")", spansOkay);
+        check("Players_LastFillSpansMatchTheFillBars (" + detail + ")", spansOkay);
     }
 
     // A-02 (R20 W0 row 4): the region digest carries the measured corpus facts.

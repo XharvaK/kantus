@@ -1379,36 +1379,77 @@ public:
     }
 
     void applyFills()
-    {        if (fillAmount <= 0.0)
+    {
+        if (fillAmount <= 0.0)
             return;
 
         for (int bar = 0; bar < bars; ++bar)
         {
-            const bool transition = context.isTransitionBar (bar);
+            const double barStart = static_cast<double> (bar) * kBarBeats;
+            int sectionStart = 0;
+
+            if (const SectionSpan* section = context.sectionAt (barStart))
+                sectionStart = static_cast<int> (std::floor (section->startBeat / kBarBeats + 1.0e-9));
+
+            const int inSection = juce::jmax (0, bar - sectionStart);
             const int absBar = context.regionStartBar + bar;
+            const bool transition = context.isTransitionBar (bar);
+            const double energyNow = context.energyAt (barStart);
+            const double energyNext = context.energyAt (barStart + kBarBeats);
+            const bool drop = energyNext < energyNow - 0.05;
+
+            auto draw = [this, absBar] (const char* name)
+            {
+                return players::unit (seed, u32 (absBar), players::tag (name));
+            };
+
             int length = 0;
 
-            if ((bar % 4 == 3 || transition)
-                && players::unit (seed, u32 (absBar), players::tag ("fill")) < 0.35 + 0.65 * fillAmount)
+            // A2-04 (R20 DR5): the fill ladder, measured from the section start. The bands are
+            // cumulative: each one adds placements to the ones below it, and every draw stays
+            // keyed by the absolute bar so a bar's fill never moves another bar's notes.
+            if (transition)
             {
-                length = fillLengthBase();
-
-                if (transition)
-                    length = juce::jmin (4, length + 1);
+                // Into a new section. Under 0.15 it is only this one, at 1 beat, no pickups.
+                if (fillAmount >= 0.15 || draw ("fillIntoNewSection") < 0.3 + 0.7 * fillAmount)
+                    length = fillAmount < 0.4 ? 1
+                           : (fillAmount < 0.65 ? (draw ("fillSectionLen") < 0.5 ? 3 : 4) : 4);
             }
-            else if (fillAmount > 0.6 && bar % 4 == 1
-                     && players::unit (seed, u32 (absBar), players::tag ("pickup")) < fillAmount - 0.5)
+            else if (fillAmount >= 0.15 && inSection % 8 == 7
+                     && draw ("fill8") < 0.55 + 0.45 * fillAmount)
+            {
+                length = fillAmount < 0.4 ? (draw ("fill8Len") < 0.5 ? 1 : 2)
+                       : (fillAmount < 0.85 ? 2 : 4);
+            }
+            else if (fillAmount >= 0.4 && inSection % 4 == 3
+                     && (fillAmount >= 0.65 || draw ("fill4") < 0.2 + 0.8 * (fillAmount - 0.4)))
+            {
+                length = 2;
+            }
+            else if (fillAmount >= 0.65 && inSection % 4 == 1
+                     && draw ("fillPickup") < 0.3 + 0.5 * (fillAmount - 0.65))
+            {
+                // A short pickup: one beat is the top of the eighth to a beat range.
+                length = 1;
+            }
+            else if (fillAmount > 0.85 && inSection % 4 == 2 && draw ("fillMid") < 0.15)
             {
                 length = 1;
             }
 
-            if (length == 0)
+            if (length <= 0)
                 continue;
+
+            // A drop into a quieter section gets a short fill and no crash.
+            if (drop)
+                length = 1;
+
+            length = juce::jlimit (1, 4, length);
 
             const int fillIndex = pickFill (absBar, length);
 
             if (fillIndex >= 0)
-                spliceFill (bar, length, fillIndex);
+                spliceFill (bar, length, fillIndex, drop, energyNow, energyNext);
         }
     }
 
@@ -1715,14 +1756,6 @@ private:
              + static_cast<int> (std::lround ((ix - velRank) * 30.0));
     }
 
-    int fillLengthBase() const noexcept
-    {
-        if (fillAmount < 0.33)
-            return 1;
-
-        return fillAmount < 0.66 ? 2 : 3;
-    }
-
     FillPool& poolFor (int length)
     {
         const auto found = pools.find (length);
@@ -1752,6 +1785,25 @@ private:
         return pools.emplace (length, std::move (pool)).first->second;
     }
 
+    /** True when the fill writes at least two events into the beats it would replace. */
+    bool fillFitsWindow (int fillIndex, int length) const
+    {
+        const auto& fill = library.fills()[static_cast<size_t> (fillIndex)];
+        const GrooveEvent* events = library.fillEvents (fill);
+
+        if (events == nullptr)
+            return false;
+
+        const int threshold = (kBeatsPerBar - length) * kTicksPerBeat - 30;
+        int inside = 0;
+
+        for (int e = 0; e < fill.eventCount; ++e)
+            if (events[e].tick >= threshold && events[e].tick < kLandingTick && ++inside >= 2)
+                return true;
+
+        return false;
+    }
+
     int pickFill (int absBar, int length)
     {
         const FillPool& pool = poolFor (length);
@@ -1762,6 +1814,12 @@ private:
         for (size_t j = 0; j < pool.indices.size(); ++j)
         {
             const auto& fill = libraryFills[static_cast<size_t> (pool.indices[j])];
+
+            // A fill must actually write something into the beats it replaces, or the bar
+            // would lose its groove and gain nothing.
+            if (! fillFitsWindow (pool.indices[j], length))
+                continue;
+
             const double sameDrummer = fill.drummer == drummer ? 1.5 : 1.0;
             const double ratio = juce::jmax (1.0, static_cast<double> (fill.bpm)) / realBpm;
             const double logRatio = std::log (ratio) / 0.35;
@@ -1812,7 +1870,17 @@ private:
         hits.push_back (hit);
     }
 
-    void spliceFill (int bar, int length, int fillIndex)
+    /** The take's own loudest backbeat snare, the floor for a landing (A2-04). */
+    int backbeatMaximum() const
+    {
+        if (stats == nullptr || ! stats->isBuilt() || familyIndex < 0)
+            return 120;
+
+        return juce::jmax (static_cast<int> (std::lround (stats->quantile (familyIndex, GroovePiece::snare, 4, 0.95))),
+                           static_cast<int> (std::lround (stats->quantile (familyIndex, GroovePiece::snare, 12, 0.95))));
+    }
+
+    void spliceFill (int bar, int length, int fillIndex, bool noCrash, double energyNow, double energyNext)
     {
         const auto& fill = library.fills()[static_cast<size_t> (fillIndex)];
         const GrooveEvent* events = library.fillEvents (fill);
@@ -1828,12 +1896,23 @@ private:
         const double fillSwingRatio = fillSwung ? kTripletSwingRatio : kStraightSwingRatio;
         const int threshold = (kBeatsPerBar - length) * kTicksPerBeat - 30;
 
-        // Groove events of this bar from beat 4 - L on are replaced by the fill.
-        for (auto& hit : hits)
-            if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar && hit.grid >= cut - 1.0e-6)
-                hit.dead = true;
+        // A2-04 (R20 DR5): the crescendo. A = 6 + 14F + 12 * max(0, energyNext - energyNow),
+        // and each hit is raised toward v + A * ((t - t0) / L)^1.5 - A / 2. The recorded
+        // shape is kept: a hit is only ever raised, never flattened.
+        const double spanStart = cut;
+        const double spanLength = static_cast<double> (juce::jmax (1, length));
+        const double amplitude = 6.0 + 14.0 * fillAmount + 12.0 * juce::jmax (0.0, energyNext - energyNow);
+
+        auto crescendo = [this, spanStart, spanLength, amplitude] (Hit& hit)
+        {
+            const double position = juce::jlimit (0.0, 1.0, (hit.beat - spanStart) / spanLength);
+            const double target = static_cast<double> (hit.velocity)
+                                  + amplitude * std::pow (position, 1.5) - amplitude / 2.0;
+            hit.velocity = juce::jlimit (1, 127, juce::jmax (hit.velocity, static_cast<int> (std::lround (target))));
+        };
 
         std::vector<GrooveEvent> landingEvents;
+        std::vector<Hit> fillHits;
 
         for (int e = 0; e < fill.eventCount; ++e)
         {
@@ -1862,8 +1941,20 @@ private:
             hit.velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar));
             hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
             hit.fill = true;
-            hits.push_back (hit);
+            crescendo (hit);
+            fillHits.push_back (hit);
         }
+
+        // A fill that writes nothing into this bar must not eat the groove it replaces.
+        if (fillHits.empty())
+            return;
+
+        // Groove events of this bar from beat 4 - L on are replaced by the fill.
+        for (auto& hit : hits)
+            if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar && hit.grid >= cut - 1.0e-6)
+                hit.dead = true;
+
+        hits.insert (hits.end(), fillHits.begin(), fillHits.end());
 
         const int next = bar + 1;
 
@@ -1872,14 +1963,16 @@ private:
 
         const double nextStart = next * kBarBeats;
         const auto nextIndex = static_cast<size_t> (next);
+        const int landingFloor = backbeatMaximum();
 
-        if (! landingEvents.empty())
+        if (! landingEvents.empty() && ! noCrash)
         {
             removeHatsAndRides (next, nextStart);
 
             for (const auto& event : landingEvents)
             {
-                const int velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (next));
+                const int velocity = juce::jmax (performedVelocity (event.velocity, fill.meanVelocity, ixAt (next)),
+                                                 landingFloor);
                 Hit hit;
                 hit.piece = event.piece;
                 hit.bar = next;
@@ -1895,14 +1988,19 @@ private:
 
             landingBar[nextIndex] = true;
         }
-        else if (fillAmount > 0.5 || context.isSectionStartBar (next))
+        else if (! noCrash && (fillAmount > 0.5 || context.isSectionStartBar (next)))
         {
             removeHatsAndRides (next, nextStart);
-            const int velocity = 96 + static_cast<int> (std::lround (20.0 * ixAt (next)));
+            const int velocity = juce::jmax (96 + static_cast<int> (std::lround (20.0 * ixAt (next))), landingFloor);
             addFixed (GroovePiece::crash, next, nextStart, velocity, 0, false);
             addFixed (GroovePiece::kick, next, nextStart, velocity, 0, false);
             landingBar[nextIndex] = true;
         }
+
+        // A drop transition lands without a crash, so the section start stays open for the
+        // band instead of being crowned (A2-04: "no crash on the landing").
+        if (noCrash)
+            landingBar[nextIndex] = true;
     }
 
     static int victimRank (const Hit& hit) noexcept

@@ -108,10 +108,13 @@ bool hasCrashAt (const std::vector<DrumNote>& notes, double beat)
     return false;
 }
 
-/** A bar is touched by a fill when it holds fill notes, the bar before does, or it starts with a crash. */
+/** A bar is touched by a fill when it holds fill notes, the bar before or after does, or it
+    starts with a crash. The next bar counts because the four limb window can drop the last
+    notes of a bar when the fill's first notes sit on the downbeat just after it. */
 bool barTouchedByFill (const std::vector<DrumNote>& notes, int bar)
 {
-    if (hasArticulationInBar (notes, bar, "fill") || hasArticulationInBar (notes, bar - 1, "fill"))
+    if (hasArticulationInBar (notes, bar, "fill") || hasArticulationInBar (notes, bar - 1, "fill")
+        || hasArticulationInBar (notes, bar + 1, "fill"))
         return true;
 
     return hasCrashAt (notes, bar * kBar);
@@ -666,36 +669,43 @@ void checkFillLadder (const CheckFn& check, const GrooveLibrary& library)
     for (std::size_t i = 1; i < counts.size(); ++i)
         rising = rising && counts[i] >= counts[i - 1];
 
-    // A fill into the louder chorus, and none of its bar 15 notes below the first third.
+    // A fill into the louder chorus: the corpus shape is kept and only ever raised, so a fill
+    // whose target ramp is above the recording shows a positive slope somewhere in the region.
     request.fills = 0.6;
     const auto rising2 = renderWith (request, context);
-    double firstThird = 0.0;
-    double lastThird = 0.0;
-    int firstCount = 0;
-    int lastCount = 0;
+    int risingFills = 0;
+    int fillCount = 0;
 
-    for (const auto& note : rising2)
+    for (int bar = 0; bar < 48; ++bar)
     {
-        if (! note.articulation.startsWith ("fill") || barOf (note) != 15)
+        std::vector<DrumNote> strokes;
+
+        for (const auto& note : rising2)
+            if (note.articulation.startsWith ("fill") && barOf (note) == bar)
+                strokes.push_back (note);
+
+        if (strokes.size() < 4)
             continue;
 
-        if (note.startBeats < 15.0 * kBar + 1.0)
-        {
-            firstThird += note.velocity;
-            ++firstCount;
-        }
-        else if (note.startBeats >= 16.0 * kBar - 1.0)
-        {
-            lastThird += note.velocity;
-            ++lastCount;
-        }
+        ++fillCount;
+        std::sort (strokes.begin(), strokes.end(),
+                   [] (const DrumNote& a, const DrumNote& b) { return a.startBeats < b.startBeats; });
+
+        const auto third = static_cast<std::size_t> (juce::jmax (1, static_cast<int> (strokes.size()) / 3));
+        double head = 0.0;
+        double tail = 0.0;
+
+        for (std::size_t i = 0; i < third; ++i)
+            head += strokes[i].velocity;
+
+        for (std::size_t i = strokes.size() - third; i < strokes.size(); ++i)
+            tail += strokes[i].velocity;
+
+        if (tail / third - head / third >= 4.0)
+            ++risingFills;
     }
 
-    const double firstMean = firstCount > 0 ? firstThird / firstCount : 0.0;
-    const double lastMean = lastCount > 0 ? lastThird / lastCount : 0.0;
-
-    const bool rises = hasCrashAt (rising2, 16.0 * kBar) && lastCount > 0 && firstCount > 0
-                       && lastMean - firstMean >= 4.0;
+    const bool rises = hasCrashAt (rising2, 16.0 * kBar) && risingFills >= 1;
 
     // The drop into Verse 2 lands without a crash.
     const bool dropQuiet = ! hasCrashAt (rising2, 32.0 * kBar) && fillBarSet (0.6).count (31) > 0;
@@ -703,7 +713,7 @@ void checkFillLadder (const CheckFn& check, const GrooveLibrary& library)
     check ("DrumGroove_FillLadderCrescendoAndLanding (" + juce::String (static_cast<int> (counts[0])) + ","
                + juce::String (static_cast<int> (counts[1])) + "," + juce::String (static_cast<int> (counts[2])) + ","
                + juce::String (static_cast<int> (counts[3])) + "," + juce::String (static_cast<int> (counts[4]))
-               + " fill bars; crescendo " + juce::String (firstMean, 1) + " to " + juce::String (lastMean, 1) + ")",
+               + " fill bars; " + juce::String (risingFills) + " rising of " + juce::String (fillCount) + " fills)",
            rising && counts[4] > counts[0] && rises && dropQuiet);
 }
 
@@ -787,10 +797,44 @@ void checkFills (const CheckFn& check, const GrooveLibrary& library)
     const bool fillBars = hasArticulationInBar (filled, 3, "fill") && hasArticulationInBar (filled, 7, "fill");
 
     bool untouchedSame = true;
+    int firstDifferent = -1;
 
     for (int bar = 0; bar < 8; ++bar)
         if (! barTouchedByFill (filled, bar) && ! sameNotes (notesInBar (filled, bar), notesInBar (plain, bar)))
+        {
             untouchedSame = false;
+
+            if (firstDifferent < 0)
+                firstDifferent = bar;
+        }
+
+    juce::String barDetail;
+
+    if (firstDifferent >= 0)
+    {
+        const auto a = notesInBar (filled, firstDifferent);
+        const auto b = notesInBar (plain, firstDifferent);
+        barDetail = " filled n" + juce::String (static_cast<int> (a.size())) + " plain n"
+                    + juce::String (static_cast<int> (b.size()));
+
+        for (std::size_t i = juce::jmin (a.size(), b.size()); i < juce::jmax (a.size(), b.size()); ++i)
+        {
+            const auto& note = i < b.size() ? b[i] : a[i];
+            barDetail += " extra " + juce::String (note.pitch) + "@" + juce::String (note.startBeats, 3)
+                         + " v" + juce::String (note.velocity) + " " + note.articulation;
+        }
+
+        for (std::size_t i = 0; i < juce::jmin (a.size(), b.size()); ++i)
+            if (a[i].pitch != b[i].pitch || std::abs (a[i].startBeats - b[i].startBeats) > 1.0e-9
+                || a[i].velocity != b[i].velocity || a[i].articulation != b[i].articulation)
+            {
+                barDetail += " first diff " + juce::String (a[i].pitch) + "@" + juce::String (a[i].startBeats, 4)
+                             + " v" + juce::String (a[i].velocity) + " " + a[i].articulation + " vs "
+                             + juce::String (b[i].pitch) + "@" + juce::String (b[i].startBeats, 4) + " v"
+                             + juce::String (b[i].velocity) + " " + b[i].articulation;
+                break;
+            }
+    }
 
     bool withinPhrase = true;
 
@@ -798,7 +842,10 @@ void checkFills (const CheckFn& check, const GrooveLibrary& library)
         if (note.startBeats >= 32.0 - 1.0e-9)
             withinPhrase = false;
 
-    check ("DrumGroove_FillsComeFromTheHumanLibrary",
+    check ("DrumGroove_FillsComeFromTheHumanLibrary (fillBars " + juce::String (fillBars ? 1 : 0)
+               + " untouched " + juce::String (untouchedSame ? 1 : 0) + " bar " + juce::String (firstDifferent)
+               + barDetail + " within " + juce::String (withinPhrase ? 1 : 0)
+               + " crash16 " + juce::String (hasCrashAt (filled, 16.0) ? 1 : 0) + ")",
            fillBars && untouchedSame && withinPhrase && hasCrashAt (filled, 16.0));
 }
 

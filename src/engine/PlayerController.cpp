@@ -413,6 +413,48 @@ juce::String fillBarsText(const std::vector<PlayerEvent>& events, double beatsPe
     return bars.joinIntoString(",");
 }
 
+/** A2-04 (R20 I2): the spans that actually carry fill notes, as JSON for the PLAYER node.
+    One entry per bar that holds fill notes: { bar, startBeats, lengthBeats }. */
+juce::var fillSpansOf(const std::vector<PlayerEvent>& events, double beatsPerBar)
+{
+    const double barLength = juce::jmax(1.0, beatsPerBar);
+    juce::Array<juce::var> spans;
+
+    for (int bar = 0; bar < 4096; ++bar) {
+        double start = 0.0;
+        double end = 0.0;
+        bool found = false;
+
+        for (const auto& event : events) {
+            if (event.kind != PlayerEvent::Kind::note || !event.articulation.startsWith("fill"))
+                continue;
+
+            if (static_cast<int>(std::floor(event.startBeats / barLength + 1.0e-9)) != bar)
+                continue;
+
+            if (!found) {
+                start = event.startBeats;
+                end = event.startBeats + juce::jmax(0.01, event.lengthBeats);
+                found = true;
+            } else {
+                start = juce::jmin(start, event.startBeats);
+                end = juce::jmax(end, event.startBeats + juce::jmax(0.01, event.lengthBeats));
+            }
+        }
+
+        if (!found)
+            continue;
+
+        auto* object = new juce::DynamicObject();
+        object->setProperty("bar", bar);
+        object->setProperty("startBeats", start);
+        object->setProperty("lengthBeats", end - start);
+        spans.add(juce::var(object));
+    }
+
+    return juce::var(spans);
+}
+
 /** A-07: the mean position of the off-eighth onsets inside their beat, as a fraction of
     the beat. 0.5 is even eighths, two thirds a triplet. Used as the drummer's measuredSwing
     receipt, which its followers read. */
@@ -1122,6 +1164,8 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     if (type == "drummer") {
         node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
         node.setProperty("lastFillBars", fillBarsText(generated.events, beatsPerBarAt(edit, start)), um);
+        node.setProperty("lastFillSpans",
+                         juce::JSON::toString(fillSpansOf(generated.events, beatsPerBarAt(edit, start)), true), um);
         node.setProperty("measuredSwing", measuredSwingOfEvents(generated.events), um);
     }
 
