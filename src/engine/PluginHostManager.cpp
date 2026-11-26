@@ -266,6 +266,7 @@ public:
             scan_detail::pruneCapabilityCache(capabilityCache, presentPaths);
 
             CapabilityExporter::saveCache(capabilityCacheFile, capabilityCache);
+            owner.invalidateCapabilityCache();
 
             const auto capabilities = CapabilityExporter::flatten(capabilityCache);
             const auto diff = CapabilityExporter::computeCapabilityDiff(capabilitiesBefore,
@@ -355,6 +356,62 @@ private:
 };
 
 //==============================================================================
+/** One out-of-process rescan on a worker thread. The scan and the stage 2 harvest never
+    touch the engine; the finished result is posted back to the message thread, which owns
+    the plugin list, the engine sync and the capability cache. */
+class PluginHostManager::RescanThread final : public juce::Thread {
+public:
+    RescanThread(PluginHostManager& ownerManager, juce::File fileToScan,
+                 std::function<void(int, juce::String)> finishedCallback)
+        : juce::Thread("Kantus VST3 Rescan"),
+          owner(ownerManager),
+          file(std::move(fileToScan)),
+          callback(std::move(finishedCallback)),
+          alive(ownerManager.aliveToken)
+    {
+    }
+
+    void run() override
+    {
+        const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+        PluginScanWorker worker(executable, 15000);
+        auto result = worker.scanFile(file);
+
+        std::optional<PluginScanWorker::HarvestResult> harvest;
+
+        if (result.ok && ! result.descriptions.isEmpty() && ! threadShouldExit())
+            harvest = worker.harvestFile(file);
+
+        if (threadShouldExit())
+            return;
+
+        auto token = alive;
+        PluginHostManager* managerPtr = &owner;
+        auto cb = std::move(callback);
+        juce::MessageManager::callAsync([token = std::move(token),
+                                         managerPtr,
+                                         file = file,
+                                         result = std::move(result),
+                                         harvest = std::move(harvest),
+                                         cb = std::move(cb)]() mutable {
+            if (! token->load(std::memory_order_acquire))
+                return;
+
+            const auto outcome = managerPtr->finishAsyncManagedPluginRescan(file, result, harvest);
+
+            if (cb != nullptr)
+                cb(outcome.typesFound, outcome.message);
+        });
+    }
+
+private:
+    PluginHostManager& owner;
+    juce::File file;
+    std::function<void(int, juce::String)> callback;
+    std::shared_ptr<std::atomic<bool>> alive;
+};
+
+//==============================================================================
 PluginHostManager::PluginHostManager(te::Engine& eng)
     : PluginHostManager(eng, {}, {})
 {
@@ -382,6 +439,7 @@ PluginHostManager::~PluginHostManager()
 {
     aliveToken->store(false, std::memory_order_release);
     cancelScan();
+    cancelAsyncRescan();
 }
 
 void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
@@ -552,8 +610,7 @@ std::vector<PluginHostManager::ManagedPlugin> PluginHostManager::getManagedPlugi
     std::map<juce::String, int> latencyByUid;
     std::map<juce::String, int> latencyByPath;
     {
-        const auto cache = CapabilityExporter::loadCache(activeCapabilityCacheFile());
-    capabilityCacheReads.fetch_add(1, std::memory_order_relaxed);
+        const auto cache = getCachedCapabilities();
 
         for (const auto& cached : cache) {
             int firstLatency = kLatencyNotMeasured;
@@ -710,6 +767,24 @@ int PluginHostManager::rescanManagedPlugin(const juce::String& filePath, juce::S
     PluginScanWorker worker(executable, 15000);
     const auto result = worker.scanFile(file);
 
+    if (! result.ok)
+        return applyManagedPluginScanResult(file, result, nullptr, error);
+
+    PluginScanWorker::HarvestResult harvest;
+
+    if (! result.descriptions.isEmpty())
+        harvest = worker.harvestFile(file);
+
+    return applyManagedPluginScanResult(file, result,
+                                        result.descriptions.isEmpty() ? nullptr : &harvest,
+                                        error);
+}
+
+int PluginHostManager::applyManagedPluginScanResult(const juce::File& file,
+                                                    const PluginScanWorker::Result& result,
+                                                    const PluginScanWorker::HarvestResult* harvest,
+                                                    juce::String* error)
+{
     if (! result.ok) {
         juce::String reason;
 
@@ -761,7 +836,90 @@ int PluginHostManager::rescanManagedPlugin(const juce::String& filePath, juce::S
             engineList.removeType(description);
 
     syncDescriptionsToEngine(descriptions);
+
+    // Stage 2 lives beside stage 1 in the cache, so the plugin manager sees the new latency
+    // without waiting for a full scan.
+    if (harvest != nullptr && ! result.descriptions.isEmpty()) {
+        auto cache = CapabilityExporter::loadCache(activeCapabilityCacheFile());
+        cache[file.getFullPathName()] = buildCapabilityEntry(
+            PluginScanWorker::fingerprintFor(file), result.descriptions, *harvest);
+        CapabilityExporter::saveCache(activeCapabilityCacheFile(), cache);
+        invalidateCapabilityCache();
+    }
+
     return result.descriptions.size();
+}
+
+bool PluginHostManager::startAsyncManagedPluginRescan(
+    const juce::File& file,
+    std::function<void(int, juce::String)> onFinished)
+{
+    if (! file.exists())
+        return false;
+
+    bool expected = false;
+
+    if (! asyncRescanRunning.compare_exchange_strong(expected, true, std::memory_order_acq_rel))
+        return false;
+
+    if (rescanThread != nullptr) {
+        if (rescanThread->stopThread(3000))
+            rescanThread.reset();
+        else
+            (void) rescanThread.release(); // An orphan cannot touch this manager after aliveToken clears.
+    }
+
+    rescanThread = std::make_unique<RescanThread>(*this, file, std::move(onFinished));
+
+    if (! rescanThread->startThread(juce::Thread::Priority::normal)) {
+        rescanThread.reset();
+        asyncRescanRunning.store(false, std::memory_order_release);
+        return false;
+    }
+
+    return true;
+}
+
+PluginHostManager::ManagedRescanOutcome PluginHostManager::finishAsyncManagedPluginRescan(
+    const juce::File& file,
+    const PluginScanWorker::Result& result,
+    const std::optional<PluginScanWorker::HarvestResult>& harvest)
+{
+    juce::String error;
+    const int typesFound = applyManagedPluginScanResult(file, result,
+                                                        harvest ? &*harvest : nullptr,
+                                                        &error);
+
+    ManagedRescanOutcome outcome;
+    outcome.typesFound = typesFound;
+    outcome.message = typesFound >= 0
+                          ? "Scanned " + juce::String(typesFound) + " type"
+                                + (typesFound == 1 ? "" : "s")
+                          : (error.isNotEmpty()
+                                 ? error
+                                 : juce::String("The plugin could not be rescanned."));
+
+    {
+        const juce::ScopedLock sl(rescanResultLock);
+        lastRescanResult = outcome.message;
+    }
+
+    completedRescans.fetch_add(1, std::memory_order_relaxed);
+    asyncRescanRunning.store(false, std::memory_order_release);
+    return outcome;
+}
+
+void PluginHostManager::cancelAsyncRescan()
+{
+    asyncRescanRunning.store(false, std::memory_order_release);
+
+    if (rescanThread == nullptr)
+        return;
+
+    if (rescanThread->stopThread(3000))
+        rescanThread.reset();
+    else
+        (void) rescanThread.release();
 }
 
 te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
@@ -1560,6 +1718,27 @@ juce::File PluginHostManager::activeCapabilityCacheFile() const
     return activeCacheFile().getSiblingFile("vst3-capabilities.json");
 }
 
+CapabilityCache PluginHostManager::getCachedCapabilities() const
+{
+    const juce::ScopedLock sl(capabilityCacheLock);
+    const auto file = activeCapabilityCacheFile();
+
+    if (! memoisedCapabilityCacheValid || memoisedCapabilityCacheFile != file) {
+        memoisedCapabilityCache = CapabilityExporter::loadCache(file);
+        memoisedCapabilityCacheFile = file;
+        memoisedCapabilityCacheValid = true;
+        capabilityCacheReads.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    return memoisedCapabilityCache;
+}
+
+void PluginHostManager::invalidateCapabilityCache()
+{
+    const juce::ScopedLock sl(capabilityCacheLock);
+    memoisedCapabilityCacheValid = false;
+}
+
 juce::File PluginHostManager::activeCapabilityRoot() const
 {
     // A test cache override keeps the capability folder beside it, never in the user's profile.
@@ -1610,8 +1789,7 @@ void PluginHostManager::scheduleBuiltInCapabilityDocs(int attempt)
         const auto root = activeCapabilityRoot();
         CapabilityExporter::exportBuiltIns(engine, root);
         CapabilityExporter::exportContent(root);
-        CapabilityExporter::rebuildIndex(root, CapabilityExporter::flatten(
-                                                   CapabilityExporter::loadCache(activeCapabilityCacheFile())));
+        CapabilityExporter::rebuildIndex(root, CapabilityExporter::flatten(getCachedCapabilities()));
     });
 }
 

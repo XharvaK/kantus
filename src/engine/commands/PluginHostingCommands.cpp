@@ -122,18 +122,18 @@ CommandResult handlePluginManagerRescan(CommandService& service, const juce::var
         return appliedResult("plugin.rescan", readback);
     }
 
-    juce::String error;
     const auto file = host.resolveManagedPluginFile(id);
-    const int typesFound = host.rescanManagedPlugin(file.getFullPathName(), &error);
 
-    if (typesFound < 0)
-        return rejectedResult("rejected.plugin_rescan",
-                              error.isNotEmpty() ? error
-                                                 : juce::String("The plugin could not be rescanned."));
+    if (! file.exists())
+        return rejectedResult("rejected.not_found", "No plugin file matches that id.");
+
+    if (! host.startAsyncManagedPluginRescan(file))
+        return rejectedResult("rejected.plugin_rescan", "A plugin rescan is already running.");
 
     auto readback = makeObject();
     setProp(readback, "id", id);
-    setProp(readback, "typesFound", typesFound);
+    setProp(readback, "async", true);
+    setProp(readback, "started", true);
     return appliedResult("plugin.rescan", readback);
 }
 

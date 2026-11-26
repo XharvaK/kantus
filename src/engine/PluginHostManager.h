@@ -115,6 +115,14 @@ public:
         or timeout blacklists the file with the captured reason. */
     int rescanManagedPlugin(const juce::String& filePath, juce::String* error);
 
+    /** Rescans one plugin file on a worker thread: stage 1 scan plus stage 2 harvest run
+        out of process and off the message thread, and the result is applied on the message
+        thread. Returns false when a rescan is already running or the file is gone.
+        onFinished runs on the message thread with the type count (-1 on failure) and a
+        status message. */
+    bool startAsyncManagedPluginRescan(const juce::File& file,
+                                       std::function<void(int, juce::String)> onFinished = {});
+
     /** Inserts a VST3 plugin on the track. insertIndex == -1 places instruments at slot 0 and FX pre-fader. */
     te::Plugin::Ptr insertVst3OnTrack(te::AudioTrack& track,
                                       const juce::PluginDescription& description,
@@ -283,6 +291,23 @@ public:
 
 private:
     class ScannerThread;
+    class RescanThread;
+
+    int applyManagedPluginScanResult(const juce::File& file,
+                                     const PluginScanWorker::Result& result,
+                                     const PluginScanWorker::HarvestResult* harvest,
+                                     juce::String* error);
+
+    struct ManagedRescanOutcome {
+        int typesFound = -1;
+        juce::String message;
+    };
+
+    ManagedRescanOutcome finishAsyncManagedPluginRescan(
+        const juce::File& file,
+        const PluginScanWorker::Result& result,
+        const std::optional<PluginScanWorker::HarvestResult>& harvest);
+    void cancelAsyncRescan();
 
     struct BypassedPluginEntry {
         te::EditItemID pluginId;
@@ -309,6 +334,8 @@ private:
     void loadCacheFromDisk();
     void saveCacheToDisk(const juce::KnownPluginList& listToSave) const;
     void syncDescriptionsToEngine(const juce::Array<juce::PluginDescription>& descriptions);
+    CapabilityCache getCachedCapabilities() const;
+    void invalidateCapabilityCache();
     int resolveInsertIndex(te::AudioTrack& track, int requestedIndex, bool isInstrument) const;
     int resolveMasterInsertIndex(const te::Edit& edit, int requestedIndex) const;
     void restoreLowLatencyBypassedPlugins(te::Edit& edit);
@@ -343,6 +370,12 @@ private:
     mutable std::atomic<int> capabilityCacheReads { 0 };
     mutable juce::CriticalSection rescanResultLock;
     juce::String lastRescanResult;
+    std::unique_ptr<RescanThread> rescanThread;
+
+    mutable juce::CriticalSection capabilityCacheLock;
+    mutable CapabilityCache memoisedCapabilityCache;
+    mutable juce::File memoisedCapabilityCacheFile;
+    mutable bool memoisedCapabilityCacheValid = false;
 };
 
 } // namespace kantus

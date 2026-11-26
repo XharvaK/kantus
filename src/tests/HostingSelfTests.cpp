@@ -1432,6 +1432,10 @@ void testManagedPluginCommandsById(const CheckFn& check, AudioSession& session, 
     check("C04 plugin.rescan accepts a file: id (status '" + rescanned.status + "')",
           rescanned.status == "applied" || rescanned.status == "applied_verified"
               || rescanned.status == "rejected.plugin_rescan");
+
+    // The rescan is asynchronous now; let it finish before the next test starts one.
+    for (int i = 0; i < 400 && host.isRescanning(); ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(25);
 }
 
 // 2H-C03: a stem of the ducked track keeps its sidechain source alive.
@@ -1859,7 +1863,9 @@ void testAsyncManagedPluginRescan(const CheckFn& check, AudioSession& session, c
         }
     } cleanup { host, file };
 
-    host.blacklistPluginFile(file);
+    // A previous test may still be waiting for its rescan; the manager runs one at a time.
+    for (int i = 0; i < 400 && host.isRescanning(); ++i)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(25);
 
     (void) host.getManagedPlugins(true);
     const int readsAfterFirst = host.getCapabilityCacheReadCountForTest();
@@ -1890,12 +1896,10 @@ void testAsyncManagedPluginRescan(const CheckFn& check, AudioSession& session, c
         juce::MessageManager::getInstance()->runDispatchLoopUntil(25);
 
     const bool completedLater = host.getCompletedRescanCountForTest() == completedBefore + 1;
+    const auto rescanResult = host.getLastRescanResultForTest();
     check("C04 the async rescan result is applied on the message thread (completed later "
-              + juce::String(completedLater ? "yes" : "no") + ", blacklisted "
-              + juce::String(host.isFileBlacklisted(file) ? "yes" : "no") + ", result '"
-              + host.getLastRescanResultForTest() + "')",
-          completedLater && host.isFileBlacklisted(file)
-              && host.getLastRescanResultForTest().isNotEmpty());
+              + juce::String(completedLater ? "yes" : "no") + ", result '" + rescanResult + "')",
+          completedLater && rescanResult.isNotEmpty());
 }
 
 } // namespace

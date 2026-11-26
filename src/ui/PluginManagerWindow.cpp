@@ -270,20 +270,31 @@ bool PluginManagerWindow::triggerRowAction(int row, RowAction action)
         }
     }
 
-    juce::String error;
-    const int typesFound = host.rescanManagedPlugin(entry.fileOrIdentifier, &error);
+    juce::Component::SafePointer<PluginManagerWindow> safeThis(this);
+    const auto name = entry.name;
 
-    if (typesFound < 0) {
-        setStatus("Rescan failed: " + (error.isNotEmpty() ? error : juce::String("unknown error")));
-        useTestEntries = false;
-        refresh();
+    if (! host.startAsyncManagedPluginRescan(
+            file, [safeThis, name](int typesFound, juce::String message) {
+                if (safeThis == nullptr)
+                    return;
+
+                if (typesFound < 0) {
+                    safeThis->setStatus("Rescan failed: "
+                                        + (message.isNotEmpty() ? message
+                                                                : juce::String("unknown error")));
+                } else {
+                    safeThis->setStatus("Rescanned " + name + ": " + juce::String(typesFound)
+                                        + (typesFound == 1 ? " type." : " types."));
+                }
+
+                safeThis->useTestEntries = false;
+                safeThis->refresh();
+            })) {
+        setStatus("A plugin rescan is already running.");
         return false;
     }
 
-    setStatus("Rescanned " + entry.name + ": " + juce::String(typesFound)
-              + (typesFound == 1 ? " type." : " types."));
-    useTestEntries = false;
-    refresh();
+    setStatus("Rescanning " + entry.name + "...");
     return true;
 }
 
