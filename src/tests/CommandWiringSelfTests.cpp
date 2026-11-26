@@ -132,7 +132,8 @@ void runCommandWiringSelfTests(AudioSession& session,
     {
         const char* engineIds[] = { "player.upgradeAll", "library.health",
                                     "plugin.list", "plugin.enable", "plugin.rescan",
-                                    "plugin.hide" };
+                                    "plugin.hide", "plugin.outputs.add",
+                                    "plugin.outputs.remove", "plugin.ir.load" };
         bool enginePresent = true;
 
         for (const auto* id : engineIds) {
@@ -144,7 +145,15 @@ void runCommandWiringSelfTests(AudioSession& session,
 
         check("Wiring: the Phase 1 engine commands are in the command schema", enginePresent);
 
-        const char* uiIds[] = { "kantus.plugin.manager", "kantus.library.health" };
+        const auto& allSpecs = CommandService::specs();
+        const auto hideSpec = std::find_if(allSpecs.begin(), allSpecs.end(),
+                                           [](const auto& spec) { return spec.id == "plugin.hide"; });
+        check("Wiring: plugin.hide is reversible, not a session change",
+              hideSpec != allSpecs.end() && hideSpec->safetyClass == "reversible");
+
+        const char* uiIds[] = { "kantus.plugin.manager", "kantus.library.health",
+                                "kantus.plugin.addOutputs", "kantus.plugin.removeOutputs",
+                                "kantus.plugin.loadImpulse" };
         bool uiPresent = true;
         bool uiBound = true;
         bool uiMetadata = true;
