@@ -489,4 +489,30 @@ juce::StringArray DrumMap::ids()
     return { "gm", "avl", "808", "salamander", "td11", "mtpower" };
 }
 
+void DrumMap::setPieceCurve (DrumPiece piece, VelocityCurveProfile curve)
+{
+    const auto index = static_cast<std::size_t> (piece);
+
+    if (index < pieceCurves.size())
+        pieceCurves[index] = std::move (curve);
+}
+
+bool DrumMap::hasPieceCurve (DrumPiece piece) const noexcept
+{
+    const auto index = static_cast<std::size_t> (piece);
+
+    return index < pieceCurves.size() && ! pieceCurves[index].points.empty();
+}
+
+int DrumMap::mapVelocity (DrumPiece piece, int velocity) const
+{
+    const auto index = static_cast<std::size_t> (piece);
+
+    if (index < pieceCurves.size() && ! pieceCurves[index].points.empty())
+        return pieceCurves[index].map (velocity);
+
+    return velocityCurveProfile.map (velocity);
+}
+
 } // namespace kantus
+

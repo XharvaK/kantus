@@ -5,6 +5,7 @@
 #include "engine/BassGenerator.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
+#include "engine/GrooveStats.h"
 #include "engine/KeysGenerator.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
@@ -491,6 +492,11 @@ PlayerPatchResult SessionPlayerPatch::apply(AudioSession& /*session*/, te::Audio
             result.path = candidate.file.getFullPathName();
             result.drumMap = candidate.drumMap;
             result.loading = async && starter->isSfzLoadInProgress();
+
+            // A2-05 (R20 DR7): the kit's own velocity layers are read here, once, on the
+            // message thread, and become the per piece calibration of this kit map.
+            if (type == "drummer")
+                calibrateKitFromSfz (candidate.drumMap, candidate.file);
             return result;
         }
 
@@ -816,4 +822,208 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
     return result;
 }
 
+//==============================================================================
+// A2-05 (R20 DR7, Owner Q13 a): kit aware velocity calibration from the kit's own SFZ.
+// Everything here runs on the message thread, once, when a drum patch loads. Nothing below
+// is called per block, and the audio thread never sees a file.
+
+namespace
+{
+    std::map<juce::String, std::array<VelocityCurveProfile, 20>>& kitCalibrations()
+    {
+        static std::map<juce::String, std::array<VelocityCurveProfile, 20>> calibrations;
+        return calibrations;
+    }
+
+    int layerMidpoint (int lovel, int hivel)
+    {
+        return juce::jlimit (1, 127, (juce::jlimit (1, 127, lovel) + juce::jlimit (1, 127, hivel)) / 2);
+    }
+}
+
+std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (const juce::File& sfzFile)
+{
+    std::vector<KitLayer> layers;
+
+    if (! sfzFile.existsAsFile())
+        return layers;
+
+    const auto lines = juce::StringArray::fromLines (sfzFile.loadFileAsString());
+    int groupKey = -1;
+    int groupLovel = 1;
+    int groupHivel = 127;
+
+    for (const auto& rawLine : lines)
+    {
+        const auto line = rawLine.trim();
+
+        if (line.isEmpty() || line.startsWith ("//"))
+            continue;
+
+        // Only the local file is read; includes are left alone and simply missing layers
+        // fall back to the DrumMap curve.
+        if (line.startsWithIgnoreCase ("<group>"))
+        {
+            groupKey = -1;
+            groupLovel = 1;
+            groupHivel = 127;
+            continue;
+        }
+
+        if (line.startsWith ("<"))
+        {
+            const bool isRegion = line.startsWithIgnoreCase ("<region>");
+            const bool isGroup = line.startsWithIgnoreCase ("<group>");
+
+            if (! isRegion && ! isGroup)
+                continue;
+
+            if (isGroup)
+            {
+                groupKey = -1;
+                groupLovel = 1;
+                groupHivel = 127;
+            }
+
+            int key = groupKey;
+            int lovel = groupLovel;
+            int hivel = groupHivel;
+            bool namedKey = groupKey >= 0;
+            int* targetKey = isGroup ? &groupKey : &key;
+            int* targetLovel = isGroup ? &groupLovel : &lovel;
+            int* targetHivel = isGroup ? &groupHivel : &hivel;
+            const auto rest = line.fromFirstOccurrenceOf (">", false, false);
+
+            for (auto token : juce::StringArray::fromTokens (rest, " \t", {}))
+            {
+                if (token.startsWithIgnoreCase ("key=") || token.startsWithIgnoreCase ("pitch_keycenter="))
+                {
+                    *targetKey = juce::jlimit (0, 127, token.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+                    namedKey = true;
+                }
+                else if (token.startsWithIgnoreCase ("lovel="))
+                {
+                    *targetLovel = juce::jlimit (1, 127, token.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+                }
+                else if (token.startsWithIgnoreCase ("hivel="))
+                {
+                    *targetHivel = juce::jlimit (1, 127, token.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+                }
+            }
+
+            if (! isRegion || ! namedKey)
+                continue;
+
+            KitLayer layer;
+            layer.key = key;
+            layer.lovel = juce::jmin (lovel, hivel);
+            layer.hivel = juce::jmax (lovel, hivel);
+            layers.push_back (layer);
+            continue;
+        }
+
+        if (line.startsWithIgnoreCase ("key=") || line.startsWithIgnoreCase ("pitch_keycenter="))
+            groupKey = juce::jlimit (0, 127, line.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+        else if (line.startsWithIgnoreCase ("lovel="))
+            groupLovel = juce::jlimit (1, 127, line.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+        else if (line.startsWithIgnoreCase ("hivel="))
+            groupHivel = juce::jlimit (1, 127, line.fromFirstOccurrenceOf ("=", false, false).getIntValue());
+    }
+
+    return layers;
+}
+
+void SessionPlayerPatch::calibrateKitFromSfz (const juce::String& drumMapId, const juce::File& sfzFile)
+{
+    if (drumMapId.isEmpty())
+        return;
+
+    const auto layers = parseSfzLayers (sfzFile);
+
+    if (layers.empty())
+        return;
+
+    const auto& stats = GrooveStats::shared();
+
+    if (! stats.isBuilt())
+        return;
+
+    const auto map = DrumMap::byId (drumMapId);
+    std::array<VelocityCurveProfile, 20> curves;
+
+    for (const auto& entry : map.getEntries())
+    {
+        // Every mapped note of the kit, once.
+        if (map.noteFor (entry.piece) != entry.midiNote)
+            continue;
+
+        std::vector<KitLayer> keyLayers;
+
+        for (const auto& layer : layers)
+            if (layer.key == entry.midiNote)
+                keyLayers.push_back (layer);
+
+        if (keyLayers.size() < 2)
+            continue;
+
+        std::sort (keyLayers.begin(), keyLayers.end(),
+                   [] (const KitLayer& a, const KitLayer& b) { return a.lovel < b.lovel; });
+
+        const auto low = layerMidpoint (keyLayers.front().lovel, keyLayers.front().hivel);
+        const auto mid = layerMidpoint (keyLayers[static_cast<size_t> (keyLayers.size() / 2)].lovel,
+                                        keyLayers[static_cast<size_t> (keyLayers.size() / 2)].hivel);
+        const auto top = layerMidpoint (keyLayers.back().lovel, keyLayers.back().hivel);
+
+        // The corpus quantiles of this piece: its softest tenth, its middle and its loud tenth.
+        GroovePiece piece = GroovePiece::kick;
+
+        switch (entry.piece)
+        {
+            case DrumPiece::kick:      piece = GroovePiece::kick; break;
+            case DrumPiece::snare:
+            case DrumPiece::snareGhost:
+            case DrumPiece::snareRim:  piece = GroovePiece::snare; break;
+            case DrumPiece::hatClosed:
+            case DrumPiece::hatPedal:  piece = GroovePiece::hatClosed; break;
+            case DrumPiece::hatOpen:   piece = GroovePiece::hatOpen; break;
+            default:                   continue;
+        }
+
+        int family = -1;
+
+        for (int f = 0; f < stats.numFamilies(); ++f)
+            if (stats.pieceHitCount (f, piece, 0) + stats.pieceHitCount (f, piece, 4)
+                + stats.pieceHitCount (f, piece, 8) + stats.pieceHitCount (f, piece, 12) > 0)
+            {
+                family = f;
+                break;
+            }
+
+        if (family < 0)
+            continue;
+
+        const int q10 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.10)));
+        const int q50 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.50)));
+        const int q90 = static_cast<int> (std::lround (stats.quantile (family, piece, 0, 0.90)));
+
+        if (q10 <= 0 || q90 <= q10)
+            continue;
+
+        VelocityCurveProfile curve;
+        curve.points = { { 1, low }, { q10, low }, { q50, mid }, { q90, top }, { 127, top } };
+        curves[static_cast<size_t> (entry.piece)] = std::move (curve);
+    }
+
+    kitCalibrations()[drumMapId] = std::move (curves);
+}
+
+const std::array<VelocityCurveProfile, 20>& SessionPlayerPatch::pieceCurvesFor (const juce::String& drumMapId)
+{
+    static const std::array<VelocityCurveProfile, 20> none;
+    const auto found = kitCalibrations().find (drumMapId);
+
+    return found != kitCalibrations().end() ? found->second : none;
+}
+
 } // namespace kantus
+

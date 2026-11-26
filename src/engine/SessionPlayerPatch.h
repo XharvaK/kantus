@@ -1,7 +1,12 @@
 #pragma once
 
+#include "engine/DrumMap.h"
+
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
+
+#include <array>
+#include <vector>
 
 namespace kantus {
 
@@ -45,6 +50,30 @@ public:
     static juce::String displayName (const juce::String& type);   // Drummer, Bass Player, Keyboard Player
     static juce::String shortName (const juce::String& type);     // Drummer, Bass, Keys (new track names)
     static juce::String defaultStyle (const juce::String& type);
+
+    /** One velocity layer of one key, from an SFZ region's lovel and hivel. */
+    struct KitLayer
+    {
+        int key = 38;
+        int lovel = 1;
+        int hivel = 127;
+    };
+
+    /** A2-05 (R20 DR7, Owner Q13 a): the velocity layers of an SFZ kit, one entry per region
+        that names a key. Runs on the message thread only, at patch load; never per block. */
+    static std::vector<KitLayer> parseSfzLayers (const juce::File& sfzFile);
+
+    /**
+        A2-05: builds the per piece calibration for a kit map id from its SFZ, sending the
+        corpus q10, q50 and q90 of each piece to the middle of the lowest, middle and top
+        layer of that key. Called once at patch load, on the message thread. A kit without a
+        usable SFZ keeps the DrumMap curve (VST3 kits, unreadable files, keys without layers).
+    */
+    static void calibrateKitFromSfz (const juce::String& drumMapId, const juce::File& sfzFile);
+
+    /** The calibration registered for a kit map id: one curve per DrumPiece, empty when the
+        kit has none. Message thread only. */
+    static const std::array<VelocityCurveProfile, 20>& pieceCurvesFor (const juce::String& drumMapId);
 
     /** Checks a params object before anything changes: keys, style, drumMap, chordSource and engine.
         Returns an empty string when the params are fine. */

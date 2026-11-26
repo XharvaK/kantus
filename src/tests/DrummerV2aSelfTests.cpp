@@ -2,7 +2,9 @@
 
 #include "engine/BandContext.h"
 #include "engine/DrumMap.h"
-#include "engine/DrummerGenerator.h"`r`n#include "engine/GrooveStats.h"`r`n#include "engine/SessionPlayerPatch.h"
+#include "engine/DrummerGenerator.h"
+#include "engine/GrooveStats.h"
+#include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -581,12 +583,12 @@ void runDrummerV2aSelfTests (const CheckFn& check)
         folder.createDirectory();
         const auto sfz = folder.getChildFile("TestKit.sfz");
         const juce::String text =
-            "<group> key=38 lovel=1 hivel=40 sample=snare_soft.wav\n"
+            "<region> key=38 lovel=1 hivel=40 sample=snare_soft.wav\n"
             "<region> key=38 lovel=41 hivel=90 sample=snare_mid.wav\n"
             "<region> key=38 lovel=91 hivel=127 sample=snare_hard.wav\n"
-            "<group> key=36 lovel=1 hivel=60 sample=kick_soft.wav\n"
+            "<region> key=36 lovel=1 hivel=60 sample=kick_soft.wav\n"
             "<region> key=36 lovel=61 hivel=127 sample=kick_hard.wav\n"
-            "<group> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
+            "<region> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
             "<region> key=42 lovel=65 hivel=127 sample=hat_hard.wav\n";
         sfz.replaceWithText(text);
 
@@ -597,8 +599,8 @@ void runDrummerV2aSelfTests (const CheckFn& check)
 
         const auto& stats = GrooveStats::shared();
         const int funk = stats.familyIndex("funk");
-        const int softQ10 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 4, 0.10))) : 0;
-        const int loudQ90 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 4, 0.90))) : 0;
+        const int softQ10 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 0, 0.10))) : 0;
+        const int loudQ90 = funk >= 0 ? static_cast<int>(std::lround(stats.quantile(funk, GroovePiece::snare, 0, 0.90))) : 0;
 
         bool layerShape = layers.size() == 7;
 

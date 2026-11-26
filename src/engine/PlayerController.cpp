@@ -11,6 +11,7 @@
 #include "engine/GrooveStats.h"
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
+#include "engine/SessionPlayerPatch.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -684,7 +685,7 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type, const juce:
                     ++stats.droppedForKit;
                     continue;
                 }
-                velocity = kit.velocityCurve().map(velocity);
+                velocity = kit.mapVelocity(gm.pieceFor(e.pitch), velocity);
             }
             sequence.addNote(juce::jlimit(0, 127, pitch), start,
                              te::BeatDuration::fromBeats(noteLengths[eventIndex]),
@@ -1300,7 +1301,18 @@ DrumMap PlayerController::drumMapFor(const te::MidiClip& clip)
         return DrumMachineKitController::buildKitDrumMap(*kit);
 
     const auto player = clip.state.getChildWithName(kPlayerNode);
-    return DrumMap::byId(player.getProperty("drumMap", "gm").toString());
+    const auto id = player.getProperty("drumMap", "gm").toString();
+    auto map = DrumMap::byId(id);
+
+    // A2-05 (R20 DR7): the kit's SFZ velocity layers, parsed once at patch load, become a
+    // per piece curve on the map. A kit without a calibration keeps the map's own curve.
+    const auto& curves = SessionPlayerPatch::pieceCurvesFor(id);
+
+    for (std::size_t i = 0; i < curves.size(); ++i)
+        if (! curves[i].points.empty())
+            map.setPieceCurve(static_cast<DrumPiece>(i), curves[i]);
+
+    return map;
 }
 
 //==============================================================================

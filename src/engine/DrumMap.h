@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 
+#include <array>
 #include <utility>
 #include <vector>
 
@@ -134,6 +135,15 @@ public:
     const VelocityCurveProfile& velocityCurve() const noexcept { return velocityCurveProfile; }
     void setVelocityCurve (VelocityCurveProfile curve) { velocityCurveProfile = std::move (curve); }
 
+    /** A2-05 (R20 DR7): a per piece calibration from the kit's own SFZ velocity layers. A
+        piece without one uses the map's single curve. Message thread, set at patch load. */
+    void setPieceCurve (DrumPiece piece, VelocityCurveProfile curve);
+    bool hasPieceCurve (DrumPiece piece) const noexcept;
+
+    /** Generator velocity to kit velocity for one piece: the calibrated curve when the kit
+        provided one, else the map's curve. */
+    int mapVelocity (DrumPiece piece, int velocity) const;
+
     /** General MIDI percussion, 35 and 36 kick through 82 shaker. */
     static DrumMap generalMidi();
 
@@ -191,6 +201,7 @@ private:
     std::vector<DrumMapEntry> entries;
     bool cc4ClosedIsHigh = true;
     VelocityCurveProfile velocityCurveProfile;
+    std::array<VelocityCurveProfile, 20> pieceCurves;
 };
 
 } // namespace kantus
