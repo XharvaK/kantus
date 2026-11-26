@@ -244,7 +244,6 @@ private:
     void recordBlacklistReason(const juce::File& file, const juce::String& reason);
     bool isDescriptionBlacklistedLocked(const juce::PluginDescription& description) const;
     bool isDescriptionHiddenLocked(const juce::PluginDescription& description) const;
-    juce::String blacklistReasonForFileLocked(const juce::File& file) const;
     void purgeBlacklistedEntriesLocked();
     void loadCacheFromDisk();
     void saveCacheToDisk(const juce::KnownPluginList& listToSave) const;

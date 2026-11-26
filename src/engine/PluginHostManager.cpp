@@ -744,6 +744,14 @@ int PluginHostManager::rescanManagedPlugin(const juce::String& filePath, juce::S
 
     saveCacheToDisk(listCopy);
     saveBlacklistToDisk(blacklistCopy);
+
+    auto& engineList = engine.getPluginManager().knownPluginList;
+    const auto oldTypes = engineList.getTypes();
+
+    for (const auto& description : oldTypes)
+        if (juce::File(description.fileOrIdentifier) == file)
+            engineList.removeType(description);
+
     syncDescriptionsToEngine(descriptions);
     return result.descriptions.size();
 }
@@ -1222,12 +1230,6 @@ void PluginHostManager::recordBlacklistReason(const juce::File& file, const juce
 {
     const juce::ScopedLock sl(listLock);
     blacklistReasons[settingsKeyForFile(file)] = reason;
-}
-
-juce::String PluginHostManager::blacklistReasonForFileLocked(const juce::File& file) const
-{
-    const auto found = blacklistReasons.find(settingsKeyForFile(file));
-    return found != blacklistReasons.end() ? found->second : juce::String();
 }
 
 bool PluginHostManager::isDescriptionBlacklistedLocked(const juce::PluginDescription& description) const
