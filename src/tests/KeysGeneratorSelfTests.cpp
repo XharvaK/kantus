@@ -2860,19 +2860,24 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         int chordNotes = 0;
         int rootPitch = -1;
         int chordPitch = -1;
+        juce::String leftDetail;
 
         for (const auto& e : strideNotes)
             if (e.articulation == "left" && e.startBeats >= -0.06 && e.startBeats < 3.94) {
+                leftDetail << juce::String (e.startBeats, 3) << ":" << e.pitch << " ";
+
                 if (std::abs (e.startBeats) <= 0.06) {
                     ++rootNotes;
                     rootPitch = e.pitch;
                 } else if (std::abs (e.startBeats - 2.0) <= 0.06) {
                     ++chordNotes;
-                    chordPitch = e.pitch;
+                    chordPitch = std::max (chordPitch, e.pitch);
                 }
             }
 
-        check ("Keys_BalladArpeggiosStride: a bass note then a chord on the half bar",
+        check ("Keys_BalladArpeggiosStride: a bass note then a chord on the half bar ("
+                   + juce::String (rootNotes) + " root, " + juce::String (chordNotes) + " chord, "
+                   + juce::String (rootPitch) + " then " + juce::String (chordPitch) + ", " + leftDetail + ")",
                rootNotes == 1 && chordNotes >= 2 && rootPitch >= 0 && chordPitch > rootPitch);
     }
 

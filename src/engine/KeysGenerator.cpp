@@ -55,9 +55,9 @@ struct KeysStyle
     double lfoLength = 0.0;
 };
 
-const std::array<KeysStyle, 14>& styles()
+const std::array<KeysStyle, 17>& styles()
 {
-    static const std::array<KeysStyle, 14> table {{
+    static const std::array<KeysStyle, 17> table {{
         { "blockChords", "Block Chords",
           "Full chords on the beat with a sustained bass, classic piano comping.",
           0, false, 3, 64, 45, 0.90, 2,
@@ -158,7 +158,28 @@ const std::array<KeysStyle, 14>& styles()
             { "cccccccccccccccc", "................", "cccccccccccccccc", "................" },
             { "cccccccccccccccc", "................", "cccccccccccccccc", "................" } },
           "cccccccccccccccc", "................",
-          true, "triangle", "beats", 30, 1.0, 8.0, 0.5 }
+          true, "triangle", "beats", 30, 1.0, 8.0, 0.5 },
+        { "neoSoulExtended", "Neo Soul Extended",
+          "Lush extended neo soul chords with a soft root and fifth left hand.",
+          4, true, 4, 63, 43, 0.85, 8,
+          { { "C-------C-------", "O-------O-------", "C-------C-------", "O-------O-------" },
+            { "C-----C---C-C---", "O-----O---O-----", "C-----C---C-C---", "O-----O---O-----" },
+            { "C--C--C-.C--C---", "O---S---O---S---", "C--C--C-.C--C---", "O---S---O---S---" } },
+          "C--C--C-C---C-A-", "O---O---O---O---" },
+        { "houseStabs", "House Stabs",
+          "Short offbeat house stabs, tight and percussive.",
+          16, false, 3, 64, 45, 0.30, 0,
+          { { "..c...c...c...c.", "................", "..c...c...c...c.", "................" },
+            { "..c..cc...c..cc.", "................", "..c..cc...c..cc.", "................" },
+            { "..c.c.c...c.c.c.", "................", "..c.c.c...c.c.c.", "................" } },
+          "..c...c...c.c.c.", "................" },
+        { "balladArpeggios", "Ballad Arpeggios",
+          "Rolling ballad arpeggios over a root pedal, with an optional stride left hand.",
+          0, true, 4, 67, 43, 1.00, 5,
+          { { "1-2-3-4-3-2-1-2-", "R---------------", "1-2-3-4-3-2-1-2-", "R---------------" },
+            { "1-2-3-4-3-2-3-4-", "R-------5-------", "1-2-3-4-3-2-3-4-", "R-------5-------" },
+            { "1234321234321234", "R---5---R---5---", "1234321234321234", "R---5---R---5---" } },
+          "1234T4321234T432", "R-------5---8---" }
     }};
 
     return table;
@@ -312,8 +333,8 @@ KeysRequest KeysGenerator::normalised (const KeysRequest& request)
     if (! knownVoicing)
         r.leftVoicing = "auto";
 
-    static const std::array<const char*, 5> leftStyles { "auto", "followRightHand", "sustainOnly",
-                                                         "rootFifthOctave", "broken" };
+    static const std::array<const char*, 6> leftStyles { "auto", "followRightHand", "sustainOnly",
+                                                         "rootFifthOctave", "broken", "stride" };
     bool knownLeftStyle = false;
 
     for (const char* v : leftStyles)
@@ -378,6 +399,8 @@ KeysRequest KeysGenerator::defaultsForStyle (const juce::String& styleId)
     if (id == "simplePad")    r.complexity = 0.2;
     if (id == "modulatedPad") r.complexity = 0.25;
     if (id == "rhythmicChords") r.complexity = 0.7;
+    if (id == "neoSoulExtended") r.extensions = 0.9;
+    if (id == "balladArpeggios") r.complexity = 0.4;
 
     return normalised (r);
 }
@@ -566,7 +589,8 @@ struct Tone
 
 bool isJazzOrSoul (const juce::String& styleId)
 {
-    return styleId == "rhodesGroove" || styleId == "gospelSoul" || styleId == "jazzComp";
+    return styleId == "rhodesGroove" || styleId == "gospelSoul" || styleId == "jazzComp"
+        || styleId == "neoSoulExtended";
 }
 
 //==============================================================================
@@ -2999,6 +3023,20 @@ void Engine::generateBar (int bar)
                 for (auto& c : lhBar)
                     if (isLeftHitChar (c))
                         c = (brokenLeftIndex++ % 2) == 0 ? 'R' : '5';
+            }
+            else if (request.lhStyle == "stride")
+            {
+                // C3-03: stride piano, the bass note on the beat and the chord on the half bar.
+                std::string strideCell (static_cast<std::size_t> (stepsPerBar), '.');
+                const int half = stepsPerBar / 2;
+
+                if (stepsPerBar > 0)
+                    strideCell[0] = 'R';
+
+                if (half > 0 && half < stepsPerBar)
+                    strideCell[static_cast<std::size_t> (half)] = 'F';
+
+                lhBar = strideCell;
             }
         }
     }

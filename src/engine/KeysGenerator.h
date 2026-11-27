@@ -55,7 +55,7 @@ struct KeysRequest
 
     /** C2-07 R20 K6: the left hand style recipe key (Z8 already validates these values).
         "auto" keeps the style's own left hand cells. */
-    juce::String lhStyle = "auto";   // auto, followRightHand, sustainOnly, rootFifthOctave, broken
+    juce::String lhStyle = "auto";   // auto, followRightHand, sustainOnly, rootFifthOctave, broken, stride
 
     /** C2-01 R20 K1: the right hand mode recipe key (Z8 already validates these values). */
     juce::String rhMode = "commonTone";  // commonTone, fixedInversion
