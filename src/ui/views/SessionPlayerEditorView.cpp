@@ -1,4 +1,4 @@
-#include "ui/views/SessionPlayerEditorView.h"
+﻿#include "ui/views/SessionPlayerEditorView.h"
 
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
@@ -122,6 +122,20 @@ constexpr std::array<const char*, 5> kPatternGroupNames { "Kick and Snare", "Hat
 constexpr std::array<const char*, 5> kPatternRecipeKeys { "pattern.kickSnare", "pattern.hats",
                                                           "pattern.cymbals", "pattern.toms",
                                                           "pattern.percussion" };
+
+/** The numeric seeds of one comma separated recipe key. */
+std::vector<int> seedListOf(const juce::var& recipe, const char* key)
+{
+    std::vector<int> seeds;
+
+    for (const auto& token : juce::StringArray::fromTokens(propertyOf(recipe, key).toString(), ",", "")) {
+        const auto trimmed = token.trim();
+        if (trimmed.isNotEmpty() && trimmed.containsOnly("0123456789"))
+            seeds.push_back(trimmed.getIntValue());
+    }
+
+    return seeds;
+}
 
 /** The pattern row a drum role belongs to, the same mapping the controller bakes with. */
 int patternGroupForRole (DrumPiece piece) noexcept
@@ -1142,6 +1156,86 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     auditionToggle.onClick = [this] { toggleAudition(); };
     addAndMakeVisible(auditionToggle);
 
+    // U-05: the take strip controls.
+    takeA.setComponentID("takeA");
+    takeB.setComponentID("takeB");
+    newTakeButton.setComponentID("newTake");
+    takePinButton.setComponentID("takePin");
+
+    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton }) {
+        button->setWantsKeyboardFocus(true);
+        addAndMakeVisible(button);
+    }
+
+    takeA.onClick = [this] {
+        auto* clip = resolveClip();
+        if (clip == nullptr)
+            return;
+        const auto seeds = seedListOf(PlayerController::getRecipe(*clip), "takeSeeds");
+        if (! seeds.empty() && PlayerController::setActiveTake(*clip, seeds.front(), nullptr, "Take A")) {
+            refreshFromClip();
+            if (onChanged)
+                onChanged();
+        }
+    };
+
+    takeB.onClick = [this] {
+        auto* clip = resolveClip();
+        if (clip == nullptr)
+            return;
+        const auto seeds = seedListOf(PlayerController::getRecipe(*clip), "takeSeeds");
+        if (! seeds.empty()) {
+            const int seed = seeds.size() > 1 ? seeds[1] : seeds.front();
+            if (PlayerController::setActiveTake(*clip, seed, nullptr, "Take B")) {
+                refreshFromClip();
+                if (onChanged)
+                    onChanged();
+            }
+        }
+    };
+
+    newTakeButton.onClick = [this] {
+        auto* clip = resolveClip();
+        if (clip != nullptr && PlayerController::newTake(*clip, nullptr, "New Take")) {
+            refreshFromClip();
+            if (onChanged)
+                onChanged();
+        }
+    };
+
+    takePinButton.onClick = [this] {
+        auto* clip = resolveClip();
+        if (clip == nullptr)
+            return;
+        const int seed = activeTakeSeed();
+        if (seed > 0 && PlayerController::pinTake(*clip, seed, nullptr, std::nullopt, "Pin Take")) {
+            refreshFromClip();
+            if (onChanged)
+                onChanged();
+        }
+    };
+
+    for (int i = 0; i < 8; ++i) {
+        auto button = std::make_unique<juce::TextButton>();
+        button->setWantsKeyboardFocus(false);
+        button->onClick = [this, i] {
+            auto* clip = resolveClip();
+            if (clip == nullptr)
+                return;
+            const auto recipe = PlayerController::getRecipe(*clip);
+            const auto seeds = seedListOf(recipe, "takeSeeds");
+            if (juce::isPositiveAndBelow(i, static_cast<int>(seeds.size()))
+                && PlayerController::setActiveTake(*clip, seeds[static_cast<std::size_t>(i)], nullptr,
+                                                   "Switch Take")) {
+                refreshFromClip();
+                if (onChanged)
+                    onChanged();
+            }
+        };
+        addAndMakeVisible(*button);
+        takeSeedButtons.push_back(std::move(button));
+    }
+
     patternsPanel = std::make_unique<PatternsPanel>(
         laf,
         [this](const juce::var& patterns) { requestPatterns(patterns); },
@@ -1873,6 +1967,74 @@ void SessionPlayerEditorView::stopAudition(bool restore)
     repaint();
 }
 
+int SessionPlayerEditorView::activeTakeSeed() const
+{
+    auto* clip = resolveClip();
+    if (clip == nullptr)
+        return -1;
+
+    return static_cast<int>(propertyOf(PlayerController::getRecipe(*clip), "seed").toString().getIntValue());
+}
+
+void SessionPlayerEditorView::syncTakeStrip(const juce::var& recipe)
+{
+    const auto seeds = seedListOf(recipe, "takeSeeds");
+    const auto pins = seedListOf(recipe, "takePins");
+    const int active = static_cast<int>(propertyOf(recipe, "seed").toString().getIntValue());
+
+    for (std::size_t i = 0; i < takeSeedButtons.size(); ++i) {
+        auto& button = *takeSeedButtons[i];
+
+        if (i >= seeds.size()) {
+            button.setComponentID(juce::String());
+            button.setVisible(false);
+            continue;
+        }
+
+        const int seed = seeds[i];
+        const bool pinned = std::find(pins.begin(), pins.end(), seed) != pins.end();
+        const auto text = juce::String(seed);
+        const auto tail = text.length() > 4 ? text.substring(text.length() - 4) : text;
+
+        button.setComponentID("takeSeed_" + text);
+        button.setButtonText(tail + (pinned ? "*" : ""));
+        stylePillButton(button, laf, seed == active);
+        button.setVisible(activeTab == 0);
+    }
+}
+
+void SessionPlayerEditorView::layoutTakeStrip(juce::Rectangle<int> row)
+{
+    const int gap = px(norma::core::space::s4);
+    const int small = px(norma::core::space::s48 * 0.7f);
+
+    takeA.setBounds(row.removeFromLeft(small));
+    row.removeFromLeft(gap);
+    takeB.setBounds(row.removeFromLeft(small));
+    row.removeFromLeft(gap);
+    newTakeButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.7f)));
+    row.removeFromLeft(gap);
+    takePinButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.0f)));
+    row.removeFromLeft(gap);
+
+    int visible = 0;
+    for (const auto& button : takeSeedButtons)
+        if (button->isVisible())
+            ++visible;
+
+    if (visible <= 0)
+        return;
+
+    const int width = std::max(1, (row.getWidth() - gap * (visible - 1)) / visible);
+
+    for (auto& button : takeSeedButtons) {
+        if (! button->isVisible())
+            continue;
+        button->setBounds(row.removeFromLeft(width));
+        row.removeFromLeft(gap);
+    }
+}
+
 void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 {
     if (! enabled && patternsOpen)
@@ -1886,6 +2048,10 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
     newSeed.setEnabled(enabled);
     convert.setEnabled(enabled);
     auditionToggle.setEnabled(enabled && resolveClip() != nullptr);
+    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
+        button->setEnabled(enabled);
+    for (auto& button : takeSeedButtons)
+        button->setEnabled(enabled);
     for (auto& control : controls) {
         if (control->slider != nullptr) control->slider->setEnabled(enabled);
         if (control->toggle != nullptr) control->toggle->setEnabled(enabled);
@@ -1942,6 +2108,11 @@ void SessionPlayerEditorView::updateComponentVisibility()
     editChordsBtn.setVisible(isMain && playerType != "drummer");
     auditionToggle.setVisible(isMain);
 
+    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
+        button->setVisible(isMain);
+    for (auto& button : takeSeedButtons)
+        button->setVisible(isMain && button->getComponentID().isNotEmpty());
+
     for (auto& k : mainKnobs) {
         k.titleLabel.setVisible(isMain && k.knob != nullptr);
         k.valueLabel.setVisible(isMain && k.knob != nullptr);
@@ -1973,6 +2144,10 @@ void SessionPlayerEditorView::refreshFromClip()
 
     if (!editable || clip == nullptr || !PlayerController::isPlayerRegion(*clip)) {
         stopAudition(true);
+        for (auto& button : takeSeedButtons) {
+            button->setComponentID(juce::String());
+            button->setVisible(false);
+        }
         titleFullText = playerDisplayName + " (region missing)";
         updateTitleText();
         repaint();
@@ -2042,6 +2217,8 @@ void SessionPlayerEditorView::refreshFromClip()
     }
 
     syncMainControls(recipe);
+    syncTakeStrip(recipe);
+    layoutTakeStrip(takeStripBounds);
 
     if (patternsPanel != nullptr && patternsPanel->isVisible())
         patternsPanel->setPatternsFromRecipe(recipe);
@@ -2151,10 +2328,14 @@ void SessionPlayerEditorView::applyThemeColours()
         box->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
     }
 
-    for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton }) {
+    for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton,
+                       &takeA, &takeB, &newTakeButton, &takePinButton }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
     }
+
+    for (auto& button : takeSeedButtons)
+        stylePillButton(*button, laf, false);
 
     stylePillButton(auditionToggle, laf, auditioning);
 
@@ -2453,6 +2634,11 @@ void SessionPlayerEditorView::resized()
     area.removeFromTop(gap8);
     mainBodyBounds = area;
     detailsBodyBounds = area;
+
+    // U-05: the take strip spans the bottom of the Main tab.
+    takeStripBounds = mainBodyBounds.removeFromBottom(ctrlSm);
+    mainBodyBounds.removeFromBottom(gap6);
+    layoutTakeStrip(takeStripBounds);
 
     //==========================================================================
     // Main tab layout

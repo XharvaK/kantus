@@ -137,6 +137,11 @@ private:
     void openPatternsPanel(bool open);
     juce::var buildBarPattern(int bar) const;
 
+    /** U-05: the take strip. New Take, A/B, Pin and one button per seed in takeSeeds. */
+    void syncTakeStrip(const juce::var& recipe);
+    void layoutTakeStrip(juce::Rectangle<int> row);
+    int activeTakeSeed() const;
+
     /** U-04: the audition toggle loops the region range through the normal transport. */
     void toggleAudition();
     void stopAudition(bool restore);
@@ -178,6 +183,7 @@ private:
     juce::Rectangle<int> detailsBodyBounds;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> detailsSectionBounds;
     juce::String detailsSection;
+    juce::Rectangle<int> takeStripBounds;
     juce::Rectangle<int> drumStepsBounds;
     juce::Rectangle<int> keysVisualBounds;
     juce::Rectangle<int> chordStripBounds;
@@ -228,6 +234,11 @@ private:
     juce::TextButton convert { "Convert to MIDI" };
     juce::TextButton patternsButton { "Patterns..." };
     juce::TextButton auditionToggle { "Play" };
+    juce::TextButton takeA { "A" };
+    juce::TextButton takeB { "B" };
+    juce::TextButton newTakeButton { "New Take" };
+    juce::TextButton takePinButton { "Pin" };
+    std::vector<std::unique_ptr<juce::TextButton>> takeSeedButtons;
     juce::Label hint;
 
     // U-04 audition state, saved while the loop runs.
