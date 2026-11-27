@@ -1399,6 +1399,212 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                   && autoSlow == "Auto (Double)");
     }
 
+    // U-01 (R20 12.1): the Auris MCP command surface. Every check drives CommandService
+    // end to end, so a missing command, preview or confirmation fails here.
+    {
+        const auto trackId = createMidiTrack(service, "Auris Command Surface");
+        const auto inserted = insertPlayerRegion(service, "keys", trackId, 700, 4,
+                                                 objectOf({ { "style", "blockChords" }, { "seed", 71 } }));
+        const auto clipId = vget(inserted, "clipId").toString();
+        const auto hashBefore = eventsHashOf(service, clipId);
+        const auto complexityBefore = numberOf(vget(vget(inspectOf(service, clipId), "recipe"), "complexity"));
+        const int depthBefore = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
+
+        // 1. A generic dryRun and an args dryRun both preview without writing.
+        const auto preview = service.execute("player.setParams",
+                                             objectOf({ { "clipId", clipId },
+                                                        { "params", objectOf({ { "complexity", 0.93 } }) },
+                                                        { "dryRun", true } }));
+        const auto previewArg = service.execute("player.setParams",
+                                                objectOf({ { "clipId", clipId },
+                                                           { "params", objectOf({ { "complexity", 0.31 } }) },
+                                                           { "dryRun", true } }));
+        const auto previewDigest = vget(preview.readback, "preview");
+        const auto previewUndo = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
+        const bool previewOk = preview.status == "applied"
+                               && previewArg.status == "applied"
+                               && numberOf(vget(previewDigest, "noteCount")) > 0
+                               && numberOf(vget(previewDigest, "notesPerBar")) > 0
+                               && !vget(vget(previewDigest, "pitchRange"), "lowest").isVoid()
+                               && !vget(vget(previewDigest, "pitchRange"), "highest").isVoid()
+                               && !vget(previewDigest, "ghostCount").isVoid()
+                               && numberOf(vget(previewDigest, "meanVelocity")) > 0
+                               && vget(previewDigest, "source").toString().isNotEmpty()
+                               && !vget(vget(previewDigest, "inspect"), "source").isVoid()
+                               && std::abs(numberOf(vget(vget(inspectOf(service, clipId), "recipe"), "complexity"))
+                                           - complexityBefore) < 1e-6
+                               && eventsHashOf(service, clipId) == hashBefore
+                               && previewUndo == depthBefore;
+        check("Auris_SetParamsDryRunPreviewsWithoutWriting", previewOk);
+
+        // 2. The actor key prefixes the undo label and never reaches the recipe.
+        const auto auris = service.execute("player.setParams",
+                                           objectOf({ { "clipId", clipId },
+                                                      { "params", objectOf({ { "complexity", 0.77 } }) },
+                                                      { "actor", "auris" } }));
+        const auto descriptions = edit.getUndoManager().getUndoDescriptions();
+        const auto lastLabel = descriptions.isEmpty() ? juce::String() : descriptions[descriptions.size() - 1];
+        const bool actorOk = auris.status == "applied_verified"
+                             && lastLabel.startsWith("Auris: ")
+                             && vget(vget(inspectOf(service, clipId), "recipe"), "actor").isVoid();
+        check("Auris_ActorPrefixesUndoLabel (" + lastLabel + ")", actorOk);
+
+        // 3. Takes: new takes append, the active one is listed, a pin survives eviction.
+        const auto take1 = service.execute("player.newTake", objectOf({ { "clipId", clipId } }));
+        const auto take2 = service.execute("player.newTake", objectOf({ { "clipId", clipId } }));
+        const auto listAfter2 = service.execute("player.takes.list", objectOf({ { "clipId", clipId } }));
+        const int activeSeed = static_cast<int>(numberOf(vget(listAfter2.readback, "active")));
+        const bool twoTakes = take1.status == "applied_verified" && take2.status == "applied_verified"
+                              && countOf(vget(listAfter2.readback, "takes")) == 2
+                              && activeSeed != 0;
+        bool takesListed = false;
+        if (auto* takes = vget(listAfter2.readback, "takes").getArray()) {
+            takesListed = takes->size() == 2;
+            for (auto& take : *takes) {
+                const auto seed = static_cast<int>(numberOf(vget(take, "seed")));
+                takesListed = takesListed && seed != 0
+                              && !vget(take, "noteCount").isVoid()
+                              && vget(take, "digest").toString().isNotEmpty()
+                              && (static_cast<bool>(vget(take, "active")) == (seed == activeSeed));
+            }
+        }
+
+        const auto pin = service.execute("player.takes.pin",
+                                         objectOf({ { "clipId", clipId }, { "seed", activeSeed },
+                                                    { "pinned", true } }));
+        bool pinnedOk = false;
+        if (auto* takes = vget(pin.readback, "takes").getArray()) {
+            pinnedOk = true;
+            for (auto& take : *takes)
+                pinnedOk = pinnedOk && static_cast<bool>(vget(take, "pinned")) == (static_cast<int>(numberOf(vget(take, "seed"))) == activeSeed);
+        }
+
+        for (int i = 0; i < 8; ++i)
+            service.execute("player.newTake", objectOf({ { "clipId", clipId } }));
+
+        const auto listFull = service.execute("player.takes.list", objectOf({ { "clipId", clipId } }));
+        bool pinnedSurvived = false;
+        if (auto* takes = vget(listFull.readback, "takes").getArray()) {
+            pinnedSurvived = takes->size() == 8;
+            for (auto& take : *takes)
+                if (static_cast<int>(numberOf(vget(take, "seed"))) == activeSeed)
+                    pinnedSurvived = pinnedSurvived && static_cast<bool>(vget(take, "pinned"));
+        }
+
+        check("Auris_TakesKeepEightAndPin", twoTakes && takesListed && pinnedOk && pinnedSurvived);
+
+        // 4. Per group patterns are stored in the recipe and baked per bar.
+        const auto drummerTrack = createMidiTrack(service, "Auris Patterns");
+        const auto drummerInsert = service.execute("player.insertDrummer",
+                                                   objectOf({ { "trackId", drummerTrack }, { "bar", 710 },
+                                                              { "bars", 4 }, { "style", "rock" }, { "seed", 81 },
+                                                              { "params", objectOf({ { "engine", "rules" },
+                                                                                     { "fills", 0.0 },
+                                                                                     { "humanize", 0.0 },
+                                                                                     { "ghostAmount", 0.0 } }) } }));
+        const auto drummerId = vget(drummerInsert.readback, "clipId").toString();
+        const auto setPattern = service.execute("player.setPattern",
+                                                objectOf({ { "clipId", drummerId },
+                                                           { "patterns", objectOf({ { "kickSnare", "2...2...2...2..." },
+                                                                                   { "hats", "................" },
+                                                                                   { "cymbals", "................" },
+                                                                                   { "toms", "................" },
+                                                                                   { "percussion", "................" } }) } }));
+        const auto patternRecipe = vget(vget(inspectOf(service, drummerId), "recipe"),
+                                        "pattern.kickSnare").toString();
+        bool mainCellsBaked = false;
+        bool otherGroupsGone = false;
+        if (auto* clip = midiClipById(edit, drummerId)) {
+            const auto map = PlayerController::drumMapFor(*clip);
+            std::set<int> groupSteps;
+            int otherHits = 0;
+            for (auto* note : clip->getSequence().getNotes()) {
+                if (note->getNoteNumber() == 4)
+                    continue;
+                const double start = note->getStartBeat().inBeats();
+                const double inBar = start - std::floor(start / 4.0) * 4.0;
+                const int step = juce::jlimit(0, 15, juce::roundToInt(inBar * 4.0));
+                const auto piece = map.pieceFor(note->getNoteNumber());
+                if (piece == DrumPiece::kick || piece == DrumPiece::snare)
+                    groupSteps.insert(step);
+                else
+                    ++otherHits;
+            }
+            mainCellsBaked = groupSteps.size() == 4 && groupSteps.count(0) == 1
+                             && groupSteps.count(4) == 1 && groupSteps.count(8) == 1
+                             && groupSteps.count(12) == 1;
+            otherGroupsGone = otherHits == 0;
+        }
+
+        check("Auris_SetPatternWritesRecipeAndBakes", setPattern.status == "applied_verified"
+                  && patternRecipe == "2...2...2...2..." && mainCellsBaked && otherGroupsGone);
+
+        // 5. User presets are command reachable, named case insensitively per type.
+        const auto presetList = service.execute("player.preset.list", objectOf({ { "type", "keys" } }));
+        bool builtInListed = false;
+        if (auto* presets = vget(presetList.readback, "presets").getArray())
+            for (auto& preset : *presets)
+                if (vget(preset, "source").toString() == "builtin")
+                    builtInListed = true;
+        check("Auris_PresetListMergesBuiltins", presetList.status == "applied" && builtInListed);
+
+        // 6. inspect adds voicing, top line, interval, avoid note and lock metrics.
+        const auto keysInspect = vget(inspectOf(service, clipId), "inspect");
+        const bool voicingOk = !vget(keysInspect, "voicingFamilies").isVoid()
+                               && vget(keysInspect, "voicingFamily").toString().isNotEmpty()
+                               && !vget(vget(keysInspect, "topLineRange"), "lowNote").isVoid()
+                               && !vget(keysInspect, "lowIntervalViolations").isVoid()
+                               && !vget(keysInspect, "avoidNoteViolations").isVoid();
+
+        const auto drummerFollowTrack = createMidiTrack(service, "Auris Follow Drummer");
+        service.execute("player.insertDrummer",
+                        objectOf({ { "trackId", drummerFollowTrack }, { "bar", 720 }, { "bars", 2 },
+                                   { "style", "rock" }, { "seed", 91 },
+                                   { "params", objectOf({ { "engine", "rules" } }) } }));
+        const auto bassTrack = createMidiTrack(service, "Auris Follow Bass");
+        const auto bass = insertPlayerRegion(service, "bass", bassTrack, 720, 2,
+                                             objectOf({ { "seed", 91 }, { "followTrackId", drummerFollowTrack } }));
+        const auto bassId = vget(bass, "clipId").toString();
+        const auto lock = vget(vget(inspectOf(service, bassId), "inspect"), "lockAlignment");
+        const bool lockOk = !lock.isVoid() && numberOf(vget(lock, "share")) >= 0.0
+                            && numberOf(vget(lock, "share")) <= 1.0
+                            && !vget(lock, "meanOffsetMs").isVoid();
+        check("Auris_InspectAddsVoicingTopLineAndLockMetrics", voicingOk && lockOk);
+
+        // 7. band.inspect is a read that returns the section map, energy and decisions.
+        const auto revisionBefore = service.getRevision();
+        const auto bandInspect = service.execute("band.inspect", objectOf({ { "trackId", bassTrack } }));
+        const auto decisions = vget(bandInspect.readback, "decisions");
+        const bool bandOk = bandInspect.status == "applied"
+                            && bandInspect.revision == revisionBefore
+                            && countOf(vget(bandInspect.readback, "energyCurve")) == 2
+                            && !decisions.isVoid()
+                            && !vget(decisions, "fillOwner").isVoid()
+                            && !vget(decisions, "accentMap").isVoid();
+        check("Auris_BandInspectReturnsSectionsEnergyAndDecisions", bandOk);
+
+        // 8. player.explain returns the why text and structured reasons.
+        const auto explained = service.execute("player.explain", objectOf({ { "clipId", clipId } }));
+        const auto whyText = vget(explained.readback, "text").toString();
+        const bool explainOk = explained.status == "applied" && whyText.isNotEmpty()
+                               && countOf(vget(explained.readback, "reasons")) > 0;
+        check("Auris_ExplainReturnsWhyText (" + whyText + ")", explainOk);
+
+        // 9. Converting needs confirmation.
+        const auto convertTrack = createMidiTrack(service, "Auris Convert Confirm");
+        const auto convertClip = insertPlayerRegion(service, "bass", convertTrack, 730, 2,
+                                                    objectOf({ { "seed", 31 } }));
+        const auto convertId = vget(convertClip, "clipId").toString();
+        const auto unconfirmed = service.execute("player.convertToMidi", objectOf({ { "clipId", convertId } }));
+        const auto confirmed = service.execute("player.convertToMidi",
+                                               objectOf({ { "clipId", convertId }, { "confirm", true } }));
+        check("Auris_ConvertToMidiNeedsConfirmation",
+              unconfirmed.status == "needs_confirmation"
+                  && !vget(unconfirmed.readback, "requiresConfirmation").isVoid()
+                  && confirmed.status == "applied_verified"
+                  && !vget(confirmed.readback, "isPlayerRegion"));
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
