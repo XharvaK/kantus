@@ -197,6 +197,44 @@ struct PocketFrame
     std::uint32_t bandSeed = 1;       // one seed for the whole band's pocket
 };
 
+/** Who may be busy in a bar, so the other players leave room (R20 I5). */
+enum class FillOwner { none, drums, bass, keys };
+
+/** One region where the followed drummer actually played a fill, in region beats. */
+struct FillSpan
+{
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+};
+
+/** Shared band decisions, filled once per band build (R20 S4).
+
+    Every vector defaults to empty, which is the neutral case: no pushes, no owner, no
+    fills, no bars laid out, no accents and no measured drum velocities. Players must
+    behave as they did before when the struct is empty.
+*/
+struct BandDecisions
+{
+    /** Per section: the band anticipates it by an eighth. */
+    std::vector<bool> pushIntoSection;
+    /** Per bar: which player may be busy, so the others simplify. */
+    std::vector<FillOwner> fillOwner;
+    /** The followed drummer's fills. */
+    std::vector<FillSpan> fillSpans;
+    /** Per bar: a player may rest for drama. */
+    std::vector<bool> layOut;
+    /** Per 16th: 0 none, 1 kick, 2 snare, 3 crash. */
+    std::vector<int> accentMap;
+    /** Per bar: mean velocity of the followed drum region. */
+    std::vector<double> drumBarVelocity;
+
+    bool isEmpty() const noexcept
+    {
+        return pushIntoSection.empty() && fillOwner.empty() && fillSpans.empty()
+               && layOut.empty() && accentMap.empty() && drumBarVelocity.empty();
+    }
+};
+
 //==============================================================================
 struct BandContext
 {
@@ -228,6 +266,9 @@ struct BandContext
     bool bandHasBass = false;
     bool bandHasKeys = false;
     bool bandHasDrums = false;
+
+    /** Shared decisions, filled once per band build. Empty means neutral behaviour. */
+    BandDecisions decisions;
 
     //==========================================================================
     // Meter helpers

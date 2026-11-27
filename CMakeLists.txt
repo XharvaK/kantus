@@ -460,6 +460,8 @@ target_sources(Kantus
         src/engine/DrummerGenerator.cpp
         src/engine/BandContext.h
         src/engine/BandContext.cpp
+        src/engine/PlayerLfo.h
+        src/engine/PlayerLfo.cpp
         src/engine/BandContextBuilder.h
         src/engine/BandContextBuilder.cpp
         src/engine/BassGenerator.h
