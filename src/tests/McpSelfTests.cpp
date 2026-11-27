@@ -3,6 +3,7 @@
 #include "app/McpServerMain.h"
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
+#include "engine/McpToolCatalog.h"
 #include "engine/ProjectController.h"
 
 #include <juce_core/juce_core.h>
@@ -393,7 +394,8 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
 
         const auto toolsVar = toolsOf(session);
         const auto* tools = toolsVar.getArray();
-        bool toolsOk = tools != nullptr && tools->size() == 19;
+        bool toolsOk = tools != nullptr
+                       && tools->size() == static_cast<int>(mcp::toolDefinitions().size());
 
         if (tools != nullptr)
         {
@@ -625,7 +627,8 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
     {
         const auto toolsVar = toolsOf(session);
         const auto* tools = toolsVar.getArray();
-        bool ok = tools != nullptr && tools->size() == 19;
+        bool ok = tools != nullptr
+                  && tools->size() == static_cast<int>(mcp::toolDefinitions().size());
 
         if (tools != nullptr)
         {
@@ -727,7 +730,8 @@ void runMcpSelfTests(AudioSession& session, const CheckFn& check)
                                 && property(property(result, "serverInfo"), "name").toString()
                                        .isNotEmpty();
             } else if (id == 2) {
-                sawTools = property(property(response, "result"), "tools").size() == 19;
+                sawTools = property(property(response, "result"), "tools").size()
+                           == static_cast<int>(mcp::toolDefinitions().size());
             } else if (id == 3) {
                 const auto envelope = envelopeOf(response);
                 sawTrack = property(envelope, "status").toString() == "applied_verified"

@@ -5,6 +5,7 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/LoopbackServer.h"
+#include "engine/McpToolCatalog.h"
 #include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
 #include "ui/CommandPaletteOverlay.h"
@@ -1277,10 +1278,10 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
             "kantus.region", "kantus.midi", "kantus.mixer", "kantus.plugin",
             "kantus.marker", "kantus.player", "kantus.tempo", "kantus.render",
             "kantus.analysis", "kantus.project", "kantus.batch", "kantus.automation", "kantus.ui",
-            "kantus.compose"
+            "kantus.compose", "kantus.smart"
         };
 
-        bool toolsOk = names.size() == 19;
+        bool toolsOk = names.size() == static_cast<int>(mcp::toolDefinitions().size());
 
         for (const auto& requiredName : required)
             toolsOk = toolsOk && names.contains(requiredName);
