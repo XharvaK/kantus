@@ -138,6 +138,7 @@ void runSynthPlayerSelfTests (const CheckFn& check)
     {
         bool membership = true;
         juce::String failure;
+        int checkedNotes = 0;
         const auto ids = SynthPlayerGenerator::styleIds();
 
         for (int root = 0; root < 12; ++root)
@@ -160,6 +161,7 @@ void runSynthPlayerSelfTests (const CheckFn& check)
                     const auto notes = notesOf (SynthPlayerGenerator::generate (request, context));
 
                     for (const auto& e : notes) {
+                        ++checkedNotes;
                         const auto& chord = context.chordAt (e.startBeats);
                         bool chordTone = false;
 
@@ -175,8 +177,9 @@ void runSynthPlayerSelfTests (const CheckFn& check)
                 }
             }
 
-        check ("SynthPlayer_ChordAndScaleTones: every note is a chord or scale tone (" + failure + ")",
-               membership);
+        check ("SynthPlayer_ChordAndScaleTones: every note is a chord or scale tone ("
+                   + juce::String (checkedNotes) + " notes, " + failure + ")",
+               membership && checkedNotes > 0);
     }
 
     // Gate lengths and legato.

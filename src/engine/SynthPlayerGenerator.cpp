@@ -40,6 +40,8 @@ struct SynthStyle
 
 const std::vector<SynthStyle>& styles()
 {
+    // UNVERIFIED tuning: the LFO depths, rates, velocity targets and the style registers below
+    // are starting points, not measured values. Tune by ear with an Owner listening pass.
     static const std::vector<SynthStyle> table {
         { "arpUp", "Arp Up", "Chord tone arpeggio climbing from the root through the octaves.",
           81, 4, 0.5, 2, 60, "xxxxxxxxxxxxxxxx", "x..x..x..x..x..x",
@@ -534,14 +536,22 @@ struct SynthEngine
         return 0;
     }
 
-    int mapAccentForStep (int absStep) const
+    int mapAccentForStep (int bar, int step) const
     {
         const auto& map = context.decisions.accentMap;
 
-        if (absStep < 0 || static_cast<std::size_t> (absStep) >= map.size())
+        if (map.empty())
             return 0;
 
-        switch (map[static_cast<std::size_t> (absStep)])
+        // The shared accent map is per sixteenth, whatever the step rate is.
+        const int sixteenthsPerBar = juce::jmax (1, static_cast<int> (std::lround (beatsPerBar * 4.0)));
+        const int absSixteenth = absBarOf (bar) * sixteenthsPerBar
+                              + static_cast<int> (std::lround (step * stepBeats * 4.0));
+
+        if (absSixteenth < 0 || static_cast<std::size_t> (absSixteenth) >= map.size())
+            return 0;
+
+        switch (map[static_cast<std::size_t> (absSixteenth)])
         {
             case 1: return 6;
             case 2: return 4;
@@ -554,7 +564,7 @@ struct SynthEngine
     {
         const double base = 70.0 + 38.0 * request.intensity
                           + static_cast<double> (accentForStep (absStep))
-                          + static_cast<double> (mapAccentForStep (absStep))
+                          + static_cast<double> (mapAccentForStep (bar, step))
                           + (step == 0 ? 6.0 : (step % juce::jmax (1, request.rate) == 0 ? 3.0 : 0.0));
         const double noise = std::round (players::normal (players::stream (request.seed, players::tag ("velocity")),
                                                          static_cast<std::uint32_t> (absBarOf (bar)),
