@@ -3224,4 +3224,74 @@ void PianoRollComponent::valueTreeRedirected(juce::ValueTree&)
     }
 }
 
+//==============================================================================
+juce::String PianoRollComponent::getScaleOptionTextForTest(int itemId) const
+{
+    juce::ignoreUnused(itemId);
+    return {};
+}
+
+juce::String PianoRollComponent::getActiveScaleTextForTest() const
+{
+    return {};
+}
+
+bool PianoRollComponent::setScaleOptionForTest(int itemId)
+{
+    juce::ignoreUnused(itemId);
+    return false;
+}
+
+bool PianoRollComponent::isPitchInActiveScaleForTest(int midiNote) const noexcept
+{
+    juce::ignoreUnused(midiNote);
+    return false;
+}
+
+void PianoRollComponent::setCcLaneVisible(bool visible)
+{
+    juce::ignoreUnused(visible);
+}
+
+void PianoRollComponent::setAutomationLaneVisible(bool visible)
+{
+    juce::ignoreUnused(visible);
+}
+
+int PianoRollComponent::getCcLanePointCountForTest() const
+{
+    return 0;
+}
+
+int PianoRollComponent::getAutomationLanePointCountForTest() const
+{
+    return 0;
+}
+
+void PianoRollComponent::setCcLaneTypeForTest(int controllerType)
+{
+    juce::ignoreUnused(controllerType);
+}
+
+void PianoRollComponent::setStepInputEnabled(bool enabled)
+{
+    juce::ignoreUnused(enabled);
+}
+
+bool PianoRollComponent::stepInputNoteAtForTest(int pitch, double beat)
+{
+    juce::ignoreUnused(pitch, beat);
+    return false;
+}
+
+void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> area)
+{
+    juce::ignoreUnused(g, area);
+}
+
+void PianoRollComponent::paintAutomationLane(juce::Graphics& g, juce::Rectangle<int> area)
+{
+    juce::ignoreUnused(g, area);
+}
+
 } // namespace kantus

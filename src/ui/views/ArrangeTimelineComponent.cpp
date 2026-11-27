@@ -10343,4 +10343,50 @@ bool ArrangeTimelineComponent::beginInlineRenameSelectedTrack()
     return false;
 }
 
+//==============================================================================
+juce::Rectangle<int> ArrangeTimelineComponent::getMidiConductorLaneBoundsForTest(
+    te::FolderTrack& stack) const
+{
+    juce::ignoreUnused(stack);
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::getTakeFolderCompLabelForTest(
+    te::AudioTrack& track, const juce::String& folderId) const
+{
+    juce::ignoreUnused(track, folderId);
+    return {};
+}
+
+bool ArrangeTimelineComponent::setTakeFolderCompName(te::AudioTrack& track,
+                                                     const juce::String& folderId,
+                                                     int segmentIndex,
+                                                     const juce::String& name)
+{
+    juce::ignoreUnused(track, folderId, segmentIndex, name);
+    return false;
+}
+
+juce::ValueTree ArrangeTimelineComponent::findTakeFolderState(const te::AudioTrack& track,
+                                                              const juce::String& folderId)
+{
+    juce::ignoreUnused(track, folderId);
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::storedCompName(const te::AudioTrack& track,
+                                                      const juce::String& folderId,
+                                                      int segmentIndex)
+{
+    juce::ignoreUnused(track, folderId, segmentIndex);
+    return {};
+}
+
+juce::String ArrangeTimelineComponent::takeFolderCompLabel(
+    const te::AudioTrack& track, const ProjectController::TakeFolderInfo& folder) const
+{
+    juce::ignoreUnused(track, folder);
+    return {};
+}
+
 } // namespace kantus

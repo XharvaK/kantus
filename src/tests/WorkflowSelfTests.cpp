@@ -6,12 +6,15 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PatternRegion.h"
 #include "engine/ProjectController.h"
+#include "engine/AutomationController.h"
 #include "engine/SmartTempo.h"
 #include "engine/TempoMapController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "ui/NormaLookAndFeel.h"
+#include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/MixerViewComponent.h"
+#include "ui/views/PianoRollComponent.h"
 #include "ui/views/StepSequencerView.h"
 
 #include <tracktion_engine/tracktion_engine.h>
@@ -787,6 +790,185 @@ void runSmartTempoTests(const CheckFn& check)
     check("Workflow I-04 Conform Clip undo restores the clip tempo mode", clipUndoOk);
 }
 
+void runPianoRollDepthTests(const CheckFn& check)
+{
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+
+    controller.resetToEmptyProject(host);
+    deleteAllUserTracks(controller, edit);
+
+    auto* track = controller.addMidiTrack("Depth Track");
+    auto* takeTrack = controller.addMidiTrack("Comp Track");
+
+    check("Workflow I-05 piano depth fixture builds two MIDI tracks",
+          track != nullptr && takeTrack != nullptr);
+
+    if (track == nullptr || takeTrack == nullptr)
+        return;
+
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+    const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(8.0));
+    auto clipHolder = track->insertMIDIClip("Depth", { startTime, endTime }, nullptr);
+    auto* clip = clipHolder.get();
+
+    check("Workflow I-05 piano depth fixture builds a MIDI clip", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+    clip->getSequence().addNote(64, te::BeatPosition::fromBeats(2.0),
+                                te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+    clip->getSequence().addNote(67, te::BeatPosition::fromBeats(4.0),
+                                te::BeatDuration::fromBeats(1.0), 100, 0, nullptr);
+    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(0.0), 1, 10, nullptr);
+    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(2.0), 1, 90, nullptr);
+    clip->getSequence().addControllerEvent(te::BeatPosition::fromBeats(4.0), 1, 40, nullptr);
+
+    AutomationController automation(edit);
+    const auto parameters = AutomationController::collectParameters(*track);
+    te::AutomatableParameter::Ptr volumeParameter;
+
+    for (const auto& ref : parameters)
+        if (ref.isVolume) {
+            volumeParameter = ref.parameter;
+            break;
+        }
+
+    const bool automationSeeded = volumeParameter != nullptr
+                                  && automation.addPoint(*volumeParameter, 0.0, 0.2f,
+                                                         "Seed Automation")
+                                  && automation.addPoint(*volumeParameter, 4.0, 0.8f,
+                                                         "Seed Automation");
+
+    NormaLookAndFeel laf;
+    PianoRollComponent pianoRoll(edit, laf);
+    pianoRoll.setSize(1100, 680);
+    pianoRoll.setProjectController(&controller);
+    pianoRoll.setTargetClip(clip);
+    pianoRoll.setContextMenuSuppressedForTest(true);
+
+    const int cMajor = 2;
+    const int cDorian = 4;
+    const int cHarmonicMinor = 9;
+    const int bHarmonicMinor = 97;
+
+    const bool scaleOk = pianoRoll.getScaleOptionCountForTest() == 97
+                         && pianoRoll.getScaleOptionTextForTest(cMajor) == "C Major"
+                         && pianoRoll.getScaleOptionTextForTest(cDorian) == "C Dorian"
+                         && pianoRoll.getScaleOptionTextForTest(cHarmonicMinor) == "C Harmonic Minor"
+                         && pianoRoll.getScaleOptionTextForTest(bHarmonicMinor) == "B Harmonic Minor"
+                         && pianoRoll.setScaleOptionForTest(cMajor)
+                         && pianoRoll.isPitchInActiveScaleForTest(60)
+                         && pianoRoll.isPitchInActiveScaleForTest(62)
+                         && ! pianoRoll.isPitchInActiveScaleForTest(61)
+                         && pianoRoll.setScaleOptionForTest(cDorian)
+                         && pianoRoll.isPitchInActiveScaleForTest(63)
+                         && ! pianoRoll.isPitchInActiveScaleForTest(64)
+                         && pianoRoll.setScaleOptionForTest(cHarmonicMinor)
+                         && pianoRoll.isPitchInActiveScaleForTest(71)
+                         && ! pianoRoll.isPitchInActiveScaleForTest(70);
+
+    check("Workflow I-05 12 roots and 8 modes highlight the right pitches", scaleOk);
+
+    pianoRoll.setCcLaneVisible(true);
+    pianoRoll.setAutomationLaneVisible(true);
+    pianoRoll.setSize(1100, 680);
+
+    const auto velocityLane = pianoRoll.getVelocityLaneBoundsForTest();
+    const auto ccLane = pianoRoll.getCcLaneBoundsForTest();
+    const auto automationLane = pianoRoll.getAutomationLaneBoundsForTest();
+
+    const bool laneGeometry = automationSeeded
+                              && ! velocityLane.isEmpty()
+                              && ! ccLane.isEmpty()
+                              && ! automationLane.isEmpty()
+                              && ccLane.getY() >= velocityLane.getBottom()
+                              && automationLane.getY() >= ccLane.getBottom()
+                              && pianoRoll.getCcLanePointCountForTest() == 3
+                              && pianoRoll.getAutomationLanePointCountForTest() >= 2;
+
+    check("Workflow I-05 CC and automation lanes sit below the velocity lane",
+          laneGeometry);
+
+    pianoRoll.setStepInputEnabled(true);
+    const int notesBefore = clip->getSequence().getNumNotes();
+    const bool firstStep = pianoRoll.stepInputNoteAtForTest(72, 1.0);
+    const bool secondStep = pianoRoll.stepInputNoteAtForTest(74, 1.0);
+
+    int stepNotes = 0;
+    double firstStart = -1.0;
+    double secondStart = -1.0;
+
+    for (const auto* note : clip->getSequence().getNotes()) {
+        if (note == nullptr)
+            continue;
+        if (note->getNoteNumber() == 72 && note->getVelocity() > 0)
+            firstStart = note->getStartBeat().inBeats();
+        if (note->getNoteNumber() == 74)
+            secondStart = note->getStartBeat().inBeats();
+        if (note->getNoteNumber() == 72 || note->getNoteNumber() == 74)
+            ++stepNotes;
+    }
+
+    const bool stepOk = firstStep && secondStep
+                        && clip->getSequence().getNumNotes() == notesBefore + 2
+                        && stepNotes == 2
+                        && std::abs(firstStart - 1.0) < 1.0e-6
+                        && std::abs(secondStart - 1.25) < 1.0e-6
+                        && std::abs(pianoRoll.getStepInputCursorForTest() - 1.5) < 1.0e-6;
+
+    check("Workflow I-05 step input places notes on the grid and advances the cursor", stepOk);
+
+    // A take folder with two MIDI takes and a two-segment comp, named on the folder state.
+    te::MidiList firstTake;
+    firstTake.addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(2.0),
+                      100, 0, nullptr);
+    te::MidiList secondTake;
+    secondTake.addNote(67, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(2.0),
+                       100, 0, nullptr);
+
+    const auto folderId = controller.addTakeToRegionFolder(
+        *takeTrack, {}, { "Take 1", {}, firstTake.state.createCopy(), 1, 0.0, 4.0 },
+        ProjectController::TakeFolderKind::midi);
+
+    const bool folderOk = folderId.isNotEmpty()
+                          && controller.addTakeToRegionFolder(
+                                 *takeTrack, folderId,
+                                 { "Take 2", {}, secondTake.state.createCopy(), 1, 0.0, 4.0 },
+                                 ProjectController::TakeFolderKind::midi)
+                                 == folderId;
+
+    bool compApplied = false;
+
+    if (folderOk) {
+        controller.applyQuickSwipeComp(*takeTrack, folderId, 0, 0.0, 2.0);
+        controller.applyQuickSwipeComp(*takeTrack, folderId, 1, 2.0, 4.0);
+        compApplied = controller.getCompSegments(*takeTrack).size() == 2;
+    }
+
+    ArrangeTimelineComponent arrange(edit, controller, laf);
+    arrange.setSize(1400, 700);
+
+    const auto defaultLabel = arrange.getTakeFolderCompLabelForTest(*takeTrack, folderId);
+    const bool renamed = ArrangeTimelineComponent::setTakeFolderCompName(
+        *takeTrack, folderId, 0, "Verse Comp");
+    const auto namedLabel = arrange.getTakeFolderCompLabelForTest(*takeTrack, folderId);
+
+    const bool compOk = folderOk
+                        && compApplied
+                        && defaultLabel.containsIgnoreCase("Comp 1")
+                        && renamed
+                        && namedLabel.containsIgnoreCase("Verse Comp")
+                        && namedLabel.containsIgnoreCase("2 Takes");
+
+    check("Workflow I-05 named comps per take folder show on the arrange header", compOk);
+}
+
 void runMidiStackTests(const CheckFn& check)
 {
     ScopedTempDir temp("midi-stack");
@@ -966,6 +1148,7 @@ void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
     runMidiStackTests(check);
     runPatternTests(check);
     runSmartTempoTests(check);
+    runPianoRollDepthTests(check);
 }
 
 } // namespace kantus::tests

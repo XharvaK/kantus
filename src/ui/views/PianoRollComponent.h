@@ -83,6 +83,32 @@ public:
     /** Test hook: the strip the playhead last asked to repaint, in component coordinates. */
     juce::Rectangle<int> getPlayheadRepaintAreaForTest() const { return lastPlayheadRepaintArea; }
 
+    // Key and mode list (12 roots x 8 modes, plus Off).
+    int getScaleOptionCountForTest() const { return scaleCombo.getNumItems(); }
+    juce::String getScaleOptionTextForTest(int itemId) const;
+    juce::String getActiveScaleTextForTest() const;
+    bool setScaleOptionForTest(int itemId);
+    bool isPitchInActiveScaleForTest(int midiNote) const noexcept;
+
+    // CC and automation lanes below the velocity lane.
+    void setCcLaneVisible(bool visible);
+    void setAutomationLaneVisible(bool visible);
+    bool isCcLaneVisible() const noexcept { return showCcLane; }
+    bool isAutomationLaneVisible() const noexcept { return showAutomationLane; }
+    juce::Rectangle<int> getCcLaneBoundsForTest() const noexcept { return ccLaneBounds; }
+    juce::Rectangle<int> getAutomationLaneBoundsForTest() const noexcept { return automationLaneBounds; }
+    int getCcLanePointCountForTest() const;
+    int getAutomationLanePointCountForTest() const;
+    juce::Rectangle<int> getVelocityLaneBoundsForTest() const noexcept { return velocityLaneBounds; }
+    void setCcLaneTypeForTest(int controllerType);
+    int getCcLaneTypeForTest() const noexcept { return ccLaneType; }
+
+    // Step input mode.
+    void setStepInputEnabled(bool enabled);
+    bool isStepInputEnabled() const noexcept { return stepInputEnabled; }
+    double getStepInputCursorForTest() const noexcept { return stepInputBeat; }
+    bool stepInputNoteAtForTest(int pitch, double beat);
+
     /** Fired whenever MIDI notes are edited, undone, or redone so Arrange previews stay in sync. */
     std::function<void()> onNotesChanged;
 
@@ -191,6 +217,8 @@ private:
     void paintPianoKeys(juce::Graphics& g, juce::Rectangle<int> area);
     void paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> area);
     void paintVelocityLane(juce::Graphics& g, juce::Rectangle<int> area);
+    void paintCcLane(juce::Graphics& g, juce::Rectangle<int> area);
+    void paintAutomationLane(juce::Graphics& g, juce::Rectangle<int> area);
     void paintPlayhead(juce::Graphics& g, juce::Rectangle<int> clipArea);
 
     // Listeners
@@ -223,6 +251,9 @@ private:
     juce::Slider swingSlider;
     juce::ComboBox scaleCombo;
     juce::TextButton velocityToggleBtn;
+    juce::TextButton ccLaneBtn { "CC" };
+    juce::TextButton autoLaneBtn { "Auto" };
+    juce::TextButton stepInputBtn { "Step" };
     juce::TextButton popOutBtn { "Pop Out" };
 
     juce::ScrollBar horizontalScrollBar { false };
@@ -242,6 +273,10 @@ private:
     juce::Rectangle<int> gridBounds;
     juce::Rectangle<int> velocityGutterBounds;
     juce::Rectangle<int> velocityLaneBounds;
+    juce::Rectangle<int> ccGutterBounds;
+    juce::Rectangle<int> ccLaneBounds;
+    juce::Rectangle<int> automationGutterBounds;
+    juce::Rectangle<int> automationLaneBounds;
 
     // View & zoom state (initialized from norma::core tokens in constructor)
     float pixelsPerBeat = 0.0f;
@@ -250,6 +285,12 @@ private:
     float scrollYPx = 0.0f;
     bool hasInitializedScroll = false;
     bool showVelocityLane = true;
+    bool showCcLane = false;
+    bool showAutomationLane = false;
+    bool stepInputEnabled = false;
+    int ccLaneType = 1;
+    double stepInputBeat = 0.0;
+    bool stepInputCursorValid = false;
     double swingPercent = 0.0;
     int activeScaleIndex = 0; // 0=Off, 1=C Major, 2=A Minor, 3=D Minor, 4=G Major
 

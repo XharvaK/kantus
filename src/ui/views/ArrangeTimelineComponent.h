@@ -175,6 +175,14 @@ public:
     te::EditItemID getLiveMidiTargetForTest() const noexcept { return lastLiveMidiTargetId; }
     /** Canvas bounds of one take lane row of a track, for headless probing. */
     juce::Rectangle<int> getTakeLaneBoundsForTest(int audioTrackIndex, int takeIndex) const;
+    /** Canvas bounds of the MIDI conductor lane inside a MIDI summing stack. */
+    juce::Rectangle<int> getMidiConductorLaneBoundsForTest(te::FolderTrack& stack) const;
+    /** The named comp label the take folder header shows, for headless probing. */
+    juce::String getTakeFolderCompLabelForTest(te::AudioTrack& track,
+                                               const juce::String& folderId) const;
+    /** Names the comp segment that starts at segmentIndex and stores the name on the folder state. */
+    static bool setTakeFolderCompName(te::AudioTrack& track, const juce::String& folderId,
+                                      int segmentIndex, const juce::String& name);
     /** Hit zone of a take folder header inside a folder rectangle, for the 24 px hit target check. */
     juce::Rectangle<int> getTakeFolderHeaderHitBoundsForTest(juce::Rectangle<int> folderRect) const;
     /** Hit zone of the take folder chooser pill inside a folder rectangle, for the 24 px hit target check. */
@@ -418,7 +426,7 @@ public:
     void modifierKeysChanged(const juce::ModifierKeys& modifiers) override;
 
 private:
-    enum class RowKind { audioTrack, folderStack, takeLane, markerLane, chordLane };
+    enum class RowKind { audioTrack, folderStack, midiConductor, takeLane, markerLane, chordLane };
 
     struct DisplayRow {
         RowKind kind = RowKind::audioTrack;
@@ -662,6 +670,15 @@ private:
     juce::Rectangle<int> getTakeFolderChooserRect(juce::Rectangle<int> headerRect,
                                                   const ProjectController::TakeFolderInfo& folder) const;
     juce::PopupMenu buildTakeFolderMenu(const ProjectController::TakeFolderInfo& folder) const;
+    /** The folder state tree for one take folder id, or an invalid tree. */
+    static juce::ValueTree findTakeFolderState(const te::AudioTrack& track,
+                                               const juce::String& folderId);
+    /** The stored or default name of one comp segment ("Comp 1", "Comp 2", ...). */
+    static juce::String storedCompName(const te::AudioTrack& track, const juce::String& folderId,
+                                       int segmentIndex);
+    /** Header meta label for a take folder: the active comp name and its take count. */
+    juce::String takeFolderCompLabel(const te::AudioTrack& track,
+                                     const ProjectController::TakeFolderInfo& folder) const;
     /** Collapsed state of a track stack, kept on the track state as a non-undoable property. */
     bool isStackCollapsed(const te::Track& track) const;
     void setStackCollapsed(te::Track& track, bool collapsed);
