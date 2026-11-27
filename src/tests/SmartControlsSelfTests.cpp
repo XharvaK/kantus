@@ -5,7 +5,10 @@
 #include "engine/ProjectController.h"
 #include "engine/SmartControls.h"
 #include "engine/UndoScope.h"
+#include "engine/UserSettingsStore.h"
 #include "engine/commands/CommandSchemaHelpers.h"
+#include "ui/CommandRegistry.h"
+#include "ui/KeyCommandsWindow.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RightPaneHost.h"
 #include "ui/SmartControlsPanel.h"
@@ -265,11 +268,109 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
               && nearValue(targetVolume->volume.get(), 0.2f));
 }
 
+void runJ02Checks(const CheckFn& check)
+{
+    commands::CommandRegistry registry;
+    for (const auto& spec : commands::makeCoreCommandCatalog())
+        registry.add(spec);
+
+    const auto settingsRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                  .getChildFile("KantusJ02Settings_"
+                                                + juce::String(juce::Time::currentTimeMillis()));
+    settingsRoot.createDirectory();
+    const auto settingsFile = settingsRoot.getChildFile("settings.xml");
+
+    struct SettingsCleanup {
+        juce::File root;
+        ~SettingsCleanup() { root.deleteRecursively(); }
+    } cleanup { settingsRoot };
+
+    NormaLookAndFeel laf;
+    KeyCommandsWindow window(registry, settingsFile, laf);
+    window.setSize(720, 520);
+
+    check("J02 the window lists every command",
+          window.getRowCountForTest() == static_cast<int>(registry.all().size()));
+
+    const juce::String quantize = "kantus.edit.quantize";
+    const auto quantizeDefault = registry.keyMappingFor(quantize);
+
+    juce::String conflictWarning;
+    const juce::KeyPress conflicting('J', juce::ModifierKeys::commandModifier, 0);
+    const bool conflicted = window.remap(quantize, conflicting, &conflictWarning);
+
+    check("J02 a conflicting key is refused with a warning ('" + conflictWarning + "')",
+          ! conflicted && conflictWarning.contains("Join Regions")
+              && registry.keyMappingFor(quantize) == quantizeDefault);
+
+    const juce::KeyPress chosen('K',
+                                juce::ModifierKeys::commandModifier
+                                    | juce::ModifierKeys::altModifier,
+                                0);
+    juce::String remapWarning;
+    const bool remapped = window.remap(quantize, chosen, &remapWarning);
+
+    check("J02 remap accepts a free key ('" + remapWarning + "')",
+          remapped && registry.keyMappingFor(quantize) == chosen);
+
+    juce::String saveWarning;
+    const bool saved = window.saveMappings(&saveWarning);
+
+    check("J02 mappings save to UserSettingsStore ('" + saveWarning + "')", saved);
+    check("J02 settings.xml holds a KEY_MAPPINGS section",
+          UserSettingsStore::readChildCopy(settingsFile, "KEY_MAPPINGS") != nullptr);
+
+    registry.clearKeyMapping(quantize);
+    check("J02 clearing the mapping returns the catalog key",
+          registry.keyMappingFor(quantize) == quantizeDefault);
+
+    juce::String loadWarning;
+    const bool loaded = window.loadMappings(&loadWarning);
+
+    check("J02 reloading settings restores the remap ('" + loadWarning + "')",
+          loaded && registry.keyMappingFor(quantize) == chosen);
+
+    const auto json = window.exportMappingsJson();
+    bool exported = false;
+
+    if (auto* object = json.getDynamicObject())
+        exported = object->getProperty(quantize).toString().isNotEmpty();
+
+    check("J02 JSON export names the remapped command", exported);
+
+    registry.clearKeyMapping(quantize);
+    juce::String importWarning;
+    const bool imported = window.importMappingsJson(json, &importWarning);
+
+    check("J02 JSON import restores the mapping ('" + importWarning + "')",
+          imported && registry.keyMappingFor(quantize) == chosen);
+
+    auto* conflictingJson = new juce::DynamicObject();
+    conflictingJson->setProperty(quantize, "Ctrl+J");
+    juce::String refusedWarning;
+    const bool conflictImported = window.importMappingsJson(juce::var(conflictingJson),
+                                                            &refusedWarning);
+
+    check("J02 JSON import refuses a conflicting key ('" + refusedWarning + "')",
+          ! conflictImported && registry.keyMappingFor(quantize) == chosen);
+
+    int quantizeRow = -1;
+    for (int row = 0; row < window.getRowCountForTest(); ++row)
+        if (window.getRowCommandIdForTest(row) == quantize)
+            quantizeRow = row;
+
+    check("J02 the table shows the remapped key",
+          quantizeRow >= 0
+              && window.getRowShortcutTextForTest(quantizeRow)
+                     .contains(commands::CommandRegistry::keyPressToText(chosen)));
+}
+
 } // namespace
 
 void runSmartControlsSelfTests(AudioSession& session, const CheckFn& check)
 {
     runJ01Checks(session, check);
+    runJ02Checks(check);
 }
 
 } // namespace kantus::tests
