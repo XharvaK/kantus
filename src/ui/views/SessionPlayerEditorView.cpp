@@ -820,6 +820,13 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     whyLabel.setText("", juce::dontSendNotification);
     addAndMakeVisible(whyLabel);
 
+    // U-09 (R20 E9): the follow alignment line, also on the Main tab by default.
+    followStatusLabel.setComponentID("followStatus");
+    followStatusLabel.setFont(laf.makeFont(norma::core::text::meta));
+    followStatusLabel.setJustificationType(juce::Justification::centredLeft);
+    followStatusLabel.setText("", juce::dontSendNotification);
+    addAndMakeVisible(followStatusLabel);
+
     styleLabel.setText("Style", juce::dontSendNotification);
     styleLabel.setFont(laf.makeFont(norma::core::text::meta));
     addAndMakeVisible(styleLabel);
@@ -2196,6 +2203,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
     editChordsBtn.setVisible(isMain && playerType != "drummer");
     auditionToggle.setVisible(isMain);
     whyLabel.setVisible(isMain);
+    followStatusLabel.setVisible(isMain);
 
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
         button->setVisible(isMain);
@@ -2240,8 +2248,10 @@ void SessionPlayerEditorView::refreshFromClip()
         }
         titleFullText = playerDisplayName + " (region missing)";
         whyFullText = {};
+        followStatusFullText = "Not following";
         updateTitleText();
         updateWhyText();
+        updateFollowStatus();
         repaint();
         return;
     }
@@ -2252,6 +2262,22 @@ void SessionPlayerEditorView::refreshFromClip()
     updateTitleText();
     whyFullText = propertyOf(PlayerController::explain(*clip), "text").toString();
     updateWhyText();
+
+    followStatusFullText = "Not following";
+    if (const auto follow = PlayerController::resolvedFollowTrack(*clip); follow.isValid()) {
+        juce::String name = follow.toString();
+        if (auto* track = te::findTrackForID(clip->edit, follow))
+            name = track->getName();
+
+        const double strength = static_cast<double>(propertyOf(recipe, "followStrength"));
+        const double alignment = static_cast<double>(
+            propertyOf(PlayerController::inspect(*clip), "followAlignment"));
+
+        followStatusFullText = "Following " + name + ", lock "
+                               + juce::String(juce::roundToInt(strength * 100.0)) + "%, alignment "
+                               + juce::String(juce::roundToInt(alignment * 100.0)) + "%";
+    }
+    updateFollowStatus();
 
     const auto styleId = propertyOf(recipe, "style").toString();
     int styleIndex = -1;
@@ -2412,6 +2438,7 @@ void SessionPlayerEditorView::applyThemeColours()
 
     title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
     whyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+    followStatusLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_tertiary));
     styleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     presetLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     topFollowLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
@@ -2742,6 +2769,20 @@ void SessionPlayerEditorView::updateWhyText()
     whyLabel.setTooltip(cut ? whyFullText : juce::String());
 }
 
+void SessionPlayerEditorView::updateFollowStatus()
+{
+    // U-09: the same one line ellipsis rule as the why line.
+    const auto font = followStatusLabel.getFont();
+    const auto width = static_cast<float>(std::max(0, followStatusLabel.getWidth()
+                                                       - followStatusLabel.getBorderSize().getLeftAndRight()));
+    const bool cut = followStatusFullText.isNotEmpty()
+                     && text_fit::isCut(followStatusFullText, font, width);
+    followStatusLabel.setText(cut ? text_fit::endEllipsis(followStatusFullText, font, width)
+                                  : followStatusFullText,
+                              juce::dontSendNotification);
+    followStatusLabel.setTooltip(cut ? followStatusFullText : juce::String());
+}
+
 void SessionPlayerEditorView::resized()
 {
     const int margin = px(norma::core::space::s12);
@@ -2789,6 +2830,10 @@ void SessionPlayerEditorView::resized()
 
     // U-08: the why line is the first row of the Main tab, under the header.
     whyLabel.setBounds(mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs)));
+    mainBodyBounds.removeFromTop(px(norma::core::space::s4));
+
+    // U-09: the follow status sits beside it, one line below.
+    followStatusLabel.setBounds(mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs)));
     mainBodyBounds.removeFromTop(px(norma::core::space::s4));
 
     // U-05: the take strip spans the bottom of the Main tab.

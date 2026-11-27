@@ -175,6 +175,7 @@ private:
     void updateComponentVisibility();
     void updateTitleText();
     void updateWhyText();
+    void updateFollowStatus();
 
     int drumPreviewBarCount() const;
     bool scrollDrumPreviewByBar(int deltaBars);
@@ -211,8 +212,10 @@ private:
 
     juce::String titleFullText;
     juce::String whyFullText;
+    juce::String followStatusFullText;
     juce::Label title;
     juce::Label whyLabel;
+    juce::Label followStatusLabel;
     juce::Label styleLabel;
     juce::ComboBox styleBox;
     juce::Label presetLabel;
