@@ -1,7 +1,9 @@
 #include "tests/OddMeterSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
+#include "engine/GrooveLibrary.h"
 
 #include <cmath>
 #include <vector>
@@ -109,6 +111,15 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         check ("OddMeter_9_8KickAndSnareFollow2Plus2Plus2Plus3",
                groupKicks && backbeat && noRoundedBar);
+        const int downbeatKickVelocity = static_cast<int> (velocityAt (notes, 36, 0.0));
+        const int backbeatVelocity = static_cast<int> (velocityAt (notes, 38, 3.0));
+        const int groupHatVelocity = static_cast<int> (velocityAt (notes, 42, 1.0));
+        check ("OddMeter_9_8Measured (notes " + juce::String (static_cast<int> (notes.size()))
+                   + ", kick " + juce::String (downbeatKickVelocity)
+                   + ", snare " + juce::String (backbeatVelocity)
+                   + ", hat " + juce::String (groupHatVelocity) + ")",
+               downbeatKickVelocity > backbeatVelocity
+               && backbeatVelocity > groupHatVelocity && groupHatVelocity > 0);
         check ("OddMeter_9_8GroupStartKickIsAccented",
                velocityAt (notes, 36, 0.0) > velocityAt (notes, 36, 1.0));
     }
@@ -202,6 +213,33 @@ void runOddMeterSelfTests (const CheckFn& check)
         check ("OddMeter_DrummerIsDeterministic",
                ! first.empty() && first.size() == second.size()
                && DrummerGenerator::goldenHash (first) == DrummerGenerator::goldenHash (second));
+    }
+
+    // K-01: zero corpus choice and zero rock fallback in an odd meter, even for a style
+    // without a dedicated profile. Both named groupings are reachable and named.
+    {
+        const auto variants = meters::groupingVariants (9, 8);
+        const bool twoVariants = variants.size() == 2
+                                 && meters::groupingName (9, 8, 0) == "2+2+2+3"
+                                 && meters::groupingName (9, 8, 1) == "3+2+2+2";
+        check ("OddMeter_9_8BothGroupingsAreRepresentable", twoVariants);
+
+        const auto context = oddContext (9, 8, 2);
+        auto request = oddRequest (2, 5);
+        request.style = "polka";
+        const auto notes = DrummerGenerator::generate (request, context);
+        const auto info = DrummerGenerator::lastGenerationInfo();
+
+        juce::String corpusReason;
+        const bool corpusRefused = ! DrumGrooveEngine::canServe (request, context,
+                                                                 GrooveLibrary::shared(),
+                                                                 &corpusReason);
+        check ("OddMeter_NoCorpusNoRockFallbackForUnknownStyle",
+               ! notes.empty() && info.oddMeter && ! info.corpusTablesUsed
+               && ! info.rockFallback && info.fallbackWarning.isEmpty()
+               && info.rulesProfile == "oddMeter"
+               && std::abs (info.barLengthBeats - 4.5) < 1.0e-9
+               && corpusRefused && corpusReason.contains ("odd meter"));
     }
 }
 

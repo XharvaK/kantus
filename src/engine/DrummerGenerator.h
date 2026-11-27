@@ -4,6 +4,7 @@
 
 #include "engine/BandContext.h"
 
+#include <utility>
 #include <vector>
 
 namespace kantus {
@@ -105,6 +106,26 @@ struct DrummerRequest
 
     // A3-09: an optional per-group pattern that forces its mains and clears its off cells.
     DrumPattern pattern;
+};
+
+/**
+    What the rules drummer did for the last generate() call, for receipts and tests.
+
+    The rules generator never plays corpus phrases; corpusTablesUsed reports whether the
+    measured GrooveStats velocity and ghost tables shaped this take. An odd meter sets
+    oddMeter, never consults the corpus tables, and never reports a rock fallback: it plays
+    the shared odd meter group layer, so fallbackWarning stays empty.
+*/
+struct DrummerGenerationInfo
+{
+    bool oddMeter = false;
+    bool corpusTablesUsed = false;
+    bool rockFallback = false;
+    juce::String rulesProfile;
+    juce::String fallbackWarning;
+    double barLengthBeats = 4.0;
+    std::vector<double> groupStarts;                 // bar 0, region relative quarter beats
+    std::vector<std::pair<double, double>> fillSpans; // output beat start and end
 };
 
 /**
@@ -213,6 +234,9 @@ public:
 
     /** True when the style has its own rules profile. Unknown styles fall back to rock. */
     static bool hasDedicatedProfile (const juce::String& style);
+
+    /** The receipt of the last generate() call on this thread. */
+    static DrummerGenerationInfo lastGenerationInfo();
 
     /** Reads a recipe back, filling missing or malformed fields from the defaults. */
     static DrummerRequest presetFromVar (const juce::var& preset);

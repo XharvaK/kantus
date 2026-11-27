@@ -346,6 +346,29 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
     context.pocket.beatUnit = 4.0 / juce::jmax (1, static_cast<int> (sig.denominator.get()));
     context.pocket.bpm = edit.tempoSequence.getTempoAt (startPos).getBpm();
     context.regionStartBar = static_cast<int> (std::floor (start / context.beatsPerBar() + 1.0e-6));
+
+    // R20 BA8 and K10: the meter grouping every player reads. The two named variants of an
+    // asymmetric meter alternate with the absolute bar parity, so a region that starts on an
+    // even bar states the first grouping and the next bar its rotation; a regular meter stores
+    // its even grouping, which keeps the old player behaviour.
+    {
+        const auto variants = meters::groupingVariants (context.pocket.beatsPerBar,
+                                                        context.meterDenominator());
+
+        if (! variants.empty())
+        {
+            const int bars = juce::jmax (1, context.numBars());
+            context.pocket.groupStarts.reserve (static_cast<std::size_t> (bars));
+
+            for (int bar = 0; bar < bars; ++bar)
+            {
+                const int absBar = context.regionStartBar + bar;
+                const auto index = static_cast<std::size_t> (std::abs (absBar))
+                                   % variants.size();
+                context.pocket.groupStarts.push_back (variants[index]);
+            }
+        }
+    }
     context.pocket.swing = juce::jlimit (0.0, 1.0, options.swing);
     context.pocket.swingSixteenths = options.swingSixteenths;
     context.pocket.feel = juce::jlimit (-1.0, 1.0, options.feel);

@@ -2245,11 +2245,21 @@ bool DrumGrooveEngine::canServe (const DrummerRequest& request, const BandContex
     if (! library.isLoaded())
         return fail ("library not loaded");
 
-    const bool quarterUnit = std::abs (context.pocket.beatUnit - 1.0) < 1.0e-9;
+    // K-01: the corpus is a library of 4/4 phrases. Any other bar length, or any asymmetric
+    // grouping, is the odd meter rules layer's job, and the reason says so before the style
+    // is even considered.
+    const double barBeats = context.beatsPerBar();
+    const double roundedBar = std::round (barBeats);
 
-    if (context.pocket.beatsPerBar != kBeatsPerBar || ! quarterUnit)
-        return fail ("meter " + juce::String (context.pocket.beatsPerBar) + "/"
-                     + (quarterUnit ? juce::String ("4") : juce::String ("8")) + " not in corpus");
+    if (std::abs (barBeats - roundedBar) > 1.0e-9
+        || context.isOddMeter()
+        || std::abs (context.pocket.beatUnit - 1.0) > 1.0e-9
+        || context.pocket.beatsPerBar != kBeatsPerBar)
+    {
+        return fail ("meter " + meters::signatureId (context.pocket.beatsPerBar,
+                                                     context.meterDenominator())
+                     + " is not a whole 4/4 phrase, the odd meter rules layer plays it");
+    }
 
     const auto families = familyNamesFor (request.style);
 

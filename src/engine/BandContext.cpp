@@ -247,6 +247,87 @@ std::vector<int> ChordSpan::pitchClasses() const
 }
 
 //==============================================================================
+namespace meters {
+
+int groupingVariantCount (int numerator, int denominator) noexcept
+{
+    if (denominator == 8)
+    {
+        if (numerator == 9 || numerator == 7)
+            return 2;
+    }
+
+    if (denominator == 4 && numerator == 5)
+        return 2;
+
+    return 1;
+}
+
+std::vector<std::vector<double>> groupingVariants (int numerator, int denominator)
+{
+    // Group starts in quarter note beats. The two named variants of an asymmetric meter
+    // rotate the same group lengths, so a region can state either one deterministically.
+    if (denominator == 8 && numerator == 9)
+        return { { 0.0, 1.0, 2.0, 3.0 },        // 2+2+2+3
+                 { 0.0, 1.5, 2.5, 3.5 } };      // 3+2+2+2
+
+    if (denominator == 8 && numerator == 7)
+        return { { 0.0, 1.0, 2.0 },             // 2+2+3
+                 { 0.0, 1.5, 2.5 } };           // 3+2+2
+
+    if (denominator == 4 && numerator == 5)
+        return { { 0.0, 3.0 },                  // 3+2
+                 { 0.0, 2.0 } };                // 2+3
+
+    if (denominator == 4 && numerator == 4)
+        return { { 0.0, 1.0, 2.0, 3.0 } };      // four quarter pulses, 2+2+2+2 eighths
+
+    if (denominator == 4 && numerator == 3)
+        return { { 0.0, 1.0, 2.0 } };           // three quarter pulses
+
+    if (denominator == 8 && numerator == 6)
+        return { { 0.0, 1.5, 3.0 } };           // 3+3 eighths
+
+    if (denominator == 8 && numerator == 12)
+        return { { 0.0, 3.0 } };                // two dotted half groups, 6+6 eighths
+
+    return {};
+}
+
+juce::String groupingName (int numerator, int denominator, int variant)
+{
+    if (denominator == 8 && numerator == 9)
+        return variant == 1 ? "3+2+2+2" : "2+2+2+3";
+
+    if (denominator == 8 && numerator == 7)
+        return variant == 1 ? "3+2+2" : "2+2+3";
+
+    if (denominator == 4 && numerator == 5)
+        return variant == 1 ? "2+3" : "3+2";
+
+    if (denominator == 4 && numerator == 4)
+        return "2+2+2+2";
+
+    if (denominator == 4 && numerator == 3)
+        return "3";
+
+    if (denominator == 8 && numerator == 6)
+        return "3+3";
+
+    if (denominator == 8 && numerator == 12)
+        return "6+6";
+
+    return {};
+}
+
+juce::String signatureId (int numerator, int denominator)
+{
+    return juce::String (numerator) + "/" + juce::String (denominator);
+}
+
+} // namespace meters
+
+//==============================================================================
 int BandContext::numBars() const noexcept
 {
     return juce::jmax (1, static_cast<int> (std::ceil (regionLengthBeats / beatsPerBar() - 1.0e-6)));
@@ -255,6 +336,65 @@ int BandContext::numBars() const noexcept
 int BandContext::barOf (double beat) const noexcept
 {
     return juce::jmax (0, static_cast<int> (std::floor ((beat + 1.0e-6) / beatsPerBar())));
+}
+
+const std::vector<double>& BandContext::groupStartsRelative (int bar) const noexcept
+{
+    static const std::vector<double> empty;
+
+    if (pocket.groupStarts.empty() || bar < 0)
+        return empty;
+
+    const auto index = static_cast<std::size_t> (bar) % pocket.groupStarts.size();
+    return pocket.groupStarts[index];
+}
+
+std::vector<double> BandContext::groupStartsInBar (int bar) const
+{
+    std::vector<double> result;
+    const auto& relative = groupStartsRelative (bar);
+    const double start = barStart (bar);
+    result.reserve (relative.size());
+
+    for (double group : relative)
+        result.push_back (start + group);
+
+    return result;
+}
+
+bool BandContext::isGroupStart (double beat, double tolerance) const noexcept
+{
+    if (! hasGrouping())
+        return false;
+
+    const int bar = barOf (beat);
+
+    for (double group : groupStartsRelative (bar))
+        if (std::abs (beat - (barStart (bar) + group)) <= tolerance)
+            return true;
+
+    return false;
+}
+
+double BandContext::nextGroupStartAtOrAfter (double beat, double tolerance) const noexcept
+{
+    if (! hasGrouping())
+        return beat;
+
+    const int firstBar = barOf (beat);
+
+    for (int bar = firstBar; bar <= firstBar + 1; ++bar)
+    {
+        for (double group : groupStartsRelative (bar))
+        {
+            const double absolute = barStart (bar) + group;
+
+            if (absolute >= beat - tolerance)
+                return absolute;
+        }
+    }
+
+    return barStart (firstBar + 1);
 }
 
 ChordSpan BandContext::tonicChord (double start, double end) const

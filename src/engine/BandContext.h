@@ -195,7 +195,40 @@ struct PocketFrame
     double feel = 0.0;                // -1 laid back .. +1 pushing
     double humanize = 0.5;            // 0..1, 0.5 is "as a good player plays"
     std::uint32_t bandSeed = 1;       // one seed for the whole band's pocket
+
+    /** Odd meter grouping, one entry per bar of the region: bar relative group starts in
+        quarter note beats, always starting at 0. Empty means the context has no grouping,
+        which is the neutral 4/4 behaviour. Regular meters store their even grouping here
+        too, but only an asymmetric meter takes the odd meter paths (BandContext::isOddMeter).
+        Examples: 9/8 2+2+2+3 is { 0, 1, 2, 3 } and 3+2+2+2 is { 0, 1.5, 2.5, 3.5 };
+        7/8 2+2+3 is { 0, 1, 2 }; 5/4 3+2 is { 0, 3 }. */
+    std::vector<std::vector<double>> groupStarts;
 };
+
+//==============================================================================
+/** The grouping vocabulary shared by the builder, the players and the tests.
+
+    Group starts are quarter note beats relative to the bar, so the same values work for
+    every player. A signature with two named groups has two variants; the builder picks one
+    per bar deterministically from the absolute bar parity, so a region starting on an even
+    bar states the first named grouping and the next bar its rotation.
+*/
+namespace meters {
+
+/** Number of named groupings for a signature: 2 for 9/8, 7/8 and 5/4, 1 for the regular
+    meters, 0 for a signature with no model. */
+int groupingVariantCount (int numerator, int denominator) noexcept;
+
+/** The named groupings as bar relative group starts in quarter note beats. */
+std::vector<std::vector<double>> groupingVariants (int numerator, int denominator);
+
+/** The canonical name, for example "2+2+2+3" or "3+2+2+2"; empty when there is no model. */
+juce::String groupingName (int numerator, int denominator, int variant);
+
+/** "9/8" style text, for reasons and receipts. */
+juce::String signatureId (int numerator, int denominator);
+
+} // namespace meters
 
 /** Who may be busy in a bar, so the other players leave room (R20 I5). */
 enum class FillOwner { none, drums, bass, keys };
@@ -283,6 +316,46 @@ struct BandContext
     int numBars() const noexcept;
     int barOf (double beat) const noexcept;
     double barStart (int bar) const noexcept { return bar * beatsPerBar(); }
+
+    //==========================================================================
+    // Meter grouping (R20 BA8 and K10)
+
+    /** The signature denominator implied by beatUnit: 8 for an x/8 meter, else 4. */
+    int meterDenominator() const noexcept
+    {
+        const double unit = pocket.beatUnit > 0.0 ? pocket.beatUnit : 1.0;
+        return unit < 0.999 ? 8 : 4;
+    }
+
+    /** True for a signature with more than one named grouping: 9/8, 7/8 and 5/4.
+        Regular meters (4/4, 3/4, 6/8, 12/8) keep their existing player behaviour. */
+    bool isOddMeter() const noexcept
+    {
+        return meters::groupingVariantCount (pocket.beatsPerBar, meterDenominator()) > 1;
+    }
+
+    /** The meter's own pulse in quarter note beats: the denominator unit. The last pulse
+        before a group start is one pulse before it (BA2 approach placement). */
+    double pulseBeats() const noexcept
+    {
+        return pocket.beatUnit > 0.0 ? pocket.beatUnit : 1.0;
+    }
+
+    bool hasGrouping() const noexcept { return ! pocket.groupStarts.empty(); }
+
+    /** The stored group starts of one bar, bar relative, or an empty list when the context
+        has no grouping. The pattern repeats when a region is longer than the stored list. */
+    const std::vector<double>& groupStartsRelative (int bar) const noexcept;
+
+    /** The group starts of one bar in region beats. Empty when the context has no grouping. */
+    std::vector<double> groupStartsInBar (int bar) const;
+
+    /** True when beat is a group start within tolerance. False without a grouping. */
+    bool isGroupStart (double beat, double tolerance = 1.0e-6) const noexcept;
+
+    /** The first group start at or after beat. Without a grouping the beat comes back
+        unchanged, so a caller that always calls this keeps the neutral behaviour. */
+    double nextGroupStartAtOrAfter (double beat, double tolerance = 1.0e-6) const noexcept;
 
     //==========================================================================
     // Harmony

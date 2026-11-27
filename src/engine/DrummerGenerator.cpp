@@ -36,6 +36,9 @@ constexpr double kLimbWindowMs = 15.0;
 constexpr double kReboundWindowMs = 120.0;
 constexpr double kDriftShare = 0.7;
 
+/** Receipt of the last generate() call on this thread, for inspect and tests. */
+thread_local DrummerGenerationInfo gLastGenerationInfo;
+
 double clamp01 (double value) noexcept
 {
     return juce::jlimit (0.0, 1.0, value);
@@ -797,6 +800,30 @@ StyleProfile makeMinimal()
     return s;
 }
 
+StyleProfile makeTurkishPop()
+{
+    // K-03: a straight Turkish pop feel with a strong davul like downbeat and a snare on
+    // the aksak backbeat. The odd meter layer places every accent on the group starts.
+    // Velocities are UNVERIFIED starting values, to be reviewed by the Owner by ear.
+    StyleProfile s;
+    s.id = "turkishpop";
+    s.kick = { 0.0, 2.0 };
+    s.kickVariation = { 0.0, 1.5, 2.5 };
+    s.snare = { 1.0, 3.0 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.0, 1.0, 2.0, 3.0 };
+    s.kickVelocity = 112;
+    s.snareVelocity = 106;
+    s.hatAccentVelocity = 88;
+    s.hatNormalVelocity = 66;
+    s.accentGap = 72.0;
+    s.ghostBase = 0.35;
+    s.compChance = 0.2;
+    s.openHatChance = 0.15;
+    s.velocityCorrelation = 0.4;
+    return s;
+}
+
 StyleProfile styleProfileFor (const juce::String& styleName)
 {
     auto id = styleName.trim().toLowerCase();
@@ -820,6 +847,7 @@ StyleProfile styleProfileFor (const juce::String& styleName)
     if (id == "electro")    return makeElectro();
     if (id == "lofi")       return makeLoFi();
     if (id == "minimal")    return makeMinimal();
+    if (id == "turkishpop") return makeTurkishPop();
     if (id == "gospel")     return makeGospel();
     if (id == "blues")      return makeBlues();
     if (id == "soul")       return makeSoul();
@@ -1319,6 +1347,210 @@ void appendSkeleton (std::vector<RawHit>& hits,
 }
 
 // ---------------------------------------------------------------------------
+// K-01: odd meter group layer.
+// ---------------------------------------------------------------------------
+
+/** The group starts of one bar. A context built by BandContextBuilder carries them; a
+    hand built context without them falls back to the named variant of its signature, picked
+    by the absolute bar parity, so the odd path is still deterministic. */
+std::vector<double> groupStartsFor (const BandContext& context, int bar)
+{
+    auto starts = context.groupStartsRelative (bar);
+
+    if (! starts.empty())
+        return starts;
+
+    const auto variants = meters::groupingVariants (context.pocket.beatsPerBar,
+                                                    context.meterDenominator());
+
+    if (variants.empty())
+        return { 0.0 };
+
+    const int absBar = context.regionStartBar + bar;
+    return variants[static_cast<std::size_t> (std::abs (absBar)) % variants.size()];
+}
+
+/** The group that carries the backbeat: the last group start of the bar. 9/8 2+2+2+3 puts
+    the snare on the last group (3), 3+2+2+2 on 3.5; 5/4 3+2 on 3, 2+3 on 2. The rotation of
+    the grouping therefore rotates the backbeat with it instead of pinning beat 2 or 4. */
+double backbeatGroupOf (const std::vector<double>& starts, double barLength) noexcept
+{
+    juce::ignoreUnused (barLength);
+    return starts.empty() ? 0.0 : starts.back();
+}
+
+/** Kick, snare, hats, ghosts, percussion and brushes on the meter's group starts.
+
+    The layer is shared by every style: the group positions come from the meter, the
+    velocities and ghost density from the style. An odd meter therefore never falls back to
+    the rock four beat skeleton, even for a style without a dedicated profile.
+*/
+void appendGroupedSkeleton (std::vector<RawHit>& hits,
+                            const DrummerRequest& request,
+                            const StyleProfile& style,
+                            const BandContext& context,
+                            int grooveBars)
+{
+    const double barLength = juce::jmax (0.25, context.beatsPerBar());
+    const double scale = timeScaleFor (request);
+    const int kickAccent = style.kickVelocity + intensityShift (request.intensity, 1.0);
+    const int kickNormal = juce::jmax (1, style.kickVelocity - 10 + intensityShift (request.intensity, 0.8));
+    const int snareAccent = style.snareVelocity + intensityShift (request.intensity, 1.0);
+    const int hatAccent = style.hatAccentVelocity + intensityShift (request.intensity, 0.8);
+    const int hatNormal = style.hatNormalVelocity + intensityShift (request.intensity, 0.6);
+    const auto liftStream = players::stream (request.seed, players::tag ("drum.lift"));
+    const auto openStream = players::stream (request.seed, players::tag ("drum.open"));
+    const auto hatStream = players::stream (request.seed, players::tag ("drum.hatVariation"));
+    const auto ghostStream = players::stream (request.seed, players::tag ("drum.ghostGroup"));
+    const auto percStream = players::stream (request.seed, players::tag ("drum.percGroup"));
+
+    auto add = [&hits, scale] (DrumPiece piece, int pitch, double grooveBeat, double grooveLength,
+                               int velocity, const char* articulation, bool swingable)
+    {
+        RawHit hit;
+        hit.piece = piece;
+        hit.pitch = pitch;
+        hit.beat = grooveBeat * scale;
+        hit.length = grooveLength * scale;
+        hit.velocity = velocity;
+        hit.swingable = swingable;
+        hit.articulation = articulation;
+        hits.push_back (hit);
+    };
+
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        const double barStart = static_cast<double> (bar) * barLength;
+        const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+        const auto starts = groupStartsFor (context, bar);
+        const double backbeat = backbeatGroupOf (starts, barLength);
+        const bool brushTaps = brushUsesTaps (request, style);
+        const double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity)
+                                  * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0);
+
+        // Group starts: kick on every group except the backbeat group, a snare on the
+        // backbeat group, an accented hat (or ride) on every group, a crash on the downbeat.
+        for (double group : starts)
+        {
+            if (group >= barLength - kEpsilon)
+                continue;
+
+            const bool onBackbeat = sameGrid (group, backbeat);
+
+            if (onBackbeat)
+            {
+                add (DrumPiece::snare, kSnarePitch, barStart + group, 0.25, snareAccent,
+                     brushTaps ? "brush.tap" : "accent", true);
+            }
+            else
+            {
+                add (DrumPiece::kick, kKickPitch, barStart + group, 0.25,
+                     sameGrid (group, 0.0) ? kickAccent : kickNormal,
+                     sameGrid (group, 0.0) ? "accent" : "normal", true);
+            }
+
+            if (sameGrid (group, 0.0))
+            {
+                add (DrumPiece::crash, request.crashNote, barStart + group, 1.0,
+                     112 + juce::roundToInt (6.0 * clamp01 (request.intensity)), "crash", false);
+            }
+            else if (style.ridePattern)
+            {
+                add (DrumPiece::ride, request.rideNote, barStart + group, 0.3,
+                     style.rideAccentVelocity + intensityShift (request.intensity, 0.8),
+                     "accent", true);
+            }
+            else
+            {
+                const int slot = slotTickOf (group);
+                const bool open = openChance > 0.0
+                                  && players::unit (openStream, absBar,
+                                                    static_cast<std::uint32_t> (slot)) < openChance;
+
+                if (open)
+                    add (DrumPiece::hatOpen, request.openHatNote, barStart + group, 0.75,
+                         hatAccent, "open", true);
+                else
+                    add (DrumPiece::hatClosed, request.closedHatNote, barStart + group, 0.12,
+                         hatAccent, "accent", true);
+            }
+
+            // The tambourine marks the same group starts as the hands.
+            if (request.percussion == "tambourine")
+                add (DrumPiece::tambourine, 54, barStart + group, 0.1,
+                     juce::jlimit (1, 127, hatAccent - 6), "percussion.tambourine", true);
+        }
+
+        // The eighth grid between the groups keeps the pulse flowing, unaccented.
+        for (double position = 0.5; position < barLength - kEpsilon; position += 0.5)
+        {
+            if (containsPosition (starts, position))
+                continue;
+
+            const int slot = slotTickOf (position);
+
+            if (style.ridePattern)
+            {
+                add (DrumPiece::ride, request.rideNote, barStart + position, 0.3,
+                     style.rideNormalVelocity + intensityShift (request.intensity, 0.6), "ride", true);
+            }
+            else
+            {
+                const int variation = juce::roundToInt (
+                    players::normal (hatStream, absBar, static_cast<std::uint32_t> (slot)) * 5.0);
+
+                add (DrumPiece::hatClosed, request.closedHatNote, barStart + position, 0.12,
+                     hatNormal + variation, "closed", true);
+            }
+
+            if (request.percussion == "shaker")
+                add (DrumPiece::shaker, 70, barStart + position, 0.1,
+                     juce::jlimit (1, 127, hatNormal + intensityShift (request.intensity, 0.4)),
+                     "percussion.shaker", true);
+        }
+
+        // Ghosts sit on the sixteenth offbeats inside each group, never on a group start
+        // or on the backbeat group. Their count follows Ghost Amount, not a corpus table.
+        for (double position = 0.25; position < barLength - kEpsilon; position += 0.5)
+        {
+            if (containsPosition (starts, position) || sameGrid (position, backbeat))
+                continue;
+
+            const double chance = style.ghostBase * (0.25 + 0.75 * clamp01 (request.ghostAmount))
+                                  * (0.5 + 0.5 * clamp01 (request.intensity));
+
+            if (players::unit (ghostStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) >= chance)
+                continue;
+
+            const int velocity = juce::jlimit (18, 44,
+                                               28 + juce::roundToInt (14.0 * clamp01 (request.ghostAmount)));
+            add (DrumPiece::snareGhost, kSnarePitch, barStart + position, 0.08, velocity, "ghost", true);
+        }
+
+        if (style.clapWithSnare || style.clapBackbeat || request.percussion == "claps")
+            add (DrumPiece::clap, kClapPitch, barStart + backbeat, 0.25,
+                 style.clapVelocity + intensityShift (request.intensity, 0.9), "clap", true);
+
+        // A brush layer taps the group starts instead of sweeping a four beat cycle.
+        if (request.brushMode == "taps" || request.brushMode == "auto")
+            for (double group : starts)
+                if (group < barLength - kEpsilon)
+                    add (DrumPiece::snare, kSnarePitch, barStart + group, 0.18,
+                         snareAccent - kBrushTapSoften, "brush.tap", true);
+
+        // A seeded pickup on the last group of the phrase keeps the aksak lilt alive.
+        if ((bar % 4) == 3)
+        {
+            const double pickup = players::unit (liftStream, absBar);
+
+            if (pickup < 0.35 + 0.5 * clamp01 (request.complexity))
+                add (DrumPiece::kick, kKickPitch, barStart + barLength - 0.25, 0.2,
+                     kickNormal, "normal", true);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // A2-01 and A2-02: measured ghost count and measured velocities.
 // ---------------------------------------------------------------------------
 
@@ -1594,14 +1826,17 @@ double fillStepFor (const StyleProfile& style, double fills, double fillComplexi
 }
 
 std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StyleProfile& style,
-                                    int grooveBars, double scale)
+                                    int grooveBars, double scale, double barLengthOverride = 0.0)
 {
     std::vector<FillSpan> spans;
 
     if (request.fills <= 0.0)
         return spans;
 
-    const double barLength = static_cast<double> (request.beatsPerBar);
+    // K-01: an odd meter passes its real fractional bar length, so a fill always ends on
+    // the next bar line instead of a rounded whole beat.
+    const double barLength = barLengthOverride > 0.0 ? barLengthOverride
+                                                     : static_cast<double> (request.beatsPerBar);
     const double step = fillStepFor (style, request.fills, request.fillComplexity);
     const double endFillBeats = 1.0 + 1.5 * request.fills;
     const double midFactor = request.fills > 0.66 ? 0.5 : 0.4;
@@ -2051,7 +2286,10 @@ void appendPushes (std::vector<RawHit>& hits,
         if (! pushes[i])
             continue;
 
-        const double anticipation = context.sections[i].startBeat - 0.5;
+        // K-01: an odd meter anticipates by its own pulse (an eighth in 9/8, a quarter in
+        // 5/4), not by a fixed eighth.
+        const double anticipation = context.sections[i].startBeat
+                                    - (context.isOddMeter() ? context.pulseBeats() : 0.5);
 
         if (anticipation < 0.0 || anticipation >= context.regionLengthBeats - kEpsilon)
             continue;
@@ -2903,7 +3141,19 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
 std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawRequest, const BandContext& context)
 {
     const auto request = normalised (rawRequest);
-    const auto style = styleProfileFor (request.style);
+    const bool oddMeter = context.isOddMeter();
+    auto style = styleProfileFor (request.style);
+
+    // K-01: an odd meter never plays the rock fallback. A style without a dedicated profile
+    // gets the odd meter Turkish pop profile, marked not a fallback, so the group layer owns
+    // the take and no warning claims a rock profile answered.
+    if (oddMeter && style.fallback)
+    {
+        style = makeTurkishPop();
+        style.id = "oddMeter";
+        style.fallback = false;
+    }
+
     const auto map = DrumMap::generalMidi();
     const double scale = timeScaleFor (request);
     const int grooveBars = grooveBarsFor (request);
@@ -2911,17 +3161,42 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                                   ? context.regionLengthBeats
                                   : static_cast<double> (request.bars) * static_cast<double> (request.beatsPerBar);
     const double bpm = juce::jmax (20.0, request.bpm);
-    const auto spans = fillSpansFor (request, style, grooveBars, scale);
+    const double fillBarLength = oddMeter ? juce::jmax (0.25, context.beatsPerBar()) : 0.0;
+    const auto spans = fillSpansFor (request, style, grooveBars, scale, fillBarLength);
+
+    // Receipt for inspect and tests. An odd meter consults no corpus table, so it can never
+    // report a corpus choice or a rock profile fallback.
+    DrummerGenerationInfo info;
+    info.oddMeter = oddMeter;
+    info.rulesProfile = style.id;
+    info.rockFallback = style.fallback;
+    info.barLengthBeats = context.beatsPerBar();
+    info.fallbackWarning = style.fallback
+                               ? "style " + request.style + " falls back to the rock rules profile"
+                               : juce::String();
+    info.groupStarts = groupStartsFor (context, 0);
+
+    for (const auto& span : spans)
+        info.fillSpans.push_back ({ span.startOut, span.startOut + span.lengthOut });
 
     std::vector<RawHit> hits;
     hits.reserve (static_cast<std::size_t> (grooveBars) * 40 + 16);
 
     const auto& stats = GrooveStats::shared();
-    const int family = rulesFamilyFor (request.style, stats);
+    const int family = oddMeter ? -1 : rulesFamilyFor (request.style, stats);
 
-    appendSkeleton (hits, request, style, context, grooveBars);
-    applyMeasuredVelocities (hits, request, style, context, family, stats);
-    applyGhostTarget (hits, request, style, context, grooveBars, family, stats);
+    if (oddMeter)
+    {
+        appendGroupedSkeleton (hits, request, style, context, grooveBars);
+        info.corpusTablesUsed = false;
+    }
+    else
+    {
+        appendSkeleton (hits, request, style, context, grooveBars);
+        applyMeasuredVelocities (hits, request, style, context, family, stats);
+        applyGhostTarget (hits, request, style, context, grooveBars, family, stats);
+        info.corpusTablesUsed = family >= 0 && stats.isBuilt();
+    }
 
     // The hi-hat foot closes on a fill's first beat when an open hat is still ringing.
     std::vector<RawHit> pedals;
@@ -2958,18 +3233,31 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
         appendFillNotes (hits, request, style, span, shape, scale);
 
         // A heavy fill ends with a crash on the next downbeat. A fill at the region end
-        // sets nothing, because that crash would sit past the region.
+        // sets nothing, because that crash would sit past the region. The odd meter group
+        // layer already writes a downbeat crash, so the two are never doubled.
         if (span.heavy)
         {
-            RawHit crash;
-            crash.piece = DrumPiece::crash;
-            crash.pitch = request.crashNote;
-            crash.beat = span.startOut + span.lengthOut;
-            crash.length = 1.0 * scale;
-            crash.velocity = 118 + juce::roundToInt (6.0 * request.intensity);
-            crash.swingable = false;
-            crash.articulation = "crash";
-            hits.push_back (crash);
+            const double crashBeat = span.startOut + span.lengthOut;
+            const bool alreadyCrashes = std::any_of (hits.begin(), hits.end(),
+                                                     [crashBeat, &request] (const RawHit& hit)
+                                                     {
+                                                         return hit.piece == DrumPiece::crash
+                                                                && hit.pitch == request.crashNote
+                                                                && std::abs (hit.beat - crashBeat) < 1.0e-6;
+                                                     });
+
+            if (! alreadyCrashes)
+            {
+                RawHit crash;
+                crash.piece = DrumPiece::crash;
+                crash.pitch = request.crashNote;
+                crash.beat = crashBeat;
+                crash.length = 1.0 * scale;
+                crash.velocity = 118 + juce::roundToInt (6.0 * request.intensity);
+                crash.swingable = false;
+                crash.articulation = "crash";
+                hits.push_back (crash);
+            }
         }
     }
 
@@ -3005,13 +3293,18 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     }
 
     appendPushes (hits, request, style, context, scale);
-    appendPercussion (hits, request, style, context, scale, spans);
-    appendBrushSweeps (hits, request, style, scale);
+
+    if (! oddMeter)
+    {
+        appendPercussion (hits, request, style, context, scale, spans);
+        appendBrushSweeps (hits, request, style, scale);
+    }
 
     // A3-09: a pattern filters and forces the written hits before the performance pass, so
     // a forced main cell still swings and breathes with the band. Claps are written early
-    // when a pattern is on, so an off cell removes them too.
-    if (! request.pattern.isEmpty())
+    // when a pattern is on, so an off cell removes them too. A 16 cell pattern is written
+    // for a 4/4 bar, so an odd meter keeps the group layer and ignores it.
+    if (! request.pattern.isEmpty() && ! oddMeter)
     {
         appendClaps (hits, request, style, context, scale, spans);
         applyPattern (hits, request, style, context, grooveBars, scale);
@@ -3022,7 +3315,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     applyReboundTaper (hits, request);
     enforceVelocityFamilies (hits, request, style);
 
-    if (request.pattern.isEmpty())
+    if (request.pattern.isEmpty() && ! oddMeter)
         appendClaps (hits, request, style, context, scale, spans);
 
     std::vector<bool> removed (hits.size(), false);
@@ -3035,7 +3328,14 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     applyLimbWindow (hits, removed, bpm);
     applyPieceMask (hits, removed, request);
 
-    return materialise (hits, removed, limitBeats, map, bpm);
+    auto notes = materialise (hits, removed, limitBeats, map, bpm);
+    gLastGenerationInfo = info;
+    return notes;
+}
+
+DrummerGenerationInfo DrummerGenerator::lastGenerationInfo()
+{
+    return gLastGenerationInfo;
 }
 
 juce::String DrummerGenerator::notesToCanonicalText (const std::vector<DrumNote>& notes)
@@ -3310,7 +3610,7 @@ bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
            || id == "neosoul" || id == "bossa" || id == "samba"
            || id == "house" || id == "techno" || id == "trap" || id == "boombap"
            || id == "ukgarage" || id == "drumandbass" || id == "electro"
-           || id == "lofi" || id == "minimal";
+           || id == "lofi" || id == "minimal" || id == "turkishpop";
 }
 
 juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
