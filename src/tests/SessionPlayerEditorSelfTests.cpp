@@ -901,6 +901,52 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_TakeStripNewTakePinAB (" + detail + ")", ok);
     }
 
+    // U-06 (R20 E6): the New Fill button writes a new fill seed, keeps the region seed and
+    // changes only the fill bars.
+    {
+        auto* track = projects.addMidiTrack("Editor New Fill");
+        te::MidiClip* clip = nullptr;
+
+        if (track != nullptr) {
+            auto params = juce::var(new juce::DynamicObject());
+            params.getDynamicObject()->setProperty(juce::Identifier("style"), juce::String("rock"));
+            params.getDynamicObject()->setProperty(juce::Identifier("seed"), 77);
+            params.getDynamicObject()->setProperty(juce::Identifier("fills"), 0.9);
+            params.getDynamicObject()->setProperty(juce::Identifier("engine"), juce::String("rules"));
+            params.getDynamicObject()->setProperty(juce::Identifier("followTrackId"), juce::String());
+
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 8;
+            options.params = params;
+            options.name = "New Fill test";
+            options.label = "Insert New Fill test";
+            clip = PlayerController::insertRegion(*track, options);
+        }
+
+        bool ok = false;
+        juce::String detail = "no clip";
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            const int seedBefore = static_cast<int>(recipeValue(*clip, "seed"));
+            const auto hashBefore = recipeValue(*clip, "lastEventsHash").toString();
+            const bool clicked = clickComponent(view, "newFill");
+            pumpMessages(30);
+            const int fillSeedAfter = static_cast<int>(recipeValue(*clip, "fillSeed"));
+            const bool seedKept = static_cast<int>(recipeValue(*clip, "seed")) == seedBefore;
+            const bool hashChanged = recipeValue(*clip, "lastEventsHash").toString() != hashBefore;
+
+            ok = clicked && fillSeedAfter >= 0 && seedKept && hashChanged;
+            detail = "clicked " + juce::String(clicked ? 1 : 0) + " fillSeed "
+                     + juce::String(fillSeedAfter) + " seed " + juce::String(seedKept ? 1 : 0)
+                     + " changed " + juce::String(hashChanged ? 1 : 0);
+        }
+
+        check("PlayerEditor_NewFillButton (" + detail + ")", ok);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;

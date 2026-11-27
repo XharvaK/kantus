@@ -1616,6 +1616,84 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                   && !vget(confirmed.readback, "isPlayerRegion"));
     }
 
+    // U-06 (R20 DR5, E6): a fill seed change re-renders only the previous fill bars, keeps
+    // the region seed and is identical when the same fill seed is applied twice.
+    {
+        const auto trackId = createMidiTrack(service, "Players Fill Seed");
+        const auto inserted = service.execute("player.insertDrummer",
+                                              objectOf({ { "trackId", trackId }, { "bar", 760 },
+                                                         { "bars", 8 }, { "style", "rock" }, { "seed", 21 },
+                                                         { "params", objectOf({ { "engine", "rules" },
+                                                                                { "fills", 0.9 },
+                                                                                { "followTrackId", juce::String() } }) } }));
+        const auto clipId = vget(inserted.readback, "clipId").toString();
+        auto* clip = midiClipById(edit, clipId);
+        bool ok = false;
+        juce::String detail = "no clip";
+
+        if (clip != nullptr) {
+            std::set<int> fillBars;
+            if (auto* bars = vget(PlayerController::inspect(*clip), "fillBars").getArray())
+                for (const auto& bar : *bars)
+                    fillBars.insert(static_cast<int>(numberOf(bar)));
+
+            auto snapshot = [](te::MidiClip& target, const std::set<int>& onlyBars, bool inside) {
+                juce::String text;
+                for (auto* note : target.getSequence().getNotes()) {
+                    const double start = note->getStartBeat().inBeats();
+                    const int bar = static_cast<int>(std::floor(start / 4.0 + 1.0e-9));
+                    const bool inSet = onlyBars.empty() || onlyBars.count(bar) > 0;
+                    if (inSet != inside && ! onlyBars.empty())
+                        continue;
+                    text += juce::String(note->getNoteNumber()) + "@" + juce::String(start, 4)
+                            + ":" + juce::String(note->getVelocity()) + ";";
+                }
+                return text;
+            };
+
+            if (! fillBars.empty()) {
+                const auto outsideBefore = snapshot(*clip, fillBars, false);
+                const auto insideBefore = snapshot(*clip, fillBars, true);
+                const int undoBefore = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
+
+                const bool wrote = PlayerController::setParams(*clip, objectOf({ { "fillSeed", 778899 } }),
+                                                               nullptr, "New Fill");
+                const bool outsideKept = outsideBefore.isNotEmpty()
+                                         && snapshot(*clip, fillBars, false) == outsideBefore;
+                const bool insideChanged = snapshot(*clip, fillBars, true) != insideBefore;
+                const bool oneUndo = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size())
+                                     == undoBefore + 1;
+                const bool seedKept = static_cast<int>(numberOf(vget(PlayerController::getRecipe(*clip), "seed"))) == 21;
+                const auto whole = snapshot(*clip, {}, true);
+
+                const bool repeat = PlayerController::setParams(*clip, objectOf({ { "fillSeed", 778899 } }),
+                                                                nullptr, "New Fill");
+                const bool repeatSame = repeat && snapshot(*clip, {}, true) == whole;
+
+                const bool newFill = PlayerController::setParams(*clip, objectOf({ { "fillSeed", 778900 } }),
+                                                                 nullptr, "New Fill");
+                const bool outsideStillKept = newFill
+                                              && outsideBefore.isNotEmpty()
+                                              && snapshot(*clip, fillBars, false) == outsideBefore;
+                const bool changedAgain = newFill && snapshot(*clip, {}, true) != whole;
+
+                ok = wrote && outsideKept && insideChanged && oneUndo && seedKept
+                     && repeatSame && outsideStillKept && changedAgain;
+                detail = "fills " + juce::String(static_cast<int>(fillBars.size()))
+                         + " outside " + juce::String(outsideKept ? 1 : 0)
+                         + " inside " + juce::String(insideChanged ? 1 : 0)
+                         + " undo " + juce::String(oneUndo ? 1 : 0)
+                         + " seed " + juce::String(seedKept ? 1 : 0)
+                         + " repeat " + juce::String(repeatSame ? 1 : 0)
+                         + " again " + juce::String(changedAgain ? 1 : 0);
+            } else {
+                detail = "no fill bars";
+            }
+        }
+
+        check("Players_FillSeedChangesOnlyFillBars (" + detail + ")", ok);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
