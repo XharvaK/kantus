@@ -203,6 +203,11 @@ juce::uint32 BandContextBuilder::bandSeed (const te::Edit& edit)
     return 0x6b616e74u; // stable default so un-saved edits still agree across players
 }
 
+void BandContextBuilder::setBandSeed (te::Edit& edit, juce::uint32 seed, juce::UndoManager* um)
+{
+    bandBrain (edit, true, um).setProperty (kBandSeed, static_cast<juce::int64> (seed), um);
+}
+
 te::EditItemID BandContextBuilder::firstDrummerTrack (const te::Edit& edit, const te::Track* excluding)
 {
     for (auto* track : te::getAudioTracks (edit))

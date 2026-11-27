@@ -44,6 +44,7 @@
 #include "tests/SynthPlayerSelfTests.h"
 #include "tests/ChordIdSelfTests.h"
 #include "tests/WorkflowSelfTests.h"
+#include "tests/BandQaSelfTests.h"
 #include "tests/SmartControlsSelfTests.h"
 #include "tests/OddMeterSelfTests.h"
 #include "tests/Phase2SelfTests.h"
@@ -1212,6 +1213,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("synth-player")) kantus::tests::runSynthPlayerSelfTests(check);
     if (shouldRun("chord-id")) kantus::tests::runChordIdSelfTests(session, check);
     if (shouldRun("workflow")) kantus::tests::runWorkflowSelfTests(session, check);
+    if (shouldRun("band-qa")) kantus::tests::runBandQaSelfTests(session, check);
     if (shouldRun("smart-controls")) kantus::tests::runSmartControlsSelfTests(session, check);
     if (shouldRun("odd-meter")) kantus::tests::runOddMeterSelfTests(check);
 

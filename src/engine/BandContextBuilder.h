@@ -50,6 +50,10 @@ public:
     static juce::ValueTree bandBrain (te::Edit& edit, bool createIfMissing, juce::UndoManager* um);
     static juce::uint32 bandSeed (const te::Edit& edit);
 
+    /** Pins the band seed, creating the band brain node when it is missing. A headless test
+        uses it to compare two whole band builds without a random seed between them. */
+    static void setBandSeed (te::Edit& edit, juce::uint32 seed, juce::UndoManager* um = nullptr);
+
     /** First track holding a Drummer region, or an invalid id. */
     static te::EditItemID firstDrummerTrack (const te::Edit& edit, const te::Track* excluding = nullptr);
 

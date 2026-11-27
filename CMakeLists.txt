@@ -259,6 +259,8 @@ target_sources(Kantus
         src/tests/ChordIdSelfTests.cpp
         src/tests/WorkflowSelfTests.h
         src/tests/WorkflowSelfTests.cpp
+        src/tests/BandQaSelfTests.h
+        src/tests/BandQaSelfTests.cpp
         src/tests/SmartControlsSelfTests.h
         src/tests/SmartControlsSelfTests.cpp
         src/tests/OddMeterSelfTests.h
