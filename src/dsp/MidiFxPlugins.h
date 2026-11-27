@@ -198,6 +198,7 @@ public:
     static constexpr int kNumVoicings = 13;
     static constexpr int kMaxChordNotes = 8;
     static constexpr int kMaxActiveNotes = 32;
+    static constexpr int kMaxStrumNotes = kMaxActiveNotes * kMaxChordNotes;
 
     static const char* xmlTypeName;
     static const char* getPluginName() noexcept { return "Chord Trigger"; }
@@ -233,15 +234,31 @@ private:
         std::array<int, kMaxChordNotes> notes {};
     };
 
+    /** One strummed note that starts after this block ends. The queue is a fixed member
+        buffer, so a strum longer than the block never allocates or truncates. */
+    struct PendingStrum {
+        int inputNote = -1;
+        int channel = 1;
+        int note = -1;
+        int velocity = 100;
+        double samplesUntil = 0.0;
+    };
+
     static int snapToMajorScale(int note, int rootKey) noexcept;
     int buildChord(int inputNote, int voicing, int rootKey, bool smartDiatonic, int spread,
                    std::array<int, kMaxChordNotes>& notes) const noexcept;
+
+    void flushStrumQueue(te::MidiMessageArray& midi, int numSamples, double blockSeconds) noexcept;
+    void cancelStrumFor(int inputNote, int channel) noexcept;
 
     void releaseChord(te::MidiMessageArray& midi, int index, double timeSeconds, int velocity) noexcept;
     int findChord(int inputNote, int channel) const noexcept;
 
     std::array<ActiveChord, kMaxActiveNotes> activeChords {};
     int activeCount = 0;
+
+    std::array<PendingStrum, kMaxStrumNotes> pendingStrum {};
+    int pendingStrumCount = 0;
 
     te::AutomatableParameter::Ptr voicingParam;
     te::AutomatableParameter::Ptr rootKeyParam;

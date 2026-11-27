@@ -667,6 +667,7 @@ KantusChordTriggerPlugin::~KantusChordTriggerPlugin()
 void KantusChordTriggerPlugin::reset()
 {
     activeCount = 0;
+    pendingStrumCount = 0;
 }
 
 void KantusChordTriggerPlugin::midiPanic()
@@ -787,6 +788,8 @@ void KantusChordTriggerPlugin::releaseChord(te::MidiMessageArray& midi, int inde
         midi.addMidiMessage(juce::MidiMessage::noteOff(chord.channel, chord.notes[static_cast<std::size_t>(i)]),
                             timeSeconds, {});
 
+    cancelStrumFor(chord.inputNote, chord.channel);
+
     for (int i = index; i + 1 < activeCount; ++i)
         activeChords[static_cast<std::size_t>(i)] = activeChords[static_cast<std::size_t>(i + 1)];
 
@@ -800,6 +803,49 @@ void KantusChordTriggerPlugin::releaseAllNotes(te::MidiMessageArray* midi, doubl
             releaseChord(*midi, activeCount - 1, timeSeconds, 0);
 
     activeCount = 0;
+    pendingStrumCount = 0;
+}
+
+void KantusChordTriggerPlugin::flushStrumQueue(te::MidiMessageArray& midi, int numSamples,
+                                              double blockSeconds) noexcept
+{
+    if (pendingStrumCount == 0)
+        return;
+
+    const double blockSamples = static_cast<double>(juce::jmax(1, numSamples));
+    int write = 0;
+
+    for (int i = 0; i < pendingStrumCount; ++i) {
+        auto entry = pendingStrum[static_cast<std::size_t>(i)];
+
+        if (entry.samplesUntil < blockSamples) {
+            const double time = juce::jlimit(0.0, blockSeconds, entry.samplesUntil / midiSampleRate);
+            midi.addMidiMessage(juce::MidiMessage::noteOn(entry.channel, entry.note,
+                                                          static_cast<juce::uint8>(entry.velocity)),
+                                time, {});
+        } else {
+            entry.samplesUntil -= blockSamples;
+            pendingStrum[static_cast<std::size_t>(write++)] = entry;
+        }
+    }
+
+    pendingStrumCount = write;
+}
+
+void KantusChordTriggerPlugin::cancelStrumFor(int inputNote, int channel) noexcept
+{
+    int write = 0;
+
+    for (int i = 0; i < pendingStrumCount; ++i) {
+        const auto& entry = pendingStrum[static_cast<std::size_t>(i)];
+
+        if (entry.inputNote == inputNote && entry.channel == channel)
+            continue;
+
+        pendingStrum[static_cast<std::size_t>(write++)] = entry;
+    }
+
+    pendingStrumCount = write;
 }
 
 void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds)
@@ -811,9 +857,15 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
     const double strumSeconds = juce::jlimit(0.0, 0.060,
                                              static_cast<double>(parameterValue(strumParam, 0.0f)) / 1000.0);
 
-    juce::ignoreUnused(numSamples);
+    const int numSamplesClamped = juce::jmax(1, numSamples);
+    const double safeBlockSeconds = juce::jmax(0.0, blockSeconds);
 
-    for (int i = midi.size(); --i >= 0;) {
+    // Notes scheduled by an earlier block go out first. Only the events that were already
+    // in the buffer are ingested below; the flushed note-ons must not be harmonised again.
+    const int inputCount = midi.size();
+    flushStrumQueue(midi, numSamplesClamped, safeBlockSeconds);
+
+    for (int i = inputCount; --i >= 0;) {
         const auto message = midi[static_cast<int>(i)];
 
         if (message.isNoteOn(false)) {
@@ -846,16 +898,30 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
 
             const auto velocity = static_cast<juce::uint8>(
                 juce::jlimit(1, 127, static_cast<int>(message.getVelocity())));
-            const double start = message.getTimeStamp();
-            const double maxOffset = juce::jmax(0.0, blockSeconds * 0.9);
 
+            // The strum is queued in samples across blocks; a 60 ms roll never clamps to
+            // the block length. Notes land in timestamp order because every offset is
+            // increasing and the buffer is sorted at the end.
             for (int k = 0; k < count; ++k) {
                 const double offset = count > 1
-                                          ? juce::jmin(maxOffset, strumSeconds * static_cast<double>(k)
-                                                                     / static_cast<double>(count - 1))
+                                          ? strumSeconds * static_cast<double>(k)
+                                                / static_cast<double>(count - 1)
                                           : 0.0;
-                midi.addMidiMessage(juce::MidiMessage::noteOn(channel, notes[static_cast<std::size_t>(k)], velocity),
-                                    start + offset, {});
+                const double at = message.getTimeStamp() + offset;
+
+                if (at < safeBlockSeconds) {
+                    midi.addMidiMessage(juce::MidiMessage::noteOn(channel,
+                                                                  notes[static_cast<std::size_t>(k)],
+                                                                  velocity),
+                                        at, {});
+                } else if (pendingStrumCount < kMaxStrumNotes) {
+                    auto& entry = pendingStrum[static_cast<std::size_t>(pendingStrumCount++)];
+                    entry.inputNote = inputNote;
+                    entry.channel = channel;
+                    entry.note = notes[static_cast<std::size_t>(k)];
+                    entry.velocity = static_cast<int>(velocity);
+                    entry.samplesUntil = (at - safeBlockSeconds) * midiSampleRate;
+                }
             }
         } else if (message.isNoteOff(true)) {
             if (voicing <= 0)
@@ -866,11 +932,16 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
             if (existing >= 0)
                 releaseChord(midi, existing, message.getTimeStamp(), 0);
 
+            // A key released mid-strum cancels the notes it has not sounded yet.
+            cancelStrumFor(message.getNoteNumber(), message.getChannel());
             midi.remove(i);
         } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
             releaseAllNotes(&midi, message.getTimeStamp());
         }
     }
+
+    // Order the whole buffer so the plugin downstream sees a monotonic stream.
+    midi.sortByTimestamp();
 }
 
 //==============================================================================

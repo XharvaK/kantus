@@ -1106,25 +1106,34 @@ void testChordTriggerStrumSpansBlocks(te::Edit& edit, const CheckFn& check)
         setParameter(*chords, "strumMs", 50.0f);
         chords->reset();
         juce::AudioBuffer<float> audio(2, 256);
+        te::MidiMessageArray midi;
+        midi.reserve(64);
 
-        auto renderBlock = [&] {
+        auto renderBlock = [&](bool startChord) {
             audio.clear();
-            te::MidiMessageArray midi;
+            midi.clear();
+
+            if (startChord)
+                midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC,
+                                                              static_cast<juce::uint8>(100)),
+                                    0.0, {});
+
             const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
                                       te::TimePosition::fromSeconds(256.0 / kSampleRate));
             te::PluginRenderContext context(&audio, 0, 256, &midi, 0.0, range, true, false, false, false);
             chords->applyToBuffer(context);
         };
 
-        // Warm every lazy path and the MIDI array capacity first.
+        // Warm every lazy path and the MIDI array capacity first, including one full strum
+        // that crosses blocks.
         for (int block = 0; block < 4; ++block)
-            renderBlock();
+            renderBlock(block == 0);
 
         {
             ScopedAllocationCounter counter;
 
             for (int block = 0; block < 32; ++block)
-                renderBlock();
+                renderBlock(block == 0);
 
             allocations = counter.getCount();
         }
