@@ -2944,6 +2944,20 @@ juce::var PlayerController::describePresets(const juce::String& rawType)
                   { { "complexity", 0.50 }, { "intensity", 0.42 }, { "ghostAmount", 0.55 }, { "dynamics", 0.72 }, { "feel", -0.35 }, { "swing", 0.25 } });
         addPreset("fill_showcase", "Busy & Fills",
                   { { "complexity", 0.85 }, { "intensity", 0.78 }, { "ghostAmount", 0.68 }, { "fills", 0.75 }, { "fillComplexity", 0.82 } });
+        addPreset("pocket_groove", "Pocket Groove",
+                  { { "complexity", 0.45 }, { "intensity", 0.60 }, { "ghostAmount", 0.40 }, { "dynamics", 0.55 }, { "fills", 0.20 }, { "variation", 0.25 } });
+        addPreset("hard_rock", "Hard Rock Drive",
+                  { { "complexity", 0.70 }, { "intensity", 0.90 }, { "dynamics", 0.40 }, { "fills", 0.60 }, { "fillComplexity", 0.70 }, { "feel", 0.10 } });
+        addPreset("shuffle_swing", "Shuffle Swing",
+                  { { "complexity", 0.45 }, { "intensity", 0.50 }, { "swing", 0.62 }, { "ghostAmount", 0.30 }, { "variation", 0.20 } });
+        addPreset("brush_ballad", "Brush Ballad",
+                  { { "complexity", 0.35 }, { "intensity", 0.35 }, { "humanize", 0.50 }, { "dynamics", 0.65 }, { "ghostAmount", 0.45 } },
+                  { { "brushMode", "taps" } });
+        addPreset("electro_kit", "Electro Kit",
+                  { { "complexity", 0.55 }, { "intensity", 0.75 }, { "ghostAmount", 0.15 }, { "hatOpenness", 0.30 }, { "humanize", 0.10 } });
+        addPreset("percussion_layer", "Percussion Layer",
+                  { { "complexity", 0.60 }, { "intensity", 0.65 }, { "ghostAmount", 0.35 }, { "fills", 0.30 } },
+                  { { "percussion", "shaker" } });
     } else if (type == "bass") {
         addPreset("root_lock", "Locked Foundation",
                   { { "complexity", 0.32 }, { "intensity", 0.65 }, { "followStrength", 0.88 }, { "melody", 0.15 }, { "octaves", 0.10 }, { "phrasing", 0.25 } });
@@ -2953,6 +2967,18 @@ juce::var PlayerController::describePresets(const juce::String& rawType)
                   { { "complexity", 0.76 }, { "intensity", 0.60 }, { "followStrength", 0.45 }, { "melody", 0.72 }, { "phrasing", 0.68 }, { "fills", 0.45 } });
         addPreset("deep_sub", "Deep Anchor",
                   { { "complexity", 0.22 }, { "intensity", 0.55 }, { "followStrength", 0.80 }, { "lowestNote", 23.0 }, { "highestNote", 43.0 }, { "dynamics", 0.35 } });
+        addPreset("funk_slap", "Funk Slap",
+                  { { "complexity", 0.72 }, { "intensity", 0.85 }, { "melody", 0.60 }, { "ghostsAndMutes", 0.50 }, { "octaves", 0.30 }, { "slides", 0.20 }, { "pickupHits", 1.0 } });
+        addPreset("motown_lock", "Motown Lock",
+                  { { "complexity", 0.40 }, { "intensity", 0.60 }, { "followStrength", 0.90 }, { "melody", 0.30 }, { "feel", -0.15 } });
+        addPreset("synth_sub", "Synth Sub",
+                  { { "complexity", 0.30 }, { "intensity", 0.70 }, { "melody", 0.20 }, { "octaves", 0.10 }, { "lowestNote", 23.0 }, { "highestNote", 43.0 }, { "dynamics", 0.30 } });
+        addPreset("walking_jazz", "Walking Jazz",
+                  { { "complexity", 0.70 }, { "melody", 0.55 }, { "phrasing", 0.50 }, { "fills", 0.50 }, { "fillComplexity", 0.60 }, { "swing", 0.55 } });
+        addPreset("pop_octaves", "Pop Octaves",
+                  { { "complexity", 0.55 }, { "octaves", 0.65 }, { "melody", 0.40 }, { "slides", 0.25 }, { "pickupHits", 1.0 } });
+        addPreset("ballad_legato", "Ballad Legato",
+                  { { "complexity", 0.30 }, { "intensity", 0.45 }, { "phrasing", 0.85 }, { "dynamics", 0.60 }, { "feel", -0.20 } });
     } else if (type == "keys") {
         addPreset("gospel_spread", "Rich Gospel Spread",
                   { { "complexity", 0.60 }, { "intensity", 0.65 }, { "extensions", 0.75 }, { "rightVoices", 4.0 }, { "strum", 0.22 }, { "sustainPedal", 1.0 } },
@@ -2966,10 +2992,61 @@ juce::var PlayerController::describePresets(const juce::String& rawType)
         addPreset("warm_pad_comp", "Open Ballad Sustains",
                   { { "complexity", 0.30 }, { "intensity", 0.42 }, { "extensions", 0.50 }, { "rightVoices", 3.0 }, { "strum", 0.35 }, { "sustainPedal", 1.0 } },
                   { { "leftVoicing", "rootFifth" } });
+        addPreset("jazz_comp", "Jazz Comp",
+                  { { "complexity", 0.65 }, { "extensions", 0.80 }, { "rightVoices", 4.0 }, { "strum", 0.15 }, { "sustainPedal", 1.0 }, { "movement", 0.50 } },
+                  { { "lhStyle", "sustainOnly" } });
+        addPreset("gospel_rh", "Gospel Right Hand",
+                  { { "complexity", 0.60 }, { "extensions", 0.90 }, { "rightVoices", 5.0 }, { "movement", 0.50 }, { "intensity", 0.70 } },
+                  { { "rhMode", "fixedInversion" } });
+        addPreset("pop_pad", "Pop Pad",
+                  { { "complexity", 0.30 }, { "intensity", 0.40 }, { "extensions", 0.60 }, { "rightVoices", 4.0 }, { "strum", 0.30 }, { "sustainPedal", 1.0 } });
+        addPreset("clav_funk", "Clav Funk",
+                  { { "complexity", 0.75 }, { "intensity", 0.80 }, { "extensions", 0.20 }, { "rightVoices", 3.0 }, { "strum", 0.0 }, { "sustainPedal", 0.0 } });
+        addPreset("ballad_broken", "Ballad Broken",
+                  { { "complexity", 0.35 }, { "intensity", 0.35 }, { "extensions", 0.50 }, { "rightVoices", 3.0 }, { "movement", 0.30 } },
+                  { { "lhStyle", "broken" } });
+        addPreset("quartal_modern", "Quartal Modern",
+                  { { "complexity", 0.50 }, { "extensions", 0.70 }, { "rightVoices", 4.0 }, { "strum", 0.10 }, { "movement", 0.40 } },
+                  { { "lhStyle", "rootFifthOctave" } });
+    } else if (type == "synth") {
+        addPreset("arp_up_16", "Arp Up Sixteenths",
+                  { { "rate", 4 }, { "gate", 0.50 }, { "octaveRange", 2 }, { "phraseLength", 2 }, { "rhythmVariation", 0.10 } },
+                  { { "style", "arpUp" } });
+        addPreset("arp_down_8", "Arp Down Eighths",
+                  { { "rate", 2 }, { "gate", 0.70 }, { "octaveRange", 2 } },
+                  { { "style", "arpDown" } });
+        addPreset("arp_updown_16", "Arp Up Down",
+                  { { "rate", 4 }, { "gate", 0.45 }, { "octaveRange", 3 } },
+                  { { "style", "arpUpDown" } });
+        addPreset("random_sparkle", "Random Sparkle",
+                  { { "rate", 4 }, { "octaveRange", 3 }, { "octaveVariation", 0.30 }, { "melodyVariation", 0.20 } },
+                  { { "style", "arpRandom" } });
+        addPreset("seq_bass_8", "Sequenced Bass Eighths",
+                  { { "rate", 2 }, { "gate", 0.55 }, { "octaveRange", 1 } },
+                  { { "style", "sequencedBass" } });
+        addPreset("seq_bass_16", "Sequenced Bass Sixteenths",
+                  { { "rate", 4 }, { "gate", 0.40 }, { "octaveRange", 2 }, { "phraseLength", 4 } },
+                  { { "style", "sequencedBass" } });
+        addPreset("pump_stabs", "Pump Stabs",
+                  { { "rate", 2 }, { "gate", 0.60 }, { "octaveRange", 1 }, { "intensity", 0.70 } },
+                  { { "style", "pump" } });
+        addPreset("pad_tide", "Pad Tide",
+                  { { "rate", 1 }, { "gate", 0.90 }, { "octaveRange", 2 }, { "legato", 1.0 }, { "lfoRate", 0.50 } },
+                  { { "style", "padPulses" }, { "lfoShape", "sine" }, { "lfoSync", "region" } });
+        addPreset("legato_lead", "Legato Lead",
+                  { { "rate", 2 }, { "gate", 0.95 }, { "legato", 1.0 }, { "slideTime", 0.25 }, { "octaveRange", 2 } },
+                  { { "style", "arpUp" } });
+        addPreset("bright_pluck", "Bright Pluck",
+                  { { "rate", 8 }, { "gate", 0.30 }, { "octaveRange", 2 } },
+                  { { "style", "arpUpDown" } });
+        addPreset("lfo_wobble", "LFO Wobble",
+                  { { "rate", 2 }, { "gate", 0.80 }, { "lfoEnabled", 1.0 }, { "lfoRate", 2.0 }, { "lfoDepth", 40 }, { "lfoController", 74 } },
+                  { { "style", "padPulses" }, { "lfoShape", "sine" }, { "lfoSync", "region" } });
     }
 
     // R20 E10: user presets merge into the same list and say where they came from.
-    if (auto* user = describeUserPresets(type).getArray())
+    const auto userPresets = describeUserPresets(type);
+    if (auto* user = userPresets.getArray())
         for (const auto& preset : *user)
             list.add(preset);
 
@@ -3672,9 +3749,11 @@ bool PlayerController::applyUserPreset(te::MidiClip& clip, const juce::String& n
                                        juce::String* error, const juce::String& label)
 {
     const auto type = playerType(clip);
+    const auto wanted = name.startsWith("user:") ? name.fromFirstOccurrenceOf(":", false, false)
+                                                  : name;
 
     for (const auto& preset : userPresetArray(type))
-        if (getKey(preset, "name").toString().equalsIgnoreCase(name)) {
+        if (getKey(preset, "name").toString().equalsIgnoreCase(wanted)) {
             auto params = copyObject(getKey(preset, "params"));
             setKey(params, "presetId", getKey(preset, "name").toString());
             setKey(params, "keepSettingsOnStyleChange", true);

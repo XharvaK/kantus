@@ -179,6 +179,7 @@ struct SessionPlayerEditorView::StyleInfo {
 struct SessionPlayerEditorView::PresetInfo {
     juce::String id;
     juce::String name;
+    juce::String source;
 };
 
 struct SessionPlayerEditorView::Control {
@@ -864,14 +865,32 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
     const auto presetVar = PlayerController::describePresets(playerType);
     if (auto* pList = presetVar.getArray()) {
-        for (const auto& entry : *pList) {
-            PresetInfo pi;
-            pi.id = propertyOf(entry, "id").toString();
-            pi.name = propertyOf(entry, "name").toString();
-            presets.push_back(pi);
-            presetBox.addItem(pi.name, static_cast<int>(presets.size()));
-        }
+        // U-10 (R20 E10): the picker groups built-in and user presets and shows the source.
+        auto addGroup = [this, pList](const char* source, const char* heading) {
+            bool headingAdded = false;
+
+            for (const auto& entry : *pList) {
+                if (propertyOf(entry, "source").toString() != source)
+                    continue;
+
+                if (! headingAdded) {
+                    presetBox.addSectionHeading(heading);
+                    headingAdded = true;
+                }
+
+                PresetInfo pi;
+                pi.id = propertyOf(entry, "id").toString();
+                pi.name = propertyOf(entry, "name").toString();
+                pi.source = source;
+                presets.push_back(pi);
+                presetBox.addItem(pi.name, static_cast<int>(presets.size()));
+            }
+        };
+
+        addGroup("builtin", "Built-in Presets");
+        addGroup("user", "User Presets");
     }
+    presetBox.setComponentID("presetBox");
     presetBox.setTextWhenNothingSelected("Presets...");
     presetBox.setWantsKeyboardFocus(true);
     presetBox.onChange = [this] {
