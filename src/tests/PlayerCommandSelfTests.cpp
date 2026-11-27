@@ -10,6 +10,7 @@
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/UndoScope.h"
 
 #include <juce_core/juce_core.h>
 
@@ -1619,10 +1620,11 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     // U-06 (R20 DR5, E6): a fill seed change re-renders only the previous fill bars, keeps
     // the region seed and is identical when the same fill seed is applied twice.
     {
+        edit.getUndoManager().clearUndoHistory();
         const auto trackId = createMidiTrack(service, "Players Fill Seed");
         const auto inserted = service.execute("player.insertDrummer",
-                                              objectOf({ { "trackId", trackId }, { "bar", 760 },
-                                                         { "bars", 8 }, { "style", "rock" }, { "seed", 21 },
+                                              objectOf({ { "trackId", trackId }, { "bar", 1 },
+                                                         { "bars", 16 }, { "style", "rock" }, { "seed", 21 },
                                                          { "params", objectOf({ { "engine", "rules" },
                                                                                 { "fills", 0.9 },
                                                                                 { "followTrackId", juce::String() } }) } }));
@@ -1633,7 +1635,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
         if (clip != nullptr) {
             std::set<int> fillBars;
-            if (auto* bars = vget(PlayerController::inspect(*clip), "fillBars").getArray())
+            const auto digest = PlayerController::inspect(*clip);
+            const auto fillBarsVar = vget(digest, "fillBars");
+            if (auto* bars = fillBarsVar.getArray())
                 for (const auto& bar : *bars)
                     fillBars.insert(static_cast<int>(numberOf(bar)));
 
@@ -1661,8 +1665,10 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                 const bool outsideKept = outsideBefore.isNotEmpty()
                                          && snapshot(*clip, fillBars, false) == outsideBefore;
                 const bool insideChanged = snapshot(*clip, fillBars, true) != insideBefore;
-                const bool oneUndo = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size())
-                                     == undoBefore + 1;
+                const int actionsInStep = edit.getUndoManager().getNumActionsInCurrentTransaction();
+                undo::sealOpenTransaction(edit);
+                const int afterSeal = static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
+                const bool oneUndo = afterSeal == undoBefore + 1;
                 const bool seedKept = static_cast<int>(numberOf(vget(PlayerController::getRecipe(*clip), "seed"))) == 21;
                 const auto whole = snapshot(*clip, {}, true);
 
@@ -1683,11 +1689,16 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                          + " outside " + juce::String(outsideKept ? 1 : 0)
                          + " inside " + juce::String(insideChanged ? 1 : 0)
                          + " undo " + juce::String(oneUndo ? 1 : 0)
+                         + " steps " + juce::String(undoBefore) + "/" + juce::String(afterSeal)
+                         + " actions " + juce::String(actionsInStep)
                          + " seed " + juce::String(seedKept ? 1 : 0)
                          + " repeat " + juce::String(repeatSame ? 1 : 0)
                          + " again " + juce::String(changedAgain ? 1 : 0);
             } else {
-                detail = "no fill bars";
+                detail = "no fill bars, lastFillBars '" 
+                         + vget(PlayerController::getRecipe(*clip), "lastFillBars").toString()
+                         + "' notes " + juce::String(clip->getSequence().getNumNotes())
+                         + " fills " + vget(PlayerController::getRecipe(*clip), "fills").toString();
             }
         }
 

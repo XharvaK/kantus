@@ -238,6 +238,7 @@ private:
     juce::TextButton takeB { "B" };
     juce::TextButton newTakeButton { "New Take" };
     juce::TextButton takePinButton { "Pin" };
+    juce::TextButton newFillButton { "New Fill" };
     std::vector<std::unique_ptr<juce::TextButton>> takeSeedButtons;
     juce::Label hint;
 

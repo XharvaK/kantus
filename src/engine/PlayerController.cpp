@@ -1119,23 +1119,17 @@ void applyPatternToEvents(const juce::String& type, const juce::var& recipe,
     out = std::move(kept);
 }
 
-/** The bars a receipt recorded as fills, newest receipt first, then the older fill bars list. */
-std::vector<int> fillBarsFromRecipe(const juce::var& recipe)
+/** The bars whose generated events carry fill notes, for a stable fill splice. */
+std::vector<int> fillBarsOfEvents(const std::vector<PlayerEvent>& events, double beatsPerBar)
 {
-    std::vector<int> bars;
+    std::set<int> bars;
+    const double barLength = juce::jmax(1.0, beatsPerBar);
 
-    if (auto* spans = juce::JSON::parse(getKey(recipe, "lastFillSpans").toString()).getArray())
-        for (const auto& span : *spans)
-            bars.push_back(static_cast<int>(number(getKey(span, "bar"), 0.0)));
+    for (const auto& event : events)
+        if (event.kind == PlayerEvent::Kind::note && event.articulation.startsWith("fill"))
+            bars.insert(static_cast<int>(std::floor(juce::jmax(0.0, event.startBeats) / barLength + 1.0e-9)));
 
-    if (bars.empty())
-        for (const auto& token : juce::StringArray::fromTokens(getKey(recipe, "lastFillBars").toString(), ",", ""))
-            if (token.trim().isNotEmpty())
-                bars.push_back(token.trim().getIntValue());
-
-    std::sort(bars.begin(), bars.end());
-    bars.erase(std::unique(bars.begin(), bars.end()), bars.end());
-    return bars;
+    return std::vector<int>(bars.begin(), bars.end());
 }
 
 /** U-06: replaces the events inside the previous fill bars with a candidate rendered from the
@@ -1871,7 +1865,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         // receipt called fills, so every note outside them stays exactly as it was.
         const int fillSeed = static_cast<int>(std::lround(number(getKey(recipe, "fillSeed"), -1.0)));
         if (fillSeed >= 0) {
-            const auto fillBars = fillBarsFromRecipe(recipe);
+            const auto fillBars = fillBarsOfEvents(generated.events, beatsPerBarAt(edit, start));
             if (! fillBars.empty()) {
                 auto fillRecipe = copyObject(recipe);
                 setKey(fillRecipe, "seed", fillSeed);
@@ -3046,7 +3040,7 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
         generated.events = std::move(patterned);
 
         const int fillSeed = static_cast<int>(std::lround(number(getKey(recipe, "fillSeed"), -1.0)));
-        const auto fillBars = fillBarsFromRecipe(recipe);
+        const auto fillBars = fillBarsOfEvents(generated.events, beatsPerBar);
 
         if (fillSeed >= 0 && ! fillBars.empty()) {
             auto fillRecipe = copyObject(recipe);
@@ -3087,7 +3081,7 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
     setKey(preview, "notesPerBarCounts", juce::var(perBar));
 
     juce::Array<juce::var> fillRows;
-    for (int bar : fillBarsFromRecipe(recipe))
+    for (int bar : fillBarsOfEvents(generated.events, beatsPerBar))
         fillRows.add(bar);
     setKey(preview, "fillBars", juce::var(fillRows));
 

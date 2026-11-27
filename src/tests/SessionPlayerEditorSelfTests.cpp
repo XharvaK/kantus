@@ -205,6 +205,12 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const bool oneStep = undoDepth(edit) == undoBefore + 1;
             const bool regenerated = recipeValue(*clip, "lastEventsHash").toString() != hashBefore;
             ok = complexityOk && intensityOk && oneStep && regenerated;
+            if (! ok)
+                check("PlayerEditor_XYPadDetail (undo " + juce::String(undoBefore) + " to "
+                          + juce::String(undoDepth(edit)) + " cx " + juce::String(complexityOk ? 1 : 0)
+                          + " in " + juce::String(intensityOk ? 1 : 0)
+                          + " regen " + juce::String(regenerated ? 1 : 0) + ")",
+                      false);
         }
         check("PlayerEditor_XYPadIsOneUndoStep", ok);
     }
@@ -918,7 +924,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             PlayerController::InsertOptions options;
             options.type = "drummer";
             options.startBeat = 0.0;
-            options.bars = 8;
+            options.bars = 16;
             options.params = params;
             options.name = "New Fill test";
             options.label = "Insert New Fill test";

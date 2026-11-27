@@ -1161,11 +1161,24 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     takeB.setComponentID("takeB");
     newTakeButton.setComponentID("newTake");
     takePinButton.setComponentID("takePin");
+    newFillButton.setComponentID("newFill");
 
-    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton }) {
+    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
         button->setWantsKeyboardFocus(true);
+    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton })
         addAndMakeVisible(button);
-    }
+
+    newFillButton.onClick = [this] {
+        auto* clip = resolveClip();
+        if (clip == nullptr || playerType != "drummer")
+            return;
+        const int seed = juce::Random::getSystemRandom().nextInt(0x7ffffffe) + 1;
+        if (PlayerController::newFill(*clip, seed, nullptr, "New Fill")) {
+            refreshFromClip();
+            if (onChanged)
+                onChanged();
+        }
+    };
 
     takeA.onClick = [this] {
         auto* clip = resolveClip();
@@ -2017,6 +2030,11 @@ void SessionPlayerEditorView::layoutTakeStrip(juce::Rectangle<int> row)
     takePinButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.0f)));
     row.removeFromLeft(gap);
 
+    if (playerType == "drummer") {
+        newFillButton.setBounds(row.removeFromLeft(px(norma::core::space::s48 * 1.4f)));
+        row.removeFromLeft(gap);
+    }
+
     int visible = 0;
     for (const auto& button : takeSeedButtons)
         if (button->isVisible())
@@ -2048,7 +2066,7 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
     newSeed.setEnabled(enabled);
     convert.setEnabled(enabled);
     auditionToggle.setEnabled(enabled && resolveClip() != nullptr);
-    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
+    for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton })
         button->setEnabled(enabled);
     for (auto& button : takeSeedButtons)
         button->setEnabled(enabled);
@@ -2110,6 +2128,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
 
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
         button->setVisible(isMain);
+    newFillButton.setVisible(isMain && playerType == "drummer");
     for (auto& button : takeSeedButtons)
         button->setVisible(isMain && button->getComponentID().isNotEmpty());
 
@@ -2329,7 +2348,7 @@ void SessionPlayerEditorView::applyThemeColours()
     }
 
     for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton,
-                       &takeA, &takeB, &newTakeButton, &takePinButton }) {
+                       &takeA, &takeB, &newTakeButton, &takePinButton, &newFillButton }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
     }
