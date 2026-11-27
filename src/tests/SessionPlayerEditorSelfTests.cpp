@@ -549,6 +549,97 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_RightVoicesAutoPreserved (" + detail + ")", voicesOk);
     }
 
+    // U-03 (R20 E2): the Details tab carries every W1, W2 and W5 control, shows the recipe
+    // value, writes it back and regenerates. The control counts are the documented lists.
+    {
+        auto* drummerTrack = projects.addMidiTrack("Editor Details Drummer");
+        auto* drummerClip = drummerTrack != nullptr ? insertPlayer(*drummerTrack, "drummer", 62) : nullptr;
+        auto* bassTrack = projects.addMidiTrack("Editor Details Bass");
+        auto* bassClip = bassTrack != nullptr ? insertPlayer(*bassTrack, "bass", 63) : nullptr;
+        auto* keysTrack = projects.addMidiTrack("Editor Details Keys");
+        auto* keysClip = keysTrack != nullptr ? insertPlayer(*keysTrack, "keys", 64) : nullptr;
+        auto* synthTrack = projects.addMidiTrack("Editor Details Synth");
+        auto* synthClip = synthTrack != nullptr ? insertPlayer(*synthTrack, "synth", 65) : nullptr;
+
+        bool ok = drummerClip != nullptr && bassClip != nullptr && keysClip != nullptr && synthClip != nullptr;
+        juce::String detail = "no clips";
+
+        if (ok) {
+            SessionPlayerEditorView drummerView(session, *drummerClip, laf);
+            SessionPlayerEditorView bassView(session, *bassClip, laf);
+            SessionPlayerEditorView keysView(session, *keysClip, laf);
+            SessionPlayerEditorView synthView(session, *synthClip, laf);
+
+            const int drummerUndo = undoDepth(edit);
+            const bool drummerControls = drummerView.setControlForTest("variation", juce::var(0.61))
+                                         && drummerView.setControlForTest("hatOpenness", juce::var(0.31))
+                                         && drummerView.setControlForTest("percussion", juce::var("shaker"))
+                                         && drummerView.setControlForTest("brushMode", juce::var("taps"))
+                                         && drummerView.setControlForTest("snareMode", juce::var("rimshot"))
+                                         && drummerView.setControlForTest("tomsMode", juce::var("fillsOnly"));
+            const bool drummerStored = std::abs(static_cast<double>(recipeValue(*drummerClip, "variation")) - 0.61) < 1e-6
+                                       && std::abs(static_cast<double>(recipeValue(*drummerClip, "hatOpenness")) - 0.31) < 1e-6
+                                       && recipeValue(*drummerClip, "percussion").toString() == "shaker"
+                                       && recipeValue(*drummerClip, "brushMode").toString() == "taps"
+                                       && recipeValue(*drummerClip, "snareMode").toString() == "rimshot"
+                                       && recipeValue(*drummerClip, "tomsMode").toString() == "fillsOnly"
+                                       && undoDepth(edit) == drummerUndo + 6;
+
+            const int bassUndo = undoDepth(edit);
+            const bool bassControls = bassView.setControlForTest("slideMode", juce::var("overlap"))
+                                      && bassView.setControlForTest("slideRange", juce::var(7))
+                                      && bassView.setControlForTest("pickupHits", juce::var(true))
+                                      && bassView.setControlForTest("lockMode", juce::var("kickOnly"))
+                                      && bassView.setControlForTest("ghostsAndMutes", juce::var(0.0));
+            const bool bassStored = recipeValue(*bassClip, "slideMode").toString() == "overlap"
+                                    && static_cast<int>(recipeValue(*bassClip, "slideRange")) == 7
+                                    && static_cast<bool>(recipeValue(*bassClip, "pickupHits"))
+                                    && recipeValue(*bassClip, "lockMode").toString() == "kickOnly"
+                                    && undoDepth(edit) == bassUndo + 5;
+
+            const int keysUndo = undoDepth(edit);
+            const bool keysControls = keysView.setControlForTest("lhStyle", juce::var("broken"))
+                                      && keysView.setControlForTest("rhMode", juce::var("fixedInversion"))
+                                      && keysView.setControlForTest("movement", juce::var(0.24));
+            const bool keysStored = recipeValue(*keysClip, "lhStyle").toString() == "broken"
+                                    && recipeValue(*keysClip, "rhMode").toString() == "fixedInversion"
+                                    && std::abs(static_cast<double>(recipeValue(*keysClip, "movement")) - 0.24) < 1e-6
+                                    && undoDepth(edit) == keysUndo + 3;
+
+            const bool synthControls = synthView.setControlForTest("rate", juce::var(3))
+                                       && synthView.setControlForTest("gate", juce::var(0.75))
+                                       && synthView.setControlForTest("octaveRange", juce::var(3))
+                                       && synthView.setControlForTest("phraseLength", juce::var(4))
+                                       && synthView.setControlForTest("legato", juce::var(true))
+                                       && synthView.setControlForTest("lfoShape", juce::var("triangle"))
+                                       && synthView.setControlForTest("lfoDepth", juce::var(64))
+                                       && synthView.setControlForTest("lfoController", juce::var(11));
+            const bool synthStored = static_cast<int>(recipeValue(*synthClip, "rate")) == 3
+                                     && std::abs(static_cast<double>(recipeValue(*synthClip, "gate")) - 0.75) < 1e-6
+                                     && static_cast<int>(recipeValue(*synthClip, "octaveRange")) == 3
+                                     && static_cast<bool>(recipeValue(*synthClip, "legato"))
+                                     && recipeValue(*synthClip, "lfoShape").toString() == "triangle"
+                                     && static_cast<int>(recipeValue(*synthClip, "lfoDepth")) == 64;
+
+            const int drummerCount = drummerView.getControlCount();
+            const int bassCount = bassView.getControlCount();
+            const int keysCount = keysView.getControlCount();
+            const int synthCount = synthView.getControlCount();
+
+            ok = drummerControls && drummerStored && bassControls && bassStored && keysControls && keysStored
+                 && synthControls && synthStored
+                 && drummerCount == 15 && bassCount == 21 && keysCount == 21 && synthCount == 20;
+            detail = "d " + juce::String(drummerCount) + " b " + juce::String(bassCount)
+                     + " k " + juce::String(keysCount) + " s " + juce::String(synthCount)
+                     + " dOk " + juce::String(drummerControls && drummerStored ? 1 : 0)
+                     + " bOk " + juce::String(bassControls && bassStored ? 1 : 0)
+                     + " kOk " + juce::String(keysControls && keysStored ? 1 : 0)
+                     + " sOk " + juce::String(synthControls && synthStored ? 1 : 0);
+        }
+
+        check("PlayerEditor_DetailsControlsComplete (" + detail + ")", ok);
+    }
+
     // U-02 (R20 E1, DR12): the Drummer Patterns dialog: five piece groups of sixteen cells,
     // a built-in pattern menu, Use Bar as Pattern and one debounced undo per edit.
     {
