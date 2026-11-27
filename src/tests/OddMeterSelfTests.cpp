@@ -1,10 +1,13 @@
 #include "tests/OddMeterSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/BassGenerator.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveLibrary.h"
+#include "engine/KeysGenerator.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -84,6 +87,89 @@ double velocityAt (const std::vector<DrumNote>& notes, int pitch, double beat, d
     so a region starting at bar 0 exposes both deterministically. */
 constexpr int kBar0 = 0;
 constexpr int kBar1 = 1;
+
+/** The groups of bar 0 for the first named variant, as region beats. The tests write them
+    explicitly so a failure names the musical position, not an internal index. */
+std::vector<double> firstVariantGroups (int numerator, int denominator)
+{
+    if (denominator == 8 && numerator == 9) return { 0.0, 1.0, 2.0, 3.0, 4.5 };
+    if (denominator == 8 && numerator == 7) return { 0.0, 1.0, 2.0, 3.5 };
+    if (denominator == 4 && numerator == 5) return { 0.0, 3.0, 5.0 };
+    return { 0.0 };
+}
+
+BandContext harmonyContext (int numerator, int denominator, int bars, double midGroupChange)
+{
+    auto context = oddContext (numerator, denominator, bars);
+    const double bar = context.beatsPerBar();
+
+    ChordSpan d;
+    d.startBeat = 0.0;
+    d.endBeat = midGroupChange;
+    d.rootPc = 2;
+    d.symbol = "Dm7";
+    d.intervals = { 0, 3, 7, 10 };
+
+    ChordSpan g;
+    g.startBeat = midGroupChange;
+    g.endBeat = bar;
+    g.rootPc = 7;
+    g.symbol = "G7";
+    g.intervals = { 0, 4, 7, 10 };
+
+    ChordSpan c;
+    c.startBeat = bar;
+    c.endBeat = static_cast<double> (bars) * bar;
+    c.rootPc = 0;
+    c.symbol = "Cmaj7";
+    c.intervals = { 0, 4, 7, 11 };
+
+    context.chords = { d, g, c };
+    context.normalise();
+    return context;
+}
+
+bool hasPlanAt (const std::vector<BassApproachPlan>& plans, double beat)
+{
+    for (const auto& plan : plans)
+        if (std::abs (plan.changeBeat - beat) <= 0.02)
+            return true;
+
+    return false;
+}
+
+bool hasEventAt (const std::vector<PlayerEvent>& events, double beat,
+                 const juce::StringArray& articulations, double tolerance = 0.02)
+{
+    for (const auto& event : events)
+        if (event.isNote() && std::abs (event.startBeats - beat) <= tolerance
+            && (articulations.isEmpty() || articulations.contains (event.articulation)))
+            return true;
+
+    return false;
+}
+
+bool crossesGroupBoundaryBeyondTie (const std::vector<PlayerEvent>& events,
+                                    const std::vector<double>& boundaries)
+{
+    for (const auto& event : events)
+    {
+        if (! event.isNote())
+            continue;
+
+        const double end = event.endBeats();
+
+        for (std::size_t i = 1; i < boundaries.size(); ++i)
+        {
+            const double boundary = boundaries[i];
+
+            if (event.startBeats < boundary - 1.0e-6 && end > boundary + 0.25 + 1.0e-6)
+                return true;
+        }
+    }
+
+    return false;
+}
 
 } // namespace
 
@@ -240,6 +326,123 @@ void runOddMeterSelfTests (const CheckFn& check)
                && info.rulesProfile == "oddMeter"
                && std::abs (info.barLengthBeats - 4.5) < 1.0e-9
                && corpusRefused && corpusReason.contains ("odd meter"));
+    }
+
+    // K-02: bass target planning moves a mid group chord change to the next group start,
+    // and the approach is the last pulse before it, not the last beat of a 4 beat bar.
+    {
+        struct Case
+        {
+            const char* name;
+            int numerator;
+            int denominator;
+            double midChange;
+            double aligned;
+            double pulse;
+        };
+
+        const Case cases[] = {
+            { "9_8", 9, 8, 2.5, 3.0, 0.5 },
+            { "7_8", 7, 8, 1.75, 2.0, 0.5 },
+            { "5_4", 5, 4, 2.0, 3.0, 1.0 },
+        };
+
+        for (const auto& item : cases)
+        {
+            const auto context = harmonyContext (item.numerator, item.denominator, 2, item.midChange);
+
+            BassRequest request;
+            request.style = "rockFinger";
+            request.bars = 2;
+            request.complexity = 0.55;
+            request.melody = 1.0;
+            request.phrasing = 0.6;
+            request.seed = 9191;
+
+            const auto plans = BassGenerator::planApproaches (request, context);
+            const bool aligned = hasPlanAt (plans, item.aligned);
+            const bool leftBehind = hasPlanAt (plans, item.midChange);
+            const auto events = BassGenerator::generate (request, context);
+            const bool approachOnLastPulse = hasEventAt (events, item.aligned - item.pulse,
+                                                         juce::StringArray { "approach" });
+
+            check (juce::String ("OddMeter_BassAlignsChordChangeToGroupStart_") + item.name,
+                   aligned && ! leftBehind);
+            check (juce::String ("OddMeter_BassApproachIsLastPulse_") + item.name,
+                   approachOnLastPulse);
+        }
+    }
+
+    // K-02: no bass note crosses a group boundary except a short deliberate legato tie.
+    {
+        const auto context = harmonyContext (9, 8, 2, 2.5);
+
+        BassRequest request;
+        request.style = "rockFinger";
+        request.bars = 2;
+        request.complexity = 0.55;
+        request.melody = 1.0;
+        request.phrasing = 1.0;
+        request.seed = 9191;
+
+        const auto events = BassGenerator::generate (request, context);
+        std::vector<double> boundaries = firstVariantGroups (9, 8);
+
+        for (double boundary : boundaries)
+            boundaries.push_back (4.5 + boundary);
+
+        auto sorted = boundaries;
+        std::sort (sorted.begin(), sorted.end());
+
+        check ("OddMeter_BassDoesNotCrossGroupBoundaries",
+               ! events.empty() && ! crossesGroupBoundaryBeyondTie (events, sorted));
+    }
+
+    // K-02: keys land a chord on the aligned group start and a pickup on the last pulse
+    // before it. A 5/4 3+2 bar has a change at 2.0 that belongs on 3.0.
+    {
+        const auto context = harmonyContext (5, 4, 2, 2.0);
+
+        KeysRequest request;
+        request.style = "blockChords";
+        request.bars = 2;
+        request.complexity = 0.45;
+        request.intensity = 0.5;
+        request.seed = 9191;
+
+        const auto events = KeysGenerator::generate (request, context);
+        const juce::StringArray chordArticulations { "chord", "push", "landing", "approach", "stab", "voice" };
+        const bool chordAtGroup = hasEventAt (events, 3.0, chordArticulations);
+        const bool pickupOnLastPulse = hasEventAt (events, 2.0, juce::StringArray { "approach", "push" });
+
+        check ("OddMeter_KeysChordLandsOnGroupStart", chordAtGroup);
+        check ("OddMeter_KeysPickupIsLastPulse", pickupOnLastPulse);
+    }
+
+    // K-02: determinism for both players.
+    {
+        const auto context = harmonyContext (9, 8, 2, 2.5);
+
+        BassRequest bass;
+        bass.style = "rockFinger";
+        bass.bars = 2;
+        bass.melody = 1.0;
+        bass.seed = 9191;
+
+        KeysRequest keys;
+        keys.style = "blockChords";
+        keys.bars = 2;
+        keys.seed = 9191;
+
+        const auto bassFirst = BassGenerator::generate (bass, context);
+        const auto bassSecond = BassGenerator::generate (bass, context);
+        const auto keysFirst = KeysGenerator::generate (keys, context);
+        const auto keysSecond = KeysGenerator::generate (keys, context);
+
+        check ("OddMeter_BassAndKeysAreDeterministic",
+               ! bassFirst.empty() && ! keysFirst.empty()
+               && playerEventsHash (bassFirst) == playerEventsHash (bassSecond)
+               && playerEventsHash (keysFirst) == playerEventsHash (keysSecond));
     }
 }
 
