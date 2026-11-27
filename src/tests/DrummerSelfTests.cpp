@@ -1415,6 +1415,84 @@ void runDrummerSelfTests (const CheckFn& check)
                lowest >= 15);
     }
 
+    // A3-03 (R20 I3, I5): a decided push plays a kick and a crash on the anticipation
+    // eighth, and a bar owned by the bass or the keys costs the drummer one complexity tier.
+    {
+        auto request = baseRequest();
+        request.style = "rock";
+        request.bars = 4;
+        request.fills = 0.0;
+        request.complexity = 0.65;
+        request.humanize = 0.0;
+
+        BandContext context;
+        context.regionLengthBeats = 16.0;
+        context.pocket.bpm = 120.0;
+        context.pocket.beatsPerBar = 4;
+        context.pocket.humanize = 0.0;
+        context.pocket.bandSeed = request.seed;
+
+        SectionSpan verse;
+        verse.name = "Verse";
+        verse.role = SectionRole::verse;
+        verse.startBeat = 0.0;
+        verse.endBeat = 8.0;
+        verse.energy = 0.45;
+
+        SectionSpan chorus;
+        chorus.name = "Chorus";
+        chorus.role = SectionRole::chorus;
+        chorus.startBeat = 8.0;
+        chorus.endBeat = 16.0;
+        chorus.energy = 0.85;
+
+        context.sections = { verse, chorus };
+        context.decisions.pushIntoSection = { false, true };
+        context.decisions.fillOwner.assign (4, FillOwner::none);
+
+        bool crashOnPush = false, kickOnPush = false;
+
+        for (const auto& note : DrummerGenerator::generate (request, context))
+        {
+            if (std::abs (note.startBeats - 7.5) > 0.12)
+                continue;
+
+            if (note.pitch == 49)
+                crashOnPush = true;
+
+            if (note.pitch == 36)
+                kickOnPush = true;
+        }
+
+        auto plainContext = context;
+        plainContext.decisions.pushIntoSection = { false, false };
+        bool crashWithoutPush = false;
+
+        for (const auto& note : DrummerGenerator::generate (request, plainContext))
+            if (note.pitch == 49 && std::abs (note.startBeats - 7.5) <= 0.12)
+                crashWithoutPush = true;
+
+        auto owned = context;
+        owned.decisions.fillOwner.assign (4, FillOwner::keys);
+
+        int plainHats = 0, ownedHats = 0;
+
+        for (const auto& note : DrummerGenerator::generate (request, plainContext))
+            if (note.pitch == 42 || note.pitch == 46)
+                ++plainHats;
+
+        for (const auto& note : DrummerGenerator::generate (request, owned))
+            if (note.pitch == 42 || note.pitch == 46)
+                ++ownedHats;
+
+        check ("A3-03 PushPlaysKickAndCrashAndOwnedBarsSimplifyOneTier (crash "
+                   + juce::String (static_cast<int> (crashOnPush)) + " kick "
+                   + juce::String (static_cast<int> (kickOnPush)) + " hats "
+                   + juce::String (plainHats) + " to " + juce::String (ownedHats) + ")",
+               crashOnPush && kickOnPush && ! crashWithoutPush && plainHats > 0
+                   && ownedHats < plainHats);
+    }
+
     checkHardening (check);
 }
 
