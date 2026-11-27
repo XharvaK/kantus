@@ -267,6 +267,53 @@ void runBandInterplaySelfTests(const CheckFn& check)
                   && static_cast<int>(first.decisions.layOut.size()) == 8
                   && first.decisions.layOut[0]);
     }
+
+    // A3-02 (R20 I1, I4): the accent map is per 16th and the drum bar velocity is the mean
+    // of the followed drum region, on an exact hand written fixture.
+    {
+        BandContext meter;
+        meter.regionLengthBeats = 8.0;
+        meter.pocket.bpm = 120.0;
+        meter.pocket.beatsPerBar = 4;
+
+        auto onset = [](double gridBeat, int velocity, float kick, float snare, float cymbal) {
+            RhythmOnset value;
+            value.beat = gridBeat;
+            value.gridBeat = gridBeat;
+            value.velocity = velocity;
+            value.kick = kick;
+            value.snare = snare;
+            value.cymbal = cymbal;
+            return value;
+        };
+
+        meter.followRhythm = { onset(0.0, 100, 1.0f, 0.0f, 0.0f),
+                               onset(0.5, 60, 0.0f, 0.0f, 0.0f),
+                               onset(1.0, 80, 0.0f, 1.0f, 0.0f),
+                               onset(2.0, 120, 0.0f, 0.0f, 1.0f),
+                               onset(3.75, 70, 0.7f, 0.0f, 0.0f),
+                               onset(4.25, 60, 0.0f, 0.8f, 0.0f) };
+
+        BandContextBuilder::populateDecisions(meter, 99u, {});
+
+        const bool mapped = meter.decisions.accentMap.size() == 32
+                            && meter.decisions.accentMap[0] == 1
+                            && meter.decisions.accentMap[2] == 0
+                            && meter.decisions.accentMap[4] == 2
+                            && meter.decisions.accentMap[8] == 3
+                            && meter.decisions.accentMap[15] == 1
+                            && meter.decisions.accentMap[17] == 2;
+        int accentSum = 0;
+
+        for (int value : meter.decisions.accentMap)
+            accentSum += value;
+
+        check("A3-02 AccentMapPerSixteenthAndDrumBarVelocityAreExact",
+              mapped && accentSum == 9
+                  && meter.decisions.drumBarVelocity.size() == 2
+                  && std::abs(meter.decisions.drumBarVelocity[0] - 86.0) < 1.0e-9
+                  && std::abs(meter.decisions.drumBarVelocity[1] - 60.0) < 1.0e-9);
+    }
 }
 
 } // namespace kantus::tests
