@@ -481,6 +481,11 @@ public:
     void resized() override;
     void lookAndFeelChanged() override;
 
+    /** Freezes the animated LFO display so a screenshot capture renders one stable frame.
+        The display also freezes by itself while the plugin processes no audio. */
+    static void setAnimationFrozenForScreenshots(bool frozen);
+    static bool isAnimationFrozenForScreenshots();
+
 private:
     void timerCallback() override;
     void syncFromPlugin();
@@ -490,6 +495,7 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     float visualPhase = 0.0f;
+    std::uint64_t lastProcessedBlocks = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -746,10 +752,13 @@ private:
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
     juce::Rectangle<int> controlsCardBounds;
+    juce::Rectangle<int> velocityRowBounds;
 
     std::array<juce::TextButton, 6> modeButtons;
     juce::ComboBox rateBox;
+    juce::ComboBox velocityModeBox;
     juce::TextButton latchButton { "Latch" };
+    juce::TextButton panicButton { "Panic" };
     std::array<StudioKnobControl, 4> knobs;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ArpeggiatorEditorView)

@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <vector>
 
 namespace kantus {
@@ -66,6 +67,13 @@ public:
     //==============================================================================
     void setTempoBpm(double bpm) noexcept;
     double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
+
+    /** Monotonic count of rendered blocks. An editor uses it to tell whether audio is
+        flowing, so its LFO display only animates while the plugin processes. */
+    std::uint64_t getProcessedBlockCount() const noexcept
+    {
+        return processedBlocks.load(std::memory_order_relaxed);
+    }
 
     /** Rate in Hz for a sync division index at a tempo. */
     static double syncRateHz(int division, double bpm) noexcept;
@@ -129,6 +137,7 @@ private:
     float tremoloPhase = 0.0f;
 
     std::atomic<double> tempoBpm { 120.0 };
+    std::atomic<std::uint64_t> processedBlocks { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StudioModulationPlugin)
 };

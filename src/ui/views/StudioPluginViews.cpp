@@ -1380,8 +1380,7 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
     setWantsKeyboardFocus(true);
     addAndMakeVisible(headerBar);
 
-    static constexpr const char* kModes[6] { "Up", "Down", "Up/Down", "Played", "Random", "Chord" };
-    for (std::size_t i = 0; i < modeButtons.size(); ++i) {
+    static constexpr const char* kModes[6] { "Up", "Down", "Up/Down", "Played", "Random", "Chord" };    for (std::size_t i = 0; i < modeButtons.size(); ++i) {
         auto& btn = modeButtons[i];
         btn.setButtonText(kModes[i]);
         btn.setWantsKeyboardFocus(true);
@@ -1428,6 +1427,41 @@ ArpeggiatorEditorView::ArpeggiatorEditorView(KantusArpeggiatorPlugin& plugin, No
         }
     };
     addAndMakeVisible(latchButton);
+
+    // Velocity mode sits with the fixed velocity control: As Played keeps the input
+    // velocity, Fixed sends the fixed velocity knob value.
+    const auto velocityModes = KantusArpeggiatorPlugin::getVelocityModeNames();
+    for (int i = 0; i < velocityModes.size(); ++i)
+        velocityModeBox.addItem(velocityModes[i], i + 1);
+    velocityModeBox.setWantsKeyboardFocus(true);
+    velocityModeBox.setTooltip("Velocity mode");
+    velocityModeBox.onChange = [this] {
+        if (updatingControls)
+            return;
+
+        if (auto* p = arpPlugin.get()) {
+            const int idx = velocityModeBox.getSelectedId() - 1;
+
+            if (idx >= 0) {
+                studio_ui::beginGestureTransaction(p, "Change Arp Velocity Mode");
+                if (auto param = studio_ui::findParamById(*p, "velocityMode"))
+                    param->setParameter(static_cast<float>(idx), juce::sendNotificationSync);
+                syncFromPlugin();
+            }
+        }
+    };
+    addAndMakeVisible(velocityModeBox);
+
+    panicButton.setWantsKeyboardFocus(true);
+    panicButton.setTooltip("Release every latched note and clear scheduled note offs");
+    panicButton.onClick = [this] {
+        if (auto* p = arpPlugin.get()) {
+            p->midiPanic();
+            syncFromPlugin();
+            repaint();
+        }
+    };
+    addAndMakeVisible(panicButton);
 
     auto refresh = [this] { repaint(); };
     studio_ui::setupStudioKnob(*this, laf, plugin, knobs[0], "octaveRange", "Octaves", updatingControls, refresh);
@@ -1487,6 +1521,10 @@ void ArpeggiatorEditorView::syncFromPlugin()
         latched = lp->getCurrentValue() >= 0.5f;
     studio_ui::styleTogglePill(latchButton, laf, latched, laf.theme().accent_fill, laf.theme().accent_onFill);
 
+    int velocityMode = 0;
+    if (auto vp = studio_ui::findParamById(*p, "velocityMode"))
+        velocityMode = std::clamp(juce::roundToInt(vp->getCurrentValue()), 0, 1);
+    velocityModeBox.setSelectedId(velocityMode + 1, juce::dontSendNotification);
     for (auto& k : knobs)
         studio_ui::syncStudioKnob(k);
 
@@ -1525,7 +1563,15 @@ void ArpeggiatorEditorView::resized()
 
     area.removeFromTop(gap8);
     controlsCardBounds = area;
-    studio_ui::layoutKnobGrid(knobs, controlsCardBounds.reduced(gap8, gap8), 4, 1);
+    auto controls = controlsCardBounds.reduced(gap8, gap8);
+    velocityRowBounds = controls.removeFromBottom(ctrlSm);
+    controls.removeFromBottom(gap6);
+    const int velocityW = juce::jmin(controls.getWidth() * 3 / 5,
+                                    studio_ui::px(norma::core::space::s48 * 2.6f));
+    velocityModeBox.setBounds(velocityRowBounds.removeFromLeft(velocityW));
+    velocityRowBounds.removeFromLeft(gap6);
+    panicButton.setBounds(velocityRowBounds.removeFromRight(studio_ui::px(norma::core::space::s48 * 1.8f)));
+    studio_ui::layoutKnobGrid(knobs, controls, 4, 1);
 }
 
 void ArpeggiatorEditorView::paint(juce::Graphics& g)

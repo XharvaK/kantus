@@ -493,6 +493,13 @@ constexpr float kInTuneThresholdCents = 5.0f;
 constexpr float kNearTuneThresholdCents = 20.0f;
 constexpr int kUiRefreshHz = 30;
 constexpr double kWheelGestureGapMs = 500.0;
+
+/** Message-thread only: the animated modulation display freezes for screenshot capture. */
+bool& modulationAnimationFrozenForScreenshots()
+{
+    static bool frozen = false;
+    return frozen;
+}
 /** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
 constexpr float kKeyboardGainStepDb = 0.5f;
 constexpr float kKeyboardFineGainStepDb = 0.1f;
@@ -3037,10 +3044,38 @@ void StudioModulationEditorView::syncFromPlugin()
 
 void StudioModulationEditorView::timerCallback()
 {
-    const float rateHz = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 0.8f;
-    visualPhase = std::fmod(visualPhase + rateHz * (1.0f / 15.0f), 1.0f);
+    auto* p = modPlugin.get();
+    bool processedAudio = false;
+
+    if (p != nullptr) {
+        const auto blocks = p->getProcessedBlockCount();
+        processedAudio = blocks != lastProcessedBlocks;
+        lastProcessedBlocks = blocks;
+    }
+
+    // No audio means no moving LFO: an idle editor paints one stable frame, and a
+    // screenshot of it is deterministic.
+    const bool animate = processedAudio && ! isAnimationFrozenForScreenshots();
+
+    if (animate) {
+        const float rateHz = knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 0.8f;
+        visualPhase = std::fmod(visualPhase + rateHz * (1.0f / 15.0f), 1.0f);
+    }
+
     syncFromPlugin();
-    repaint(displayBounds);
+
+    if (animate)
+        repaint(displayBounds);
+}
+
+void StudioModulationEditorView::setAnimationFrozenForScreenshots(bool frozen)
+{
+    modulationAnimationFrozenForScreenshots() = frozen;
+}
+
+bool StudioModulationEditorView::isAnimationFrozenForScreenshots()
+{
+    return modulationAnimationFrozenForScreenshots();
 }
 
 void StudioModulationEditorView::resized()

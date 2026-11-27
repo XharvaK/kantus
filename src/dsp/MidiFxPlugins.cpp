@@ -386,9 +386,29 @@ void KantusArpeggiatorPlugin::triggerStep(te::MidiMessageArray& midi, double tim
     int orderedIndex = 0;
     int octave = 0;
 
+    // Up, Down and Up & Down follow MIDI pitch. The order table lives on the stack, so the
+    // audio thread never allocates. Equal pitches keep channel, then key-down order.
+    std::array<int, kMaxHeldNotes> pitchOrder {};
+
+    for (int i = 0; i < heldCount; ++i)
+        pitchOrder[static_cast<std::size_t>(i)] = i;
+
+    for (int i = 1; i < heldCount; ++i)
+        for (int j = i; j > 0; --j) {
+            const auto& current = held[static_cast<std::size_t>(pitchOrder[static_cast<std::size_t>(j)])];
+            const auto& previous = held[static_cast<std::size_t>(pitchOrder[static_cast<std::size_t>(j - 1)])];
+
+            if (current.note > previous.note
+                || (current.note == previous.note && current.channel >= previous.channel))
+                break;
+
+            std::swap(pitchOrder[static_cast<std::size_t>(j)],
+                      pitchOrder[static_cast<std::size_t>(j - 1)]);
+        }
+
     switch (mode) {
         case 1: // Down
-            orderedIndex = heldCount - 1 - (stepIndex % heldCount);
+            orderedIndex = pitchOrder[static_cast<std::size_t>(heldCount - 1 - (stepIndex % heldCount))];
             octave = (stepIndex / heldCount) % juce::jmax(1, octaveRange);
             ++stepIndex;
             break;
@@ -397,7 +417,7 @@ void KantusArpeggiatorPlugin::triggerStep(te::MidiMessageArray& midi, double tim
             const int cycle = juce::jmax(1, total * 2 - 2);
             const int position = stepIndex % cycle;
             const int sequence = position < total ? position : cycle - position;
-            orderedIndex = sequence % heldCount;
+            orderedIndex = pitchOrder[static_cast<std::size_t>(sequence % heldCount)];
             octave = (sequence / heldCount) % juce::jmax(1, octaveRange);
             ++stepIndex;
 
@@ -439,7 +459,7 @@ void KantusArpeggiatorPlugin::triggerStep(te::MidiMessageArray& midi, double tim
 
         case 0: // Up
         default:
-            orderedIndex = stepIndex % heldCount;
+            orderedIndex = pitchOrder[static_cast<std::size_t>(stepIndex % heldCount)];
             octave = (stepIndex / heldCount) % juce::jmax(1, octaveRange);
             ++stepIndex;
             break;

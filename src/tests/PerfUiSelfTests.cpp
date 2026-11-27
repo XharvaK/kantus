@@ -563,6 +563,59 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
         check("Perf UI 2F-02 modulation display stays frozen while the plugin is idle", stable);
     }
 
+    // 2F-02: audio flow animates the display, and the screenshot freeze holds one frame.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        NormaLookAndFeel laf;
+        auto plugin = edit != nullptr
+                          ? edit->getPluginCache().createNewPlugin(StudioModulationPlugin::xmlTypeName, {})
+                          : te::Plugin::Ptr{};
+        auto* modulation = dynamic_cast<StudioModulationPlugin*>(plugin.get());
+        bool movesWhenProcessing = false;
+        bool frozenForScreenshots = false;
+
+        if (modulation != nullptr) {
+            auto editor = createBuiltInEditorComponent(*plugin, laf);
+
+            if (editor != nullptr) {
+                editor->setSize(620, 360);
+                editor->resized();
+                modulation->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), 48000.0, 512 });
+
+                juce::AudioBuffer<float> audio(2, 512);
+                auto renderBlock = [&] {
+                    audio.clear();
+                    te::MidiMessageArray midi;
+                    const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
+                                              te::TimePosition::fromSeconds(512.0 / 48000.0));
+                    te::PluginRenderContext context(&audio, 0, 512, &midi, 0.0, range,
+                                                    true, false, false, false);
+                    plugin->applyToBuffer(context);
+                };
+
+                StudioModulationEditorView::setAnimationFrozenForScreenshots(false);
+                renderBlock();
+                const auto movingBefore = renderComponent(*editor);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(120);
+                const auto movingAfter = renderComponent(*editor);
+                movesWhenProcessing = ! imagesEqual(movingBefore, movingAfter);
+
+                StudioModulationEditorView::setAnimationFrozenForScreenshots(true);
+                renderBlock();
+                const auto frozenBefore = renderComponent(*editor);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(120);
+                const auto frozenAfter = renderComponent(*editor);
+                frozenForScreenshots = imagesEqual(frozenBefore, frozenAfter);
+
+                StudioModulationEditorView::setAnimationFrozenForScreenshots(false);
+                modulation->baseClassDeinitialise();
+            }
+        }
+
+        check("Perf UI 2F-02 modulation display animates on audio and freezes for screenshots",
+              movesWhenProcessing && frozenForScreenshots);
+    }
+
     // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or
     // creates only the tracks it changed, and the result equals a freshly built view.
     {

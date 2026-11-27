@@ -466,6 +466,8 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     if (value(syncParam, 0.0f) >= 0.5f)
         setTempoBpm(edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm());
 
+    processedBlocks.fetch_add(1, std::memory_order_relaxed);
+
     // Warmth closes the tone filter; 0 % is open, 100 % is dark.
     const float warmthCutoff = 18000.0f * std::pow(0.08f, warmth);
     const float warmthCoeff = coefficientForCutoff(warmthCutoff, audioSampleRate);
