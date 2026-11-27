@@ -953,6 +953,105 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_NewFillButton (" + detail + ")", ok);
     }
 
+    // U-07 (R20 E7): bass and keys voicing previews carry the per step pitch sets, the hand
+    // split at the recipe positions, the top line and every bar; the drummer preview stays.
+    {
+        auto* bassTrack = projects.addMidiTrack("Editor Voicing Bass");
+        auto* bassClip = bassTrack != nullptr ? insertPlayer(*bassTrack, "bass", 70) : nullptr;
+        auto* keysTrack = projects.addMidiTrack("Editor Voicing Keys");
+        auto* keysClip = keysTrack != nullptr ? insertPlayer(*keysTrack, "keys", 71) : nullptr;
+        auto* drumTrack = projects.addMidiTrack("Editor Voicing Drummer");
+        auto* drumClip = drumTrack != nullptr ? insertPlayer(*drumTrack, "drummer", 72) : nullptr;
+
+        bool ok = false;
+        juce::String detail = "no clips";
+
+        if (bassClip != nullptr && keysClip != nullptr && drumClip != nullptr) {
+            auto previewMatches = [](te::MidiClip& target,
+                                     const std::vector<SessionPlayerEditorView::VoicingPreviewStep>& steps) {
+                const auto expected = [&target] {
+                    std::map<int, std::set<int>> map;
+                    for (auto* note : target.getSequence().getNotes()) {
+                        const int step = juce::roundToInt(note->getStartBeat().inBeats() * 4.0);
+                        if (step >= 0)
+                            map[step].insert(note->getNoteNumber());
+                    }
+                    return map;
+                }();
+
+                bool matches = ! steps.empty();
+                for (const auto& step : steps) {
+                    const auto found = expected.find(step.step);
+                    if (found == expected.end()) {
+                        matches = false;
+                        continue;
+                    }
+                    std::vector<int> want(found->second.begin(), found->second.end());
+                    auto got = step.pitches;
+                    std::sort(got.begin(), got.end());
+                    matches = matches && got == want && step.topPitch == want.back();
+                }
+                return matches;
+            };
+
+            const auto bassSteps = SessionPlayerEditorView::buildVoicingPreview(*bassClip);
+            const auto keysSteps = SessionPlayerEditorView::buildVoicingPreview(*keysClip);
+            const bool bassMatches = previewMatches(*bassClip, bassSteps);
+            const bool keysMatches = previewMatches(*keysClip, keysSteps);
+
+            int maxStep = 0;
+            for (const auto& step : keysSteps)
+                maxStep = juce::jmax(maxStep, step.step);
+            const bool everyBar = maxStep >= 16;
+            const bool bassEveryBar = ! bassSteps.empty() && bassSteps.back().step >= 16;
+
+            const int leftPos = static_cast<int>(recipeValue(*keysClip, "leftPosition"));
+            const int rightPos = static_cast<int>(recipeValue(*keysClip, "rightPosition"));
+            const int split = (leftPos + rightPos) / 2;
+            bool splitOk = ! keysSteps.empty();
+            bool chordOk = false;
+            for (const auto& step : keysSteps) {
+                bool leftBelow = true;
+                bool rightAbove = true;
+                for (int pitch : step.leftPitches)
+                    leftBelow = leftBelow && pitch < split;
+                for (int pitch : step.rightPitches)
+                    rightAbove = rightAbove && pitch >= split;
+                auto all = step.pitches;
+                auto joined = step.leftPitches;
+                joined.insert(joined.end(), step.rightPitches.begin(), step.rightPitches.end());
+                std::sort(all.begin(), all.end());
+                std::sort(joined.begin(), joined.end());
+                splitOk = splitOk && leftBelow && rightAbove && joined == all;
+                chordOk = chordOk || step.chordSymbol.isNotEmpty();
+            }
+
+            bool octaveOk = true;
+            int previousTop = -1;
+            for (const auto& step : bassSteps) {
+                if (previousTop > 0)
+                    octaveOk = octaveOk && (step.octaveJump == (std::abs(step.topPitch - previousTop) >= 12));
+                previousTop = step.topPitch;
+            }
+
+            const bool drummerUnchanged = ! SessionPlayerEditorView::buildDrumPreview(*drumClip).empty();
+
+            ok = bassMatches && keysMatches && everyBar && bassEveryBar && splitOk && chordOk
+                 && octaveOk && drummerUnchanged;
+            detail = "bass " + juce::String(static_cast<int>(bassSteps.size()))
+                     + " keys " + juce::String(static_cast<int>(keysSteps.size()))
+                     + " bMatch " + juce::String(bassMatches ? 1 : 0)
+                     + " kMatch " + juce::String(keysMatches ? 1 : 0)
+                     + " bars " + juce::String(everyBar ? 1 : 0) + "/" + juce::String(bassEveryBar ? 1 : 0)
+                     + " split " + juce::String(splitOk ? 1 : 0)
+                     + " chord " + juce::String(chordOk ? 1 : 0)
+                     + " oct " + juce::String(octaveOk ? 1 : 0)
+                     + " drum " + juce::String(drummerUnchanged ? 1 : 0);
+        }
+
+        check("PlayerEditor_VoicingPreviewsBassAndKeys (" + detail + ")", ok);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;

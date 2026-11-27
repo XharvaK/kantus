@@ -1693,6 +1693,14 @@ SessionPlayerEditorView::buildDrumPreview (const te::MidiClip& clip)
     return cells;
 }
 
+std::vector<SessionPlayerEditorView::VoicingPreviewStep>
+SessionPlayerEditorView::buildVoicingPreview (const te::MidiClip& clip)
+{
+    // U-07 (R20 E7): the static preview hook. Red scaffolding until the item lands.
+    juce::ignoreUnused (clip);
+    return {};
+}
+
 int SessionPlayerEditorView::drumPreviewBarCount() const
 {
     auto* clip = resolveClip();

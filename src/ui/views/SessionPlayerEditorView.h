@@ -62,6 +62,25 @@ public:
     */
     static std::vector<DrumPreviewCell> buildDrumPreview (const te::MidiClip& clip);
 
+    /** One step of a bass or keys voicing preview (U-07, R20 E7). */
+    struct VoicingPreviewStep
+    {
+        int step = 0;                       // sixteenth from the region start
+        int topPitch = -1;                  // the top line at this step
+        std::vector<int> pitches;           // every pitch that starts on the step
+        std::vector<int> leftPitches;       // below the hand split (keys)
+        std::vector<int> rightPitches;      // at or above the hand split (keys)
+        bool octaveJump = false;            // bass: the top line jumped an octave
+        juce::String chordSymbol;           // the chord sounding on the step
+    };
+
+    /**
+        The voicing preview for bass and keys: per sixteenth step, the pitches that start
+        there, the top line, the left and right hand split at the midpoint of the recipe's
+        left and right hand positions, the chord symbol and, for bass, octave jumps.
+    */
+    static std::vector<VoicingPreviewStep> buildVoicingPreview (const te::MidiClip& clip);
+
     //==============================================================================
     // Test hooks.
     juce::String getPlayerType() const;
