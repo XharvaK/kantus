@@ -2,13 +2,18 @@
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
+#include "engine/ChordController.h"
 #include "engine/ChordDetector.h"
+#include "engine/CommandService.h"
+#include "engine/ProjectController.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <vector>
 
 namespace kantus::tests {
@@ -529,6 +534,301 @@ void testAudioTuning(const CheckFn& check)
               && detected);
 }
 
+juce::var readObjectProperty(const juce::var& source, const char* name)
+{
+    if (auto* object = source.getDynamicObject())
+        return object->getProperty(name);
+
+    return {};
+}
+
+juce::var makeDetectArgs(const juce::String& clipId,
+                         const char* source,
+                         double startBeat,
+                         double endBeat,
+                         bool write)
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty("clipId", clipId);
+    object->setProperty("source", source);
+
+    auto* range = new juce::DynamicObject();
+    range->setProperty("startBeat", startBeat);
+    range->setProperty("endBeat", endBeat);
+    object->setProperty("range", juce::var(range));
+    object->setProperty("write", write);
+    return juce::var(object);
+}
+
+struct ScratchTrack
+{
+    explicit ScratchTrack(AudioSession& audioSession)
+        : session(audioSession)
+    {
+        track = session.getProjectController().addAudioTrack("Chord Detect Test");
+    }
+
+    ~ScratchTrack()
+    {
+        if (track != nullptr)
+            session.getProjectController().deleteTrack(*track);
+    }
+
+    AudioSession& session;
+    te::AudioTrack* track = nullptr;
+};
+
+struct ScratchFile
+{
+    explicit ScratchFile(const juce::String& name)
+    {
+        file = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                   .getChildFile(name + "-" + juce::String(juce::Time::currentTimeMillis()) + ".wav");
+    }
+
+    ~ScratchFile() { file.deleteFile(); }
+
+    juce::File file;
+};
+
+bool writeWav(const juce::File& file, const juce::AudioBuffer<float>& audio, double sampleRate)
+{
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    auto fileStream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(sampleRate)
+                                .withNumChannels(audio.getNumChannels())
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    return writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
+}
+
+bool findSteadyTempoWindow(const te::Edit& edit, double lengthBeats, double& startBeat, double& bpm)
+{
+    for (double candidate = 64.0; candidate <= 4096.0; candidate += 8.0) {
+        const double end = candidate + lengthBeats;
+        bool hasTempoPoint = false;
+
+        for (auto* tempo : edit.tempoSequence.getTempos()) {
+            if (tempo == nullptr)
+                continue;
+
+            const double point = tempo->getStartBeat().inBeats();
+
+            if (point > candidate + 1.0e-6 && point < end - 1.0e-6) {
+                hasTempoPoint = true;
+                break;
+            }
+        }
+
+        if (hasTempoPoint)
+            continue;
+
+        const double startBpm = edit.tempoSequence.getTempoAt(
+            te::BeatPosition::fromBeats(candidate)).getBpm();
+        const double endBpm = edit.tempoSequence.getTempoAt(
+            te::BeatPosition::fromBeats(end)).getBpm();
+
+        if (std::abs(startBpm - endBpm) < 0.01) {
+            startBeat = candidate;
+            bpm = startBpm;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void testChordDetectCommand(const CheckFn& check, AudioSession& session)
+{
+    CommandService service(session);
+    auto& edit = session.getEdit();
+
+    const auto& specs = CommandService::specs();
+    const bool specPresent = std::any_of(specs.begin(), specs.end(), [](const CommandSpec& spec) {
+        return spec.id == "kantus.chord.detect";
+    });
+
+    ScratchTrack scratch(session);
+
+    if (! specPresent || scratch.track == nullptr) {
+        check("C3-07 kantus.chord.detect runs dry first and writes the chord track in one undo step",
+              false);
+        return;
+    }
+
+    constexpr double kStartBeat = 100.0;
+    constexpr double kEndBeat = 108.0;
+
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(kStartBeat));
+    const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(kEndBeat));
+    auto clip = scratch.track->insertMIDIClip("Chord Detect MIDI",
+                                              te::TimeRange(startTime, endTime), nullptr);
+
+    if (clip == nullptr) {
+        check("C3-07 kantus.chord.detect runs dry first and writes the chord track in one undo step",
+              false);
+        return;
+    }
+
+    const int cMajor[] { 36, 48, 52, 55, 60 };
+    const int gMajor[] { 43, 55, 59, 62, 67 };
+
+    for (int pitch : cMajor)
+        clip->getSequence().addNote(pitch, te::BeatPosition::fromBeats(0.0),
+                                    te::BeatDuration::fromBeats(4.0), 100, 1, nullptr);
+
+    for (int pitch : gMajor)
+        clip->getSequence().addNote(pitch, te::BeatPosition::fromBeats(4.0),
+                                    te::BeatDuration::fromBeats(4.0), 100, 1, nullptr);
+
+    const juce::String clipId = clip->itemID.toString();
+    const int beforeChords = static_cast<int>(ChordController::getChords(edit).size());
+    const int beforeUndo = edit.getUndoManager().getUndoDescriptions().size();
+    const bool beforeHasTrack = ChordController::hasChordTrack(edit);
+
+    const auto dryArgs = makeDetectArgs(clipId, "midi", kStartBeat, kEndBeat, false);
+    const auto dryResult = service.execute("kantus.chord.detect", dryArgs);
+    auto* dryChords = readObjectProperty(dryResult.readback, "chords").getArray();
+
+    const bool dryOk = dryResult.status == "applied"
+                       && static_cast<int>(readObjectProperty(dryResult.readback, "count")) == 2
+                       && dryChords != nullptr && dryChords->size() == 2
+                       && readObjectProperty((*dryChords)[0], "name").toString() == "C"
+                       && readObjectProperty((*dryChords)[1], "name").toString() == "G"
+                       && readObjectProperty((*dryChords)[0], "confidence").isDouble()
+                       && ChordController::getChords(edit).size()
+                              == static_cast<std::size_t>(beforeChords)
+                       && edit.getUndoManager().getUndoDescriptions().size() == beforeUndo
+                       && ChordController::hasChordTrack(edit) == beforeHasTrack;
+
+    const auto writeArgs = makeDetectArgs(clipId, "midi", kStartBeat, kEndBeat, true);
+    const auto serviceDryResult = service.execute("kantus.chord.detect", writeArgs, {}, {}, true);
+
+    const bool serviceDryOk = serviceDryResult.status == "applied"
+                              && ChordController::getChords(edit).size()
+                                     == static_cast<std::size_t>(beforeChords)
+                              && edit.getUndoManager().getUndoDescriptions().size() == beforeUndo;
+
+    const auto writeResult = service.execute("kantus.chord.detect", writeArgs);
+    const auto written = ChordController::getChords(edit);
+    const int afterUndo = edit.getUndoManager().getUndoDescriptions().size();
+    const auto label = edit.getUndoManager().getUndoDescription();
+
+    bool positionsOk = written.size() == static_cast<std::size_t>(beforeChords + 2);
+
+    if (positionsOk) {
+        std::vector<ChordController::ChordInfo> added;
+
+        for (const auto& chord : written)
+            if (chord.startBeat >= kStartBeat - 1.0e-6 && chord.startBeat < kEndBeat - 1.0e-6)
+                added.push_back(chord);
+
+        std::sort(added.begin(), added.end(), [](const auto& a, const auto& b) {
+            return a.startBeat < b.startBeat;
+        });
+
+        positionsOk = added.size() == 2
+                      && std::abs(added[0].startBeat - kStartBeat) < 1.0e-3
+                      && std::abs(added[0].lengthBeats - 4.0) < 1.0e-3
+                      && added[0].name == "C"
+                      && std::abs(added[1].startBeat - (kStartBeat + 4.0)) < 1.0e-3
+                      && std::abs(added[1].lengthBeats - 4.0) < 1.0e-3
+                      && added[1].name == "G";
+    }
+
+    const bool writeOk = writeResult.status == "applied_verified"
+                         && positionsOk
+                         && afterUndo == beforeUndo + 1
+                         && label == "Detect Chords";
+
+    edit.getUndoManager().undo();
+    const bool undoOk = ChordController::getChords(edit).size()
+                        == static_cast<std::size_t>(beforeChords);
+
+    edit.getUndoManager().redo();
+    const bool redoOk = ChordController::getChords(edit).size()
+                        == static_cast<std::size_t>(beforeChords + 2);
+    edit.getUndoManager().undo();
+
+    check("C3-07 kantus.chord.detect runs dry first and writes the chord track in one undo step"
+              " (spec " + juce::String(specPresent ? 1 : 0)
+              + ", dry " + juce::String(dryOk ? 1 : 0)
+              + ", serviceDry " + juce::String(serviceDryOk ? 1 : 0)
+              + ", write " + juce::String(writeOk ? 1 : 0)
+              + ", undo " + juce::String(undoOk ? 1 : 0)
+              + ", redo " + juce::String(redoOk ? 1 : 0)
+              + ", label '" + label + "')",
+          specPresent && dryOk && serviceDryOk && writeOk && undoOk && redoOk);
+}
+
+void testChordDetectAudioCommand(const CheckFn& check, AudioSession& session)
+{
+    auto& edit = session.getEdit();
+    double startBeat = 0.0;
+    double bpm = 0.0;
+
+    if (! findSteadyTempoWindow(edit, 8.0, startBeat, bpm)) {
+        check("C3-07 kantus.chord.detect reads an audio clip through an offline render", false);
+        return;
+    }
+
+    ScratchTrack scratch(session);
+    ScratchFile scratchFile("kantus-chord-detect-audio");
+
+    if (scratch.track == nullptr) {
+        check("C3-07 kantus.chord.detect reads an audio clip through an offline render", false);
+        return;
+    }
+
+    const std::vector<ExpectedChord> progression {
+        { 0, ChordQuality::major },
+        { 7, ChordQuality::major }
+    };
+
+    juce::AudioBuffer<float> audio;
+    const bool rendered = renderSynthChords(edit, progression, bpm, 4.0, 48000, 512, audio)
+                          && writeWav(scratchFile.file, audio, 48000.0);
+
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + 8.0));
+    auto clip = rendered ? scratch.track->insertWaveClip("Chord Detect Audio", scratchFile.file,
+                                                         te::ClipPosition { { startTime, endTime }, {} },
+                                                         false)
+                         : nullptr;
+
+    bool ok = clip != nullptr;
+
+    if (ok) {
+        CommandService service(session);
+        const auto result = service.execute(
+            "kantus.chord.detect",
+            makeDetectArgs(clip->itemID.toString(), "audio", startBeat, startBeat + 8.0, false));
+        auto* chords = readObjectProperty(result.readback, "chords").getArray();
+
+        ok = result.status == "applied"
+             && static_cast<int>(readObjectProperty(result.readback, "count")) == 2
+             && chords != nullptr && chords->size() == 2
+             && readObjectProperty((*chords)[0], "name").toString() == "C"
+             && readObjectProperty((*chords)[1], "name").toString() == "G"
+             && std::abs(static_cast<double>(readObjectProperty(result.readback, "tuningCents")))
+                    < 10.0;
+    }
+
+    check("C3-07 kantus.chord.detect reads an audio clip through an offline render", ok);
+}
+
 void testNames(const CheckFn& check)
 {
     const bool namesOk = chordDisplayName(0, ChordQuality::major) == "C"
@@ -552,6 +852,8 @@ void runChordIdSelfTests(AudioSession& session, const CheckFn& check)
     testMergeAndConfidence(check);
     testAudioChords(check, session);
     testAudioTuning(check);
+    testChordDetectCommand(check, session);
+    testChordDetectAudioCommand(check, session);
     testNames(check);
 }
 
