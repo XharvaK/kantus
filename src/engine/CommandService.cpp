@@ -6595,14 +6595,19 @@ struct CommandService::Impl final : public AudioSession::BackgroundWork {
     struct StoredResult {
         juce::String op;
         CommandResult result;
+        std::size_t bytes = 0;
     };
 
     static constexpr std::size_t maxIdempotentEntries = 512;
+    // Read results are never stored: session.checkout is a full edit XML, and a long agent
+    // session would pin hundreds of them. Mutating results are small and bound to 16 MB.
+    static constexpr std::size_t maxIdempotentBytes = 16u * 1024u * 1024u;
 
     juce::CriticalSection lock;
     std::map<juce::String, std::shared_ptr<RenderJob>> jobs;
     std::map<juce::String, StoredResult> idempotentResults;
     std::deque<juce::String> idempotentOrder; // insertion order, oldest first
+    std::size_t idempotentBytes = 0;
 
     // Names (newestUndoStepId) of the undo steps the agent's own commands made, oldest first.
     // history.undo only steps back over these unless force is passed. Bounded by the largest
@@ -6645,6 +6650,7 @@ void CommandService::resetPerEditState()
     const juce::ScopedLock lockGuard(impl->lock);
     impl->idempotentResults.clear();
     impl->idempotentOrder.clear();
+    impl->idempotentBytes = 0;
     impl->agentStepIds.clear();
 }
 
@@ -8280,20 +8286,54 @@ CommandResult CommandService::execute(const juce::String& id,
             || isTransientErrorCode(result.errorCode))
             return;
 
+        // Reads are not remembered: replaying one has no side effect to prevent, and
+        // session.checkout alone can pin a full edit XML per request.
+        const auto* cachedSpec = findSpec(id);
+
+        if (cachedSpec == nullptr || cachedSpec->safetyClass == "read")
+            return;
+
+        const auto storedBytes = static_cast<std::size_t>(
+            juce::JSON::toString(result.toVar()).getNumBytesAsUTF8())
+                                 + static_cast<std::size_t>(requestId.getNumBytesAsUTF8());
+
+        // A single result larger than the whole budget would evict everything and still not fit.
+        if (storedBytes > Impl::maxIdempotentBytes)
+            return;
+
         const juce::ScopedLock lockGuard(impl->lock);
 
-        if (impl->idempotentResults.find(requestId) == impl->idempotentResults.end())
+        const auto existing = impl->idempotentResults.find(requestId);
+
+        if (existing != impl->idempotentResults.end())
+        {
+            impl->idempotentBytes -= existing->second.bytes;
+            impl->idempotentResults.erase(existing);
+        }
+        else
         {
             impl->idempotentOrder.push_back(requestId);
+        }
 
-            while (impl->idempotentOrder.size() > Impl::maxIdempotentEntries)
+        // Oldest first, so a long session keeps the newest retries.
+        while (!impl->idempotentOrder.empty()
+               && (impl->idempotentOrder.size() > Impl::maxIdempotentEntries
+                   || impl->idempotentBytes + storedBytes > Impl::maxIdempotentBytes))
+        {
+            const auto oldest = impl->idempotentOrder.front();
+            impl->idempotentOrder.pop_front();
+
+            const auto found = impl->idempotentResults.find(oldest);
+
+            if (found != impl->idempotentResults.end())
             {
-                impl->idempotentResults.erase(impl->idempotentOrder.front());
-                impl->idempotentOrder.pop_front();
+                impl->idempotentBytes -= found->second.bytes;
+                impl->idempotentResults.erase(found);
             }
         }
 
-        impl->idempotentResults[requestId] = { id, result };
+        impl->idempotentResults[requestId] = { id, result, storedBytes };
+        impl->idempotentBytes += storedBytes;
     };
 
     auto finishEnvelope = [this, &requestId](CommandResult& result, const juce::String& stateClass) {
@@ -8565,14 +8605,7 @@ std::size_t CommandService::idempotentCacheEntriesForTest() const
 std::size_t CommandService::idempotentCacheBytesForTest() const
 {
     const juce::ScopedLock lockGuard(impl->lock);
-    std::size_t total = 0;
-
-    for (const auto& entry : impl->idempotentResults)
-        total += static_cast<std::size_t>(
-            juce::JSON::toString(entry.second.result.toVar()).getNumBytesAsUTF8())
-                 + static_cast<std::size_t>(entry.first.getNumBytesAsUTF8());
-
-    return total;
+    return impl->idempotentBytes;
 }
 
 std::optional<std::uint64_t> CommandService::getCallExpectedRevision() const
