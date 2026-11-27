@@ -1763,8 +1763,33 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
     auto result = makeObject();
     setKey(result, "type", type);
     setKey(result, "styles", styles);
-    if (type == "drummer" && GrooveLibrary::shared().isLoaded())
-        setKey(result, "personas", DrumGrooveEngine::describePersonas(GrooveLibrary::shared()));
+    if (type == "drummer" && GrooveLibrary::shared().isLoaded()) {
+        // U-11: neutral persona names and traits, computed only from the measured pocket and
+        // busyness. The thresholds are taste, not measured, so they are UNVERIFIED.
+        constexpr double kBusyBusyness = 0.62;    // UNVERIFIED
+        constexpr double kDynamicBusyness = 0.45; // UNVERIFIED
+        constexpr double kPocketMs = 7.0;         // UNVERIFIED, either side of the grid
+
+        auto personas = DrumGrooveEngine::describePersonas(GrooveLibrary::shared());
+
+        if (auto* list = personas.getArray())
+            for (auto& persona : *list) {
+                const double pocket = number(getKey(persona, "pocketMs"), 0.0);
+                const double busy = number(getKey(persona, "busyness"), 0.0);
+                const int drummer = static_cast<int>(std::lround(number(getKey(persona, "drummer"), 0.0)));
+
+                const juce::String trait = busy >= kBusyBusyness ? juce::String("busy")
+                                           : pocket >= kPocketMs ? juce::String("laid back")
+                                           : pocket <= -kPocketMs ? juce::String("tight")
+                                           : busy >= kDynamicBusyness ? juce::String("dynamic")
+                                                                      : juce::String("steady");
+
+                setKey(persona, "trait", trait);
+                setKey(persona, "name", "Drummer " + juce::String(drummer) + ", " + trait);
+            }
+
+        setKey(result, "personas", personas);
+    }
     return result;
 }
 
