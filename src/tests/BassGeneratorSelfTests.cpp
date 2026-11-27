@@ -2609,6 +2609,189 @@ void testBandDecisions (const CheckFn& check)
     }
 }
 
+// R20 BA9: the synth bass styles. Pump ducks CC11 each beat, 808 repeats and triplets sit on
+// the existing style, sequenced plays short root, octave and fifth sixteenths, and the optional
+// CC74 LFO comes from the shared PlayerLfo.
+void testSynthBassStyles (const CheckFn& check)
+{
+    auto withProps = [] (const BassRequest& base,
+                         std::initializer_list<std::pair<const char*, juce::var>> props)
+    {
+        auto v = BassGenerator::requestToVar (base);
+
+        if (auto* o = v.getDynamicObject())
+            for (const auto& p : props)
+                o->setProperty (juce::Identifier (p.first), p.second);
+
+        return BassGenerator::requestFromVar (v);
+    };
+
+    auto ccOf = [] (const std::vector<PlayerEvent>& events, int controller)
+    {
+        std::vector<PlayerEvent> result;
+
+        for (const auto& e : events)
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == controller)
+                result.push_back (e);
+
+        return result;
+    };
+
+    auto valueAt = [] (const std::vector<PlayerEvent>& cc, double beat)
+    {
+        for (const auto& e : cc)
+            if (std::abs (e.startBeats - beat) < 1.0e-6)
+                return e.value;
+
+        return -1;
+    };
+
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+    ctx.normalise();
+
+    // The three synth style ids are known and generate notes.
+    {
+        BassRequest pumpId;
+        pumpId.style = "pump";
+        BassRequest seqId;
+        seqId.style = "sequenced";
+
+        check ("BassGen_SynthStyleIds pump and sequenced are known styles",
+               BassGenerator::normalised (pumpId).style == "pump"
+               && BassGenerator::normalised (seqId).style == "sequenced");
+
+        auto pump = request ("pump", 700);
+        pump.fills = 0.0;
+        check ("BassGen_SynthStyleIds pump generates a driving line",
+               notesOf (BassGenerator::generate (pump, ctx)).size() >= 32);
+    }
+
+    // Pump: the CC11 ducking curve is written at 1/32 with e(phi) = 1 - A (1 - phi)^s.
+    {
+        auto pump = withProps (request ("pump", 701),
+                               { { "pumpAmount", 0.6 }, { "pumpShape", 2.0 },
+                                 { "fills", 0.0 }, { "humanize", 0.0 } });
+        const auto cc11 = ccOf (BassGenerator::generate (pump, ctx), 11);
+        bool spacingOk = cc11.size() >= 64;
+
+        for (std::size_t i = 1; i < cc11.size(); ++i)
+            if (cc11[i].startBeats - cc11[i - 1].startBeats > 0.1251)
+                spacingOk = false;
+
+        check ("BassGen_SynthPump writes CC11 at 1/32 resolution (" + juce::String (cc11.size()) + ")",
+               spacingOk);
+        check ("BassGen_SynthPump phi 0 is 1 minus A (" + juce::String (valueAt (cc11, 0.0)) + ")",
+               valueAt (cc11, 0.0) == 51);
+        check ("BassGen_SynthPump phi 0.5 follows the shape (" + juce::String (valueAt (cc11, 0.5)) + ")",
+               valueAt (cc11, 0.5) == 108);
+    }
+
+    // Sequenced: sixteenth starts, root/octave/fifth only, short gates.
+    {
+        auto seq = withProps (request ("sequenced", 704),
+                              { { "gate", 0.45 }, { "fills", 0.0 }, { "humanize", 0.0 },
+                                { "melody", 0.7 }, { "octaves", 0.6 } });
+        const auto notes = notesOf (BassGenerator::generate (seq, ctx));
+        bool gridOk = notes.size() >= 16;
+        bool tonesOk = true;
+        bool gatesOk = true;
+
+        for (const auto& n : notes)
+        {
+            const double step = n.startBeats * 4.0;
+
+            if (std::abs (step - std::round (step)) > 0.05)
+                gridOk = false;
+
+            const int pc = pcOf (n.pitch);
+
+            if (pc != 0 && pc != 7)
+                tonesOk = false;
+
+            if (n.lengthBeats > 0.45 * 0.25 + 0.03)
+                gatesOk = false;
+        }
+
+        check ("BassGen_SynthSequenced starts on the sixteenth grid (" + juce::String (notes.size()) + ")",
+               gridOk);
+        check ("BassGen_SynthSequenced plays roots, octaves and fifths only", tonesOk);
+        check ("BassGen_SynthSequenced honours the gate length", gatesOk);
+    }
+
+    // 808: repeats and triplets add material over the same seed.
+    {
+        auto off = withProps (request ("synth808", 702),
+                              { { "repeats", 0.0 }, { "triplets", 0.0 },
+                                { "fills", 0.0 }, { "humanize", 0.0 } });
+        auto on = withProps (request ("synth808", 702),
+                             { { "repeats", 1.0 }, { "triplets", 1.0 },
+                               { "fills", 0.0 }, { "humanize", 0.0 } });
+
+        auto tripletBars = [] (const std::vector<PlayerEvent>& notes)
+        {
+            int count = 0;
+
+            for (int bar = 0; bar < 4; ++bar)
+            {
+                std::vector<double> starts;
+
+                for (const auto& n : notes)
+                    if (n.startBeats >= bar * 4.0 + 3.0 - 1.0e-6 && n.startBeats < bar * 4.0 + 4.0 - 1.0e-6)
+                        starts.push_back (n.startBeats);
+
+                std::sort (starts.begin(), starts.end());
+
+                if (starts.size() == 3
+                    && std::abs (starts[1] - starts[0] - 1.0 / 3.0) < 0.03
+                    && std::abs (starts[2] - starts[1] - 1.0 / 3.0) < 0.03)
+                    ++count;
+            }
+
+            return count;
+        };
+
+        auto repeats = [] (const std::vector<PlayerEvent>& notes)
+        {
+            int count = 0;
+
+            for (std::size_t i = 1; i < notes.size(); ++i)
+                if (notes[i].pitch == notes[i - 1].pitch
+                    && std::abs (notes[i].startBeats - notes[i - 1].startBeats - 0.5) < 0.03)
+                    ++count;
+
+            return count;
+        };
+
+        const auto offNotes = notesOf (BassGenerator::generate (off, ctx));
+        const auto onNotes = notesOf (BassGenerator::generate (on, ctx));
+
+        check ("BassGen_Synth808 triplets add triplet bars (" + juce::String (tripletBars (onNotes))
+                   + " against " + juce::String (tripletBars (offNotes)) + ")",
+               tripletBars (onNotes) > tripletBars (offNotes));
+        check ("BassGen_Synth808 repeats add repeated eighths (" + juce::String (repeats (onNotes))
+                   + " against " + juce::String (repeats (offNotes)) + ")",
+               repeats (onNotes) > repeats (offNotes));
+    }
+
+    // The optional CC74 LFO runs through PlayerLfo and moves through several values.
+    {
+        auto lfo = withProps (request ("sequenced", 705),
+                              { { "lfoEnabled", true }, { "lfoDepth", 50 }, { "lfoRate", 2.0 },
+                                { "lfoController", 74 }, { "lfoShape", "sine" }, { "lfoSync", "beats" },
+                                { "fills", 0.0 }, { "humanize", 0.0 } });
+        const auto cc74 = ccOf (BassGenerator::generate (lfo, ctx), 74);
+        std::set<int> values;
+
+        for (const auto& e : cc74)
+            values.insert (e.value);
+
+        check ("BassGen_SynthLfo writes a CC74 curve (" + juce::String (cc74.size())
+                   + " points, " + juce::String (static_cast<int> (values.size())) + " values)",
+               cc74.size() >= 8 && values.size() >= 3);
+    }
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -2640,6 +2823,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testHardening (check);
     testWalkingMeters (check);
     testBandDecisions (check);
+    testSynthBassStyles (check);
 }
 
 } // namespace kantus::tests
