@@ -677,8 +677,9 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         const auto ids = KeysGenerator::styleIds();
         const juce::StringArray names { "Block Chords", "Broken Chords", "Ballad Piano", "Pop Stabs",
                                         "Rhodes Groove", "Gospel Soul", "Jazz Comping", "Synth Pad",
-                                        "Reggae Skank", "Funk Clav", "Latin Montuno" };
-        bool catalogue = ids.size() == 11;
+                                        "Reggae Skank", "Funk Clav", "Latin Montuno", "Simple Pad",
+                                        "Modulated Pad", "Rhythmic Chords" };
+        bool catalogue = ids.size() == 14;
 
         for (int i = 0; i < ids.size() && catalogue; ++i)
         {
@@ -695,7 +696,7 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                 catalogue = false;
         }
 
-        check ("Keys_PresetRoundTripAndStyleCatalog: 11 styles with names, descriptions, GM programs and notes",
+        check ("Keys_PresetRoundTripAndStyleCatalog: 14 styles with names, descriptions, GM programs and notes",
                catalogue);
     }
 
@@ -2631,6 +2632,156 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         check ("Keys_SimplifiesWhenAnotherPlayerOwnsTheBar: fewer hits, only half bar anchors",
                denseNeutral > denseOwned && denseOwned > 0 && anchorsOnly);
+    }
+
+    // C3-02 (R20 K9): synth keys styles driven by the shared PlayerLfo.
+    {
+        const auto context = cMajorContext (16.0);
+        auto simple = KeysGenerator::defaultsForStyle ("simplePad");
+        simple.seed = 5;
+        simple.humanize = 0.0;
+        simple.fills = 0.0;
+        simple.strum = 0.0;
+        const auto simpleEvents = KeysGenerator::generate (simple, context);
+        const auto simpleAgain = KeysGenerator::generate (simple, context);
+
+        auto lfoValues = [] (const std::vector<PlayerEvent>& events, std::vector<double>& beats, std::vector<int>& values)
+        {
+            for (const auto& e : events)
+                if (e.kind == PlayerEvent::Kind::controller && e.pitch == 74) {
+                    beats.push_back (e.startBeats);
+                    values.push_back (e.value);
+                }
+        };
+
+        std::vector<double> simpleBeats;
+        std::vector<int> simpleValues;
+        lfoValues (simpleEvents, simpleBeats, simpleValues);
+
+        int simpleMin = 127;
+        int simpleMax = 0;
+        bool thinned = true;
+
+        for (std::size_t i = 0; i < simpleValues.size(); ++i) {
+            simpleMin = std::min (simpleMin, simpleValues[i]);
+            simpleMax = std::max (simpleMax, simpleValues[i]);
+
+            if (i > 0 && std::abs (simpleValues[i] - simpleValues[i - 1]) < 1)
+                thinned = false;
+        }
+
+        const bool grid = [&]
+        {
+            for (double beat : simpleBeats)
+                if (std::abs (beat * 32.0 - std::round (beat * 32.0)) > 1.0e-9)
+                    return false;
+
+            return true;
+        }();
+
+        check ("Keys_SynthLfoSimplePad: a calm CC74 curve, thinned and deterministic",
+               simpleValues.size() > 2 && simpleMin >= 52 && simpleMax <= 76
+                   && thinned && grid
+                   && playerEventsToCanonicalText (simpleEvents)
+                          == playerEventsToCanonicalText (simpleAgain));
+
+        auto modulated = KeysGenerator::defaultsForStyle ("modulatedPad");
+        modulated.seed = 5;
+        modulated.humanize = 0.0;
+        modulated.fills = 0.0;
+        modulated.strum = 0.0;
+        const auto modulatedEvents = KeysGenerator::generate (modulated, context);
+
+        std::vector<double> modBeats;
+        std::vector<int> modValues;
+        lfoValues (modulatedEvents, modBeats, modValues);
+
+        int modMin = 127;
+        int modMax = 0;
+        bool modThinned = true;
+
+        for (std::size_t i = 0; i < modValues.size(); ++i) {
+            modMin = std::min (modMin, modValues[i]);
+            modMax = std::max (modMax, modValues[i]);
+
+            if (i > 0 && std::abs (modValues[i] - modValues[i - 1]) < 1)
+                modThinned = false;
+        }
+
+        check ("Keys_SynthLfoModulatedPad: the CC74 curve swings wide and thins",
+               modValues.size() > 4 && modMin <= 20 && modMax >= 108 && modThinned);
+
+        auto ccAt = [&] (double beat)
+        {
+            int value = 64;
+
+            for (std::size_t i = 0; i < modBeats.size(); ++i)
+                if (modBeats[i] <= beat + 1.0e-6)
+                    value = modValues[i];
+
+            return value;
+        };
+
+        double sumX = 0.0;
+        double sumY = 0.0;
+        double sumXX = 0.0;
+        double sumYY = 0.0;
+        double sumXY = 0.0;
+        int noteCount = 0;
+        std::vector<double> lengths;
+
+        for (const auto& e : modulatedEvents)
+            if (e.isNote() && e.articulation != "left") {
+                const double x = static_cast<double> (ccAt (e.startBeats) - 64);
+                const double y = static_cast<double> (e.velocity);
+                sumX += x;
+                sumY += y;
+                sumXX += x * x;
+                sumYY += y * y;
+                sumXY += x * y;
+                ++noteCount;
+                lengths.push_back (e.lengthBeats);
+            }
+
+        double correlation = 0.0;
+
+        if (noteCount > 1) {
+            const double n = static_cast<double> (noteCount);
+            const double covariance = sumXY - sumX * sumY / n;
+            const double varianceX = sumXX - sumX * sumX / n;
+            const double varianceY = sumYY - sumY * sumY / n;
+
+            if (varianceX > 1.0e-9 && varianceY > 1.0e-9)
+                correlation = covariance / std::sqrt (varianceX * varianceY);
+        }
+
+        std::sort (lengths.begin(), lengths.end());
+        lengths.erase (std::unique (lengths.begin(), lengths.end()), lengths.end());
+
+        check ("Keys_SynthLfoVelocityAndLengthTargets: velocity follows CC74 and lengths vary ("
+                   + juce::String (correlation, 2) + ", " + juce::String (static_cast<int> (lengths.size()))
+                   + " lengths)",
+               noteCount > 4 && correlation > 0.2 && lengths.size() >= 2);
+
+        auto rhythmic = KeysGenerator::defaultsForStyle ("rhythmicChords");
+        rhythmic.seed = 5;
+        rhythmic.humanize = 0.0;
+        rhythmic.fills = 0.0;
+        rhythmic.strum = 0.0;
+        const auto rhythmicNotes = notesOf (KeysGenerator::generate (rhythmic, context));
+        int gated = 0;
+        bool shortNotes = true;
+
+        for (const auto& e : rhythmicNotes)
+            if (e.articulation != "left" && e.startBeats >= -0.06 && e.startBeats < 3.94) {
+                ++gated;
+
+                if (e.lengthBeats > 0.3)
+                    shortNotes = false;
+            }
+
+        check ("Keys_RhythmicChordsAreGatedSixteenths: at least 12 short 16ths per bar",
+               gated >= 12 && shortNotes);
     }
 
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
