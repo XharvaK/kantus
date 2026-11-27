@@ -26,7 +26,7 @@ namespace kantus {
  *     range visualizer + Voicing/Voices/Extensions/Strum + chord strip).
  *   - Details tab: full 2-column inspector exposing every recipe parameter cleanly.
  */
-class SessionPlayerEditorView final : public juce::Component {
+class SessionPlayerEditorView final : public juce::Component, private juce::Timer {
 public:
     SessionPlayerEditorView(AudioSession& session, te::MidiClip& clip, NormaLookAndFeel& laf,
                             std::function<void()> onChanged = {});
@@ -94,6 +94,7 @@ private:
 
     class PadComponent;
     class PreviewComponent;
+    class PatternsPanel;
     struct Control;
     struct StyleInfo;
     struct PresetInfo;
@@ -126,6 +127,15 @@ private:
     void pushXY(double complexity, double intensity);
     void pushSeed();
     void convertNow();
+
+    /** U-02 and U-04: edits are debounced 150 ms on the message thread, so a drag or a run
+        of clicks coalesces into one regeneration and one undo step. */
+    void requestParams(const juce::var& params);
+    void requestPatterns(const juce::var& patterns);
+    void flushPendingChanges();
+    void timerCallback() override;
+    void openPatternsPanel(bool open);
+    juce::var buildBarPattern(int bar) const;
     void setControlsEnabled(bool enabled);
     void applyThemeColours();
     void setActiveTab(int tabIndex);
@@ -182,7 +192,15 @@ private:
 
     std::unique_ptr<PadComponent> pad;
     std::unique_ptr<PreviewComponent> preview;
+    std::unique_ptr<PatternsPanel> patternsPanel;
     std::vector<std::unique_ptr<Control>> controls;
+
+    // U-02 and U-04 debounce state.
+    juce::var pendingParams;
+    juce::var pendingPatterns;
+    bool pendingPatternsDirty = false;
+    double pendingSinceMs = 0.0;
+    bool patternsOpen = false;
 
     // Main tab interactive controls
     std::array<juce::TextButton, 7> kitPadButtons;
@@ -202,6 +220,7 @@ private:
 
     juce::TextButton newSeed { "New Seed" };
     juce::TextButton convert { "Convert to MIDI" };
+    juce::TextButton patternsButton { "Patterns..." };
     juce::Label hint;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SessionPlayerEditorView)

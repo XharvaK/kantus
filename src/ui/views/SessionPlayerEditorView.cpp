@@ -116,6 +116,40 @@ constexpr std::array<KitPadGroup, 7> kKitPads {{
     { "Perc",    (1u << 14) | (1u << 15) | (1u << 16) | (1u << 17) | (1u << 19) }
 }};
 
+// U-02 (R20 DR12): the five pattern groups, in dialog order.
+constexpr std::array<const char*, 5> kPatternGroupIds { "kickSnare", "hats", "cymbals", "toms", "percussion" };
+constexpr std::array<const char*, 5> kPatternGroupNames { "Kick and Snare", "Hats", "Cymbals", "Toms", "Percussion" };
+constexpr std::array<const char*, 5> kPatternRecipeKeys { "pattern.kickSnare", "pattern.hats",
+                                                          "pattern.cymbals", "pattern.toms",
+                                                          "pattern.percussion" };
+
+/** The pattern row a drum role belongs to, the same mapping the controller bakes with. */
+int patternGroupForRole (DrumPiece piece) noexcept
+{
+    switch (piece) {
+        case DrumPiece::kick:
+        case DrumPiece::snare:
+        case DrumPiece::snareGhost:
+        case DrumPiece::snareRim:
+        case DrumPiece::sideStick:
+        case DrumPiece::rim:        return 0;
+        case DrumPiece::hatClosed:
+        case DrumPiece::hatPedal:
+        case DrumPiece::hatOpen:    return 1;
+        case DrumPiece::ride:
+        case DrumPiece::rideBell:
+        case DrumPiece::crash:
+        case DrumPiece::china:      return 2;
+        case DrumPiece::tomLow:
+        case DrumPiece::tomMid:
+        case DrumPiece::tomHigh:    return 3;
+        case DrumPiece::shaker:
+        case DrumPiece::tambourine:
+        case DrumPiece::clap:       return 4;
+        default:                    return -1;
+    }
+}
+
 } // namespace
 
 //==============================================================================
@@ -448,6 +482,299 @@ private:
 };
 
 //==============================================================================
+/** U-02 (R20 E1, DR12): the Drummer Patterns dialog. One row of 16 clickable cells per
+    piece group, cycling off, probable and main, a built-in pattern menu and Use Bar as
+    Pattern, which classifies the selected preview bar through the clip's DrumMap. */
+class SessionPlayerEditorView::PatternsPanel final : public juce::Component {
+public:
+    PatternsPanel(NormaLookAndFeel& lookAndFeel,
+                  std::function<void(const juce::var&)> onPatterns,
+                  std::function<juce::var(int)> onUseBar,
+                  std::function<int()> selectedBar,
+                  std::function<void()> onCloseCallback)
+        : laf(lookAndFeel),
+          onChanged(std::move(onPatterns)),
+          useBar(std::move(onUseBar)),
+          currentBar(std::move(selectedBar)),
+          onClose(std::move(onCloseCallback))
+    {
+        setComponentID("patternsDialog");
+        setVisible(false);
+
+        for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group) {
+            auto label = std::make_unique<juce::Label>();
+            label->setText(kPatternGroupNames[group], juce::dontSendNotification);
+            label->setFont(laf.makeFont(norma::core::text::meta));
+            label->setJustificationType(juce::Justification::centredLeft);
+            label->setComponentID("patternGroup_" + juce::String(kPatternGroupIds[group]));
+            addAndMakeVisible(*label);
+            groupLabels.push_back(std::move(label));
+
+            for (int cell = 0; cell < kCellCount; ++cell) {
+                auto button = std::make_unique<juce::TextButton>(".");
+                button->setComponentID("patternCell_" + juce::String(kPatternGroupIds[group])
+                                       + "_" + juce::String(cell));
+                button->setWantsKeyboardFocus(false);
+                button->setConnectedEdges((cell > 0 ? juce::Button::ConnectedOnLeft : 0)
+                                          | (cell + 1 < kCellCount ? juce::Button::ConnectedOnRight : 0));
+                button->onClick = [this, group, cell] { cycleCell(static_cast<int>(group), cell); };
+                addAndMakeVisible(*button);
+                cells.push_back(std::move(button));
+            }
+        }
+
+        presetBox.setComponentID("patternPresetBox");
+        for (int i = 0; i < kPresetCount; ++i)
+            presetBox.addItem(presets()[static_cast<std::size_t>(i)].name, i + 1);
+        presetBox.setTextWhenNothingSelected("Pattern presets...");
+        presetBox.onChange = [this] { applyPreset(presetBox.getSelectedId() - 1); };
+        addAndMakeVisible(presetBox);
+
+        useBarButton.setButtonText("Use Bar as Pattern");
+        useBarButton.setComponentID("patternUseBar");
+        useBarButton.onClick = [this] { applyBar(); };
+        addAndMakeVisible(useBarButton);
+
+        doneButton.setButtonText("Done");
+        doneButton.setComponentID("patternDone");
+        doneButton.onClick = [this] {
+            if (onClose)
+                onClose();
+            else
+                setVisible(false);
+        };
+        addAndMakeVisible(doneButton);
+
+        resetPatterns();
+    }
+
+    void setPatternsFromRecipe(const juce::var& recipe)
+    {
+        for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group) {
+            auto text = propertyOf(recipe, kPatternRecipeKeys[group]).toString();
+            if (text.isEmpty())
+                text = juce::String::repeatedString(".", kCellCount);
+
+            text = text.substring(0, kCellCount).paddedRight('.', kCellCount);
+            patterns[group] = text;
+        }
+
+        syncCells();
+    }
+
+    juce::var patternsVar() const
+    {
+        auto object = makeObject();
+        for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group)
+            object.getDynamicObject()->setProperty(kPatternGroupIds[group], patterns[group]);
+        return object;
+    }
+
+    void applyTheme()
+    {
+        const auto& t = laf.theme();
+
+        presetBox.setColour(juce::ComboBox::textColourId, NormaLookAndFeel::colour(t.text_primary));
+        presetBox.setColour(juce::ComboBox::backgroundColourId, NormaLookAndFeel::colour(t.surface_raised));
+        presetBox.setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
+
+        for (auto* button : { &useBarButton, &doneButton }) {
+            button->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
+            button->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
+        }
+
+        for (auto& label : groupLabels)
+            label->setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
+
+        syncCells();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& t = laf.theme();
+        const auto bounds = getLocalBounds().toFloat();
+
+        g.setColour(NormaLookAndFeel::colour(t.surface_base));
+        g.fillRoundedRectangle(bounds, norma::core::radius::sm);
+        g.setColour(NormaLookAndFeel::colour(t.line_edge));
+        g.drawRoundedRectangle(bounds.reduced(norma::core::border::width * 0.5f),
+                               norma::core::radius::sm, norma::core::border::width);
+
+        g.setColour(NormaLookAndFeel::colour(t.text_primary));
+        g.setFont(laf.makeFont(norma::core::text::heading));
+        g.drawText("Patterns", getLocalBounds().reduced(px(norma::core::space::s12))
+                                 .removeFromTop(px(norma::core::font::lineHeight::md)),
+                   juce::Justification::centredLeft, false);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s12));
+        area.removeFromTop(px(norma::core::font::lineHeight::md));
+
+        auto header = area.removeFromTop(px(norma::core::size::controlSm));
+        doneButton.setBounds(header.removeFromRight(px(norma::core::space::s48 * 1.4f)));
+        header.removeFromRight(px(norma::core::space::s8));
+        presetBox.setBounds(header.removeFromRight(px(norma::core::space::s48 * 3.6f)));
+        area.removeFromTop(px(norma::core::space::s6));
+
+        auto useRow = area.removeFromBottom(px(norma::core::size::controlSm));
+        useBarButton.setBounds(useRow.removeFromLeft(px(norma::core::space::s48 * 3.4f)));
+        area.removeFromBottom(px(norma::core::space::s6));
+
+        const int rowHeight = std::max(px(norma::core::size::controlSm),
+                                       area.getHeight() / static_cast<int>(kPatternGroupIds.size()));
+        const int labelWidth = px(norma::core::space::s48 * 2.4f);
+
+        for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group) {
+            auto row = area.removeFromTop(rowHeight);
+            auto labelArea = row.removeFromLeft(labelWidth);
+            groupLabels[group]->setBounds(labelArea);
+            row.removeFromLeft(px(norma::core::space::s4));
+
+            const int cellWidth = std::max(2, row.getWidth() / kCellCount);
+
+            for (int cell = 0; cell < kCellCount; ++cell) {
+                auto cellArea = (cell + 1 == kCellCount) ? row : row.removeFromLeft(cellWidth);
+                cells[static_cast<std::size_t>(group) * kCellCount + static_cast<std::size_t>(cell)]
+                    ->setBounds(cellArea.reduced(1, px(norma::core::space::s2)));
+            }
+        }
+    }
+
+private:
+    static constexpr int kCellCount = 16;
+    static constexpr int kPresetCount = 4;
+
+    struct Preset {
+        const char* name;
+        const char* kickSnare;
+        const char* hats;
+        const char* cymbals;
+        const char* toms;
+        const char* percussion;
+    };
+
+    static const std::array<Preset, kPresetCount>& presets()
+    {
+        static const std::array<Preset, kPresetCount> list {{
+            { "Straight",  "2...2...2...2...", "2.2.2.2.2.2.2.2.", "................", "................", "................" },
+            { "Backbeat",  "2...2...2...2...", "2.2.2.2.2.2.2.2.", "2...............", "................", "................" },
+            { "Busy Hats", "2...2...2...2...", "2121212121212121", "................", "................", "................" },
+            { "Fill Bar",  "2...2...2...2...", "................", "2...............", "2...2...2.2.2.2.", "................" }
+        }};
+        return list;
+    }
+
+    void resetPatterns()
+    {
+        for (auto& pattern : patterns)
+            pattern = juce::String::repeatedString(".", kCellCount);
+        syncCells();
+    }
+
+    void cycleCell(int group, int cell)
+    {
+        if (! juce::isPositiveAndBelow(group, static_cast<int>(kPatternGroupIds.size()))
+            || ! juce::isPositiveAndBelow(cell, kCellCount))
+            return;
+
+        auto& text = patterns[static_cast<std::size_t>(group)];
+        const char symbol = text[cell];
+        const char next = symbol == '.' ? '1' : (symbol == '1' ? '2' : '.');
+
+        text = text.substring(0, cell) + juce::String::charToString(next) + text.substring(cell + 1);
+        syncCells();
+        notifyChanged();
+    }
+
+    void applyPreset(int index)
+    {
+        if (! juce::isPositiveAndBelow(index, kPresetCount))
+            return;
+
+        const auto& preset = presets()[static_cast<std::size_t>(index)];
+        const std::array<const char*, 5> values { preset.kickSnare, preset.hats, preset.cymbals,
+                                                  preset.toms, preset.percussion };
+
+        for (std::size_t group = 0; group < values.size(); ++group)
+            patterns[group] = juce::String(values[group]).paddedRight('.', kCellCount).substring(0, kCellCount);
+
+        syncCells();
+        notifyChanged();
+    }
+
+    void applyBar()
+    {
+        const int bar = currentBar ? currentBar() : 0;
+        const auto built = useBar ? useBar(bar) : juce::var();
+
+        if (auto* object = built.getDynamicObject()) {
+            for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group) {
+                auto text = object->getProperty(juce::Identifier(kPatternGroupIds[group])).toString();
+                patterns[group] = text.paddedRight('.', kCellCount).substring(0, kCellCount);
+            }
+
+            syncCells();
+            notifyChanged();
+        }
+    }
+
+    void notifyChanged()
+    {
+        if (onChanged)
+            onChanged(patternsVar());
+    }
+
+    void syncCells()
+    {
+        const auto& t = laf.theme();
+
+        for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group)
+            for (int cell = 0; cell < kCellCount; ++cell) {
+                auto& button = *cells[group * kCellCount + static_cast<std::size_t>(cell)];
+                const char symbol = patterns[group][cell];
+
+                button.setButtonText(symbol == '.' ? juce::String(".") : juce::String::charToString(symbol));
+
+                const auto colour = symbol == '2' ? t.accent_text
+                                   : symbol == '1' ? t.text_primary
+                                                   : t.text_tertiary;
+                button.setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(surfaceFor(symbol)));
+                button.setColour(juce::TextButton::buttonOnColourId, NormaLookAndFeel::colour(t.accent_fill));
+                button.setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(colour));
+                button.setColour(juce::TextButton::textColourOnId, NormaLookAndFeel::colour(t.accent_onFill));
+            }
+    }
+
+    juce::uint32 surfaceFor(char symbol) const
+    {
+        const auto& t = laf.theme();
+
+        if (symbol == '2')
+            return t.accent_fill;
+        if (symbol == '1')
+            return t.surface_raised;
+        return t.surface_sunken;
+    }
+
+    NormaLookAndFeel& laf;
+    std::function<void(const juce::var&)> onChanged;
+    std::function<juce::var(int)> useBar;
+    std::function<int()> currentBar;
+    std::function<void()> onClose;
+
+    std::array<juce::String, 5> patterns;
+    std::vector<std::unique_ptr<juce::Label>> groupLabels;
+    std::vector<std::unique_ptr<juce::TextButton>> cells;
+    juce::ComboBox presetBox;
+    juce::TextButton useBarButton;
+    juce::TextButton doneButton;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PatternsPanel)
+};
+
+//==============================================================================
 SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
                                                  te::MidiClip& clipToUse,
                                                  NormaLookAndFeel& lookAndFeel,
@@ -685,6 +1012,21 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     convert.onClick = [this] { convertNow(); };
     addAndMakeVisible(convert);
 
+    if (playerType == "drummer") {
+        patternsButton.setWantsKeyboardFocus(true);
+        patternsButton.setComponentID("patternsButton");
+        patternsButton.onClick = [this] { openPatternsPanel(! patternsOpen); };
+        addAndMakeVisible(patternsButton);
+    }
+
+    patternsPanel = std::make_unique<PatternsPanel>(
+        laf,
+        [this](const juce::var& patterns) { requestPatterns(patterns); },
+        [this](int bar) { return buildBarPattern(bar); },
+        [this] { return drumPreviewFirstBar; },
+        [this] { openPatternsPanel(false); });
+    addChildComponent(*patternsPanel);
+
     buildMainControls();
 
     setSize(px(norma::core::space::s48 * 20.0f), px(norma::core::space::s48 * 6.5f));
@@ -695,6 +1037,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
 SessionPlayerEditorView::~SessionPlayerEditorView()
 {
+    stopTimer();
     setLookAndFeel(nullptr);
 }
 
@@ -1208,8 +1551,146 @@ void SessionPlayerEditorView::convertNow()
         onChanged();
 }
 
+//==============================================================================
+// U-02 and U-04: the 150 ms message thread debounce and the Patterns dialog.
+
+void SessionPlayerEditorView::requestParams(const juce::var& params)
+{
+    if (! editable || params.getDynamicObject() == nullptr)
+        return;
+
+    if (pendingParams.getDynamicObject() == nullptr)
+        pendingParams = makeObject();
+
+    for (const auto& p : params.getDynamicObject()->getProperties())
+        pendingParams.getDynamicObject()->setProperty(p.name, p.value);
+
+    pendingSinceMs = juce::Time::getMillisecondCounterHiRes();
+    startTimer(20);
+}
+
+void SessionPlayerEditorView::requestPatterns(const juce::var& patterns)
+{
+    if (! editable || patterns.getDynamicObject() == nullptr)
+        return;
+
+    if (pendingPatterns.getDynamicObject() == nullptr)
+        pendingPatterns = makeObject();
+
+    for (const auto& p : patterns.getDynamicObject()->getProperties())
+        pendingPatterns.getDynamicObject()->setProperty(p.name, p.value);
+
+    pendingPatternsDirty = true;
+    pendingSinceMs = juce::Time::getMillisecondCounterHiRes();
+    startTimer(20);
+}
+
+void SessionPlayerEditorView::timerCallback()
+{
+    if (juce::Time::getMillisecondCounterHiRes() - pendingSinceMs < 150.0)
+        return;
+
+    flushPendingChanges();
+}
+
+void SessionPlayerEditorView::flushPendingChanges()
+{
+    stopTimer();
+
+    const bool hasPatterns = pendingPatternsDirty;
+    auto patterns = pendingPatterns;
+    pendingPatterns = makeObject();
+    pendingPatternsDirty = false;
+
+    auto params = pendingParams;
+    pendingParams = makeObject();
+
+    auto* clip = resolveClip();
+    if (! editable || clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return;
+
+    if (hasPatterns)
+        PlayerController::setPattern(*clip, patterns, nullptr);
+
+    if (auto* object = params.getDynamicObject(); object != nullptr && ! object->getProperties().isEmpty())
+        PlayerController::setParams(*clip, params, nullptr);
+
+    refreshFromClip();
+    if (onChanged)
+        onChanged();
+    repaint();
+}
+
+void SessionPlayerEditorView::openPatternsPanel(bool open)
+{
+    patternsOpen = open && editable && playerType == "drummer";
+
+    if (patternsPanel != nullptr) {
+        if (patternsOpen) {
+            if (auto* clip = resolveClip()) {
+                patternsPanel->setPatternsFromRecipe(PlayerController::getRecipe(*clip));
+                patternsPanel->applyTheme();
+            }
+            patternsPanel->setVisible(activeTab == 0);
+            patternsPanel->toFront(false);
+        } else {
+            patternsPanel->setVisible(false);
+        }
+    }
+
+    repaint();
+}
+
+juce::var SessionPlayerEditorView::buildBarPattern(int bar) const
+{
+    auto object = makeObject();
+    auto* clip = resolveClip();
+
+    if (clip == nullptr || playerType != "drummer")
+        return object;
+
+    const auto start = clip->edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+    const auto& signature = clip->edit.tempoSequence.getTimeSigAt(
+        te::BeatPosition::fromBeats(juce::jmax(0.0, start)));
+    const int numerator = juce::jmax(1, static_cast<int>(signature.numerator.get()));
+    const int denominator = juce::jmax(1, static_cast<int>(signature.denominator.get()));
+    const double beatsPerBar = static_cast<double>(numerator) * 4.0 / static_cast<double>(denominator);
+    const auto map = PlayerController::drumMapFor(*clip);
+
+    std::array<juce::String, 5> strings;
+    for (auto& text : strings)
+        text = juce::String::repeatedString(".", 16);
+
+    for (auto* note : clip->getSequence().getNotes()) {
+        if (note->getNoteNumber() == 4)
+            continue;
+
+        const double noteStart = note->getStartBeat().inBeats();
+        const int noteBar = static_cast<int>(std::floor(noteStart / beatsPerBar + 1.0e-9));
+
+        if (noteBar != bar)
+            continue;
+
+        const double inBar = noteStart - static_cast<double>(bar) * beatsPerBar;
+        const int step = juce::jlimit(0, 15, static_cast<int>(std::llround(inBar * 16.0 / beatsPerBar)));
+        const int group = patternGroupForRole(map.pieceFor(note->getNoteNumber()));
+
+        if (group >= 0) {
+            auto& text = strings[static_cast<std::size_t>(group)];
+            text = text.substring(0, step) + "2" + text.substring(step + 1);
+        }
+    }
+
+    for (std::size_t group = 0; group < kPatternGroupIds.size(); ++group)
+        object.getDynamicObject()->setProperty(kPatternGroupIds[group], strings[group]);
+
+    return object;
+}
+
 void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 {
+    if (! enabled && patternsOpen)
+        openPatternsPanel(false);
     styleBox.setEnabled(enabled);
     presetBox.setEnabled(enabled);
     topFollowBox.setEnabled(enabled);
@@ -1229,6 +1710,7 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
     mainToggleA.setEnabled(enabled);
     mainToggleB.setEnabled(enabled);
     keysVoicingBox.setEnabled(enabled);
+    patternsButton.setEnabled(enabled && playerType == "drummer");
     editChordsBtn.setEnabled(enabled && onEditChords != nullptr && playerType != "drummer");
     for (auto& k : mainKnobs)
         if (k.knob != nullptr)
@@ -1285,6 +1767,13 @@ void SessionPlayerEditorView::updateComponentVisibility()
         if (control->slider != nullptr) control->slider->setVisible(isDetails);
         if (control->toggle != nullptr) control->toggle->setVisible(isDetails);
         if (control->combo != nullptr) control->combo->setVisible(isDetails);
+    }
+
+    if (patternsPanel != nullptr) {
+        const bool show = patternsOpen && isMain && playerType == "drummer";
+        patternsPanel->setVisible(show);
+        if (show)
+            patternsPanel->toFront(false);
     }
 }
 
@@ -1364,6 +1853,9 @@ void SessionPlayerEditorView::refreshFromClip()
     }
 
     syncMainControls(recipe);
+
+    if (patternsPanel != nullptr && patternsPanel->isVisible())
+        patternsPanel->setPatternsFromRecipe(recipe);
 
     // Chord progression strip summary for Bass and Keys
     if (playerType != "drummer") {
@@ -1470,10 +1962,13 @@ void SessionPlayerEditorView::applyThemeColours()
         box->setColour(juce::ComboBox::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
     }
 
-    for (auto* btn : { &newSeed, &convert, &editChordsBtn }) {
+    for (auto* btn : { &newSeed, &convert, &editChordsBtn, &patternsButton }) {
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
     }
+
+    if (patternsPanel != nullptr)
+        patternsPanel->applyTheme();
 
     for (std::size_t i = 0; i < tabButtons.size(); ++i)
         stylePillButton(tabButtons[i], laf, static_cast<int>(i) == activeTab);
@@ -1770,6 +2265,8 @@ void SessionPlayerEditorView::resized()
         drummerLabel.setBounds(dRow.removeFromLeft(px(norma::core::space::s48 * 1.2f)));
         drummerBox.setBounds(dRow);
         leftPane.removeFromBottom(gap6);
+        patternsButton.setBounds(leftPane.removeFromBottom(ctrlSm));
+        leftPane.removeFromBottom(gap6);
     }
     const int padSide = std::max(0, std::min(leftPane.getWidth(), leftPane.getHeight()));
     pad->setBounds(leftPane.getX(), leftPane.getY(), padSide, padSide);
@@ -1879,6 +2376,9 @@ void SessionPlayerEditorView::resized()
         else if (control->combo != nullptr)
             control->combo->setBounds(line);
     }
+
+    if (patternsPanel != nullptr)
+        patternsPanel->setBounds(area);
 }
 
 //==============================================================================

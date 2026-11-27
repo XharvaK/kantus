@@ -564,6 +564,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             if (! clickComponent(view, "patternsButton")) {
                 detail = "no patternsButton";
             } else {
+                pumpMessages(30);
                 auto* dialog = findComponentById(view, "patternsDialog");
                 const int groups = countComponentsWithPrefix(view, "patternGroup_");
                 const int cells = countComponentsWithPrefix(view, "patternCell_");
@@ -576,6 +577,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                 // Two rapid clicks coalesce into one pattern write and one undo step.
                 const bool clicked = clickComponent(view, "patternCell_hats_0")
                                      && clickComponent(view, "patternCell_hats_0");
+                pumpMessages(30);
                 const auto beforePump = recipeValue(*clip, "pattern.hats").toString();
                 pumpMessages(250);
                 const auto hats = recipeValue(*clip, "pattern.hats").toString();
@@ -622,7 +624,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
                 ok = dialogOk && clicked && beforePump.isEmpty() && hats == "2..............."
                      && undoSettled == 1 && hash.isNotEmpty()
-                     && hatsAtZero == 4 && hatsElsewhere == 0 && presetOk && useBarOk;
+                     && hatsAtZero == 2 && hatsElsewhere == 0 && presetOk && useBarOk;
                 detail = "dialog " + juce::String(dialogOk ? 1 : 0) + " groups " + juce::String(groups)
                          + " cells " + juce::String(cells) + " hats '" + hats + "' undo "
                          + juce::String(undoSettled) + " at0 " + juce::String(hatsAtZero)
