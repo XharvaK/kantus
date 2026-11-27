@@ -8556,6 +8556,25 @@ std::uint64_t CommandService::getRevision() const
     return currentRevision();
 }
 
+std::size_t CommandService::idempotentCacheEntriesForTest() const
+{
+    const juce::ScopedLock lockGuard(impl->lock);
+    return impl->idempotentResults.size();
+}
+
+std::size_t CommandService::idempotentCacheBytesForTest() const
+{
+    const juce::ScopedLock lockGuard(impl->lock);
+    std::size_t total = 0;
+
+    for (const auto& entry : impl->idempotentResults)
+        total += static_cast<std::size_t>(
+            juce::JSON::toString(entry.second.result.toVar()).getNumBytesAsUTF8())
+                 + static_cast<std::size_t>(entry.first.getNumBytesAsUTF8());
+
+    return total;
+}
+
 std::optional<std::uint64_t> CommandService::getCallExpectedRevision() const
 {
     return impl->callExpectedRevision;

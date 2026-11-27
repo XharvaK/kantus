@@ -130,6 +130,10 @@ public:
     /** The document revision the service will stamp on the next envelope. */
     std::uint64_t getRevision() const;
 
+    /** Test hook: how many idempotent results are stored and how many bytes they hold. */
+    std::size_t idempotentCacheEntriesForTest() const;
+    std::size_t idempotentCacheBytesForTest() const;
+
     /** Undo ledger for history.undo (L7). recordAgentCommand remembers the newest undo step when a
         command changed the history (historyBefore is undo::makeHistoryPositionSignature from before
         it ran). isNewestUndoStepAgents tells whether the newest step is one of those. Undo and redo

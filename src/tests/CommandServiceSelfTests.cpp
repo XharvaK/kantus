@@ -300,6 +300,41 @@ void runCommandServiceSelfTests(AudioSession& session, const CheckFn& check)
         check("Cmd_IdempotentRequestId", ok);
     }
 
+    // 2M-02: read commands must not fill the idempotent cache, while a mutating retry
+    // still returns the stored result.
+    {
+        const auto entriesBefore = service.idempotentCacheEntriesForTest();
+        const auto bytesBefore = service.idempotentCacheBytesForTest();
+
+        for (int i = 0; i < 100; ++i)
+            service.execute("session.checkout", makeObject(), "2m02-read-" + juce::String(i));
+
+        const auto entriesAfterReads = service.idempotentCacheEntriesForTest();
+        const auto bytesAfterReads = service.idempotentCacheBytesForTest();
+
+        auto args = makeObject();
+        setProp(args, "name", "2M-02 Mutating Retry");
+        setProp(args, "kind", "midi");
+
+        const auto first = service.execute("track.create", args, "2m02-mutating");
+        const auto entriesAfterFirst = service.idempotentCacheEntriesForTest();
+        const auto second = service.execute("track.create", args, "2m02-mutating");
+        const auto entriesAfterRetry = service.idempotentCacheEntriesForTest();
+
+        const auto firstId = property(first.readback, "trackId").toString();
+        const auto secondId = property(second.readback, "trackId").toString();
+
+        if (firstId.isNotEmpty())
+            createdTrackIds.add(firstId);
+
+        check("2M-02 read commands do not grow the idempotent cache",
+              entriesAfterReads == entriesBefore && bytesAfterReads == bytesBefore);
+
+        check("2M-02 a mutating retry still returns the stored result and adds nothing",
+              first.status == "applied_verified" && second.status == first.status
+                  && firstId == secondId && entriesAfterRetry == entriesAfterFirst);
+    }
+
     // 7. Destructive commands need confirmation; a confirmed call deletes.
     {
         const int undoBefore = undoDepthOf(session);
