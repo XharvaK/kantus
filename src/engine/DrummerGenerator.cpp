@@ -1355,6 +1355,172 @@ void appendFillNotes (std::vector<RawHit>& hits,
 }
 
 // ---------------------------------------------------------------------------
+// R20 DR8: percussion, a second layer over the kit.
+// ---------------------------------------------------------------------------
+
+/** The mode a bar plays: auto joins a section only once it lifts above verse level.
+    UNVERIFIED thresholds: chorus energy is 0.85 and intro 0.30 in the default map. */
+juce::String percussionModeForBar (const DrummerRequest& request, const BandContext& context,
+                                   int bar, double barLength, double scale)
+{
+    const auto mode = request.percussion;
+
+    if (mode != "auto")
+        return mode;
+
+    const double beat = (static_cast<double> (bar) + 0.5) * barLength * scale;
+    const double energy = juce::jlimit (0.0, 1.0, context.energyAt (beat));
+
+    if (energy >= 0.78)
+        return "claps";
+
+    if (energy >= 0.60)
+        return "tambourine";
+
+    return "off";
+}
+
+bool fillCoversBar (const std::vector<FillSpan>& fills, int bar)
+{
+    for (const auto& span : fills)
+        if (span.bar == bar)
+            return true;
+
+    return false;
+}
+
+/** The velocity the hats play at a slot, so the shaker doubles the hat table instead of
+    inventing a second dynamics curve. A slot without a hat takes the style contour. */
+int hatVelocityAtSlot (const std::vector<RawHit>& hits, double beat, const StyleProfile& style)
+{
+    for (const auto& hit : hits)
+        if ((hit.piece == DrumPiece::hatClosed || hit.piece == DrumPiece::hatOpen
+             || hit.piece == DrumPiece::hatPedal)
+            && std::abs (hit.beat - beat) < 1.0e-6)
+            return hit.velocity;
+
+    return style.hatNormalVelocity + hatContour (4, beat);
+}
+
+void appendPercussion (std::vector<RawHit>& hits, const DrummerRequest& request,
+                       const StyleProfile& style, const BandContext& context,
+                       double scale, const std::vector<FillSpan>& fills)
+{
+    const double barLength = static_cast<double> (request.beatsPerBar);
+    const int grooveBars = grooveBarsFor (request);
+
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        if (fillCoversBar (fills, bar))
+            continue;
+
+        const auto mode = percussionModeForBar (request, context, bar, barLength, scale);
+        const double barStart = static_cast<double> (bar) * barLength;
+
+        if (mode == "shaker")
+        {
+            for (double position = 0.0; position < barLength - kEpsilon; position += 0.25)
+            {
+                const double beat = (barStart + position) * scale;
+
+                RawHit hit;
+                hit.piece = DrumPiece::shaker;
+                hit.pitch = 70;                    // GM maracas, the shaker row
+                hit.beat = beat;
+                hit.length = 0.1 * scale;
+                hit.velocity = juce::jlimit (1, 127, hatVelocityAtSlot (hits, beat, style)
+                                                       + intensityShift (request.intensity, 0.4));
+                hit.swingable = true;
+                hit.articulation = "percussion.shaker";
+                hits.push_back (hit);
+            }
+        }
+        else if (mode == "tambourine")
+        {
+            const auto* section = context.sectionAt (barStart * scale);
+            const bool chorus = section != nullptr && section->role == SectionRole::chorus;
+            const double step = chorus ? 0.5 : 1.0;
+            const double first = chorus ? 0.0 : 1.0;
+
+            for (double position = first; position < barLength - kEpsilon; position += step)
+            {
+                if (! chorus && ! sameGrid (position, 1.0) && ! sameGrid (position, barLength - 1.0))
+                    continue;
+
+                RawHit hit;
+                hit.piece = DrumPiece::tambourine;
+                hit.pitch = 54;
+                hit.beat = (barStart + position) * scale;
+                hit.length = 0.12 * scale;
+                hit.velocity = juce::jlimit (1, 127, style.snareVelocity - 6
+                                                       + intensityShift (request.intensity, 0.6));
+                hit.swingable = true;
+                hit.articulation = "percussion.tambourine";
+                hits.push_back (hit);
+            }
+        }
+    }
+}
+
+/** Claps layer the backbeat behind the snare by a few milliseconds. They are added after
+    the performance pass so the spread is the written one and does not drift with the kit. */
+void appendClaps (std::vector<RawHit>& hits, const DrummerRequest& request,
+                  const StyleProfile& style, const BandContext& context,
+                  double scale, const std::vector<FillSpan>& fills)
+{
+    const double barLength = static_cast<double> (request.beatsPerBar);
+    const int grooveBars = grooveBarsFor (request);
+    const double bpm = juce::jmax (20.0, request.bpm);
+    const auto spreadStream = players::stream (request.seed, players::tag ("drum.clapSpread"));
+
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        if (fillCoversBar (fills, bar))
+            continue;
+
+        if (percussionModeForBar (request, context, bar, barLength, scale) != "claps")
+            continue;
+
+        const double barStart = static_cast<double> (bar) * barLength;
+        std::vector<double> backbeats { 1.0, 3.0 };
+
+        if (request.beatsPerBar != 4)
+            backbeats = { 1.0, barLength - 1.0 };
+
+        for (double position : backbeats)
+        {
+            if (position >= barLength - kEpsilon)
+                continue;
+
+            double base = (barStart + position) * scale;
+
+            for (const auto& hit : hits)
+                if (hit.piece == DrumPiece::snare && std::abs (hit.beat - base) < 0.1)
+                {
+                    base = hit.beat;
+                    break;
+                }
+
+            const auto absBar = static_cast<juce::uint32> (context.regionStartBar + bar);
+            const double u = players::unit (spreadStream, absBar,
+                                            static_cast<juce::uint32> (slotTickOf (position)));
+
+            RawHit hit;
+            hit.piece = DrumPiece::clap;
+            hit.pitch = kClapPitch;
+            // UNVERIFIED: the clap sits 3 to 8 ms behind the snare, a session layer spread.
+            hit.beat = base + players::msToBeats (3.0 + 5.0 * u, bpm);
+            hit.length = 0.2 * scale;
+            hit.velocity = juce::jlimit (1, 127, style.snareVelocity - 2
+                                                   + intensityShift (request.intensity, 0.8));
+            hit.swingable = false;
+            hit.articulation = "percussion.clap";
+            hits.push_back (hit);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // R20 I3: the band's decided pushes.
 // ---------------------------------------------------------------------------
 
@@ -1641,6 +1807,10 @@ void applyReboundTaper (std::vector<RawHit>& hits, const DrummerRequest& request
         if (previous.piece != current.piece || previous.fill || current.fill)
             continue;
 
+        // A shaker and a tambourine follow the hat table, not the stick rebound.
+        if (current.piece == DrumPiece::shaker || current.piece == DrumPiece::tambourine)
+            continue;
+
         const double gapMs = (current.beat - previous.beat) * 60000.0 / bpm;
 
         if (gapMs < kReboundWindowMs)
@@ -1914,6 +2084,17 @@ DrummerRequest normalised (const DrummerRequest& input)
     r.variation = clamp01 (r.variation);
     r.hatOpenness = clamp01 (r.hatOpenness);
 
+    const auto percussionId = input.percussion.trim().toLowerCase();
+    r.percussion = (percussionId == "tambourine" || percussionId == "shaker"
+                    || percussionId == "claps" || percussionId == "auto")
+                       ? percussionId : juce::String ("off");
+
+    const auto brushId = input.brushMode.trim().toLowerCase();
+    r.brushMode = (brushId == "taps" || brushId == "sweep" || brushId == "auto")
+                      ? brushId : juce::String ("off");
+
+    r.sweepNote = (input.sweepNote >= 0 && input.sweepNote <= 127) ? input.sweepNote : -1;
+
     auto clampNote = [] (int value, int fallback)
     {
         return (value >= 0 && value <= 127) ? value : fallback;
@@ -2054,11 +2235,13 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     }
 
     appendPushes (hits, request, style, context, scale);
+    appendPercussion (hits, request, style, context, scale, spans);
 
     applyPerformanceTiming (hits, request, context, style, family, stats);
     applyFillStickingFloor (hits, bpm);
     applyReboundTaper (hits, request);
     enforceVelocityFamilies (hits, request, style);
+    appendClaps (hits, request, style, context, scale, spans);
 
     std::vector<bool> removed (hits.size(), false);
 
@@ -2160,6 +2343,9 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("followStrength", request.followStrength);
     object->setProperty ("variation", request.variation);
     object->setProperty ("hatOpenness", request.hatOpenness);
+    object->setProperty ("percussion", request.percussion);
+    object->setProperty ("brushMode", request.brushMode);
+    object->setProperty ("sweepNote", request.sweepNote);
     object->setProperty ("pieceMask", static_cast<juce::int64> (request.pieceMask));
     object->setProperty ("seed", static_cast<juce::int64> (request.seed));
     object->setProperty ("halfTime", request.halfTime);
@@ -2261,6 +2447,9 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.followStrength = readDouble ("followStrength", request.followStrength);
     request.variation = readDouble ("variation", request.variation);
     request.hatOpenness = readDouble ("hatOpenness", request.hatOpenness);
+    request.percussion = readString ("percussion", request.percussion);
+    request.brushMode = readString ("brushMode", request.brushMode);
+    request.sweepNote = readInt ("sweepNote", request.sweepNote);
     request.pieceMask = static_cast<juce::uint32> (readInt64 ("pieceMask", static_cast<juce::int64> (request.pieceMask)));
     request.seed = static_cast<juce::uint32> (readInt64 ("seed", static_cast<juce::int64> (request.seed)));
     request.halfTime = readBool ("halfTime", request.halfTime);

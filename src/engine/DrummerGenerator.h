@@ -58,6 +58,9 @@ struct DrummerRequest
     double followStrength = 0.75;     // 0..1 how hard the kicks bend toward a followed track
     double variation = 0.3;           // 0..1 Phrase Variation, the shipped default (A2-03)
     double hatOpenness = 0.5;         // 0..1 shifts the per bar probability of semi and open hats
+    juce::String percussion = "off";  // off, tambourine, shaker, claps, auto (R20 DR8)
+    juce::String brushMode = "off";   // off, taps, sweep, auto (R20 DR9)
+    int sweepNote = -1;               // brush sweep pad, -1 plays the closest available articulation
     juce::uint32 seed = 1;
     bool halfTime = false;
     bool doubleTime = false;
