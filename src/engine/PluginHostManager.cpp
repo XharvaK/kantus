@@ -471,6 +471,11 @@ void PluginHostManager::registerBuiltInPluginTypes(te::Engine& eng)
     pm.createBuiltInType<KantusArpeggiatorPlugin>();
     pm.createBuiltInType<KantusChordTriggerPlugin>();
     pm.createBuiltInType<KantusMidiTransposerPlugin>();
+    pm.createBuiltInType<KantusNoteRepeaterPlugin>();
+    pm.createBuiltInType<KantusRandomizerPlugin>();
+    pm.createBuiltInType<KantusVelocityProcessorPlugin>();
+    pm.createBuiltInType<KantusModifierPlugin>();
+    pm.createBuiltInType<KantusModulatorPlugin>();
 
    #if TRACKTION_AIR_WINDOWS
     // Airwindows DeBess is compiled into Tracktion Engine for our native De-Esser.
