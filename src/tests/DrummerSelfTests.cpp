@@ -2435,7 +2435,7 @@ void runDrummerSelfTests (const CheckFn& check)
             auto request = patternRequest();
             DrumPattern pattern;
             pattern.bars = 1;
-            pattern.cellStrings[0] = "2...1...2...1...";
+            pattern.cellStrings[0] = "2.1.2.1.2.1.2.1.";
             pattern.cellStrings[1] = "2.1.2.1.2.1.2.1.";
             pattern.cellStrings[2] = "................";
             pattern.cellStrings[3] = "................";
@@ -2501,13 +2501,25 @@ void runDrummerSelfTests (const CheckFn& check)
 
                                            return false;
                                        } ();
+            int snareCount = 0;
+            int firstSnareCell = -1;
+
+            for (const auto& note : strict)
+                if (note.pitch == 38)
+                {
+                    ++snareCount;
+
+                    if (firstSnareCell < 0)
+                        firstSnareCell = cellOf (note.startBeats);
+                }
 
             check ("A3-09 PatternMainCellsAlwaysPlayOffCellsNeverProbableFollowComplexity (mains "
                        + juce::String (static_cast<int> (mainsOk)) + ", off "
                        + juce::String (static_cast<int> (offOk)) + ", probable "
                        + juce::String (static_cast<int> (probableOk)) + ", velocity "
                        + juce::String (static_cast<int> (velocityOk)) + ", defaults "
-                       + juce::String (static_cast<int> (defaultPieces)) + ")",
+                       + juce::String (static_cast<int> (defaultPieces)) + ", snares "
+                       + juce::String (snareCount) + " at " + juce::String (firstSnareCell) + ")",
                    mainsOk && offOk && probableOk && velocityOk && defaultPieces);
         }
 

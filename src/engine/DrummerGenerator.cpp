@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <numeric>
 #include <set>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -2095,6 +2096,259 @@ void appendPushes (std::vector<RawHit>& hits,
 }
 
 // ---------------------------------------------------------------------------
+// A3-09: per group pattern strings.
+// ---------------------------------------------------------------------------
+
+int patternGroupOfPiece (DrumPiece piece) noexcept
+{
+    switch (piece)
+    {
+        case DrumPiece::kick:
+        case DrumPiece::snare:
+        case DrumPiece::snareGhost:
+        case DrumPiece::sideStick:
+        case DrumPiece::snareRim:
+        case DrumPiece::clap:       return 0;
+        case DrumPiece::hatClosed:
+        case DrumPiece::hatOpen:
+        case DrumPiece::hatPedal:   return 1;
+        case DrumPiece::crash:
+        case DrumPiece::ride:
+        case DrumPiece::rideBell:
+        case DrumPiece::china:      return 2;
+        case DrumPiece::tomLow:
+        case DrumPiece::tomMid:
+        case DrumPiece::tomHigh:    return 3;
+        case DrumPiece::shaker:
+        case DrumPiece::tambourine: return 4;
+        default:                    return -1;
+    }
+}
+
+DrumPiece pieceFromId (const juce::String& id)
+{
+    for (int i = 0; i < 20; ++i)
+        if (drumPieceId (static_cast<DrumPiece> (i)) == id)
+            return static_cast<DrumPiece> (i);
+
+    return DrumPiece::other;
+}
+
+/** The piece a main cell plays when its pattern carries no piece id. */
+DrumPiece defaultPatternPiece (int group, int cell, int cellsPerBar, double barLength)
+{
+    if (group == 0)
+    {
+        if (cellsPerBar > 0 && sameGrid (barLength, 4.0))
+        {
+            const double position = static_cast<double> (cell) * barLength / static_cast<double> (cellsPerBar);
+
+            if (sameGrid (position, 1.0) || sameGrid (position, 3.0))
+                return DrumPiece::snare;
+        }
+
+        return DrumPiece::kick;
+    }
+
+    if (group == 1) return DrumPiece::hatClosed;
+    if (group == 2) return cell == 0 ? DrumPiece::crash : DrumPiece::ride;
+    if (group == 3) return DrumPiece::tomMid;
+    return DrumPiece::shaker;
+}
+
+int defaultPatternVelocity (int group, DrumPiece piece, const StyleProfile& style, const DrummerRequest& request)
+{
+    const int shift = intensityShift (request.intensity, group == 0 ? 1.0 : 0.6);
+
+    switch (group)
+    {
+        case 0:  return (piece == DrumPiece::snare || piece == DrumPiece::clap ? style.snareVelocity
+                                                                              : style.kickVelocity) + shift;
+        case 1:  return style.hatNormalVelocity + shift;
+        case 2:  return style.rideNormalVelocity + shift;
+        case 3:  return style.snareVelocity + shift;
+        default: return style.hatNormalVelocity + shift;
+    }
+}
+
+/**
+    A3-09 (R20 DR12): imposes the per group pattern on the generated hits. A `.` cell removes
+    its group's hits, a `2` cell always plays and takes the table velocity, and a `1` cell
+    plays with probability max(0, 2 * (complexity - 0.5)). A main cell with no generated hit
+    gains one, so the corpus score's mains are forced, not just filtered.
+*/
+void applyPattern (std::vector<RawHit>& hits,
+                   const DrummerRequest& request,
+                   const StyleProfile& style,
+                   const BandContext& context,
+                   int grooveBars,
+                   double scale)
+{
+    const auto& pattern = request.pattern;
+
+    if (pattern.isEmpty() || std::abs (scale - 1.0) > 1.0e-9)
+        return;
+
+    const int cellsPerBar = pattern.cellsPerBar();
+    const double barLength = static_cast<double> (request.beatsPerBar);
+
+    if (cellsPerBar <= 0 || barLength <= 0.0)
+        return;
+
+    const int patternBars = juce::jmax (1, pattern.bars);
+    const double complexity = clamp01 (request.complexity);
+    const double probableChance = juce::jmax (0.0, 2.0 * (complexity - 0.5));
+    const auto drawStream = players::stream (request.seed, players::tag ("drum.pattern"));
+    const auto gm = DrumMap::generalMidi();
+
+    auto symbolAt = [&pattern, cellsPerBar, patternBars] (int group, int bar, int cell) -> char
+    {
+        const auto& cells = pattern.cellStrings[group];
+
+        if (cells.isEmpty())
+            return '.';
+
+        const int index = (bar % patternBars) * cellsPerBar + cell;
+
+        return index >= 0 && index < cells.length() ? cells[index] : '.';
+    };
+
+    auto drawPasses = [&drawStream, &context, probableChance] (int group, int bar, int cell)
+    {
+        if (probableChance <= 0.0)
+            return false;
+
+        const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+        const auto slot = static_cast<std::uint32_t> (group * 4096 + cell);
+
+        return players::unit (drawStream, absBar, slot, players::tag ("patternProb")) < probableChance;
+    };
+
+    auto locate = [&] (const RawHit& hit, int& group, int& bar, int& cell)
+    {
+        group = patternGroupOfPiece (hit.piece);
+
+        if (group < 0)
+            return false;
+
+        bar = static_cast<int> (std::floor (hit.beat / barLength + 1.0e-9));
+
+        if (bar < 0 || bar >= grooveBars)
+            return false;
+
+        const double inBar = hit.beat - static_cast<double> (bar) * barLength;
+        cell = juce::jlimit (0, cellsPerBar - 1,
+                             static_cast<int> (std::llround (inBar * static_cast<double> (cellsPerBar) / barLength)));
+
+        return true;
+    };
+
+    // Remove the off cells and the probable cells whose draw failed.
+    hits.erase (std::remove_if (hits.begin(), hits.end(), [&] (const RawHit& hit)
+    {
+        int group = -1, bar = 0, cell = 0;
+
+        if (! locate (hit, group, bar, cell))
+            return false;
+
+        const auto symbol = symbolAt (group, bar, cell);
+
+        if (symbol == '.')
+            return true;
+
+        if (symbol == '1')
+            return ! drawPasses (group, bar, cell);
+
+        return false;
+    }), hits.end());
+
+    std::set<std::tuple<int, int, int>> present;
+
+    for (const auto& hit : hits)
+    {
+        int group = -1, bar = 0, cell = 0;
+
+        if (locate (hit, group, bar, cell))
+            present.insert ({ bar, group, cell });
+    }
+
+    // Force every main cell and every probable cell whose draw passed.
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        for (int group = 0; group < DrumPattern::groupCount; ++group)
+        {
+            for (int cell = 0; cell < cellsPerBar; ++cell)
+            {
+                const auto symbol = symbolAt (group, bar, cell);
+
+                if (symbol == '.')
+                    continue;
+
+                if (symbol == '1' && ! drawPasses (group, bar, cell))
+                    continue;
+
+                if (present.count ({ bar, group, cell }) > 0)
+                    continue;
+
+                const int patternIndex = (bar % patternBars) * cellsPerBar + cell;
+                auto piece = defaultPatternPiece (group, cell, cellsPerBar, barLength);
+
+                if (patternIndex < pattern.pieces[group].size()
+                    && pattern.pieces[group][patternIndex].isNotEmpty())
+                {
+                    const auto named = pieceFromId (pattern.pieces[group][patternIndex]);
+
+                    if (named != DrumPiece::other && patternGroupOfPiece (named) == group)
+                        piece = named;
+                }
+
+                int velocity = 0;
+
+                if (patternIndex < static_cast<int> (pattern.velocities[group].size()))
+                    velocity = pattern.velocities[group][static_cast<std::size_t> (patternIndex)];
+
+                if (velocity <= 0)
+                    velocity = defaultPatternVelocity (group, piece, style, request);
+
+                RawHit hit;
+                hit.piece = piece;
+                hit.pitch = gm.noteFor (piece, -1);
+
+                if (hit.pitch < 0)
+                    continue;
+
+                hit.beat = static_cast<double> (bar) * barLength
+                           + static_cast<double> (cell) * barLength / static_cast<double> (cellsPerBar);
+                hit.length = group == 1 ? 0.12 : 0.25;
+                hit.velocity = velocity;
+                hit.swingable = true;
+                hit.articulation = symbol == '2' ? "pattern.main" : "pattern.probable";
+                hits.push_back (hit);
+            }
+        }
+    }
+
+    // The mains take their table velocity, whether they were generated or forced.
+    for (auto& hit : hits)
+    {
+        int group = -1, bar = 0, cell = 0;
+
+        if (! locate (hit, group, bar, cell) || symbolAt (group, bar, cell) != '2')
+            continue;
+
+        const int patternIndex = (bar % patternBars) * cellsPerBar + cell;
+
+        if (patternIndex < static_cast<int> (pattern.velocities[group].size()))
+        {
+            const int velocity = pattern.velocities[group][static_cast<std::size_t> (patternIndex)];
+
+            if (velocity > 0)
+                hit.velocity = velocity;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Performance: timing, rebound, limbs.
 // ---------------------------------------------------------------------------
 
@@ -2754,11 +3008,22 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     appendPercussion (hits, request, style, context, scale, spans);
     appendBrushSweeps (hits, request, style, scale);
 
+    // A3-09: a pattern filters and forces the written hits before the performance pass, so
+    // a forced main cell still swings and breathes with the band. Claps are written early
+    // when a pattern is on, so an off cell removes them too.
+    if (! request.pattern.isEmpty())
+    {
+        appendClaps (hits, request, style, context, scale, spans);
+        applyPattern (hits, request, style, context, grooveBars, scale);
+    }
+
     applyPerformanceTiming (hits, request, context, style, family, stats);
     applyFillStickingFloor (hits, bpm);
     applyReboundTaper (hits, request);
     enforceVelocityFamilies (hits, request, style);
-    appendClaps (hits, request, style, context, scale, spans);
+
+    if (request.pattern.isEmpty())
+        appendClaps (hits, request, style, context, scale, spans);
 
     std::vector<bool> removed (hits.size(), false);
 
@@ -2861,26 +3126,175 @@ std::vector<int> DrummerGenerator::hatRollVelocities (int startVelocity, int del
 
 bool DrumPattern::isEmpty() const noexcept
 {
+    for (const auto& cells : cellStrings)
+        if (cells.isNotEmpty())
+            return false;
+
     return true;
 }
 
 int DrumPattern::cellsPerBar() const noexcept
 {
-    return 0;
+    int length = -1;
+
+    for (const auto& cells : cellStrings)
+    {
+        if (cells.isEmpty())
+            continue;
+
+        for (const auto character : cells)
+            if (character != '.' && character != '1' && character != '2')
+                return 0;
+
+        if (length < 0)
+            length = cells.length();
+        else if (cells.length() != length)
+            return 0;
+    }
+
+    if (length <= 0 || bars <= 0 || (length % bars) != 0)
+        return 0;
+
+    return length / bars;
 }
 
-DrumPattern DrumPattern::fromVar (const juce::var&, juce::String*)
+DrumPattern DrumPattern::fromVar (const juce::var& pattern, juce::String* error)
 {
-    return {};
+    static const char* groupIds[groupCount] = { "kickSnare", "hats", "cymbals", "toms", "percussion" };
+
+    DrumPattern result;
+    auto* object = pattern.getDynamicObject();
+
+    if (object == nullptr)
+    {
+        if (error != nullptr)
+            *error = "a pattern must be an object";
+
+        return {};
+    }
+
+    result.bars = juce::jlimit (1, 8, static_cast<int> (object->getProperty ("bars")));
+    const auto groups = object->getProperty ("groups");
+    const auto velocities = object->getProperty ("velocities");
+    const auto pieces = object->getProperty ("pieces");
+
+    for (int group = 0; group < groupCount; ++group)
+    {
+        if (auto* groupObject = groups.getDynamicObject())
+            result.cellStrings[group] = groupObject->getProperty (groupIds[group]).toString();
+
+        if (auto* velocityObject = velocities.getDynamicObject())
+            if (auto* list = velocityObject->getProperty (groupIds[group]).getArray())
+                for (const auto& value : *list)
+                    result.velocities[group].push_back (juce::jlimit (0, 127, static_cast<int> (value)));
+
+        if (auto* pieceObject = pieces.getDynamicObject())
+            if (auto* list = pieceObject->getProperty (groupIds[group]).getArray())
+                for (const auto& value : *list)
+                    result.pieces[group].add (value.toString());
+    }
+
+    if (result.cellsPerBar() <= 0)
+    {
+        if (error != nullptr)
+            *error = "pattern strings must share one length divisible by bars";
+
+        return {};
+    }
+
+    const int cells = result.cellsPerBar() * result.bars;
+
+    for (int group = 0; group < groupCount; ++group)
+    {
+        result.velocities[group].resize (static_cast<std::size_t> (cells), 0);
+
+        while (result.pieces[group].size() < cells)
+            result.pieces[group].add ({});
+
+        while (result.pieces[group].size() > cells)
+            result.pieces[group].remove (result.pieces[group].size() - 1);
+    }
+
+    return result;
 }
 
 juce::File DrummerGenerator::locatePatternsFile()
 {
+    auto directory = juce::File::getCurrentWorkingDirectory();
+
+    for (int i = 0; i < 5; ++i)
+    {
+        const auto candidate = directory.getChildFile ("resources").getChildFile ("drummer")
+                                         .getChildFile ("patterns.json");
+
+        if (candidate.existsAsFile())
+            return candidate;
+
+        directory = directory.getParentDirectory();
+    }
+
     return {};
 }
 
-DrumPattern DrummerGenerator::patternByName (const juce::String&, const juce::String&, juce::String*)
+DrumPattern DrummerGenerator::patternByName (const juce::String& family, const juce::String& name,
+                                             juce::String* error)
 {
+    const auto file = locatePatternsFile();
+
+    if (! file.existsAsFile())
+    {
+        if (error != nullptr)
+            *error = "patterns.json not found";
+
+        return {};
+    }
+
+    const auto parsed = juce::JSON::parse (file);
+    auto* root = parsed.getDynamicObject();
+
+    if (root == nullptr)
+    {
+        if (error != nullptr)
+            *error = "patterns.json is unreadable";
+
+        return {};
+    }
+
+    if (auto* families = root->getProperty ("families").getArray())
+    {
+        for (const auto& familyVar : *families)
+        {
+            auto* familyObject = familyVar.getDynamicObject();
+
+            if (familyObject == nullptr
+                || ! familyObject->getProperty ("family").toString().equalsIgnoreCase (family))
+                continue;
+
+            if (auto* patterns = familyObject->getProperty ("patterns").getArray())
+            {
+                for (const auto& patternVar : *patterns)
+                {
+                    auto* patternObject = patternVar.getDynamicObject();
+
+                    if (patternObject == nullptr
+                        || ! patternObject->getProperty ("name").toString().equalsIgnoreCase (name))
+                        continue;
+
+                    juce::String localError;
+                    auto pattern = DrumPattern::fromVar (patternVar, &localError);
+
+                    if (localError.isNotEmpty() && error != nullptr)
+                        *error = localError;
+
+                    return pattern;
+                }
+            }
+        }
+    }
+
+    if (error != nullptr)
+        *error = "pattern '" + name + "' not found in family '" + family + "'";
+
     return {};
 }
 
@@ -2927,6 +3341,11 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("percComplexity", request.percComplexity);
     object->setProperty ("hatRollWindow", request.hatRollWindow);
     object->setProperty ("hatRollRate", request.hatRollRate);
+    object->setProperty ("pattern.kickSnare", request.pattern.cellStrings[0]);
+    object->setProperty ("pattern.hats", request.pattern.cellStrings[1]);
+    object->setProperty ("pattern.cymbals", request.pattern.cellStrings[2]);
+    object->setProperty ("pattern.toms", request.pattern.cellStrings[3]);
+    object->setProperty ("pattern.percussion", request.pattern.cellStrings[4]);
     object->setProperty ("percussion", request.percussion);
     object->setProperty ("brushMode", request.brushMode);
     object->setProperty ("sweepNote", request.sweepNote);
@@ -3037,6 +3456,14 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.percComplexity = readDouble ("percComplexity", request.percComplexity);
     request.hatRollWindow = readDouble ("hatRollWindow", request.hatRollWindow);
     request.hatRollRate = readInt ("hatRollRate", request.hatRollRate);
+    request.pattern.cellStrings[0] = readString ("pattern.kickSnare", {});
+    request.pattern.cellStrings[1] = readString ("pattern.hats", {});
+    request.pattern.cellStrings[2] = readString ("pattern.cymbals", {});
+    request.pattern.cellStrings[3] = readString ("pattern.toms", {});
+    request.pattern.cellStrings[4] = readString ("pattern.percussion", {});
+    // The five recipe strings describe one bar of 16 cells; a named corpus pattern can
+    // carry a two bar grid and its velocity table through DrumPattern directly.
+    request.pattern.bars = 1;
     request.percussion = readString ("percussion", request.percussion);
     request.brushMode = readString ("brushMode", request.brushMode);
     request.sweepNote = readInt ("sweepNote", request.sweepNote);
