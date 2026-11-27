@@ -332,4 +332,280 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusMidiTransposerPlugin)
 };
 
+//==============================================================================
+/**
+    Kantus Note Repeater: every held key plays a fixed number of repeats at a
+    tempo-synced division with an independent gate and a per-repeat velocity
+    decay. Future repeats are cancelled when the key is released.
+*/
+class KantusNoteRepeaterPlugin final : public KantusMidiFxBase {
+public:
+    static constexpr int kNumRates = 6;
+    static constexpr int kMaxEvents = 512;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Note Repeater"; }
+    static juce::ValueTree create();
+    static juce::StringArray getRateNames();
+
+    explicit KantusNoteRepeaterPlugin(te::PluginCreationInfo info);
+    ~KantusNoteRepeaterPlugin() override;
+
+    juce::String getName() const override { return "Note Repeater"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "Repeat"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Kantus Note Repeater"; }
+
+    /** The repeat rate is always tempo-synced, so the edit tempo is read per block. */
+    void applyToBuffer(const te::PluginRenderContext& fc) override;
+    void setTempoBpm(double bpm) noexcept;
+    double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
+
+    void reset() override;
+    void midiPanic() override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
+
+protected:
+    void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
+
+private:
+    struct Event {
+        int inputNote = -1;
+        int channel = 1;
+        int note = -1;
+        int velocity = 100;
+        double samplesUntil = 0.0;
+        bool isNoteOn = false;
+    };
+
+    void scheduleEvent(const Event& event) noexcept;
+    void cancelFutureOns(int inputNote, int channel) noexcept;
+    void flushEvents(te::MidiMessageArray& midi, int numSamples, double blockSeconds) noexcept;
+
+    std::array<Event, kMaxEvents> events {};
+    int eventCount = 0;
+
+    std::atomic<double> tempoBpm { 120.0 };
+
+    te::AutomatableParameter::Ptr rateParam;
+    te::AutomatableParameter::Ptr repeatsParam;
+    te::AutomatableParameter::Ptr gateParam;
+    te::AutomatableParameter::Ptr decayParam;
+
+    juce::CachedValue<float> rateValue;
+    juce::CachedValue<float> repeatsValue;
+    juce::CachedValue<float> gateValue;
+    juce::CachedValue<float> decayValue;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusNoteRepeaterPlugin)
+};
+
+//==============================================================================
+/**
+    Kantus Randomizer: coordinate-keyed deterministic pitch and velocity variation.
+    The random value is derived from the absolute sample position, the note and the
+    seed, so the same performance renders identically at any block size.
+*/
+class KantusRandomizerPlugin final : public KantusMidiFxBase {
+public:
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Randomizer"; }
+    static juce::ValueTree create();
+
+    explicit KantusRandomizerPlugin(te::PluginCreationInfo info);
+    ~KantusRandomizerPlugin() override;
+
+    juce::String getName() const override { return "Randomizer"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "Random"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Kantus Randomizer"; }
+
+    void reset() override;
+    void midiPanic() override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
+
+protected:
+    void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
+
+private:
+    static std::uint64_t hash(std::uint64_t value) noexcept;
+
+    std::uint64_t samplePosition = 0;
+    std::array<int, 128> activeOutNote {};
+
+    te::AutomatableParameter::Ptr pitchRangeParam;
+    te::AutomatableParameter::Ptr velocityRangeParam;
+    te::AutomatableParameter::Ptr probabilityParam;
+    te::AutomatableParameter::Ptr seedParam;
+
+    juce::CachedValue<float> pitchRangeValue;
+    juce::CachedValue<float> velocityRangeValue;
+    juce::CachedValue<float> probabilityValue;
+    juce::CachedValue<float> seedValue;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusRandomizerPlugin)
+};
+
+//==============================================================================
+/**
+    Kantus Velocity Processor: maps an input velocity window onto an output window
+    with an exponential curve. Note-offs pass through untouched.
+*/
+class KantusVelocityProcessorPlugin final : public KantusMidiFxBase {
+public:
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Velocity Processor"; }
+    static juce::ValueTree create();
+
+    explicit KantusVelocityProcessorPlugin(te::PluginCreationInfo info);
+    ~KantusVelocityProcessorPlugin() override;
+
+    juce::String getName() const override { return "Velocity Processor"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "Velocity"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Kantus Velocity Processor"; }
+
+    void reset() override;
+    void midiPanic() override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
+
+protected:
+    void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
+
+private:
+    te::AutomatableParameter::Ptr inLowParam;
+    te::AutomatableParameter::Ptr inHighParam;
+    te::AutomatableParameter::Ptr outLowParam;
+    te::AutomatableParameter::Ptr outHighParam;
+    te::AutomatableParameter::Ptr curveParam;
+
+    juce::CachedValue<float> inLowValue;
+    juce::CachedValue<float> inHighValue;
+    juce::CachedValue<float> outLowValue;
+    juce::CachedValue<float> outHighValue;
+    juce::CachedValue<float> curveValue;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusVelocityProcessorPlugin)
+};
+
+//==============================================================================
+/**
+    Kantus Modifier: remaps one CC number to another with a scale and optional invert.
+    Every other message passes through unchanged.
+*/
+class KantusModifierPlugin final : public KantusMidiFxBase {
+public:
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Modifier"; }
+    static juce::ValueTree create();
+
+    explicit KantusModifierPlugin(te::PluginCreationInfo info);
+    ~KantusModifierPlugin() override;
+
+    juce::String getName() const override { return "Modifier"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "CC Map"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Kantus Modifier"; }
+
+    void reset() override;
+    void midiPanic() override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
+
+protected:
+    void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
+
+private:
+    te::AutomatableParameter::Ptr sourceCCParam;
+    te::AutomatableParameter::Ptr targetCCParam;
+    te::AutomatableParameter::Ptr scaleParam;
+    te::AutomatableParameter::Ptr invertParam;
+
+    juce::CachedValue<float> sourceCCValue;
+    juce::CachedValue<float> targetCCValue;
+    juce::CachedValue<float> scaleValue;
+    juce::CachedValue<float> invertValue;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusModifierPlugin)
+};
+
+//==============================================================================
+/**
+    Kantus Modulator: a tempo-synced LFO written as one CC message per block. The
+    rate follows the edit tempo, so the modulation stays locked to the bar.
+*/
+class KantusModulatorPlugin final : public KantusMidiFxBase {
+public:
+    static constexpr int kNumRates = 5;
+    static constexpr int kNumShapes = 4;
+
+    static const char* xmlTypeName;
+    static const char* getPluginName() noexcept { return "Modulator"; }
+    static juce::ValueTree create();
+    static juce::StringArray getRateNames();
+    static juce::StringArray getShapeNames();
+
+    explicit KantusModulatorPlugin(te::PluginCreationInfo info);
+    ~KantusModulatorPlugin() override;
+
+    juce::String getName() const override { return "Modulator"; }
+    juce::String getPluginType() override { return xmlTypeName; }
+    juce::String getShortName(int) override { return "Mod LFO"; }
+    juce::String getVendor() override { return "Kantus"; }
+    juce::String getSelectableDescription() override { return "Kantus Modulator"; }
+
+    /** The LFO rate follows the edit tempo, read per block. */
+    void applyToBuffer(const te::PluginRenderContext& fc) override;
+    void setTempoBpm(double bpm) noexcept;
+    double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
+
+    void reset() override;
+    void midiPanic() override;
+
+    void flushPluginStateToValueTree() override;
+    void restorePluginStateFromValueTree(const juce::ValueTree& v) override;
+
+    void releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds) override;
+
+protected:
+    void processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds) override;
+
+private:
+    static float shapeValue(int shape, float phase) noexcept;
+
+    float phase = 0.0f;
+    std::atomic<double> tempoBpm { 120.0 };
+
+    te::AutomatableParameter::Ptr ccNumberParam;
+    te::AutomatableParameter::Ptr rateParam;
+    te::AutomatableParameter::Ptr shapeParam;
+    te::AutomatableParameter::Ptr depthParam;
+
+    juce::CachedValue<float> ccNumberValue;
+    juce::CachedValue<float> rateValue;
+    juce::CachedValue<float> shapeValueCache;
+    juce::CachedValue<float> depthValue;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusModulatorPlugin)
+};
+
 } // namespace kantus

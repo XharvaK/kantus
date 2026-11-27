@@ -24,10 +24,11 @@ struct BuiltInEffectInfo {
     Saturation, Pitch, Imaging, Metering, Utility). Zero legacy duplicates. */
 const std::vector<BuiltInEffectInfo>& kantusEffects();
 
-/** All 3 MIDI effects (Arpeggiator, Chord Trigger, MIDI Transposer). */
+/** All 8 MIDI effects (Arpeggiator, Chord Trigger, MIDI Transposer, Note Repeater,
+    Randomizer, Velocity Processor, Modifier, Modulator). */
 const std::vector<BuiltInEffectInfo>& kantusMidiEffects();
 
-/** Combined 16-plugin native audio + MIDI effect suite. */
+/** Combined 21-plugin native audio + MIDI effect suite. */
 const std::vector<BuiltInEffectInfo>& allNativeEffects();
 
 /** The four Tracktion built-in effects exposed under the Tracktion group (plan 22, F-06).

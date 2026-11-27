@@ -1885,4 +1885,189 @@ void MidiTransposerEditorView::paint(juce::Graphics& g)
     studio_ui::paintEditorChromeSurface(g, laf, topCardBounds, controlsCardBounds);
 }
 
+//==============================================================================
+// MidiUtilityPanelView
+//==============================================================================
+
+MidiUtilityPanelView::MidiUtilityPanelView(te::Plugin& plugin,
+                                           NormaLookAndFeel& lookAndFeel,
+                                           juce::String summary,
+                                           std::vector<ComboSpec> combos,
+                                           std::vector<KnobSpec> knobSpecs)
+    : pluginRef(&plugin),
+      laf(lookAndFeel),
+      summaryText(std::move(summary)),
+      headerBar(plugin, lookAndFeel, plugin.getName(), [this] { syncFromPlugin(); repaint(); })
+{
+    setLookAndFeel(&laf);
+    setWantsKeyboardFocus(true);
+    addAndMakeVisible(headerBar);
+    addAndMakeVisible(summaryLabel);
+
+    summaryLabel.setText(summaryText, juce::dontSendNotification);
+    summaryLabel.setJustificationType(juce::Justification::centredLeft);
+
+    comboCount = juce::jmin(static_cast<int>(combos.size()), kMaxCombos);
+
+    for (int i = 0; i < comboCount; ++i) {
+        const auto& spec = combos[static_cast<std::size_t>(i)];
+        comboParamIds[static_cast<std::size_t>(i)] = spec.paramId;
+
+        auto& title = comboTitles[static_cast<std::size_t>(i)];
+        title.setText(spec.label, juce::dontSendNotification);
+        title.setJustificationType(juce::Justification::centredLeft);
+        addAndMakeVisible(title);
+
+        auto& box = comboBoxes[static_cast<std::size_t>(i)];
+        for (int item = 0; item < spec.items.size(); ++item)
+            box.addItem(spec.items[item], item + 1);
+        box.setWantsKeyboardFocus(true);
+        box.setTooltip(spec.label);
+        box.onChange = [this, i] {
+            if (updatingControls)
+                return;
+
+            if (auto* p = pluginRef.get()) {
+                const int index = comboBoxes[static_cast<std::size_t>(i)].getSelectedId() - 1;
+
+                if (index >= 0) {
+                    studio_ui::beginGestureTransaction(p, "Change " + comboTitles[static_cast<std::size_t>(i)].getText());
+                    if (auto param = studio_ui::findParamById(*p, comboParamIds[static_cast<std::size_t>(i)]))
+                        param->setParameter(static_cast<float>(index), juce::sendNotificationSync);
+                    syncFromPlugin();
+                }
+            }
+        };
+        addAndMakeVisible(box);
+    }
+
+    knobCount = juce::jmin(static_cast<int>(knobSpecs.size()), kMaxKnobs);
+    auto refresh = [this] { repaint(); };
+
+    for (int i = 0; i < knobCount; ++i) {
+        const auto& spec = knobSpecs[static_cast<std::size_t>(i)];
+        knobParamIds[static_cast<std::size_t>(i)] = spec.paramId;
+        studio_ui::setupStudioKnob(*this, laf, plugin, knobs[static_cast<std::size_t>(i)],
+                                   spec.paramId, spec.label, updatingControls, refresh);
+    }
+
+    setSize(studio_ui::px(norma::core::space::s48 * 11.0f),
+            studio_ui::px(norma::core::space::s48 * 6.2f));
+    applyThemeColours();
+    syncFromPlugin();
+    resized();
+    startTimerHz(15);
+}
+
+MidiUtilityPanelView::~MidiUtilityPanelView()
+{
+    stopTimer();
+    setLookAndFeel(nullptr);
+}
+
+void MidiUtilityPanelView::lookAndFeelChanged()
+{
+    applyThemeColours();
+    repaint();
+}
+
+void MidiUtilityPanelView::applyThemeColours()
+{
+    headerBar.applyThemeColours();
+    summaryLabel.setColour(juce::Label::textColourId,
+                           NormaLookAndFeel::colour(laf.theme().text_secondary));
+    summaryLabel.setFont(laf.makeFont(norma::core::text::meta));
+
+    for (int i = 0; i < comboCount; ++i) {
+        comboTitles[static_cast<std::size_t>(i)].setColour(
+            juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
+        comboTitles[static_cast<std::size_t>(i)].setFont(laf.makeFont(norma::core::text::label));
+    }
+
+    for (int i = 0; i < knobCount; ++i)
+        studio_ui::applyStudioKnobTheme(knobs[static_cast<std::size_t>(i)], laf);
+
+    syncFromPlugin();
+}
+
+void MidiUtilityPanelView::syncFromPlugin()
+{
+    auto* p = pluginRef.get();
+
+    if (p == nullptr)
+        return;
+
+    headerBar.refreshFromPlugin();
+    updatingControls = true;
+
+    for (int i = 0; i < comboCount; ++i) {
+        if (auto param = studio_ui::findParamById(*p, comboParamIds[static_cast<std::size_t>(i)])) {
+            const int index = juce::jlimit(0, juce::jmax(0, comboBoxes[static_cast<std::size_t>(i)].getNumItems() - 1),
+                                           juce::roundToInt(param->getCurrentValue()));
+            comboBoxes[static_cast<std::size_t>(i)].setSelectedId(index + 1, juce::dontSendNotification);
+        }
+    }
+
+    for (int i = 0; i < knobCount; ++i)
+        studio_ui::syncStudioKnob(knobs[static_cast<std::size_t>(i)]);
+
+    updatingControls = false;
+}
+
+void MidiUtilityPanelView::timerCallback()
+{
+    syncFromPlugin();
+}
+
+void MidiUtilityPanelView::resized()
+{
+    const int pad = studio_ui::px(norma::core::space::s12);
+    const int gap6 = studio_ui::px(norma::core::space::s6);
+    const int gap8 = studio_ui::px(norma::core::space::s8);
+    const int ctrlSm = studio_ui::px(norma::core::size::controlSm);
+    const int rowH = studio_ui::px(norma::core::size::row);
+    const int labelH = studio_ui::px(norma::core::font::lineHeight::xs);
+
+    auto area = getLocalBounds().reduced(pad);
+    headerBar.setBounds(area.removeFromTop(rowH));
+    area.removeFromTop(gap6);
+    summaryLabel.setBounds(area.removeFromTop(labelH));
+    area.removeFromTop(gap6);
+
+    if (comboCount > 0) {
+        combosRowBounds = area.removeFromTop(labelH + gap6 + ctrlSm);
+        auto comboRow = combosRowBounds;
+        auto titleRow = comboRow.removeFromTop(labelH);
+        comboRow.removeFromTop(gap6);
+
+        const int cellW = std::max(1, (comboRow.getWidth() - gap8 * (comboCount - 1)) / comboCount);
+
+        for (int i = 0; i < comboCount; ++i) {
+            auto cell = comboRow.removeFromLeft(cellW);
+            comboTitles[static_cast<std::size_t>(i)].setBounds(titleRow.removeFromLeft(cellW));
+            comboBoxes[static_cast<std::size_t>(i)].setBounds(cell);
+
+            if (i + 1 < comboCount) {
+                comboRow.removeFromLeft(gap8);
+                titleRow.removeFromLeft(gap8);
+            }
+        }
+
+        area.removeFromTop(gap8);
+    }
+
+    controlsCardBounds = area;
+    auto inner = controlsCardBounds.reduced(gap8, gap8);
+
+    if (knobCount > 0) {
+        // layoutKnobGrid needs the full array; park unused cells at a zero size.
+        studio_ui::layoutKnobGrid(knobs, inner, knobCount, 1);
+    }
+}
+
+void MidiUtilityPanelView::paint(juce::Graphics& g)
+{
+    studio_ui::paintEditorChromeSurface(g, laf, {}, controlsCardBounds);
+}
+
 } // namespace kantus

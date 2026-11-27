@@ -1100,8 +1100,9 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
             const int outputNote = transposeNote(inputNote);
             activeOutNote[static_cast<std::size_t>(juce::jlimit(0, 127, inputNote))] = outputNote;
             message.setNoteNumber(outputNote);
-            message.setVelocity(static_cast<juce::uint8>(juce::jlimit(lowVelocity, highVelocity,
-                                                                       static_cast<int>(message.getVelocity()))));
+            message.setVelocity(static_cast<float>(juce::jlimit(lowVelocity, highVelocity,
+                                                                static_cast<int>(message.getVelocity())))
+                                / 127.0f);
         } else if (message.isNoteOff(true)) {
             const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
             const int remembered = activeOutNote[static_cast<std::size_t>(inputNote)];
@@ -1112,6 +1113,795 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
             activeOutNote.fill(-1);
         }
     }
+}
+
+//==============================================================================
+// KantusNoteRepeaterPlugin
+//==============================================================================
+const char* KantusNoteRepeaterPlugin::xmlTypeName = "kantusNoteRepeater";
+
+namespace {
+
+/** Beats per step, aligned with KantusNoteRepeaterPlugin::getRateNames(). */
+const double kRepeaterRateBeats[] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
+
+} // namespace
+
+juce::ValueTree KantusNoteRepeaterPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+juce::StringArray KantusNoteRepeaterPlugin::getRateNames()
+{
+    return { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+}
+
+KantusNoteRepeaterPlugin::KantusNoteRepeaterPlugin(te::PluginCreationInfo info)
+    : KantusMidiFxBase(info)
+{
+    auto* um = getUndoManager();
+
+    const auto rateToString = [](float value) {
+        return getRateNames()[juce::jlimit(0, kNumRates - 1, juce::roundToInt(value))];
+    };
+    const auto rateFromString = [](const juce::String& text) {
+        const int index = getRateNames().indexOf(text.trim(), true);
+        return static_cast<float>(index >= 0 ? index : 0);
+    };
+    const auto formatPercent = [](float value) { return juce::String(juce::roundToInt(value)) + " %"; };
+
+    rateValue.referTo(state, juce::Identifier("rate"), um, 1.0f);
+    rateParam = addParam("rate", "Rate", juce::NormalisableRange<float> { 0.0f, 5.0f, 1.0f },
+                         rateToString, rateFromString);
+    rateParam->attachToCurrentValue(rateValue);
+
+    repeatsValue.referTo(state, juce::Identifier("repeats"), um, 3.0f);
+    repeatsParam = addParam("repeats", "Repeats", juce::NormalisableRange<float> { 1.0f, 8.0f, 1.0f },
+                            [](float value) { return juce::String(juce::roundToInt(value)); },
+                            [](const juce::String& text) { return juce::jlimit(1.0f, 8.0f, text.getFloatValue()); });
+    repeatsParam->attachToCurrentValue(repeatsValue);
+
+    gateValue.referTo(state, juce::Identifier("gate"), um, 50.0f);
+    gateParam = addParam("gate", "Gate", juce::NormalisableRange<float> { 10.0f, 100.0f, 1.0f },
+                         formatPercent,
+                         [](const juce::String& text) { return juce::jlimit(10.0f, 100.0f, text.getFloatValue()); });
+    gateParam->attachToCurrentValue(gateValue);
+
+    decayValue.referTo(state, juce::Identifier("decay"), um, 0.0f);
+    decayParam = addParam("decay", "Decay", juce::NormalisableRange<float> { 0.0f, 100.0f, 1.0f },
+                          formatPercent,
+                          [](const juce::String& text) { return juce::jlimit(0.0f, 100.0f, text.getFloatValue()); });
+    decayParam->attachToCurrentValue(decayValue);
+}
+
+KantusNoteRepeaterPlugin::~KantusNoteRepeaterPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void KantusNoteRepeaterPlugin::setTempoBpm(double bpm) noexcept
+{
+    tempoBpm.store(std::isfinite(bpm) && bpm > 0.0 ? juce::jlimit(20.0, 300.0, bpm) : 120.0,
+                   std::memory_order_relaxed);
+}
+
+void KantusNoteRepeaterPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    if (isEnabled())
+        setTempoBpm(editTempoBpmAt(fc));
+
+    KantusMidiFxBase::applyToBuffer(fc);
+}
+
+void KantusNoteRepeaterPlugin::reset()
+{
+    eventCount = 0;
+}
+
+void KantusNoteRepeaterPlugin::midiPanic()
+{
+    reset();
+}
+
+void KantusNoteRepeaterPlugin::flushPluginStateToValueTree()
+{
+    KantusMidiFxBase::flushPluginStateToValueTree();
+}
+
+void KantusNoteRepeaterPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, rateValue, repeatsValue, gateValue, decayValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+}
+
+void KantusNoteRepeaterPlugin::scheduleEvent(const Event& event) noexcept
+{
+    if (eventCount >= kMaxEvents)
+        return;
+
+    events[static_cast<std::size_t>(eventCount++)] = event;
+}
+
+void KantusNoteRepeaterPlugin::cancelFutureOns(int inputNote, int channel) noexcept
+{
+    int write = 0;
+
+    for (int i = 0; i < eventCount; ++i) {
+        const auto& event = events[static_cast<std::size_t>(i)];
+
+        if (event.isNoteOn && event.inputNote == inputNote && event.channel == channel)
+            continue;
+
+        events[static_cast<std::size_t>(write++)] = event;
+    }
+
+    eventCount = write;
+}
+
+void KantusNoteRepeaterPlugin::flushEvents(te::MidiMessageArray& midi, int numSamples,
+                                           double blockSeconds) noexcept
+{
+    if (eventCount == 0)
+        return;
+
+    const double blockSamples = static_cast<double>(juce::jmax(1, numSamples));
+    int write = 0;
+
+    for (int i = 0; i < eventCount; ++i) {
+        auto event = events[static_cast<std::size_t>(i)];
+
+        if (event.samplesUntil < blockSamples) {
+            const double time = juce::jlimit(0.0, blockSeconds, event.samplesUntil / midiSampleRate);
+            const auto message = event.isNoteOn
+                                     ? juce::MidiMessage::noteOn(event.channel, event.note,
+                                                                 static_cast<juce::uint8>(event.velocity))
+                                     : juce::MidiMessage::noteOff(event.channel, event.note);
+            midi.addMidiMessage(message, time, {});
+        } else {
+            event.samplesUntil -= blockSamples;
+            events[static_cast<std::size_t>(write++)] = event;
+        }
+    }
+
+    eventCount = write;
+}
+
+void KantusNoteRepeaterPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
+{
+    if (midi != nullptr)
+        for (int i = 0; i < eventCount; ++i) {
+            const auto& event = events[static_cast<std::size_t>(i)];
+
+            if (! event.isNoteOn)
+                midi->addMidiMessage(juce::MidiMessage::noteOff(event.channel, event.note),
+                                     timeSeconds, {});
+        }
+
+    eventCount = 0;
+}
+
+void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
+                                                 double blockSeconds)
+{
+    const int rateIndex = juce::jlimit(0, kNumRates - 1,
+                                       juce::roundToInt(parameterValue(rateParam, 1.0f)));
+    const int repeats = juce::jlimit(1, 8, juce::roundToInt(parameterValue(repeatsParam, 3.0f)));
+    const float gatePct = juce::jlimit(10.0f, 100.0f, parameterValue(gateParam, 50.0f));
+    const float decayPct = juce::jlimit(0.0f, 100.0f, parameterValue(decayParam, 0.0f));
+
+    const double bpm = getTempoBpm();
+    const double stepSamples = juce::jmax(8.0, kRepeaterRateBeats[rateIndex] * (60.0 / juce::jmax(20.0, bpm))
+                                                   * midiSampleRate);
+    const double gateSamples = stepSamples * static_cast<double>(gatePct) / 100.0;
+    const int blockSamples = juce::jmax(1, numSamples);
+
+    const auto emitNow = [](Event event, te::MidiMessageArray& target, double time) {
+        const auto message = event.isNoteOn
+                                 ? juce::MidiMessage::noteOn(event.channel, event.note,
+                                                             static_cast<juce::uint8>(event.velocity))
+                                 : juce::MidiMessage::noteOff(event.channel, event.note);
+        target.addMidiMessage(message, time, {});
+    };
+
+    const int inputCount = midi.size();
+    flushEvents(midi, blockSamples, blockSeconds);
+
+    for (int i = inputCount; --i >= 0;) {
+        const auto message = midi[static_cast<int>(i)];
+
+        if (message.isNoteOn(false)) {
+            const int inputNote = message.getNoteNumber();
+            const int channel = message.getChannel();
+            const int velocity = static_cast<int>(message.getVelocity());
+            cancelFutureOns(inputNote, channel);
+
+            for (int r = 0; r < repeats; ++r) {
+                const double decayFactor = repeats > 1
+                                               ? 1.0 - static_cast<double>(decayPct) / 100.0
+                                                         * static_cast<double>(r)
+                                                         / static_cast<double>(repeats - 1)
+                                               : 1.0;
+                Event on;
+                on.inputNote = inputNote;
+                on.channel = channel;
+                on.note = inputNote;
+                on.velocity = juce::jlimit(1, 127, juce::roundToInt(static_cast<double>(velocity) * decayFactor));
+                on.samplesUntil = static_cast<double>(r) * stepSamples;
+                on.isNoteOn = true;
+
+                Event off = on;
+                off.samplesUntil = static_cast<double>(r) * stepSamples + gateSamples;
+                off.isNoteOn = false;
+
+                if (on.samplesUntil < static_cast<double>(blockSamples))
+                    emitNow(on, midi, on.samplesUntil / midiSampleRate);
+                else {
+                    on.samplesUntil -= static_cast<double>(blockSamples);
+                    scheduleEvent(on);
+                }
+
+                if (off.samplesUntil < static_cast<double>(blockSamples))
+                    emitNow(off, midi, off.samplesUntil / midiSampleRate);
+                else {
+                    off.samplesUntil -= static_cast<double>(blockSamples);
+                    scheduleEvent(off);
+                }
+            }
+
+            midi.remove(i);
+        } else if (message.isNoteOff(true)) {
+            cancelFutureOns(message.getNoteNumber(), message.getChannel());
+            midi.remove(i);
+        } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
+            releaseAllNotes(&midi, message.getTimeStamp());
+        }
+    }
+
+    if (eventCount > 1)
+        midi.sortByTimestamp();
+}
+
+//==============================================================================
+// KantusRandomizerPlugin
+//==============================================================================
+const char* KantusRandomizerPlugin::xmlTypeName = "kantusRandomizer";
+
+juce::ValueTree KantusRandomizerPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+KantusRandomizerPlugin::KantusRandomizerPlugin(te::PluginCreationInfo info)
+    : KantusMidiFxBase(info)
+{
+    activeOutNote.fill(-1);
+    auto* um = getUndoManager();
+
+    const auto formatInt = [](float value) { return juce::String(juce::roundToInt(value)); };
+    const auto formatPercent = [](float value) { return juce::String(juce::roundToInt(value)) + " %"; };
+
+    pitchRangeValue.referTo(state, juce::Identifier("pitchRange"), um, 0.0f);
+    pitchRangeParam = addParam("pitchRange", "Pitch Range",
+                               juce::NormalisableRange<float> { 0.0f, 24.0f, 1.0f },
+                               formatInt,
+                               [](const juce::String& text) { return juce::jlimit(0.0f, 24.0f, text.getFloatValue()); });
+    pitchRangeParam->attachToCurrentValue(pitchRangeValue);
+
+    velocityRangeValue.referTo(state, juce::Identifier("velocityRange"), um, 0.0f);
+    velocityRangeParam = addParam("velocityRange", "Velocity Range",
+                                  juce::NormalisableRange<float> { 0.0f, 64.0f, 1.0f },
+                                  formatInt,
+                                  [](const juce::String& text) { return juce::jlimit(0.0f, 64.0f, text.getFloatValue()); });
+    velocityRangeParam->attachToCurrentValue(velocityRangeValue);
+
+    probabilityValue.referTo(state, juce::Identifier("probability"), um, 100.0f);
+    probabilityParam = addParam("probability", "Chance",
+                                juce::NormalisableRange<float> { 0.0f, 100.0f, 1.0f },
+                                formatPercent,
+                                [](const juce::String& text) { return juce::jlimit(0.0f, 100.0f, text.getFloatValue()); });
+    probabilityParam->attachToCurrentValue(probabilityValue);
+
+    seedValue.referTo(state, juce::Identifier("seed"), um, 1.0f);
+    seedParam = addParam("seed", "Seed", juce::NormalisableRange<float> { 0.0f, 999.0f, 1.0f },
+                         formatInt,
+                         [](const juce::String& text) { return juce::jlimit(0.0f, 999.0f, text.getFloatValue()); });
+    seedParam->attachToCurrentValue(seedValue);
+}
+
+KantusRandomizerPlugin::~KantusRandomizerPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+std::uint64_t KantusRandomizerPlugin::hash(std::uint64_t value) noexcept
+{
+    value += 0x9E3779B97F4A7C15ull;
+    value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9ull;
+    value = (value ^ (value >> 27)) * 0x94D049BB133111EBull;
+    return value ^ (value >> 31);
+}
+
+void KantusRandomizerPlugin::reset()
+{
+    samplePosition = 0;
+    activeOutNote.fill(-1);
+}
+
+void KantusRandomizerPlugin::midiPanic()
+{
+    reset();
+}
+
+void KantusRandomizerPlugin::flushPluginStateToValueTree()
+{
+    KantusMidiFxBase::flushPluginStateToValueTree();
+}
+
+void KantusRandomizerPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, pitchRangeValue, velocityRangeValue, probabilityValue, seedValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+}
+
+void KantusRandomizerPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
+{
+    juce::ignoreUnused(midi, timeSeconds);
+    activeOutNote.fill(-1);
+}
+
+void KantusRandomizerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
+                                               double blockSeconds)
+{
+    juce::ignoreUnused(blockSeconds);
+
+    const int pitchRange = juce::jlimit(0, 24, juce::roundToInt(parameterValue(pitchRangeParam, 0.0f)));
+    const int velocityRange = juce::jlimit(0, 64, juce::roundToInt(parameterValue(velocityRangeParam, 0.0f)));
+    const int probability = juce::jlimit(0, 100, juce::roundToInt(parameterValue(probabilityParam, 100.0f)));
+    const std::uint64_t seed = static_cast<std::uint64_t>(
+        juce::jlimit(0, 999, juce::roundToInt(parameterValue(seedParam, 1.0f))));
+
+    for (int i = 0; i < midi.size(); ++i) {
+        auto& message = midi[i];
+
+        if (message.isNoteOn(false)) {
+            const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
+            int outNote = inputNote;
+            int outVelocity = juce::jlimit(1, 127, static_cast<int>(message.getVelocity()));
+
+            // Coordinate key: absolute position, note, channel and seed. A different block
+            // split cannot change the result because the position is absolute.
+            const std::uint64_t offsetSamples = static_cast<std::uint64_t>(
+                juce::jmax(0, juce::roundToInt(message.getTimeStamp() * midiSampleRate)));
+            const std::uint64_t key = (samplePosition + offsetSamples)
+                                      ^ (seed * 0x9E3779B97F4A7C15ull)
+                                      ^ (static_cast<std::uint64_t>(inputNote + 1) << 32)
+                                      ^ static_cast<std::uint64_t>(message.getChannel());
+
+            const std::uint64_t roll = hash(key + 1) % 100ull;
+
+            if (static_cast<int>(roll) < probability) {
+                if (pitchRange > 0) {
+                    const int span = pitchRange * 2 + 1;
+                    const int offset = static_cast<int>(hash(key + 2) % static_cast<std::uint64_t>(span))
+                                       - pitchRange;
+                    outNote = juce::jlimit(0, 127, inputNote + offset);
+                }
+
+                if (velocityRange > 0) {
+                    const int span = velocityRange * 2 + 1;
+                    const int offset = static_cast<int>(hash(key + 3) % static_cast<std::uint64_t>(span))
+                                       - velocityRange;
+                    outVelocity = juce::jlimit(1, 127, outVelocity + offset);
+                }
+            }
+
+            activeOutNote[static_cast<std::size_t>(inputNote)] = outNote;
+            message.setNoteNumber(outNote);
+            message.setVelocity(static_cast<float>(outVelocity) / 127.0f);
+        } else if (message.isNoteOff(true)) {
+            const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
+            const int remembered = activeOutNote[static_cast<std::size_t>(inputNote)];
+            message.setNoteNumber(remembered >= 0 ? remembered : inputNote);
+            activeOutNote[static_cast<std::size_t>(inputNote)] = -1;
+        } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
+            activeOutNote.fill(-1);
+        }
+    }
+
+    samplePosition += static_cast<std::uint64_t>(juce::jmax(1, numSamples));
+}
+
+//==============================================================================
+// KantusVelocityProcessorPlugin
+//==============================================================================
+const char* KantusVelocityProcessorPlugin::xmlTypeName = "kantusVelocityProcessor";
+
+juce::ValueTree KantusVelocityProcessorPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+KantusVelocityProcessorPlugin::KantusVelocityProcessorPlugin(te::PluginCreationInfo info)
+    : KantusMidiFxBase(info)
+{
+    auto* um = getUndoManager();
+
+    const auto formatInt = [](float value) { return juce::String(juce::roundToInt(value)); };
+    const auto formatCurve = [](float value) {
+        return (value > 0.0f ? "+" : "") + juce::String(juce::roundToInt(value));
+    };
+    const auto velocityFromString = [](const juce::String& text) {
+        return juce::jlimit(1.0f, 127.0f, text.getFloatValue());
+    };
+
+    inLowValue.referTo(state, juce::Identifier("inLow"), um, 1.0f);
+    inLowParam = addParam("inLow", "Input Low", juce::NormalisableRange<float> { 1.0f, 127.0f, 1.0f },
+                          formatInt, velocityFromString);
+    inLowParam->attachToCurrentValue(inLowValue);
+
+    inHighValue.referTo(state, juce::Identifier("inHigh"), um, 127.0f);
+    inHighParam = addParam("inHigh", "Input High", juce::NormalisableRange<float> { 1.0f, 127.0f, 1.0f },
+                           formatInt, velocityFromString);
+    inHighParam->attachToCurrentValue(inHighValue);
+
+    outLowValue.referTo(state, juce::Identifier("outLow"), um, 1.0f);
+    outLowParam = addParam("outLow", "Output Low", juce::NormalisableRange<float> { 1.0f, 127.0f, 1.0f },
+                           formatInt, velocityFromString);
+    outLowParam->attachToCurrentValue(outLowValue);
+
+    outHighValue.referTo(state, juce::Identifier("outHigh"), um, 127.0f);
+    outHighParam = addParam("outHigh", "Output High", juce::NormalisableRange<float> { 1.0f, 127.0f, 1.0f },
+                            formatInt, velocityFromString);
+    outHighParam->attachToCurrentValue(outHighValue);
+
+    curveValue.referTo(state, juce::Identifier("curve"), um, 0.0f);
+    curveParam = addParam("curve", "Curve", juce::NormalisableRange<float> { -100.0f, 100.0f, 1.0f },
+                          formatCurve,
+                          [](const juce::String& text) { return juce::jlimit(-100.0f, 100.0f, text.getFloatValue()); });
+    curveParam->attachToCurrentValue(curveValue);
+}
+
+KantusVelocityProcessorPlugin::~KantusVelocityProcessorPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void KantusVelocityProcessorPlugin::reset()
+{
+}
+
+void KantusVelocityProcessorPlugin::midiPanic()
+{
+}
+
+void KantusVelocityProcessorPlugin::flushPluginStateToValueTree()
+{
+    KantusMidiFxBase::flushPluginStateToValueTree();
+}
+
+void KantusVelocityProcessorPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, inLowValue, inHighValue, outLowValue, outHighValue, curveValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+}
+
+void KantusVelocityProcessorPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
+{
+    juce::ignoreUnused(midi, timeSeconds);
+}
+
+void KantusVelocityProcessorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
+                                                      double blockSeconds)
+{
+    juce::ignoreUnused(numSamples, blockSeconds);
+
+    const int inLow = juce::jlimit(1, 127, juce::roundToInt(parameterValue(inLowParam, 1.0f)));
+    const int inHigh = juce::jlimit(1, 127, juce::roundToInt(parameterValue(inHighParam, 127.0f)));
+    const int outLow = juce::jlimit(1, 127, juce::roundToInt(parameterValue(outLowParam, 1.0f)));
+    const int outHigh = juce::jlimit(1, 127, juce::roundToInt(parameterValue(outHighParam, 127.0f)));
+    const float curve = juce::jlimit(-100.0f, 100.0f, parameterValue(curveParam, 0.0f));
+
+    const int inputLow = juce::jmin(inLow, inHigh);
+    const int inputHigh = juce::jmax(inLow, inHigh);
+    const int outputLow = juce::jmin(outLow, outHigh);
+    const int outputHigh = juce::jmax(outLow, outHigh);
+    const double exponent = std::pow(2.0, static_cast<double>(curve) / 50.0);
+
+    for (int i = 0; i < midi.size(); ++i) {
+        auto& message = midi[i];
+
+        if (! message.isNoteOn(false))
+            continue;
+
+        const int velocity = static_cast<int>(message.getVelocity());
+        double t = inputHigh > inputLow
+                       ? static_cast<double>(velocity - inputLow)
+                             / static_cast<double>(inputHigh - inputLow)
+                       : (velocity >= inputLow ? 1.0 : 0.0);
+        t = juce::jlimit(0.0, 1.0, t);
+        t = std::pow(t, exponent);
+        const int mapped = juce::jlimit(1, 127,
+                                        juce::roundToInt(static_cast<double>(outputLow)
+                                                         + t * static_cast<double>(outputHigh - outputLow)));
+        message.setVelocity(static_cast<float>(mapped) / 127.0f);
+    }
+}
+
+//==============================================================================
+// KantusModifierPlugin
+//==============================================================================
+const char* KantusModifierPlugin::xmlTypeName = "kantusModifier";
+
+juce::ValueTree KantusModifierPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+KantusModifierPlugin::KantusModifierPlugin(te::PluginCreationInfo info)
+    : KantusMidiFxBase(info)
+{
+    auto* um = getUndoManager();
+
+    const auto formatInt = [](float value) { return juce::String(juce::roundToInt(value)); };
+    const auto onOffToString = [](float value) { return value >= 0.5f ? juce::String("Invert")
+                                                                      : juce::String("Normal"); };
+    const auto onOffFromString = [](const juce::String& text) {
+        return text.containsIgnoreCase("invert") ? 1.0f : 0.0f;
+    };
+
+    sourceCCValue.referTo(state, juce::Identifier("sourceCC"), um, 1.0f);
+    sourceCCParam = addParam("sourceCC", "Source CC", juce::NormalisableRange<float> { 0.0f, 127.0f, 1.0f },
+                             formatInt,
+                             [](const juce::String& text) { return juce::jlimit(0.0f, 127.0f, text.getFloatValue()); });
+    sourceCCParam->attachToCurrentValue(sourceCCValue);
+
+    targetCCValue.referTo(state, juce::Identifier("targetCC"), um, 11.0f);
+    targetCCParam = addParam("targetCC", "Target CC", juce::NormalisableRange<float> { 0.0f, 127.0f, 1.0f },
+                             formatInt,
+                             [](const juce::String& text) { return juce::jlimit(0.0f, 127.0f, text.getFloatValue()); });
+    targetCCParam->attachToCurrentValue(targetCCValue);
+
+    scaleValue.referTo(state, juce::Identifier("scale"), um, 100.0f);
+    scaleParam = addParam("scale", "Scale", juce::NormalisableRange<float> { 0.0f, 200.0f, 1.0f },
+                          [](float value) { return juce::String(juce::roundToInt(value)) + " %"; },
+                          [](const juce::String& text) { return juce::jlimit(0.0f, 200.0f, text.getFloatValue()); });
+    scaleParam->attachToCurrentValue(scaleValue);
+
+    invertValue.referTo(state, juce::Identifier("invert"), um, 0.0f);
+    invertParam = addParam("invert", "Polarity", juce::NormalisableRange<float> { 0.0f, 1.0f, 1.0f },
+                           onOffToString, onOffFromString);
+    invertParam->attachToCurrentValue(invertValue);
+}
+
+KantusModifierPlugin::~KantusModifierPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void KantusModifierPlugin::reset()
+{
+}
+
+void KantusModifierPlugin::midiPanic()
+{
+}
+
+void KantusModifierPlugin::flushPluginStateToValueTree()
+{
+    KantusMidiFxBase::flushPluginStateToValueTree();
+}
+
+void KantusModifierPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, sourceCCValue, targetCCValue, scaleValue, invertValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+}
+
+void KantusModifierPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
+{
+    juce::ignoreUnused(midi, timeSeconds);
+}
+
+void KantusModifierPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
+                                             double blockSeconds)
+{
+    juce::ignoreUnused(numSamples, blockSeconds);
+
+    const int sourceCC = juce::jlimit(0, 127, juce::roundToInt(parameterValue(sourceCCParam, 1.0f)));
+    const int targetCC = juce::jlimit(0, 127, juce::roundToInt(parameterValue(targetCCParam, 11.0f)));
+    const float scale = juce::jlimit(0.0f, 200.0f, parameterValue(scaleParam, 100.0f));
+    const bool invert = parameterValue(invertParam, 0.0f) >= 0.5f;
+
+    for (int i = 0; i < midi.size(); ++i) {
+        auto& message = midi[i];
+
+        if (! message.isController() || message.getControllerNumber() != sourceCC)
+            continue;
+
+        int value = juce::jlimit(0, 127,
+                                 juce::roundToInt(static_cast<double>(message.getControllerValue())
+                                                  * static_cast<double>(scale) / 100.0));
+
+        if (invert)
+            value = 127 - value;
+
+        const double time = message.getTimeStamp();
+        const auto sourceId = message.mpeSourceID;
+        auto remapped = juce::MidiMessage::controllerEvent(message.getChannel(), targetCC, value);
+        remapped.setTimeStamp(time);
+        message = te::MidiMessageWithSource(remapped, sourceId);
+    }
+}
+
+//==============================================================================
+// KantusModulatorPlugin
+//==============================================================================
+const char* KantusModulatorPlugin::xmlTypeName = "kantusModulator";
+
+namespace {
+
+/** Beats per cycle, aligned with KantusModulatorPlugin::getRateNames(). */
+const double kModulatorRateBeats[] = { 1.0, 0.5, 0.75, 0.25, 2.0 };
+
+} // namespace
+
+juce::ValueTree KantusModulatorPlugin::create()
+{
+    return te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+}
+
+juce::StringArray KantusModulatorPlugin::getRateNames()
+{
+    return { "1/4", "1/8", "1/8D", "1/16", "1/2" };
+}
+
+juce::StringArray KantusModulatorPlugin::getShapeNames()
+{
+    return { "Sine", "Triangle", "Saw", "Square" };
+}
+
+KantusModulatorPlugin::KantusModulatorPlugin(te::PluginCreationInfo info)
+    : KantusMidiFxBase(info)
+{
+    auto* um = getUndoManager();
+
+    const auto rateToString = [](float value) {
+        return getRateNames()[juce::jlimit(0, kNumRates - 1, juce::roundToInt(value))];
+    };
+    const auto rateFromString = [](const juce::String& text) {
+        const int index = getRateNames().indexOf(text.trim(), true);
+        return static_cast<float>(index >= 0 ? index : 0);
+    };
+    const auto shapeToString = [](float value) {
+        return getShapeNames()[juce::jlimit(0, kNumShapes - 1, juce::roundToInt(value))];
+    };
+    const auto shapeFromString = [](const juce::String& text) {
+        const int index = getShapeNames().indexOf(text.trim(), true);
+        return static_cast<float>(index >= 0 ? index : 0);
+    };
+
+    ccNumberValue.referTo(state, juce::Identifier("ccNumber"), um, 11.0f);
+    ccNumberParam = addParam("ccNumber", "CC", juce::NormalisableRange<float> { 0.0f, 127.0f, 1.0f },
+                             [](float value) { return juce::String(juce::roundToInt(value)); },
+                             [](const juce::String& text) { return juce::jlimit(0.0f, 127.0f, text.getFloatValue()); });
+    ccNumberParam->attachToCurrentValue(ccNumberValue);
+
+    rateValue.referTo(state, juce::Identifier("rate"), um, 0.0f);
+    rateParam = addParam("rate", "Rate", juce::NormalisableRange<float> { 0.0f, 4.0f, 1.0f },
+                         rateToString, rateFromString);
+    rateParam->attachToCurrentValue(rateValue);
+
+    shapeValueCache.referTo(state, juce::Identifier("shape"), um, 0.0f);
+    shapeParam = addParam("shape", "Shape", juce::NormalisableRange<float> { 0.0f, 3.0f, 1.0f },
+                          shapeToString, shapeFromString);
+    shapeParam->attachToCurrentValue(shapeValueCache);
+
+    depthValue.referTo(state, juce::Identifier("depth"), um, 64.0f);
+    depthParam = addParam("depth", "Depth", juce::NormalisableRange<float> { 0.0f, 127.0f, 1.0f },
+                          [](float value) { return juce::String(juce::roundToInt(value)); },
+                          [](const juce::String& text) { return juce::jlimit(0.0f, 127.0f, text.getFloatValue()); });
+    depthParam->attachToCurrentValue(depthValue);
+}
+
+KantusModulatorPlugin::~KantusModulatorPlugin()
+{
+    notifyListenersOfDeletion();
+}
+
+void KantusModulatorPlugin::setTempoBpm(double bpm) noexcept
+{
+    tempoBpm.store(std::isfinite(bpm) && bpm > 0.0 ? juce::jlimit(20.0, 300.0, bpm) : 120.0,
+                   std::memory_order_relaxed);
+}
+
+void KantusModulatorPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    if (isEnabled())
+        setTempoBpm(editTempoBpmAt(fc));
+
+    KantusMidiFxBase::applyToBuffer(fc);
+}
+
+void KantusModulatorPlugin::reset()
+{
+    phase = 0.0f;
+}
+
+void KantusModulatorPlugin::midiPanic()
+{
+    reset();
+}
+
+void KantusModulatorPlugin::flushPluginStateToValueTree()
+{
+    KantusMidiFxBase::flushPluginStateToValueTree();
+}
+
+void KantusModulatorPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
+{
+    te::copyPropertiesToCachedValues(v, ccNumberValue, rateValue, shapeValueCache, depthValue);
+
+    for (auto* parameter : getAutomatableParameters())
+        parameter->updateFromAttachedValue();
+}
+
+void KantusModulatorPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
+{
+    juce::ignoreUnused(midi, timeSeconds);
+}
+
+float KantusModulatorPlugin::shapeValue(int shape, float position) noexcept
+{
+    const float wrapped = position - std::floor(position);
+
+    switch (shape) {
+        case 1: // Triangle
+            return 1.0f - 4.0f * std::abs(wrapped - 0.5f);
+        case 2: // Saw
+            return 2.0f * wrapped - 1.0f;
+        case 3: // Square
+            return wrapped < 0.5f ? 1.0f : -1.0f;
+        case 0:
+        default:
+            return std::sin(juce::MathConstants<float>::twoPi * wrapped);
+    }
+}
+
+void KantusModulatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
+                                              double blockSeconds)
+{
+    const int ccNumber = juce::jlimit(0, 127, juce::roundToInt(parameterValue(ccNumberParam, 11.0f)));
+    const int rateIndex = juce::jlimit(0, kNumRates - 1, juce::roundToInt(parameterValue(rateParam, 0.0f)));
+    const int shape = juce::jlimit(0, kNumShapes - 1, juce::roundToInt(parameterValue(shapeParam, 0.0f)));
+    const float depth = juce::jlimit(0.0f, 127.0f, parameterValue(depthParam, 64.0f));
+
+    // The edit tempo is read in applyToBuffer and kept in tempoBpm by the override above.
+    const double bpm = getTempoBpm();
+    const double secondsPerBeat = 60.0 / juce::jmax(20.0, bpm);
+    const double cycleSeconds = juce::jmax(1.0e-4, kModulatorRateBeats[rateIndex] * secondsPerBeat);
+    const float rateHz = static_cast<float>(1.0 / cycleSeconds);
+
+    const float bipolar = shapeValue(shape, phase);
+    const int value = juce::jlimit(0, 127,
+                                   juce::roundToInt(63.5 + 63.5 * static_cast<double>(bipolar)
+                                                               * static_cast<double>(depth) / 127.0));
+
+    midi.addMidiMessage(juce::MidiMessage::controllerEvent(1, ccNumber, value), 0.0, {});
+
+    juce::ignoreUnused(numSamples);
+    phase = std::fmod(phase + rateHz * static_cast<float>(blockSeconds), 1.0f);
+
+    if (phase < 0.0f)
+        phase += 1.0f;
 }
 
 } // namespace kantus

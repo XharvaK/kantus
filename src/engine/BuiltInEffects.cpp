@@ -42,7 +42,12 @@ const std::vector<BuiltInEffectInfo> kKantusEffects {
 const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
     { "Arpeggiator",     KantusArpeggiatorPlugin::xmlTypeName,   "MIDI FX", "Tempo-synced arpeggiator with swing, gate, and latch" },
     { "Chord Trigger",   KantusChordTriggerPlugin::xmlTypeName,  "MIDI FX", "Single notes to voiced chords with diatonic snap" },
-    { "MIDI Transposer", KantusMidiTransposerPlugin::xmlTypeName,"MIDI FX", "Semitone shift with scale snap and velocity window" }
+    { "MIDI Transposer", KantusMidiTransposerPlugin::xmlTypeName,"MIDI FX", "Semitone shift with scale snap and velocity window" },
+    { "Note Repeater",   KantusNoteRepeaterPlugin::xmlTypeName,  "MIDI FX", "Tempo-synced note repeats with gate and velocity decay" },
+    { "Randomizer",      KantusRandomizerPlugin::xmlTypeName,    "MIDI FX", "Deterministic pitch and velocity variation per note" },
+    { "Velocity Processor", KantusVelocityProcessorPlugin::xmlTypeName, "MIDI FX", "Velocity window mapping with an exponential curve" },
+    { "Modifier",        KantusModifierPlugin::xmlTypeName,      "MIDI FX", "CC remap with scale and polarity invert" },
+    { "Modulator",       KantusModulatorPlugin::xmlTypeName,     "MIDI FX", "Tempo-synced LFO written as a CC stream" }
 };
 
 /** The Tracktion built-ins exposed under the Tracktion group (plan 22, F-06). Tracktion
@@ -165,6 +170,24 @@ const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
 
 te::Plugin::Ptr createKantusMidiEffect(te::Edit& edit, const juce::String& xmlTypeName)
 {
+    // The five newer MIDI effects are created directly from their class, so a caller does not
+    // depend on the host type list. Registration with PluginHostManager is an integration
+    // request tracked in the stream report.
+    if (xmlTypeName == KantusNoteRepeaterPlugin::xmlTypeName)
+        return new KantusNoteRepeaterPlugin({ edit, KantusNoteRepeaterPlugin::create(), true });
+
+    if (xmlTypeName == KantusRandomizerPlugin::xmlTypeName)
+        return new KantusRandomizerPlugin({ edit, KantusRandomizerPlugin::create(), true });
+
+    if (xmlTypeName == KantusVelocityProcessorPlugin::xmlTypeName)
+        return new KantusVelocityProcessorPlugin({ edit, KantusVelocityProcessorPlugin::create(), true });
+
+    if (xmlTypeName == KantusModifierPlugin::xmlTypeName)
+        return new KantusModifierPlugin({ edit, KantusModifierPlugin::create(), true });
+
+    if (xmlTypeName == KantusModulatorPlugin::xmlTypeName)
+        return new KantusModulatorPlugin({ edit, KantusModulatorPlugin::create(), true });
+
     for (const auto& info : kantusMidiEffects())
         if (info.xmlTypeName == xmlTypeName)
             return edit.getPluginCache().createNewPlugin(xmlTypeName, {});

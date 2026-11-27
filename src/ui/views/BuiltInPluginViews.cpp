@@ -3494,6 +3494,62 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
     if (auto* trans = dynamic_cast<KantusMidiTransposerPlugin*>(&plugin))
         return std::make_unique<MidiTransposerEditorView>(*trans, laf);
 
+    if (auto* repeater = dynamic_cast<KantusNoteRepeaterPlugin*>(&plugin)) {
+        std::vector<MidiUtilityPanelView::ComboSpec> combos;
+        combos.push_back({ "rate", "Rate", KantusNoteRepeaterPlugin::getRateNames() });
+        std::vector<MidiUtilityPanelView::KnobSpec> knobs {
+            { "repeats", "Repeats" }, { "gate", "Gate" }, { "decay", "Decay" }
+        };
+        return std::make_unique<MidiUtilityPanelView>(*repeater, laf,
+                                                      "Tempo-synced repeats with gate and velocity decay",
+                                                      std::move(combos), std::move(knobs));
+    }
+
+    if (auto* randomizer = dynamic_cast<KantusRandomizerPlugin*>(&plugin)) {
+        std::vector<MidiUtilityPanelView::ComboSpec> combos;
+        std::vector<MidiUtilityPanelView::KnobSpec> knobs {
+            { "pitchRange", "Pitch Range" }, { "velocityRange", "Velocity Range" },
+            { "probability", "Chance" }, { "seed", "Seed" }
+        };
+        return std::make_unique<MidiUtilityPanelView>(*randomizer, laf,
+                                                      "Coordinate-keyed variation, identical on every render",
+                                                      std::move(combos), std::move(knobs));
+    }
+
+    if (auto* velocity = dynamic_cast<KantusVelocityProcessorPlugin*>(&plugin)) {
+        std::vector<MidiUtilityPanelView::ComboSpec> combos;
+        std::vector<MidiUtilityPanelView::KnobSpec> knobs {
+            { "inLow", "Input Low" }, { "inHigh", "Input High" }, { "outLow", "Output Low" },
+            { "outHigh", "Output High" }, { "curve", "Curve" }
+        };
+        return std::make_unique<MidiUtilityPanelView>(*velocity, laf,
+                                                      "Input window to output window with an exponential curve",
+                                                      std::move(combos), std::move(knobs));
+    }
+
+    if (auto* modifier = dynamic_cast<KantusModifierPlugin*>(&plugin)) {
+        std::vector<MidiUtilityPanelView::ComboSpec> combos;
+        std::vector<MidiUtilityPanelView::KnobSpec> knobs {
+            { "sourceCC", "Source CC" }, { "targetCC", "Target CC" },
+            { "scale", "Scale" }, { "invert", "Polarity" }
+        };
+        return std::make_unique<MidiUtilityPanelView>(*modifier, laf,
+                                                      "Remap one CC number with scale and polarity",
+                                                      std::move(combos), std::move(knobs));
+    }
+
+    if (auto* modulator = dynamic_cast<KantusModulatorPlugin*>(&plugin)) {
+        std::vector<MidiUtilityPanelView::ComboSpec> combos;
+        combos.push_back({ "rate", "Rate", KantusModulatorPlugin::getRateNames() });
+        combos.push_back({ "shape", "Shape", KantusModulatorPlugin::getShapeNames() });
+        std::vector<MidiUtilityPanelView::KnobSpec> knobs {
+            { "ccNumber", "CC" }, { "depth", "Depth" }
+        };
+        return std::make_unique<MidiUtilityPanelView>(*modulator, laf,
+                                                      "Tempo-synced LFO written as a CC stream",
+                                                      std::move(combos), std::move(knobs));
+    }
+
     if (auto* chorus = dynamic_cast<te::ChorusPlugin*>(&plugin)) {
         // UNVERIFIED: the depth and speed ranges are UI ranges around the engine defaults.
         std::vector<TracktionFxPanelView::SliderSpec> specs;

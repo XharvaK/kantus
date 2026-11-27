@@ -828,12 +828,67 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiTransposerEditorView)
 };
 
+/** Shared Norma panel for the five utility MIDI effects: header, a one line summary,
+    up to two labelled combo boxes and up to five parameter knobs. */
+class MidiUtilityPanelView final : public juce::Component,
+                                   private juce::Timer {
+public:
+    struct KnobSpec {
+        juce::String paramId;
+        juce::String label;
+    };
+
+    struct ComboSpec {
+        juce::String paramId;
+        juce::String label;
+        juce::StringArray items;
+    };
+
+    MidiUtilityPanelView(te::Plugin& plugin,
+                         NormaLookAndFeel& laf,
+                         juce::String summary,
+                         std::vector<ComboSpec> combos,
+                         std::vector<KnobSpec> knobs);
+    ~MidiUtilityPanelView() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+
+    static constexpr int kMaxKnobs = 5;
+    static constexpr int kMaxCombos = 2;
+
+private:
+    void timerCallback() override;
+    void syncFromPlugin();
+    void applyThemeColours();
+
+    te::SafeSelectable<te::Plugin> pluginRef;
+    NormaLookAndFeel& laf;
+    bool updatingControls = false;
+    juce::String summaryText;
+    int knobCount = 0;
+    int comboCount = 0;
+
+    PluginHeaderBar headerBar;
+    juce::Label summaryLabel;
+    juce::Rectangle<int> combosRowBounds;
+    juce::Rectangle<int> controlsCardBounds;
+
+    std::array<juce::Label, kMaxCombos> comboTitles;
+    std::array<juce::ComboBox, kMaxCombos> comboBoxes;
+    std::array<juce::String, kMaxCombos> comboParamIds;
+    std::array<StudioKnobControl, kMaxKnobs> knobs;
+    std::array<juce::String, kMaxKnobs> knobParamIds;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiUtilityPanelView)
+};
+
 /** Shared native Norma panel for the exposed Tracktion effects whose controls are plain
     state values (Chorus, Phaser), with an optional impulse response loader row. */
 class TracktionFxPanelView final : public juce::Component,
                                    private juce::Timer
-{
-public:
+{public:
     struct SliderSpec {
         juce::String name;
         double minValue = 0.0;
