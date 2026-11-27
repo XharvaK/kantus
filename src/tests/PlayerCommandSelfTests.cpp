@@ -1705,6 +1705,117 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_FillSeedChangesOnlyFillBars (" + detail + ")", ok);
     }
 
+    // U-10 (R20 E10, E5): at least ten built-in presets per player, all applying cleanly,
+    // plus user presets that save, list, replace, apply, persist and survive a corrupt file.
+    {
+        const auto presetRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                    .getChildFile("KantusPresetU10_" + juce::String(juce::Time::currentTimeMillis()));
+        presetRoot.createDirectory();
+
+        bool countsOk = true;
+        bool applyOk = true;
+        bool userOk = false;
+        juce::String detail;
+
+        {
+            PlayerController::PresetRootGuard guard(presetRoot);
+
+            for (const auto* type : { "drummer", "bass", "keys", "synth" }) {
+                const auto listed = service.execute("player.preset.list", objectOf({ { "type", type } }));
+                const int count = countOf(vget(listed.readback, "presets"));
+                countsOk = countsOk && count >= 10;
+                detail += juce::String(type) + " " + juce::String(count) + " ";
+
+                if (count >= 10) {
+                    const auto trackId = createMidiTrack(service, juce::String("Players Presets ") + type);
+                    const auto inserted = insertPlayerRegion(service, type, trackId, 780, 2,
+                                                             objectOf({ { "seed", 5 } }));
+                    const auto clipId = vget(inserted, "clipId").toString();
+                    const auto presetsVar = vget(listed.readback, "presets");
+
+                    if (auto* presets = presetsVar.getArray())
+                        for (const auto& preset : *presets) {
+                            const auto name = vget(preset, "name").toString();
+                            const auto applied = service.execute("player.preset.apply",
+                                                                 objectOf({ { "clipId", clipId },
+                                                                            { "name", name } }));
+                            const auto recipe = vget(inspectOf(service, clipId), "recipe");
+                            applyOk = applyOk && applied.status == "applied_verified"
+                                      && vget(recipe, "presetId").toString() == name;
+                        }
+                }
+            }
+
+            const auto trackId = createMidiTrack(service, "Players User Preset");
+            const auto inserted = insertPlayerRegion(service, "keys", trackId, 790, 2,
+                                                     objectOf({ { "seed", 6 } }));
+            const auto clipId = vget(inserted, "clipId").toString();
+            auto* clip = midiClipById(edit, clipId);
+
+            if (clip != nullptr) {
+                PlayerController::setParams(*clip, objectOf({ { "complexity", 0.93 },
+                                                              { "extensions", 0.8 } }));
+                const auto saved = service.execute("player.preset.save",
+                                                   objectOf({ { "clipId", clipId },
+                                                              { "name", "My User Preset" },
+                                                              { "note", "unit" } }));
+
+                auto userListed = [&service] {
+                    int named = 0;
+                    const auto list = service.execute("player.preset.list", objectOf({ { "type", "keys" } }));
+                    const auto presets = vget(list.readback, "presets");
+
+                    if (auto* array = presets.getArray())
+                        for (const auto& preset : *array)
+                            if (vget(preset, "source").toString() == "user"
+                                && vget(preset, "name").toString().equalsIgnoreCase("my user preset"))
+                                ++named;
+
+                    return named;
+                };
+
+                const int firstCount = userListed();
+                service.execute("player.setParams",
+                                objectOf({ { "clipId", clipId },
+                                           { "params", objectOf({ { "complexity", 0.1 },
+                                                                  { "extensions", 0.0 } }) } }));
+                const auto applied = service.execute("player.preset.apply",
+                                                     objectOf({ { "clipId", clipId },
+                                                                { "name", "my user preset" } }));
+                const double recalled = numberOf(vget(vget(inspectOf(service, clipId), "recipe"),
+                                                      "complexity"));
+
+                PlayerController::setParams(*clip, objectOf({ { "complexity", 0.44 },
+                                                              { "extensions", 0.2 } }));
+                const auto replaced = service.execute("player.preset.save",
+                                                      objectOf({ { "clipId", clipId },
+                                                                 { "name", "MY USER PRESET" } }));
+                const int replacedCount = userListed();
+                service.execute("player.preset.apply",
+                                objectOf({ { "clipId", clipId }, { "name", "my user preset" } }));
+                const double replacedValue = numberOf(vget(vget(inspectOf(service, clipId), "recipe"),
+                                                           "complexity"));
+
+                const auto presetFile = presetRoot.getChildFile("presets.json");
+                presetFile.replaceWithText("{ this is not json");
+                const auto corrupt = service.execute("player.preset.list", objectOf({ { "type", "keys" } }));
+                const int corruptBuiltins = countOf(vget(corrupt.readback, "presets"));
+
+                userOk = saved.status == "applied_verified" && firstCount == 1
+                         && applied.status == "applied_verified" && std::abs(recalled - 0.93) < 1e-6
+                         && replaced.status == "applied_verified" && replacedCount == 1
+                         && std::abs(replacedValue - 0.44) < 1e-6
+                         && corrupt.status == "applied" && corruptBuiltins >= 10;
+                detail += "user " + juce::String(firstCount) + "/" + juce::String(replacedCount)
+                          + " recalled " + juce::String(recalled, 2)
+                          + " corrupt " + juce::String(corruptBuiltins);
+            }
+        }
+
+        presetRoot.deleteRecursively();
+        check("Players_TenPresetsPerTypeAndUserPresets (" + detail + ")", countsOk && applyOk && userOk);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
