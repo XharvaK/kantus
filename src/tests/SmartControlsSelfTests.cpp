@@ -1,8 +1,14 @@
 #include "tests/SmartControlsSelfTests.h"
 
+#include "engine/CommandService.h"
+#include "engine/PatchLibrary.h"
 #include "engine/ProjectController.h"
 #include "engine/SmartControls.h"
 #include "engine/UndoScope.h"
+#include "engine/commands/CommandSchemaHelpers.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/RightPaneHost.h"
+#include "ui/SmartControlsPanel.h"
 
 #include <cmath>
 
@@ -16,6 +22,25 @@ bool nearValue(float actual, float expected, float tolerance = 1.0e-4f)
 {
     return std::abs(actual - expected) <= tolerance;
 }
+
+/** Keeps the user patch root on a temp folder and restores the real root afterwards. */
+struct PatchRootGuard {
+    PatchRootGuard()
+    {
+        root = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                   .getChildFile("KantusJ01Patches_" + juce::String(juce::Time::currentTimeMillis()));
+        root.createDirectory();
+        PatchLibrary::setUserPatchesRootForTests(root);
+    }
+
+    ~PatchRootGuard()
+    {
+        PatchLibrary::setUserPatchesRootForTests({});
+        root.deleteRecursively();
+    }
+
+    juce::File root;
+};
 
 void runJ01Checks(AudioSession& session, const CheckFn& check)
 {
@@ -33,8 +58,12 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
     if (! parametersReady)
         return;
 
-    const auto volStart = volume->volParam->getCurrentNormalisedValue();
-    const auto panStart = volume->panParam->getCurrentNormalisedValue();
+    const auto volStart = volume->volume.get();
+    const auto panStart = volume->panParam->valueRange.convertTo0to1(volume->pan.get());
+
+    auto panNormalised = [volume] {
+        return volume->panParam->valueRange.convertTo0to1(volume->pan.get());
+    };
 
     SmartControlMapping volMap;
     volMap.parameterId = volume->volParam->paramID;
@@ -68,8 +97,8 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
     SmartControls::setMacroValue(edit, *track, 1, 1.0f);
     SmartControls::endGesture(edit);
 
-    const float volumeAfter = volume->volParam->getCurrentNormalisedValue();
-    const float panAfter = volume->panParam->getCurrentNormalisedValue();
+    const float volumeAfter = volume->volume.get();
+    const float panAfter = panNormalised();
 
     check("J01 macro 1 scales volume to its configured maximum (" + juce::String(volumeAfter, 4) + ")",
           nearValue(volumeAfter, 0.8f));
@@ -82,9 +111,14 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
 
     undoManager.undo();
 
-    check("J01 one undo restores both mapped parameters",
-          nearValue(volume->volParam->getCurrentNormalisedValue(), volStart)
-              && nearValue(volume->panParam->getCurrentNormalisedValue(), panStart));
+    const float volumeRestored = volume->volume.get();
+    const float panRestored = panNormalised();
+
+    check("J01 one undo restores both mapped parameters (volume "
+              + juce::String(volumeRestored, 4) + " from " + juce::String(volStart, 4)
+              + ", pan " + juce::String(panRestored, 4) + " from " + juce::String(panStart, 4)
+              + ", undo rows " + juce::String(undoDescriptions.size()) + ")",
+          nearValue(volumeRestored, volStart) && nearValue(panRestored, panStart));
 
     // A summing stack has no native macro parameters, so its macros live in the track state.
     auto* child = controller.addAudioTrack("J01 Stack Child");
@@ -113,6 +147,122 @@ void runJ01Checks(AudioSession& session, const CheckFn& check)
                   + juce::String(childVolumeAfter, 4) + ")",
               stackMapped && stackSet && nearValue(childVolumeAfter, 0.9f));
     }
+
+    //==============================================================================
+    // Commands: list, map and set run end to end through CommandService.
+    using namespace commands;
+
+    CommandService service(session);
+
+    auto listArgs = makeObject();
+    setProp(listArgs, "trackId", track->itemID.toString());
+    const auto listed = service.execute("kantus.smart.list", listArgs);
+
+    bool listOk = listed.status == "applied";
+
+    if (auto* readback = listed.readback.getDynamicObject()) {
+        const auto* rows = readback->getProperty("tracks").getArray();
+        const auto* first = rows != nullptr && ! rows->isEmpty()
+                                ? rows->getFirst().getDynamicObject()
+                                : nullptr;
+        const auto* macros = first != nullptr ? first->getProperty("macros").getArray() : nullptr;
+        listOk = listOk && macros != nullptr
+                 && static_cast<int>(macros->size()) == SmartControls::kMacroCount;
+    } else {
+        listOk = false;
+    }
+
+    check("J01 kantus.smart.list reports all eight macros", listOk);
+
+    auto mapArgs = makeObject();
+    setProp(mapArgs, "trackId", track->itemID.toString());
+    setProp(mapArgs, "macro", 3);
+    setProp(mapArgs, "parameterId", volume->panParam->paramID);
+    setProp(mapArgs, "pluginId", volume->itemID.toString());
+    setProp(mapArgs, "min", 0.25);
+    setProp(mapArgs, "max", 0.75);
+    const auto mappedResult = service.execute("kantus.smart.map", mapArgs);
+
+    check("J01 kantus.smart.map stores the mapping ('" + mappedResult.status + "')",
+          mappedResult.status == "applied_verified"
+              && SmartControls::readMacro(*track, 3).mappings.size() == 1);
+
+    auto setArgs = makeObject();
+    setProp(setArgs, "trackId", track->itemID.toString());
+    setProp(setArgs, "macro", 3);
+    setProp(setArgs, "value", 0.0);
+    const auto setResult = service.execute("kantus.smart.set", setArgs);
+
+    check("J01 kantus.smart.set moves the mapped parameter ('" + setResult.status + "')",
+          setResult.status == "applied_verified" && nearValue(panNormalised(), 0.25f));
+
+    if (auto* readback = setResult.readback.getDynamicObject()) {
+        const auto* macros = readback->getProperty("macros").getArray();
+        check("J01 kantus.smart.set returns the macro readback", macros != nullptr
+                  && static_cast<int>(macros->size()) == SmartControls::kMacroCount);
+    }
+
+    //==============================================================================
+    // Norma panel in the right pane.
+    NormaLookAndFeel laf;
+    RightPaneHost host(edit, controller, laf);
+    host.setSize(360, 760);
+    host.openPane(RightPaneHost::Pane::smartControls);
+
+    auto* panel = host.getSmartControlsPanel();
+    check("J01 the right pane hosts a Smart Controls panel",
+          panel != nullptr && panel->getMacroCountForTest() == SmartControls::kMacroCount);
+
+    if (panel != nullptr) {
+        panel->selectTrack(track->itemID.toString());
+        panel->setMacroValueForTest(1, 0.0f);
+        check("J01 a panel knob moves the mapped parameters ("
+                  + juce::String(volume->volume.get(), 4) + ")",
+              nearValue(volume->volume.get(), 0.2f)
+                  && panel->getMacroNameForTest(1) == "Macro 1");
+
+        const auto image = panel->createComponentSnapshot(panel->getLocalBounds(), true);
+        const auto snapshot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                  .getChildFile("KantusSmartControlsPanel.png");
+        juce::PNGImageFormat png;
+        bool wrote = false;
+
+        if (auto stream = std::unique_ptr<juce::FileOutputStream>(snapshot.createOutputStream()))
+            wrote = png.writeImageToStream(image, *stream);
+
+        check("J01 the panel renders a snapshot (" + snapshot.getFullPathName() + ")",
+              wrote && image.isValid() && image.getWidth() > 0);
+    }
+
+    //==============================================================================
+    // Patch persistence: the user .kpatch carries the macros and their mappings.
+    PatchRootGuard patchRoot;
+    SavePatchOptions options;
+    options.name = "J01 Smart Patch";
+    juce::String saveError;
+    const auto saved = PatchLibrary().savePatchFromTrack(edit, *track, options, &saveError);
+    const auto patchText = saved.file.existsAsFile() ? saved.file.loadFileAsString() : juce::String();
+
+    check("J01 a user .kpatch stores smartControls",
+          saved.file.existsAsFile() && patchText.contains("\"smartControls\""));
+
+    PatchInfo info;
+    juce::String parseError;
+    const bool parsed = PatchLibrary::parsePatch(patchText, saved.file, info, &parseError);
+    check("J01 the .kpatch parses its smartControls document ('" + parseError + "')",
+          parsed && info.smartControls.isObject());
+
+    auto* target = controller.addAudioTrack("J01 Patch Target");
+    auto* targetVolume = target != nullptr ? target->getVolumePlugin() : nullptr;
+    const bool patchApplied = target != nullptr
+                              && SmartControls::applyPatchVar(edit, *target,
+                                                              info.smartControls, true);
+    const auto targetMacro = target != nullptr ? SmartControls::readMacro(*target, 1)
+                                               : SmartControlMacro();
+
+    check("J01 the .kpatch restores two mapped parameters on a new track",
+          patchApplied && targetMacro.mappings.size() == 2 && targetVolume != nullptr
+              && nearValue(targetVolume->volume.get(), 0.2f));
 }
 
 } // namespace

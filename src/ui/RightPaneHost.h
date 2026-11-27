@@ -14,11 +14,12 @@ namespace te = tracktion;
 
 class ProjectController;
 class NotesPaneComponent;
+class SmartControlsPanel;
 
 /** One right pane at a time, with its width stored in the project. */
 class RightPaneHost final : public juce::Component {
 public:
-    enum class Pane { none, lists, notes, files, composer };
+    enum class Pane { none, lists, notes, files, composer, smartControls };
 
     struct State {
         Pane active = Pane::none;
@@ -61,6 +62,7 @@ public:
     Pane getActivePane() const noexcept { return state.active; }
     int getPaneWidth() const noexcept { return state.width; }
     NotesPaneComponent* getNotesPane() const noexcept;
+    SmartControlsPanel* getSmartControlsPanel() const noexcept;
 
     /** The host owns the composer component; the pane only shows and sizes it. */
     void setComposerComponent(juce::Component* component);
@@ -112,6 +114,7 @@ private:
     class ListEditors;
     std::unique_ptr<ListEditors> listEditors;
     std::unique_ptr<NotesPaneComponent> notesPane;
+    std::unique_ptr<SmartControlsPanel> smartControlsPanel;
     juce::Component* composerContent = nullptr; // owned by MainComponent
     juce::TextButton closeButton { "Close" };
     juce::Rectangle<int> headerTitleBounds;

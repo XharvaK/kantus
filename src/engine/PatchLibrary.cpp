@@ -10,6 +10,7 @@
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/LibraryManifest.h"
 #include "engine/PluginHostManager.h"
+#include "engine/SmartControls.h"
 #include "engine/UndoScope.h"
 #include "engine/BuiltInEffects.h"
 #include <algorithm>
@@ -1044,6 +1045,8 @@ bool PatchLibrary::parsePatch (const juce::String& jsonText,
     if (! parseSendList (object->getProperty ("sends"), info.sends, error))
         return false;
 
+    info.smartControls = object->getProperty ("smartControls");
+
     out = std::move (info);
     return true;
 }
@@ -1407,6 +1410,9 @@ SavedPatch PatchLibrary::savePatchFromTrack (te::Edit& edit, te::AudioTrack& tra
     rootObject->setProperty ("audioFx", juce::var (audioFx));
     rootObject->setProperty ("sends", juce::var (sendList));
 
+    if (const auto smartControls = SmartControls::toPatchVar (track); ! smartControls.isVoid())
+        rootObject->setProperty ("smartControls", smartControls);
+
     if (! instrumentVar.isVoid())
         rootObject->setProperty ("instrumentFx", instrumentVar);
 
@@ -1670,6 +1676,9 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         if (auxSend != nullptr)
             auxSend->setGainDb (static_cast<float> (juce::jlimit (-60.0, 12.0, send.levelDb)));
     }
+
+    if (! patch.smartControls.isVoid())
+        SmartControls::applyPatchVar (edit, track, patch.smartControls, true);
 
     return true;
 }

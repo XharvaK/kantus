@@ -70,6 +70,8 @@ struct PatchInfo {
     PatchFx instrumentFx;
     std::vector<PatchFx> midiFx, audioFx;
     std::vector<PatchSend> sends;
+    /** The saved SMARTCONTROLS document, or void when the track had none. */
+    juce::var smartControls;
 };
 
 /** Options for saving a track as a user patch. */

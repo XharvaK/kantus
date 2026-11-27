@@ -64,8 +64,9 @@ public:
     static juce::var tracksToJson(te::Edit& edit);
     static juce::var toJson(te::Track& track);
 
+    /** Renames a macro. With asOwnTransaction false the caller already opened one. */
     static bool setMacroName(te::Edit& edit, te::Track& track, int index,
-                             const juce::String& name);
+                             const juce::String& name, bool asOwnTransaction = true);
     static bool mapParameter(te::Edit& edit, te::Track& track, int index,
                              const SmartControlMapping& mapping);
     static bool unmapParameter(te::Edit& edit, te::Track& track, int index,

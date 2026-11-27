@@ -1,8 +1,82 @@
 #pragma once
 
+#include "engine/SmartControls.h"
+#include "ui/NormaLookAndFeel.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <memory>
+#include <vector>
+
 namespace kantus {
 
-// Smart Controls panel. Owned by stream J (Phase 3).
-// The owning stream fills this in; Phase 0 registers the file and the build only.
+namespace te = tracktion;
+
+class ProjectController;
+
+/**
+    Norma panel with the eight Smart Control macros of one track or summing stack.
+
+    The track chooser lists every track of the Edit. A knob gesture shares one undo
+    transaction, so a drag across both mapped parameters reverts with a single undo.
+    Values refresh from track state on a slow timer, so automation and agent commands
+    show up while the pane is open.
+*/
+class SmartControlsPanel final : public juce::Component,
+                                 private juce::Timer {
+public:
+    SmartControlsPanel(te::Edit& edit,
+                       ProjectController& controller,
+                       NormaLookAndFeel& lookAndFeel);
+    ~SmartControlsPanel() override;
+
+    void setEdit(te::Edit& edit);
+    void refresh();
+    void selectTrack(const juce::String& trackId);
+    juce::String getSelectedTrackId() const;
+    SmartControlMacro getSelectedMacro(int index) const;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void timerCallback() override;
+
+    /** Test hooks. */
+    int getMacroCountForTest() const noexcept { return static_cast<int>(rows.size()); }
+    juce::String getMacroNameForTest(int index) const;
+    juce::String getMacroValueTextForTest(int index) const;
+    void setMacroValueForTest(int index, float value);
+
+    /** One sentence for the host, such as a mapping that was refused. */
+    std::function<void(const juce::String&)> onStatus;
+
+private:
+    struct MacroRow {
+        explicit MacroRow(int macroIndex) : index(macroIndex) {}
+
+        int index = 1;
+        juce::Slider knob;
+        juce::Label name;
+        juce::Label value;
+    };
+
+    void refreshTrackList();
+    void updateRow(MacroRow& row);
+    te::Track* getSelectedTrack() const;
+    void commitKnob(MacroRow& row);
+
+    te::Edit* edit = nullptr;
+    ProjectController* projectController = nullptr;
+    NormaLookAndFeel& laf;
+    juce::ComboBox trackChooser;
+    juce::Label tracksLabel;
+    std::vector<std::unique_ptr<MacroRow>> rows;
+    std::vector<juce::String> trackIds;
+    juce::String selectedTrackId;
+    bool gestureActive = false;
+    bool updating = false;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SmartControlsPanel)
+};
 
 } // namespace kantus

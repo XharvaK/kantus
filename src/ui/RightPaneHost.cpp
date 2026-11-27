@@ -9,6 +9,7 @@
 #include "ui/KantusIcons.h"
 #include "ui/ListEditorModel.h"
 #include "ui/NotesPaneComponent.h"
+#include "ui/SmartControlsPanel.h"
 #include "ui/tokens/norma_core.hpp"
 
 #include <algorithm>
@@ -40,6 +41,7 @@ juce::String paneToString(RightPaneHost::Pane pane)
         case RightPaneHost::Pane::notes: return "notes";
         case RightPaneHost::Pane::files: return "files";
         case RightPaneHost::Pane::composer: return "composer";
+        case RightPaneHost::Pane::smartControls: return "smartControls";
         case RightPaneHost::Pane::none: break;
     }
     return "none";
@@ -55,6 +57,8 @@ RightPaneHost::Pane paneFromString(const juce::String& text)
         return RightPaneHost::Pane::files;
     if (text == "composer")
         return RightPaneHost::Pane::composer;
+    if (text == "smartControls")
+        return RightPaneHost::Pane::smartControls;
     return RightPaneHost::Pane::none;
 }
 
@@ -1851,6 +1855,9 @@ RightPaneHost::RightPaneHost(te::Edit& initialEdit,
             onCommentsChanged();
     };
 
+    smartControlsPanel = std::make_unique<SmartControlsPanel>(initialEdit, controller, lookAndFeel);
+    addChildComponent(*smartControlsPanel);
+
     closeButton.setTooltip("Close the right pane");
     closeButton.onClick = [this] { closePane(); };
     addAndMakeVisible(closeButton);
@@ -1869,6 +1876,8 @@ void RightPaneHost::setEdit(te::Edit& newEdit)
         listEditors->setEdit(newEdit);
     if (notesPane != nullptr)
         notesPane->setEdit(newEdit);
+    if (smartControlsPanel != nullptr)
+        smartControlsPanel->setEdit(newEdit);
     updatePaneVisibility();
     setVisible(state.active != Pane::none);
     resized();
@@ -1885,6 +1894,8 @@ void RightPaneHost::openPane(Pane pane)
         listEditors->refresh();
     if (notesPane != nullptr && pane == Pane::notes)
         notesPane->refresh();
+    if (smartControlsPanel != nullptr && pane == Pane::smartControls)
+        smartControlsPanel->refresh();
     updatePaneVisibility();
     resized();
     if (onStateChanged)
@@ -1930,6 +1941,11 @@ void RightPaneHost::showComment(const juce::String& commentId)
 NotesPaneComponent* RightPaneHost::getNotesPane() const noexcept
 {
     return notesPane.get();
+}
+
+SmartControlsPanel* RightPaneHost::getSmartControlsPanel() const noexcept
+{
+    return smartControlsPanel.get();
 }
 
 bool RightPaneHost::beginCellEditForTest(int rowNumber, int columnId)
@@ -1985,7 +2001,11 @@ void RightPaneHost::paint(juce::Graphics& g)
     if (!headerTitleBounds.isEmpty()) {
         const juce::String title = state.active == Pane::notes
                                        ? "Notes"
-                                       : (state.active == Pane::composer ? "Composer" : "List Editors");
+                                       : (state.active == Pane::composer
+                                              ? "Composer"
+                                              : (state.active == Pane::smartControls
+                                                     ? "Smart Controls"
+                                                     : "List Editors"));
         g.setColour(NormaLookAndFeel::colour(t.text_primary));
         g.setFont(laf.makeFont(norma::core::text::heading));
         g.drawText(title, headerTitleBounds, juce::Justification::centredLeft);
@@ -2019,6 +2039,8 @@ void RightPaneHost::resized()
         listEditors->setBounds(area);
     if (notesPane != nullptr)
         notesPane->setBounds(area);
+    if (smartControlsPanel != nullptr)
+        smartControlsPanel->setBounds(area);
     if (composerContent != nullptr) {
         composerContent->setBounds(getLocalBounds());
         composerContent->setVisible(state.active == Pane::composer);
@@ -2044,6 +2066,8 @@ void RightPaneHost::updatePaneVisibility()
         listEditors->setVisible(state.active == Pane::lists);
     if (notesPane != nullptr)
         notesPane->setVisible(state.active == Pane::notes);
+    if (smartControlsPanel != nullptr)
+        smartControlsPanel->setVisible(state.active == Pane::smartControls);
     if (composerContent != nullptr)
         composerContent->setVisible(state.active == Pane::composer);
 }
